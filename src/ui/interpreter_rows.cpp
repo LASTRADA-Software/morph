@@ -637,7 +637,11 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         if (info == infos.end()) {
             return std::nullopt;
         }
-        table::TableColumn const shown{.info = *info, .display = displays.at(index).value_or(table::ColumnDisplay{})};
+        // The kind the column's cells infer, also before anything sorts or filters on it.
+        table::TableColumn shown;
+        shown.info = *info;
+        shown.info.kind = table->source->columnKind(columnId).value_or(info->kind);
+        shown.display = displays.at(index).value_or(table::ColumnDisplay{});
         EngineRows const& engineRows = *table->engine;
         std::int64_t const total = engineRows.total().rows;
         for (std::int64_t row = 0; row < total; ++row) {

@@ -30,6 +30,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -451,6 +452,40 @@ TEST_CASE("value rows source: a timestamp is a DateTime of whole seconds", "[ui]
     REQUIRE(engine->setSort({{.column = "at", .dir = table::SortDirection::Descending}}));
     h.settle();
     CHECK(keysInView(*engine) == std::vector<std::int64_t>{1, 2, 3});  // the tie keeps source order
+}
+
+// `columnKind` gives the kind a column of no declared kind holds once in use, before anything uses it, without
+// deriving or keeping a cell; a declared kind wins over the cells; a `sortBy` that throws for a row is an empty cell
+// there, as it is in use. Mutations: return `columns()`'s kind for a column not in use (Text before its first use);
+// let a throwing `sortBy` escape; count the read as derived cells.
+TEST_CASE("value rows source: columnKind reads a column's kind whether or not it is in use", "[ui][table]") {
+    RowsFixture h;
+    ValueColumn ranked = col("ranked");
+    ranked.sortBy = [](Value const& row) {
+        if (*row.field("id")->asInt() == 2) {
+            throw std::runtime_error{"sortBy fails for row 2"};
+        }
+        return *row.field("at");
+    };
+    auto const src = sourceOf(h, {col("at"), col("named", table::ColumnKind::Integer), ranked});
+    src->assign(ValueList{rec({{"id", 1}, {"at", ts(-1001)}, {"named", "one"}}),
+                          rec({{"id", 2}, {"at", ts(-1)}, {"named", "two"}})});
+    h.settle();
+    std::size_t const derived = src->cellsDerived();
+    CHECK(kindOf(*src, "at") == table::ColumnKind::Text);  // not in use: `columns()` holds Text
+    CHECK(src->columnKind("at") == table::ColumnKind::DateTime);
+    CHECK(src->columnKind("named") == table::ColumnKind::Integer);
+    CHECK(src->columnKind("ranked") == table::ColumnKind::DateTime);
+    CHECK(src->columnKind("absent") == std::nullopt);
+    CHECK(src->cellsDerived() == derived);
+    CHECK(src->cellsHeld() == 0);
+    src->use("at");
+    src->use("ranked");
+    h.settle();
+    CHECK(kindOf(*src, "at") == table::ColumnKind::DateTime);
+    CHECK(src->columnKind("at") == table::ColumnKind::DateTime);
+    CHECK(kindOf(*src, "ranked") == table::ColumnKind::DateTime);
+    CHECK(src->columnKind("ranked") == table::ColumnKind::DateTime);
 }
 
 // Mutations: a missing case in the inference (a kind differs); an empty column given no kind (the "e" entry);

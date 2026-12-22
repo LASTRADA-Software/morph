@@ -1170,6 +1170,39 @@ std::size_t ValueRowsSource::cellsHeld() const noexcept {
     return cells + (_runCells == nullptr ? 0 : _runCells->size());
 }
 
+std::optional<table::ColumnKind> ValueRowsSource::columnKind(std::string_view column) const {
+    auto const columnIndex = columnOf(column);
+    if (!columnIndex) {
+        return std::nullopt;
+    }
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `column` indexes `_columns`, and `_held` and `_infos` hold one entry per column (columnOf returns an index into `_columns`)
+    std::size_t const index = *columnIndex;
+    if (_columns[index].kind || _held[index].uses > 0) {
+        return _infos[index].kind;
+    }
+    // Votes as `rebuild` casts them, without deriving cells or tracking a `sortBy`.
+    std::vector<detail::ValueVote> votes;
+    votes.reserve(_rows->size());
+    std::array<std::size_t, detail::kValueVotes> counts{};
+    for (Value const& row : *_rows) {
+        Value value;
+        if (_columns[index].sortBy) {
+            try {
+                value = _runtime->untracked([&] { return _columns[index].sortBy(row); });
+            } catch (...) {
+                value = Value{};
+            }
+        } else {
+            value = fieldOf(index, row);
+        }
+        detail::ValueVote const vote = detail::voteOf(value);
+        votes.push_back(vote);
+        ++counts.at(static_cast<std::size_t>(vote));
+    }
+    return detail::inferredKind(counts, votes);
+    // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+}
+
 std::size_t ValueRowsSource::invalidCells(std::string_view column) const {
     auto const columnIndex = columnOf(column);
     if (!columnIndex) {

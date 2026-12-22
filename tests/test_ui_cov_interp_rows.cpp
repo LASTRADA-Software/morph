@@ -189,6 +189,28 @@ TEST_CASE("cov rows: timestamps to the second, a row shows and filters by the se
     CHECK(shownKeys(h, 5) == std::vector<std::int64_t>{2, 3});
 }
 
+// A column that declares no kind is of the kind its cells infer, also for a menu opened before anything sorts or
+// filters on it: "Filter by this value" on an inferred `DateTime` cell keeps the rows of that second, whether the
+// column's kind is not yet resolved (nothing reads the column) or resolved (a sort on it put it in use). The rows
+// are fixed values. Mutation: the menu reading the column's kind as `Text` until the column is in use (the filter
+// takes the second count as text and keeps every row).
+TEST_CASE("cov rows: a column of no declared kind filters by a timestamp before anything reads the column",
+          "[ui][interpreter][table][cov]") {
+    morph::ui::testing::TableHarness h;
+    auto const screen = h.mount(stampsDocument(5, R"("sortable":true,"date":"yyyy-MM-dd HH:mm:ss")"));
+    setStamps(h, {-1001, -1000, -1, 0, 999});
+    int const table = h.byTestId("Table", "t");
+    std::size_t const at = 1;  // the columns are `id` and `at`
+    SECTION("not yet resolved") {}
+    SECTION("resolved by a sort") {
+        h.backend.clickHeader(table, at);
+        h.settle();
+    }
+    h.backend.chooseCellMenu(table, ui::Key{std::int64_t{3}}, at, {"Filter by this value"});
+    h.settle();
+    CHECK(shownKeys(h, 5) == std::vector<std::int64_t>{2, 3});
+}
+
 // A column that declares itself `date` holds a timestamp as its day, rounded down, in the cell it filters on and in
 // the cell a menu opens on, so filtering by a row's value keeps that row. Mutation: read the menu's cell as seconds
 // (no row is kept), or truncate the day toward zero (-1 ms keeps the rows of 1970-01-01).

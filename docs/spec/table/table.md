@@ -538,7 +538,11 @@ smallest row changes.
   takes the kind of the first non-null cell, `Decimal` when that is an integer and a decimal is among the cells,
   and a cell not of that kind is invalid: it sorts last and is reported once at the `sort` path. So integers,
   decimals and one text are a `Decimal` column with one invalid cell, and a text followed by numbers is a `Text`
-  column whose numbers are invalid. A change that alters the inferred kind is a `Reset` of that column.
+  column whose numbers are invalid. A change that alters the inferred kind is a `Reset` of that column. A column's
+  inferred kind is held in `columns()` from its first use, and is `Text` there before it; a cell menu opened before
+  anything sorts or filters on the column **must** still read the cell by the inferred kind, which
+  `ValueRowsSource::columnKind` gives without putting the column in use, so "Filter by this value" keeps the same
+  rows whether the column is in use or not.
 - **`Number` only by name.** A document value holds no `double`: a number with a fraction that reaches `rows`
   through the query cache is already an exact decimal. So inference never yields `Number`, and a column is
   `Number` only through a literal `kind: "number"`.

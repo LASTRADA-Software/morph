@@ -1079,6 +1079,17 @@ public:
     /// @return The count.
     [[nodiscard]] std::size_t cellsDerived() const noexcept { return _derived; }
 
+    /// @brief The kind of @p column, also while nothing uses it: its literal `kind`, else the kind its cells infer
+    ///        from the rows held now.
+    ///
+    /// `columns()` holds a column's inferred kind only from its first use, and `Text` before it. A reader that
+    /// interprets a cell before anything sorts or filters on its column (a cell's menu) asks
+    /// this instead, so it reads the cell as the column will once it is in use. For a column not in use, each row's
+    /// field is read, or its `sortBy` run untracked (one that throws is an empty cell), and nothing is kept.
+    /// @param column The column's id.
+    /// @return The kind; none for an id the source does not have.
+    [[nodiscard]] std::optional<table::ColumnKind> columnKind(std::string_view column) const;
+
     /// @brief Cells of @p column, a column in use, that are not of its kind.
     /// @param column The column's id.
     /// @return The count; 0 for a column not in use.
