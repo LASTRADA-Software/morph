@@ -40,6 +40,18 @@ namespace morph::backend {
 
 namespace detail {
 
+/// @brief A call's session, shared and read-only: one copy of the caller's default session serves every call made
+///        under it, and no call can change what another reads.
+using SharedSession = std::shared_ptr<const ::morph::session::Context>;
+
+/// @brief The session @p session names, or an empty one when it is null.
+/// @param session A call's session.
+/// @return The context to run under.
+[[nodiscard]] inline ::morph::session::Context const& sessionOf(SharedSession const& session) {
+    static ::morph::session::Context const empty;
+    return session ? *session : empty;
+}
+
 /// @brief All the information needed to dispatch one action call through a backend.
 ///
 /// Backends that execute locally use `localOp` directly. Remote backends
@@ -128,11 +140,12 @@ struct ActionCall {
     ///        every Task run it starts, so its destructor can stop it.
     std::shared_ptr<::core::async::StopSource> stopSource;
 
-    /// @brief Session context attached to this call.
+    /// @brief Session context attached to this call; null runs under an empty one.
     ///
-    /// Local backends thread it through a thread-local before invoking `localOp`;
-    /// remote backends serialise it into the wire envelope.
-    ::morph::session::Context session;
+    /// Shared with the caller's default session rather than copied, and `const`, so a backend reads it and never
+    /// changes it: two calls made under one default share one object. Local backends thread it through a
+    /// thread-local before invoking `localOp`; remote backends serialise it into the wire envelope.
+    SharedSession session;
 
     /// @brief Invokes `serializeAction` on the action this call owns.
     ///
@@ -1565,7 +1578,7 @@ public:
                      std::shared_ptr<::morph::async::detail::ISettleSink> sink) override {
         (void)cbExec;
         MORPH_ZONE("LocalBackend::executeInto");
-        MORPH_ZONE_TEXT(call.session.requestId);
+        MORPH_ZONE_TEXT(detail::sessionOf(call.session).requestId);
         note("LocalBackend::executeInto");
 
         std::shared_ptr<::morph::model::detail::IModelHolder> holder;
@@ -1593,7 +1606,7 @@ public:
         // action rather than owning it (see that struct), and `call` is gone
         // long before the task runs.
         run.action = std::move(call.action);
-        run.session = std::move(call.session);
+        run.session = call.session ? std::move(call.session) : emptySession();
         run.modelTypeId = call.modelTypeId;
         run.actionTypeId = call.actionTypeId;
         run.holder = std::move(holder);
@@ -1891,6 +1904,12 @@ private:
         std::unique_ptr<Node> _chain;
     };
 
+    /// The session a call without one runs under: one empty context, shared.
+    [[nodiscard]] static detail::SharedSession const& emptySession() {
+        static detail::SharedSession const empty = std::make_shared<const ::morph::session::Context>();
+        return empty;
+    }
+
     /// Everything one local dispatch carries from `executeInto` to the moment
     /// it settles. An ordinary handler's run is held by its strand task, or by
     /// the gate's queue while it waits there; a Task handler's is shared,
@@ -1900,7 +1919,8 @@ private:
         decltype(detail::ActionCall::localOpAsync) localOpAsync = nullptr;
         std::shared_ptr<::core::async::StopSource> stopSource;
         std::shared_ptr<void> action;
-        ::morph::session::Context session;
+        /// Never null.
+        detail::SharedSession session;
         std::string_view modelTypeId;
         std::string_view actionTypeId;
         std::shared_ptr<::morph::model::detail::IModelHolder> holder;
@@ -1947,7 +1967,7 @@ private:
             }
         }
 #endif
-        run.spanId = ::morph::observe::detail::beginSpan(run.session.requestId, run.modelTypeId, run.actionTypeId);
+        run.spanId = ::morph::observe::detail::beginSpan(run.session->requestId, run.modelTypeId, run.actionTypeId);
         if (run.shared->epoch() == run.admittedEpoch) {
             return true;
         }
@@ -1967,14 +1987,14 @@ private:
     /// gate, on the strand, and finishes it.
     static void startLocal(LocalRun& run) {
         MORPH_ZONE("LocalBackend::startLocal");
-        MORPH_ZONE_TEXT(run.session.requestId);
+        MORPH_ZONE_TEXT(run.session->requestId);
         if (!admitLocal(run)) {
             return;
         }
         std::shared_ptr<void> value;
         std::exception_ptr error;
         try {
-            ::morph::session::detail::ScopedContext const scoped{run.session};
+            ::morph::session::detail::ScopedContext const scoped{*run.session};
             // Explicit, because `localOp` is a function pointer now and
             // a null one is undefined behaviour rather than the
             // `std::bad_function_call` an empty `std::function` used to
@@ -1996,14 +2016,14 @@ private:
     /// callback it is handed.
     static void startTaskLocal(const std::shared_ptr<LocalRun>& run) {
         MORPH_ZONE("LocalBackend::startTaskLocal");
-        MORPH_ZONE_TEXT(run->session.requestId);
+        MORPH_ZONE_TEXT(run->session->requestId);
         if (!admitLocal(*run)) {
             return;
         }
         std::shared_ptr<::morph::exec::detail::TaskResumer> executor;
         try {
-            ::morph::session::detail::ScopedContext const scoped{run->session};
-            executor = std::make_shared<::morph::exec::detail::TaskResumer>(run->strands, run->mid, run->session);
+            ::morph::session::detail::ScopedContext const scoped{*run->session};
+            executor = std::make_shared<::morph::exec::detail::TaskResumer>(run->strands, run->mid, *run->session);
             run->strands->enroll(run->mid, executor);
             auto token = run->stopSource->get_token();
             ::morph::procedure::detail::HostScope const hostScope{run->procedures};
@@ -2029,7 +2049,7 @@ private:
     /// gate so the next action on the instance can start. On the strand.
     static void finishLocal(LocalRun& run, std::shared_ptr<void> value, const std::exception_ptr& error) {
         MORPH_ZONE("LocalBackend::finishLocal");
-        MORPH_ZONE_TEXT(run.session.requestId);
+        MORPH_ZONE_TEXT(run.session->requestId);
         bool const succeeded = error == nullptr;
         // Resolve the sink only after every metric and `endSpan` below are
         // recorded — nothing synchronizes a `.then()`/`.onError()` callback

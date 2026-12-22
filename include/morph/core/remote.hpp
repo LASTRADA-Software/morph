@@ -4185,7 +4185,7 @@ public:
         env.modelType = call.modelTypeId;
         env.actionType = call.actionTypeId;
         env.body = call.serializeBody();
-        env.session = std::move(call.session);
+        env.session = detail::sessionOf(call.session);
         auto deser = std::move(call.deserializeResult);
 
         _server.handle(
