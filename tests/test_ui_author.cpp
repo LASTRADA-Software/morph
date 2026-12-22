@@ -1844,6 +1844,36 @@ TEST_CASE("author: a chart writes no lines key without lines, and a line's style
           R"("lines":[{"value":1},{"value":2,"style":"dotted"}]})");
 }
 
+// Mutation: write `yScale` as linear for `Log` (the key is then missing), or leave the bands out (the loader then
+// sees no `bands`).
+TEST_CASE("author: a chart writes its log axes, ticks, bands and x lines, and the loader takes them", "[ui][author]") {
+    ui::Node const node = ui::chart({
+        .summary = "Grading curve",
+        .series = {{.points = ui::ref("sieve"),
+                    .y = [](ui::AnyHandle const& point) { return point.at("passing"); },
+                    .x = [](ui::AnyHandle const& point) { return point.at("size"); }}},
+        .yMin = 1,
+        .yMax = 100,
+        .xScale = ui::AxisScale::Log,
+        .yScale = ui::AxisScale::Log,
+        .xTicks = {{.value = 1, .label = "1 mm"}, {.value = 10}},
+        .yTicks = {{.value = 50, .label = "half"}},
+        .bands = {{.from = 20, .to = 40, .label = "zone", .tone = "warn"}},
+        .xLines = {{.value = 2, .label = "d50", .style = ui::LineStyle::Dashed}},
+    });
+    std::string const written = text(node);
+    CHECK(written ==
+          R"({"kind":"chart","summary":"Grading curve","series":[{"points":{"ref":"sieve"},"y":{"row":"passing"},)"
+          R"("x":{"row":"size"}}],"yMin":1,"yMax":100,"xScale":"log","yScale":"log",)"
+          R"("xTicks":[{"value":1,"label":"1 mm"},{"value":10}],"yTicks":[{"value":50,"label":"half"}],)"
+          R"("bands":[{"from":20,"to":40,"label":"zone","tone":"warn"}],)"
+          R"("xLines":[{"value":2,"label":"d50","style":"dashed"}]})");
+    auto const loaded = morph::ui::loadDocumentText(
+        R"({"vocab": "ui/1", "id": "sieve", "state": {"sieve": {"init": {"lit": []}}}, "view": )" + written + "}");
+    INFO((loaded ? std::string{} : loaded.error().path + ": " + loaded.error().reason));
+    CHECK(loaded.has_value());
+}
+
 // Mutation: write a stacked key-value's layout as inline (it then reads `inline`).
 TEST_CASE("author: a key-value writes its caption layout only when given", "[ui][author]") {
     CHECK(text(ui::keyValue(ui::KeyValueOptions{.items = ui::ref("pairs")})) ==

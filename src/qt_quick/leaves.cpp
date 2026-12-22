@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "qt_quick/kinds.hpp"
 
@@ -460,17 +461,30 @@ ChartImpl::ChartImpl(Context& context, ui::ContainerWidget* parent)
 // The chart as one map of numbers and strings, which the item paints in one pass: a tone or a clip as its
 // enumerator's index, -1 for no tone, and a gap as `gap` rather than a missing value.
 void ChartImpl::setData(ui::ChartData const& data) {
-    QVariantList ticks;
-    for (ui::ChartTick const& tick : data.yTicks) {
-        ticks.append(
-            QVariantMap{{QStringLiteral("value"), tick.value}, {QStringLiteral("text"), toQString(tick.text)}});
-    }
-    QVariantList lines;
-    for (ui::ChartLine const& line : data.lines) {
-        lines.append(QVariantMap{{QStringLiteral("value"), line.value},
-                                 {QStringLiteral("label"), toQString(line.label)},
-                                 {QStringLiteral("tone"), static_cast<int>(line.tone)},
-                                 {QStringLiteral("style"), static_cast<int>(line.style)}});
+    auto const ticksOf = [](std::vector<ui::ChartTick> const& from) {
+        QVariantList ticks;
+        for (ui::ChartTick const& tick : from) {
+            ticks.append(
+                QVariantMap{{QStringLiteral("value"), tick.value}, {QStringLiteral("text"), toQString(tick.text)}});
+        }
+        return ticks;
+    };
+    auto const linesOf = [](std::vector<ui::ChartLine> const& from) {
+        QVariantList lines;
+        for (ui::ChartLine const& line : from) {
+            lines.append(QVariantMap{{QStringLiteral("value"), line.value},
+                                     {QStringLiteral("label"), toQString(line.label)},
+                                     {QStringLiteral("tone"), static_cast<int>(line.tone)},
+                                     {QStringLiteral("style"), static_cast<int>(line.style)}});
+        }
+        return lines;
+    };
+    QVariantList bands;
+    for (ui::ChartBand const& band : data.bands) {
+        bands.append(QVariantMap{{QStringLiteral("from"), band.from},
+                                 {QStringLiteral("to"), band.to},
+                                 {QStringLiteral("label"), toQString(band.label)},
+                                 {QStringLiteral("tone"), static_cast<int>(band.tone)}});
     }
     QVariantList series;
     for (ui::ChartSeries const& one : data.series) {
@@ -496,8 +510,11 @@ void ChartImpl::setData(ui::ChartData const& data) {
                                {QStringLiteral("yMax"), data.yMax},
                                {QStringLiteral("barSlot"), data.barSlot},
                                {QStringLiteral("yLabel"), toQString(data.yLabel)},
-                               {QStringLiteral("ticks"), ticks},
-                               {QStringLiteral("lines"), lines},
+                               {QStringLiteral("ticks"), ticksOf(data.yTicks)},
+                               {QStringLiteral("xTicks"), ticksOf(data.xTicks)},
+                               {QStringLiteral("lines"), linesOf(data.lines)},
+                               {QStringLiteral("xLines"), linesOf(data.xLines)},
+                               {QStringLiteral("bands"), bands},
                                {QStringLiteral("series"), series}});
 }
 

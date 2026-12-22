@@ -5615,6 +5615,32 @@ struct ReferenceLine {
     LineStyle style = LineStyle::Solid;
 };
 
+/// @brief How a chart's axis places its values; pairs with the interpreter's `ChartScale`.
+enum class AxisScale : std::uint8_t {
+    Linear,  ///< At the value itself.
+    Log,     ///< At the value's decimal logarithm; the axis holds values above 0 only.
+};
+
+/// @brief A tick a `chart` gives one of its axes.
+struct AxisTick {
+    /// @brief Where it is: a number or a quantity on the value axis, a number, a date or an instant on the horizontal.
+    AnyHandle value;
+    /// @brief Its text, at most 32 characters; absent, its value.
+    AnyHandle label;
+};
+
+/// @brief A band of a `chart`: the value axis shaded from `from` to `to`.
+struct ChartBandOptions {
+    /// @brief Where it starts, below `to`.
+    AnyHandle from;
+    /// @brief Where it ends.
+    AnyHandle to;
+    /// @brief Its label, drawn inside it.
+    AnyHandle label;
+    /// @brief Its colour, a tone name; absent, `neutral`.
+    AnyHandle tone;
+};
+
 /// @brief Options of `chart`.
 struct ChartOptions {
     /// @brief The text alternative: what a reader must know from the chart.
@@ -5631,9 +5657,21 @@ struct ChartOptions {
     std::optional<int> yPlaces;
     /// @brief The value axis's unit or name.
     AnyHandle yLabel;
+    /// @brief The horizontal axis's scale; `Log` needs `x` on every series.
+    AxisScale xScale = AxisScale::Linear;
+    /// @brief The value axis's scale; `Log` takes no `Bars` series.
+    AxisScale yScale = AxisScale::Linear;
+    /// @brief The horizontal axis's ticks, at most 24, in place of the points' labels.
+    std::vector<AxisTick> xTicks;
+    /// @brief The value axis's ticks, at most 24, in place of the computed ones.
+    std::vector<AxisTick> yTicks;
+    /// @brief The bands, at most eight.
+    std::vector<ChartBandOptions> bands;
+    /// @brief The vertical reference lines, at most sixteen; a line's absent label draws none.
+    std::vector<ReferenceLine> xLines;
 };
 
-/// @brief A `chart` node: points against a numeric axis, with reference lines.
+/// @brief A `chart` node: points against linear or logarithmic axes, with reference lines, bands and given ticks.
 /// @param options The summary, the series, the lines and the axis.
 /// @return The node.
 [[nodiscard]] inline Node chart(ChartOptions const& options) {
@@ -5669,9 +5707,9 @@ struct ChartOptions {
     }
     detail::NodeWriter node{"chart"};
     node.put("summary", options.summary).raw("series", std::move(series));
-    if (!options.lines.empty()) {
+    auto const linesOf = [](std::vector<ReferenceLine> const& from) {
         Json::array_t lines;
-        for (ReferenceLine const& line : options.lines) {
+        for (ReferenceLine const& line : from) {
             Json part = Json::object_t{};
             detail::put(part, "value", line.value.json());
             if (line.label.present()) {
@@ -5685,12 +5723,61 @@ struct ChartOptions {
             }
             lines.push_back(std::move(part));
         }
-        node.raw("lines", std::move(lines));
+        return lines;
+    };
+    auto const ticksOf = [](std::vector<AxisTick> const& from) {
+        Json::array_t ticks;
+        for (AxisTick const& tick : from) {
+            Json part = Json::object_t{};
+            detail::put(part, "value", tick.value.json());
+            if (tick.label.present()) {
+                detail::put(part, "label", tick.label.json());
+            }
+            ticks.push_back(std::move(part));
+        }
+        return ticks;
+    };
+    if (!options.lines.empty()) {
+        node.raw("lines", linesOf(options.lines));
     }
     if (options.yPlaces) {
         node.raw("yPlaces", static_cast<std::int64_t>(*options.yPlaces));
     }
-    return node.put("yMin", options.yMin).put("yMax", options.yMax).put("yLabel", options.yLabel).done();
+    node.put("yMin", options.yMin).put("yMax", options.yMax).put("yLabel", options.yLabel);
+    // Each key is written only when it differs from what its absence means, so a chart without them is written as
+    // it reads.
+    if (options.xScale == AxisScale::Log) {
+        node.text("xScale", "log");
+    }
+    if (options.yScale == AxisScale::Log) {
+        node.text("yScale", "log");
+    }
+    if (!options.xTicks.empty()) {
+        node.raw("xTicks", ticksOf(options.xTicks));
+    }
+    if (!options.yTicks.empty()) {
+        node.raw("yTicks", ticksOf(options.yTicks));
+    }
+    if (!options.bands.empty()) {
+        Json::array_t bands;
+        for (ChartBandOptions const& band : options.bands) {
+            Json part = Json::object_t{};
+            detail::put(part, "from", band.from.json());
+            detail::put(part, "to", band.to.json());
+            if (band.label.present()) {
+                detail::put(part, "label", band.label.json());
+            }
+            if (band.tone.present()) {
+                detail::put(part, "tone", band.tone.json());
+            }
+            bands.push_back(std::move(part));
+        }
+        node.raw("bands", std::move(bands));
+    }
+    if (!options.xLines.empty()) {
+        node.raw("xLines", linesOf(options.xLines));
+    }
+    return node.done();
 }
 
 /// @brief A `keyValue` node.
