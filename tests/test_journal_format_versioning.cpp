@@ -127,8 +127,8 @@ TEST_CASE("journal::fromJson: throws SerializationError when v exceeds kLogForma
 // ── FileActionLog: v-too-new interacts with the existing torn-line rule ────
 
 TEST_CASE(
-    "FileActionLog::entries(): a trailing line with v newer than this build is skipped, "
-    "like any other malformed trailing line",
+    "FileActionLog::entries(): a complete trailing line with v newer than this build is refused, "
+    "like any other complete line that does not decode",
     "[journal][format][version][file]") {
     TempFile tmp{"version_trailing_future"};
     {
@@ -143,10 +143,7 @@ TEST_CASE(
             << "}\n";
     }
 
-    FileActionLog log{morph::testing::storageOwner(), tmp.path};
-    auto all = log.entries();
-    REQUIRE(all.size() == 1);
-    REQUIRE(all[0].entityKey == "acct-1");
+    REQUIRE_THROWS_AS(FileActionLog(morph::testing::storageOwner(), tmp.path), morph::journal::SerializationError);
 }
 
 TEST_CASE(

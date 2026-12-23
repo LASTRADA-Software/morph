@@ -429,6 +429,8 @@ private:
             if (input.bad() || (!sizeError && consumed < fileSize)) {
                 throw std::runtime_error("FileActionLog: reading " + _path.string() + " stopped before its end");
             }
+            // The last line ends in its '\n' when every byte read was counted once.
+            bool const lastLineComplete = !sizeError && consumed == fileSize;
             std::vector<LogEntry> out;
             for (std::size_t i = 0; i < lines.size(); ++i) {
                 // .at() outside the try, not lines[i] inside it: the loop condition
@@ -442,9 +444,11 @@ private:
                 } catch (const std::exception& exc) {
                     // A crash between `append`'s `fwrite` and the next flush can leave
                     // a truncated final line. Tolerate exactly that — skip a malformed
-                    // *trailing* line so the rest of the log stays readable — but a
-                    // malformed line mid-file is genuine corruption and is re-thrown.
-                    if (i + 1 == lines.size()) {
+                    // trailing line without its '\n' so the rest of the log stays
+                    // readable. A complete line that does not decode is not a torn
+                    // write, wherever it is: tolerating it as the last line would let
+                    // the next append push it inside, after which no read succeeds.
+                    if (i + 1 == lines.size() && !lastLineComplete) {
                         ::morph::log::logWarn("FileActionLog: skipping malformed trailing line in " + _path.string() +
                                               ": " + std::string{exc.what()});
                         break;

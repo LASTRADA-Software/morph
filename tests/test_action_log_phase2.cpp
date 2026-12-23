@@ -251,6 +251,30 @@ TEST_CASE("FileActionLog: a journal read that stops before the end of the file i
     // The damaged line is not the last, so the journal is refused rather than read as its first entry alone.
     REQUIRE_THROWS_AS(FileActionLog(morph::testing::storageOwner(), tmp.path), morph::journal::SerializationError);
 }
+// Mutation: skip any malformed last line -> the log opens, takes an append, and is never readable again.
+TEST_CASE("FileActionLog: a complete last line that does not decode is refused at open, not skipped",
+          "[action_log][phase2][file]") {
+    TempFile const tmp{"file_bad_complete_tail"};
+    {
+        FileActionLog log{morph::testing::storageOwner(), tmp.path};
+        log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "1"));
+        log.flush();
+    }
+    {
+        std::ofstream raw{tmp.path, std::ios::app};
+        raw << "not json at all\n";
+    }
+    REQUIRE_THROWS_AS(FileActionLog(morph::testing::storageOwner(), tmp.path), morph::journal::SerializationError);
+    // Refused, the file is as it was: the good entry and the damaged line, nothing appended after them.
+    std::ifstream check{tmp.path};
+    std::string first;
+    std::string second;
+    std::string third;
+    REQUIRE(std::getline(check, first));
+    REQUIRE(std::getline(check, second));
+    CHECK(second == "not json at all");
+    CHECK_FALSE(std::getline(check, third));
+}
 // ── Save action end-to-end: SessionLog + FileActionLog, the pattern the design
 // doc asked for ("wire sessionLog.checkpoint(sink) into a real Save action's
 // completion handler") ──────────────────────────────────────────────────────
