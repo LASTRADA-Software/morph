@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "../../attributes.hpp"
 #include "../model.hpp"
 #include "../procedure_types.hpp"
 #include "../strand.hpp"
@@ -77,8 +78,9 @@ public:
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 
 namespace scope {
-/// The host the calling thread's Task handler is starting under; null outside such a start.
-inline thread_local std::shared_ptr<IProcedureHost> const* current = nullptr;
+/// The host the calling thread's Task handler is starting under; null outside such a start. One object per process:
+/// a backend in one shared object names the host that a procedure compiled into another reads.
+MORPH_PROCESS_UNIQUE inline thread_local std::shared_ptr<IProcedureHost> const* current = nullptr;
 }  // namespace scope
 
 /// @brief Names @p host as the host of the Task handler a backend starts in this scope.
