@@ -537,14 +537,14 @@ comments included:
 
 | File | Before | After | Delta |
 |---|---|---|---|
-| `include/morph/core/detail/protocol_client.hpp` (new) | — | 608 | +608 |
-| `include/morph/core/detail/reply_router.hpp` | 159 | 199 | +40 |
+| `include/morph/core/detail/protocol_client.hpp` (new) | — | 638 | +638 |
+| `include/morph/core/detail/reply_router.hpp` | 159 | 139 | −20 |
 | `include/morph/core/remote.hpp` | 4238 | 4222 | −16 |
 | `include/morph/net/socket_backend.hpp` | 1364 | 785 | −579 |
 | `include/morph/qt/qt_websocket_backend.hpp` | 596 | 431 | −165 |
 | `src/qt/qt_websocket_backend.cpp` | 673 | 192 | −481 |
 
-**Net library code: −593**, against the −290 below which the change was not
+**Net library code: −623**, against the −290 below which the change was not
 worth merging. The client tests add lines and are not counted.
 
 ## What would change this design

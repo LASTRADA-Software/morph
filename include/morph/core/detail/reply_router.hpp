@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 
 #include "../backend.hpp"
@@ -22,19 +19,15 @@
 ///        backend that talks to a `RemoteServer` over a real (or simulated)
 ///        connection.
 ///
-/// Two pieces live here, both extracted out of `net::SocketBackend` because
-/// they are a pure function of a decoded `wire::Envelope` and an in-memory
-/// map — no socket, no thread, no server — and so are worth testing directly
-/// rather than through a bound TCP port:
+/// The pieces are pure functions of a decoded `wire::Envelope` — no socket,
+/// no thread, no server — so they are tested directly rather than through a
+/// bound TCP port:
 ///
-///   * `classifyExecuteReply` — the ok/timeout/err triage. It had been
-///     open-coded three times (`net/socket_backend.hpp`,
-///     `core/remote.hpp`'s `SimulatedRemoteBackend`, `src/qt/
-///     qt_websocket_backend.cpp`) and the Qt copy had already drifted to a
-///     hand-typed `"timeout"` literal, which is exactly the drift
-///     `wire::kExecuteTimeoutMessage` exists to prevent.
-///   * `PendingCallTable` — call-id allocation plus the pending-completion
-///     map, owned by the backend's I/O loop.
+///   * `classifyExecuteReply` — the ok/timeout/err triage, matching the timeout
+///     on `wire::kExecuteTimeoutMessage` rather than a literal of its own.
+///   * `settleExecuteReply` — settles a matched execute reply from it.
+///   * `routeEvent` — recognises a server-initiated event before any reply
+///     matching.
 ///
 /// @par Why `core/detail/` and not `net/detail/`
 /// `core/remote.hpp` is one of the consumers and ships in the base `morph`
@@ -151,65 +144,5 @@ inline void settleExecuteReply(::morph::async::detail::CompletionState<std::shar
     }
     return true;
 }
-
-/// @brief The map of in-flight calls, keyed by call id, owned by one executor.
-///
-/// @tparam PendingT Backend-specific per-call state (the `Completion` state,
-///         the result deserializer, the callback executor). Must be movable.
-///
-/// Owns the call-id counter as well as the map, so the two cannot be
-/// allocated and stored by different owners by accident. Neither is
-/// synchronised: the table belongs to its backend's owner — for
-/// `net::SocketBackend`, the I/O loop — and every call is made in a task that
-/// owner runs. Allocating an id, filing the record, writing the request, and
-/// finding the record again when the reply arrives are all loop tasks, so a
-/// disconnect sweep cannot fall between a connected check and an insert: they
-/// are one task, and the sweep is another.
-template <class PendingT>
-class PendingCallTable {
-public:
-    /// @brief The drained-map type returned by `drain()`.
-    using Map = std::unordered_map<std::uint64_t, PendingT>;
-
-    /// @brief Allocates the next call id.
-    ///
-    /// Starts at 1: a reply with `callId == 0` names no request, so no
-    /// request is ever filed under it.
-    /// @return A call id not previously returned by this table.
-    [[nodiscard]] std::uint64_t nextCallId() noexcept { return ++_nextCallId; }
-
-    /// @brief Files @p pending under @p callId, replacing any existing entry.
-    /// @param callId  Id to file @p pending under.
-    /// @param pending Per-call state to store.
-    void insert(std::uint64_t callId, PendingT pending) { _map.insert_or_assign(callId, std::move(pending)); }
-
-    /// @brief Removes the entry for @p callId and returns it.
-    /// @param callId Call id carried by an incoming reply.
-    /// @return The stored state, or `std::nullopt` if no such call is in flight
-    ///         (a late or already-cancelled reply).
-    [[nodiscard]] std::optional<PendingT> take(std::uint64_t callId) {
-        auto node = _map.extract(callId);
-        if (node.empty()) {
-            return std::nullopt;
-        }
-        return std::optional<PendingT>{std::move(node.mapped())};
-    }
-
-    /// @brief Removes every entry and returns them, leaving the table empty.
-    ///
-    /// Returns rather than resolves so the caller settles the drained
-    /// completions with the table already empty: settling one may re-enter
-    /// the backend and file a new call.
-    /// @return Every entry that was in flight, keyed by call id.
-    [[nodiscard]] Map drain() { return std::exchange(_map, {}); }
-
-    /// @brief Number of calls currently in flight.
-    /// @return The number of filed entries.
-    [[nodiscard]] std::size_t size() const noexcept { return _map.size(); }
-
-private:
-    std::uint64_t _nextCallId{0};
-    Map _map;
-};
 
 }  // namespace morph::backend::detail

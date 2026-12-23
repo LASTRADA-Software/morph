@@ -24,6 +24,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -32,7 +33,6 @@
 
 namespace {
 
-using ::morph::backend::detail::PendingCallTable;
 using ::morph::backend::detail::routeEvent;
 
 struct InlineExec final : ::morph::exec::IExecutor {
@@ -59,8 +59,8 @@ TEST_CASE("make_event_round_trips_through_encode_and_route", "[push][channel]") 
 }
 
 TEST_CASE("reply_router_routes_event_before_call_match", "[push][channel]") {
-    PendingCallTable<int> table;
-    table.insert(0, 7);
+    // A call filed under id 0 stands for the pending table an event must not reach.
+    std::unordered_map<std::uint64_t, int> const table{{0, 7}};
 
     int calls = 0;
     auto const handler = [&](::morph::wire::EventBody const& /*event*/) { ++calls; };
