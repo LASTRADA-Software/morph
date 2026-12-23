@@ -130,6 +130,23 @@ inline constexpr std::int64_t kFirstEditableSecond = kFirstEditableDay * 86'400;
 /// @brief The last second a date-time input edits, 9999-12-31T23:59:59, in seconds since the epoch.
 inline constexpr std::int64_t kLastEditableSecond = ((kLastEditableDay + 1) * 86'400) - 1;
 
+/// @brief Whether @p instant can be sent: the wire spells an instant with a four-digit year, so it must lie in the
+///        years 0000 to 9999 in UTC.
+/// @param instant The instant, in UTC.
+/// @param context The messages.
+/// @return The error for an instant outside that range; none inside it.
+[[nodiscard]] inline std::optional<FieldError> instantRangeError(std::chrono::sys_seconds instant,
+                                                                 ValueContext const& context) {
+    auto const seconds = instant.time_since_epoch().count();
+    if (seconds < kFirstEditableSecond) {
+        return fieldError("below-minimum", context);
+    }
+    if (seconds > kLastEditableSecond) {
+        return fieldError("above-maximum", context);
+    }
+    return std::nullopt;
+}
+
 /// @brief The `int` canonical integer digits spell.
 /// @param digits Canonical integer text.
 /// @return The value; `null` beyond int64.
@@ -500,11 +517,21 @@ struct DraftItem {
             }
             return WireValue{.json = quote(text), .value = ui::Value{std::string{text}}};
         case FieldKind::DateTime: {
-            auto const wall = parseWallClock(text);
-            if (!wall) {
+            // A draft ending in `Z` is already UTC: how a value the display zone cannot show in the years 0000 to
+            // 9999 is loaded (see `decodeScalar`), so it is sent back unchanged.
+            std::optional<std::chrono::sys_seconds> inUtc;
+            if (auto const wall = parseWallClock(text)) {
+                inUtc = *wall - std::chrono::minutes{context.displayOffsetMinutes};
+            } else if (text.ends_with('Z')) {
+                inUtc = parseWallClock(text.substr(0, text.size() - 1));
+            }
+            if (!inUtc) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            std::string const utc = formatUtc(*wall - std::chrono::minutes{context.displayOffsetMinutes});
+            if (auto const range = instantRangeError(*inUtc, context)) {
+                return std::unexpected(*range);
+            }
+            std::string const utc = formatUtc(*inUtc);
             auto const instant = time::DateTime::fromIso8601(utc);
             return WireValue{.json = quote(utc), .value = instant ? ui::Value{*instant} : ui::Value{}};
         }
@@ -602,8 +629,16 @@ struct DraftItem {
         case FieldKind::DateTime: {
             auto const* const text = value.get_if<std::string>();
             auto const instant = text == nullptr ? std::nullopt : parseInstant(*text);
-            return instant ? formatWallClock(*instant + std::chrono::minutes{context.displayOffsetMinutes})
-                           : std::string{};
+            if (!instant || instantRangeError(*instant, context)) {
+                return {};
+            }
+            auto const shown = *instant + std::chrono::minutes{context.displayOffsetMinutes};
+            // Past the years 0000 to 9999 in the display zone (`9999-12-31T23:59:59Z` east of UTC), the wall clock
+            // has no four-digit spelling: the draft is the UTC instant itself, which the encoder sends back as it is.
+            if (instantRangeError(shown, context)) {
+                return formatUtc(*instant);
+            }
+            return formatWallClock(shown);
         }
         case FieldKind::EpochDateTime:
         case FieldKind::EpochDate: {

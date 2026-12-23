@@ -162,7 +162,13 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   unreduced `{num: digits·10^(d−places)·n, den: 10^d·m, dp: canonical places}` — the bytes the body corpus pins.
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
-- A date-time is the wall clock typed in the display zone, sent as UTC.
+- A date-time is the wall clock typed in the display zone, sent as UTC. What is sent always lies in the years 0000 to
+  9999 in UTC, both inclusive: a wall clock that is outside them in UTC is refused (`below-minimum`,
+  `above-maximum`), never sent as year 10000 or -1 (an epoch count has no such spelling, so an `EpochDateTime` keeps
+  the display zone's range below). A loaded instant outside
+  them is blank. One inside them whose wall clock in the display zone is not (`9999-12-31T23:59:59Z` one hour east)
+  loads as the UTC instant itself, `9999-12-31T23:59:59Z`, and a draft ending in `Z` is read as UTC, so the load
+  followed by a save sends the same instant.
 - An `EpochDate` or `EpochDateTime` holds what its input edits: the years 0000 to 9999, for a date-time in the display
   zone. That is days -719528 (0000-01-01) to 2932896 (9999-12-31), and at offset 0 seconds -62167219200 to
   253402300799, both inclusive; a display zone east of UTC moves the second range earlier by its offset, one west of
