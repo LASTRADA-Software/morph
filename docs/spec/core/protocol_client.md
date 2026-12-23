@@ -23,7 +23,6 @@
 - [Closed sets](#closed-sets)
 - [Platform](#platform)
 - [Tests owed](#tests-owed)
-- [Line count](#line-count)
 - [What would change this design](#what-would-change-this-design)
 
 ## What is shared, and what is not
@@ -511,23 +510,6 @@ The client has no platform code. What differs stays in the transports:
   client with its rule removed: drop the FIFO, skip the strong reference, run
   the disconnect handler on a failed attempt.
 
-## Line count
-
-Measured on the built change, non-blank lines in `include/morph` and `src`,
-comments included:
-
-| File | Before | After | Delta |
-|---|---|---|---|
-| `include/morph/core/detail/protocol_client.hpp` (new) | — | 638 | +638 |
-| `include/morph/core/detail/reply_router.hpp` | 159 | 139 | −20 |
-| `include/morph/core/remote.hpp` | 4238 | 4222 | −16 |
-| `include/morph/net/socket_backend.hpp` | 1364 | 785 | −579 |
-| `include/morph/qt/qt_websocket_backend.hpp` | 596 | 431 | −165 |
-| `src/qt/qt_websocket_backend.cpp` | 673 | 192 | −481 |
-
-**Net library code: −623**, against the −290 below which the change was not
-worth merging. The client tests add lines and are not counted.
-
 ## What would change this design
 
 - **A per-transport branch inside the client.** If a client entry point needs
@@ -538,6 +520,3 @@ worth merging. The client tests add lines and are not counted.
   [Rules the client keeps](#rules-the-client-keeps), that rule becomes a
   client option. If more than one rule needs an option, the shared client is
   not worth its cost.
-- **The measured delta.** A change that brings the net saving below 290
-  non-blank library lines means the shared client is no longer paying for
-  itself.
