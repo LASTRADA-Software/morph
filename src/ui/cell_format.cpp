@@ -400,6 +400,17 @@ table::Cell cellOfOperand(std::string_view operand, table::TableColumn const& co
             if (read.ec == std::errc{} && read.ptr == std::to_address(text.end()) && !text.empty()) {
                 return table::Cell{value};
             }
+            // A date's operand is the ISO text `operandOf` writes; the day or second count is read too.
+            table::IsoDateParser const iso;
+            if (column.info.kind == ColumnKind::Date) {
+                if (auto const day = iso.parseDate(text, {})) {
+                    return table::Cell{*day};
+                }
+            } else if (column.info.kind == ColumnKind::DateTime) {
+                if (auto const second = iso.parseDateTime(text, {})) {
+                    return table::Cell{*second};
+                }
+            }
             return table::Cell{text};
         }
         case ColumnKind::Decimal:

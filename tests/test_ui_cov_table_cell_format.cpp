@@ -351,7 +351,7 @@ TEST_CASE("cov cell format: cellOfOperand reads an operand by the column's kind 
     CHECK(cellOfOperand("12x", column(ColumnKind::Integer)) == Cell{std::string{"12x"}});
     CHECK(cellOfOperand("", column(ColumnKind::Key)) == Cell{std::string{}});
     CHECK(cellOfOperand("20000", column(ColumnKind::Date)) == Cell{std::int64_t{20'000}});
-    CHECK(cellOfOperand("2024-10-04", column(ColumnKind::DateTime)) == Cell{std::string{"2024-10-04"}});
+    CHECK(cellOfOperand("2024-10-04x", column(ColumnKind::DateTime)) == Cell{std::string{"2024-10-04x"}});
     CHECK(cellOfOperand("1.5", column(ColumnKind::Decimal)) == Cell{dec("1.5")});
     CHECK(cellOfOperand("x", column(ColumnKind::Quantity)) == Cell{std::string{"x"}});
     CHECK(cellOfOperand("0.5", column(ColumnKind::Number)) == Cell{0.5});
@@ -410,4 +410,16 @@ TEST_CASE("cov cell format: distinctTexts keeps a date bucket's server text and 
     };
     auto const texts = morph::ui::distinctTexts(alike, column(ColumnKind::Decimal, {.decimals = 2}), formatFor("en"));
     CHECK(texts == std::vector<std::string>{"0.124", "0.123", "range"});
+}
+
+// Mutation: `cellOfOperand` reading a date's operand only as a day or second count: the ISO operand stays text and
+// shows as it is, not in the column's pattern.
+TEST_CASE("cov cell format: a date's ISO operand reads back and shows in the column's pattern",
+          "[ui][cell_format][cov]") {
+    using morph::ui::cellOfOperand;
+    CHECK(cellOfOperand("2024-10-04", column(ColumnKind::Date)) == Cell{std::int64_t{20'000}});
+    CHECK(cellOfOperand("2024-10-04T00:00:00Z", column(ColumnKind::DateTime)) == Cell{std::int64_t{20'000} * 86'400});
+    std::vector<morph::table::DistinctValue> const days{{.text = {}, .operand = "2024-10-04", .count = 1}};
+    CHECK(morph::ui::distinctTexts(days, column(ColumnKind::Date, {.date = "dd-MMM-yyyy"}), formatFor("en")) ==
+          std::vector<std::string>{"04-Oct-2024"});
 }

@@ -182,6 +182,9 @@ struct Digits {
                                                              DisplayUnits const& units = {});
 
 /// @brief The cell an operand names in @p column: `operandOf`'s inverse for the column's kind.
+///
+/// A `Date` operand is ISO text (`2024-01-01`) or a count of days, a `DateTime` operand an ISO instant or a count of
+/// seconds.
 /// @param operand The operand.
 /// @param column  The column.
 /// @param units   What a `Measure` operand's unit id is found in.
