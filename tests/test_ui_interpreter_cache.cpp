@@ -490,3 +490,25 @@ TEST_CASE("an_updates_reply_patches_a_row_in_a_map_of_maps_at_the_end_of_its_pat
           R"({"header":{"rows":{"g":{"h":{"code":"b","name":"z"}},"k":{"code":"a","name":"x"}}}})");
     CHECK(h.dispatcher.count("Push_Header") == 1);
 }
+
+// Mutation: any record with a member of the key's name is a row (the entry named `code` is taken for the row's key,
+// and neither row is patched).
+TEST_CASE("an_updates_reply_patches_rows_in_a_map_with_an_entry_named_like_the_key_field",
+          "[ui][interpreter][cache]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "header",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+      "view": { "kind": "text", "text": "x" } })");
+    REQUIRE(h.dispatcher.count("Push_Header") == 1);
+    h.reply(0, R"({"header":{"rows":{"code":{"code":"b","name":"y"},"k":{"code":"a","name":"x"}}}})");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"b","name":"z"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"a","name":"w"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.settle();
+    CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+          R"({"header":{"rows":{"code":{"code":"b","name":"z"},"k":{"code":"a","name":"w"}}}})");
+    CHECK(h.dispatcher.count("Push_Header") == 1);
+}

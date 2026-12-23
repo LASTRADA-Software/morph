@@ -608,13 +608,28 @@ namespace {
     return members;
 }
 
+/// @brief The key of the row a record is, when it is one.
+///
+/// A key is a scalar and a row a record: a record whose member of the key's name holds a record or a list is a map
+/// with an entry of that name, not a row, as core's walk reads it.
+/// @param record   The record.
+/// @param keyField The record's key field.
+/// @return The key, or null when the record is not a row.
+[[nodiscard]] Value const* rowKeyOf(ValueRecord const& record, std::string_view keyField) {
+    auto const found = record.find(keyField);
+    if (found == record.end() || found->second.asRecord() != nullptr || found->second.asList() != nullptr) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
 /// @brief The rows of a keyed record that a value holds at a path.
 ///
 /// A list on the way is looked through, as the result walker looks through a `std::vector`. A map adds no member to
 /// the path, and its keys can spell the next member, so a record on the way is followed through the member when it has
 /// one and through each of its values with the member still to follow. A struct searched that way only finds more rows
-/// to patch by key. At the path's end a record with the key field is a row, and a record without it is a map whose
-/// values are rows, lists of rows or further maps.
+/// to patch by key. At the path's end a record with a scalar key field is a row (see `rowKeyOf`), and any other is a
+/// map whose values are rows, lists of rows or further maps.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
@@ -642,7 +657,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         }
         return;
     }
-    if (record->contains(keyField)) {
+    if (rowKeyOf(*record, keyField) != nullptr) {
         out.push_back(&value);
         return;
     }
@@ -698,7 +713,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
 
 /// @brief Patches the keyed rows in every value of a record that is a map.
 ///
-/// Below the path's end only the values that are records or lists are followed: a record without the key field there
+/// Below the path's end only the values that are records or lists are followed: a record that is no row there
 /// is a further map of rows, as core's walk reads it.
 /// @param record   The record.
 /// @param path     The members still to follow from each value.
@@ -744,8 +759,8 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         }
         return patched ? std::optional<Value>{Value{std::move(*patched)}} : std::nullopt;
     }
-    if (auto const key = record->find(keyField); key != record->end()) {
-        auto const row = rows.find(canonicalJson(key->second));
+    if (Value const* const key = rowKeyOf(*record, keyField)) {
+        auto const row = rows.find(canonicalJson(*key));
         return row == rows.end() ? std::nullopt : std::optional<Value>{*row->second};
     }
     return patchKeyedMembers(*record, path, keyField, rows);
