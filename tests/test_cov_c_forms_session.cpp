@@ -434,3 +434,50 @@ TEST_CASE("a reply's row error names the row that was sent, wherever it is when 
         }
     }
 }
+
+// Mutation: call the host's evaluate/derive directly instead of through callHost, or tell `refused` before the round
+// settles -> the round stays Running and no later round is sent.
+TEST_CASE("a derive call that throws, returns an empty Completion or whose refused callback throws ends its round",
+          "[covc][forms][session]") {
+    enum class Fault : std::uint8_t { Throws, Empty, RefusedThrows };
+    Fault const fault = GENERATE(Fault::Throws, Fault::Empty, Fault::RefusedThrows);
+    bool const viaEvaluation = GENERATE(true, false);
+    // The refused callback is a derive call's alone.
+    bool const evaluation = fault != Fault::RefusedThrows && viaEvaluation;
+    CAPTURE(static_cast<int>(fault), evaluation);
+    Harness harness;
+    auto const form = harness.session("Derived", kDerived);
+    int calls = 0;
+    auto const call = [&](std::string const&) -> morph::async::Completion<std::string> {
+        ++calls;
+        switch (fault) {
+            case Fault::Throws:
+                throw std::runtime_error{"channel closed"};
+            case Fault::Empty:
+                return {};
+            case Fault::RefusedThrows:
+            default:
+                break;
+        }
+        auto [completion, promise] = morph::async::Completion<std::string>::makeSettleable(&harness.owner);
+        // `name` is no derived member, so the round refuses it.
+        promise.resolve(R"({"values":[{"path":"name","value":"x"}]})");
+        return std::move(completion);
+    };
+    morph::forms::DeriveOptions options;
+    if (evaluation) {
+        options.evaluate = call;
+    } else {
+        options.derive = call;
+    }
+    options.refused = [](std::vector<std::string> const&) { throw std::runtime_error{"host callback"}; };
+    form->deriveWith(std::move(options));
+    form->noteCommit();
+    harness.settle();
+    CHECK(calls == 1);
+    CHECK(form->deriveState() ==
+          (fault == Fault::RefusedThrows ? morph::forms::DeriveState::Current : morph::forms::DeriveState::Failed));
+    form->noteCommit();
+    harness.settle();
+    CHECK(calls == 2);
+}

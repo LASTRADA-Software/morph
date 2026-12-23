@@ -460,7 +460,10 @@ edit, so a round never replaces a draft the user typed.
   a round starts at once.
 - **A round** captures itself (`captureRound()`: the next sequence, `partialBody()`, and the row keys of every
   collection by `FieldState::path()`), sets `deriveState()` to `Running`, and sends the evaluation and the derive call,
-  each when set, with that body. At most one round is in flight.
+  each when set, with that body. At most one round is in flight. Both host calls are made through `async::callHost`:
+  one that throws or returns an empty `Completion` fails the round (`Failed`), never leaves it `Running`. The round
+  settles before `DeriveOptions::refused` is told what a derive reply refused, so a callback that throws cannot hold
+  off the next round.
 - **`partialBody()`** is the body as far as it encodes: every top-level field that encodes; an Object or a collection
   member by member, a blank member or one that does not encode left out; every row written, in order, `{}` for a row
   with nothing. A left-out member decodes to its default on the server.

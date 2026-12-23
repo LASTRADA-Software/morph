@@ -14,6 +14,7 @@
 #include <morph/attributes.hpp>
 #include <morph/core/callback_scope.hpp>
 #include <morph/core/completion.hpp>
+#include <morph/core/host_call.hpp>
 #include <morph/forms/derive.hpp>
 #include <morph/forms/engine/detail/text.hpp>
 #include <morph/forms/engine/field_model.hpp>
@@ -1607,7 +1608,9 @@ void FormSession::startRound() {
     std::uint64_t const sequence = _round->round.sequence;
     std::string const body = _round->round.body;
     if (_derive.evaluate) {
-        _derive.evaluate(body)
+        // Through `callHost`: a host call that throws or returns an empty Completion settles the round as failed
+        // instead of leaving it running, which would hold off every later round.
+        async::callHost(runtime().owner(), [&] { return _derive.evaluate(body); })
             .then(_deriveScope.token(),
                   [this, sequence](std::string const& reply) {
                       if (_round && _round->round.sequence == sequence) {
@@ -1619,22 +1622,25 @@ void FormSession::startRound() {
                      [this, sequence](std::exception_ptr const&) { settled(sequence, true, true); });
     }
     if (_derive.derive) {
-        _derive.derive(R"({"body":)" + body + "}")
+        async::callHost(runtime().owner(), [&] { return _derive.derive(R"({"body":)" + body + "}"); })
             .then(_deriveScope.token(),
                   [this, sequence](std::string const& reply) {
                       bool failed = false;
+                      std::vector<std::string> refused;
                       if (_round && _round->round.sequence == sequence) {
                           Derived values;
                           if (auto const error = glz::read<glz::opts{.error_on_unknown_keys = false}>(values, reply)) {
                               failed = true;
                           } else {
-                              DeriveLoad const load = loadDerived(_round->round, values);
-                              if (!load.refused.empty() && _derive.refused) {
-                                  _derive.refused(load.refused);
-                              }
+                              refused = loadDerived(_round->round, values).refused;
                           }
                       }
+                      // Settled before the host hears of what was refused, so its callback cannot leave the round
+                      // running by throwing.
                       settled(sequence, false, failed);
+                      if (!refused.empty() && _derive.refused) {
+                          _derive.refused(refused);
+                      }
                   })
             .onError(_deriveScope.token(),
                      [this, sequence](std::exception_ptr const&) { settled(sequence, false, true); });
