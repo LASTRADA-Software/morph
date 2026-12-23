@@ -1057,6 +1057,31 @@ TEST_CASE("tui table: Up on the first row focuses the header; Left, Right, Shift
     cells.clear();
 }
 
+// Mutation: Up reaching the header only from place 0 (`cursorPlace(...) == 0`): with a heading first, the first data
+// row is place 1 and the header is never focused.
+TEST_CASE("tui table: Up on the first data row below a heading focuses the header", "[tui]") {
+    Harness harness{40, 5};
+    auto const table = harness.make<TableImpl>(nullptr);
+    table->setColumns({{.label = "Name", .sortable = true}, {.label = "Qty", .sortable = true}});
+    auto const heading = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    auto const title = harness.make<TextImpl>(heading.get());
+    title->setText("Group");
+    table->setRowHeading(*heading);
+    auto const row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    std::vector<std::unique_ptr<TextImpl>> cells;
+    for (std::string const text : {"apple", "3"}) {
+        cells.push_back(harness.make<TextImpl>(row.get()));
+        cells.back()->setText(text);
+    }
+    table->setRowKey(*row, key(1));
+    table->setSelectionMode(ui::SelectionMode::Single);
+    static_cast<void>(harness.draw());
+    harness.focus(*table);
+    CHECK(harness.key(KeyCode::Up) == EventResult::Handled);
+    CHECK(table->focusedHeader().has_value());
+    cells.clear();
+}
+
 namespace {
 
 /// A table of the given columns, one row holding a text per column.

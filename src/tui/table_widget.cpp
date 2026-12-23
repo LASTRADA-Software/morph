@@ -1383,10 +1383,14 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
     if (_headerFocus) {
         return headerKey(key);
     }
-    // Up on the first row goes to the header.
+    // Up on the first data row goes to the header: a heading above it is passive, and the cursor never rests there.
     if (_showHeader && headerActs() && isKey(key, KeyCode::Up) &&
         ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None) {
-        bool const first = _source ? (!_focusCell || _focusCell->first == 0) : cursorPlace(shownChildren()) == 0;
+        auto const firstData = [this] {
+            auto const rows = shownChildren();
+            return rows.empty() || cursorPlace(rows) == dataPlace(rows, 0, Direction::Forward);
+        };
+        bool const first = _source ? (!_focusCell || _focusCell->first == 0) : firstData();
         if (first) {
             focusHeader();
             return EventResult::Handled;
