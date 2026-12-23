@@ -21,6 +21,7 @@
 #include "../session/session.hpp"
 #include "action_refusal.hpp"
 #include "change_types.hpp"
+#include "detail/utf8_validator.hpp"
 #include "profiler.hpp"
 
 namespace morph::wire {
@@ -1340,6 +1341,13 @@ inline std::string encode(const Envelope& env, BodyForm form, const WireCodecOps
         // Unreachable through any `Envelope` value -- see `WireCodecOps` for
         // why, and for how a test covers this arm anyway.
         throw std::runtime_error("envelope encode failed: " + glz::format_error(errCode, out));
+    }
+    // A string field can hold bytes that are not UTF-8: a parse error quoting a
+    // body cut inside a character, a result read from a Latin-1 source. Every
+    // receiver refuses such a message and drops the connection, so each bad
+    // byte is replaced here, the one place every reply and request is written.
+    if (!detail::isValidUtf8(out)) {
+        out = detail::repairUtf8(out);
     }
     return out;
 }
