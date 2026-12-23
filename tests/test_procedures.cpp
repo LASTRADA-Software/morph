@@ -281,6 +281,12 @@ inline std::int64_t add(PtAccount& account, std::int64_t amount) {
 
 // A procedure's signature is fixed: the action and the context by reference, both owned by the runner for as long as
 // the coroutine runs.
+// GCC 15 in a release build reports the temporaries it makes for `auto [h] = co_await context.acquire<M>(...)` in a
+// coroutine's frame as maybe used uninitialized; they are written before the binding reads them.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 // NOLINTBEGIN(cppcoreguidelines-avoid-reference-coroutine-parameters)
 inline core::async::Task<PtBalances> transfer(const PtTransfer& action, ProcedureContext& context) {
     probe().attempts.fetch_add(1);
@@ -454,6 +460,9 @@ inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureCont
     co_return 1;
 }
 // NOLINTEND(cppcoreguidelines-avoid-reference-coroutine-parameters)
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 }  // namespace proc_test
 
