@@ -608,6 +608,26 @@ TEST_CASE("units: a load across a swap to another lineage is not stored", "[tabl
     CHECK(rigged.read(1) == LevelRead::Unloaded);
 }
 
+// Mutation: a key counted in flight whatever lineage its load was issued under (`inFlightNow` without the lineage):
+// the want made after the swap is swallowed by the load that is then dropped, and key 1 never loads.
+TEST_CASE("units: a key wanted again after a swap to another lineage loads under the new one", "[table][measure]") {
+    LineageRig* rig = nullptr;
+    bool swapped = false;
+    LineageRig rigged{[&rig, &swapped] {
+        if (swapped) {
+            return;
+        }
+        swapped = true;
+        rig->current = buildRegistry();  // another lineage, while the first load runs
+        REQUIRE(rig->cache.want(std::vector<RowId>{RowId{std::int64_t{1}}}, LevelUse::Display));
+    }};
+    rig = &rigged;
+    REQUIRE(rigged.cache.want(std::vector<RowId>{RowId{std::int64_t{1}}}, LevelUse::Display));
+    CHECK(rigged.cache.stats().droppedLoads == 1);
+    CHECK(rigged.cache.stats().loaderCalls == 2);
+    CHECK(rigged.read(1) == LevelRead::Loaded);
+}
+
 // Mutation: a want and a store not checking the lineage before they add values (key 1, loaded under the old
 // lineage, is still read Loaded after key 2 is stored under the new one).
 TEST_CASE("units: a load under another lineage drops the values of the old one first", "[table][measure]") {

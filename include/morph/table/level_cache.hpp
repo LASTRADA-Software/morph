@@ -764,8 +764,9 @@ private:
             return (want << 32U) | (0xFFFF'FFFFULL - (static_cast<std::uint64_t>(index) & 0xFFFF'FFFFULL));
         }
 
-        // Under the writer mutex: the next batch, display first, highest priority first, its keys marked in flight.
-        [[nodiscard]] std::vector<Loading> takeBatch() {
+        // Under the writer mutex: the next batch, display first, highest priority first, its keys marked in flight
+        // under @p lineage, the unit lineage read just before.
+        [[nodiscard]] std::vector<Loading> takeBatch(std::uint64_t lineage) {
             std::vector<Loading> out;
             auto const started = ++sequence;
             for (auto const use : {LevelUse::Display, LevelUse::Order}) {
@@ -780,10 +781,18 @@ private:
                 }
             }
             running = !out.empty();
+            if (running) {
+                loadLineage.store(lineage);
+            }
             return out;
         }
 
-        [[nodiscard]] bool inFlightNow(RowId const& key) const {
+        // A key whose load was issued under another unit lineage than @p lineage is not in flight: that load is
+        // dropped when it returns, and a want made since must queue the key again.
+        [[nodiscard]] bool inFlightNow(RowId const& key, std::uint64_t lineage) const {
+            if (lineage != loadLineage.load()) {
+                return false;
+            }
             auto const found = inFlight.find(key);
             if (found == inFlight.end() || found->second.first != epoch) {
                 return false;
@@ -967,6 +976,7 @@ private:
                 }
             }
             auto const protect = use == LevelUse::Order && pass == Pass::Protect;
+            auto const lineage = core->unitLineage();
             std::uint64_t want = 0;
             std::size_t hit = 0;
             std::vector<Loading> batch;
@@ -1009,13 +1019,13 @@ private:
                         pending.holders = pending.until > nowTicks ? pending.holders + 1 : 1;
                         pending.until = std::max(pending.until, until);
                     }
-                    if (!core->inFlightNow(key)) {
+                    if (!core->inFlightNow(key, lineage)) {
                         core->enqueue(key, use, core->priorityOf(want, index));
                     }
                 }
                 if (last == keys.size()) {
                     if (!core->running) {
-                        batch = core->takeBatch();
+                        batch = core->takeBatch(lineage);
                     }
                     break;
                 }
@@ -1037,6 +1047,7 @@ private:
         static void requeue(std::shared_ptr<Core> const& core, std::span<RowId const> keys, Clock::time_point when) {
             std::uint64_t want = 0;
             std::vector<Loading> batch;
+            auto const lineage = core->unitLineage();
             for (std::size_t first = 0;; first += detail::kWantChunk) {
                 std::scoped_lock const lock{core->writer};
                 if (first == 0) {
@@ -1055,13 +1066,13 @@ private:
                         core->recheckAt(slot->failedAt + core->retryDelay(slot->failures));
                         continue;
                     }
-                    if (!core->inFlightNow(key)) {
+                    if (!core->inFlightNow(key, lineage)) {
                         core->enqueue(key, LevelUse::Order, core->priorityOf(want, index));
                     }
                 }
                 if (last == keys.size()) {
                     if (!core->running) {
-                        batch = core->takeBatch();
+                        batch = core->takeBatch(lineage);
                     }
                     break;
                 }
@@ -1271,6 +1282,7 @@ private:
             loaderCalls.fetch_add(1);
             // The registry the loader numbers its measures in is the one in place when it is called.
             auto const lineage = unitLineage();
+            loadLineage.store(lineage);
             std::vector<std::pair<RowId, Value>> loaded;
             try {
                 loaded = loader(keys);
@@ -1279,9 +1291,10 @@ private:
             }
             auto told = store(batch, loaded, true, lineage);
             std::vector<Loading> next;
+            auto const nextLineage = unitLineage();
             {
                 std::scoped_lock const lock{writer};
-                next = takeBatch();
+                next = takeBatch(nextLineage);
             }
             tell(told);
             return next;
@@ -1812,6 +1825,8 @@ private:
         std::array<std::map<std::uint64_t, RowId>, 2> queues;                         // by priority
         std::unordered_map<RowId, Queued> queued;
         bool running = false;
+        // The unit lineage the running load was issued under.
+        std::atomic<std::uint64_t> loadLineage{0};
         // Order leases of keys not held yet, by key, until a clock tick; a held key's lease is on its slot.
         struct PendingLease {
             std::int64_t until = 0;

@@ -3045,7 +3045,9 @@ struct Measure {
   with the previous registry are dropped with the snapshot they belong to, and the view cache's entries with
   them. A level cache holds amounts and unit numbers, not base amounts, and remembers the lineage they are
   of: under a successor its values stay, and under a registry of another lineage, built from nothing, the
-  cache invalidates the level when it is next read, because its numbers mean nothing there. A view cache entry is served only to a snapshot of the same
+  cache invalidates the level when it is next read, because its numbers mean nothing there. A load issued under
+  the old lineage is dropped when it returns, and a key wanted again since is never taken for in flight by it:
+  the key is queued and loads under the new lineage. A view cache entry is served only to a snapshot of the same
   rows read through the same registry (`RowSnapshot::cellRules`). A stored display
   unit or filter operand names a unit by its string id, and one naming a removed unit is dropped when it is
   applied.
