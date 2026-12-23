@@ -8,6 +8,8 @@
 #include <morph/ui/grid.hpp>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "grid_test_support.hpp"
 
@@ -141,4 +143,58 @@ TEST_CASE("cov grid rows: enter past the last row appends nothing in a grid that
     f.grid->press("Enter");
     CHECK(f.form->field("specimens").rows().size() == 1);
     CHECK(f.grid->press("Tab") == ui::KeyOutcome::FocusNext);
+}
+
+namespace {
+
+// Shows the rows whose label is `kept` alone.
+void keepLabel(GridFixture& f, std::string kept) {
+    table::FilterEntry entry;
+    entry.oneOf = std::vector<std::string>{std::move(kept)};
+    table::FilterSpec filter;
+    filter.columns["label"] = table::ColumnFilter{.combine = table::Combine::Any, .include = {entry}, .exclude = {}};
+    REQUIRE(f.source->view().setFilter(std::move(filter)).has_value());
+}
+
+}  // namespace
+
+// Mutation: the view built again only when the engine tells a change (no row is shown, however many are added).
+TEST_CASE("cov grid rows: a row added while the filter matches nothing is shown", "[ui][grid][cov]") {
+    GridFixture f{1};
+    keepLabel(f, "none such");
+    REQUIRE(f.source->rowCount() == 0);
+    int told = 0;
+    f.source->view().onChange([&told](table::ViewChange const&) { ++told; });
+    f.form->field("specimens").addRow();
+    f.h.settle();
+    CHECK(f.source->rowCount() == 1);
+    CHECK(told > 0);
+    f.form->field("specimens").addRow();
+    f.source->view().sync();  // taken in at once, as a grid's own operations do
+    CHECK(f.source->rowCount() == 2);
+}
+
+// The filter rejects the added row, so the engine's view does not hold it: an edit of it is no change of the engine's,
+// yet a summary of the shown rows depends on it. Mutation: the engine's changes passed on alone (nothing is told).
+TEST_CASE("cov grid rows: an edit of an added row the filter rejects is told", "[ui][grid][cov]") {
+    GridFixture f{1};
+    keepLabel(f, "none such");
+    f.form->field("specimens").addRow();
+    f.h.settle();
+    REQUIRE(f.source->rowCount() == 1);
+    std::vector<table::ViewOp> ops;
+    f.source->view().onChange([&ops](table::ViewChange const& change) { ops = change.ops; });
+    f.form->field("specimens[1].mass").text().set("4,00");
+    f.h.settle();
+    REQUIRE(ops.size() == 1);
+    CHECK(ops.front().kind == table::ViewOp::Kind::Changed);
+    CHECK(ops.front().count == 1);
+}
+
+// Mutation: `formatOf` leaving the form's display offset out (a date-time is shown in UTC, its editor in the zone).
+TEST_CASE("cov grid rows: a form's formatting carries its display offset", "[ui][grid][cov]") {
+    morph::test::formsengine::Harness h;
+    auto const east = h.session("Lims_RecordSpecimens", morph::test::grid::kSpecimens,
+                                forms::FormSessionOptions{.displayOffsetMinutes = 120});
+    CHECK(ui::formatOf(*east).utcOffsetMinutes == 120);
 }

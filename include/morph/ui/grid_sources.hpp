@@ -221,6 +221,10 @@ private:
     // The view's keys, in order.
     [[nodiscard]] std::vector<table::RowId> keys() const;
 
+    // Builds the view again and tells it when the engine took a change in and said nothing: the engine speaks for the
+    // rows it shows, not for an added or held row its filter rejects, nor for a run's heading record.
+    void settle();
+
     // The view: the engine's rows but the added ones and the held one, then the added ones still in the source, and
     // the held one at its place.
     void rebuild();
@@ -241,12 +245,17 @@ private:
     std::optional<table::RowId> _held;
     std::size_t _heldAt = 0;
     bool _aligned = true;
+    // Whether the source changed and the engine has not told a change since; whether a turn that settles it is posted.
+    bool _unheard = false;
+    bool _settlePosted = false;
+    async::CallbackScope _alive;
 };
 
 /// @brief The formatting a form's values are shown in, read from its options when called: a later
 ///        `forms::FormSession::setFormat` is read by the next call.
 /// @param form The form.
-/// @return `{locale: options().bcp47, numeric: options().locale, datePattern, dateTimePattern}`.
+/// @return `{locale: options().bcp47, numeric: options().locale, datePattern, dateTimePattern, utcOffsetMinutes:
+///         options().displayOffsetMinutes}`.
 [[nodiscard]] MORPH_API FormatContext formatOf(forms::FormSession const& form);
 
 namespace detail {

@@ -180,6 +180,7 @@ GridRows::GridRows(std::shared_ptr<FormRowsSource> source) : _source{checked(std
     // The engine's change is the view's while both views were the engine's own; a view that kept its keys in
     // order changed only in content; anything else is a reset.
     _engine->onChange([this](table::ViewChange const& change) {
+        _unheard = false;
         bool const alignedBefore = _aligned;
         std::vector<table::RowId> const before = keys();
         rebuild();
@@ -209,7 +210,27 @@ GridRows::~GridRows() {
 void GridRows::sync() {
     if (_source->sync()) {
         _engine->engine().flush();
+        settle();
     }
+}
+
+void GridRows::settle() {
+    if (!std::exchange(_unheard, false)) {
+        return;
+    }
+    std::vector<table::RowId> const before = keys();
+    rebuild();
+    if (!_onChange) {
+        return;
+    }
+    table::ViewChange out;
+    if (keys() == before) {
+        out.ops.push_back(
+            table::ViewOp{.kind = table::ViewOp::Kind::Changed, .first = 0, .count = _items.size(), .to = 0});
+    } else {
+        out.ops.push_back(table::ViewOp{.kind = table::ViewOp::Kind::Reset, .first = 0, .count = 0, .to = 0});
+    }
+    _onChange(out);
 }
 
 TableTotal GridRows::total() const {
@@ -321,6 +342,7 @@ void GridRows::hold(std::optional<table::RowId> key) {
 void GridRows::setGroup(std::function<Value(forms::RowState const&)> groupBy) {
     _source->setGroup(std::move(groupBy));
     _engine->engine().flush();
+    _unheard = false;
     rebuild();
 }
 
@@ -338,14 +360,26 @@ std::shared_ptr<FormRowsSource> GridRows::checked(std::shared_ptr<FormRowsSource
 
 void GridRows::rowsChanged(table::RowChange const& change) {
     _records.clear();
-    if (change.kind != table::ChangeKind::Inserted || (!_sorted && !_filtered)) {
-        return;
-    }
-    auto const snapshot = _source->snapshot();
-    for (std::size_t const row : change.rows) {
-        if (row < snapshot->rowCount()) {
-            _appended.push_back(snapshot->rowId(row));
+    if (change.kind == table::ChangeKind::Inserted && (_sorted || _filtered)) {
+        auto const snapshot = _source->snapshot();
+        for (std::size_t const row : change.rows) {
+            if (row < snapshot->rowCount()) {
+                _appended.push_back(snapshot->rowId(row));
+            }
         }
+    }
+    if (!_filtered) {
+        return;  // Every row is in the engine's view, so it tells every change.
+    }
+    _unheard = true;
+    // `sync` settles at once; a change the source took in on its own turn settles on the next one.
+    if (!_settlePosted) {
+        _settlePosted = true;
+        _source->form().runtime().owner().post(_alive.guard([this] {
+            _settlePosted = false;
+            _engine->engine().flush();
+            settle();
+        }));
     }
 }
 
@@ -693,6 +727,7 @@ FormatContext formatOf(forms::FormSession const& form) {
     format.numeric = options.locale;
     format.datePattern = options.datePattern;
     format.dateTimePattern = options.dateTimePattern;
+    format.utcOffsetMinutes = options.displayOffsetMinutes;
     return format;
 }
 

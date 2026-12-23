@@ -81,7 +81,8 @@ when its draft encodes, and an invalid cell when it does not, so sorting and fil
 rules. Sorting or filtering a grid changes what is shown and never the array's order or its members: the body
 holds the rows in the order they were entered. A row added while the grid is sorted or filtered is shown at
 the end of the view, and passes the filter, until the sort or the filter next changes, so the row being entered
-does not jump or vanish under the cursor. For the same reason the row whose cell editor is open keeps the view
+does not jump or vanish under the cursor. The view shows it, and tells its edits, though the filter rejects it, also
+when the filter matches no other row. For the same reason the row whose cell editor is open keeps the view
 position it had, and stays in the view whatever the filter makes of its draft, until the edit is committed or
 cancelled: its position, not its neighbours, since rows inserted or removed above it, or a new sort or filter, rearrange
 the rows around it; then the sort and the filter place it, after the walk that the commit's key starts has moved on by view
