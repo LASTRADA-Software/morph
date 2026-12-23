@@ -379,7 +379,9 @@ fallback that does not parse is shown as its raw text, reported.
 placeholders `{$name}`, `{$name :number}`, `{$name :string}`; `.input {$name :function}`
 declarations; and `.match` on declared `:number` or `:string` variables, each variant a key per
 selector — a plural category, an exact number (`0` or `=0`), an exact or `|quoted|` string, or `*` —
-and a quoted pattern `{{...}}`. A `.match` needs a catch-all variant. Literal placeholders (`{0}`,
+and a quoted pattern `{{...}}`. A `.match` needs a catch-all variant. Only an unquoted `*` is the
+catch-all: the quoted key `|*|` is the literal string `*`, matches only that, and never counts as the
+catch-all a `.match` needs. Literal placeholders (`{0}`,
 `{|x|}`), options, markup, other functions and `.local` are outside the subset and refuse the
 pattern.
 

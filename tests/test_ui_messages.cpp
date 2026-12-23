@@ -140,3 +140,12 @@ TEST_CASE("ui messages: a hand-built match without a catch-all formats nothing",
         CHECK_FALSE(categoryName(category).empty());
     }
 }
+
+// Mutation: read the quoted key `|*|` as the catch-all -> "a" selects "star", and a match without `*` loads.
+TEST_CASE("ui messages: the quoted key |*| is the literal star, not the catch-all", "[ui][messages]") {
+    auto const message = parseMessage(".input {$x :string} .match $x |*| {{star}} * {{other}}");
+    REQUIRE(message.has_value());
+    CHECK(formatMessage(*message, ValueRecord{{"x", "a"}}, MessageLocale{}).text == "other");
+    CHECK(formatMessage(*message, ValueRecord{{"x", "*"}}, MessageLocale{}).text == "star");
+    CHECK_FALSE(parseMessage(".input {$x :string} .match $x |*| {{star}} a {{a}}").has_value());
+}

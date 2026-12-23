@@ -325,10 +325,18 @@ struct MessagePart {
 
 /// @brief One variant of a `.match`: a key per selector (`*` is the catch-all) and its pattern.
 struct MessageVariant {
-    /// @brief The keys, one per selector.
+    /// @brief The keys, one per selector, as their text: the quoted key `|*|` and the catch-all `*` are both `*`.
     std::vector<std::string> keys;
     /// @brief The pattern shown when the variant is selected.
     std::vector<MessagePart> pattern;
+    /// @brief Whether the key at each index is the catch-all `*` rather than a literal; an index past its end is a
+    ///        literal.
+    std::vector<bool> catchAll;
+
+    /// @brief Whether the key for selector @p index is the catch-all.
+    /// @param index The selector's index.
+    /// @return True for the unquoted `*`.
+    [[nodiscard]] bool isCatchAll(std::size_t index) const { return index < catchAll.size() && catchAll[index]; }
 };
 
 /// @brief A parsed message in the `ui/1` subset of MessageFormat 2.
@@ -489,10 +497,11 @@ private:
         return parts;
     }
 
-    [[nodiscard]] std::expected<std::string, std::string> readKey() {
+    /// Reads one variant key: its text, and whether it is the catch-all, which only an unquoted `*` is.
+    [[nodiscard]] std::expected<std::pair<std::string, bool>, std::string> readKey() {
         if (peek() == '*') {
             ++_pos;
-            return std::string{"*"};
+            return std::pair{std::string{"*"}, true};
         }
         if (peek() == '|') {
             ++_pos;
@@ -511,7 +520,7 @@ private:
                 return std::unexpected(std::string{"a quoted key is not closed with `|`"});
             }
             ++_pos;
-            return key;
+            return std::pair{std::move(key), false};
         }
         std::size_t const start = _pos;
         if (peek() == '=') {
@@ -523,7 +532,7 @@ private:
         if (_pos == start) {
             return std::unexpected(std::string{"a variant key is expected"});
         }
-        return std::string{_text.substr(start, _pos - start)};
+        return std::pair{std::string{_text.substr(start, _pos - start)}, false};
     }
 
     [[nodiscard]] std::expected<MessagePattern, std::string> parseComplex(MessagePattern& message) {
@@ -574,8 +583,7 @@ private:
             if (!variant) {
                 return std::unexpected(variant.error());
             }
-            catchAll =
-                catchAll || std::ranges::all_of(variant->keys, [](std::string const& key) { return key == "*"; });
+            catchAll = catchAll || std::ranges::all_of(variant->catchAll, [](bool star) { return star; });
             message.variants.push_back(std::move(*variant));
         }
         if (!catchAll) {
@@ -613,7 +621,8 @@ private:
             if (!key) {
                 return std::unexpected(key.error());
             }
-            variant.keys.push_back(std::move(*key));
+            variant.keys.push_back(std::move(key->first));
+            variant.catchAll.push_back(key->second);
             skipSpace();
         }
         if (atEnd()) {
@@ -722,14 +731,15 @@ namespace detail {
 }
 
 /// @brief Whether a variant key matches a selector's value.
-/// @param key      The key.
+/// @param key      The key's text.
+/// @param catchAll Whether the key is the catch-all `*`, rather than a literal that reads `*`.
 /// @param value    The selector's value.
 /// @param function The selector's function.
 /// @param locale   The locale for plural rules.
 /// @return 0 for an exact match, 1 for a plural-category match, 2 for `*`, `std::nullopt` for no match.
-[[nodiscard]] inline std::optional<int> matchKey(std::string_view key, Value const& value, MessageFunction function,
-                                                 MessageLocale const& locale) {
-    if (key == "*") {
+[[nodiscard]] inline std::optional<int> matchKey(std::string_view key, bool catchAll, Value const& value,
+                                                 MessageFunction function, MessageLocale const& locale) {
+    if (catchAll) {
         return 2;
     }
     if (function == MessageFunction::String) {
@@ -843,8 +853,8 @@ inline void formatPattern(std::vector<MessagePart> const& pattern, ValueRecord c
             }
             auto const found = args.find(selector);
             Value const missing{};
-            auto const rank = detail::matchKey(variant.keys.at(index), found == args.end() ? missing : found->second,
-                                               function, locale);
+            auto const rank = detail::matchKey(variant.keys.at(index), variant.isCatchAll(index),
+                                               found == args.end() ? missing : found->second, function, locale);
             matches = rank.has_value();
             score.push_back(rank.value_or(3));
         }
