@@ -791,17 +791,31 @@ void CustomScreenController::fallBack(std::string const& screenId, std::string c
             continue;
         }
         ParamMap const params = DocumentScreenHost::paramsOf(*handle).value_or(ParamMap{});
+        auto const staysOpen = [this, title](std::string detail) {
+            tellOutcome(CustomScreenOutcome{.event = CustomScreenEvent::RemovedStaysOpen,
+                                            .save = CustomScreenSaveKind::None,
+                                            .title = title,
+                                            .detail = std::move(detail),
+                                            .tone = Tone::Warn});
+        };
         _model->openInPlace(
-            tab, basedOn, params, guarded([this, title](std::expected<WorkspaceTabId, MountError> const& opened) {
-                if (opened) {
+            tab, basedOn, params,
+            guarded([this, tab, screenId, staysOpen](std::expected<WorkspaceTabId, MountError> const& opened) {
+                if (!opened) {
+                    staysOpen(opened.error().reason == kStayedOpenReason ? std::string{} : opened.error().reason);
                     return;
                 }
-                tellOutcome(CustomScreenOutcome{
-                    .event = CustomScreenEvent::RemovedStaysOpen,
-                    .save = CustomScreenSaveKind::None,
-                    .title = title,
-                    .detail = opened.error().reason == kStayedOpenReason ? std::string{} : opened.error().reason,
-                    .tone = Tone::Warn});
+                // Another tab already showed the base and was focused instead, which leaves this tab on the removed
+                // screen: it closes, through its guard as any close does.
+                ScreenHandle const* const handle = _model->handleOf(tab);
+                if (*opened == tab || handle == nullptr || DocumentScreenHost::screenIdOf(*handle) != screenId) {
+                    return;
+                }
+                _model->close(tab, guarded([staysOpen](bool closed) {
+                                  if (!closed) {
+                                      staysOpen({});
+                                  }
+                              }));
             }));
     }
 }

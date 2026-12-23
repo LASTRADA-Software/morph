@@ -387,6 +387,21 @@ TEST_CASE("custom screen controller: remove tells the outcome and its tab opens 
     CHECK(again->error().contains("no such custom screen"));
 }
 
+// Mutation: leave the tab when another tab already shows the base (it keeps showing the removed screen).
+TEST_CASE("custom screen controller: remove closes its tab when another tab already shows the base",
+          "[ui][custom-screens][controller]") {
+    ControllerRig rig;
+    std::string const id = rig.saveOnServer("Mine", "notes.edit", std::string{kEdit});
+    rig.open(id, note(5));
+    rig.open("notes.edit", note(5));
+    REQUIRE(rig.workspace->tabs().size() == 2);
+    std::optional<std::expected<void, std::string>> removed;
+    rig.controller->remove(id, [&removed](std::expected<void, std::string> answer) { removed = std::move(answer); });
+    REQUIRE(rig.pump([&removed] { return removed.has_value(); }));
+    CHECK(rig.pump([&rig] { return rig.workspace->tabs().size() == 1; }));
+    CHECK(rig.screenOf(0) == "notes.edit");
+}
+
 // Mutation: list the base last in Open as (the first choice is a custom screen).
 TEST_CASE("custom screen controller: Open as and the navigator are data", "[ui][custom-screens][controller]") {
     ControllerRig rig;

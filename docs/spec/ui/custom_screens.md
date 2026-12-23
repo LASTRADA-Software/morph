@@ -571,7 +571,8 @@ words the controller's outcomes (`describe`) for `notify`.
 - **Remove** is offered on a listed custom screen of the person's own (`mine`) while custom screens are offered, the
   screens **Save** may overwrite; whether the removal is allowed is still the store's. One confirmation asks first.
   On the answer the confirmation closes and every tab that shows the screen opens its base in its place, with the
-  tab's params (`WorkspaceModel::openInPlace`), so a tab never shows a screen that is gone. A tab that is dirty goes to
+  tab's params (`WorkspaceModel::openInPlace`), so a tab never shows a screen that is gone. When another tab already
+  shows the base with those params, that tab is focused and the tab on the removed screen closes. A tab that is dirty goes to
   its close guard; one the person keeps open stays on the removed screen and the person is told. A refusal stays in
   the confirmation, as the store worded it, and nothing changes.
 - **Discard** mounts the screen's own document again (`discardDraft`), fetching a custom screen's first when the cache
