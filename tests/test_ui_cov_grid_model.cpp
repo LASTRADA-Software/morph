@@ -127,6 +127,32 @@ TEST_CASE("cov model grid: cells held for a row follow it when the row's key cha
     CHECK(f.commits.sent.at(0).cells.at(1).json == R"("b")");
 }
 
+// Mutation: the column's earlier commit removed only when the cell has a new one, which sends "a" and 9.
+TEST_CASE("model grid: in row edit mode a commit taken back before the row is left is not sent", "[ui][grid]") {
+    SECTION("back to the loaded value") {
+        ModelGridFixture f{{1, 2}, morph::ui::EditMode::Row};
+        f.grid->focusCell(at(1, "label"));
+        f.grid->type("a");
+        f.grid->press("Enter");
+        f.grid->focusCell(at(1, "label"));
+        f.grid->type("L1");
+        f.grid->press("Enter");
+        f.grid->focusCell(at(2, "label"));  // focus leaves the row
+        CHECK(f.commits.sent.empty());
+    }
+    SECTION("to a value that does not encode") {
+        ModelGridFixture f{{1, 2}, morph::ui::EditMode::Row};
+        f.grid->focusCell(at(1, "count"));
+        f.grid->type("9");
+        f.grid->press("Enter");
+        f.grid->focusCell(at(1, "count"));
+        f.grid->type("11");  // over the action's maximum of 10
+        f.grid->press("Enter");
+        f.grid->focusCell(at(2, "count"));
+        CHECK(f.commits.sent.empty());
+    }
+}
+
 TEST_CASE("cov model grid: a cell dropped for a busy row is resent under the row's new key", "[r2][ui][grid][cov]") {
     ModelGridFixture f{{1, 2}, morph::ui::EditMode::Row};
     f.grid->focusCell(at(1, "label"));

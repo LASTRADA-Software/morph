@@ -480,16 +480,24 @@ void ModelGridSource::committed() {
     }
     for (CellRef const& cell : cells) {
         std::optional<table::EditCell> const made = encode(cell.key, cell.column);
-        if (!made) {
-            continue;
-        }
         if (_mode == EditMode::Cell) {
-            _edits->commitRow(table::RowEditRequest{.row = cell.key, .cells = {*made}});
+            if (made) {
+                _edits->commitRow(table::RowEditRequest{.row = cell.key, .cells = {*made}});
+            }
             continue;
         }
-        std::vector<table::EditCell>& held = _held[cell.key];
-        std::erase_if(held, [&](table::EditCell const& other) { return other.column == made->column; });
-        held.push_back(*made);
+        // The cell's earlier commit goes first: a draft taken back to the loaded value, or one that does not encode,
+        // leaves nothing of this column to send when the focus leaves the row.
+        auto found = _held.find(cell.key);
+        if (found != _held.end()) {
+            std::erase_if(found->second, [&](table::EditCell const& other) { return other.column == cell.column; });
+            if (found->second.empty() && !made) {
+                _held.erase(found);
+            }
+        }
+        if (made) {
+            _held[cell.key].push_back(*made);
+        }
     }
     _open.set(std::nullopt);
     _opened.reset();
