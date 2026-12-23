@@ -569,11 +569,21 @@ inline void putSection(Json& object, std::string_view key, Json const& section) 
 [[nodiscard]] inline std::size_t members(Json const& object) { return std::get<Json::object_t>(object.data).size(); }
 
 /// @brief A document value as a constant expression: a scalar as itself, a list, record, decimal or quantity
-///        wrapped in `{"lit": v}`.
+///        wrapped in `{"lit": v}`, and a timestamp or a list of them, whose JSON is text, with the type it is read
+///        `as`.
 /// @param value The value.
 /// @return The expression's JSON.
 [[nodiscard]] inline Json constant(Value const& value) {
     Json json = valueToJson(value);
+    ValueList const* const items = value.asList();
+    bool const instants = items != nullptr && !items->empty() &&
+                          std::ranges::all_of(*items, [](Value const& item) { return item.asTimestamp() != nullptr; });
+    if (instants || value.asTimestamp() != nullptr) {
+        Json typed = Json::object_t{};
+        detail::put(typed, "lit", std::move(json));
+        detail::put(typed, "as", std::string{instants ? "list<timestamp>" : "timestamp"});
+        return typed;
+    }
     if (std::holds_alternative<Json::object_t>(json.data) || std::holds_alternative<Json::array_t>(json.data)) {
         Json wrapped = Json::object_t{};
         detail::put(wrapped, "lit", std::move(json));

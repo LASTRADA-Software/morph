@@ -1797,6 +1797,24 @@ TEST_CASE("a dialog's actions are written as its footer buttons, in its scope", 
         R"("actions":[{"id":"ok","label":"OK","emphasis":"primary","onClick":[{"set":"saved","value":"yes"}]}])"));
 }
 
+// Mutation: an instant written as plain text (the init does not have its type, the `set` is refused, and `<` against
+// a timestamp is null).
+TEST_CASE("a DateTime constant is an instant wherever a constant stands", "[ui][author]") {
+    auto const instant = morph::time::DateTime::fromIso8601("2026-01-02T03:04:05Z");
+    REQUIRE(instant.has_value());
+    ui::ScreenRegistry screens;
+    auto const added = screens.add(ui::screen("author.instant", [&instant](ui::Scope& screen) {
+        auto since = screen.state("since", *instant);
+        return ui::column({ui::text({.text = "early"}).visible(since < *instant),
+                           ui::button({.label = "Reset", .onClick = {ui::set(since, *instant)}})});
+    }));
+    INFO((added ? std::string{} : added.error().message()));
+    CHECK(added.has_value());
+    std::string const one = text(ui::AnyHandle{*instant});
+    CHECK(one.contains(R"("as":"timestamp")"));
+    CHECK(text(ui::AnyHandle{std::vector<morph::time::DateTime>{*instant}}).contains(R"("as":"list<timestamp>")"));
+}
+
 // Mutation: leave `spans` out of text() (the node is written without its runs).
 TEST_CASE("a text's spans are written as runs that the loader takes", "[ui][author]") {
     auto const lot = ui::ref<std::string>("lot");

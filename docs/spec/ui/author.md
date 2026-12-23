@@ -52,7 +52,7 @@ by name.
 
 | Builder | Writes |
 |---|---|
-| A C++ `bool`, integer, string, `math::Rational`, `ui::Decimal`, `ui::Quantity`, `time::DateTime`, `nullptr`, `ui::Value` or `std::vector` of scalars | The constant: a scalar as itself, anything else as `{"lit": v}`. A document integer is 64-bit signed: an integer outside `std::int64_t` (an unsigned one past its maximum) throws `AuthoringError` (`documentInteger`) rather than being written wrapped |
+| A C++ `bool`, integer, string, `math::Rational`, `ui::Decimal`, `ui::Quantity`, `time::DateTime`, `nullptr`, `ui::Value` or `std::vector` of scalars | The constant: a scalar as itself, a `time::DateTime` as `{"lit": "…", "as": "timestamp"}` and a list of them as `list<timestamp>`, anything else as `{"lit": v}`. A document integer is 64-bit signed: an integer outside `std::int64_t` (an unsigned one past its maximum) throws `AuthoringError` (`documentInteger`) rather than being written wrapped |
 | `a + b`, `a - b`, `a * b`, `a / b`, `-a` | `add`, `sub`, `mul`, `div`, `neg` |
 | `a < b`, `a <= b`, `a > b`, `a >= b`, `eq(a, b)`, `ne(a, b)` | `lt`, `le`, `gt`, `ge`, `eq`, `ne` |
 | `a && b`, `a \|\| b`, `!a` | `and`, `or`, `not` (both operands are written: a document has no short circuit) |

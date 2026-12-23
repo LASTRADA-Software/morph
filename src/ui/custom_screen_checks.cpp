@@ -327,7 +327,7 @@ private:
     ///        refuses, so none reaches here.
     [[nodiscard]] static bool isLiteral(Json const& json) {
         if (auto const* const object = std::get_if<Json::object_t>(&json.data)) {
-            return object->size() == 1 && object->contains("lit");
+            return object->contains("lit");  // alone, or with the type it is read `as`
         }
         return true;
     }

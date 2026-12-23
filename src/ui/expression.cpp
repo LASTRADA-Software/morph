@@ -229,7 +229,7 @@ public:
 private:
     // NOLINTBEGIN(modernize-use-designated-initializers,readability-trailing-comma): one row per form reads as a table. A trailing comma would put every row member on a line of its own.
     static constexpr std::array<FormKeys, 24> kForms = {{
-        {"lit", ExprKind::Literal, {}},
+        {"lit", ExprKind::Literal, {"as", ""}},
         {"ref", ExprKind::Ref, {}},
         {"row", ExprKind::Row, {}},
         {"query", ExprKind::Query, {}},
@@ -336,7 +336,24 @@ private:
         made.kind = chosen->kind;
         switch (chosen->kind) {
             case ExprKind::Literal: {
-                auto value = valueFromJson(primary);
+                Json const* const typeName = member(object, "as");
+                if (typeName == nullptr) {
+                    auto value = valueFromJson(primary);
+                    if (!value) {
+                        return refuse(primaryPath, value.error()).error();
+                    }
+                    made.literal = std::move(*value);
+                    return std::nullopt;
+                }
+                std::string const typePath = pointerAppend(path, "as");
+                if (text(*typeName) == nullptr) {
+                    return refuse(typePath, "`as` is a type's name").error();
+                }
+                auto const type = parseType(*text(*typeName));
+                if (!type) {
+                    return refuse(typePath, type.error()).error();
+                }
+                auto value = valueFromJson(primary, *type);
                 if (!value) {
                     return refuse(primaryPath, value.error()).error();
                 }

@@ -28,7 +28,7 @@ clients keeps such documents free of it. The shared corpus is
 
 | Form | `ExprKind` | Reads |
 |---|---|---|
-| A JSON scalar, `{"lit": v}` | `Literal` | The constant; `lit` wraps a list or a record |
+| A JSON scalar, `{"lit": v}`, `{"lit": v, "as": "type"}` | `Literal` | The constant; `lit` wraps a list or a record. With `as`, the constant is read as a value of that type (`valueFromJson(json, type)`) and one the type does not admit is refused at load: `{"lit": "2026-01-02T03:04:05Z", "as": "timestamp"}` is an instant, which JSON alone writes only as text |
 | `{"ref": "name.path"}` | `Ref` | A name, then a path (record fields by name, list elements by index) |
 | `{"row": "path"}` | `Row` | A field of the innermost row; `""` is the whole row |
 | `{"get": e, "path": "a.b"}` | `Get` | A path read out of any expression's value, as `ref` reads below its name |
