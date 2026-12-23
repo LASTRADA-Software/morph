@@ -416,6 +416,37 @@ TEST_CASE("value rows source: a change to what one row's sortBy reads updates th
     CHECK(listener.changes.front().kind == table::ChangeKind::Reset);
 }
 
+// Mutation: a new order of the kept rows reported only when a row came or went, which leaves n0, n1, n2 in place and,
+// with one row changed, shows zz, n1, n2.
+TEST_CASE("value rows source: kept rows in a new order are a Reset, with or without a changed row", "[ui][table]") {
+    RowsFixture h;
+    auto const src = sourceOf(h, {col("name")});
+    RecordingListener listener{*src};
+    auto const engine = engineOver(h, src);
+    auto const row = [](std::int64_t id, std::string_view name) {
+        return rec({{"id", id}, {"name", std::string{name}}});
+    };
+    src->assign(ValueList{row(0, "n0"), row(1, "n1"), row(2, "n2")});
+    h.settle();
+    REQUIRE(keysInView(*engine) == std::vector<std::int64_t>{0, 1, 2});
+    listener.clear();
+    src->assign(ValueList{row(2, "n2"), row(0, "n0"), row(1, "n1")});
+    h.settle();
+    REQUIRE_FALSE(listener.changes.empty());
+    CHECK(listener.changes.back().kind == table::ChangeKind::Reset);
+    CHECK(keysInView(*engine) == std::vector<std::int64_t>{2, 0, 1});
+
+    src->assign(ValueList{row(0, "n0"), row(1, "n1"), row(2, "n2")});
+    h.settle();
+    REQUIRE(keysInView(*engine) == std::vector<std::int64_t>{0, 1, 2});
+    listener.clear();
+    src->assign(ValueList{row(2, "zz"), row(0, "n0"), row(1, "n1")});
+    h.settle();
+    REQUIRE_FALSE(listener.changes.empty());
+    CHECK(listener.changes.back().kind == table::ChangeKind::Reset);
+    CHECK(keysInView(*engine) == std::vector<std::int64_t>{2, 0, 1});
+}
+
 // Mutation: keep the last duplicate (the view holds "c" and not "a").
 
 TEST_CASE("value rows source: a duplicate key keeps its first row", "[ui][table]") {

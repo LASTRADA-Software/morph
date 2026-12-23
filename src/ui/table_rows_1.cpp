@@ -1054,8 +1054,9 @@ void ValueRowsSource::assign(ValueList rows) {
     _keys = std::move(keys);
     _index = std::move(index);
     _snapshot.reset();
-    bool const structural = added || dropped;
-    if (reset || (structural && (!inOrder || (added && dropped) || runsMoved)) || (!structural && runsMoved)) {
+    // Kept rows in a new order are a `Reset` whether or not a row came or went: every change below names a row by
+    // an index that holds the row it held before.
+    if (reset || !inOrder || (added && dropped) || runsMoved) {
         notify(table::RowChange{.kind = table::ChangeKind::Reset, .rows = {}});
         return;
     }
