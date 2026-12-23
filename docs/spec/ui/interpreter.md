@@ -124,7 +124,10 @@ A name resolves through the names bound at the place first (`event`, a step's `a
   the default of a model the catalog does not mark stateless, `shared` for `"shared"` and the default of
   a stateless one, `shared:<key>` for an `instance` expression (`""` while the key is `null`: the alias
   is unbound and its queries idle), the opener's token for `{"from": alias}`. A channel is bound on
-  first use and again when the token changes; the old one is released when nothing holds it. A `shared`
+  first use and again when the token changes; the old one is released when nothing holds it. A table over a keyed
+  model must read and edit the instance its alias names now: when the token changes its rows, drafts, open editor and
+  selection go, unsent, and its rows are loaded from the new instance, with the sort, the filters and the arrangement
+  kept; while the token is `""` it asks for nothing and shows no row. A `shared`
   alias binds a private instance: it is a stateless model's (`loadDocument` refuses `"shared"` on any other),
   whose instances are interchangeable, and what it shares with other screens is the query cache.
 - **Element values** (spec 5 §6) are read through the element's state: `draft` (what the user is

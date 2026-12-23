@@ -1363,7 +1363,7 @@ inline constexpr std::size_t kMaxUnlistedUnits = 64;
 
 /// @brief How a `WindowRows` reaches its table.
 struct WindowRowsOptions {
-    /// @brief The model's channel.
+    /// @brief The model's channel; null reads nothing until `WindowRows::setChannel` gives one.
     std::shared_ptr<ModelChannel> channel;
     /// @brief The table's id: its actions are `Table.<id>` and `Table.<id>.describe`. Empty with `action`.
     std::string table;
@@ -1515,6 +1515,13 @@ public:
     ///        that reply is being read, so the receiver posts what it does to the rows.
     /// @param handler The receiver; empty to stop receiving.
     void onInferred(std::function<void()> handler) { _onInferred = std::move(handler); }
+
+    /// @brief Reads another instance of the model from now on: every fetch in flight is stopped, a request for keys or
+    ///        rows still waiting is answered `Unavailable`, and the pages, the retained rows and the values lists held
+    ///        go, since a key of one instance names another row, or none, in the next. The sort, the filter and the
+    ///        description stay. Does nothing for the channel already read.
+    /// @param channel The instance's channel; null reads nothing until one is given.
+    void setChannel(std::shared_ptr<ModelChannel> channel);
 
     /// @brief Leaves the restoring state: the first query goes, with the sort and filter set meanwhile.
     void release();
@@ -1769,10 +1776,14 @@ private:
     [[nodiscard]] std::chrono::milliseconds now() const;
 
     [[nodiscard]] bool ready() const noexcept {
-        return _watched && _description.has_value() && !_descriptionError && !_restoring && _hasVisible;
+        return _options.channel != nullptr && _watched && _description.has_value() && !_descriptionError &&
+               !_restoring && _hasVisible;
     }
 
     [[nodiscard]] std::optional<table::TableError> sortError(SortChain const& sort) const;
+
+    // Stops the requests for keys and rows still waiting, and answers each `Unavailable`.
+    void endRequests();
 
     // A new query: the window drops every page, every fetch in flight is stopped, and the view is reset.
     void restart();

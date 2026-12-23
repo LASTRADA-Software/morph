@@ -1049,6 +1049,16 @@ void ScreenCore::wireModelTable(ElementState& element) {
             model.edits->rowAbsent(key);
         }
     }));
+    model.token = runtime().untracked([&] { return alias->token->get(); });
+    scope.nodes.effect([this, &model, &element, alias] {
+        std::string const token = alias->token->get();
+        runtime().untracked([&] {
+            if (token != model.token) {
+                model.token = token;
+                anotherInstance(element, channelOf(*alias, *this));
+            }
+        });
+    });
     model.runs = std::make_unique<TableRuns>(*this, element, model);
     session.addRunObserver(model.runs.get());
     if (model.describe != nullptr) {
@@ -1296,6 +1306,26 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
     // A mounted table takes the new arrangement in a pass of its own, which tells the rows the columns it shows: the
     // first query goes after it, so it names those columns.
     runtime().owner().post(model.scope.token().guard([&model] { model.release(); }));
+}
+
+void ScreenCore::anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) {
+    ModelTable& model = *element.modelTable;
+    runtime().batch([&] {
+        // The edits first, unsent: a key they name is another record's in the instance read from now on.
+        if (std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock()) {
+            grid->forgetRows();
+        } else {
+            model.edits->forgetRows();
+        }
+        ++model.selectionGestures;
+        model.viewSelection.set(std::nullopt);
+        if (element.bound == nullptr) {
+            element.selection.set(Value{ValueList{}});
+        }
+        model.window->setChannel(std::move(channel));
+        model.instance.set(model.instance.peek() + 1);
+        model.bump();
+    });
 }
 
 void ScreenCore::describedTable(ElementState& element, Value const& described) {

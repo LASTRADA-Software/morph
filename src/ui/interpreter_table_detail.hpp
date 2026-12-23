@@ -355,6 +355,7 @@ struct ModelTable {
         : version{runtime, 0},
           resets{runtime, 0},
           revision{runtime, std::string{}},
+          instance{runtime, 0},
           highlight{runtime, std::nullopt},
           message{runtime, std::string{}},
           entries{runtime, std::vector<StatusEntry>{}},
@@ -413,6 +414,10 @@ struct ModelTable {
     reactive::Signal<std::uint64_t> resets;
     /// The held description's revision; empty while none is held.
     reactive::Signal<std::string> revision;
+    /// Bumped when the model's alias names another instance: the table is mounted again over that one's rows.
+    reactive::Signal<std::uint64_t> instance;
+    /// The token of the instance the rows are read from.
+    std::string token;
     /// The highlighted row: the key `highlightKey` names and the view row a keyed fetch found it at.
     reactive::Signal<std::optional<TableHighlight>> highlight;
     /// The status line's message, the choices it offers, and what each choice runs, by its id.

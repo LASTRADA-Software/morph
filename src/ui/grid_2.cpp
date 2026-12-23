@@ -303,6 +303,16 @@ void ModelGridSource::rowsAbsent(std::span<table::RowId const> keys) {
     bump();
 }
 
+void ModelGridSource::forgetRows() {
+    _edits->forgetRows();
+    _held.clear();
+    _resend.clear();
+    _dirty.clear();
+    _opened.reset();
+    _open.set(std::nullopt);
+    bump();
+}
+
 void ModelGridSource::moveKey(Key const& from, Key const& destination) {
     if (from == destination) {
         return;

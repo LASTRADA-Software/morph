@@ -1133,6 +1133,9 @@ public:
     /// @param keys The rows' keys.
     void rowsAbsent(std::span<table::RowId const> keys);
 
+    /// @brief The rows are another instance's: every draft, mark, held cell and open editor goes, unsent.
+    void forgetRows();
+
     /// @brief A row's key changed: the rows, the drafts, the cells held for the row's request and the focus move
     ///        what they hold by it.
     /// @param from The row's old key.

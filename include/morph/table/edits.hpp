@@ -281,6 +281,9 @@ public:
     /// @param row The row's key.
     void rowAbsent(RowId const& row);
 
+    /// @brief The table shows other rows, whose keys mean other records: every row goes as `rowAbsent` lets one go.
+    void forgetRows();
+
     /// @brief A row's key changed: its drafts, errors, modified marks and row commits move to the new key. Where the
     ///        new key holds a cell of its own, the new key's is kept.
     /// @param from The row's old key.

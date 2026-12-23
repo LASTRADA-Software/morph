@@ -374,6 +374,11 @@ WindowRows::~WindowRows() {
         static_cast<void>(flightId);
         stop.request_stop();
     }
+    endRequests();
+    _locateStop.request_stop();
+}
+
+void WindowRows::endRequests() {
     for (auto const& held : _keyRequests) {
         if (auto const request = held.lock()) {
             for (auto& stop : request->stops) {
@@ -402,7 +407,33 @@ WindowRows::~WindowRows() {
             }
         }
     }
+    _keyRequests.clear();
+    _rowsRequests.clear();
+}
+
+void WindowRows::setChannel(std::shared_ptr<ModelChannel> channel) {
+    if (channel == _options.channel) {
+        return;
+    }
+    _options.channel = std::move(channel);
     _locateStop.request_stop();
+    _locateStop = ::core::async::StopSource{};
+    for (auto& [flightId, stop] : _distinctFlights) {
+        static_cast<void>(flightId);
+        stop.request_stop();
+    }
+    forgetDistinct();
+    _viewRevision.clear();
+    _outOfView.clear();
+    _retained.clear();
+    _retainedSet.clear();
+    ++_retainStamp;
+    if (!_descriptionError) {
+        _error.reset();
+    }
+    // Last: a handler of a request it answers may call back into the rows, which are the new instance's by now.
+    restart();
+    endRequests();
 }
 
 void WindowRows::setDescription(table::TableDescription description) {

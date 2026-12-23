@@ -1312,18 +1312,22 @@ Node ScreenCore::lowerModelTable(DocNode const& node, LowerCtx const& ctx, Eleme
     ModelTable& model = *element->modelTable;
     // One row, keyed by the description's revision: a new revision mounts the table again, with the columns, levels
     // and cells of that description, while the rows, their sort and filters, the selection and the message, which
-    // the element holds, stay.
+    // the element holds, stay. Another instance of the model mounts it again too, so an editor open on a row of the
+    // earlier one is gone.
     Common placed;
     commonOf(node, ctx, element, placed);
     Common listCommon;
     listCommon.layout = placed.layout;
-    Node list = ui::forEach<Value>([&model] { return std::vector<Value>{Value{model.revision.get()}}; },
-                                   [](Value const& revision) -> Key { return Key{*revision.asString()}; },
-                                   [this, ctx, &node, element](reactive::Signal<Value> const& revision) {
-                                       static_cast<void>(revision);
-                                       return modelTableOf(node, ctx, *element);
-                                   },
-                                   Axis::Vertical, 0, listCommon);
+    Node list = ui::forEach<Value>(
+        [&model] {
+            return std::vector<Value>{Value{std::to_string(model.instance.get()) + ":" + model.revision.get()}};
+        },
+        [](Value const& revision) -> Key { return Key{*revision.asString()}; },
+        [this, ctx, &node, element](reactive::Signal<Value> const& revision) {
+            static_cast<void>(revision);
+            return modelTableOf(node, ctx, *element);
+        },
+        Axis::Vertical, 0, listCommon);
     std::span<DocNodePtr const> const empty = node.nodes("empty");
     if (empty.empty()) {
         return list;

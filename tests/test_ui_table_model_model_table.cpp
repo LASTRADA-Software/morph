@@ -1349,3 +1349,41 @@ TEST_CASE("table display: a document's parts override the description", "[ui][ta
     CHECK(cellText(h, 1, "mass") == "0.1");
     CHECK(columnOf(h, "mass").unit == "kg");  // a part that gives no `unit` keeps the description's
 }
+
+// Mutations: the rows' channel looked up once, when the table is wired (the page is asked of instance 1); the
+// selection kept (it names a row of instance 1).
+TEST_CASE("model table: a table over a keyed model follows its key", "[ui][table]") {
+    std::string const document =
+        R"({"vocab":"ui/1","id":"samples","state":{"key":{"type":"int?","init":{"lit":null}}},)"
+        R"("models":{"lab":{"type":"Lims_SampleModel","instance":{"ref":"key"}}},)"
+        R"("view":{"kind":"column","children":[)"
+        R"({"kind":"button","label":"1","testId":"to1","onClick":[{"set":"key","value":1}]},)"
+        R"({"kind":"button","label":"2","testId":"to2","onClick":[{"set":"key","value":2}]},)"
+        R"({"kind":"table","id":"list","testId":"list","model":"lab","table":"samples","selectionMode":"multiple",)"
+        R"("empty":[{"kind":"text","text":"No samples"}]}]}})";
+    TableHarness h;
+    auto const screen = h.mount(document);
+    CHECK(h.dispatcher.calls.empty());  // no key, nothing to read
+    auto const setKey = [&](std::string const& button) {
+        h.backend.click(h.byTestId("Button", button));
+        h.settle();
+    };
+    auto const showsFirstRow = [&] { return h.backend.tableRow(tableOf(h), Key{std::int64_t{1}}).has_value(); };
+    auto const instanceOfOpenPage = [&] { return h.dispatcher.calls.at(oldestOpen(h, "Table.samples")).instanceKey; };
+    setKey("to1");
+    replyDescribe(h);
+    CHECK(instanceOfOpenPage() == "1");
+    answerPages(h, 300);
+    REQUIRE(showsFirstRow());
+    h.backend.selectRows(tableOf(h), {Key{std::int64_t{1}}});
+    h.settle();
+    REQUIRE(elementValue(*screen, "list", "selectedCount") == "1");
+    setKey("to2");
+    CHECK(elementValue(*screen, "list", "selectedCount") == "0");
+    CHECK_FALSE(showsFirstRow());
+    REQUIRE(openCalls(h, "Table.samples") > 0);
+    CHECK(instanceOfOpenPage() == "2");
+    replyDescribe(h);
+    answerPages(h, 300);
+    CHECK(showsFirstRow());
+}
