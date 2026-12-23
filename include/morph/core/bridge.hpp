@@ -1248,8 +1248,9 @@ public:
     /// `notifyBackendChanged()` runs, the reconnect handler moves to the new
     /// backend, and the old backend's pending calls are cancelled with
     /// `BackendChangedError` (a Task handler still running there is asked to
-    /// stop). A failure of a bind still in flight at the commit cannot roll the
-    /// switch back; it is recorded on its binding.
+    /// stop), then every instance a rebound binding held there is released. A
+    /// failure of a bind still in flight at the commit cannot roll the switch
+    /// back; it is recorded on its binding.
     ///
     /// The caller keeps shared ownership of @p newBackend, so the same backend
     /// can be re-installed later without reconstructing it.
@@ -1321,9 +1322,15 @@ public:
         }
 
         std::vector<std::function<void(std::exception_ptr)>> superseded;
+        // The instances the bindings held on the outgoing backend: their ids are overwritten below, and they are
+        // released there once the switch has committed, or a caller-owned backend keeps them for ever.
+        std::vector<::morph::exec::detail::ModelId> released;
         for (auto& entry : issued) {
             auto& binding = *entry.binding;
             auto const generation = ++binding.bindGeneration;
+            if (auto const old = binding.currentId.load(); old != 0U) {
+                released.push_back(::morph::exec::detail::ModelId{old});
+            }
             if (auto own = std::exchange(binding.afterBind, {})) {
                 superseded.push_back(std::move(own));
             }
@@ -1365,6 +1372,13 @@ public:
         if (previous != next) {
             previous->setReconnectHandler(nullptr, nullptr);
             previous->cancelPending(std::make_exception_ptr(::morph::backend::BackendChangedError{}));
+        }
+        for (auto const mid : released) {
+            try {
+                previous->deregisterModel(mid);
+            } catch (...) {  // NOLINT(bugprone-empty-catch): the switch has committed; an instance the old backend
+                             // cannot release is its own to reclaim, and must not undo the switch.
+            }
         }
         auto const changed = std::make_exception_ptr(::morph::backend::BackendChangedError{});
         for (auto& resume : superseded) {

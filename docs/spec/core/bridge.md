@@ -343,6 +343,10 @@ Otherwise the switch commits:
   moves to the new backend and is cleared on the old one, and the old backend's
   pending calls are cancelled with `BackendChangedError` — a Task handler still
   running there is asked to stop (its `StopSource`), not only settled;
+- every instance a rebound binding held on the old backend is released there
+  (`deregisterModel`), after the cancel, so a caller-owned backend that outlives
+  the switch keeps no orphan and a shared instance's attach count drops; a
+  release that throws is ignored, since the switch has committed;
 - finally the calls each binding held are drained.
 
 Every backend in the tree settles a bind before returning except a
