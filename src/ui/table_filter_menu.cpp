@@ -280,6 +280,13 @@ void FilterMenu::open(FilterTarget target) {
                     if (entry.between) {
                         next.dates.push_back(std::get<0>(*entry.between) + ".." + std::get<1>(*entry.between));
                     }
+                    // "Filter by this value" writes a day as `oneOf`: the tree shows it as the range of that day, so
+                    // Apply keeps it rather than reading nothing ticked and erasing it.
+                    if (entry.oneOf && kind == table::ColumnKind::Date) {
+                        for (std::string const& day : *entry.oneOf) {
+                            next.dates.push_back(day + ".." + day);
+                        }
+                    }
                     if (entry.isEmpty == true) {
                         next.ticks.blanks = true;
                     }

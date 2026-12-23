@@ -2896,7 +2896,8 @@ their own:
   shows it on one.
 - **"Filter by this value"** sets the column's filter to a `oneOf` of the cell's operand in `include`, replacing
   that column's entries; "Exclude this value" adds the operand to the column's `exclude`. On an empty cell they
-  use `isEmpty`; on an unloaded or invalid cell they are disabled. On a column of a declared group the entry
+  use `isEmpty`; on an unloaded or invalid cell they are disabled. On a `Date` column the filter menu shows such a
+  day as the range of that day, ticked, so its Apply keeps it. On a column of a declared group the entry
   "Filter by this value in any <group label>" sets the group's filter instead.
 - An entry's `keys` work while the table has focus. The columns its expressions read are fetched for every row,
   as `rowTone`'s are.

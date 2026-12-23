@@ -767,6 +767,28 @@ TEST_CASE("cov filter menu: a stored date filter opens with its ranges ticked", 
     CHECK(m.menu.rows().front().checked);
 }
 
+// Mutation: a date's `oneOf` not read into the tree (the `oneOf` branch in `FilterMenu::open`): nothing is ticked, and
+// Apply erases the day the cell menu filtered by.
+TEST_CASE("cov filter menu: a day filtered by from a cell opens ticked, and Apply keeps it",
+          "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.rows.answer = [](table::DistinctRequest const&) -> DistinctReply {
+        table::DistinctValues out;
+        out.values = {valueOf("2026", "2026-01-01..2026-12-31")};
+        out.distinct = 1;
+        return out;
+    };
+    table::FilterEntry day;
+    day.oneOf = std::vector<std::string>{"2026-01-02"};
+    m.spec.columns["d"] = table::ColumnFilter{.combine = table::Combine::Any, .include = {day}, .exclude = {}};
+    m.open("d", ColumnKind::Date);
+    CHECK(m.state().dates == std::vector<std::string>{"2026-01-02..2026-01-02"});
+    m.menu.apply();
+    m.settle();
+    REQUIRE_FALSE(m.applied.empty());
+    CHECK(m.applied.back().columns.contains("d"));
+}
+
 TEST_CASE("cov filter menu: a group's values filter is written with its match", "[ui][table][filter_menu][cov]") {
     using ui::GroupMatch;
     Menu m;
