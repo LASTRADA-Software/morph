@@ -1649,6 +1649,8 @@ private:
                 continue;
             }
             if (!value.isNull()) {
+                // Counted as a mismatch is: the operand failed, and a form that tells a failure from `null` sees it.
+                ++_mismatches;
                 _env->report(arg->path, "a logical operand is not a bool");
             }
             sawNull = true;

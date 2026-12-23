@@ -158,6 +158,8 @@ with a stray closing brace is refused rather than loaded without what follows it
   make one run. Each run is `{"key": <the shared value>, "count": n, "first": <element>, "last":
   <element>, "items": [...]}`, and a table's group heading reads the same record. An empty list gives
   `[]` and a `null` list `null`; a `by` that fails for an element fails the form, which yields `null`.
+  A failure anywhere inside `by` counts, a non-bool operand of `and` or `or` included, though those
+  forms themselves still give their three-valued answer.
   Elements that share a value but are not adjacent make separate runs; sort first to group them all.
 - **Dates and instants** are two values. A **date** is `yyyy-MM-dd` text, a calendar day with no
   time of day and no zone: a pull date or an expiry date is the same day in Basel and in Boston. An

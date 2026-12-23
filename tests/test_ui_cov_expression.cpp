@@ -406,3 +406,13 @@ TEST_CASE("cov expression: the spread of identical values is zero at every place
     CHECK(run(R"({"fn":"rsd","args":[{"lit":[1,2]},18]})") == "null | the statistics overflow");
     CHECK(run(R"({"fn":"rsd","args":[{"lit":[0,0]},18]})") == "null | the RSD of values whose mean is zero");
 }
+
+// Mutation: report a non-bool operand of `and` without counting it as a failure -> the element is grouped under a
+// `null` key.
+TEST_CASE("cov expression: a runs whose by fails inside and yields null", "[ui][expr][cov]") {
+    CHECK(run(R"({"runs":{"lit":[{"a":5}]},"as":"x","by":{"fn":"and","args":[{"ref":"x.a"},true]}})") ==
+          "null | a logical operand is not a bool");
+    // The same failure in an operand of `add` fails the form the same way.
+    CHECK(run(R"({"runs":{"lit":[{"a":"t"}]},"as":"x","by":{"fn":"add","args":[{"ref":"x.a"},1]}})") ==
+          "null | an arithmetic operand is not a number");
+}
