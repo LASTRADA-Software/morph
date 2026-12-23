@@ -98,6 +98,9 @@ that finds the queue empty spins briefly before it sleeps on a shared condition
 variable (see [Spin before sleep](#spin-before-sleep) and
 [Sleeping and waking](#sleeping-and-waking)).
 
+When a worker thread cannot be started, the constructor must stop and join the
+ones it already started and let the `std::system_error` reach the caller.
+
 `n` is **clamped to a minimum of 1**. A pool with zero workers would accept
 posted tasks that no thread could ever run, so every `post()` would hang forever
 and any strands built on it would never drain. Passing `0` therefore yields a usable single-worker pool rather than

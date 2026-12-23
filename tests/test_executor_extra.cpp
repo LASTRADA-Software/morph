@@ -5,7 +5,25 @@
 #include <chrono>
 #include <morph/core/executor.hpp>
 #include <stdexcept>
+#include <system_error>
 #include <thread>
+
+#if defined(__linux__)
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <fstream>
+#endif
+
+// The sanitizers reserve address space of their own and do not support a fork of a threaded process.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define MORPH_TEST_SANITIZED 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
+#define MORPH_TEST_SANITIZED 1
+#endif
+#endif
 
 TEST_CASE("morph::exec::MainThreadExecutor: callback that throws is swallowed and loop continues", "[executor]") {
     morph::exec::MainThreadExecutor exec;
@@ -89,3 +107,33 @@ TEST_CASE("MainThreadExecutor: runOnce runs one queued task, and runFor runs wha
     loop.runFor(std::chrono::milliseconds{20});
     CHECK(ran == 2);
 }
+
+#if defined(__linux__) && !defined(MORPH_TEST_SANITIZED)
+// Mutation: let the constructor's exception destroy the started workers (the child ends in std::terminate).
+TEST_CASE("morph::exec::ThreadPoolExecutor: a worker that cannot be started reaches the caller as an exception",
+          "[executor]") {
+    // In a child process, whose address space is limited to a few thread stacks more than it has.
+    pid_t const child = ::fork();
+    REQUIRE(child >= 0);
+    if (child == 0) {
+        std::size_t pages = 0;
+        std::ifstream{"/proc/self/statm"} >> pages;
+        constexpr rlim_t kRoom = 128UL * 1024 * 1024;
+        rlimit limit{};
+        ::getrlimit(RLIMIT_AS, &limit);
+        limit.rlim_cur = (static_cast<rlim_t>(pages) * static_cast<rlim_t>(::sysconf(_SC_PAGESIZE))) + kRoom;
+        ::setrlimit(RLIMIT_AS, &limit);
+        int outcome = 1;
+        try {
+            morph::exec::ThreadPoolExecutor const pool{512};
+        } catch (std::system_error const&) {
+            outcome = 0;
+        }
+        ::_exit(outcome);
+    }
+    int status = 0;
+    REQUIRE(::waitpid(child, &status, 0) == child);
+    REQUIRE(WIFEXITED(status));  // not ended by a signal, as std::terminate does
+    CHECK(WEXITSTATUS(status) == 0);
+}
+#endif
