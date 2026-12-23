@@ -57,12 +57,27 @@ void ChatOptions::configure(ChatConfig const& config) {
     transcriptionLanguage = config.transcription ? config.transcription->language : std::nullopt;
 }
 
+namespace {
+
+// Whose chat a request is: its principal's, or, for the empty principal every visitor of a server that does not
+// authenticate has, its connection's alone. No principal starts with a unit separator, so none names a connection.
+std::string ownerOf(session::Context const& session, backend::ConnectionId cid) {
+    return session.principal.empty() ? "\x1F"
+                                       "connection:" +
+                                           std::to_string(cid)
+                                     : session.principal;
+}
+
+}  // namespace
+
 // A turn's fields other than `state`, `seq` and `call` belong to whichever worker task is running its one next
 // step.
 struct ChatService::Turn {
     std::uint64_t id = 0;
     backend::ConnectionId cid = 0;
     session::Context session;
+    // Whose turn it is (`ownerOf`).
+    std::string owner;
     TurnRequest request;
     std::string system;
     std::vector<BoundTool> tools;
@@ -104,11 +119,12 @@ struct ChatService::Turn {
     std::shared_ptr<IProviderCall> call;
 };
 
-// A dictated clip being transcribed, or one that ended and is kept for `transcriptionRetention`. `id`, `principal` and
+// A dictated clip being transcribed, or one that ended and is kept for `transcriptionRetention`. `id`, `owner` and
 // `cid` never change; the rest is guarded by Shared::mutex.
 struct ChatService::Transcription {
     std::uint64_t id = 0;
-    std::string principal;
+    // Whose transcription it is (`ownerOf`).
+    std::string owner;
     backend::ConnectionId cid = 0;
     TranscriptionStatus status = TranscriptionStatus::Running;
     std::string text;
@@ -169,7 +185,7 @@ struct ChatService::Shared {
                });
     }
 
-    [[nodiscard]] std::string readState(wire::Envelope const& request) {
+    [[nodiscard]] std::string readState(wire::Envelope const& request, backend::ConnectionId cid) {
         auto const asked = readStateRequest(request.body);
         if (!asked) {
             return err(request, asked.error());
@@ -179,7 +195,7 @@ struct ChatService::Shared {
             std::scoped_lock const lock{mutex};
             auto const found = turns.find(*asked->turnId);
             // The same answer for another principal's turn and for none, so ids reveal nothing.
-            if (found != turns.end() && found->second->session.principal == request.session.principal) {
+            if (found != turns.end() && found->second->owner == ownerOf(request.session, cid)) {
                 state = found->second->state;
                 state.seq = found->second->seq;
             }
@@ -195,14 +211,14 @@ struct ChatService::Shared {
     // nothing afterwards, because `remember` checks that it is still running under the same lock.
     [[nodiscard]] static std::string endChat(std::shared_ptr<Shared> const& self, wire::Envelope const& request,
                                              backend::ConnectionId cid) {
-        auto const& principal = request.session.principal;
-        stopWhere(self, [&](Turn const& turn) { return turn.cid == cid && turn.session.principal == principal; });
+        std::string const owner = ownerOf(request.session, cid);
+        stopWhere(self, [&](Turn const& turn) { return turn.cid == cid && turn.owner == owner; });
         stopTranscriptionsWhere(
-            self, [&](Transcription const& entry) { return entry.cid == cid && entry.principal == principal; },
-            "cancelled", Tell::Yes);
+            self, [&](Transcription const& entry) { return entry.cid == cid && entry.owner == owner; }, "cancelled",
+            Tell::Yes);
         {
             std::scoped_lock const lock{self->mutex};
-            self->conversations.endAll(principal);
+            self->conversations.endAll(owner);
         }
         return wire::encode(wire::makeOk(request.callId));
     }
@@ -213,7 +229,7 @@ struct ChatService::Shared {
 
     [[nodiscard]] static ConversationKey keyOf(Turn const& turn) {
         return ConversationKey{
-            .principal = turn.session.principal, .screenId = turn.request.screenId, .identity = turn.request.identity};
+            .principal = turn.owner, .screenId = turn.request.screenId, .identity = turn.request.identity};
     }
 
     // Adds complete messages to the turn's conversation, with what the person said ahead of the first. So a turn
@@ -333,6 +349,7 @@ struct ChatService::Shared {
         auto turn = std::make_shared<Turn>();
         turn->id = self->nextTurn.fetch_add(1);
         turn->cid = cid;
+        turn->owner = ownerOf(request.session, cid);
         turn->session = request.session;
         turn->request = std::move(*parsed);
         turn->state.turnId = turn->id;
@@ -344,7 +361,7 @@ struct ChatService::Shared {
                 static_cast<void>(turnId);
                 if (held->state.status == TurnStatus::Running) {
                     onConnection += held->cid == cid ? 1U : 0U;
-                    ofPrincipal += held->session.principal == turn->session.principal ? 1U : 0U;
+                    ofPrincipal += held->owner == turn->owner ? 1U : 0U;
                 }
             }
             if (onConnection >= self->options.limits.maxTurnsPerConnection) {
@@ -430,7 +447,7 @@ struct ChatService::Shared {
             call = std::move(turn->call);
             turn->call = nullptr;
             pending = takeDeadline(*self, *turn, handle);
-            auto& kept = self->finished[turn->session.principal];
+            auto& kept = self->finished[turn->owner];
             kept.push_back(turn->id);
             if (kept.size() > kFinishedTurnsKept) {
                 self->turns.erase(kept.front());
@@ -730,7 +747,7 @@ struct ChatService::Shared {
         parsed->audio = std::string{};
         auto entry = std::make_shared<Transcription>();
         entry->id = self->nextTranscription.fetch_add(1);
-        entry->principal = request.session.principal;
+        entry->owner = ownerOf(request.session, cid);
         entry->cid = cid;
         {
             std::scoped_lock const lock{self->mutex};
@@ -741,7 +758,7 @@ struct ChatService::Shared {
                 static_cast<void>(key);
                 if (held->status == TranscriptionStatus::Running) {
                     onConnection += held->cid == cid ? 1U : 0U;
-                    ofPrincipal += held->principal == entry->principal ? 1U : 0U;
+                    ofPrincipal += held->owner == entry->owner ? 1U : 0U;
                 }
             }
             if (onConnection > 0) {
@@ -777,7 +794,7 @@ struct ChatService::Shared {
 
     // The same answer for another principal's transcription, one forgotten and one that never was, so ids reveal
     // nothing.
-    [[nodiscard]] std::string readTranscription(wire::Envelope const& request) {
+    [[nodiscard]] std::string readTranscription(wire::Envelope const& request, backend::ConnectionId cid) {
         auto const asked = readTranscriptionQuery(request.body);
         if (!asked) {
             return err(request, asked.error());
@@ -790,7 +807,7 @@ struct ChatService::Shared {
             std::scoped_lock const lock{mutex};
             forgetExpired();
             auto const found = transcriptions.find(asked->id);
-            if (found != transcriptions.end() && found->second->principal == request.session.principal) {
+            if (found != transcriptions.end() && found->second->owner == ownerOf(request.session, cid)) {
                 state = stateOf(*found->second);
             }
         }
@@ -1501,19 +1518,18 @@ std::string ChatService::handle(wire::Envelope const& request, session::IAuthori
         return Shared::startTurn(_shared, request, facts.cid);
     }
     if (request.kind == kStateKind) {
-        return _shared->readState(request);
+        return _shared->readState(request, facts.cid);
     }
     if (request.kind == kTranscribeKind) {
         return Shared::startTranscription(_shared, request, facts.cid);
     }
     if (request.kind == kTranscriptionKind) {
-        return _shared->readTranscription(request);
+        return _shared->readTranscription(request, facts.cid);
     }
     if (request.kind == kCancelKind) {
-        auto const principal = request.session.principal;
+        std::string const owner = ownerOf(request.session, facts.cid);
         auto const cid = facts.cid;
-        Shared::stopWhere(_shared,
-                          [&](Turn const& turn) { return turn.cid == cid && turn.session.principal == principal; });
+        Shared::stopWhere(_shared, [&](Turn const& turn) { return turn.cid == cid && turn.owner == owner; });
         return wire::encode(wire::makeOk(request.callId));
     }
     return Shared::endChat(_shared, request, facts.cid);
@@ -1537,6 +1553,15 @@ void ChatService::connectionClosed(backend::ConnectionId cid) {
         Shared::Tell::No);
     std::scoped_lock const lock{_shared->mutex};
     std::erase_if(_shared->transcriptions, [cid](auto const& held) { return held.second->cid == cid; });
+    // Nor what belongs to the connection alone: its conversations and its finished turns.
+    std::string const alone = ownerOf({}, cid);
+    _shared->conversations.endAll(alone);
+    if (auto const kept = _shared->finished.find(alone); kept != _shared->finished.end()) {
+        for (std::uint64_t const turnId : kept->second) {
+            _shared->turns.erase(turnId);
+        }
+        _shared->finished.erase(kept);
+    }
 }
 
 }  // namespace morph::ui::chat

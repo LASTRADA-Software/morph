@@ -238,6 +238,11 @@ It is not refused, because working-copy edits legitimately opt out and the later
 Finished turns are kept, a few per principal, so a client that lost the last event can read how one ended. A principal
 reading a turn that is not theirs gets the same empty answer as for one that does not exist.
 
+**An empty principal is its connection.** On a server that does not authenticate, every visitor's principal is empty,
+which names nobody. The turns, conversations, transcriptions and limits of a request with an empty principal must be
+those of its connection alone: no other connection reads, continues, counts against or ends them, and they end with
+the connection, so a visitor who reconnects starts a new conversation.
+
 ## Conversations
 
 `conversations.hpp`. One conversation per principal, screen and identity. A screen's identity value is already what "this

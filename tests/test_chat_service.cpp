@@ -2005,3 +2005,28 @@ TEST_CASE("a_turn_with_a_huge_title_and_params_is_refused_under_the_default_boun
     CHECK(rig.startRaw(request, cid).kind == "err");
     CHECK(rig.fake->calls() == 0);
 }
+
+// Mutation: `ownerOf` answering the empty principal itself (the other visitor reads the turn, the provider is sent the
+// first visitor's words with the second's, and ending one chat ends both).
+TEST_CASE("chat: visitors of a server that does not authenticate do not share a chat", "[chat][service]") {
+    Rig rig;
+    auto const first = rig.gui("");
+    auto const second = rig.gui("");
+    auto const firstId = rig.instance(first, "");
+    auto const secondId = rig.instance(second, "");
+    rig.fake->script(chat::Response{.text = "private reply", .calls = {}, .opaque = {}});
+    auto const turn = rig.start(Rig::turnOn(firstId, "my secret"), first, "");
+    CHECK(rig.finished(turn, first, "").status == chat::TurnStatus::Done);
+    CHECK(rig.state(turn, first, "").text == "private reply");
+    CHECK(rig.state(turn, second, "").text.empty());
+    rig.fake->script(chat::Response{.text = "hello", .calls = {}, .opaque = {}});
+    CHECK(rig.finished(rig.start(Rig::turnOn(secondId, "hi"), second, ""), second, "").text == "hello");
+    CHECK(rig.fake->requests().back().messages.size() == 1);  // the second visitor's words alone
+    // The first visitor's conversation goes on after the second ended theirs.
+    wire::Envelope end;
+    end.kind = std::string{chat::kEndKind};
+    CHECK(rig.call(std::move(end), second, "").kind == "ok");
+    rig.fake->script(chat::Response{.text = "again", .calls = {}, .opaque = {}});
+    static_cast<void>(rig.finished(rig.start(Rig::turnOn(firstId, "more"), first, ""), first, ""));
+    CHECK(rig.fake->requests().back().messages.size() == 3);
+}
