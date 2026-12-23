@@ -466,6 +466,49 @@ TEST_CASE("WizardSession: a submitter that throws or returns an empty Completion
     CHECK(wizard.current() == 0);
 }
 
+// Mutation: add or replace only the members a success names -> the cleared quantity stays resolved, and the next
+// step still shows and would send 5.
+TEST_CASE("WizardSession: a member a later success of the same step leaves out is no longer resolved or prefilled",
+          "[forms-engine][wizard]") {
+    Harness harness;
+    harness.server.replyWith([](Call const&) { return std::optional<std::string>{"{}"}; });
+    auto model = WizardModel::fromSchema("OptWizard", R"({"w-steps":[
+      {"action":"WizOptA","title":"A"},
+      {"action":"WizOptB","title":"B","prefill":{"qty":"WizOptA.qty"}}]})");
+    REQUIRE(model.has_value());
+    morph::forms::SchemaLookup const lookup = [](std::string_view action) -> std::optional<std::string> {
+        if (action == "WizOptA") {
+            return R"({"properties":{"label":{"type":"string","x-order":0},"qty":{"type":"integer","x-order":1}},)"
+                   R"("required":["label"]})";
+        }
+        if (action == "WizOptB") {
+            return R"({"properties":{"qty":{"type":"integer","x-order":0},"note":{"type":"string","x-order":1}},)"
+                   R"("required":["note"]})";
+        }
+        return std::nullopt;
+    };
+    WizardSession wizard{harness.rt, *std::move(model), lookup, harness.server.submitter(), harness.server.fetcher()};
+    harness.settle();
+    harness.type(wizard.step(0), "label", "x");
+    harness.type(wizard.step(0), "qty", "5");
+    CHECK(wizard.resolved("WizOptA.qty") == std::optional<std::string>{"5"});
+    wizard.next();
+    harness.settle();
+    REQUIRE(wizard.current() == 1);
+    CHECK(wizard.step(1).field("qty").text().peek() == "5");
+
+    wizard.back();
+    harness.settle();
+    harness.type(wizard.step(0), "qty", "");
+    CHECK(harness.server.lastBody() == R"({"label":"x"})");
+    CHECK_FALSE(wizard.resolved("WizOptA.qty").has_value());
+    CHECK(wizard.resolved("WizOptA.label") == std::optional<std::string>{R"("x")"});
+    wizard.next();
+    harness.settle();
+    REQUIRE(wizard.current() == 1);
+    CHECK(wizard.step(1).field("qty").text().peek().empty());
+}
+
 // Mutation: record the prefilled body as seen when entering the step submits it while its earlier save runs -> the
 // refused submission is never retried and the server keeps {"refId":1}.
 TEST_CASE("WizardSession: an automatic step entered again while its earlier save runs sends the new body after it",

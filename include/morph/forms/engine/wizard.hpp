@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -252,8 +253,8 @@ public:
         }
     }
 
-    /// @brief A value an earlier successful submission resolved: its body's member, or its reply's, the reply
-    ///        winning when both have one. Not tracked.
+    /// @brief A value the last successful submission of its action resolved: its body's member, or its reply's, the
+    ///        reply winning when both have one. Not tracked.
     /// @param path `<ActionType>.<member>`.
     /// @return The member's JSON, or `std::nullopt`.
     [[nodiscard]] std::optional<std::string> resolved(std::string_view path) const {
@@ -309,6 +310,9 @@ private:
             for (auto const& [field, path] : detail::engine::elementAt(_model.steps(), index).prefill) {
                 if (auto const value = resolved(path)) {
                     session.assign(field, *value);
+                } else if (_succeededActions.contains(path.substr(0, path.find('.')))) {
+                    // The action's last success left the member out: the value an earlier one gave is gone.
+                    session.assign(field, "null");
                 }
             }
         });
@@ -339,6 +343,12 @@ private:
                           return;
                       }
                       _rt->batch([&] {
+                          // A success replaces what the action's earlier one resolved, members it now leaves out
+                          // included.
+                          std::string const prefix = type + '.';
+                          std::erase_if(_resolved,
+                                        [&prefix](auto const& entry) { return entry.first.starts_with(prefix); });
+                          _succeededActions.insert(type);
                           record(type, submitted);
                           record(type, reply);
                           _succeeded.at(index)->set(submitted);
@@ -384,6 +394,8 @@ private:
     reactive::Signal<std::size_t> _current;
     std::vector<std::unique_ptr<reactive::Signal<std::optional<std::string>>>> _succeeded;
     std::map<std::string, std::string, std::less<>> _resolved;
+    // The actions with a success, whose prefill paths that no longer resolve are cleared rather than left alone.
+    std::set<std::string, std::less<>> _succeededActions;
     std::optional<std::size_t> _advanceFrom;
     // Before the steps: a step ready as constructed submits from its constructor through `relay`, whose replies
     // this scope gates.

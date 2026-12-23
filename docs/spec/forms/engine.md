@@ -555,9 +555,13 @@ wizard's lifetime, and throws `std::invalid_argument` when a step's schema is un
 - **Next** moves on at once from a done step; from a step that is ready and not in flight it submits and moves on
   when that submission succeeds. `canNext()` says which. **Back** always returns, every step keeping its values.
 - **Resolved values.** Each success records its body's members, then its reply's, as JSON under
-  `"<Action>.<member>"`, so the reply wins on a name collision. Entering a step assigns its prefill from them as
-  JSON values, programmatically; a step the prefill leaves ready and not done submits once in automatic mode, and
-  returning to a done step submits nothing.
+  `"<Action>.<member>"`, so the reply wins on a name collision. A later success of the same action replaces the
+  earlier one's members whole: a member the new body and reply leave out (an optional field cleared after Back) is
+  no longer resolved. Entering a step assigns its prefill from them as JSON values, programmatically; a prefill
+  path of an action that has succeeded but no longer resolves assigns `null`, so the step never shows or sends the
+  earlier value. A path of an action that has not succeeded assigns nothing. A step the prefill leaves ready and not
+  done submits once in automatic mode, also while its earlier submission is still in flight (the new body is sent
+  when that one settles), and returning to a done step submits nothing.
 - `title()` and `stepTitle(i)` resolve `<id>.title` and `<id>.step.<i>.title` through the translations, tracked;
   `setTranslations` forwards to every step.
 
