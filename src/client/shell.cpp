@@ -359,6 +359,10 @@ public:
             source, _options.signIn, _options.downloads,
             [this](SignedIn signedIn) {
                 reloadThen(true, [this, signedIn = std::move(signedIn)](auto done) mutable {
+                    // What the chat showed belongs to the session being replaced.
+                    if (_chat) {
+                        _chat->forget();
+                    }
                     _source->signIn(std::move(signedIn.principal), std::move(signedIn.token), std::move(done));
                 });
             },
@@ -617,8 +621,9 @@ private:
     // instances are released under the session that owns them; from a posted task, since the screen that signed out
     // may still be running its commands.
     void signOut() {
-        // Ends the chat first, while the session still proves who is asking: the server cannot see a sign-out.
-        if (_chat && _chat->available()) {
+        // Ends the chat first, while the session still proves who is asking: the server cannot see a sign-out. It is
+        // ended whatever the last probe said, since a refused probe leaves the conversations in this client.
+        if (_chat) {
             _chat->end([this, alive = std::weak_ptr<bool>{_alive}] {
                 if (auto const live = alive.lock(); live != nullptr && *live) {
                     finishSignOut();

@@ -167,21 +167,28 @@ public:
         send(std::string{kCancelKind}, "{}", [this](ExchangeReply const& /*reply*/) { readState(); });
     }
 
-    /// @brief Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this
-    ///        client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is
-    ///        asking.
-    /// @param done Called once the server answered or the exchange failed, so a sign-out never waits on a dead
-    ///             connection.
-    void end(std::function<void()> done) {
+    /// @brief Forgets what this client was showing, without asking the server: its conversations, its running turn
+    ///        and its dictation. Its conversations are filed by screen and record, not by person, so a change of
+    ///        session forgets them whatever the server offers.
+    void forget() {
         _active.reset();
         // Answered before the conversations are cleared: what answers it may add a note, which must not outlive the
-        // sign-out.
+        // session.
         if (_transcribing) {
             transcribed(std::unexpected(std::string{"the chat ended, so the dictation stopped"}));
         }
         _conversations.clear();
         _dictation.reset();
         notify();
+    }
+
+    /// @brief Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this
+    ///        client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is
+    ///        asking.
+    /// @param done Called once the server answered or the exchange failed, so a sign-out never waits on a dead
+    ///             connection.
+    void end(std::function<void()> done) {
+        forget();
         send(std::string{kEndKind}, "{}", [done = std::move(done)](ExchangeReply const& /*reply*/) {
             if (done) {
                 done();

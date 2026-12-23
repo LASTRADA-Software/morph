@@ -405,7 +405,8 @@ and only while that tab is open and still shows the screen the turn was about; t
 
 The client shell mounts the document in `ShellFrame::chatSlot()`. It shows the slot only after a probe finds a chat, selects the
 active tab's conversation as tabs change, and forwards the source's events and reconnects to the `ChatClient`. A sign-out
-sends `ui-chat-end` first and continues when that is answered or fails. The panel is hidden in the frame's compact form,
+sends `ui-chat-end` first, whatever the last probe answered, and continues when that is answered or fails;
+`ChatClient::forget()` drops the conversations without asking the server, which a sign-in does. The panel is hidden in the frame's compact form,
 which has no width to spare beside the page.
 
 The panel shows on every screen with a document. A screen built around a working copy, whose edits are not stored until a

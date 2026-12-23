@@ -425,8 +425,9 @@ shell calls once when it builds the chat; the generic Qt Quick client passes a `
 `MORPH_ENABLE_DICTATION` is on, and a client without one shows no Dictate button. The binding reads whether the panel is
 in view from `ShellFrame::chatVisible()` (a chat, signed in, not compact), and the shell refreshes it when the frame turns
 compact, when the sign-in state changes and when the frame is rebuilt, so a recording never runs without the panel in
-view. Signing out sends `ui-chat-end` first, which answers a waiting transcription with an error and forgets the offer
-until the next probe.
+view. Signing out sends `ui-chat-end` first, whatever the last probe answered, which answers a waiting transcription
+with an error and forgets the offer until the next probe. A sign-in forgets the chat's conversations before the source
+signs in: they are filed by screen and record, not by person, and belong to the session being replaced.
 
 ## Custom screens
 

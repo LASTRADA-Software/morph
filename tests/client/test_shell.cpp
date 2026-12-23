@@ -1351,6 +1351,21 @@ TEST_CASE("signing_out_sends_end_of_chat_first", "[client][chat]") {
     CHECK(pumpUntil(rig.context.owner(), [&] { return rig.source.kinds.size() > 1; }));
 }
 
+// Mutation: end the chat only when the last probe found one (nothing is sent).
+TEST_CASE("signing_out_ends_the_chat_even_when_the_last_probe_was_refused", "[client][chat]") {
+    ChatRig rig{false};
+    auto const button = rig.backend.find("Button", "testId", "shell_signOut");
+    REQUIRE(button.has_value());
+    rig.source.kinds.clear();
+    rig.backend.click(*button);
+    static_cast<void>(pumpUntil(rig.context.owner(), [] { return false; }, std::chrono::milliseconds{20}));
+    REQUIRE_FALSE(rig.source.kinds.empty());
+    CHECK(rig.source.kinds.front() == ui::chat::kEndKind);
+    REQUIRE(rig.source.pendingEnd);
+    rig.source.pendingEnd(morph::wire::makeOk(0));
+    CHECK(pumpUntil(rig.context.owner(), [&] { return rig.source.kinds.size() > 1; }));
+}
+
 // Mutation: wait for an answer only when the exchange succeeds.
 TEST_CASE("signing_out_does_not_hang_on_a_lost_connection", "[client][chat]") {
     ChatRig rig;
