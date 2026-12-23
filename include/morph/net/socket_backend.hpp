@@ -17,7 +17,7 @@
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/detail/owner_probe.hpp>
-#include <morph/core/detail/reply_router.hpp>
+#include <morph/core/detail/protocol_client.hpp>
 #include <morph/core/envelope_transport.hpp>
 #include <morph/core/io_loop.hpp>
 #include <morph/core/logger.hpp>
@@ -93,8 +93,9 @@ struct SocketBackendConfig {
     /// @brief Whether the `"hello"` offers `wire::kCapabilityBinaryFrames`,
     ///        telling the server this backend reads binary frames.
     ///
-    /// This backend always writes text frames, and reads both opcodes whatever
-    /// this says, a binary message held to the UTF-8 check a text one gets.
+    /// Once the server's reply names it too, this backend writes binary frames.
+    /// It reads both opcodes whatever this says, a binary message held to the
+    /// UTF-8 check a text one gets.
     /// See "Binary frames" in docs/spec/core/wire.md.
     bool binaryFrames = true;
 };
@@ -187,14 +188,14 @@ public:
     /// @param timeout Maximum time to wait.
     /// @return `true` if connected before the timeout, `false` otherwise.
     bool waitForConnected(std::chrono::milliseconds timeout = std::chrono::milliseconds{5000}) {
-        if (_core->connected.load() || _loop->runningHere()) {
-            return _core->connected.load();
+        if (_core->client->connectedAnyThread() || _loop->runningHere()) {
+            return _core->client->connectedAnyThread();
         }
         auto waiter = std::make_shared<std::promise<void>>();
         std::future<void> const released = waiter->get_future();
         _loop->post([core = _core, waiter] { core->addConnectWaiter(waiter); });
         static_cast<void>(released.wait_for(timeout));
-        return _core->connected.load();
+        return _core->client->connectedAnyThread();
     }
 
     /// @brief Registers a private instance and waits for the reply.
@@ -293,22 +294,11 @@ public:
     ///         server's own error message.
     ::morph::async::Completion<::morph::exec::detail::ModelId> bindModel(::morph::backend::detail::BindRequest request,
                                                                          ::morph::exec::IExecutor& cbExec) override {
-        if (request.primary.empty() && request.current.v != 0U) {
-            // An empty primary with a live instance: the instance being given up
-            // is released before the private bind that replaces it.
-            deregisterModel(request.current);
-        }
-        if (request.primary.empty()) {
-            return sendControlAsync(::morph::wire::makeRegister(request.typeId, request.contextKey), "register",
-                                    std::nullopt, cbExec, BeforeConnect::Queue);
-        }
-        if (request.current.v != 0U) {
-            return sendControlAsync(
-                ::morph::wire::makeAttach(request.typeId, request.primary, request.current.v, request.contextKey),
-                "attach", std::nullopt, cbExec);
-        }
-        return sendControlAsync(::morph::wire::makeRegisterShared(request.typeId, request.primary, request.contextKey),
-                                "register", std::nullopt, cbExec);
+        auto [comp, state] = completionOn<::morph::exec::detail::ModelId>(&cbExec);
+        _loop->post([core = _core, request = std::move(request), state = std::move(state)]() mutable {
+            core->client->bind(std::move(request), std::move(state));
+        });
+        return std::move(comp);
     }
 
     /// @brief Files an already-live server-side instance under a key, without
@@ -327,14 +317,11 @@ public:
     ///         `bindModel` documents.
     ::morph::async::Completion<::morph::exec::detail::ModelId> promoteModel(
         ::morph::backend::detail::PromoteRequest request, ::morph::exec::IExecutor& cbExec) override {
-        if (request.primary.empty() || request.mid.v == 0U) {
-            auto state = std::make_shared<::morph::async::detail::CompletionState<::morph::exec::detail::ModelId>>();
-            ::morph::async::Completion<::morph::exec::detail::ModelId> comp{state, &cbExec};
-            state->setValue(request.mid);
-            return comp;
-        }
-        return sendControlAsync(::morph::wire::makeAssign(request.typeId, request.primary, request.mid.v), "assign",
-                                request.mid, cbExec);
+        auto [comp, state] = completionOn<::morph::exec::detail::ModelId>(&cbExec);
+        _loop->post([core = _core, request = std::move(request), state = std::move(state)]() mutable {
+            core->client->promote(std::move(request), std::move(state));
+        });
+        return std::move(comp);
     }
 
     /// @brief Asks the server for the live shared primary keys of @p typeId
@@ -344,21 +331,11 @@ public:
     /// @throws std::runtime_error if the server replies with an error, the
     ///         socket is down, or this is the loop's own thread.
     std::vector<std::string> listInstances(const std::string& typeId) override {
-        auto body = awaitReply<std::string>("instances", [&](::morph::exec::IExecutor& waiter) {
-            auto state = std::make_shared<::morph::async::detail::CompletionState<std::string>>();
-            ::morph::async::Completion<std::string> comp{state, &waiter};
-            _loop->post([core = _core, env = ::morph::wire::makeInstances(typeId),
-                         pending = PendingControl{
-                             .state = nullptr, .what = "instances", .echo = std::nullopt, .body = state}]() mutable {
-                core->fileControl(std::move(env), std::move(pending));
-            });
-            return comp;
+        return awaitReply<std::vector<std::string>>("instances", [&](::morph::exec::IExecutor& waiter) {
+            auto [comp, state] = completionOn<std::vector<std::string>>(&waiter);
+            _loop->post([core = _core, typeId, state = std::move(state)] { core->client->instances(typeId, state); });
+            return std::move(comp);
         });
-        std::vector<std::string> keys;
-        if (auto errCode = glz::read_json(keys, body)) {
-            throw std::runtime_error("instances decode failed: " + glz::format_error(errCode, body));
-        }
-        return keys;
     }
 
     /// @brief Sends one request envelope of a kind the other verbs do not build (`IEnvelopeTransport::request`),
@@ -374,19 +351,11 @@ public:
     ///         `backend::DisconnectedError` when the connection drops before the reply or the request is cancelled.
     ::morph::async::Completion<::morph::wire::Envelope> request(::morph::wire::Envelope envelope,
                                                                 ::morph::exec::IExecutor& cbExec) override {
-        auto state = std::make_shared<::morph::async::detail::CompletionState<::morph::wire::Envelope>>();
-        ::morph::async::Completion<::morph::wire::Envelope> comp{state, &cbExec};
-        std::string what = envelope.kind;
-        _loop->post([core = _core, env = std::move(envelope),
-                     pending = PendingControl{.state = nullptr,
-                                              .what = std::move(what),
-                                              .echo = std::nullopt,
-                                              .body = nullptr,
-                                              .beforeConnect = BeforeConnect::Queue,
-                                              .reply = std::move(state)}]() mutable {
-            core->fileControl(std::move(env), std::move(pending));
+        auto [comp, state] = completionOn<::morph::wire::Envelope>(&cbExec);
+        _loop->post([core = _core, env = std::move(envelope), state = std::move(state)]() mutable {
+            core->client->request(std::move(env), std::move(state));
         });
-        return comp;
+        return std::move(comp);
     }
 
     /// @brief Sends a `"hello"` envelope and classifies the server's reply.
@@ -406,15 +375,9 @@ public:
     ///         down or drops before the reply.
     [[nodiscard]] ::morph::async::Completion<::morph::wire::ProtocolNegotiationResult> negotiateProtocolVersion(
         ::morph::exec::IExecutor& replyExec MORPH_LIFETIMEBOUND) {
-        using Result = ::morph::wire::ProtocolNegotiationResult;
-        auto const state = std::make_shared<::morph::async::detail::CompletionState<Result>>();
-        ::morph::async::Completion<Result> comp{state, &replyExec};
-        _loop->post([core = _core, state] {
-            core->note("SocketBackend::negotiateProtocolVersion");
-            core->negotiate = true;
-            core->fileHello(state);
-        });
-        return comp;
+        auto [comp, state] = completionOn<::morph::wire::ProtocolNegotiationResult>(&replyExec);
+        _loop->post([core = _core, state = std::move(state)]() mutable { core->client->negotiate(std::move(state)); });
+        return std::move(comp);
     }
 
     /// @brief Sends a `deregister` message fire-and-forget (does not wait for a reply).
@@ -427,12 +390,7 @@ public:
     ///
     /// @param mid Id of the model to remove on the server.
     void deregisterModel(::morph::exec::detail::ModelId mid) override {
-        if (!_core->connected.load()) {
-            return;
-        }
-        _loop->post([core = _core, env = ::morph::wire::makeDeregister(mid.v)]() mutable {
-            core->sendDeregister(std::move(env));
-        });
+        _loop->post([core = _core, mid] { core->client->deregister(mid); });
     }
 
     /// @brief Sends an `execute` message and returns a `Completion` resolved on reply.
@@ -450,16 +408,14 @@ public:
     ::morph::async::Completion<std::shared_ptr<void>> execute(::morph::exec::detail::ModelId mid,
                                                               ::morph::backend::detail::ActionCall call,
                                                               ::morph::exec::IExecutor* cbExec) override {
-        auto compState = std::make_shared<::morph::async::detail::CompletionState<std::shared_ptr<void>>>();
-        ::morph::async::Completion<std::shared_ptr<void>> comp{compState, cbExec};
-        if (!_core->connected.load()) {
+        auto [comp, state] = completionOn<std::shared_ptr<void>>(cbExec);
+        if (!_core->client->connectedAnyThread()) {
             // Answered here rather than on the loop, which would answer the
             // same: the loop re-checks, so a connection lost after this read
             // is caught there.
-            compState->setException(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
-            return comp;
+            state->setException(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
+            return std::move(comp);
         }
-
         ::morph::wire::Envelope env;
         env.kind = "execute";
         env.modelId = mid.v;
@@ -467,18 +423,11 @@ public:
         env.actionType = call.actionTypeId;
         env.body = call.serializeBody();
         env.session = ::morph::backend::detail::sessionOf(call.session);
-
-        PendingExecute pending{.state = compState, .deserialize = call.deserializeResult};
-        if (call.stopSource) {
-            // Kept for the cancel a stop sends: the server honours it only
-            // under the principal the execute was admitted with.
-            pending.stop = call.stopSource;
-            pending.session = env.session;
-        }
-        _loop->post([core = _core, env, pending = std::move(pending)] mutable {
-            core->fileExecute(std::move(env), std::move(pending));
+        _loop->post([core = _core, env = std::move(env), state = std::move(state),
+                     deserialize = call.deserializeResult, stop = std::move(call.stopSource)]() mutable {
+            core->client->execute(std::move(env), std::move(state), deserialize, std::move(stop));
         });
-        return comp;
+        return std::move(comp);
     }
 
     /// @brief No-op — this backend holds no local model objects.
@@ -495,11 +444,7 @@ public:
     /// from the loop, behind whatever the loop had queued before.
     /// @param exc Exception delivered to every pending completion's error sink.
     void cancelPending(const std::exception_ptr& exc) override {
-        _loop->post([core = _core, exc] {
-            ::morph::exec::detail::noteOwner("SocketBackend::cancelPending", core->loop.loop(),
-                                             core->loop.runningHere());
-            core->cancelAll(exc, CancelOnServer::Yes);
-        });
+        _loop->post([core = _core, exc] { core->client->cancelPending(exc); });
     }
 
     /// @brief Installs the handler posted to @p exec after each *subsequent*
@@ -514,9 +459,7 @@ public:
     ///                the installation.
     void setReconnectHandler(std::function<void()> handler, ::morph::exec::IExecutor* exec) override {
         _loop->post([core = _core, handler = std::move(handler), exec]() mutable {
-            core->note("SocketBackend::setReconnectHandler");
-            core->reconnectHandler = std::move(handler);
-            core->reconnectExec = exec;
+            core->client->setReconnectHandler(std::move(handler), exec);
         });
     }
 
@@ -529,10 +472,7 @@ public:
     /// @param handler Callable run on the backend's I/O loop. Pass `nullptr`
     ///                to clear.
     void setConnectHandler(const std::function<void()>& handler) override {
-        _loop->post([core = _core, handler] {
-            core->note("SocketBackend::setConnectHandler");
-            core->connectHandler = handler;
-        });
+        _loop->post([core = _core, handler] { core->client->setConnectHandler(handler); });
     }
 
     /// @brief Installs the handler run when an established connection drops.
@@ -545,10 +485,7 @@ public:
     /// @param handler Callable run on the backend's I/O loop. Pass `nullptr`
     ///                to clear.
     void setDisconnectHandler(const std::function<void()>& handler) override {
-        _loop->post([core = _core, handler] {
-            core->note("SocketBackend::setDisconnectHandler");
-            core->disconnectHandler = handler;
-        });
+        _loop->post([core = _core, handler] { core->client->setDisconnectHandler(handler); });
     }
 
     /// @brief Installs the handler each server-initiated event is posted to.
@@ -568,11 +505,7 @@ public:
     ///                @p handler is.
     void setEventHandler(std::function<void(::morph::wire::EventBody)> handler,
                          ::morph::exec::IExecutor* exec) override {
-        auto installed =
-            handler ? std::make_shared<std::function<void(::morph::wire::EventBody)>>(std::move(handler)) : nullptr;
-        std::scoped_lock const lock{_core->eventMutex};
-        _core->eventHandler = std::move(installed);
-        _core->eventExec = exec;
+        _core->client->setEventHandler(std::move(handler), exec);
     }
 
     /// @brief Installs the session stamped onto every control envelope this
@@ -584,10 +517,8 @@ public:
     /// it: a verb called after this, from the same thread, carries it.
     /// @param session Session to stamp; typically pushed by `Bridge::setDefaultSession()`.
     void setSession(::morph::session::Context session) override {
-        _loop->post([core = _core, session = std::move(session)]() mutable {
-            core->note("SocketBackend::setSession");
-            core->session = std::move(session);
-        });
+        _loop->post(
+            [core = _core, session = std::move(session)]() mutable { core->client->setSession(std::move(session)); });
     }
 
 private:
@@ -652,23 +583,61 @@ private:
         return std::move(*value);
     }
 
-    struct Core;
+    /// @brief A completion and the state that settles it, delivered on @p exec.
+    /// @tparam T   The settled value's type.
+    /// @param exec Executor the continuation is delivered on.
+    /// @return The completion, and its state.
+    template <class T>
+    static std::pair<::morph::async::Completion<T>, std::shared_ptr<::morph::async::detail::CompletionState<T>>>
+    completionOn(::morph::exec::IExecutor* exec) {
+        auto state = std::make_shared<::morph::async::detail::CompletionState<T>>();
+        return {::morph::async::Completion<T>{state, exec}, state};
+    }
 
-    /// Whether settling the pending calls also tells the server to stop them.
-    enum class CancelOnServer : std::uint8_t { No, Yes };
+    void start() {
+        _loop->post([core = _core] { core->client->start(); });
+    }
 
-    /// The stop callback a stoppable execute registers: hands the cancel to
-    /// the loop, which owns the socket and the pending table. Runs on whichever
-    /// thread requested the stop, so it only posts.
-    struct CancelOnStop {
-        std::weak_ptr<Core> core;
-        ::morph::exec::IoLoop* loop{nullptr};
-        std::uint64_t callId{0};
-        void operator()() const noexcept {
+    /// @brief The transport the protocol client runs over: the connection, the
+    ///        backoff timer and the connect waiters, touched only on the loop.
+    ///
+    /// Held by `shared_ptr` from the backend and from every flow and task on
+    /// the loop, so a flow that resumes after the backend is gone finds it
+    /// closed and ends. It never reaches the backend object itself.
+    struct Core final : ::morph::backend::detail::ITransport, std::enable_shared_from_this<Core> {
+        Core(::morph::exec::IoLoop& ioLoop, ::morph::net::detail::ParsedWsUrl target, Config config)
+            : loop{ioLoop},
+              url{std::move(target)},
+              cfg{config},
+              client{std::make_shared<::morph::backend::detail::ProtocolClient>(
+                  *this, ::morph::backend::detail::ProtocolClientConfig::from(config, "SocketBackend"))} {}
+
+        void open() override {
+            if (!closed) {
+                loop.loop().spawn(attemptFlow(shared_from_this()));
+            }
+        }
+
+        bool send(std::string frame, ::morph::backend::detail::FrameKind kind) override {
+            if (!conn) {
+                return false;
+            }
+            auto const opcode = kind == ::morph::backend::detail::FrameKind::Binary
+                                    ? ::morph::net::detail::WsOpcode::kBinary
+                                    : ::morph::net::detail::WsOpcode::kText;
+            return ::morph::net::detail::enqueueFrame(
+                conn, ::morph::net::detail::encodeWsFrame(opcode, frame, /*mask=*/true));
+        }
+
+        void armReconnect(std::chrono::milliseconds delay) override {
+            backoffTimer = loop.loop().addTimer(loop.loop().clock().now() + delay, &Core::onBackoff, this);
+        }
+
+        void wake() noexcept override {
             try {
-                loop->post([weak = core, target = callId] {
+                loop.post([weak = weak_from_this()] {
                     if (auto const live = weak.lock()) {
-                        live->requestCancel(target);
+                        live->client->drainStops();
                     }
                 });
             } catch (...) {  // NOLINT(bugprone-empty-catch): a stop callback must not throw
@@ -676,341 +645,22 @@ private:
                 // and the call runs to its end there, as without a cancel.
             }
         }
-    };
 
-    struct PendingExecute {
-        std::shared_ptr<::morph::async::detail::CompletionState<std::shared_ptr<void>>> state;
-        std::shared_ptr<void> (*deserialize)(std::string_view json){nullptr};
-        /// The call's stop source, or null for a call nothing can stop.
-        std::shared_ptr<::core::async::StopSource> stop;
-        /// The execute's session, for the cancel; empty without `stop`.
-        ::morph::session::Context session;
-        /// Registered on `stop` once the call has its id; deregistered when the
-        /// entry goes, so a stop after the reply sends nothing. Shared, not
-        /// unique, because the entry travels in a copyable loop task.
-        std::shared_ptr<::core::async::StopCallback<CancelOnStop>> watch;
-    };
-
-    /// @brief Whether a connection's end rejects the calls held for the next connect.
-    enum class HeldCalls : std::uint8_t {
-        Reject,  ///< Rejected with the connection's other calls.
-        Keep,    ///< Kept: another attempt follows, and sends them.
-    };
-
-    /// @brief What a control call filed while the socket is not connected does.
-    enum class BeforeConnect : std::uint8_t {
-        Reject,  ///< Rejected with `DisconnectedError`.
-        Queue,   ///< Held, and sent once the socket connects.
-    };
-
-    /// @brief One in-flight control call issued through `bindModel`/`promoteModel`.
-    ///
-    /// Kept in its own table rather than beside the executes: an execute reply
-    /// settles a `Completion<shared_ptr<void>>` through a deserializer, a
-    /// control reply settles a `Completion<ModelId>` and has none. The two
-    /// tables share one `callId` counter (the execute table's), so an id is
-    /// never ambiguous between them.
-    struct PendingControl {
-        /// @brief State of the `Completion<ModelId>` this call settles, or
-        ///        null for a call that settles `body` instead.
-        std::shared_ptr<::morph::async::detail::CompletionState<::morph::exec::detail::ModelId>> state;
-        /// @brief Verb name prefixing the server's error message:
-        ///        `"<what> failed: ..."`.
-        std::string what;
-        /// @brief Id to resolve with, for `promoteModel`, which echoes its
-        ///        request's `mid`. `nullopt` means "resolve with the reply's".
-        std::optional<::morph::exec::detail::ModelId> echo;
-        /// @brief State of a call answered with the reply's body
-        ///        (`instances`), or null.
-        std::shared_ptr<::morph::async::detail::CompletionState<std::string>> body;
-        /// @brief Whether this is a `"hello"`, whose reply says whether the
-        ///        server honours `"cancel"`.
-        bool hello = false;
-        /// @brief State of a `negotiateProtocolVersion` call, or null — null
-        ///        for the `"hello"` a reconnect re-sends.
-        std::shared_ptr<::morph::async::detail::CompletionState<::morph::wire::ProtocolNegotiationResult>> negotiation;
-        /// @brief What a call filed while the socket is not connected does.
-        BeforeConnect beforeConnect = BeforeConnect::Reject;
-        /// @brief State of a `request`, settled with the whole reply envelope, or null. A request keeps the session
-        ///        it carries; every other control call is sent under the backend's.
-        std::shared_ptr<::morph::async::detail::CompletionState<::morph::wire::Envelope>> reply;
-
-        /// @brief Rejects whichever state this call settles.
-        /// @param failure The failure.
-        void reject(const std::exception_ptr& failure) const {
-            if (state) {
-                state->setException(failure);
-            }
-            if (body) {
-                body->setException(failure);
-            }
-            if (negotiation) {
-                negotiation->setException(failure);
-            }
-            if (reply) {
-                reply->setException(failure);
-            }
-        }
-    };
-
-    /// @brief Posts one control envelope to the loop's callId-multiplexed
-    ///        path and returns the `Completion` its reply will settle.
-    /// @param env    Envelope to send; its `callId` and `session` are filled in
-    ///               on the loop.
-    /// @param what   Verb name for the error message.
-    /// @param echo   Id to resolve with, or `nullopt` to use the reply's `modelId`.
-    /// @param cbExec Executor the continuation is delivered on.
-    /// @param beforeConnect What the call does if the socket is not connected when it is filed.
-    /// @return The `Completion` the reply — or a disconnect — settles.
-    ::morph::async::Completion<::morph::exec::detail::ModelId> sendControlAsync(
-        ::morph::wire::Envelope env, std::string_view what, std::optional<::morph::exec::detail::ModelId> echo,
-        ::morph::exec::IExecutor& cbExec, BeforeConnect beforeConnect = BeforeConnect::Reject) {
-        auto state = std::make_shared<::morph::async::detail::CompletionState<::morph::exec::detail::ModelId>>();
-        ::morph::async::Completion<::morph::exec::detail::ModelId> comp{state, &cbExec};
-        _loop->post([core = _core, env,
-                     pending = PendingControl{.state = state,
-                                              .what = std::string{what},
-                                              .echo = echo,
-                                              .body = nullptr,
-                                              .beforeConnect = beforeConnect}]() mutable {
-            core->fileControl(std::move(env), std::move(pending));
-        });
-        return comp;
-    }
-
-    /// @brief Settles one control call from its matched reply envelope.
-    /// @param pending Entry taken out of the control table.
-    /// @param reply   Decoded reply carrying the same `callId`.
-    static void settleControl(const PendingControl& pending, const ::morph::wire::Envelope& reply) {
-        if (pending.hello) {
-            // A legacy peer's refusal is an answer, not a failure: classified,
-            // never prefixed with "hello failed".
-            if (pending.negotiation) {
-                try {
-                    pending.negotiation->setValue(::morph::wire::interpretHelloReply(reply));
-                } catch (...) {
-                    pending.negotiation->setException(std::current_exception());
-                }
-            } else {
-                try {
-                    static_cast<void>(::morph::wire::interpretHelloReply(reply));
-                } catch (const std::exception& exc) {
-                    // The hello a connect sends: reported, not failed, so the
-                    // connection works as it would without one.
-                    ::morph::log::logWarn("[SocketBackend] {}", exc.what());
-                }
-            }
-            return;
-        }
-        if (pending.reply) {
-            // An `err` is an answer the caller reads, not a transport failure.
-            pending.reply->setValue(reply);
-            return;
-        }
-        if (reply.kind != "ok") {
-            pending.reject(::morph::wire::controlFailure(pending.what, reply.message));
-            return;
-        }
-        if (pending.state) {
-            pending.state->setValue(pending.echo.value_or(::morph::exec::detail::ModelId{reply.modelId}));
-        }
-        if (pending.body) {
-            pending.body->setValue(reply.body);
-        }
-    }
-
-    void start() {
-        _loop->post([core = _core] { core->startAttempt(); });
-    }
-
-    /// @brief Everything the I/O loop owns, touched only in its tasks.
-    ///
-    /// Held by `shared_ptr` from the backend and from every flow and task on
-    /// the loop, so a flow that resumes after the backend is gone finds it
-    /// closed and ends. It never reaches the backend object itself.
-    struct Core : std::enable_shared_from_this<Core> {
-        Core(::morph::exec::IoLoop& ioLoop, ::morph::net::detail::ParsedWsUrl target, Config config)
-            : loop{ioLoop}, url{std::move(target)}, cfg{config}, reconnectDelay{config.initialReconnectDelay} {}
-
-        /// Owner check for every loop-side body.
-        void note(char const* site) const noexcept {
+        void noteOwner(char const* site) const noexcept override {
             ::morph::exec::detail::noteOwner(site, loop.loop(), loop.runningHere());
         }
 
-        void startAttempt() {
-            if (!closed) {
-                loop.loop().spawn(attemptFlow(shared_from_this()));
-            }
-        }
-
-        /// Queues @p frame on the live connection.
-        /// @return `false` when there is none, or it is closing.
-        bool send(std::string frame) {
-            note("SocketBackend::send");
-            if (!conn) {
-                return false;
-            }
-            return ::morph::net::detail::enqueueFrame(conn, std::move(frame));
-        }
-
-        /// Assigns @p env a call id, files @p pending under it and writes it.
-        void fileExecute(::morph::wire::Envelope env, PendingExecute pending) {
-            MORPH_ZONE("SocketBackend::fileExecute");
-            MORPH_ZONE_TEXT(env.session.requestId);
-            note("SocketBackend::execute");
-            if (!connected.load() || !conn) {
-                pending.state->setException(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
-                return;
-            }
-            std::uint64_t const callId = executes.nextCallId();
-            env.callId = callId;
-            std::string frame;
-            try {
-                frame = ::morph::net::detail::encodeWsFrame(::morph::net::detail::WsOpcode::kText,
-                                                            ::morph::wire::encode(env, bodyForm()), /*mask=*/true);
-            } catch (...) {
-                pending.state->setException(std::current_exception());
-                return;
-            }
-            auto const stop = pending.stop;
-            // Refused when the connection is closing: the frame is never
-            // written, so the call is rejected as unsent rather than left in
-            // the table, whose entries all count as sent when it drops.
-            if (!send(std::move(frame))) {
-                pending.state->setException(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
-                return;
-            }
-            executes.insert(callId, std::move(pending));
-            if (stop) {
-                // After the frame is queued, so a cancel never precedes its
-                // execute on the wire. A stop already requested runs the
-                // callback here, which posts the cancel behind this task.
-                auto watch = std::make_shared<::core::async::StopCallback<CancelOnStop>>(
-                    stop->get_token(), CancelOnStop{.core = weak_from_this(), .loop = &loop, .callId = callId});
-                if (auto entry = executes.take(callId)) {
-                    entry->watch = std::move(watch);
-                    executes.insert(callId, std::move(*entry));
-                }
-            }
-        }
-
-        /// The stop of the call filed under @p callId was requested: tells the
-        /// server, if the call is still waiting for its reply and the server
-        /// advertised `"cancel"`. On the loop.
-        void requestCancel(std::uint64_t callId) {
-            note("SocketBackend::requestCancel");
-            if (!cancelAdvertised) {
-                return;
-            }
-            // Taken and put back: the entry stays pending, its reply still
-            // settles it, and this is the table's one way to read an entry.
-            auto entry = executes.take(callId);
-            if (!entry) {
-                return;
-            }
-            sendCancel(callId, entry->stop ? entry->session : session);
-            executes.insert(callId, std::move(*entry));
-        }
-
-        /// Writes a fire-and-forget `cancel` for @p target. Its reply is
-        /// filed nowhere, so the router drops it. On the loop.
-        void sendCancel(std::uint64_t target, const ::morph::session::Context& callerSession) {
-            auto env = ::morph::wire::makeCancel(target);
-            env.callId = executes.nextCallId();
-            env.session = callerSession;
-            try {
-                static_cast<void>(send(::morph::net::detail::encodeWsFrame(
-                    ::morph::net::detail::WsOpcode::kText, ::morph::wire::encode(env), /*mask=*/true)));
-            } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch)
-                // Best effort, like a deregister: without the cancel the
-                // server's handler runs to its end, as it did before cancels.
-            }
-        }
-
-        /// The form this backend writes bodies in: raw once the connection's
-        /// `"hello"` exchange named it on both sides. On the loop.
-        [[nodiscard]] ::morph::wire::BodyForm bodyForm() const noexcept {
-            return rawBody ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
-        }
-
-        /// Records what a `"hello"` reply advertises: `"cancel"`, and the raw
-        /// body form when this backend offered it. On the loop.
-        void learnCapabilities(const ::morph::wire::Envelope& reply) {
-            cancelAdvertised = ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityCancel);
-            rawBody = cfg.rawBody && ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityRawBody);
-        }
-
-        /// Files a `"hello"`, settling @p negotiation (null for the one a
-        /// connect sends) from its reply. On the loop.
-        void fileHello(
-            std::shared_ptr<::morph::async::detail::CompletionState<::morph::wire::ProtocolNegotiationResult>>
-                negotiation) {
-            std::vector<std::string> offer;
-            if (cfg.rawBody) {
-                offer.emplace_back(::morph::wire::kCapabilityRawBody);
-            }
-            if (cfg.binaryFrames) {
-                offer.emplace_back(::morph::wire::kCapabilityBinaryFrames);
-            }
-            fileControl(::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer)),
-                        PendingControl{.state = nullptr,
-                                       .what = "hello",
-                                       .echo = std::nullopt,
-                                       .body = nullptr,
-                                       .hello = true,
-                                       .negotiation = std::move(negotiation)});
-        }
-
-        /// The control-call counterpart of `fileExecute`.
-        void fileControl(::morph::wire::Envelope env, PendingControl pending) {
-            MORPH_ZONE("SocketBackend::fileControl");
-            note("SocketBackend::bindModel");
-            if (!connected.load() || !conn) {
-                if (pending.beforeConnect == BeforeConnect::Queue && !closed && !attemptsOver) {
-                    // The call id is drawn when it is sent, so a queued call holds none.
-                    queuedControls.emplace_back(std::move(env), std::move(pending));
-                    return;
-                }
-                pending.reject(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
-                return;
-            }
-            std::uint64_t const callId = executes.nextCallId();
-            env.callId = callId;
-            if (!pending.reply) {
-                env.session = session;
-            }
-            std::string frame;
-            try {
-                frame = ::morph::net::detail::encodeWsFrame(::morph::net::detail::WsOpcode::kText,
-                                                            ::morph::wire::encode(env, bodyForm()), /*mask=*/true);
-            } catch (const std::exception& exc) {
-                pending.reject(std::make_exception_ptr(std::runtime_error(pending.what + " failed: " + exc.what())));
-                return;
-            }
-            controls.insert(callId, std::move(pending));
-            static_cast<void>(send(std::move(frame)));
-        }
-
-        void sendDeregister(::morph::wire::Envelope env) {
-            note("SocketBackend::deregisterModel");
-            if (!connected.load()) {
-                return;
-            }
-            env.callId = executes.nextCallId();
-            env.session = session;
-            try {
-                static_cast<void>(send(::morph::net::detail::encodeWsFrame(
-                    ::morph::net::detail::WsOpcode::kText, ::morph::wire::encode(env), /*mask=*/true)));
-            } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch)
-                // Fire-and-forget: same documented trade-off as
-                // QtWebSocketBackend — a failed send just leaks the model on
-                // the server (see docs/spec/core/backend.md's Limitations).
-            }
+        /// The backoff timer's callback. `close()` retires the timer, so the
+        /// core it points at is alive whenever it runs.
+        static void onBackoff(void* corePtr) {
+            auto& self = *static_cast<Core*>(corePtr);
+            self.backoffTimer = {};
+            self.client->onReconnectDue();
         }
 
         void addConnectWaiter(const std::shared_ptr<std::promise<void>>& waiter) {
-            note("SocketBackend::waitForConnected");
-            if (connected.load()) {
+            noteOwner("SocketBackend::waitForConnected");
+            if (client->connectedAnyThread()) {
                 waiter->set_value();
                 return;
             }
@@ -1019,135 +669,31 @@ private:
             }
         }
 
-        /// Rejects every execute in the table with `DisconnectedAfterSendError`.
-        /// Each one's frame was handed to a connection, and nothing here can
-        /// tell whether it reached the server, so the server may have applied
-        /// the call.
-        /// The table is emptied first, so a settle that re-enters the backend
-        /// files into an empty one.
-        void failSentExecutes() {
-            auto sent = executes.drain();
-            auto const unknown = std::make_exception_ptr(::morph::backend::DisconnectedAfterSendError{});
-            for (auto& entry : sent) {
-                if (entry.second.state) {
-                    entry.second.state->setException(unknown);
-                }
-            }
-        }
-
-        /// Settles every pending call, of both kinds, with @p exc. The tables
-        /// are emptied first, so a settle that re-enters the backend files
-        /// into empty tables. With @p onServer, each abandoned execute is
-        /// also cancelled on the server, when it advertised `"cancel"`.
-        void cancelAll(const std::exception_ptr& exc, CancelOnServer onServer = CancelOnServer::No,
-                       HeldCalls held = HeldCalls::Reject) {
-            auto drained = executes.drain();
-            auto drainedControl = controls.drain();
-            std::vector<std::pair<::morph::wire::Envelope, PendingControl>> drainedQueue;
-            if (held == HeldCalls::Reject) {
-                drainedQueue = std::exchange(queuedControls, {});
-            }
-            if (onServer == CancelOnServer::Yes && cancelAdvertised) {
-                for (auto const& [callId, pending] : drained) {
-                    sendCancel(callId, pending.stop ? pending.session : session);
-                }
-            }
-            for (auto& entry : drained) {
-                if (entry.second.state) {
-                    entry.second.state->setException(exc);
-                }
-            }
-            for (auto& entry : drainedControl) {
-                entry.second.reject(exc);
-            }
-            for (auto& entry : drainedQueue) {
-                entry.second.reject(exc);
-            }
-        }
-
+        /// The handshake completed: the client runs its connect, then the waiters are released.
         void onConnected() {
-            bool const isReconnect = everConnected;
-            everConnected = true;
-            connected.store(true);
-            reconnectDelay = cfg.initialReconnectDelay;
+            client->onOpened();
             for (auto const& waiter : std::exchange(connectWaiters, {})) {
                 waiter->set_value();
             }
-            if (cfg.helloOnConnect || negotiate) {
-                // A new connection may reach another server: learn again what
-                // it honours. Before the queued calls, so the server reads the
-                // offer before any call it could answer raw.
-                fileHello(nullptr);
-            }
-            // Before the reconnect handler is posted, so binds made while the
-            // socket was down reach the server ahead of the re-registrations.
-            for (auto& [env, pending] : std::exchange(queuedControls, {})) {
-                fileControl(std::move(env), std::move(pending));
-            }
-            if (connectHandler) {
-                try {
-                    connectHandler();
-                } catch (const std::exception& exc) {
-                    ::morph::log::logWarn("[SocketBackend] connect handler threw: {}", exc.what());
-                } catch (...) {
-                    ::morph::log::logWarn("[SocketBackend] connect handler threw a non-standard exception");
-                }
-            }
-            if (isReconnect && reconnectHandler && reconnectExec != nullptr) {
-                // Posted, never run here: the handler re-registers through
-                // `bindModel`, whose replies this loop delivers.
-                reconnectExec->post(reconnectHandler);
-            }
         }
 
-        void onDisconnected(HeldCalls held = HeldCalls::Reject) {
-            bool const wasConnected = connected.exchange(false);
-            if (wasConnected && disconnectHandler) {
-                try {
-                    disconnectHandler();
-                } catch (const std::exception& exc) {
-                    ::morph::log::logWarn("[SocketBackend] disconnect handler threw: {}", exc.what());
-                } catch (...) {
-                    ::morph::log::logWarn("[SocketBackend] disconnect handler threw a non-standard exception");
-                }
-            }
-            cancelAdvertised = false;
-            rawBody = false;
+        /// An attempt ended, connected or not: the connection goes, and the client decides what follows.
+        void onAttemptEnded() {
             if (conn) {
                 ::morph::net::detail::closeAfterFlush(conn);
                 conn.reset();
             }
-            // Only what was never sent is plain `DisconnectedError`.
-            failSentExecutes();
-            cancelAll(std::make_exception_ptr(::morph::backend::DisconnectedError{}), CancelOnServer::No, held);
-        }
-
-        /// Arms the backoff timer for the next attempt, and grows the delay.
-        void scheduleReconnect() {
-            note("SocketBackend::reconnect");
-            backoffTimer = loop.loop().addTimer(loop.loop().clock().now() + reconnectDelay, &Core::onBackoff, this);
-            auto const nextDelayMs = static_cast<std::chrono::milliseconds::rep>(
-                static_cast<double>(reconnectDelay.count()) * cfg.backoffMultiplier);
-            reconnectDelay = std::min(std::chrono::milliseconds{nextDelayMs}, cfg.maxReconnectDelay);
-        }
-
-        /// The backoff timer's callback. `close()` retires the timer, so the
-        /// core it points at is alive whenever it runs.
-        static void onBackoff(void* corePtr) {
-            auto& self = *static_cast<Core*>(corePtr);
-            self.backoffTimer = {};
-            self.startAttempt();
+            client->onClosed();
         }
 
         /// Ends everything: the connection, the backoff, the waiters, every
         /// pending call. Idempotent. After it, no flow touches the backend.
         void close() {
-            note("SocketBackend::close");
+            noteOwner("SocketBackend::close");
             if (closed) {
                 return;
             }
             closed = true;
-            connected.store(false);
             static_cast<void>(loop.loop().cancelTimer(backoffTimer));
             if (conn) {
                 // After the frames already queued are written, not instead of
@@ -1160,93 +706,7 @@ private:
                 conn.reset();
             }
             connectWaiters.clear();
-            reconnectHandler = nullptr;
-            connectHandler = nullptr;
-            disconnectHandler = nullptr;
-            {
-                std::scoped_lock const lock{eventMutex};
-                eventHandler = nullptr;
-            }
-            failSentExecutes();
-            cancelAll(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
-        }
-
-        void dispatchIncomingEnvelope(const std::string& payload) {
-            MORPH_ZONE("SocketBackend::dispatchIncomingEnvelope");
-            ::morph::wire::Envelope env;
-            try {
-                env = ::morph::wire::decode(payload);
-            } catch (const std::exception&) {
-                // The callId is unreadable, so this reply cannot be matched to
-                // the call it belongs to. Every message
-                // here is required to be one envelope, so an undecodable one
-                // means the peer's framing is no longer trustworthy: fail the
-                // pending calls rather than wait on a stream that may never
-                // produce a matching reply. Mirrors
-                // QtWebSocketBackend::onMessage.
-                cancelAll(std::make_exception_ptr(
-                    std::runtime_error("protocol error: server sent a message that is not a valid envelope")));
-                return;
-            }
-            note("SocketBackend::reply");
-            // By kind first: an event's `callId` is not a reply's, so it must
-            // never reach the tables below.
-            if (::morph::backend::detail::routeEvent(env, [this](::morph::wire::EventBody event) {
-                    std::shared_ptr<std::function<void(::morph::wire::EventBody)>> handler;
-                    ::morph::exec::IExecutor* exec = nullptr;
-                    {
-                        std::scoped_lock const lock{eventMutex};
-                        handler = eventHandler;
-                        exec = eventExec;
-                    }
-                    if (handler && exec != nullptr) {
-                        exec->post([handler = std::move(handler), event = std::move(event)]() mutable {
-                            (*handler)(std::move(event));
-                        });
-                    }
-                })) {
-                return;
-            }
-            auto pending = executes.take(env.callId);
-            if (!pending) {
-                // Not an execute: it may be a control reply for a `bindModel`/
-                // `promoteModel` in flight, which shares this id space.
-                if (auto control = controls.take(env.callId)) {
-                    if (control->hello) {
-                        learnCapabilities(env);
-                    }
-                    settleControl(*control, env);
-                }
-                return;  // otherwise a late/cancelled reply, dropped silently
-            }
-            // Triage shared with SimulatedRemoteBackend and QtWebSocketBackend
-            // (core/detail/reply_router.hpp), so the three cannot drift. The
-            // Timeout arm is the server's own `LimitPolicy::executeTimeout`
-            // reply, not a generic application error -- surfaced as the same
-            // TimeoutError type the other two backends give callers for this
-            // case.
-            switch (::morph::backend::detail::classifyExecuteReply(env)) {
-                case ::morph::backend::detail::ExecuteReplyKind::Value:
-                    try {
-                        if (pending->deserialize == nullptr) {
-                            throw std::runtime_error{"ActionCall::deserializeResult is null"};
-                        }
-                        pending->state->setValue(pending->deserialize(env.body));
-                    } catch (...) {
-                        pending->state->setException(std::current_exception());
-                    }
-                    break;
-                case ::morph::backend::detail::ExecuteReplyKind::Timeout:
-                    pending->state->setException(std::make_exception_ptr(::morph::backend::TimeoutError{}));
-                    break;
-                case ::morph::backend::detail::ExecuteReplyKind::Error:
-                default:
-                    // `default:` only because the project builds with
-                    // -Wswitch-default; ExecuteReplyKind is a closed enum and
-                    // all three enumerators are handled explicitly.
-                    pending->state->setException(::morph::wire::executeFailure(env));
-                    break;
-            }
+            client->close();
         }
 
         /// Handles every complete frame @p reader holds.
@@ -1282,7 +742,7 @@ private:
                     return false;
                 }
                 if (frame->opcode == WsOpcode::kText || frame->opcode == WsOpcode::kBinary) {
-                    dispatchIncomingEnvelope(frame->payload);
+                    client->onMessage(frame->payload);
                     // A settle may have run user code that destroyed the
                     // backend, closing this core.
                     if (closed) {
@@ -1295,7 +755,6 @@ private:
         /// One connection attempt, start to end: dial, handshake, read until
         /// the connection ends, then decide whether to try again.
         static ::core::async::Task<void> attemptFlow(std::shared_ptr<Core> self) {
-            bool reachedServer = false;
             {
                 ::core::net::DialOptions options;
                 options.connectTimeout = self->cfg.connectTimeout;
@@ -1326,7 +785,6 @@ private:
                         }
                     }
                     if (verified) {
-                        reachedServer = true;
                         self->onConnected();
                         // Client role: RFC 6455 §5.1 forbids a server from
                         // masking the frames it sends, so this reader must
@@ -1347,77 +805,18 @@ private:
                     }
                 }
             }
-            self->settleAttempt(reachedServer);
-        }
-
-        /// Decides what follows an attempt that has ended: fail fast on a never-reached server, or schedule the
-        /// next attempt. Runs on the I/O loop, which owns every field it writes.
-        /// @param reachedServer Whether this attempt completed the handshake.
-        void settleAttempt(bool reachedServer) {
-            // A first connect that is retried keeps the calls held for it: they are sent when an attempt succeeds.
-            bool const neverReached = !reachedServer && !everConnected;
-            bool const retryingFirst = neverReached && cfg.retryFirstConnect && cfg.reconnectEnabled;
-            onDisconnected(retryingFirst ? HeldCalls::Keep : HeldCalls::Reject);
-            if (neverReached && !cfg.retryFirstConnect) {
-                // Never reached the server even once: fail fast, no retry (mirrors QtWebSocketBackend's
-                // "no reconnect for never-connected sockets").
-                attemptsOver = true;
-                return;
-            }
-            attemptsOver = !cfg.reconnectEnabled;
-            if (!attemptsOver) {
-                scheduleReconnect();
-            }
+            self->onAttemptEnded();
         }
 
         ::morph::exec::IoLoop& loop;
         ::morph::net::detail::ParsedWsUrl url;
         Config cfg;
-        /// The one field read off the loop: by `execute`'s fast path and
-        /// `waitForConnected`.
-        std::atomic<bool> connected{false};
-        /// Stamped onto every control envelope as it is filed.
-        ::morph::session::Context session;
-        /// Posted to `reconnectExec` after every reconnect; cleared by `close()`.
-        std::function<void()> reconnectHandler;
-        ::morph::exec::IExecutor* reconnectExec{nullptr};
-        /// Run on the loop after every connect; cleared by `close()`.
-        std::function<void()> connectHandler;
-        /// Run on the loop when an established connection drops; cleared by `close()`.
-        std::function<void()> disconnectHandler;
-        /// Guards `eventHandler` and `eventExec`, which `setEventHandler`
-        /// writes from any thread while the loop reads them.
-        std::mutex eventMutex;
-        /// Posted to `eventExec` for each `event` envelope; cleared by `close()`.
-        /// Shared, so each posted delivery holds it without copying it.
-        std::shared_ptr<std::function<void(::morph::wire::EventBody)>> eventHandler;
-        ::morph::exec::IExecutor* eventExec{nullptr};
-        bool everConnected{false};
         bool closed{false};
-        /// No further connect will be attempted: a bind made now is rejected,
-        /// not queued for a connect that cannot come.
-        bool attemptsOver{false};
-        /// Set by `negotiateProtocolVersion`: re-send `"hello"` on each connect.
-        bool negotiate{false};
-        /// Whether this connection's server advertised `"cancel"`. Cleared on
-        /// every disconnect, learned again from the next `"hello"` reply.
-        bool cancelAdvertised{false};
-        /// Whether this connection's `"hello"` exchange named the raw body
-        /// form on both sides. Cleared on every disconnect, learned again from
-        /// the next `"hello"` reply.
-        bool rawBody{false};
-        std::chrono::milliseconds reconnectDelay;
         ::core::net::TimerId backoffTimer{};
         std::shared_ptr<::morph::net::detail::LoopConnection> conn;
-        ::morph::backend::detail::PendingCallTable<PendingExecute> executes;
-        // Control calls issued through the structural surface. Draws its ids
-        // from `executes`' counter rather than owning a second one, so the two
-        // tables can never claim the same id.
-        ::morph::backend::detail::PendingCallTable<PendingControl> controls;
-        // Private binds filed while the socket was not connected, in the order
-        // they were made; sent on the next connect.
-        std::vector<std::pair<::morph::wire::Envelope, PendingControl>> queuedControls;
         std::vector<std::shared_ptr<std::promise<void>>> connectWaiters;
+        /// The protocol: every table, state and handler.
+        std::shared_ptr<::morph::backend::detail::ProtocolClient> client;
     };
 
     /// Parsed before anything else is built, so a bad URL throws before a

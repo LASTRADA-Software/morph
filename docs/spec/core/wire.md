@@ -725,9 +725,10 @@ never changes what it carries: one encoded envelope.
   does for invalid text, and the socket transports end the connection, as
   their reader does for invalid text. A message refused as text is refused as
   binary.
-- **Who sends binary.** `QtWebSocketBackend` (`Config::binaryFrames`, default
-  on, offers it) and `QtWebSocketServer`. The socket transports offer and
-  list it, because they read binary frames, and always write text frames.
+- **Who sends binary.** The client backends, `QtWebSocketBackend` and
+  `SocketBackend` (`Config::binaryFrames`, default on, offers it), and
+  `QtWebSocketServer`. `SocketServer` lists it, because it reads binary
+  frames, and always writes text frames.
 - **The server's side.** `RemoteServer` lists `binaryFrames` in its reply
   unless `ServerConfig::binaryFrames` is off — off for a transport that reads
   text frames only — and, after each `"hello"` on a connection, tells the

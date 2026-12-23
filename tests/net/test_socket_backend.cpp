@@ -3705,7 +3705,7 @@ TEST_CASE(
 
 TEST_CASE(
     "SocketBackend binary frames: the hello offers binaryFrames unless Config::binaryFrames is off, and the "
-    "backend writes text frames",
+    "backend writes binary frames only when both sides named them",
     "[net][socket_backend][binary-frames]") {
     for (bool const offer : {true, false}) {
         INFO("Config::binaryFrames: " << offer);
@@ -3724,7 +3724,7 @@ TEST_CASE(
             .then([](const std::shared_ptr<void>&) {})
             .onError([](const std::exception_ptr&) {});
         auto const frame = fake.receiveFrame();
-        CHECK(frame.opcode == morph::net::detail::WsOpcode::kText);
+        CHECK(frame.opcode == (offer ? morph::net::detail::WsOpcode::kBinary : morph::net::detail::WsOpcode::kText));
     }
 }
 
