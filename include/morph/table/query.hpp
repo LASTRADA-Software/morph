@@ -761,6 +761,15 @@ struct DistinctInput {
 /// @return The text.
 [[nodiscard]] MORPH_API std::string isoDate(std::int64_t days);
 
+/// @brief A decimal written out to every place its value has, when it has finitely many within
+///        `math::kMaxDecimalPlaces`; else to its own places.
+///
+/// The text a filter operand takes, so that the exact comparison it feeds matches the value it came from: a
+/// product or quotient can carry fewer places than its value needs.
+/// @param value The value.
+/// @return Its decimal text.
+[[nodiscard]] MORPH_API std::string exactDecimal(math::Rational value);
+
 /// @brief The day a date-time falls on, in UTC.
 /// @param seconds Seconds since 1970-01-01T00:00:00Z.
 /// @return Days since 1970-01-01.

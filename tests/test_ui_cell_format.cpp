@@ -154,3 +154,18 @@ TEST_CASE("format cell: values that show alike keep their places in the values l
     CHECK(morph::ui::headerText("Mass", "") == "Mass");
     CHECK(morph::ui::headerAccessibleName("Mass", "kg") == "Mass, kg");
 }
+
+// Mutation: the operand written at the places the value carries, which gives "0.002" for 1.5 g in kg.
+TEST_CASE("format cell: a filter operand keeps every place its value has, so the exact filter matches the cell",
+          "[ui][cell_format]") {
+    using morph::ui::operandOf;
+    auto const grams = morph::table::QuantityCell{.amount = dec("1.5"), .toCanonical = dec("0.001")};
+    CHECK(operandOf(Cell{grams}, numeric(ColumnKind::Quantity, {.decimals = 3})) == "0.0015");
+    auto const quarter = morph::math::checkedDiv(dec("10"), dec("4"));
+    REQUIRE(quarter.has_value());
+    CHECK(operandOf(Cell{*quarter}, numeric(ColumnKind::Decimal, {})) == "2.5");
+    // The operand names the cell it came from: read back, it is the same value.
+    auto const back = morph::ui::cellOfOperand("0.0015", numeric(ColumnKind::Quantity, {.decimals = 3}), {});
+    REQUIRE(std::holds_alternative<morph::math::Rational>(back));
+    CHECK(std::get<morph::math::Rational>(back) == dec("0.0015"));
+}

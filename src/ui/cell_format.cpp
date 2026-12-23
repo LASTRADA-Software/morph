@@ -368,7 +368,8 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
                 }
                 return std::to_string(value);
             } else if constexpr (std::is_same_v<T, math::Rational>) {
-                return units::detail::formatRationalDecimal(value);
+                // Every place the value has: the filter compares exactly, and a quotient's own places can be fewer.
+                return table::detail::exactDecimal(value);
             } else if constexpr (std::is_same_v<T, double>) {
                 return detail::cells::doubleText(value);
             } else if constexpr (std::is_same_v<T, bool>) {
@@ -377,7 +378,7 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
                 return value;
             } else if constexpr (std::is_same_v<T, table::QuantityCell>) {
                 auto const canonical = math::checkedMul(value.amount, value.toCanonical);
-                return canonical ? std::optional{units::detail::formatRationalDecimal(*canonical)} : std::nullopt;
+                return canonical ? std::optional{table::detail::exactDecimal(*canonical)} : std::nullopt;
             } else {
                 static_assert(std::is_same_v<T, table::Measure>);
                 return units::detail::formatRationalDecimal(value.amount) + " " + units.units->info(value.unit).id;
