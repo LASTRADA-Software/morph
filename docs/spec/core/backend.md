@@ -2117,8 +2117,8 @@ wrapped in [`SynchronousBackendAdapter`](#synchronousbackendadapter--a-blocking-
    `assign` all answer with `makeOk(env.callId, {}, mid)`. A control call is
    therefore the same shape as an execute, and the native path needs no
    protocol change, no server change and no new thread. It is a second
-   `PendingCallTable`, sharing the execute table's `callId` counter so an id
-   can never be ambiguous between the two.
+   pending table in the protocol client, sharing the execute table's `callId`
+   counter so an id can never be ambiguous between the two.
 2. **A bind cannot block anything.** `bindModel` posts its frame to the loop
    and returns before the reply exists; the loop settles the `Completion` when
    the reply arrives, and the continuation runs on the caller's executor. There
@@ -2997,7 +2997,7 @@ implementation to absorb — see
 | `SynchronousBackendAdapter` is a decorator, not a base class or a CRTP mixin | Wraps `shared_ptr<IBackend>` and forwards every verb | It must work on `LocalBackend` and the test doubles *without modifying them*, which rules out anything they would have to derive from. Cost is one forwarding method per unchanged verb; benefit is that an unmodified blocking backend reaches the non-blocking surface at all. |
 | The adapter's blocking executor is required, not defaulted | Constructor parameter with no default; null `inner` throws | "Where does the blocking happen" is the only question the class exists to answer. An adapter that silently ran the call inline when handed nothing would block on some configurations and not others — contract by configuration, which is the thing being removed. |
 | `SocketBackend` posts reconnect handlers to their executor | Never run on the I/O loop that completes the connection | A reconnect handler may reach a synchronous control verb, which waits for a reply only the loop's read flow can deliver. Run on the loop, that wait would block the very thread that would satisfy it, deadlocking the transport with no timeout. `Bridge`'s handler re-binds through `bindModel`, which cannot deadlock this way, but a handler installed by anyone else may still reach the blocking verbs. |
-| `SocketBackend` implements `bindModel`/`promoteModel` natively | Not wrapped in `SynchronousBackendAdapter` | The I/O loop already demultiplexes replies by `callId` for `execute` and `RemoteServer` echoes `callId` on every control reply, so the non-blocking path costs a second `PendingCallTable` and no protocol change. Wrapping instead would park a thread per bind for a round trip this transport need not park for. |
+| `SocketBackend` implements `bindModel`/`promoteModel` natively | Not wrapped in `SynchronousBackendAdapter` | The I/O loop already demultiplexes replies by `callId` for `execute` and `RemoteServer` echoes `callId` on every control reply, so the non-blocking path costs a second pending table and no protocol change. Wrapping instead would park a thread per bind for a round trip this transport need not park for. |
 
 ## Lifetime annotations
 
