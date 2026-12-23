@@ -48,6 +48,22 @@ constexpr bool isDroppedCharacter(char32_t codepoint) noexcept {
 /// in as a one-character paste. A typed character has its codepoint as its KeyCode, which can equal a special key's
 /// (U+10001 is Tab's), so this comes before anything looks at the KeyCode.
 ::core::tui::InputEvent asFieldInput(::core::tui::InputEvent const& event) {
+    // A terminal commonly sends a line break inside a paste as CR: as CR LF or a lone CR it is one line feed, which a
+    // multi-line field keeps and a single-line field turns into a space.
+    if (auto const* const paste = std::get_if<::core::tui::PasteEvent>(&event);
+        paste != nullptr && paste->text.contains('\r')) {
+        std::string text;
+        text.reserve(paste->text.size());
+        for (std::size_t at = 0; at < paste->text.size(); ++at) {
+            char const character = paste->text[at];
+            if (character != '\r') {
+                text.push_back(character);
+            } else if (at + 1 == paste->text.size() || paste->text[at + 1] != '\n') {
+                text.push_back('\n');
+            }
+        }
+        return ::core::tui::PasteEvent{.text = std::move(text)};
+    }
     auto const* const key = std::get_if<::core::tui::KeyEvent>(&event);
     if (key == nullptr || !isDroppedCharacter(key->codepoint) || static_cast<char32_t>(key->key) != key->codepoint) {
         return event;

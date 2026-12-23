@@ -115,6 +115,30 @@ TEST_CASE("tui fields: Ctrl+Z after the application set the text does not bring 
     CHECK(harness.draw() == Rows{"other"});
 }
 
+// Mutation: a paste reaching the field as the terminal sent it (no CR rewrite in `asFieldInput`): the multi-line
+// field holds "one\rtwo" as one line, and the single-line field "onetwo".
+TEST_CASE("tui fields: a line break pasted as CR or CR LF is a line feed", "[tui][fields]") {
+    Harness harness{20, 3};
+    SECTION("multi-line") {
+        auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::Multiline);
+        std::vector<std::string> changes;
+        input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+        harness.focus(*input);
+        static_cast<void>(harness.send(core::tui::PasteEvent{.text = "one\rtwo\r\nthree"}));
+        REQUIRE_FALSE(changes.empty());
+        CHECK(changes.back() == "one\ntwo\nthree");
+    }
+    SECTION("single-line") {
+        auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+        std::vector<std::string> changes;
+        input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+        harness.focus(*input);
+        static_cast<void>(harness.send(core::tui::PasteEvent{.text = "one\rtwo"}));
+        REQUIRE_FALSE(changes.empty());
+        CHECK(changes.back() == "one two");
+    }
+}
+
 TEST_CASE("tui fields: Tab, Shift+Tab and Esc are left to the frontend and the dialog", "[tui][fields]") {
     Harness harness{20, 1};
     auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
