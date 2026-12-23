@@ -677,3 +677,23 @@ TEST_CASE("theme: an alias chain of 64 aliases resolves and one of 65 is refused
         CHECK(refusal({chain(morph::ui::kMaxAliasChain + 1, headFirst)}).contains("an alias chain longer than 64"));
     }
 }
+
+// Mutation: copy an alias's target into a composite without checking the resolved theme's size in
+// AliasResolver::checkCopy (17 levels of a few hundred bytes resolve into over a hundred thousand values).
+TEST_CASE("theme: aliases that double a value at each level are refused past the resolved theme's bound",
+          "[ui][theme]") {
+    // Level 0 is a number; each level after it is a list of two aliases of the one before, of a type ui-theme/1 does
+    // not read, so no shape check stops it first.
+    auto const doubling = [](std::size_t levels) {
+        std::string text = R"({"l00": {"$type": "number", "$value": 1})";
+        for (std::size_t level = 1; level <= levels; ++level) {
+            std::string const self = (level < 10 ? "l0" : "l") + std::to_string(level);
+            std::string const before = (level - 1 < 10 ? "l0" : "l") + std::to_string(level - 1);
+            text.append(R"(, ")").append(self).append(R"(": {"$type": "gradient", "$value": ["{)");
+            text.append(before).append(R"(}", "{)").append(before).append(R"(}"]})");
+        }
+        return text + "}";
+    };
+    CHECK(refusal({doubling(10)}).empty());
+    CHECK(refusal({doubling(17)}).contains("the resolved theme holds more than 65536 values"));
+}
