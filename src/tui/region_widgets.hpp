@@ -186,7 +186,9 @@ private:
 };
 
 /// The paths in text a terminal pasted for files dropped onto it: separated by whitespace, each possibly quoted with
-/// `'` or `"`, or with spaces escaped by `\`, or written as a `file://` URI whose `%XX` escapes are decoded.
+/// `'` or `"`, or with a blank, a quote or a backslash escaped by `\`, or written as a `file://` URI whose `%XX`
+/// escapes are decoded. A backslash before anything else, and every backslash of a token that starts with a drive
+/// letter (`C:`) or `\\`, is part of the path.
 [[nodiscard]] std::vector<std::string> parsePastedPaths(std::string_view text);
 
 }  // namespace morph::tui::detail

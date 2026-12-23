@@ -414,7 +414,10 @@ std::vector<std::string> parsePastedPaths(std::string_view text) {
     std::vector<std::string> paths;
     std::string current;
     bool inPath = false;
+    // A token that starts with a drive letter or `\\` is a Windows path, whose backslashes are separators.
+    bool windows = false;
     char quote = 0;
+    auto const blank = [](char letter) { return letter == ' ' || letter == '\t' || letter == '\n' || letter == '\r'; };
     for (std::size_t index = 0; index < text.size(); ++index) {
         char const letter = text.at(index);
         if (quote != 0) {
@@ -425,13 +428,20 @@ std::vector<std::string> parsePastedPaths(std::string_view text) {
             }
             continue;
         }
+        char const next = index + 1 < text.size() ? text.at(index + 1) : '\0';
+        if (!inPath && !blank(letter)) {
+            bool const drive = ((letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z')) && next == ':';
+            windows = drive || (letter == '\\' && next == '\\');
+        }
+        // A backslash escapes only what a shell would have to escape in a path: a blank, a quote or a backslash.
+        bool const escapes = !windows && (blank(next) || next == '\'' || next == '"' || next == '\\');
         if (letter == '\'' || letter == '"') {
             quote = letter;
             inPath = true;
-        } else if (letter == '\\' && index + 1 < text.size()) {
+        } else if (letter == '\\' && escapes) {
             current += text.at(++index);
             inPath = true;
-        } else if (letter == ' ' || letter == '\t' || letter == '\n' || letter == '\r') {
+        } else if (blank(letter)) {
             if (inPath) {
                 paths.push_back(fromFileUri(std::move(current)));
                 current.clear();
