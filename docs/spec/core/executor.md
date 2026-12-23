@@ -390,7 +390,10 @@ from any thread are enqueued and only executed when the owning thread calls
 `runFor()` runs queued tasks one by one for up to the given wall-clock
 duration. It uses a condition-variable `wait_until` on the deadline, so it does
 **not** return early when the queue drains — while time remains it keeps waiting
-for newly posted tasks and only returns once the deadline is reached. If a task
+for newly posted tasks and only returns once the deadline is reached. The
+deadline must never wrap: a timeout past the clock's range (such as
+`milliseconds::max()`) is a deadline that never arrives, as is every deadline
+the framework adds to `now()`, never one already past. If a task
 throws, the exception is logged (via `morph::log::logError`: a
 `std::exception` as `"[main-thread] callback threw: " + what()`, any other type
 as `"[main-thread] callback threw unknown exception"`) and execution continues

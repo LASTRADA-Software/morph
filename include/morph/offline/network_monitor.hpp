@@ -12,6 +12,7 @@
 
 #include "../attributes.hpp"
 #include "../core/detail/owner_probe.hpp"
+#include "../core/detail/saturating_deadline.hpp"
 #include "../core/io_loop.hpp"
 #include "../core/logger.hpp"
 
@@ -151,7 +152,9 @@ private:
               cfg{config} {}
 
         void armNext() {
-            timer = loop.loop().addTimer(loop.loop().clock().now() + cfg.probeInterval, &State::fire, this);
+            timer = loop.loop().addTimer(
+                ::morph::async::detail::saturatingDeadline(loop.loop().clock().now(), cfg.probeInterval), &State::fire,
+                this);
         }
 
         void stop() {

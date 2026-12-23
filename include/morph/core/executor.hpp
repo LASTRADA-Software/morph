@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "../attributes.hpp"
+#include "detail/saturating_deadline.hpp"
 #include "detail/task_queue.hpp"
 #include "logger.hpp"
 #include "profiler.hpp"
@@ -574,9 +575,10 @@ public:
     /// the next task.
     ///
     /// Must be called from the thread that "owns" this executor.
-    /// @param timeout Maximum wall-clock time to spend draining.
+    /// @param timeout Maximum wall-clock time to spend draining. A timeout past the clock's range waits for
+    ///                tasks without end, as a timeout that long means.
     void runFor(std::chrono::milliseconds timeout) {
-        auto deadline = std::chrono::steady_clock::now() + timeout;
+        auto const deadline = ::morph::async::detail::saturatingDeadline(std::chrono::steady_clock::now(), timeout);
         while (std::chrono::steady_clock::now() < deadline) {
             std::function<void()> task;
             {

@@ -21,6 +21,7 @@
 
 #include "../../attributes.hpp"
 #include "../../core/connection_writer.hpp"
+#include "../../core/detail/saturating_deadline.hpp"
 #include "../../core/profiler.hpp"
 #include "ws_handshake.hpp"
 
@@ -196,8 +197,9 @@ inline ::core::async::Task<void> writerFlow(std::shared_ptr<LoopConnection> conn
             }
             ::core::net::TimerId timer{};
             if (conn->sendTimeout.count() > 0) {
-                timer =
-                    conn->loop.addTimer(conn->loop.clock().now() + conn->sendTimeout, &closeOnDeadline, conn.get());
+                timer = conn->loop.addTimer(
+                    ::morph::async::detail::saturatingDeadline(conn->loop.clock().now(), conn->sendTimeout),
+                    &closeOnDeadline, conn.get());
             }
             auto const written = co_await conn->socket->writeVectored(segments);
             static_cast<void>(conn->loop.cancelTimer(timer));
@@ -302,7 +304,8 @@ inline ::core::async::Task<std::optional<HandshakeReadResult>> readHeaderBlockAs
     std::shared_ptr<LoopConnection> conn, std::chrono::milliseconds timeout) {
     ::core::net::TimerId timer{};
     if (timeout.count() > 0) {
-        timer = conn->loop.addTimer(conn->loop.clock().now() + timeout, &closeOnDeadline, conn.get());
+        timer = conn->loop.addTimer(::morph::async::detail::saturatingDeadline(conn->loop.clock().now(), timeout),
+                                    &closeOnDeadline, conn.get());
     }
     std::string buf;
     std::array<std::byte, 4096> chunk{};

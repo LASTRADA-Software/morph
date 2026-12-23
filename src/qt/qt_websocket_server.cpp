@@ -11,6 +11,7 @@
 #include <chrono>
 #include <memory>
 #include <morph/core/connection_writer.hpp>
+#include <morph/core/detail/saturating_deadline.hpp>
 #include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/profiler.hpp>
@@ -94,7 +95,8 @@ void QtWebSocketServer::close() {
 }
 
 bool QtWebSocketServer::closeGracefully(std::chrono::milliseconds deadline) {
-    auto const absoluteDeadline = std::chrono::steady_clock::now() + deadline;
+    auto const absoluteDeadline =
+        ::morph::async::detail::saturatingDeadline(std::chrono::steady_clock::now(), deadline);
 
     // Step 1: stop taking new connections.
     _wsServer.pauseAccepting();
