@@ -407,6 +407,15 @@ TEST_CASE("cov expression: the spread of identical values is zero at every place
     CHECK(run(R"({"fn":"rsd","args":[{"lit":[0,0]},18]})") == "null | the RSD of values whose mean is zero");
 }
 
+// Mutation: drop RWF from the currencies without minor digits -> "1234.00 RWF".
+TEST_CASE("cov expression: money shows no decimals for every currency ISO 4217 gives none", "[ui][expr][cov]") {
+    for (std::string_view const code : {"BIF", "DJF", "GNF", "KMF", "RWF", "VUV", "XPF", "JPY"}) {
+        std::string const expr = R"({"fn":"money","args":[1234,")" + std::string{code} + R"(","code"]})";
+        CHECK(run(expr) == "\"1234 " + std::string{code} + "\"");
+    }
+    CHECK(run(R"({"fn":"money","args":[1234,"EUR","code"]})") == R"("1234.00 EUR")");
+}
+
 // Mutation: report a non-bool operand of `and` without counting it as a failure -> the element is grouped under a
 // `null` key.
 TEST_CASE("cov expression: a runs whose by fails inside and yields null", "[ui][expr][cov]") {

@@ -973,8 +973,8 @@ private:
 /// @param currency The currency code.
 /// @return 0, 2 or 3.
 [[nodiscard]] std::uint32_t currencyDigits(std::string_view currency) {
-    static constexpr std::array<std::string_view, 9> kNone = {
-        "JPY", "KRW", "VND", "CLP", "ISK", "UGX", "XAF", "XOF", "PYG",
+    static constexpr std::array<std::string_view, 16> kNone = {
+        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
     };
     static constexpr std::array<std::string_view, 7> kThree = {"BHD", "KWD", "OMR", "JOD", "TND", "IQD", "LYD"};
     if (oneOf(kNone, currency)) {
