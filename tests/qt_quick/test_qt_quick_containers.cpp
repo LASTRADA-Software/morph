@@ -4179,3 +4179,51 @@ TEST_CASE("qt_quick containers: a splitter key past a pane's most size moves and
     scene.settle();
     CHECK(resized.size() == 1);
 }
+
+// Mutation (QML): drop the More popup's `focus` and its entries' keys (Down and Return choose nothing, Escape leaves
+// the popup open).
+TEST_CASE("qt_quick containers: the More menu is chosen from and closed with the keyboard", "[qt_quick]") {
+    std::vector<std::string> const labels{"Overview", "Calibration", "Maintenance", "Bookings", "Audit trail"};
+    Scene scene;
+    scene.window().resize(390, 400);
+    auto tabs = scene.backend().createTabs(nullptr);
+    tabs->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+    tabs->setTabs(labels);
+    std::vector<std::size_t> picks;
+    tabs->setOnSelect([&picks](std::size_t index) { picks.push_back(index); });
+    tabs->setSelected(0);
+    static_cast<void>(settledButton(scene, *tabs, 0));
+    QQuickItem& root = Scene::itemOf(*tabs);
+    auto* const more = root.findChild<QQuickItem*>(QStringLiteral("more"));
+    REQUIRE(more != nullptr);
+    REQUIRE(more->isVisible());
+    auto* const popup = root.findChild<QObject*>(QStringLiteral("moreMenu"));
+    REQUIRE(popup != nullptr);
+    std::size_t hidden = 0;
+    for (QQuickItem const* const button : Scene::itemsOf(root, "QQuickTabButton")) {
+        hidden += button->isVisible() ? 0 : 1;
+    }
+    REQUIRE(hidden >= 1);
+
+    // Escape closes the popup and the focus is back on More.
+    more->forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    REQUIRE(popup->property("visible").toBool());
+    scene.key(Qt::Key_Escape);
+    scene.settle();
+    CHECK_FALSE(popup->property("visible").toBool());
+    CHECK(more->hasActiveFocus());
+
+    // Return opens it on its first entry; Down and Return choose the last hidden tab.
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    REQUIRE(popup->property("visible").toBool());
+    for (std::size_t step = 1; step < hidden; ++step) {
+        scene.key(Qt::Key_Down);
+    }
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{labels.size() - 1});
+    CHECK_FALSE(popup->property("visible").toBool());
+}

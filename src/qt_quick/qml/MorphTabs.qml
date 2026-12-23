@@ -12,6 +12,24 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Focuses the More popup's entry @p index, held within the entries.
+    function focusMoreEntry(index: int) {
+        const count = moreEntries.count
+        if (count === 0)
+            return
+        const entry = moreEntries.itemAt(Math.max(0, Math.min(count - 1, index)))
+        if (entry)
+            entry.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // Clicks @p button for a plain Return or Enter; leaves one with modifiers unaccepted.
+    function pressEntry(event: var, button: var) {
+        if (root.plainKey(event))
+            button.clicked()
+        else
+            event.accepted = false
+    }
+
     // Selects and focuses the shown tab @p step from @p index for a plain arrow; leaves any other key unaccepted.
     function stepTab(event: var, index: int, step: int) {
         const next = index + step
@@ -312,7 +330,15 @@ MorphWidget {
         objectName: "moreMenu"
         y: tabArea.y + tabArea.height
         padding: 2
+        // The popup takes the focus and puts it on its first entry; Up and Down step between the entries, Return or
+        // Enter chooses one, and Escape closes the popup and gives the focus back to More.
+        focus: true
         onAboutToShow: placement.place(popup, more)
+        onOpened: root.focusMoreEntry(0)
+        onClosed: {
+            if (!more.activeFocus)
+                more.forceActiveFocus(Qt.PopupFocusReason)
+        }
 
         MorphPopupPlacement {
             id: placement
@@ -325,6 +351,7 @@ MorphWidget {
             spacing: 0
 
             Repeater {
+                id: moreEntries
                 model: root.tabsInMore ? root.labels.length - root.shownCount : 0
 
                 ItemDelegate {
@@ -346,6 +373,10 @@ MorphWidget {
                                ? Theme.cardScheme.hover : "transparent"
                     }
                     Accessible.role: Accessible.MenuItem
+                    Keys.onUpPressed: root.focusMoreEntry(index - 1)
+                    Keys.onDownPressed: root.focusMoreEntry(index + 1)
+                    Keys.onReturnPressed: event => root.pressEntry(event, entry)
+                    Keys.onEnterPressed: event => root.pressEntry(event, entry)
                     onClicked: {
                         popup.close()
                         root.fire("select", tabIndex)
