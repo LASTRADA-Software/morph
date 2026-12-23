@@ -1721,10 +1721,17 @@ TEST_CASE("view cache: a view keeps order keys only when its query has an order 
     query.sort = {SortKey{.column = "id", .dir = SortDirection::Ascending}};
     query.columns = std::vector<std::string>{"id", "r"};
     REQUIRE(detail::answerQuery(scriptedTable(level), query, answer).has_value());
-    CHECK(views.stats().bytes == std::size_t{4} * 10);  // the view's ten rows and nothing else
+    auto const overhead = [&query] {
+        auto const text = detail::viewQueryOf(query);
+        REQUIRE(text.has_value());
+        return ViewCache::overheadBytes(ViewKey{.record = "T.rows", .scope = {}, .query = *text});
+    };
+    auto const baseBytes = (std::size_t{4} * 10) + overhead();
+    CHECK(views.stats().bytes == baseBytes);  // the view's ten rows, and what any entry costs
     query.sort = {SortKey{.column = "r", .dir = SortDirection::Ascending}};
     REQUIRE(detail::answerQuery(scriptedTable(level), query, answer).has_value());
-    CHECK(views.stats().bytes >= (2UZ * 4 * 10) + (10 * sizeof(RowId)));  // the level-sorted view keeps its ten keys
+    // The level-sorted view keeps its ten keys.
+    CHECK(views.stats().bytes >= baseBytes + (std::size_t{4} * 10) + overhead() + (10 * sizeof(RowId)));
 }
 
 // Mutation: a failed row read as merely unloaded (its `failed` left empty).

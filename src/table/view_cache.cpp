@@ -186,7 +186,7 @@ void ViewCache::finish(std::shared_ptr<Running> const& running, Found const& res
 }
 
 void ViewCache::remeasure(Slot& slot) {
-    auto const now = slot.entry->bytes();
+    auto const now = slot.entry->bytes() + overheadBytes(*slot.recency);
     _held = _held - slot.bytes + now;
     slot.bytes = now;
     _bytes.store(_held);

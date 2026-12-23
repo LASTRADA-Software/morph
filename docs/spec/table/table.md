@@ -1895,7 +1895,9 @@ so a straggler never undoes a newer view.
 - **Where it runs.** Finding, computing and reading an entry, and encoding the reply, run on
   `ServerConfig::tableWork`, over immutable snapshots. Neither the model's strand nor the server strand
   waits for a sort.
-- **Bound.** Over `maxBytes` the least recently used entries go. An entry is also dropped when it is found
+- **Bound.** Over `maxBytes` the least recently used entries go. An entry counts its rows, its order keys, its
+  lookup, its key, which is held twice, and a fixed cost, so a view without rows never counts as nothing: queries
+  that match no row are bounded as any others are. An entry is also dropped when it is found
   invalid.
 - **What it does not hold.** Cells: a reply reads them from the source and the level snapshots. Distinct
   values: a values list runs the filter again without the column's own entry, and its reply is kept by the

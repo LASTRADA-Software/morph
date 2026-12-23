@@ -147,7 +147,8 @@ private:
 /// same key, snapshot identity and order-level generations while it is computed wait for that computation. The
 /// mutex is held for bookkeeping alone: an entry that leaves the cache is released after it.
 ///
-/// `ViewCacheOptions::maxBytes` bounds what the entries themselves hold (`ViewEntry::bytes`), not the snapshots
+/// `ViewCacheOptions::maxBytes` bounds what the entries themselves hold (`ViewEntry::bytes`) and what keeping each
+/// costs (`ViewCache::overheadBytes`), so that views without rows are bounded too. It does not bound the snapshots
 /// they keep alive: an entry over an old snapshot holds that snapshot's rows until the entry is evicted or found
 /// invalid.
 class MORPH_API ViewCache {
@@ -179,6 +180,14 @@ public:
                              std::span<std::pair<std::string, std::uint64_t> const> levels,
                              std::function<std::expected<ViewComputation, TableError>()> const& compute,
                              std::uint64_t newness = 0);
+
+    /// @brief What an entry under @p key counts besides its view: the entry itself and the key, which is held twice.
+    /// @param key The view's key.
+    /// @return The bytes.
+    [[nodiscard]] static std::size_t overheadBytes(ViewKey const& key) noexcept {
+        return sizeof(ViewEntry) + sizeof(Slot) +
+               (2 * (sizeof(ViewKey) + key.record.size() + key.scope.size() + key.query.size()));
+    }
 
     /// @brief The counters.
     /// @return What the cache has done, and the bytes it holds.
