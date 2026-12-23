@@ -1637,8 +1637,13 @@ private:
         call.deserializeResult = [](std::string_view json) -> std::shared_ptr<void> {
             return std::make_shared<std::string>(json);
         };
-        if (!action->dispatcher->dispatchesAsync(action->modelTypeId, action->actionTypeId)) {
-            // An unknown pair lands here too, and `dispatch` reports it.
+        auto const registered = action->dispatcher->registration(action->modelTypeId, action->actionTypeId);
+        if (!registered) {
+            call.refused = std::make_exception_ptr(::morph::model::detail::RequestError(
+                "unknown action: " + action->modelTypeId + "/" + action->actionTypeId));
+        }
+        if (!registered || !registered->async) {
+            // An unknown pair lands here too, and `dispatch` reports it to a backend that runs `localOp` anyway.
             call.localOp = [](::morph::model::detail::IModelHolder& holder, void* actionPtr) -> std::shared_ptr<void> {
                 auto const& raw = *static_cast<const detail::RawAction*>(actionPtr);
                 return std::make_shared<std::string>(

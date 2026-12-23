@@ -349,6 +349,22 @@ TEST_CASE("RawHandler: two shared handlers on one key share one instance", "[bri
     CHECK(second.primary() == "7");
 }
 
+// Mutation: let LocalBackend hand an unknown action to the instance -> it counts as the instance's failed first
+// action, and the next attacher of the key is given a second, empty instance.
+TEST_CASE("RawHandler: an unknown action refused first does not cost the key its instance", "[bridge][raw]") {
+    auto const mode = GENERATE(Mode::Local, Mode::Remote);
+    RawRig rig{mode};
+    RawHandler first{*rig.bridge, &rig.owner, "Raw_Counter", BindSharing::Shared};
+
+    auto const unknown = await(rig, first.executeOn("7", "Raw_Nope", "{}"));
+    REQUIRE(unknown.error);
+    CHECK(message(unknown.error).contains("Raw_Counter/Raw_Nope"));
+    REQUIRE(await(rig, first.executeOn("7", "Raw_Add", R"({"by":5})")).value == "5");
+
+    RawHandler second{*rig.bridge, &rig.owner, "Raw_Counter", BindSharing::Shared};
+    CHECK(await(rig, second.executeOn("7", "Raw_Add", R"({"by":1})")).value == "6");
+}
+
 TEST_CASE("RawHandler: a shared handler that was never attached rejects its calls", "[bridge][raw]") {
     auto const mode = GENERATE(Mode::Local, Mode::Remote);
     RawRig rig{mode};

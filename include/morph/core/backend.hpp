@@ -147,6 +147,13 @@ struct ActionCall {
     /// thread-local before invoking `localOp`; remote backends serialise it into the wire envelope.
     SharedSession session;
 
+    /// @brief A refusal known before the call reaches an instance, such as an action id nothing is registered
+    ///        under; null for none.
+    ///
+    /// `LocalBackend` settles the call with it at once, so it never counts as an action of the instance, its first
+    /// included. A remote backend sends the call as usual, and the server refuses it at admission.
+    std::exception_ptr refused;
+
     /// @brief Invokes `serializeAction` on the action this call owns.
     ///
     /// The one place the borrow in `serializeAction`'s signature is closed, so
@@ -1700,6 +1707,12 @@ public:
             ::morph::observe::detail::emitRefusal(::morph::observe::RefusalReason::modelNotFound);
             sink->settleException(
                 std::make_exception_ptr(std::runtime_error("model not found: id=" + std::to_string(mid.v))));
+            return;
+        }
+        // Refused before the instance's strand, as a server refuses it at admission: a call that never reaches
+        // the instance must not settle its first-action outcome and leave a working instance taken for poisoned.
+        if (call.refused) {
+            sink->settleException(call.refused);
             return;
         }
         auto const admittedEpoch = trackPending(sink);
