@@ -1,10 +1,9 @@
 # The protocol client over a transport — design
 
-**Status: decided, not built.** Every rule below is what the implementation
-must do. Until it lands, the two client backends behave as
-[backend.md](backend.md) describes them; the sections
-`QtWebSocketBackend` and `SocketBackend` there stay authoritative for the code
-as it is.
+**Status: built.** `ProtocolClient` and `ITransport` live in
+`include/morph/core/detail/protocol_client.hpp`; `QtWebSocketBackend` and
+`SocketBackend` both run on it. The tests are in
+`tests/test_protocol_client.cpp`.
 
 ## Contents
 
@@ -24,7 +23,7 @@ as it is.
 - [Closed sets](#closed-sets)
 - [Platform](#platform)
 - [Tests owed](#tests-owed)
-- [Line estimate](#line-estimate)
+- [Line count](#line-count)
 - [What would change this design](#what-would-change-this-design)
 
 ## What is shared, and what is not
@@ -83,7 +82,7 @@ threading guarantees:
   where it runs.
 - **The interface has one direction.** The transport calls concrete methods on
   the client, so no callbacks are registered and no `std::function` sits in
-  the read path. The client calls the transport through six virtuals.
+  the read path. The client calls the transport through five virtuals.
 - **No template.** A client templated on its transport would put the protocol
   logic in every includer and make the Qt `.cpp` instantiate it. One virtual
   call per written frame is negligible beside encoding the envelope.
@@ -109,7 +108,6 @@ public:
     virtual ~ITransport() = default;
     virtual void open() = 0;
     virtual bool send(std::string frame, FrameKind kind) = 0;
-    virtual void dropConnection() = 0;
     virtual void armReconnect(std::chrono::milliseconds delay) = 0;
     virtual void wake() noexcept = 0;
     virtual void noteOwner(char const* site) const noexcept = 0;
@@ -122,7 +120,6 @@ public:
 |---|---|---|
 | `open()` | owner | Start one connection attempt. Every attempt, successful or not, ends in exactly one `onClosed` call, and a successful one calls `onOpened` first. Never calls the client inline. |
 | `send(frame, kind)` | owner | Write one encoded envelope as a text or binary WebSocket message. Return `false` when the message will not be written (no connection, or it is closing). Never calls the client inline. |
-| `dropConnection()` | owner | End the current connection after the messages already queued are written, as far as the transport can (the socket backend's `closeAfterFlush`). The drop is then reported through `onClosed`. |
 | `armReconnect(delay)` | owner | Arm a one-shot timer. When it fires, call `onReconnectDue()` on the owner. At most one is armed. The client never arms it while one is pending. |
 | `wake()` | **any** | Arrange for `drainStops()` to run soon on the owner. Must not throw and must not block. Several wakes before a drain may run it once. |
 | `noteOwner(site)` | owner | The debug owner check: Qt's `checkThread`, the loop's `noteOwner`. Free in a release build. |
@@ -202,14 +199,16 @@ The rules:
 | `ActionCall::deserializeResult` | owner, when the matching reply arrives |
 | `ActionCall::serializeBody` | the shell's calling thread (unchanged: the socket backend serialises before posting) |
 
-**The stop path, decided.** Both backends use one mechanism:
+**The stop path.** Both backends use one mechanism:
 
 1. The stop callback marks the call and wakes the transport.
 2. The drain, on the owner, sends a `cancel` for each marked call that is
    still pending.
 
-This is the Qt backend's path today. The socket backend's `wake()` posts the
-drain to the loop.
+The Qt backend's `wake()` starts a zero-interval timer on the socket's thread;
+the socket backend's posts the drain to the loop. A stop requested before the
+`"hello"` reply has said whether the server honours `"cancel"` stays marked,
+and the drain that runs once the reply has set the capabilities sends it.
 
 - **Why one path.** It needs one `ITransport` method that is safe off the
   owner, where posting a cancel per call would need a closure per stop and a
@@ -222,7 +221,7 @@ drain to the loop.
 | State | Owner | Touched on |
 |---|---|---|
 | call-id counter | client: one counter for every kind of request, starting at 1 | owner |
-| pending executes | client: `PendingCallTable<PendingExecute>` | owner; drained before any settle |
+| pending executes | client: a map of `PendingExecute` by call id | owner; drained before any settle |
 | pending control calls | client: one table keyed by the same ids, each entry a `{reply, fail, keepSession}` pair | owner |
 | held calls (private binds and `request`s made while down) | client: one FIFO of `(Envelope, PendingControl)` in the order made | owner |
 | `"hello"`: the offer, `helloOnConnect`, the `negotiate` flag | client | owner |
@@ -391,9 +390,11 @@ dependency on the client or its transport.
     `QWebSocket` reports a lost write through `disconnected`, which reaches
     `onClosed`.
 - **Undecodable message.** A message that does not decode as an envelope
-  rejects every pending call, of both kinds, and every held call, with
+  first sends a `cancel` for every pending execute when the server advertised
+  `"cancel"`, so the server does not run work nobody will read, then rejects
+  every pending call, of both kinds, and every held call, with
   `runtime_error("protocol error: server sent a message that is not a valid
-  envelope")`. The connection stays up, as both backends do today.
+  envelope")`. The connection stays up.
 - **Events.**
   - An `event` envelope is routed before reply matching, through `routeEvent`.
   - An event whose body does not decode is dropped.
@@ -439,20 +440,23 @@ routine. After any settle it reads only its own members.
   - It is idempotent.
 - **What it does not do.** It sends nothing and calls no `ITransport` method:
   - the Qt shell aborts its socket **before** `close()`, so nothing is written;
-  - the socket shell drops its connection with `closeAfterFlush` **after**
+  - the socket shell hands its connection to `closeAfterFlush` just before
     `close()`, so the cancels its owner's `cancelPending` queued are still
-    written.
+    written, and `close()` adds nothing behind them.
 - **The `wake()` window.** The transport must stay valid for `wake()` until
   `close()` returns. `close()` destroys every pending entry, and with it every
   stop callback that could call `wake()`; a stop callback's destructor waits
-  for a callback running on another thread.
+  for a callback running on another thread. Every settle — a reply, a drop, a
+  sweep — deregisters the entry's stop callback **before** it settles the
+  call: a continuation run inline may destroy the shell, and `close()` no
+  longer sees an entry already taken out of its table.
 
 **Teardown order in each shell:**
 
 | Shell | Order |
 |---|---|
 | `QtWebSocketBackend::~` | stop timers, disconnect signals, flush, abort, `client->close()`, drain posted events |
-| `SocketBackend::~` | `runAndWait`: `client->close()`, cancel the backoff timer, `closeAfterFlush` |
+| `SocketBackend::~` | `runAndWait`: mark the core closed, cancel the backoff timer, `closeAfterFlush`, release the `waitForConnected` waiters, `client->close()` |
 
 **Lifetimes of what the client creates.**
 
@@ -526,28 +530,22 @@ The client has no platform code. What differs stays in the transports:
   client with its rule removed: drop the FIFO, skip the strong reference, run
   the disconnect handler on a failed attempt.
 
-## Line estimate
+## Line count
 
-Measured on the files as they stand with hello-on-connect, `rawBody` and
-`binaryFrames` in place. The counts are non-blank lines, comments included.
-The removals and additions are estimates by function range, not
-measurements of a built change.
+Measured on the built change, non-blank lines in `include/morph` and `src`,
+comments included:
 
-| File | Today | Moves to the client or goes | Stays or is added |
+| File | Before | After | Delta |
 |---|---|---|---|
-| `include/morph/net/socket_backend.hpp` | 1364 | about −540: pending structs and `settleControl`, the protocol half of `Core` (filing, cancel, hello, sweeps, connect and drop, routing) and its fields; the verb bodies become posts | transport methods on `Core`, about +40 |
-| `src/qt/qt_websocket_backend.cpp` | 673 | about −420: the slots' bodies, the verbs, the sweeps and the routing | transport methods and slot wiring, about +40 |
-| `include/morph/qt/qt_websocket_backend.hpp` | 596 | about −150: private structs, tables and helpers | |
-| `include/morph/core/remote.hpp` | — | about −20: the switch | one call |
-| `include/morph/core/detail/reply_router.hpp` | 174 | | `settleExecuteReply`, about +30 |
-| `include/morph/core/detail/protocol_client.hpp` (new) | — | | about +650 with its documentation |
-| `docs/spec/core/backend.md` | — | the per-backend protocol paragraphs shrink to links here | |
+| `include/morph/core/detail/protocol_client.hpp` (new) | — | 608 | +608 |
+| `include/morph/core/detail/reply_router.hpp` | 159 | 199 | +40 |
+| `include/morph/core/remote.hpp` | 4238 | 4222 | −16 |
+| `include/morph/net/socket_backend.hpp` | 1364 | 785 | −579 |
+| `include/morph/qt/qt_websocket_backend.hpp` | 596 | 431 | −165 |
+| `src/qt/qt_websocket_backend.cpp` | 673 | 192 | −481 |
 
-**Net library code: about −370.** The range is −300 to −480, depending on how
-much documentation the client's header carries. The earlier estimate for this
-slice was −580, so −370 is above half of it (−290), but not by much.
-
-**Tests.** The new client tests add lines and are not counted.
+**Net library code: −593**, against the −290 below which the change was not
+worth merging. The client tests add lines and are not counted.
 
 ## What would change this design
 
@@ -558,5 +556,6 @@ slice was −580, so −370 is above half of it (−290), but not by much.
   changing behaviour an application relies on, keep the Qt behaviour behind a
   client option. If that option is needed for more than one row, the shared
   client is not worth its cost.
-- **The measured delta.** If the built change saves less than −290 non-blank
-  library lines, do not merge it.
+- **The measured delta.** A change that brings the net saving below 290
+  non-blank library lines means the shared client is no longer paying for
+  itself.
