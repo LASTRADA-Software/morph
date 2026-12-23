@@ -807,6 +807,30 @@ TEST_CASE("interpreter: a document's action bar in a dialog's content, at any de
     CHECK(std::ranges::count_if(rows, [&](int row) { return h.backend.prop(row, "actionRow") == "true"; }) == 2);
 }
 
+// Mutation: the children of a hidden column mounted without the overlay it is in (the row stands in the content and
+// the dialog has no footer).
+TEST_CASE("interpreter: an action bar in a dialog's column that is shown later is the dialog's footer",
+          "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "bar.later", "state": { "ready": { "init": false } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "button", "testId": "show", "label": "show", "onClick": [ { "set": "ready", "value": true } ] },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "column", "visible": { "ref": "ready" }, "children": [
+            { "kind": "actionBar",
+              "children": [ { "kind": "button", "testId": "save", "label": "Save" } ] } ] } ] } ] } })");
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    REQUIRE(h.backend.all("Footer").empty());
+    h.backend.click(h.byTestId("Button", "show"));
+    h.settle();
+    std::vector<int> const footers = h.backend.all("Footer");
+    REQUIRE(footers.size() == 1);
+    CHECK(holds(h.backend, footers.front(), "save"));
+}
+
 namespace {
 
 /// Files moved inline: three downloads from bytes and an upload into bytes.

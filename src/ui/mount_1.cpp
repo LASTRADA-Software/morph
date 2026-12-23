@@ -1060,14 +1060,15 @@ void Mounter::mountWhenShown(reactive::Scope& scope, std::vector<Node> const& ch
     }
     reactive::Scope& content = scope.child();
     bool& mounted = scope.make<bool>(false);
-    bind(scope, visible, [this, &content, &container, &mounted, children](bool shown) {
+    bind(scope, visible, [this, &content, &container, &mounted, children, overlay = _overlay](bool shown) {
         if (!shown || mounted) {
             return;
         }
         mounted = true;
         _rt->untracked([&] {
             mountPass([&] {
-                mountChildren(content, children, container);
+                // Under the overlay the stack is in, so an action bar among the children is that overlay's footer.
+                underOverlay(overlay, [&] { mountChildren(content, children, container); });
                 return 0;
             });
         });
