@@ -98,6 +98,8 @@ class RedeployedSource final : public morph::client::Source {
 public:
     // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the test redeploys.
     std::shared_ptr<ui::UiService> service;
+    // While set, a request for texts does not arrive.
+    bool dropTexts = false;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     RedeployedSource() = default;
@@ -114,6 +116,10 @@ protected:
             .backend = std::make_unique<morph::backend::LocalBackend>(*_workers),
             .exchange = [this](morph::wire::Envelope const& request,
                                std::function<void(ui::ExchangeReply)> const& done) {
+                if (dropTexts && request.kind == ui::kTextsKind) {
+                    done(std::unexpected(std::string{"the connection dropped"}));
+                    return;
+                }
                 done(morph::wire::decode(service->handle(request, *morph::session::allowAllAuthorizer())));
             }};
     }
@@ -381,4 +387,32 @@ TEST_CASE("Client shell: a server with no texts is quiet, and a refused request 
     CHECK(reported == 1);
     CHECK(std::ranges::any_of(
         failed, [](std::string const& line) { return line.contains("the server refused the texts for `de`"); }));
+}
+
+// Mutation: keep the locale noted after its request did not arrive in Source::loadTexts (the second `setLocale` to it
+// asks nothing, and the texts never come).
+TEST_CASE("Client shell: texts whose request did not arrive are asked for again when the locale is set again",
+          "[client][shell][locale][texts]") {
+    FakeAppContext context;
+    RedeployedSource source;
+    auto const asked = std::make_shared<std::vector<std::string>>();
+    source.service = servingTexts([asked](std::string_view locale) -> ui::FieldTexts {
+        asked->emplace_back(locale);
+        return {{"probe.hello", locale == "de" ? "Servus" : "Howdy"}};
+    });
+    std::optional<Opened> opened;
+    source.open(context, [&opened](Opened result) { opened = std::move(result); });
+    REQUIRE(pumpUntil(context.owner(), [&opened] { return opened.has_value(); }));
+    REQUIRE(*asked == std::vector<std::string>{"en"});
+    int answered = 0;
+    source.dropTexts = true;
+    source.setLocale("de", [&answered] { ++answered; });
+    REQUIRE(pumpUntil(context.owner(), [&answered] { return answered == 1; }));
+    CHECK_FALSE(source.texts().lookup("probe.hello", "de").has_value());
+    source.dropTexts = false;
+    source.setLocale("de", [&answered] { ++answered; });
+    CHECK(pumpUntil(context.owner(), [&answered] { return answered == 2; }));
+    CHECK(*asked == std::vector<std::string>{"en", "de"});
+    CHECK(source.texts().lookup("probe.hello", "de") == std::optional<std::string>{"Servus"});
+    source.close();
 }

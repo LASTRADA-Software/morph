@@ -434,6 +434,10 @@ void Source::loadTexts(std::shared_ptr<bool> const& alive, std::function<void()>
                   _texts = ui::MessageCatalogues{};
                   if (!reply) {
                       _texts.note("the texts for `" + locale + "` did not arrive: " + reply.error());
+                      // Not held, so the next `setLocale` to it, or the next connect, asks again.
+                      if (_textsLocale == locale) {
+                          _textsLocale.clear();
+                      }
                   } else if (reply->kind != "ok") {
                       if (reply->message != ui::kNoTextsReason && reply->message != kUnknownTextsKind) {
                           _texts.note("the server refused the texts for `" + locale + "`: " + reply->message);
@@ -453,11 +457,18 @@ void Source::setLocale(std::string locale, std::function<void()> loaded) {
     if (_bridge) {
         _bridge->setDefaultSession(_session);
     }
+    _textsLoaded = std::move(loaded);
     if (!_exchange || !_alive || !_loaded || textsLocale() == _textsLocale) {
         return;
     }
-    loadTexts(_alive, [alive = _alive, loaded = std::move(loaded)] {
-        if (*alive) {
+    reloadTexts();
+}
+
+void Source::reloadTexts() {
+    loadTexts(_alive, [this, alive = _alive] {
+        if (*alive && _textsLoaded) {
+            // A copy: the call may set the locale again, which replaces the callback.
+            auto const loaded = _textsLoaded;
             loaded();
         }
     });
@@ -524,6 +535,10 @@ void Source::connected() {
         hello.session = _session;
         hello.body = ui::detail::writeMessage(clientHello());
         _exchange(std::move(hello), [](ui::ExchangeReply const&) {});
+        // Texts whose request did not arrive are asked for again on the new connection.
+        if (_alive && _textsLocale.empty()) {
+            reloadTexts();
+        }
     }
     // The listeners re-watch and refetch. Posted, not run here: a transport posts the bridge's reconnect handler to
     // this same owner right after the connect hook, so it runs first, clears the old connection's model ids and starts
@@ -589,6 +604,7 @@ void Source::close() {
     _loaded.reset();
     _texts = ui::MessageCatalogues{};
     _textsLocale.clear();
+    _textsLoaded = nullptr;
     disconnect();
 }
 
