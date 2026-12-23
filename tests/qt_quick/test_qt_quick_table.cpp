@@ -3760,3 +3760,27 @@ TEST_CASE("qt_quick table: a header moved with the keyboard keeps the focus for 
     CHECK(moves == std::vector<std::pair<std::size_t, std::size_t>>{{0, 1}, {0, 2}});
     CHECK(order == std::vector<std::size_t>{1, 2, 0});
 }
+
+// Mutation (QML): return from MorphTableRow's tap on every second tap of a table that takes cell clicks (the second
+// Ctrl-click is lost and the row stays selected).
+TEST_CASE("qt_quick table: two quick Ctrl-clicks on a row of a table that takes cell clicks toggle it twice",
+          "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}, ui::Key{std::int64_t{2}}}, ui::SelectionMode::Multiple);
+    std::vector<std::vector<ui::Key>> reported;
+    table.table->setOnSelectionChange([&reported](std::vector<ui::Key> keys, ui::SelectionChange /*change*/) {
+        reported.push_back(std::move(keys));
+    });
+    std::vector<bool> doubles;
+    table.table->setOnCellClick(
+        [&doubles](std::size_t /*viewRow*/, std::size_t /*column*/, bool twice) { doubles.push_back(twice); });
+    scene.settle();
+    QPoint const at = Scene::centreOf(Scene::itemOf(*table.cells.at(0)));
+    // A double click is two presses close in time: the second tap's count is 2.
+    QTest::mouseDClick(&scene.window(), Qt::LeftButton, Qt::ControlModifier, at);
+    scene.settle();
+    REQUIRE(reported.size() == 2);
+    CHECK(reported.at(0) == std::vector<ui::Key>{ui::Key{std::int64_t{1}}});
+    CHECK(reported.at(1).empty());
+    CHECK(std::ranges::none_of(doubles, [](bool twice) { return twice; }));
+}

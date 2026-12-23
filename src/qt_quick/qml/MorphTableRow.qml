@@ -1098,7 +1098,8 @@ MorphWidget {
                 if (root.table.sourceRows && !root.holdsFocus(root.Window.activeFocusItem))
                     root.table.forceActiveFocus(Qt.MouseFocusReason)
                 root.fire("cellClick", {"column": column, "double": tapCount >= 2 && held === Qt.NoModifier})
-                if (tapCount >= 2)
+                // A plain second tap opened the cell; one with a modifier still toggles the row below.
+                if (tapCount >= 2 && held === Qt.NoModifier)
                     return
             }
         }
