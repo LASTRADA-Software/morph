@@ -158,7 +158,8 @@ std::expected<std::shared_ptr<ui::Document const>, ui::Refusal> Source::loadScre
             return kept;
         }
     }
-    auto document = ui::loadDocumentText(text, ui::LoadOptions{.catalog = catalog});
+    // Any application series type, as the server checked the document against the types it registers.
+    auto document = ui::loadDocumentText(text, ui::LoadOptions{.catalog = catalog, .chartTypes = ui::ChartTypes::Any});
     if (!document) {
         return std::unexpected(std::move(document.error()));
     }
