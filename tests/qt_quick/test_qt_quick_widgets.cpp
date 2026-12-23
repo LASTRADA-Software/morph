@@ -4664,3 +4664,20 @@ TEST_CASE("qt_quick widgets: an edit of a multi-line input keeps the no-break sp
     REQUIRE_FALSE(changes.empty());
     CHECK(changes.back() == "a\u00a0bx");
 }
+
+// Mutation (QML): leave Tab to Qt's TextArea (it writes a tab into the value and keeps the focus).
+TEST_CASE("qt_quick widgets: Tab in a multi-line input moves the focus on and writes nothing", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto area = scene.backend().createTextInput(column.get(), ui::TextInputMode::Multiline);
+    auto after = scene.backend().createButton(column.get());
+    after->setLabel("next");
+    std::vector<std::string> changes;
+    area->setOnChange([&changes](std::string const& text) { changes.push_back(text); });
+    scene.settle();
+    scene.click(Scene::controlOf(*area));
+    scene.key(Qt::Key_Tab);
+    scene.settle();
+    CHECK(changes.empty());
+    CHECK_FALSE(Scene::controlOf(*area).hasActiveFocus());
+}

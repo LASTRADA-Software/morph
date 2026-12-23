@@ -48,9 +48,22 @@ MorphField {
                                   : Theme.controlFontOf(Font.Normal)
         id: area
         width: root.controlWidth
-        // The widget's own chords come before the control's handling of the key.
+        // The widget's own chords come before the control's handling of the key. Tab and Backtab move the focus, as
+        // in every other field, unless a chord takes them: the area never writes a tab into its value.
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+        Keys.onPressed: event => {
+            if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab) {
+                event.accepted = root.takeOwnChord(event)
+                return
+            }
+            event.accepted = true
+            if (root.takeOwnChord(event) || root.takeAncestorChord(event))
+                return
+            const forward = event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) === 0
+            const next = area.nextItemInFocusChain(forward)
+            if (next && next !== area)
+                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
         color: root.scheme.text
         placeholderTextColor: root.scheme.placeholderText
         // Each side set itself: the style's own left padding is wider than its others.
