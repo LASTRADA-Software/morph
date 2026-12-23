@@ -67,6 +67,7 @@ var table__rows_8hpp =
     [ "morph::ui::detail::voteOf", "df/dca/table__rows_8hpp.html#a2eae245ae3118863efe9f86f63b16382", null ],
     [ "morph::ui::detail::kindOfVote", "df/dca/table__rows_8hpp.html#ab2326920291245679ca7405a592e21e0", null ],
     [ "morph::ui::detail::inferredKind", "df/dca/table__rows_8hpp.html#a64db3de008dc54c388c42b818a34773f", null ],
+    [ "morph::ui::detail::timestampCell", "df/dca/table__rows_8hpp.html#ae93d0e5a9f706579161963b84234cd9d", null ],
     [ "morph::ui::detail::convertedCell", "df/dca/table__rows_8hpp.html#a56047800bc1b71025f8ff6da080d6e88", null ],
     [ "morph::ui::detail::sameCell", "df/dca/table__rows_8hpp.html#aab6979f84bc408f48cec9c559c2c3f40", null ],
     [ "morph::ui::detail::sameObject", "df/dca/table__rows_8hpp.html#a6d4e8d3bb989c63d24aebfedd38c5055", null ],

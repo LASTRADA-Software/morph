@@ -9,5 +9,6 @@ var searchData=
   ['ymax_6',['yMax',['../dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a4d68b031262e7f2b641aa74e62b10b62',1,'morph::ui::author::ChartOptions::yMax'],['../dd/dcc/structmorph_1_1ui_1_1ChartData.html#a2a26b7f74c57f59887253fa1875ea6b7',1,'morph::ui::ChartData::yMax']]],
   ['ymin_7',['yMin',['../dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a4e223b7626eae391150c97a1a31cf526',1,'morph::ui::author::ChartOptions::yMin'],['../dd/dcc/structmorph_1_1ui_1_1ChartData.html#a25776386f3c5e1aadefd4549194d2d83',1,'morph::ui::ChartData::yMin']]],
   ['yplaces_8',['yPlaces',['../dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#abf5a229613c3bcd6e46c2a28ed887715',1,'morph::ui::author::ChartOptions']]],
-  ['yticks_9',['yTicks',['../dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae2c7dbfce0c35694d5e6b74ed3e51d8e',1,'morph::ui::ChartData']]]
+  ['yscale_9',['yScale',['../dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#abbc883524babf1657fa630f4d859152e',1,'morph::ui::author::ChartOptions']]],
+  ['yticks_10',['yTicks',['../dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a6cf3d1975a52db3f9975b16cab2f74b3',1,'morph::ui::author::ChartOptions::yTicks'],['../dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae2c7dbfce0c35694d5e6b74ed3e51d8e',1,'morph::ui::ChartData::yTicks']]]
 ];

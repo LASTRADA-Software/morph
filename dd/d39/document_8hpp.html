@@ -200,6 +200,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One key of a kind.  <a href="../../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AKindSpec" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AKindSpec"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html">morph::ui::detail::KindSpec</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A node kind or part kind: its keys and its element values.  <a href="../../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ALoadRecord" id="r_morph_3A_3Aui_3A_3ALoadRecord"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">morph::ui::LoadRecord</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What one load of a document's text asked of its catalog, and what the catalog answered.  <a href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -317,6 +319,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:ad7dcdfd8c1f620ee9e35f6741b497aad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses a UI document and runs its load-time validation (spec 5 §3).  <br /></td></tr>
 <tr class="memitem:a76e8aa9369b168da3613fafebbc10f81" id="r_a76e8aa9369b168da3613fafebbc10f81"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a76e8aa9369b168da3613fafebbc10f81">morph::ui::loadDocumentText</a> (std::string_view text, <a class="el" href="../../d8/dc0/structmorph_1_1ui_1_1LoadOptions.html">LoadOptions</a> const &amp;options={})</td></tr>
 <tr class="memdesc:a76e8aa9369b168da3613fafebbc10f81"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses JSON text as a UI document and runs its load-time validation.  <br /></td></tr>
+<tr class="memitem:acfb989bf7006f00e5d31abffd123159f" id="r_acfb989bf7006f00e5d31abffd123159f"><td class="memItemLeft">MORPH_API <a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a>&#160;</td><td class="memItemRight"><a class="el" href="#acfb989bf7006f00e5d31abffd123159f">morph::ui::recordingCatalog</a> (<a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a> catalog, std::shared_ptr&lt; <a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> &gt; const &amp;record)</td></tr>
+<tr class="memdesc:acfb989bf7006f00e5d31abffd123159f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A catalog that answers as <code class="param">catalog</code> does and writes every question and its answer into <code class="param">record</code>.  <br /></td></tr>
+<tr class="memitem:a6985289bfe833987a75416ba1e1aa742" id="r_a6985289bfe833987a75416ba1e1aa742"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#a6985289bfe833987a75416ba1e1aa742">morph::ui::loadRepeats</a> (<a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const &amp;record, std::string_view text, <a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a> const &amp;catalog)</td></tr>
+<tr class="memdesc:a6985289bfe833987a75416ba1e1aa742"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether loading <code class="param">text</code> against <code class="param">catalog</code> would repeat the load <code class="param">record</code> describes: the text is the one recorded, <code class="param">catalog</code> has the same lookups, and it answers every recorded question the same way.  <br /></td></tr>
 <tr class="memitem:aee00cff5c35c6c3b55e61074fd37eae2" id="r_aee00cff5c35c6c3b55e61074fd37eae2"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../db/d37/structmorph_1_1ui_1_1TourDecl.html">TourDecl</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aee00cff5c35c6c3b55e61074fd37eae2">morph::ui::loadTourText</a> (std::string_view text)</td></tr>
 <tr class="memdesc:aee00cff5c35c6c3b55e61074fd37eae2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads one tour's JSON text, as one entry of the app document's <span class="tt">tours</span> is read: what a client makes of a runtime tour that <span class="tt">morph.tours.list</span> answers. Its shape is checked; its texts are parsed, not checked against the app scope, which the server did when the tour was added.  <br /></td></tr>
 <tr class="memitem:ad0aab0ab19d43a29248e8a7a68ddd7ce" id="r_ad0aab0ab19d43a29248e8a7a68ddd7ce"><td class="memItemLeft">MORPH_API std::vector&lt; std::string_view &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad0aab0ab19d43a29248e8a7a68ddd7ce">morph::ui::nodeKinds</a> ()</td></tr>
@@ -375,7 +381,7 @@ Variables</h2></td></tr>
 
 <p>A command list, run as one batch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00241">241</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,7 +399,7 @@ Variables</h2></td></tr>
 
 <p>A shared, immutable view node. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00391">391</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +438,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00157">157</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +474,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -544,7 +550,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00244">244</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00256">256</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -576,7 +582,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00349">349</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -608,7 +614,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00524">524</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00536">536</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -662,7 +668,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00703">703</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00715">715</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -706,7 +712,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00769">769</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -782,7 +788,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">name</code> is in <code class="param">names</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00784">784</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00796">796</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -988,6 +994,90 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="acfb989bf7006f00e5d31abffd123159f" name="acfb989bf7006f00e5d31abffd123159f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acfb989bf7006f00e5d31abffd123159f">&#9670;&#160;</a></span>recordingCatalog()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API Catalog morph::ui::recordingCatalog </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a></td>          <td class="paramname"><span class="paramname"><em>catalog</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>record</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A catalog that answers as <code class="param">catalog</code> does and writes every question and its answer into <code class="param">record</code>. </p>
+<p>It has exactly the lookups <code class="param">catalog</code> has, so a load through it behaves as through <code class="param">catalog</code>. A question asked again is answered by <code class="param">catalog</code> again; the record keeps the first answer, so the lookups must answer a question the same way each time, as a registration's catalog does. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">catalog</td><td>The catalog that answers. </td></tr>
+    <tr><td class="paramname">record</td><td>Where the questions and answers go; its <span class="tt">has*</span> flags are set here. Shared with the catalog, which writes to it while a load runs. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The recording catalog. </dd></dl>
+
+</div>
+</div>
+<a id="a6985289bfe833987a75416ba1e1aa742" name="a6985289bfe833987a75416ba1e1aa742"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6985289bfe833987a75416ba1e1aa742">&#9670;&#160;</a></span>loadRepeats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::ui::loadRepeats </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>record</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>catalog</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether loading <code class="param">text</code> against <code class="param">catalog</code> would repeat the load <code class="param">record</code> describes: the text is the one recorded, <code class="param">catalog</code> has the same lookups, and it answers every recorded question the same way. </p>
+<p>The record does not hold the expression profile: the caller compares loads made with the same one. Asks <code class="param">catalog</code> each recorded question once, and nothing else. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">record</td><td>The earlier load's record. </td></tr>
+    <tr><td class="paramname">text</td><td>The text about to be loaded. </td></tr>
+    <tr><td class="paramname">catalog</td><td>The catalog it would be loaded against. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the load would give the document the recorded load gave. </dd></dl>
+
+</div>
+</div>
 <a id="aee00cff5c35c6c3b55e61074fd37eae2" name="aee00cff5c35c6c3b55e61074fd37eae2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aee00cff5c35c6c3b55e61074fd37eae2">&#9670;&#160;</a></span>loadTourText()</h2>
 
@@ -1161,7 +1251,7 @@ Variables</h2></td></tr>
 
 <p>The most steps a guided tour has. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00581">581</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1187,7 +1277,7 @@ Variables</h2></td></tr>
 
 <p>The longest a guided tour's id is, in characters (<span class="tt">[a-z0-9-]</span>, so bytes too). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00572">572</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00584">584</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1213,7 +1303,7 @@ Variables</h2></td></tr>
 
 <p>The key is evaluated in the node's own scope (a dialog's, a row's), not the scope around it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00720">720</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1239,7 +1329,7 @@ Variables</h2></td></tr>
 
 <p>The key is required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00722">722</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00734">734</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1265,7 +1355,7 @@ Variables</h2></td></tr>
 
 <p>The key's content is a boundary's <span class="tt">error</span>, where <span class="tt">boundary.error</span> and <span class="tt">retry</span> are valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00724">724</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1291,7 +1381,7 @@ Variables</h2></td></tr>
 
 <p>The node or part creates a scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00739">739</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00751">751</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1317,7 +1407,7 @@ Variables</h2></td></tr>
 
 <p>The scope it creates is a row scope, where <span class="tt">row</span> is valid. On a part without <span class="tt">kScope</span>, the part's inner keys are read in a row scope of their own that declares nothing: a chart series' per-point keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00742">742</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00754">754</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1343,7 +1433,7 @@ Variables</h2></td></tr>
 
 <p>It carries the input decorations <span class="tt">readonly</span>, <span class="tt">required</span>, <span class="tt">errors</span> and <span class="tt">stale</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00744">744</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00756">756</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1369,7 +1459,7 @@ Variables</h2></td></tr>
 
 <p>It is a part, not a node: it has no common properties. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00746">746</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00758">758</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1395,7 +1485,7 @@ Variables</h2></td></tr>
 
 <p>A command may write its draft with <span class="tt">set</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00748">748</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00760">760</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1421,7 +1511,7 @@ Variables</h2></td></tr>
 
 <p>Any path below its id is an element value (a form's fields). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00750">750</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00762">762</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1449,7 +1539,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Why an action bar takes no <span class="tt">gap</span>, and a horizontal <span class="tt">forEach</span> directly in it takes none either. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00765">765</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00777">777</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

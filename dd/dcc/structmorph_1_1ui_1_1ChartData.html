@@ -146,9 +146,15 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ae183c9a85a5b5e8d7c5e49c67f02f79d" id="r_ae183c9a85a5b5e8d7c5e49c67f02f79d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae183c9a85a5b5e8d7c5e49c67f02f79d">yLabel</a></td></tr>
 <tr class="memdesc:ae183c9a85a5b5e8d7c5e49c67f02f79d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value axis's unit or name, drawn above its labels; empty for none.  <br /></td></tr>
 <tr class="memitem:ae2c7dbfce0c35694d5e6b74ed3e51d8e" id="r_ae2c7dbfce0c35694d5e6b74ed3e51d8e"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d5/dfb/structmorph_1_1ui_1_1ChartTick.html">ChartTick</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae2c7dbfce0c35694d5e6b74ed3e51d8e">yTicks</a></td></tr>
-<tr class="memdesc:ae2c7dbfce0c35694d5e6b74ed3e51d8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value axis's ticks; empty when three or more reference lines label the axis.  <br /></td></tr>
+<tr class="memdesc:ae2c7dbfce0c35694d5e6b74ed3e51d8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value axis's ticks, ascending; empty when three or more reference lines label the axis.  <br /></td></tr>
+<tr class="memitem:a3c7f2c302a468eb60c7507bbd9181c61" id="r_a3c7f2c302a468eb60c7507bbd9181c61"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d5/dfb/structmorph_1_1ui_1_1ChartTick.html">ChartTick</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3c7f2c302a468eb60c7507bbd9181c61">xTicks</a></td></tr>
+<tr class="memdesc:a3c7f2c302a468eb60c7507bbd9181c61"><td class="mdescLeft">&#160;</td><td class="mdescRight">The horizontal axis's ticks, ascending; when there are any, no point has an <span class="tt">xLabel</span>.  <br /></td></tr>
 <tr class="memitem:a1b9d9f2bf46470e48024248eccdcc277" id="r_a1b9d9f2bf46470e48024248eccdcc277"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../de/d88/structmorph_1_1ui_1_1ChartLine.html">ChartLine</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1b9d9f2bf46470e48024248eccdcc277">lines</a></td></tr>
-<tr class="memdesc:a1b9d9f2bf46470e48024248eccdcc277"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reference lines.  <br /></td></tr>
+<tr class="memdesc:a1b9d9f2bf46470e48024248eccdcc277"><td class="mdescLeft">&#160;</td><td class="mdescRight">The horizontal reference lines.  <br /></td></tr>
+<tr class="memitem:a895df9e939182cfc9bf13e3430e767fc" id="r_a895df9e939182cfc9bf13e3430e767fc"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../de/d88/structmorph_1_1ui_1_1ChartLine.html">ChartLine</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a895df9e939182cfc9bf13e3430e767fc">xLines</a></td></tr>
+<tr class="memdesc:a895df9e939182cfc9bf13e3430e767fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The vertical reference lines, each at a position on the horizontal axis.  <br /></td></tr>
+<tr class="memitem:a68eea59d723bb6af732f603960408c54" id="r_a68eea59d723bb6af732f603960408c54"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../db/dcf/structmorph_1_1ui_1_1ChartBand.html">ChartBand</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a68eea59d723bb6af732f603960408c54">bands</a></td></tr>
+<tr class="memdesc:a68eea59d723bb6af732f603960408c54"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bands, drawn under everything else.  <br /></td></tr>
 <tr class="memitem:aa418053fe7b4f1f615adbf00e22547e8" id="r_aa418053fe7b4f1f615adbf00e22547e8"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1ui_1_1ChartSeries.html">ChartSeries</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa418053fe7b4f1f615adbf00e22547e8">series</a></td></tr>
 <tr class="memdesc:aa418053fe7b4f1f615adbf00e22547e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The series, in drawing order.  <br /></td></tr>
 <tr class="memitem:a6dfb6b1d3d108a211107ff7cc2e6de37" id="r_a6dfb6b1d3d108a211107ff7cc2e6de37"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6dfb6b1d3d108a211107ff7cc2e6de37">summary</a></td></tr>
@@ -156,9 +162,10 @@ Public Attributes</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything a chart draws, computed from exact values by the lowering: positions as doubles, and every text already formatted. </p>
+<p>A position on a logarithmic axis is the decimal logarithm of its value, so a backend maps every position linearly and never applies a scale.</p>
 <p>One value rather than a setter per part: the range depends on every point and line, so the parts change together, and one equality check keeps an unchanged chart from drawing again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02353">2353</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02372">2372</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a76fcbe15cfbf1ffa0fb0dcdb445534c8" name="a76fcbe15cfbf1ffa0fb0dcdb445534c8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a76fcbe15cfbf1ffa0fb0dcdb445534c8">&#9670;&#160;</a></span>operator==()</h2>
@@ -203,7 +210,7 @@ Public Attributes</h2></td></tr>
 
 <p>The left end of the horizontal axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02355">2355</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02374">2374</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -221,7 +228,7 @@ Public Attributes</h2></td></tr>
 
 <p>The right end of the horizontal axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02357">2357</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02376">2376</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -239,7 +246,7 @@ Public Attributes</h2></td></tr>
 
 <p>The lower end of the value axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02359">2359</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02378">2378</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -257,7 +264,7 @@ Public Attributes</h2></td></tr>
 
 <p>The upper end of the value axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02361">2361</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02380">2380</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -275,7 +282,7 @@ Public Attributes</h2></td></tr>
 
 <p>The width, in horizontal-axis units, of the room one position gives its bars; 0 when no series is <span class="tt">Bars</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02364">2364</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02383">2383</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -293,7 +300,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value axis's unit or name, drawn above its labels; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02366">2366</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02385">2385</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -309,9 +316,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The value axis's ticks; empty when three or more reference lines label the axis. </p>
+<p>The value axis's ticks, ascending; empty when three or more reference lines label the axis. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02368">2368</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02387">2387</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3c7f2c302a468eb60c7507bbd9181c61" name="a3c7f2c302a468eb60c7507bbd9181c61"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3c7f2c302a468eb60c7507bbd9181c61">&#9670;&#160;</a></span>xTicks</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../d5/dfb/structmorph_1_1ui_1_1ChartTick.html">ChartTick</a>&gt; morph::ui::ChartData::xTicks</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The horizontal axis's ticks, ascending; when there are any, no point has an <span class="tt">xLabel</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02389">2389</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -327,9 +352,45 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The reference lines. </p>
+<p>The horizontal reference lines. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02370">2370</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02391">2391</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a895df9e939182cfc9bf13e3430e767fc" name="a895df9e939182cfc9bf13e3430e767fc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a895df9e939182cfc9bf13e3430e767fc">&#9670;&#160;</a></span>xLines</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../de/d88/structmorph_1_1ui_1_1ChartLine.html">ChartLine</a>&gt; morph::ui::ChartData::xLines</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The vertical reference lines, each at a position on the horizontal axis. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02393">2393</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a68eea59d723bb6af732f603960408c54" name="a68eea59d723bb6af732f603960408c54"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a68eea59d723bb6af732f603960408c54">&#9670;&#160;</a></span>bands</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../db/dcf/structmorph_1_1ui_1_1ChartBand.html">ChartBand</a>&gt; morph::ui::ChartData::bands</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The bands, drawn under everything else. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02395">2395</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -347,7 +408,7 @@ Public Attributes</h2></td></tr>
 
 <p>The series, in drawing order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02372">2372</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02397">2397</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -365,7 +426,7 @@ Public Attributes</h2></td></tr>
 
 <p>The text alternative: what a reader must know from the chart. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02374">2374</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02399">2399</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

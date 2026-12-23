@@ -32,6 +32,9 @@ var value_8hpp =
       [ "Record", "d6/dda/value_8hpp.html#a27e5bbe43ff5d326e03ca9ad78d27349a6a0d9eaee314c567fd72fb97ee707a36", null ],
       [ "List", "d6/dda/value_8hpp.html#a27e5bbe43ff5d326e03ca9ad78d27349a4ee29ca12c7d126654bd0e5275de6135", null ]
     ] ],
+    [ "morph::ui::pointerEscape", "d6/dda/value_8hpp.html#a8e41868ff910b5bf3cdf04e508737f08", null ],
+    [ "morph::ui::pointerUnescape", "d6/dda/value_8hpp.html#a06bf600bff147bcaeebf6af2db209c4a", null ],
+    [ "morph::ui::pointerTokens", "d6/dda/value_8hpp.html#a80bdfb81b8870a6240cf19834da33cb7", null ],
     [ "morph::ui::pointerAppend", "d6/dda/value_8hpp.html#ae838472ab2151910811a39595d263557", null ],
     [ "morph::ui::pointerAppend", "d6/dda/value_8hpp.html#a013d57936bea69337a46a9a153575488", null ],
     [ "morph::ui::kindName", "d6/dda/value_8hpp.html#afad8aad98f9ce979904b43175740949c", null ],

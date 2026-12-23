@@ -160,6 +160,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a1b5ce0c78886c0a9920947873a1bb3d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows of a view a selection of the view may resolve to; a larger view is <span class="tt">LimitExceeded</span>.  <br /></td></tr>
 <tr class="memitem:aadd209e2914372c3038c9554799bb9e1" id="r_aadd209e2914372c3038c9554799bb9e1"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aadd209e2914372c3038c9554799bb9e1">maxRetained</a> = 10'000</td></tr>
 <tr class="memdesc:aadd209e2914372c3038c9554799bb9e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>, counted as received, duplicates included.  <br /></td></tr>
+<tr class="memitem:a1d229c8b842f8ce4bbd3f251f9d25dbc" id="r_a1d229c8b842f8ce4bbd3f251f9d25dbc"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a1d229c8b842f8ce4bbd3f251f9d25dbc">maxLevels</a> = 32</td></tr>
+<tr class="memdesc:a1d229c8b842f8ce4bbd3f251f9d25dbc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Data levels one table's columns name, the base level not counted; a description naming more is refused, and so is a page read against one.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The bounds a server applies to every <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html" title="A table&#39;s sort, filters and page, as a list action&#39;s body carries them.">TableQuery</a></span>, an untrusted body. </p>
@@ -451,6 +453,24 @@ Public Attributes</h2></td></tr>
 <p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>, counted as received, duplicates included. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1d229c8b842f8ce4bbd3f251f9d25dbc" name="a1d229c8b842f8ce4bbd3f251f9d25dbc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1d229c8b842f8ce4bbd3f251f9d25dbc">&#9670;&#160;</a></span>maxLevels</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxLevels = 32</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Data levels one table's columns name, the base level not counted; a description naming more is refused, and so is a page read against one. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00290">290</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

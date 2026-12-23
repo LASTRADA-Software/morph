@@ -139,8 +139,10 @@ Inheritance diagram for morph::offline::IReplayLedger:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a91612627509fdc050129b853af9b8f3a" id="r_a91612627509fdc050129b853af9b8f3a"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a91612627509fdc050129b853af9b8f3a">lookup</a> (std::string_view scope, std::string_view opId) const</td></tr>
 <tr class="memdesc:a91612627509fdc050129b853af9b8f3a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reports whether <code class="param">opId</code> within <code class="param">scope</code> has already been decided.  <br /></td></tr>
-<tr class="memitem:ac50c49bf279d834aff50906a90b77742" id="r_ac50c49bf279d834aff50906a90b77742"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac50c49bf279d834aff50906a90b77742">record</a> (std::string_view scope, std::string_view opId, std::string payload)</td></tr>
-<tr class="memdesc:ac50c49bf279d834aff50906a90b77742"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records that <code class="param">opId</code> within <code class="param">scope</code> has been decided, with <code class="param">payload</code> attached.  <br /></td></tr>
+<tr class="memitem:ae79fc9847f4c66e09ef550d7ee0b62c8" id="r_ae79fc9847f4c66e09ef550d7ee0b62c8"><td class="memItemLeft">RecordOutcome&#160;</td><td class="memItemRight"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8">record</a> (std::string_view scope, std::string_view opId, std::string payload)</td></tr>
+<tr class="memdesc:ae79fc9847f4c66e09ef550d7ee0b62c8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records that <code class="param">opId</code> within <code class="param">scope</code> has been decided, with <code class="param">payload</code> attached.  <br /></td></tr>
+<tr class="memitem:a1b4f988cf9575bf4e4147942ede5fcca" id="r_a1b4f988cf9575bf4e4147942ede5fcca"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; RecordOutcome &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1b4f988cf9575bf4e4147942ede5fcca">record</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string_view scope, std::string_view opId, std::string payload)</td></tr>
+<tr class="memdesc:a1b4f988cf9575bf4e4147942ede5fcca"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records <code class="param">opId</code> within <code class="param">scope</code> on the ledger's owner, and delivers what that did on <code class="param">replyExec</code>.  <br /></td></tr>
 <tr class="memitem:a1214498987f3cbd377d214c35437db1a" id="r_a1214498987f3cbd377d214c35437db1a"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::optional&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1214498987f3cbd377d214c35437db1a">lookup</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string_view scope, std::string_view opId) const</td></tr>
 <tr class="memdesc:a1214498987f3cbd377d214c35437db1a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reports whether <code class="param">opId</code> within <code class="param">scope</code> has already been decided, looked up on the ledger's owner and delivered on <code class="param">replyExec</code>.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -148,18 +150,20 @@ Public Member Functions</h2></td></tr>
 Protected Member Functions</h2></td></tr>
 <tr class="memitem:a2dea919aa163ca69679639b5232fdfba" id="r_a2dea919aa163ca69679639b5232fdfba"><td class="memItemLeft">virtual <a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::optional&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2dea919aa163ca69679639b5232fdfba">askLookup</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string scope, std::string opId) const</td></tr>
 <tr class="memdesc:a2dea919aa163ca69679639b5232fdfba"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <span class="tt">lookup(replyExec, scope, opId)</span> asks. The default looks up where it is called, for an implementation with no owner; one with an owner looks up there.  <br /></td></tr>
+<tr class="memitem:a72fc1cafb015bfb65d523c322456215f" id="r_a72fc1cafb015bfb65d523c322456215f"><td class="memItemLeft">virtual <a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; RecordOutcome &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a72fc1cafb015bfb65d523c322456215f">askRecord</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string scope, std::string opId, std::string payload)</td></tr>
+<tr class="memdesc:a72fc1cafb015bfb65d523c322456215f"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <span class="tt">record(replyExec, scope, opId, payload)</span> asks. The default records where it is called, for an implementation with no owner; one with an owner records there.  <br /></td></tr>
 <tr class="memitem:a6de55c031a06aec82aa29285871f8974" id="r_a6de55c031a06aec82aa29285871f8974"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6de55c031a06aec82aa29285871f8974">doLookup</a> (std::string_view scope, std::string_view opId) const =0</td></tr>
 <tr class="memdesc:a6de55c031a06aec82aa29285871f8974"><td class="mdescLeft">&#160;</td><td class="mdescRight">Storage hook for <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span>.  <br /></td></tr>
-<tr class="memitem:a48eaf09a87452b81aabaf1672bfc18e1" id="r_a48eaf09a87452b81aabaf1672bfc18e1"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a48eaf09a87452b81aabaf1672bfc18e1">doRecord</a> (std::string_view scope, std::string_view opId, std::string payload)=0</td></tr>
-<tr class="memdesc:a48eaf09a87452b81aabaf1672bfc18e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Storage hook for <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. Must be a no-op if <code class="param">scope/<code class="param">opId</code> is</code> already recorded (first-write-wins).  <br /></td></tr>
+<tr class="memitem:a366d014446065af104a576e569b07097" id="r_a366d014446065af104a576e569b07097"><td class="memItemLeft">virtual RecordOutcome&#160;</td><td class="memItemRight"><a class="el" href="#a366d014446065af104a576e569b07097">doRecord</a> (std::string_view scope, std::string_view opId, std::string payload)=0</td></tr>
+<tr class="memdesc:a366d014446065af104a576e569b07097"><td class="mdescLeft">&#160;</td><td class="mdescRight">Storage hook for <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. Must store nothing and return <span class="tt">RecordOutcome::AlreadyRecorded</span> if <code class="param">scope/<code class="param">opId</code> is</code> already recorded (first-write-wins), and must not throw for that case.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Interface for an op-id-keyed exactly-once replay ledger. </p>
 <p>Answers one question — "has this operation id already been applied?" — for a host that must dedup a retried write against one it already committed. One framework seam in place of a near-identical table each host would otherwise hand-write. A host either stores a result and replays it verbatim on a hit ("response-replay"), or stores nothing and reports only that the op was seen ("skip-only", as <span class="tt">examples/bookmarks</span>' import path does). Both are the same mechanism with a different caller-side interpretation of the stored payload — see <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span>'s own doc comment — so there is exactly one interface here, not two.</p>
-<dl class="section user"><dt>Why the framework cannot supply the storage</dt><dd>Every existing occurrence stores its ledger row in the <em>same database and the same transaction</em> as the write it guards, so the check-then-set commits atomically with the operation's effect — see <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>'s doc comment. <span class="tt">include/morph</span> has no dependency on any SQL library, so it cannot open that connection or join that transaction. What it can supply is the <em>contract</em>: the shape every implementation must have, and a conformance suite (<span class="tt">tests/replay_ledger_conformance.hpp</span>) any implementation can be run against. The table itself stays app-side, per rung, exactly as before.</dd></dl>
+<dl class="section user"><dt>Why the framework cannot supply the storage</dt><dd>Every existing occurrence stores its ledger row in the <em>same database and the same transaction</em> as the write it guards, so the check-then-set commits atomically with the operation's effect — see <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>'s doc comment. <span class="tt">include/morph</span> has no dependency on any SQL library, so it cannot open that connection or join that transaction. What it can supply is the <em>contract</em>: the shape every implementation must have, and a conformance suite (<span class="tt">tests/replay_ledger_conformance.hpp</span>) any implementation can be run against. The table itself stays app-side, per rung, exactly as before.</dd></dl>
 <dl class="section user"><dt>No base class for consumers</dt><dd>A model holds (or is handed) an <span class="tt"><a class="el" href="../../d8/dd3/structmorph_1_1offline_1_1IReplayLedger.html" title="Interface for an op-id-keyed exactly-once replay ledger.">IReplayLedger</a>&amp;</span>; it never derives from one. Every existing occurrence is a free function or a plain member on the model, not a base class — a design that required inheriting from this interface would be un-adoptable by every one of them. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a91612627509fdc050129b853af9b8f3a" name="a91612627509fdc050129b853af9b8f3a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a91612627509fdc050129b853af9b8f3a">&#9670;&#160;</a></span>lookup() <span class="overload">[1/2]</span></h2>
@@ -189,10 +193,10 @@ Protected Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Reports whether <code class="param">opId</code> within <code class="param">scope</code> has already been decided. </p>
-<dl class="section user"><dt>What a hit means is the caller's decision, not this interface's</dt><dd>The returned string is whatever <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> stored alongside the id. A response-replay consumer (a move or a money transfer whose retry must see the original answer) stores its result's serialised form and, on a hit, returns that string verbatim instead of re-running the operation. A skip-only consumer (bookmarks' import path, or an at-most-once replay of queued captures) stores an empty payload and, on a hit, reports "already applied,
+<dl class="section user"><dt>What a hit means is the caller's decision, not this interface's</dt><dd>The returned string is whatever <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> stored alongside the id. A response-replay consumer (a move or a money transfer whose retry must see the original answer) stores its result's serialised form and, on a hit, returns that string verbatim instead of re-running the operation. A skip-only consumer (bookmarks' import path, or an at-most-once replay of queued captures) stores an empty payload and, on a hit, reports "already applied,
 nothing to return" without ever looking at the string. Both read exactly the same <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> — the value type reports the fact, and the layer that calls this decides what a hit means.</dd></dl>
 <dl class="section user"><dt><span class="tt">scope</span></dt><dd>An opaque caller-chosen partition — the three key shapes the seven occurrences used (<span class="tt">(entity_id, op_id)</span>, <span class="tt">(owner_principal, op_id)</span>, a bare <span class="tt">op_id</span>) are all this one string plus the id, with the bare-key case simply passing an empty <span class="tt">scope</span>. Two calls with the same <span class="tt">opId</span> but different <span class="tt">scope</span> never collide.</dd></dl>
-<dl class="section user"><dt>Empty <span class="tt">opId</span></dt><dd>Never reported as decided, in every conforming implementation — see <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. An empty id is not an identity, and reporting one "already
+<dl class="section user"><dt>Empty <span class="tt">opId</span></dt><dd>Never reported as decided, in every conforming implementation — see <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. An empty id is not an identity, and reporting one "already
 applied" would make every unkeyed call after the first a silent no-op.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -203,12 +207,12 @@ applied" would make every unkeyed call after the first a silent no-op.</dd></dl>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The payload recorded with <code class="param">opId</code> (possibly empty, for a skip-only caller), or <span class="tt">std::nullopt</span> if it has not been recorded — or <code class="param">opId</code> is empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
 
 </div>
 </div>
-<a id="ac50c49bf279d834aff50906a90b77742" name="ac50c49bf279d834aff50906a90b77742"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac50c49bf279d834aff50906a90b77742">&#9670;&#160;</a></span>record()</h2>
+<a id="ae79fc9847f4c66e09ef550d7ee0b62c8" name="ae79fc9847f4c66e09ef550d7ee0b62c8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae79fc9847f4c66e09ef550d7ee0b62c8">&#9670;&#160;</a></span>record() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -217,7 +221,7 @@ applied" would make every unkeyed call after the first a silent no-op.</dd></dl>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void morph::offline::IReplayLedger::record </td>
+          <td class="memname">RecordOutcome morph::offline::IReplayLedger::record </td>
           <td>(</td>
           <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>scope</em></span>, </td>
         </tr>
@@ -234,26 +238,80 @@ applied" would make every unkeyed call after the first a silent no-op.</dd></dl>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
 <p>Records that <code class="param">opId</code> within <code class="param">scope</code> has been decided, with <code class="param">payload</code> attached. </p>
 <dl class="section user"><dt>Atomicity is the caller's responsibility, not this interface's</dt><dd>The framework cannot enforce this — <span class="tt"><a class="el" href="../../d8/dd3/structmorph_1_1offline_1_1IReplayLedger.html" title="Interface for an op-id-keyed exactly-once replay ledger.">IReplayLedger</a></span> has no database connection of its own — so it is stated here instead: a conforming implementation MUST let its caller commit this call in the same transaction as the write it guards. An implementation backed by a SQL table does this by operating through the caller's own already-open connection/transaction handle (passed to the implementation at construction), never by opening a connection of its own. Recording outside that transaction reintroduces exactly the defect this ledger exists to prevent: a crash between the write and the record redelivers the operation and it is re-applied.</dd></dl>
-<dl class="section user"><dt>Idempotent: first-write-wins</dt><dd>Recording an <code class="param">opId</code> within <code class="param">scope</code> that is already decided is a no-op — the existing payload is kept, <span class="tt">payload</span> here is discarded, and no error is raised. This is the same contract <span class="tt"><a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac49e1e4a818057762c752994295549db" title="Appends entry. Implementations assign entry.seq.">morph::journal::IActionLog::append()</a></span>'s idempotency-key dedup already ships (<span class="tt"><a class="el" href="../../da/d78/action__log_8hpp_source.html">journal/action_log.hpp</a></span>'s own doc comment: "if an entry with
-the same key was already recorded, treat the call as a no-op"): a redelivered retry that reaches <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> a second time (e.g. because a reply was lost after the first commit) must not overwrite a payload a caller may already have replayed to someone else.</dd></dl>
-<dl class="section user"><dt>Empty <span class="tt">opId</span></dt><dd>A no-op — there is no identity to record against, so <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> for an empty id must keep reporting <span class="tt">std::nullopt</span> regardless of how many times <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> is called with one.</dd></dl>
+<dl class="section user"><dt>Idempotent: first-write-wins, and the result says who won</dt><dd>Recording an <code class="param">opId</code> within <code class="param">scope</code> that is already decided keeps the existing payload, discards <span class="tt">payload</span> here, raises no error, and returns <span class="tt">RecordOutcome::AlreadyRecorded</span>. A redelivered retry that reaches <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> a second time (e.g. because a reply was lost after the first commit) must not overwrite a payload a caller may already have replayed to someone else. The result is how a caller learns it lost a race between its <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> and this call: never from an exception, so a SQL implementation inserts in a form that does not fail on its unique key (<span class="tt">INSERT ... ON CONFLICT DO NOTHING</span>) and reports from the rows it changed. A caller that lost rolls back the write this call guards and answers the winner's entry; <span class="tt"><a class="el" href="../../de/da7/apply__once_8hpp.html#a40334369d9c13ead3322018549a3ef0f" title="Applies a write at most once per id: looks up, else writes and records in one transaction,...">applyOnce()</a></span> (<span class="tt"><a class="el" href="../../de/da7/apply__once_8hpp.html" title="applyOnce(): a write guarded by a replay ledger, applied at most once per id, with a lost race answer...">offline/apply_once.hpp</a></span>) is that sequence.</dd></dl>
+<dl class="section user"><dt>Empty <span class="tt">opId</span></dt><dd>Stores nothing and returns <span class="tt">RecordOutcome::NotKeyed</span> — there is no identity to record against, so <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> for an empty id keeps reporting <span class="tt">std::nullopt</span> however many times <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> is called with one.</dd></dl>
+<dl class="section user"><dt>Where it runs</dt><dd>On the thread that calls it, which for an implementation with an owner (<span class="tt"><a class="el" href="../../db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html" title="In-memory implementation of IReplayLedger, owned by one executor.">InMemoryReplayLedger</a></span>) must be that owner: the result is the state the owner holds. A caller elsewhere records through <span class="tt">record(replyExec, scope, opId, payload)</span>.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">scope</td><td>Caller-chosen partition; must match the <span class="tt">scope</span> a later <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> uses to find this entry. </td></tr>
-    <tr><td class="paramname">opId</td><td>The operation id being recorded. A no-op if empty. </td></tr>
+    <tr><td class="paramname">opId</td><td>The operation id being recorded. Nothing is stored if it is empty. </td></tr>
     <tr><td class="paramname">payload</td><td>Opaque payload to associate with <code class="param">opId</code>; empty for a skip-only caller that only cares whether a hit occurred. </td></tr>
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">RecordOutcome::Recorded</span> when this call stored <code class="param">payload</code>, <span class="tt">RecordOutcome::AlreadyRecorded</span> when an entry for <code class="param">opId</code> was already there, <span class="tt">RecordOutcome::NotKeyed</span> when <code class="param">opId</code> is empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1b4f988cf9575bf4e4147942ede5fcca" name="a1b4f988cf9575bf4e4147942ede5fcca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1b4f988cf9575bf4e4147942ede5fcca">&#9670;&#160;</a></span>record() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; RecordOutcome &gt; morph::offline::IReplayLedger::record </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>replyExec</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>scope</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>opId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>payload</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Records <code class="param">opId</code> within <code class="param">scope</code> on the ledger's owner, and delivers what that did on <code class="param">replyExec</code>. </p>
+<p>The form of <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> for a caller that is not on the ledger's owner. Same rules: first-write-wins, and an empty <code class="param">opId</code> stores nothing. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">replyExec</td><td>Where the outcome is delivered, and where the caller attaches to it. Borrowed: it must outlive the completion. </td></tr>
+    <tr><td class="paramname">scope</td><td>Caller-chosen partition. </td></tr>
+    <tr><td class="paramname">opId</td><td>The operation id being recorded. An empty one answers <span class="tt">RecordOutcome::NotKeyed</span> and stores nothing. </td></tr>
+    <tr><td class="paramname">payload</td><td>Opaque payload to associate with <code class="param">opId</code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What <span class="tt">record(scope, opId, payload)</span> would have returned on the owner; a throw from the implementation rejects it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +348,7 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
 </div><div class="memdoc">
 
 <p>Reports whether <code class="param">opId</code> within <code class="param">scope</code> has already been decided, looked up on the ledger's owner and delivered on <code class="param">replyExec</code>. </p>
-<p>The form of <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> for a caller that is not on the ledger's owner. A lookup answered elsewhere cannot be atomic with the <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> that follows it; a caller that needs check-then-set atomicity runs both on the owner. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The form of <span class="tt"><a class="el" href="#a91612627509fdc050129b853af9b8f3a" title="Reports whether opId within scope has already been decided.">lookup()</a></span> for a caller that is not on the ledger's owner. A lookup answered elsewhere cannot be atomic with the <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span> that follows it; a caller that needs check-then-set atomicity runs both on the owner. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">replyExec</td><td>Where the answer is delivered, and where the caller attaches to it. Borrowed: it must outlive the completion. </td></tr>
     <tr><td class="paramname">scope</td><td>Caller-chosen partition; empty is a valid, distinct scope. </td></tr>
@@ -300,7 +358,7 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <span class="tt">lookup(scope, opId)</span> would have returned. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00205">205</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
 
 </div>
 </div>
@@ -349,7 +407,62 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
 
 <p>Reimplemented in <a class="el" href="../../db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html#aa621e9da9ed8f52fa7bcd305eea84f15">morph::offline::InMemoryReplayLedger</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00224">224</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a72fc1cafb015bfb65d523c322456215f" name="a72fc1cafb015bfb65d523c322456215f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a72fc1cafb015bfb65d523c322456215f">&#9670;&#160;</a></span>askRecord()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual <a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; RecordOutcome &gt; morph::offline::IReplayLedger::askRecord </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>replyExec</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>scope</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>opId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>payload</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What <span class="tt">record(replyExec, scope, opId, payload)</span> asks. The default records where it is called, for an implementation with no owner; one with an owner records there. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">replyExec</td><td>Where the outcome is delivered. </td></tr>
+    <tr><td class="paramname">scope</td><td>Caller-chosen partition. </td></tr>
+    <tr><td class="paramname">opId</td><td>The operation id being recorded; never empty here. </td></tr>
+    <tr><td class="paramname">payload</td><td>Opaque payload to associate with <code class="param">opId</code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What <span class="tt"><a class="el" href="#a366d014446065af104a576e569b07097" title="Storage hook for record(). Must store nothing and return RecordOutcome::AlreadyRecorded if scope/opId...">doRecord()</a></span> returned; a throw from it rejects the completion. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html#a58997547cb69d5e33e7f26f8a5e210f5">morph::offline::InMemoryReplayLedger</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d1/d15/replay__ledger_8hpp_source.html">replay_ledger.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,8 +507,8 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
 
 </div>
 </div>
-<a id="a48eaf09a87452b81aabaf1672bfc18e1" name="a48eaf09a87452b81aabaf1672bfc18e1"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a48eaf09a87452b81aabaf1672bfc18e1">&#9670;&#160;</a></span>doRecord()</h2>
+<a id="a366d014446065af104a576e569b07097" name="a366d014446065af104a576e569b07097"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a366d014446065af104a576e569b07097">&#9670;&#160;</a></span>doRecord()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -404,7 +517,7 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">virtual void morph::offline::IReplayLedger::doRecord </td>
+          <td class="memname">virtual RecordOutcome morph::offline::IReplayLedger::doRecord </td>
           <td>(</td>
           <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>scope</em></span>, </td>
         </tr>
@@ -421,22 +534,23 @@ the same key was already recorded, treat the call as a no-op"): a redelivered re
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel protected">protected</span><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel protected">protected</span><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
-<p>Storage hook for <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. Must be a no-op if <code class="param">scope/<code class="param">opId</code> is</code> already recorded (first-write-wins). </p>
+<p>Storage hook for <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. Must store nothing and return <span class="tt">RecordOutcome::AlreadyRecorded</span> if <code class="param">scope/<code class="param">opId</code> is</code> already recorded (first-write-wins), and must not throw for that case. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">scope</td><td>Caller-chosen partition, forwarded verbatim from <span class="tt"><a class="el" href="#ac50c49bf279d834aff50906a90b77742" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. </td></tr>
+    <tr><td class="paramname">scope</td><td>Caller-chosen partition, forwarded verbatim from <span class="tt"><a class="el" href="#ae79fc9847f4c66e09ef550d7ee0b62c8" title="Records that opId within scope has been decided, with payload attached.">record()</a></span>. </td></tr>
     <tr><td class="paramname">opId</td><td>The operation id being recorded; never empty here &ndash; the public wrapper already handled that case. </td></tr>
     <tr><td class="paramname">payload</td><td>Opaque payload to associate with <code class="param">opId</code>. </td></tr>
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">RecordOutcome::Recorded</span> when this call stored <code class="param">payload</code>, <span class="tt">RecordOutcome::AlreadyRecorded</span> otherwise; never <span class="tt">RecordOutcome::NotKeyed</span>. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html#a6909b71d990bb22d13c0219ebb8e353d">morph::offline::InMemoryReplayLedger</a>.</p>
+<p>Implemented in <a class="el" href="../../db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html#a71095553846c839f13d4e288d5006095">morph::offline::InMemoryReplayLedger</a>.</p>
 
 </div>
 </div>

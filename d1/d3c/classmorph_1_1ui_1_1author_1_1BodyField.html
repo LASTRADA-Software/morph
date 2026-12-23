@@ -182,7 +182,7 @@ requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/a
 </div><div class="memdoc">
 
 <p>A field: a member pointer of the action, so a renamed field or another action's field is a compile error, and a value that can stand for the member's type. </p>
-<dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>A plain <span class="tt">std::string</span> member cannot decode <span class="tt">null</span>, so a handle bound to one is written <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a9e80cecf1d6acde46c4e576f526567bb" title="coalesce: the first value that is not null.">coalesce</a>(value, "")</span>: an input the user never touched sends <span class="tt">""</span> and reaches the action's validation instead of failing to decode. A <span class="tt">std::optional</span> or <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">forms::Blankable</a></span> member takes the handle as it is, keeping <span class="tt">null</span> for "never set". </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Member</td><td>The member's type. </td></tr>
     <tr><td class="paramname">V</td><td>The value's C++ type: a handle or a constant. </td></tr>
@@ -197,7 +197,7 @@ requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/a
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01710">1710</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01714">1714</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +230,7 @@ template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3b
 <p>The field's JSON name. </p>
 <dl class="section return"><dt>Returns</dt><dd>The name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01715">1715</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01719">1719</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +262,7 @@ template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3b
 <p>The field's expression. </p>
 <dl class="section return"><dt>Returns</dt><dd>The JSON. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01719">1719</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01723">1723</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

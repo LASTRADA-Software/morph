@@ -10,6 +10,7 @@ var structmorph_1_1ui_1_1detail_1_1CacheEntry =
     [ "value", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#a92027befbcb6115008c98171d5b04bc7", null ],
     [ "hasValue", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#a279cd6cf379e0e908e9c16698d75b311", null ],
     [ "error", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#a99a70c9838baccc92eb39e52c8af2f8f", null ],
+    [ "errorDetail", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#aa1bab575d98bc3cba8ea1979da98269a", null ],
     [ "errorKind", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#aa72e43351ffc3fc2a72894e03bfb4b4e", null ],
     [ "refusal", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#ab16bce680eb8672ba444d958f0d8e2f5", null ],
     [ "pending", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html#a352eb17af407f6e03a3231011841a6b7", null ],

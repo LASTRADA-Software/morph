@@ -5,6 +5,8 @@ var dir_f4f834d56fe0f61e6e55d2e865621a21 =
     [ "app.hpp", "d6/d2c/app_8hpp.html", "d6/d2c/app_8hpp" ],
     [ "blank_as.hpp", "df/d0b/blank__as_8hpp.html", "df/d0b/blank__as_8hpp" ],
     [ "choice.hpp", "d1/d8b/choice_8hpp.html", "d1/d8b/choice_8hpp" ],
+    [ "definition_check.hpp", "d8/dba/definition__check_8hpp.html", "d8/dba/definition__check_8hpp" ],
+    [ "definition_values.hpp", "d3/daa/definition__values_8hpp.html", "d3/daa/definition__values_8hpp" ],
     [ "derive.hpp", "dd/da5/derive_8hpp.html", "dd/da5/derive_8hpp" ],
     [ "field_errors.hpp", "d6/d70/field__errors_8hpp_source.html", null ],
     [ "flows.hpp", "d0/d67/flows_8hpp.html", "d0/d67/flows_8hpp" ],

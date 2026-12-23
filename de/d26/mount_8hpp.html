@@ -181,6 +181,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the backend's own scroll position asks a virtualized table to realize next.  <a href="../../d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AKeyedRows" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AKeyedRows"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d17/structmorph_1_1ui_1_1detail_1_1KeyedRows.html">morph::ui::detail::KeyedRows</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The mounted rows of one <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>, in their container's order.  <a href="../../db/d17/structmorph_1_1ui_1_1detail_1_1KeyedRows.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AReorderWork" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AReorderWork"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html">morph::ui::detail::ReorderWork</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A count of the element steps a reorder takes, for tests that bound its cost.  <a href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3APages" id="r_morph_3A_3Aui_3A_3Adetail_3A_3APages"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d17/structmorph_1_1ui_1_1detail_1_1Pages.html">morph::ui::detail::Pages</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where one <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> keeps its pages: a slot per tab, made the first time the tab is selected and kept, hidden, after.  <a href="../../d3/d17/structmorph_1_1ui_1_1detail_1_1Pages.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AMounter" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AMounter"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d93/classmorph_1_1ui_1_1detail_1_1Mounter.html">morph::ui::detail::Mounter</a></td></tr>
@@ -228,8 +230,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:af29b39a866034e694592fc1620371ab3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolves the requested spans of a table's rows, top to bottom, one column at a time.  <br /></td></tr>
 <tr class="memitem:acafd9a81b524df071df352ad5008e4af" id="r_acafd9a81b524df071df352ad5008e4af"><td class="memItemLeft">MORPH_API std::vector&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acafd9a81b524df071df352ad5008e4af">morph::ui::detail::stableTargets</a> (std::vector&lt; std::size_t &gt; const &amp;sequence)</td></tr>
 <tr class="memdesc:acafd9a81b524df071df352ad5008e4af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which entries of a permutation lie on one longest increasing run.  <br /></td></tr>
-<tr class="memitem:a734be25e7d3c4f0ac1fd7f0d95503158" id="r_a734be25e7d3c4f0ac1fd7f0d95503158"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#a734be25e7d3c4f0ac1fd7f0d95503158">morph::ui::detail::reorderChildren</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> &amp;container, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; &amp;current, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;target)</td></tr>
-<tr class="memdesc:a734be25e7d3c4f0ac1fd7f0d95503158"><td class="mdescLeft">&#160;</td><td class="mdescRight">Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order.  <br /></td></tr>
+<tr class="memitem:aab55d188b05ed4e0fd3dee52c25414bc" id="r_aab55d188b05ed4e0fd3dee52c25414bc"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#aab55d188b05ed4e0fd3dee52c25414bc">morph::ui::detail::reorderChildren</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> &amp;container, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; &amp;current, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;target, <a class="el" href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html">ReorderWork</a> *work=nullptr)</td></tr>
+<tr class="memdesc:aab55d188b05ed4e0fd3dee52c25414bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order.  <br /></td></tr>
+<tr class="memitem:a050b98c76edd46c5a34f5509cc53e3dd" id="r_a050b98c76edd46c5a34f5509cc53e3dd"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a050b98c76edd46c5a34f5509cc53e3dd">morph::ui::detail::chainChildrenInOrder</a> (std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;children, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;order, <a class="el" href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html">ReorderWork</a> *work=nullptr)</td></tr>
+<tr class="memdesc:a050b98c76edd46c5a34f5509cc53e3dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">A focus chain's children after their container was reordered.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -759,8 +763,8 @@ Variables</h2></td></tr>
 
 </div>
 </div>
-<a id="a734be25e7d3c4f0ac1fd7f0d95503158" name="a734be25e7d3c4f0ac1fd7f0d95503158"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a734be25e7d3c4f0ac1fd7f0d95503158">&#9670;&#160;</a></span>reorderChildren()</h2>
+<a id="aab55d188b05ed4e0fd3dee52c25414bc" name="aab55d188b05ed4e0fd3dee52c25414bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab55d188b05ed4e0fd3dee52c25414bc">&#9670;&#160;</a></span>reorderChildren()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -778,20 +782,71 @@ Variables</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>target</em></span>&#160;)</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>target</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html">ReorderWork</a> *</td>          <td class="paramname"><span class="paramname"><em>work</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
 <p>Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>Each moved child goes directly before its successor in the target order, so the backend sees the same calls, in the same order, however the positions are found; finding them takes O(n log n) steps in all. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">container</td><td>The container. </td></tr>
-    <tr><td class="paramname">current</td><td>Its children, in their current order. Kept equal to the container's order after every move, so it is still that order when a move throws. </td></tr>
+    <tr><td class="paramname">current</td><td>Its children, in their current order. Equal to the container's order when this returns or throws: the target order, or as far as the moves got when one throws. </td></tr>
     <tr><td class="paramname">target</td><td>The same children, in the order wanted. </td></tr>
+    <tr><td class="paramname">work</td><td>When not null, the steps taken are added to it. </td></tr>
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="a050b98c76edd46c5a34f5509cc53e3dd" name="a050b98c76edd46c5a34f5509cc53e3dd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a050b98c76edd46c5a34f5509cc53e3dd">&#9670;&#160;</a></span>chainChildrenInOrder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::vector&lt; Widget * &gt; morph::ui::detail::chainChildrenInOrder </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>children</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>order</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html">ReorderWork</a> *</td>          <td class="paramname"><span class="paramname"><em>work</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A focus chain's children after their container was reordered. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">children</td><td>The container's children on the chain, in their chain order. </td></tr>
+    <tr><td class="paramname">order</td><td>The container's children in their new order; children not on the chain are skipped. </td></tr>
+    <tr><td class="paramname">work</td><td>When not null, the steps taken are added to it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The entries of <code class="param">order</code> that are in <code class="param">children</code>, in <code class="param">order's</code> order, then the rest of <code class="param">children</code> in their own order. </dd></dl>
 
 </div>
 </div>

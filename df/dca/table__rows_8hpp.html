@@ -291,6 +291,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ab2326920291245679ca7405a592e21e0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column kind a vote names.  <br /></td></tr>
 <tr class="memitem:a64db3de008dc54c388c42b818a34773f" id="r_a64db3de008dc54c388c42b818a34773f"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a>&#160;</td><td class="memItemRight"><a class="el" href="#a64db3de008dc54c388c42b818a34773f">morph::ui::detail::inferredKind</a> (std::array&lt; std::size_t, <a class="el" href="#a8dd4cdae7a78ff39314ed5d78b1176b4">kValueVotes</a> &gt; const &amp;counts, std::span&lt; <a class="el" href="#a127cf605e084672ffdd3cce35bf83c0b">ValueVote</a> const &gt; votes)</td></tr>
 <tr class="memdesc:a64db3de008dc54c388c42b818a34773f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A column's kind from its cells' votes.  <br /></td></tr>
+<tr class="memitem:ae93d0e5a9f706579161963b84234cd9d" id="r_ae93d0e5a9f706579161963b84234cd9d"><td class="memItemLeft">MORPH_API std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#ae93d0e5a9f706579161963b84234cd9d">morph::ui::detail::timestampCell</a> (<a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html">time::DateTime</a> const &amp;instant, <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> kind)</td></tr>
+<tr class="memdesc:ae93d0e5a9f706579161963b84234cd9d"><td class="mdescLeft">&#160;</td><td class="mdescRight">A timestamp as the cell a column of <code class="param">kind</code> holds for it: whole UTC days since 1970-01-01 in a <span class="tt">Date</span> column, and whole UTC seconds since 1970-01-01T00:00:00Z in any other.  <br /></td></tr>
 <tr class="memitem:a56047800bc1b71025f8ff6da080d6e88" id="r_a56047800bc1b71025f8ff6da080d6e88"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell.html">ConvertedCell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a56047800bc1b71025f8ff6da080d6e88">morph::ui::detail::convertedCell</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> kind, <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">table::UnitRegistry</a> const *units)</td></tr>
 <tr class="memdesc:a56047800bc1b71025f8ff6da080d6e88"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">value</code> as a cell of a column of <code class="param">kind</code>.  <br /></td></tr>
 <tr class="memitem:aab6979f84bc408f48cec9c559c2c3f40" id="r_aab6979f84bc408f48cec9c559c2c3f40"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#aab6979f84bc408f48cec9c559c2c3f40">morph::ui::detail::sameCell</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">table::Cell</a> const &amp;left, <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">table::Cell</a> const &amp;right)</td></tr>
@@ -391,7 +393,7 @@ Variables</h2></td></tr>
 
 <p>A typed list action's reply as read before its rows are cells: <span class="tt">Page&lt;Row&gt;</span>'s members, each row a JSON DOM. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01186">1186</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -540,7 +542,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01189">1189</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01211">1211</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1120,6 +1122,45 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="ae93d0e5a9f706579161963b84234cd9d" name="ae93d0e5a9f706579161963b84234cd9d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae93d0e5a9f706579161963b84234cd9d">&#9670;&#160;</a></span>timestampCell()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::int64_t morph::ui::detail::timestampCell </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html">time::DateTime</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>instant</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a></td>          <td class="paramname"><span class="paramname"><em>kind</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A timestamp as the cell a column of <code class="param">kind</code> holds for it: whole UTC days since 1970-01-01 in a <span class="tt">Date</span> column, and whole UTC seconds since 1970-01-01T00:00:00Z in any other. </p>
+<p>Both are rounded down, toward negative infinity: −1 ms is second −1 and day −1, as a model's <span class="tt">DateTime</span> and <span class="tt">Date</span> columns hold them. Every reader that turns a timestamp into a table cell calls this, so the cell a table shows and the cell it sorts and filters on agree. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">instant</td><td>The timestamp. </td></tr>
+    <tr><td class="paramname">kind</td><td>The column's kind. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The days in a <span class="tt">Date</span> column, else the seconds. </dd></dl>
+
+</div>
+</div>
 <a id="a56047800bc1b71025f8ff6da080d6e88" name="a56047800bc1b71025f8ff6da080d6e88"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a56047800bc1b71025f8ff6da080d6e88">&#9670;&#160;</a></span>convertedCell()</h2>
 
@@ -1153,7 +1194,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p><code class="param">value</code> as a cell of a column of <code class="param">kind</code>. </p>
-<p><span class="tt">null</span> is an empty cell. A value not of the kind is invalid: an empty cell in a <span class="tt">Text</span> column, which reads any other cell as text, and elsewhere a measure in no unit, which every other kind reads as invalid. A timestamp is UTC seconds rounded down (a <span class="tt">Date</span>'s days, rounded down); an integer in a <span class="tt">Decimal</span> column is a decimal of 0 places; under <span class="tt">Number</span> an integer or a decimal is the nearest <span class="tt">double</span>; a measure is its amount in its unit's number in <code class="param">units</code>, invalid when <code class="param">units</code> is null or lacks the unit. </p><dl class="params"><dt>Parameters</dt><dd>
+<p><span class="tt">null</span> is an empty cell. A value not of the kind is invalid: an empty cell in a <span class="tt">Text</span> column, which reads any other cell as text, and elsewhere a measure in no unit, which every other kind reads as invalid. A timestamp is <span class="tt">timestampCell</span> of it: UTC seconds rounded down (a <span class="tt">Date</span>'s days, rounded down); an integer in a <span class="tt">Decimal</span> column is a decimal of 0 places; under <span class="tt">Number</span> an integer or a decimal is the nearest <span class="tt">double</span>; a measure is its amount in its unit's number in <code class="param">units</code>, invalid when <code class="param">units</code> is null or lacks the unit. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The value. </td></tr>
     <tr><td class="paramname">kind</td><td>The column's kind. </td></tr>
@@ -1377,7 +1418,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01229">1229</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01251">1251</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1759,7 +1800,7 @@ Variables</h2></td></tr>
 
 <p>How many <span class="tt">JsonVote</span>s there are. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01200">1200</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01222">1222</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1785,7 +1826,7 @@ Variables</h2></td></tr>
 
 <p>The most units a window lists for the members of its replies that no description lists. Each is a dimension of its own that the description and its registry keep for the window's life, and one more is added per unit a reply names; a reply naming more is not describing quantities, and its further units stay unknown, their cells invalid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01294">1294</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01316">1316</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>

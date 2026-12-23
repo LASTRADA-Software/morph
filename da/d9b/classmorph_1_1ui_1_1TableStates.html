@@ -152,18 +152,24 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure worded by <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>.  <br /></td></tr>
 <tr class="memitem:a734b15c2946694eccf8bb8ecff795bb4" id="r_a734b15c2946694eccf8bb8ecff795bb4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4">wordFailures</a> (std::function&lt; std::string(std::exception_ptr const &amp;)&gt; word)</td></tr>
 <tr class="memdesc:a734b15c2946694eccf8bb8ecff795bb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how a store completion that fails is worded as the <span class="tt">reason</span> <span class="tt"><a class="el" href="#ae36a1dd9a530ddac6e3fc0aad6d759db" title="Sets the one handler told of every save that did not end Saved: the store&#39;s completion failed (as Ref...">onSaveFailed</a></span> hears. A session sets the wording a person reads, since its tables show the reason; without one, the reason is the failure's own text (<span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a379c06074a98491c271bd093676fd85f" title="The text of a failure.">detail::failureText</a></span>), for a host that logs it.  <br /></td></tr>
+<tr class="memitem:a0a3a5c93c2cecd49aeb932b55e5b0d45" id="r_a0a3a5c93c2cecd49aeb932b55e5b0d45"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0a3a5c93c2cecd49aeb932b55e5b0d45">worded</a> (std::exception_ptr const &amp;error) const</td></tr>
+<tr class="memdesc:a0a3a5c93c2cecd49aeb932b55e5b0d45"><td class="mdescLeft">&#160;</td><td class="mdescRight">A store failure worded as <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> words it, for a part saved through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views....">store()</a></span> whose messages a person reads, such as saved views.  <br /></td></tr>
 <tr class="memitem:a63ab7b68a05e256421bda22e23a24de4" id="r_a63ab7b68a05e256421bda22e23a24de4"><td class="memItemLeft"><a class="el" href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html">table::ITableStateStore</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4">store</a> () const noexcept</td></tr>
-<tr class="memdesc:a63ab7b68a05e256421bda22e23a24de4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The store it loads from and saves to, for a part this class does not debounce, such as saved views.  <br /></td></tr>
+<tr class="memdesc:a63ab7b68a05e256421bda22e23a24de4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The store it loads from and saves to, for a part this class does not debounce, such as saved views. Its completions are taken through <span class="tt"><a class="el" href="#ab424b07323e383cba34770e864d328fd" title="Takes a store&#39;s answer to a load on the owner, while these states live. Called on the owner.">onAnswer</a></span>, since the store may deliver them off the owner.  <br /></td></tr>
+<tr class="memitem:ab424b07323e383cba34770e864d328fd" id="r_ab424b07323e383cba34770e864d328fd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab424b07323e383cba34770e864d328fd">onAnswer</a> (<a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; std::optional&lt; <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> &gt; &gt; answer, std::function&lt; void(std::optional&lt; <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> &gt; const &amp;)&gt; then, std::function&lt; void(std::exception_ptr)&gt; failed)</td></tr>
+<tr class="memdesc:ab424b07323e383cba34770e864d328fd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes a store's answer to a <span class="tt"><a class="el" href="#a1ad17149657b4328835676b5970fdd44" title="A key&#39;s stored state: the kept copy at once, with no call, when the key is known; otherwise from the ...">load</a></span> on the owner, while these states live. Called on the owner.  <br /></td></tr>
+<tr class="memitem:a2263d2bf1d6f5d087b55e0f809d9b206" id="r_a2263d2bf1d6f5d087b55e0f809d9b206"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2263d2bf1d6f5d087b55e0f809d9b206">onAnswer</a> (<a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> &gt; answer, std::function&lt; void(<a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;)&gt; then, std::function&lt; void(std::exception_ptr)&gt; failed)</td></tr>
+<tr class="memdesc:a2263d2bf1d6f5d087b55e0f809d9b206"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes a store's answer to a <span class="tt">save</span> or <span class="tt">publish</span> on the owner, as the <span class="tt"><a class="el" href="#a1ad17149657b4328835676b5970fdd44" title="A key&#39;s stored state: the kept copy at once, with no call, when the key is known; otherwise from the ...">load</a></span> overload takes a load's.  <br /></td></tr>
 <tr class="memitem:a65d1342c09c69c2e8ae6c1337b922f3d" id="r_a65d1342c09c69c2e8ae6c1337b922f3d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a65d1342c09c69c2e8ae6c1337b922f3d">keep</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> state)</td></tr>
-<tr class="memdesc:a65d1342c09c69c2e8ae6c1337b922f3d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the kept copy of <code class="param">key</code> after a save made through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views.">store()</a></span>, so a later mount restores it. A debounced save of the key still goes out, with its own document.  <br /></td></tr>
+<tr class="memdesc:a65d1342c09c69c2e8ae6c1337b922f3d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the kept copy of <code class="param">key</code> after a save made through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views....">store()</a></span>, so a later mount restores it. A debounced save of the key still goes out, with its own document.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The table states one session keeps, loads and saves: one per <span class="tt"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html" title="What screens of one client session share (spec 5 §5, §12b): the query cache, the mounted queries,...">Session</a></span> that has a store. </p>
 <p>Every document it loaded or saved is kept, by key, for its life, so a key loaded once is answered at once after. Changes are debounced per key: a save goes out when a key has not changed for the debounce, at once on <span class="tt"><a class="el" href="#ae478cb8b5ce9860845bcb7fb20662ee5" title="Saves a key&#39;s unsaved change now, as a table does when it unmounts; held until its load settles.">flush</a></span>, and one save per key is in flight, a change made during it being one more save after it. A save writes the whole <span class="tt">state</span> document with no expected revision.</p>
 <p>A change made before the key's load settles is held: when the load completes, the save writes the loaded document with only the changed parts replaced, so a sort changed during a slow load never overwrites the stored filters. A load that fails, or whose text <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a0abf773a4522eea8e606061a1e4bf3d7" title="Reads a stored state document, bringing an older version forward one version at a time.">table::readState</a></span> refuses, gives an empty document to change: the stored text is never merged into, so the first save after a change replaces it with a <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a2d4b6623cccd44b7f71e0e9a940bbe95" title="The version of the state document this framework writes.">table::kStateVersion</a></span> document holding the changed parts, and nothing is written until a change.</p>
-<p>Everything runs on the owner, where the store delivers its completions. </p>
+<p>Every member is called on the owner, and every store answer is taken there. The store may deliver its completions on an executor of its own: an answer delivered elsewhere is passed to the owner, one delivered on the owner is taken where it lands, with no further turn. An answer that arrives after the states are gone runs nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00212">212</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3b794129181de0e15b8c953e6ce63ac4" name="a3b794129181de0e15b8c953e6ce63ac4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3b794129181de0e15b8c953e6ce63ac4">&#9670;&#160;</a></span>TableStates()</h2>
@@ -404,7 +410,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -439,7 +445,43 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0a3a5c93c2cecd49aeb932b55e5b0d45" name="a0a3a5c93c2cecd49aeb932b55e5b0d45"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0a3a5c93c2cecd49aeb932b55e5b0d45">&#9670;&#160;</a></span>worded()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::string &gt; morph::ui::TableStates::worded </td>
+          <td>(</td>
+          <td class="paramtype">std::exception_ptr const &amp;</td>          <td class="paramname"><span class="paramname"><em>error</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A store failure worded as <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> words it, for a part saved through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views....">store()</a></span> whose messages a person reads, such as saved views. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">error</td><td>The failure. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The wording; nothing when no wording is set, and the caller words the failure itself. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -466,10 +508,82 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>The store it loads from and saves to, for a part this class does not debounce, such as saved views. </p>
+<p>The store it loads from and saves to, for a part this class does not debounce, such as saved views. Its completions are taken through <span class="tt"><a class="el" href="#ab424b07323e383cba34770e864d328fd" title="Takes a store&#39;s answer to a load on the owner, while these states live. Called on the owner.">onAnswer</a></span>, since the store may deliver them off the owner. </p>
 <dl class="section return"><dt>Returns</dt><dd>The store. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab424b07323e383cba34770e864d328fd" name="ab424b07323e383cba34770e864d328fd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab424b07323e383cba34770e864d328fd">&#9670;&#160;</a></span>onAnswer() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::TableStates::onAnswer </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; std::optional&lt; <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> &gt; &gt;</td>          <td class="paramname"><span class="paramname"><em>answer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(std::optional&lt; <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> &gt; const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>then</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(std::exception_ptr)&gt;</td>          <td class="paramname"><span class="paramname"><em>failed</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Takes a store's answer to a <span class="tt"><a class="el" href="#a1ad17149657b4328835676b5970fdd44" title="A key&#39;s stored state: the kept copy at once, with no call, when the key is known; otherwise from the ...">load</a></span> on the owner, while these states live. Called on the owner. </p>
+<p>An answer delivered on the owner is attached to directly, so taking it costs no task, allocation or turn more. One delivered on another executor is attached to there, by a task posted to that executor, and passed to the owner; answers that executor delivers in order reach the owner in that order. Neither handler runs once the states are gone, and an answer that arrives after they are gone posts nothing to the owner (on a store executor of another thread, as far as a <span class="tt">CallbackScope</span> holds across threads). Destroying the states stops the store's call when it can be stopped. A task the store's executor refuses fails the answer with what the post threw. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">answer</td><td>What the store's <span class="tt"><a class="el" href="#a1ad17149657b4328835676b5970fdd44" title="A key&#39;s stored state: the kept copy at once, with no call, when the key is known; otherwise from the ...">load</a></span> returned, through <span class="tt"><a class="el" href="../../d8/dc3/host__call_8hpp.html#a122812aefaae1bd794e231130b66226d" title="Calls a host-supplied asynchronous producer so that its every outcome arrives through the Completion.">async::callHost</a></span>. Consumed. </td></tr>
+    <tr><td class="paramname">then</td><td>Called on the owner with the stored document, or nothing. </td></tr>
+    <tr><td class="paramname">failed</td><td>Called on the owner with the failure. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a2263d2bf1d6f5d087b55e0f809d9b206" name="a2263d2bf1d6f5d087b55e0f809d9b206"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2263d2bf1d6f5d087b55e0f809d9b206">&#9670;&#160;</a></span>onAnswer() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::TableStates::onAnswer </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>answer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(<a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>then</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(std::exception_ptr)&gt;</td>          <td class="paramname"><span class="paramname"><em>failed</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Takes a store's answer to a <span class="tt">save</span> or <span class="tt">publish</span> on the owner, as the <span class="tt"><a class="el" href="#a1ad17149657b4328835676b5970fdd44" title="A key&#39;s stored state: the kept copy at once, with no call, when the key is known; otherwise from the ...">load</a></span> overload takes a load's. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">answer</td><td>What the store's <span class="tt">save</span> or <span class="tt">publish</span> returned, through <span class="tt"><a class="el" href="../../d8/dc3/host__call_8hpp.html#a122812aefaae1bd794e231130b66226d" title="Calls a host-supplied asynchronous producer so that its every outcome arrives through the Completion.">async::callHost</a></span>. Consumed. </td></tr>
+    <tr><td class="paramname">then</td><td>Called on the owner with the result. </td></tr>
+    <tr><td class="paramname">failed</td><td>Called on the owner with the failure. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -492,7 +606,7 @@ Public Member Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Replaces the kept copy of <code class="param">key</code> after a save made through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views.">store()</a></span>, so a later mount restores it. A debounced save of the key still goes out, with its own document. </p>
+<p>Replaces the kept copy of <code class="param">key</code> after a save made through <span class="tt"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4" title="The store it loads from and saves to, for a part this class does not debounce, such as saved views....">store()</a></span>, so a later mount restores it. A debounced save of the key still goes out, with its own document. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">key</td><td>The key. </td></tr>

@@ -166,7 +166,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a2cb6e93c550588a974e31bad6de699a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches the document of every custom screen <code class="param">routes</code> name that is not kept, so a start that reopens them can read the routes back.  <br /></td></tr>
 <tr class="memitem:a69c778a2107bbad78e4ed87ba1e5a1f3" id="r_a69c778a2107bbad78e4ed87ba1e5a1f3"><td class="memItemLeft"><a id="a69c778a2107bbad78e4ed87ba1e5a1f3" name="a69c778a2107bbad78e4ed87ba1e5a1f3"></a>
 void&#160;</td><td class="memItemRight"><b>reconnected</b> ()</td></tr>
-<tr class="memdesc:a69c778a2107bbad78e4ed87ba1e5a1f3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The connection was made again: while offered, relists; while off for a cause other than the server lacking the model (a refusal, an unreadable reply, an outage), probes again. The watch on the record is the session's: its own <span class="tt"><a class="el" href="#a69c778a2107bbad78e4ed87ba1e5a1f3" title="The connection was made again: while offered, relists; while off for a cause other than the server la...">reconnected</a></span> sends it. <br /></td></tr>
+<tr class="memdesc:a69c778a2107bbad78e4ed87ba1e5a1f3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The connection was made again: while offered, relists; while off for a cause other than the server lacking the model (a refusal, an unreadable reply, an outage), probes again; before the first probe, which the frame asks for, does nothing. The watch on the record is the session's: its own <span class="tt"><a class="el" href="#a69c778a2107bbad78e4ed87ba1e5a1f3" title="The connection was made again: while offered, relists; while off for a cause other than the server la...">reconnected</a></span> sends it. <br /></td></tr>
 <tr class="memitem:ab3ef86faaa76c7f4cf7ca5d219be487a" id="r_ab3ef86faaa76c7f4cf7ca5d219be487a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab3ef86faaa76c7f4cf7ca5d219be487a">deliverEvent</a> (<a class="el" href="../../d7/db7/structmorph_1_1wire_1_1EventBody.html">wire::EventBody</a> const &amp;event)</td></tr>
 <tr class="memdesc:ab3ef86faaa76c7f4cf7ca5d219be487a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A server event: a <span class="tt">changes</span> naming the record <span class="tt">morph.customScreens</span> relists, and a <span class="tt">resync</span> relists (the session sends the watch again itself). Anything else, or anything before the offer is <span class="tt">Offered</span>, is ignored.  <br /></td></tr>
 <tr class="memitem:a7231fae9ab1b84060246bf00524a1d8d" id="r_a7231fae9ab1b84060246bf00524a1d8d"><td class="memItemLeft"><a id="a7231fae9ab1b84060246bf00524a1d8d" name="a7231fae9ab1b84060246bf00524a1d8d"></a>
@@ -663,7 +663,7 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <p>The fetched documents. </p>
 <dl class="section return"><dt>Returns</dt><dd>The cache. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html">custom_screen_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html#l00227">227</a> of file <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html">custom_screen_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -693,7 +693,7 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <p>The fetched documents. </p>
 <dl class="section return"><dt>Returns</dt><dd>The cache. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html">custom_screen_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../d9/d6e/custom__screen__sync_8hpp_source.html">custom_screen_sync.hpp</a>.</p>
 
 </div>
 </div>

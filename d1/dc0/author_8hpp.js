@@ -91,6 +91,8 @@ var author_8hpp =
     [ "morph::ui::author::StepperParts", "dd/de2/structmorph_1_1ui_1_1author_1_1StepperParts.html", "dd/de2/structmorph_1_1ui_1_1author_1_1StepperParts" ],
     [ "morph::ui::author::ChartSeries", "d1/d54/structmorph_1_1ui_1_1author_1_1ChartSeries.html", "d1/d54/structmorph_1_1ui_1_1author_1_1ChartSeries" ],
     [ "morph::ui::author::ReferenceLine", "dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html", "dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine" ],
+    [ "morph::ui::author::AxisTick", "d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick.html", "d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick" ],
+    [ "morph::ui::author::ChartBandOptions", "d3/d02/structmorph_1_1ui_1_1author_1_1ChartBandOptions.html", "d3/d02/structmorph_1_1ui_1_1author_1_1ChartBandOptions" ],
     [ "morph::ui::author::ChartOptions", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions" ],
     [ "morph::ui::author::KeyValueOptions", "d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html", "d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions" ],
     [ "morph::ui::author::EmptyStateOptions", "d4/d9e/structmorph_1_1ui_1_1author_1_1EmptyStateOptions.html", "d4/d9e/structmorph_1_1ui_1_1author_1_1EmptyStateOptions" ],
@@ -206,6 +208,10 @@ var author_8hpp =
       [ "Solid", "d1/dc0/author_8hpp.html#ace733a5f8b6c827e0edc2d606e017a39ae41480b6bbfbf7407974a88d3d34f4fa", null ],
       [ "Dashed", "d1/dc0/author_8hpp.html#ace733a5f8b6c827e0edc2d606e017a39aeb656e41b6da91494775ecf47a51da91", null ],
       [ "Dotted", "d1/dc0/author_8hpp.html#ace733a5f8b6c827e0edc2d606e017a39a90c09393a4c0970bc9a6703ad527781c", null ]
+    ] ],
+    [ "morph::ui::author::AxisScale", "d1/dc0/author_8hpp.html#abebc7ce15fd57b9bd529fad5af50fd50", [
+      [ "Linear", "d1/dc0/author_8hpp.html#abebc7ce15fd57b9bd529fad5af50fd50a32a843da6ea40ab3b17a3421ccdf671b", null ],
+      [ "Log", "d1/dc0/author_8hpp.html#abebc7ce15fd57b9bd529fad5af50fd50ace0be71e33226e4c1db2bcea5959f16b", null ]
     ] ],
     [ "morph::ui::author::detail::listFields", "d1/dc0/author_8hpp.html#ae3ed59bbdd08ec44b14483157774dbb3", null ],
     [ "morph::ui::author::detail::effectsInfo", "d1/dc0/author_8hpp.html#a93a4ff34387bcd3785582155e0c37918", null ],

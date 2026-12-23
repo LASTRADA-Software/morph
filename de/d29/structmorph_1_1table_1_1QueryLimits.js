@@ -15,5 +15,6 @@ var structmorph_1_1table_1_1QueryLimits =
     [ "maxQuerySetValues", "de/d29/structmorph_1_1table_1_1QueryLimits.html#a2f1554912ef5c9429d39dd8baed320ae", null ],
     [ "maxQuerySetBytes", "de/d29/structmorph_1_1table_1_1QueryLimits.html#a9120b410b1deb8ecc9e3bf8c8bd89642", null ],
     [ "maxSelectedRows", "de/d29/structmorph_1_1table_1_1QueryLimits.html#a1b5ce0c78886c0a9920947873a1bb3d3", null ],
-    [ "maxRetained", "de/d29/structmorph_1_1table_1_1QueryLimits.html#aadd209e2914372c3038c9554799bb9e1", null ]
+    [ "maxRetained", "de/d29/structmorph_1_1table_1_1QueryLimits.html#aadd209e2914372c3038c9554799bb9e1", null ],
+    [ "maxLevels", "de/d29/structmorph_1_1table_1_1QueryLimits.html#a1d229c8b842f8ce4bbd3f251f9d25dbc", null ]
 ];

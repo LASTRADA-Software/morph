@@ -159,9 +159,10 @@ Public Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The saved views of one table: the parts <span class="tt">"views"</span> (the user's own) and <span class="tt">"<a class="el" href="#a418c945cb4b5a275ae1de6158c041258" title="The shared views as last loaded or published.">shared</a>"</span> (published for everyone) of its persisted state. </p>
 <p><span class="tt"><a class="el" href="#a99dce96b00adb3facd6144d92075eded" title="Loads the user&#39;s views, and the shared ones when the store shares.">load</a></span> goes through the session's <span class="tt"><a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html" title="The table states one session keeps, loads and saves: one per Session that has a store.">TableStates</a></span>, so the views join the turn's one batched load with the screen's <span class="tt">state</span> keys, and a second mount reads them from the kept copies with no call. A change applies an operation to the views loaded and saves the whole document through the store, expecting the revision loaded, or <span class="tt">kNoDocument</span> when nothing was: a window that saves over another window's newer document gets <span class="tt">Conflict</span>, reads the document again, applies its operation to that one and saves once more, so neither window's view is lost. A table that is mounted does not follow saves made elsewhere until its next conflict or mount.</p>
-<p>Every member is called on the session's owner, where every completion it returns is delivered. The object may go before a change it started completes; the change still completes. </p>
+<p>A load, save or publish whose store call fails with an exception ends its words with the failure as <span class="tt"><a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html#a0a3a5c93c2cecd49aeb932b55e5b0d45" title="A store failure worded as wordFailures words it, for a part saved through store() whose messages a pe...">TableStates::worded</a></span> words it, which in a session is a refusal's own text or a sentence a person may read; over table states with no wording, with the exception's <span class="tt">what()</span>.</p>
+<p>Every member is called on the session's owner, where every completion it returns is delivered. The store may deliver its answers on an executor of its own; they are taken on the owner through <span class="tt"><a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html#ab424b07323e383cba34770e864d328fd" title="Takes a store&#39;s answer to a load on the owner, while these states live. Called on the owner.">TableStates::onAnswer</a></span>. The object may go before a change it started completes; the change still completes, unless the table states go too, and then it never completes and touches nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00035">35</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a973d4dde9127c824d959e7b74b284926" name="a973d4dde9127c824d959e7b74b284926"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a973d4dde9127c824d959e7b74b284926">&#9670;&#160;</a></span>Result</h2>
@@ -177,7 +178,7 @@ Public Member Functions</h2></td></tr>
 
 <p>What a load or a change answers: nothing, or the words a status line shows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00038">38</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -217,14 +218,14 @@ Public Member Functions</h2></td></tr>
 <p>The views of the table <code class="param">key</code> names. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">states</td><td>The session's table states; must outlive the object and every change it starts. </td></tr>
+    <tr><td class="paramname">states</td><td>The session's table states; must outlive the object. A change in flight when they go never completes. </td></tr>
     <tr><td class="paramname">key</td><td>The table's state key; its <span class="tt">part</span> is ignored. </td></tr>
     <tr><td class="paramname">owner</td><td>The session's owner, where completions are delivered. Borrowed: it must outlive them. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -283,7 +284,7 @@ Public Member Functions</h2></td></tr>
 <p>The user's own views as last loaded or saved. </p>
 <dl class="section return"><dt>Returns</dt><dd>The document. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -313,7 +314,7 @@ Public Member Functions</h2></td></tr>
 <p>The shared views as last loaded or published. </p>
 <dl class="section return"><dt>Returns</dt><dd>The document; empty when the store does not share. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -343,7 +344,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the store keeps a shared part for everyone. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">states.store().<a class="el" href="#a4a479194125854c5375ebec82bc19b5d" title="Whether the store keeps a shared part for everyone.">shares()</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -380,7 +381,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing once saved; the words a status line shows otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -416,7 +417,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing once published; otherwise the words a status line shows, "This view could not be published:" and the reason. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -452,7 +453,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing once saved; the words a status line shows otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -488,7 +489,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing once published; otherwise "This view could not be published:" and the reason. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -524,7 +525,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>It, as last loaded or saved; null when there is none of that name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>
@@ -560,7 +561,7 @@ time". </p><dl class="params"><dt>Parameters</dt><dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>It, as last loaded or published; null when there is none of that name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d7d/table__views_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../d7/d7d/table__views_8hpp_source.html">table_views.hpp</a>.</p>
 
 </div>
 </div>

@@ -46,5 +46,6 @@ var searchData=
   ['args_43',['Args',['../dd/dc3/structmorph_1_1client_1_1Args.html',1,'morph::client']]],
   ['atleastoneof_44',['AtLeastOneOf',['../de/d4f/structmorph_1_1forms_1_1AtLeastOneOf.html',1,'morph::forms']]],
   ['attempts_45',['Attempts',['../d5/da0/classmorph_1_1offline_1_1Attempts.html',1,'morph::offline']]],
-  ['authoringerror_46',['AuthoringError',['../d3/d76/classmorph_1_1ui_1_1author_1_1AuthoringError.html',1,'morph::ui::author']]]
+  ['authoringerror_46',['AuthoringError',['../d3/d76/classmorph_1_1ui_1_1author_1_1AuthoringError.html',1,'morph::ui::author']]],
+  ['axistick_47',['AxisTick',['../d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick.html',1,'morph::ui::author']]]
 ];

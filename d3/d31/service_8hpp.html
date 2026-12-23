@@ -182,6 +182,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:af1ce9d7e1e327596bee65e840527663b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The actions of <code class="param">bundle</code> that the principal of <code class="param">session</code> may run: what <span class="tt">ui-catalog</span> answers as <span class="tt">permitted</span>.  <br /></td></tr>
 <tr class="memitem:ac8a3395864bbe9e7a972d956c80e9f60" id="r_ac8a3395864bbe9e7a972d956c80e9f60"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#ac8a3395864bbe9e7a972d956c80e9f60">morph::ui::screenAdmitted</a> (<a class="el" href="../../db/d17/structmorph_1_1ui_1_1ServedScreen.html">ServedScreen</a> const &amp;screen, <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">::morph::session::Context</a> const &amp;session, <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;authorizer)</td></tr>
 <tr class="memdesc:ac8a3395864bbe9e7a972d956c80e9f60"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the principal of <code class="param">session</code> may open <code class="param">screen:</code> it is available, and the principal may run every query the screen declares at its top level (spec 5 §12b).  <br /></td></tr>
+<tr class="memitem:ada09dccd70756fd5ec4b34a5386512ca" id="r_ada09dccd70756fd5ec4b34a5386512ca"><td class="memItemLeft">MORPH_API std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ada09dccd70756fd5ec4b34a5386512ca">morph::ui::detail::okReplyBytes</a> (std::string_view body)</td></tr>
+<tr class="memdesc:ada09dccd70756fd5ec4b34a5386512ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the <span class="tt">ok</span> reply that carries <code class="param">body</code>, exactly as <span class="tt">wire::encode</span> writes it for a request with the widest call id, computed without writing it: what decides whether a file fits one envelope.  <br /></td></tr>
 <tr class="memitem:ad69b07175bd3a612103673995ff06c20" id="r_ad69b07175bd3a612103673995ff06c20"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#ad69b07175bd3a612103673995ff06c20">morph::ui::isUiServiceRead</a> (std::string_view modelType, std::string_view actionType) noexcept</td></tr>
 <tr class="memdesc:ad69b07175bd3a612103673995ff06c20"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether an authoriser is asked about one of the UI service's reads: <span class="tt">ui</span>'s <span class="tt">hello</span>, <span class="tt">catalog</span>, <span class="tt">fetch</span> or <span class="tt">texts</span>.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -363,6 +365,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="ada09dccd70756fd5ec4b34a5386512ca" name="ada09dccd70756fd5ec4b34a5386512ca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ada09dccd70756fd5ec4b34a5386512ca">&#9670;&#160;</a></span>okReplyBytes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::size_t morph::ui::detail::okReplyBytes </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>body</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The size of the <span class="tt">ok</span> reply that carries <code class="param">body</code>, exactly as <span class="tt">wire::encode</span> writes it for a request with the widest call id, computed without writing it: what decides whether a file fits one envelope. </p>
+<p>The reply's frame is measured once by encoding a reply; the body is counted by the escaping <span class="tt">wire::encode</span> applies to a string: a quote, a backslash, backspace, form feed, newline, carriage return and tab take two bytes, every other byte below 0x20 six, and every other byte, non-ASCII and invalid UTF-8 included, one. An empty body is not written at all. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">body</td><td>The reply's body. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The reply's size in bytes. </dd></dl>
+
+</div>
+</div>
 <a id="ad69b07175bd3a612103673995ff06c20" name="ad69b07175bd3a612103673995ff06c20"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad69b07175bd3a612103673995ff06c20">&#9670;&#160;</a></span>isUiServiceRead()</h2>
 
@@ -400,7 +436,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it is one of those reads. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00421">421</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00459">459</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>

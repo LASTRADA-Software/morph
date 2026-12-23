@@ -79,6 +79,7 @@ var annotated_dup =
         [ "IChangeObserver", "d6/d7f/classmorph_1_1effects_1_1IChangeObserver.html", "d6/d7f/classmorph_1_1effects_1_1IChangeObserver" ],
         [ "InstanceChange", "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html", "dd/dbe/structmorph_1_1effects_1_1InstanceChange" ],
         [ "none", "d9/d7d/structmorph_1_1effects_1_1none.html", null ],
+        [ "ReclaimSource", "d6/db8/structmorph_1_1effects_1_1ReclaimSource.html", "d6/db8/structmorph_1_1effects_1_1ReclaimSource" ],
         [ "RecordChange", "d2/dd4/structmorph_1_1effects_1_1RecordChange.html", "d2/dd4/structmorph_1_1effects_1_1RecordChange" ],
         [ "updates", "d5/d2a/structmorph_1_1effects_1_1updates.html", null ]
       ] ],
@@ -115,6 +116,10 @@ var annotated_dup =
         [ "CollectionViewOptions", "dc/d53/structmorph_1_1forms_1_1CollectionViewOptions.html", "dc/d53/structmorph_1_1forms_1_1CollectionViewOptions" ],
         [ "ConflictingOptionsError", "db/d03/structmorph_1_1forms_1_1ConflictingOptionsError.html", "db/d03/structmorph_1_1forms_1_1ConflictingOptionsError" ],
         [ "ConstraintViolation", "d4/d51/structmorph_1_1forms_1_1ConstraintViolation.html", "d4/d51/structmorph_1_1forms_1_1ConstraintViolation" ],
+        [ "DefinitionKey", "dc/de4/structmorph_1_1forms_1_1DefinitionKey.html", "dc/de4/structmorph_1_1forms_1_1DefinitionKey" ],
+        [ "DefinitionValues", "d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html", "d5/d6f/structmorph_1_1forms_1_1DefinitionValues" ],
+        [ "DefinitionValuesGuard", "de/d34/structmorph_1_1forms_1_1DefinitionValuesGuard.html", null ],
+        [ "DefinitionValuesRefusal", "d2/d4a/classmorph_1_1forms_1_1DefinitionValuesRefusal.html", "d2/d4a/classmorph_1_1forms_1_1DefinitionValuesRefusal" ],
         [ "Derived", "d8/d17/structmorph_1_1forms_1_1Derived.html", "d8/d17/structmorph_1_1forms_1_1Derived" ],
         [ "DeriveLoad", "da/dec/structmorph_1_1forms_1_1DeriveLoad.html", "da/dec/structmorph_1_1forms_1_1DeriveLoad" ],
         [ "DeriveOf", "dd/d57/structmorph_1_1forms_1_1DeriveOf.html", "dd/d57/structmorph_1_1forms_1_1DeriveOf" ],
@@ -143,6 +148,7 @@ var annotated_dup =
         [ "FormViewOptions", "de/d99/structmorph_1_1forms_1_1FormViewOptions.html", "de/d99/structmorph_1_1forms_1_1FormViewOptions" ],
         [ "Greater", "d1/d59/structmorph_1_1forms_1_1Greater.html", "d1/d59/structmorph_1_1forms_1_1Greater" ],
         [ "GreaterOrEqual", "d1/df3/structmorph_1_1forms_1_1GreaterOrEqual.html", "d1/df3/structmorph_1_1forms_1_1GreaterOrEqual" ],
+        [ "IDefinitionSource", "d7/d25/classmorph_1_1forms_1_1IDefinitionSource.html", "d7/d25/classmorph_1_1forms_1_1IDefinitionSource" ],
         [ "IncompleteOptionsError", "d9/d5c/structmorph_1_1forms_1_1IncompleteOptionsError.html", "d9/d5c/structmorph_1_1forms_1_1IncompleteOptionsError" ],
         [ "InstanceConstraints", "d7/dc5/classmorph_1_1forms_1_1InstanceConstraints.html", "d7/dc5/classmorph_1_1forms_1_1InstanceConstraints" ],
         [ "InvalidSinceError", "d7/df1/structmorph_1_1forms_1_1InvalidSinceError.html", "d7/df1/structmorph_1_1forms_1_1InvalidSinceError" ],
@@ -174,6 +180,7 @@ var annotated_dup =
         [ "UnknownRecordRefError", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError.html", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError" ],
         [ "UnsatisfiableFormError", "d0/d10/structmorph_1_1forms_1_1UnsatisfiableFormError.html", "d0/d10/structmorph_1_1forms_1_1UnsatisfiableFormError" ],
         [ "ValueContext", "df/d36/structmorph_1_1forms_1_1ValueContext.html", "df/d36/structmorph_1_1forms_1_1ValueContext" ],
+        [ "ValuesViolation", "dd/d7e/structmorph_1_1forms_1_1ValuesViolation.html", "dd/d7e/structmorph_1_1forms_1_1ValuesViolation" ],
         [ "VisibleWhen", "d8/d10/structmorph_1_1forms_1_1VisibleWhen.html", "d8/d10/structmorph_1_1forms_1_1VisibleWhen" ],
         [ "WireValue", "d5/d6e/structmorph_1_1forms_1_1WireValue.html", "d5/d6e/structmorph_1_1forms_1_1WireValue" ],
         [ "WizardChrome", "d7/d92/structmorph_1_1forms_1_1WizardChrome.html", "d7/d92/structmorph_1_1forms_1_1WizardChrome" ],
@@ -187,6 +194,8 @@ var annotated_dup =
           [ "EscapingWriteOpts", "da/d0c/structmorph_1_1journal_1_1detail_1_1EscapingWriteOpts.html", "da/d0c/structmorph_1_1journal_1_1detail_1_1EscapingWriteOpts" ],
           [ "ScopedReplayFlag", "d5/d82/classmorph_1_1journal_1_1detail_1_1ScopedReplayFlag.html", "d5/d82/classmorph_1_1journal_1_1detail_1_1ScopedReplayFlag" ]
         ] ],
+        [ "EventDecodeError", "d5/dfa/structmorph_1_1journal_1_1EventDecodeError.html", null ],
+        [ "EventRouter", "d3/dc9/classmorph_1_1journal_1_1EventRouter.html", "d3/dc9/classmorph_1_1journal_1_1EventRouter" ],
         [ "FileActionLog", "d0/d2e/classmorph_1_1journal_1_1FileActionLog.html", "d0/d2e/classmorph_1_1journal_1_1FileActionLog" ],
         [ "IActionLog", "df/d4e/structmorph_1_1journal_1_1IActionLog.html", "df/d4e/structmorph_1_1journal_1_1IActionLog" ],
         [ "InMemoryActionLog", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog" ],
@@ -198,12 +207,15 @@ var annotated_dup =
         [ "SchemaMismatchError", "d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError.html", "d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError" ],
         [ "ScopedActionLog", "de/d66/classmorph_1_1journal_1_1ScopedActionLog.html", "de/d66/classmorph_1_1journal_1_1ScopedActionLog" ],
         [ "SerializationError", "d6/d23/structmorph_1_1journal_1_1SerializationError.html", null ],
-        [ "SessionLog", "da/d23/classmorph_1_1journal_1_1SessionLog.html", "da/d23/classmorph_1_1journal_1_1SessionLog" ]
+        [ "SessionLog", "da/d23/classmorph_1_1journal_1_1SessionLog.html", "da/d23/classmorph_1_1journal_1_1SessionLog" ],
+        [ "UnroutedEventError", "d4/d37/structmorph_1_1journal_1_1UnroutedEventError.html", null ]
       ] ],
       [ "json", null, [
         [ "EscapingWriteOpts", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts" ]
       ] ],
       [ "log", null, [
+        [ "LogFields", "d2/d40/structmorph_1_1log_1_1LogFields.html", "d2/d40/structmorph_1_1log_1_1LogFields" ],
+        [ "LogRecord", "d8/d19/structmorph_1_1log_1_1LogRecord.html", "d8/d19/structmorph_1_1log_1_1LogRecord" ],
         [ "ScopedLoggerOverride", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride.html", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride" ]
       ] ],
       [ "math", null, [
@@ -251,6 +263,8 @@ var annotated_dup =
         [ "Attempts", "d5/da0/classmorph_1_1offline_1_1Attempts.html", "d5/da0/classmorph_1_1offline_1_1Attempts" ],
         [ "FileOfflineQueue", "df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html", "df/d07/classmorph_1_1offline_1_1FileOfflineQueue" ],
         [ "FileOfflineQueueError", "d6/d90/structmorph_1_1offline_1_1FileOfflineQueueError.html", null ],
+        [ "GuardedWrite", "d1/d60/structmorph_1_1offline_1_1GuardedWrite.html", "d1/d60/structmorph_1_1offline_1_1GuardedWrite" ],
+        [ "GuardedWriteError", "d5/d00/classmorph_1_1offline_1_1GuardedWriteError.html", null ],
         [ "InMemoryOfflineQueue", "d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html", "d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue" ],
         [ "InMemoryReplayLedger", "db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html", "db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger" ],
         [ "IOfflineQueue", "d0/dc5/structmorph_1_1offline_1_1IOfflineQueue.html", "d0/dc5/structmorph_1_1offline_1_1IOfflineQueue" ],
@@ -258,6 +272,7 @@ var annotated_dup =
         [ "NetworkMonitor", "db/dee/classmorph_1_1offline_1_1NetworkMonitor.html", "db/dee/classmorph_1_1offline_1_1NetworkMonitor" ],
         [ "NetworkMonitorConfig", "d3/d96/structmorph_1_1offline_1_1NetworkMonitorConfig.html", "d3/d96/structmorph_1_1offline_1_1NetworkMonitorConfig" ],
         [ "OfflineQueueFullError", "d7/dd9/structmorph_1_1offline_1_1OfflineQueueFullError.html", "d7/dd9/structmorph_1_1offline_1_1OfflineQueueFullError" ],
+        [ "OwnedOfflineQueue", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue" ],
         [ "QueueItem", "d0/df8/structmorph_1_1offline_1_1QueueItem.html", "d0/df8/structmorph_1_1offline_1_1QueueItem" ],
         [ "ReconnectCoordinator", "d9/dc4/classmorph_1_1offline_1_1ReconnectCoordinator.html", "d9/dc4/classmorph_1_1offline_1_1ReconnectCoordinator" ],
         [ "ReconnectCoordinatorConfig", "d0/d03/structmorph_1_1offline_1_1ReconnectCoordinatorConfig.html", "d0/d03/structmorph_1_1offline_1_1ReconnectCoordinatorConfig" ],
@@ -670,6 +685,8 @@ var annotated_dup =
           [ "StepperParts", "dd/de2/structmorph_1_1ui_1_1author_1_1StepperParts.html", "dd/de2/structmorph_1_1ui_1_1author_1_1StepperParts" ],
           [ "ChartSeries", "d1/d54/structmorph_1_1ui_1_1author_1_1ChartSeries.html", "d1/d54/structmorph_1_1ui_1_1author_1_1ChartSeries" ],
           [ "ReferenceLine", "dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html", "dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine" ],
+          [ "AxisTick", "d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick.html", "d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick" ],
+          [ "ChartBandOptions", "d3/d02/structmorph_1_1ui_1_1author_1_1ChartBandOptions.html", "d3/d02/structmorph_1_1ui_1_1author_1_1ChartBandOptions" ],
           [ "ChartOptions", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions" ],
           [ "KeyValueOptions", "d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html", "d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions" ],
           [ "EmptyStateOptions", "d4/d9e/structmorph_1_1ui_1_1author_1_1EmptyStateOptions.html", "d4/d9e/structmorph_1_1ui_1_1author_1_1EmptyStateOptions" ],
@@ -748,6 +765,9 @@ var annotated_dup =
           [ "cells", null, [
             [ "Digits", "d7/dec/structmorph_1_1ui_1_1detail_1_1cells_1_1Digits.html", "d7/dec/structmorph_1_1ui_1_1detail_1_1cells_1_1Digits" ]
           ] ],
+          [ "chord_names", null, [
+            [ "NamedKey", "de/db0/structmorph_1_1ui_1_1detail_1_1chord__names_1_1NamedKey.html", "de/db0/structmorph_1_1ui_1_1detail_1_1chord__names_1_1NamedKey" ]
+          ] ],
           [ "dates", null, [
             [ "Element", "db/d95/structmorph_1_1ui_1_1detail_1_1dates_1_1Element.html", "db/d95/structmorph_1_1ui_1_1detail_1_1dates_1_1Element" ],
             [ "Fields", "d3/d5e/structmorph_1_1ui_1_1detail_1_1dates_1_1Fields.html", "d3/d5e/structmorph_1_1ui_1_1detail_1_1dates_1_1Fields" ]
@@ -758,9 +778,13 @@ var annotated_dup =
           [ "BoundaryRuntime", "dd/dd1/structmorph_1_1ui_1_1detail_1_1BoundaryRuntime.html", "dd/dd1/structmorph_1_1ui_1_1detail_1_1BoundaryRuntime" ],
           [ "CacheEntry", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry" ],
           [ "ChartAxisKinds", "d2/d02/structmorph_1_1ui_1_1detail_1_1ChartAxisKinds.html", "d2/d02/structmorph_1_1ui_1_1detail_1_1ChartAxisKinds" ],
+          [ "ChartRawBand", "d5/d08/structmorph_1_1ui_1_1detail_1_1ChartRawBand.html", "d5/d08/structmorph_1_1ui_1_1detail_1_1ChartRawBand" ],
           [ "ChartRawLine", "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html", "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine" ],
           [ "ChartRawPoint", "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html", "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint" ],
+          [ "ChartRawTick", "df/db3/structmorph_1_1ui_1_1detail_1_1ChartRawTick.html", "df/db3/structmorph_1_1ui_1_1detail_1_1ChartRawTick" ],
+          [ "ChartRawXMarks", "d6/d8e/structmorph_1_1ui_1_1detail_1_1ChartRawXMarks.html", "d6/d8e/structmorph_1_1ui_1_1detail_1_1ChartRawXMarks" ],
           [ "CheckRuntime", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime.html", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime" ],
+          [ "Chord", "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html", "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord" ],
           [ "CommandCtx", "d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx.html", "d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx" ],
           [ "CommandLineChoice", "d5/d05/structmorph_1_1ui_1_1detail_1_1CommandLineChoice.html", "d5/d05/structmorph_1_1ui_1_1detail_1_1CommandLineChoice" ],
           [ "ConvertedCell", "df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell.html", "df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell" ],
@@ -796,6 +820,7 @@ var annotated_dup =
           [ "Pages", "d3/d17/structmorph_1_1ui_1_1detail_1_1Pages.html", "d3/d17/structmorph_1_1ui_1_1detail_1_1Pages" ],
           [ "PluralOperands", "d7/d43/structmorph_1_1ui_1_1detail_1_1PluralOperands.html", "d7/d43/structmorph_1_1ui_1_1detail_1_1PluralOperands" ],
           [ "QueryRuntime", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime" ],
+          [ "ReorderWork", "d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html", "d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork" ],
           [ "ResolvedSpans", "d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans.html", "d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans" ],
           [ "RowSlot", "d2/dd9/classmorph_1_1ui_1_1detail_1_1RowSlot.html", "d2/dd9/classmorph_1_1ui_1_1detail_1_1RowSlot" ],
           [ "RowsObserver", "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html", "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver" ],
@@ -926,6 +951,7 @@ var annotated_dup =
         [ "ChangedRowsValue", "d4/de3/structmorph_1_1ui_1_1ChangedRowsValue.html", "d4/de3/structmorph_1_1ui_1_1ChangedRowsValue" ],
         [ "ChannelFacts", "d8/dc6/structmorph_1_1ui_1_1ChannelFacts.html", "d8/dc6/structmorph_1_1ui_1_1ChannelFacts" ],
         [ "Chart", "d5/dee/structmorph_1_1ui_1_1Chart.html", "d5/dee/structmorph_1_1ui_1_1Chart" ],
+        [ "ChartBand", "db/dcf/structmorph_1_1ui_1_1ChartBand.html", "db/dcf/structmorph_1_1ui_1_1ChartBand" ],
         [ "ChartData", "dd/dcc/structmorph_1_1ui_1_1ChartData.html", "dd/dcc/structmorph_1_1ui_1_1ChartData" ],
         [ "ChartLine", "de/d88/structmorph_1_1ui_1_1ChartLine.html", "de/d88/structmorph_1_1ui_1_1ChartLine" ],
         [ "ChartPadding", "db/dd6/structmorph_1_1ui_1_1ChartPadding.html", "db/dd6/structmorph_1_1ui_1_1ChartPadding" ],
@@ -1119,6 +1145,7 @@ var annotated_dup =
         [ "ListedTour", "d8/dca/structmorph_1_1ui_1_1ListedTour.html", "d8/dca/structmorph_1_1ui_1_1ListedTour" ],
         [ "LoadedBundle", "db/d4f/structmorph_1_1ui_1_1LoadedBundle.html", "db/d4f/structmorph_1_1ui_1_1LoadedBundle" ],
         [ "LoadOptions", "d8/dc0/structmorph_1_1ui_1_1LoadOptions.html", "d8/dc0/structmorph_1_1ui_1_1LoadOptions" ],
+        [ "LoadRecord", "dc/d70/structmorph_1_1ui_1_1LoadRecord.html", "dc/d70/structmorph_1_1ui_1_1LoadRecord" ],
         [ "LoadWarning", "d7/d8c/structmorph_1_1ui_1_1LoadWarning.html", "d7/d8c/structmorph_1_1ui_1_1LoadWarning" ],
         [ "LocaleFacts", "dd/d25/structmorph_1_1ui_1_1LocaleFacts.html", "dd/d25/structmorph_1_1ui_1_1LocaleFacts" ],
         [ "LoggedCommand", "d8/d58/structmorph_1_1ui_1_1LoggedCommand.html", "d8/d58/structmorph_1_1ui_1_1LoggedCommand" ],

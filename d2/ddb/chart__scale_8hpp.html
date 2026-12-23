@@ -121,15 +121,17 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/ddb/chart__
 </div><!--header-->
 <div class="contents">
 
-<p>The exact arithmetic of a chart's axes: the padded range of its values and the ticks that label it.  
+<p>The exact arithmetic of a chart's axes, linear or logarithmic: the padded range of its values, the ticks that label it, and where a value lies on a logarithmic axis.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;array&gt;</code><br />
+<code>#include &lt;cmath&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;expected&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;span&gt;</code><br />
+<code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="../../d1/de8/rational_8hpp_source.html">../util/rational.hpp</a>&quot;</code><br />
@@ -145,8 +147,17 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AChartPadding" id="r_morph_3A_3Aui_3A_3AChartPadding"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/dd6/structmorph_1_1ui_1_1ChartPadding.html">morph::ui::ChartPadding</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which ends of an axis <span class="tt"><a class="el" href="#a9586ddd30950a89a671cb0693b3e14c6" title="The axis that holds every value, widened by 5 % of their span at each end so the outermost value is i...">chartRange</a></span> widens; a span of zero is widened at both whatever this says.  <a href="../../db/dd6/structmorph_1_1ui_1_1ChartPadding.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
+Enumerations</h2></td></tr>
+<tr class="memitem:a458f40162ba9ef7599a6086676bb31ab" id="r_a458f40162ba9ef7599a6086676bb31ab"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a458f40162ba9ef7599a6086676bb31ab">morph::ui::ChartScale</a> : std::uint8_t { <a class="el" href="#a458f40162ba9ef7599a6086676bb31aba32a843da6ea40ab3b17a3421ccdf671b">Linear</a>
+, <a class="el" href="#a458f40162ba9ef7599a6086676bb31abace0be71e33226e4c1db2bcea5959f16b">Log</a>
+ }</td></tr>
+<tr class="memdesc:a458f40162ba9ef7599a6086676bb31ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">How an axis places its values.  <a href="#a458f40162ba9ef7599a6086676bb31ab">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a2c11a276488cb4f3df281594b99d7160" id="r_a2c11a276488cb4f3df281594b99d7160"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a2c11a276488cb4f3df281594b99d7160">morph::ui::chartCodePoints</a> (std::string_view text)</td></tr>
+<tr class="memdesc:a2c11a276488cb4f3df281594b99d7160"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many code points a UTF-8 text holds: its bytes that do not continue a sequence.  <br /></td></tr>
 <tr class="memitem:abc8d32cb7cf4c9e89d89b14d5a4de087" id="r_abc8d32cb7cf4c9e89d89b14d5a4de087"><td class="memItemLeft"><a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>&#160;</td><td class="memItemRight"><a class="el" href="#abc8d32cb7cf4c9e89d89b14d5a4de087">morph::ui::chartPowerOfTen</a> (int exponent)</td></tr>
 <tr class="memdesc:abc8d32cb7cf4c9e89d89b14d5a4de087"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ten to a power, exactly.  <br /></td></tr>
 <tr class="memitem:a62f5a7a8d337742120e345ceefb3cc26" id="r_a62f5a7a8d337742120e345ceefb3cc26"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a62f5a7a8d337742120e345ceefb3cc26">morph::ui::chartFloor</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;value)</td></tr>
@@ -161,13 +172,103 @@ Functions</h2></td></tr>
 <tr class="memdesc:a6ac5c1ce2902ab3fcc9c673df0744ad8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The largest step of 1, 2 or 5 × 10ᵏ, at most <code class="param">power's</code> power of ten, that puts three or more multiples in <code class="param">range</code>.  <br /></td></tr>
 <tr class="memitem:ad144efbc5986881ccad5393612f1a4b6" id="r_ad144efbc5986881ccad5393612f1a4b6"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../da/daa/structmorph_1_1ui_1_1ChartTicks.html">ChartTicks</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad144efbc5986881ccad5393612f1a4b6">morph::ui::chartTicks</a> (<a class="el" href="../../d0/deb/structmorph_1_1ui_1_1ChartRange.html">ChartRange</a> const &amp;range)</td></tr>
 <tr class="memdesc:ad144efbc5986881ccad5393612f1a4b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The ticks of a value axis: the multiples, inside <code class="param">range</code>, of the largest step of 1, 2 or 5 × 10ᵏ that puts three or more there.  <br /></td></tr>
+<tr class="memitem:ad26378d2b618717c88552fed2adebb2a" id="r_ad26378d2b618717c88552fed2adebb2a"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad26378d2b618717c88552fed2adebb2a">morph::ui::chartLogStep</a> (std::int64_t mantissa, int exponent)</td></tr>
+<tr class="memdesc:ad26378d2b618717c88552fed2adebb2a"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">mantissa × 10^exponent</span>, exactly, tagged with the places it has after the point.  <br /></td></tr>
+<tr class="memitem:a2a7d7817f2b9d0f1729125c63e3c13f5" id="r_a2a7d7817f2b9d0f1729125c63e3c13f5"><td class="memItemLeft">std::optional&lt; int &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2a7d7817f2b9d0f1729125c63e3c13f5">morph::ui::chartDecade</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;value)</td></tr>
+<tr class="memdesc:a2a7d7817f2b9d0f1729125c63e3c13f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The exponent of the greatest power of ten not above <code class="param">value</code>.  <br /></td></tr>
+<tr class="memitem:a7f3e97911ee93b3c31e74347d70c3c7c" id="r_a7f3e97911ee93b3c31e74347d70c3c7c"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d0/deb/structmorph_1_1ui_1_1ChartRange.html">ChartRange</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7f3e97911ee93b3c31e74347d70c3c7c">morph::ui::chartLogRange</a> (std::span&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &gt; values)</td></tr>
+<tr class="memdesc:a7f3e97911ee93b3c31e74347d70c3c7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The axis of a logarithmic scale that holds every value: from the largest 1, 2 or 5 × 10ᵏ strictly below the least to the least one strictly above the greatest, so the outermost value is inside the plot.  <br /></td></tr>
+<tr class="memitem:a6bec484b72c4ea4270410a835da121fa" id="r_a6bec484b72c4ea4270410a835da121fa"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../da/daa/structmorph_1_1ui_1_1ChartTicks.html">ChartTicks</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6bec484b72c4ea4270410a835da121fa">morph::ui::chartLogTicks</a> (<a class="el" href="../../d0/deb/structmorph_1_1ui_1_1ChartRange.html">ChartRange</a> const &amp;range)</td></tr>
+<tr class="memdesc:a6bec484b72c4ea4270410a835da121fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The ticks of a logarithmic axis: its powers of ten, ends included; where more than 10 lie there, those whose exponent is a multiple of the least stride leaving 10 or fewer. Where fewer than three powers lie there, every 1, 2 and 5 × 10ᵏ inside it, and where those are fewer than three too, <span class="tt"><a class="el" href="#ad144efbc5986881ccad5393612f1a4b6" title="The ticks of a value axis: the multiples, inside range, of the largest step of 1, 2 or 5 × 10ᵏ that p...">chartTicks</a></span> of the same range.  <br /></td></tr>
+<tr class="memitem:ad9bec5dd32b7a720931a55ae9acfcd4b" id="r_ad9bec5dd32b7a720931a55ae9acfcd4b"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ad9bec5dd32b7a720931a55ae9acfcd4b">morph::ui::chartLogPosition</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;value)</td></tr>
+<tr class="memdesc:ad9bec5dd32b7a720931a55ae9acfcd4b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a value lies on a logarithmic axis: its decimal logarithm.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a0511e2c4a2f3fda02a506d96ef5ab0bb" id="r_a0511e2c4a2f3fda02a506d96ef5ab0bb"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a0511e2c4a2f3fda02a506d96ef5ab0bb">morph::ui::kChartMaxLines</a> = 16</td></tr>
+<tr class="memdesc:a0511e2c4a2f3fda02a506d96ef5ab0bb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most horizontal reference lines a chart draws, and the most vertical ones.  <br /></td></tr>
+<tr class="memitem:a19f295733ed9f25f0d6fdd9e374d88ae" id="r_a19f295733ed9f25f0d6fdd9e374d88ae"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a19f295733ed9f25f0d6fdd9e374d88ae">morph::ui::kChartMaxBands</a> = 8</td></tr>
+<tr class="memdesc:a19f295733ed9f25f0d6fdd9e374d88ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bands a chart draws.  <br /></td></tr>
+<tr class="memitem:aeb681958f29ed1eed7f9928a929288dc" id="r_aeb681958f29ed1eed7f9928a929288dc"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aeb681958f29ed1eed7f9928a929288dc">morph::ui::kChartMaxTicks</a> = 24</td></tr>
+<tr class="memdesc:aeb681958f29ed1eed7f9928a929288dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most ticks a document gives one axis.  <br /></td></tr>
+<tr class="memitem:a920c163846852fd168dfafd572ada86b" id="r_a920c163846852fd168dfafd572ada86b"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a920c163846852fd168dfafd572ada86b">morph::ui::kChartMaxTickLabel</a> = 32</td></tr>
+<tr class="memdesc:a920c163846852fd168dfafd572ada86b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most code points in a given tick's label.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The exact arithmetic of a chart's axes: the padded range of its values and the ticks that label it. </p>
+<div class="textblock"><p>The exact arithmetic of a chart's axes, linear or logarithmic: the padded range of its values, the ticks that label it, and where a value lies on a logarithmic axis. </p>
 <p>Specified in <span class="tt">docs/spec/ui/interpreter.md</span>, "Charts". Everything here is <span class="tt">math::Rational</span>; a chart converts to <span class="tt">double</span> only once its range and ticks are known, so no label is derived from a rounded position. </p>
 
 <p class="definition">Definition in file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
-</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+</div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a458f40162ba9ef7599a6086676bb31ab" name="a458f40162ba9ef7599a6086676bb31ab"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a458f40162ba9ef7599a6086676bb31ab">&#9670;&#160;</a></span>ChartScale</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a458f40162ba9ef7599a6086676bb31ab">morph::ui::ChartScale</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How an axis places its values. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a458f40162ba9ef7599a6086676bb31aba32a843da6ea40ab3b17a3421ccdf671b" name="a458f40162ba9ef7599a6086676bb31aba32a843da6ea40ab3b17a3421ccdf671b"></a>Linear&#160;</td><td class="fielddoc"><p>At the value itself. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a458f40162ba9ef7599a6086676bb31abace0be71e33226e4c1db2bcea5959f16b" name="a458f40162ba9ef7599a6086676bb31abace0be71e33226e4c1db2bcea5959f16b"></a>Log&#160;</td><td class="fielddoc"><p>At the value's decimal logarithm; holds values above 0 only. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00216">216</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a2c11a276488cb4f3df281594b99d7160" name="a2c11a276488cb4f3df281594b99d7160"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2c11a276488cb4f3df281594b99d7160">&#9670;&#160;</a></span>chartCodePoints()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::chartCodePoints </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many code points a UTF-8 text holds: its bytes that do not continue a sequence. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00039">39</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
 <a id="abc8d32cb7cf4c9e89d89b14d5a4de087" name="abc8d32cb7cf4c9e89d89b14d5a4de087"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abc8d32cb7cf4c9e89d89b14d5a4de087">&#9670;&#160;</a></span>chartPowerOfTen()</h2>
 
@@ -200,7 +301,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">10^exponent</span>, tagged with as many places as it has after the point. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +337,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its floor. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +373,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its ceiling. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,7 +420,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The range, or empty when the arithmetic overflows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -360,7 +461,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The count, or empty when the arithmetic overflows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -401,7 +502,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The step and its exponent, or empty when none down to 10⁻¹⁸ does or the arithmetic overflows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>
@@ -437,7 +538,297 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The ticks, or empty when the range is too narrow for a step of 10⁻¹⁸ or the arithmetic overflows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad26378d2b618717c88552fed2adebb2a" name="ad26378d2b618717c88552fed2adebb2a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad26378d2b618717c88552fed2adebb2a">&#9670;&#160;</a></span>chartLogStep()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; math::Rational &gt; morph::ui::chartLogStep </td>
+          <td>(</td>
+          <td class="paramtype">std::int64_t</td>          <td class="paramname"><span class="paramname"><em>mantissa</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>exponent</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p><span class="tt">mantissa × 10^exponent</span>, exactly, tagged with the places it has after the point. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">mantissa</td><td>The mantissa: 1, 2 or 5. </td></tr>
+    <tr><td class="paramname">exponent</td><td>The power of ten. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The value, or empty when <code class="param">exponent</code> lies outside -18 to 18 or the value does not fit. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2a7d7817f2b9d0f1729125c63e3c13f5" name="a2a7d7817f2b9d0f1729125c63e3c13f5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a7d7817f2b9d0f1729125c63e3c13f5">&#9670;&#160;</a></span>chartDecade()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; int &gt; morph::ui::chartDecade </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The exponent of the greatest power of ten not above <code class="param">value</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value, above 0. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The exponent, or empty when it lies outside -18 to 18. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7f3e97911ee93b3c31e74347d70c3c7c" name="a7f3e97911ee93b3c31e74347d70c3c7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f3e97911ee93b3c31e74347d70c3c7c">&#9670;&#160;</a></span>chartLogRange()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; ChartRange &gt; morph::ui::chartLogRange </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>values</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The axis of a logarithmic scale that holds every value: from the largest 1, 2 or 5 × 10ᵏ strictly below the least to the least one strictly above the greatest, so the outermost value is inside the plot. </p>
+<p>No values at all give 1 to 10. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">values</td><td>The values the axis must hold, each above 0. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The range, or empty when a value is not above 0 or an end lies beyond 10⁻¹⁸ or 5 × 10¹⁸. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6bec484b72c4ea4270410a835da121fa" name="a6bec484b72c4ea4270410a835da121fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6bec484b72c4ea4270410a835da121fa">&#9670;&#160;</a></span>chartLogTicks()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; ChartTicks &gt; morph::ui::chartLogTicks </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/deb/structmorph_1_1ui_1_1ChartRange.html">ChartRange</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>range</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The ticks of a logarithmic axis: its powers of ten, ends included; where more than 10 lie there, those whose exponent is a multiple of the least stride leaving 10 or fewer. Where fewer than three powers lie there, every 1, 2 and 5 × 10ᵏ inside it, and where those are fewer than three too, <span class="tt">chartTicks</span> of the same range. </p>
+<p>Each value is tagged with its own places (<span class="tt">0.05</span> with two, <span class="tt">20</span> with none), and <span class="tt">places</span> is 0. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">range</td><td>The axis, its low end above 0 and below its high end. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The ticks, or empty when the range is not one or <span class="tt">chartTicks</span> finds none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00306">306</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad9bec5dd32b7a720931a55ae9acfcd4b" name="ad9bec5dd32b7a720931a55ae9acfcd4b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad9bec5dd32b7a720931a55ae9acfcd4b">&#9670;&#160;</a></span>chartLogPosition()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">double morph::ui::chartLogPosition </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Where a value lies on a logarithmic axis: its decimal logarithm. </p>
+<p>The factors of ten of the numerator and the denominator are counted exactly, so a power of ten is placed at its exponent exactly on every platform; what remains goes through <span class="tt">std::log10</span>, whose last binary place may differ between platforms. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value, above 0. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its decimal logarithm. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00369">369</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a0511e2c4a2f3fda02a506d96ef5ab0bb" name="a0511e2c4a2f3fda02a506d96ef5ab0bb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0511e2c4a2f3fda02a506d96ef5ab0bb">&#9670;&#160;</a></span>kChartMaxLines</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kChartMaxLines = 16</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most horizontal reference lines a chart draws, and the most vertical ones. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00028">28</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a19f295733ed9f25f0d6fdd9e374d88ae" name="a19f295733ed9f25f0d6fdd9e374d88ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a19f295733ed9f25f0d6fdd9e374d88ae">&#9670;&#160;</a></span>kChartMaxBands</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kChartMaxBands = 8</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most bands a chart draws. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00030">30</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aeb681958f29ed1eed7f9928a929288dc" name="aeb681958f29ed1eed7f9928a929288dc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeb681958f29ed1eed7f9928a929288dc">&#9670;&#160;</a></span>kChartMaxTicks</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kChartMaxTicks = 24</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most ticks a document gives one axis. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00032">32</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a920c163846852fd168dfafd572ada86b" name="a920c163846852fd168dfafd572ada86b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a920c163846852fd168dfafd572ada86b">&#9670;&#160;</a></span>kChartMaxTickLabel</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kChartMaxTickLabel = 32</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most code points in a given tick's label. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html#l00034">34</a> of file <a class="el" href="../../d2/ddb/chart__scale_8hpp_source.html">chart_scale.hpp</a>.</p>
 
 </div>
 </div>

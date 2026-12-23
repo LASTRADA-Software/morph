@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d6/dda/value_8
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;morph/export.hpp&gt;</code><br />
+<code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
@@ -206,6 +207,12 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a8e41868ff910b5bf3cdf04e508737f08" id="r_a8e41868ff910b5bf3cdf04e508737f08"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a8e41868ff910b5bf3cdf04e508737f08">morph::ui::pointerEscape</a> (std::string_view token)</td></tr>
+<tr class="memdesc:a8e41868ff910b5bf3cdf04e508737f08"><td class="mdescLeft">&#160;</td><td class="mdescRight">One object key written as a JSON Pointer reference token: <span class="tt">~</span> as <span class="tt">~0</span> and <span class="tt">/</span> as <span class="tt">~1</span>, as RFC 6901 requires.  <br /></td></tr>
+<tr class="memitem:a06bf600bff147bcaeebf6af2db209c4a" id="r_a06bf600bff147bcaeebf6af2db209c4a"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a06bf600bff147bcaeebf6af2db209c4a">morph::ui::pointerUnescape</a> (std::string_view token)</td></tr>
+<tr class="memdesc:a06bf600bff147bcaeebf6af2db209c4a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The object key a JSON Pointer reference token names: <span class="tt">~0</span> is <span class="tt">~</span> and <span class="tt">~1</span> is <span class="tt">/</span>.  <br /></td></tr>
+<tr class="memitem:a80bdfb81b8870a6240cf19834da33cb7" id="r_a80bdfb81b8870a6240cf19834da33cb7"><td class="memItemLeft">std::optional&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a80bdfb81b8870a6240cf19834da33cb7">morph::ui::pointerTokens</a> (std::string_view pointer)</td></tr>
+<tr class="memdesc:a80bdfb81b8870a6240cf19834da33cb7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reference tokens of a JSON Pointer, each decoded by <span class="tt"><a class="el" href="#a06bf600bff147bcaeebf6af2db209c4a" title="The object key a JSON Pointer reference token names: ~0 is ~ and ~1 is /.">pointerUnescape</a></span>.  <br /></td></tr>
 <tr class="memitem:ae838472ab2151910811a39595d263557" id="r_ae838472ab2151910811a39595d263557"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae838472ab2151910811a39595d263557">morph::ui::pointerAppend</a> (std::string_view base, std::string_view token)</td></tr>
 <tr class="memdesc:ae838472ab2151910811a39595d263557"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends one reference token to a JSON Pointer, escaping <span class="tt">~</span> and <span class="tt">/</span> as RFC 6901 requires.  <br /></td></tr>
 <tr class="memitem:a013d57936bea69337a46a9a153575488" id="r_a013d57936bea69337a46a9a153575488"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a013d57936bea69337a46a9a153575488">morph::ui::pointerAppend</a> (std::string_view base, std::size_t index)</td></tr>
@@ -260,7 +267,7 @@ Variables</h2></td></tr>
 
 <p>The JSON tree the document layer reads and writes: glaze's generic value in its integer-preserving mode, so an integer is never read through a double. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00036">36</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00037">37</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -278,7 +285,7 @@ Variables</h2></td></tr>
 
 <p>A list value. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00183">183</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -296,7 +303,7 @@ Variables</h2></td></tr>
 
 <p>A record value: field name to value, ordered by name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -314,7 +321,7 @@ Variables</h2></td></tr>
 
 <p>What a structural read makes of a JSON number with a fraction or an exponent; null refuses it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -361,7 +368,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -409,11 +416,119 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00353">353</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a8e41868ff910b5bf3cdf04e508737f08" name="a8e41868ff910b5bf3cdf04e508737f08"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8e41868ff910b5bf3cdf04e508737f08">&#9670;&#160;</a></span>pointerEscape()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::pointerEscape </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>token</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>One object key written as a JSON Pointer reference token: <span class="tt">~</span> as <span class="tt">~0</span> and <span class="tt">/</span> as <span class="tt">~1</span>, as RFC 6901 requires. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">token</td><td>The object key to escape. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The reference token; <span class="tt">pointerUnescape</span> of it is <code class="param">token</code> again. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a06bf600bff147bcaeebf6af2db209c4a" name="a06bf600bff147bcaeebf6af2db209c4a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a06bf600bff147bcaeebf6af2db209c4a">&#9670;&#160;</a></span>pointerUnescape()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::string &gt; morph::ui::pointerUnescape </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>token</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The object key a JSON Pointer reference token names: <span class="tt">~0</span> is <span class="tt">~</span> and <span class="tt">~1</span> is <span class="tt">/</span>. </p>
+<p>Every JSON Pointer the UI layer reads is decoded here. RFC 6901 makes a <span class="tt">~</span> followed by anything but <span class="tt">0</span> or <span class="tt">1</span>, or ending the token, an error, so such a token names nothing rather than a key spelled with a literal <span class="tt">~</span>. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">token</td><td>One reference token, without the <span class="tt">/</span> before it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The key, or nullopt when a <span class="tt">~</span> in <code class="param">token</code> is not followed by <span class="tt">0</span> or <span class="tt">1</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a80bdfb81b8870a6240cf19834da33cb7" name="a80bdfb81b8870a6240cf19834da33cb7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a80bdfb81b8870a6240cf19834da33cb7">&#9670;&#160;</a></span>pointerTokens()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::vector&lt; std::string &gt; &gt; morph::ui::pointerTokens </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>pointer</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The reference tokens of a JSON Pointer, each decoded by <span class="tt">pointerUnescape</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">pointer</td><td><span class="tt">""</span> for the root, or <span class="tt">/</span> followed by tokens separated by <span class="tt">/</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The decoded tokens, none for <span class="tt">""</span>; nullopt when <code class="param">pointer</code> is neither, or a token is not valid. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
 <a id="ae838472ab2151910811a39595d263557" name="ae838472ab2151910811a39595d263557"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae838472ab2151910811a39595d263557">&#9670;&#160;</a></span>pointerAppend() <span class="overload">[1/2]</span></h2>
 
@@ -449,9 +564,9 @@ Variables</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">base + "/" + escaped(token)</span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">base + "/" + pointerEscape(token)</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -492,7 +607,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">base + "/" + index</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -528,7 +643,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">null</span>, <span class="tt">bool</span>, <span class="tt">int</span>, <span class="tt">string</span>, <span class="tt">decimal</span>, <span class="tt">quantity</span>, <span class="tt">timestamp</span>, <span class="tt">list</span> or <span class="tt">record</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -569,7 +684,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The type, or the reason it does not parse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00422">422</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -605,7 +720,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The type, or the reason it does not parse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00482">482</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -641,7 +756,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The integer; <span class="tt">std::nullopt</span> when it is not an integer or does not fit int64. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00499">499</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00555">555</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -677,7 +792,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value when <code class="param">object</code> has that shape; <span class="tt">std::nullopt</span> when it is some other record; the reason when it has the shape and a bad member. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00571">571</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -713,7 +828,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00651">651</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00707">707</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -754,7 +869,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -829,7 +944,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00663">663</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00719">719</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -865,7 +980,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The JSON value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00706">706</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00762">762</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -901,7 +1016,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when some point of the text is inside more than <span class="tt">kMaxJsonDepth</span> objects and arrays. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00815">815</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -937,7 +1052,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The tree, or the reason the text is not JSON or nests deeper than <span class="tt">kMaxJsonDepth</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00790">790</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00846">846</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -965,7 +1080,7 @@ Variables</h2></td></tr>
 <p>The deepest a document's JSON may nest, counting each object and array as one level. </p>
 <p>Documents written by hand or by the builders nest a dozen levels or so. The bound is checked before the JSON parser runs, because the parser and every later pass over the tree descend recursively, and a hostile document nested a few hundred levels deep overflows a 1 MB thread stack before anything else can refuse it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00808">808</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>

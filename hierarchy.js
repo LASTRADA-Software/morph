@@ -67,6 +67,7 @@ var hierarchy =
     ] ],
     [ "morph::effects::InstanceChange", "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html", null ],
     [ "morph::effects::none", "d9/d7d/structmorph_1_1effects_1_1none.html", null ],
+    [ "morph::effects::ReclaimSource", "d6/db8/structmorph_1_1effects_1_1ReclaimSource.html", null ],
     [ "morph::effects::RecordChange", "d2/dd4/structmorph_1_1effects_1_1RecordChange.html", null ],
     [ "morph::effects::updates&lt; R &gt;", "d5/d2a/structmorph_1_1effects_1_1updates.html", null ],
     [ "morph::exec::IExecutor", "d4/d49/structmorph_1_1exec_1_1IExecutor.html", [
@@ -102,6 +103,9 @@ var hierarchy =
     [ "morph::forms::CollectionSession", "df/d8a/classmorph_1_1forms_1_1CollectionSession.html", null ],
     [ "morph::forms::CollectionViewOptions", "dc/d53/structmorph_1_1forms_1_1CollectionViewOptions.html", null ],
     [ "morph::forms::ConstraintViolation", "d4/d51/structmorph_1_1forms_1_1ConstraintViolation.html", null ],
+    [ "morph::forms::DefinitionKey", "dc/de4/structmorph_1_1forms_1_1DefinitionKey.html", null ],
+    [ "morph::forms::DefinitionValues", "d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html", null ],
+    [ "morph::forms::DefinitionValuesGuard", "de/d34/structmorph_1_1forms_1_1DefinitionValuesGuard.html", null ],
     [ "morph::forms::Derived", "d8/d17/structmorph_1_1forms_1_1Derived.html", null ],
     [ "morph::forms::Derived::Value", "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html", null ],
     [ "morph::forms::DeriveLoad", "da/dec/structmorph_1_1forms_1_1DeriveLoad.html", null ],
@@ -132,6 +136,7 @@ var hierarchy =
     [ "morph::forms::FormViewOptions", "de/d99/structmorph_1_1forms_1_1FormViewOptions.html", null ],
     [ "morph::forms::Greater&lt; V, A &gt;", "d1/d59/structmorph_1_1forms_1_1Greater.html", null ],
     [ "morph::forms::GreaterOrEqual&lt; V, A &gt;", "d1/df3/structmorph_1_1forms_1_1GreaterOrEqual.html", null ],
+    [ "morph::forms::IDefinitionSource", "d7/d25/classmorph_1_1forms_1_1IDefinitionSource.html", null ],
     [ "morph::forms::InstanceConstraints", "d7/dc5/classmorph_1_1forms_1_1InstanceConstraints.html", null ],
     [ "morph::forms::Less&lt; V, A &gt;", "dd/da0/structmorph_1_1forms_1_1Less.html", null ],
     [ "morph::forms::LessOrEqual&lt; V, A &gt;", "d3/d3c/structmorph_1_1forms_1_1LessOrEqual.html", null ],
@@ -158,6 +163,7 @@ var hierarchy =
     [ "morph::forms::SectionSet&lt; Model, Sections &gt;", "d4/ddc/classmorph_1_1forms_1_1SectionSet.html", null ],
     [ "morph::forms::UnitOption", "d2/dca/structmorph_1_1forms_1_1UnitOption.html", null ],
     [ "morph::forms::ValueContext", "df/d36/structmorph_1_1forms_1_1ValueContext.html", null ],
+    [ "morph::forms::ValuesViolation", "dd/d7e/structmorph_1_1forms_1_1ValuesViolation.html", null ],
     [ "morph::forms::VisibleWhen&lt; V, A, Cond &gt;", "d8/d10/structmorph_1_1forms_1_1VisibleWhen.html", null ],
     [ "morph::forms::WireValue", "d5/d6e/structmorph_1_1forms_1_1WireValue.html", null ],
     [ "morph::forms::WizardChrome", "d7/d92/structmorph_1_1forms_1_1WizardChrome.html", null ],
@@ -168,6 +174,7 @@ var hierarchy =
     [ "morph::journal::detail::EscapingWriteOpts", "da/d0c/structmorph_1_1journal_1_1detail_1_1EscapingWriteOpts.html", null ],
     [ "morph::journal::detail::ScopedReplayFlag", "d5/d82/classmorph_1_1journal_1_1detail_1_1ScopedReplayFlag.html", null ],
     [ "morph::journal::IActionLog", "df/d4e/structmorph_1_1journal_1_1IActionLog.html", [
+      [ "morph::journal::EventRouter", "d3/dc9/classmorph_1_1journal_1_1EventRouter.html", null ],
       [ "morph::journal::FileActionLog", "d0/d2e/classmorph_1_1journal_1_1FileActionLog.html", null ],
       [ "morph::journal::InMemoryActionLog", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html", null ],
       [ "morph::journal::SessionLog", "da/d23/classmorph_1_1journal_1_1SessionLog.html", null ]
@@ -178,6 +185,8 @@ var hierarchy =
     [ "morph::journal::PayloadMigrationRegistry", "dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html", null ],
     [ "morph::journal::ScopedActionLog", "de/d66/classmorph_1_1journal_1_1ScopedActionLog.html", null ],
     [ "morph::json::EscapingWriteOpts", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html", null ],
+    [ "morph::log::LogFields", "d2/d40/structmorph_1_1log_1_1LogFields.html", null ],
+    [ "morph::log::LogRecord", "d8/d19/structmorph_1_1log_1_1LogRecord.html", null ],
     [ "morph::log::ScopedLoggerOverride", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride.html", null ],
     [ "morph::math::DecimalPlaces", "da/d03/structmorph_1_1math_1_1DecimalPlaces.html", null ],
     [ "morph::math::Denominator", "de/d17/structmorph_1_1math_1_1Denominator.html", null ],
@@ -208,10 +217,18 @@ var hierarchy =
     [ "morph::observe::ScopedObserveOverride", "d8/dbe/classmorph_1_1observe_1_1ScopedObserveOverride.html", null ],
     [ "morph::observe::TraceSink", "d5/d5e/structmorph_1_1observe_1_1TraceSink.html", null ],
     [ "morph::offline::Attempts", "d5/da0/classmorph_1_1offline_1_1Attempts.html", null ],
+    [ "morph::offline::GuardedWrite&lt; Result &gt;", "d1/d60/structmorph_1_1offline_1_1GuardedWrite.html", null ],
     [ "morph::offline::IOfflineQueue", "d0/dc5/structmorph_1_1offline_1_1IOfflineQueue.html", [
-      [ "morph::offline::FileOfflineQueue", "df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html", null ],
-      [ "morph::offline::InMemoryOfflineQueue", "d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html", null ],
-      [ "morph::offline::SqliteOfflineQueue", "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html", null ]
+      [ "morph::offline::OwnedOfflineQueue< FileOfflineQueue, \"FileOfflineQueue\">", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html", [
+        [ "morph::offline::FileOfflineQueue", "df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html", null ]
+      ] ],
+      [ "morph::offline::OwnedOfflineQueue< InMemoryOfflineQueue, \"InMemoryOfflineQueue\">", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html", [
+        [ "morph::offline::InMemoryOfflineQueue", "d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html", null ]
+      ] ],
+      [ "morph::offline::OwnedOfflineQueue< SqliteOfflineQueue, \"SqliteOfflineQueue\">", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html", [
+        [ "morph::offline::SqliteOfflineQueue", "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html", null ]
+      ] ],
+      [ "morph::offline::OwnedOfflineQueue< Queue, Name >", "df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html", null ]
     ] ],
     [ "morph::offline::IReplayLedger", "d8/dd3/structmorph_1_1offline_1_1IReplayLedger.html", [
       [ "morph::offline::InMemoryReplayLedger", "db/da3/classmorph_1_1offline_1_1InMemoryReplayLedger.html", null ]
@@ -623,6 +640,7 @@ var hierarchy =
     [ "morph::ui::author::ActionFacts&lt; Action &gt;", "d5/d43/structmorph_1_1ui_1_1author_1_1ActionFacts.html", null ],
     [ "morph::ui::author::ActionPart", "d3/d5d/structmorph_1_1ui_1_1author_1_1ActionPart.html", null ],
     [ "morph::ui::author::Any", "d1/dde/structmorph_1_1ui_1_1author_1_1Any.html", null ],
+    [ "morph::ui::author::AxisTick", "d5/d63/structmorph_1_1ui_1_1author_1_1AxisTick.html", null ],
     [ "morph::ui::author::BadgeOptions", "d3/d00/structmorph_1_1ui_1_1author_1_1BadgeOptions.html", null ],
     [ "morph::ui::author::BannerOptions", "d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html", null ],
     [ "morph::ui::author::Body&lt; Action &gt;", "df/d42/classmorph_1_1ui_1_1author_1_1Body.html", null ],
@@ -631,6 +649,7 @@ var hierarchy =
     [ "morph::ui::author::ButtonOptions", "d2/d41/structmorph_1_1ui_1_1author_1_1ButtonOptions.html", null ],
     [ "morph::ui::author::Case", "d8/d2e/classmorph_1_1ui_1_1author_1_1Case.html", null ],
     [ "morph::ui::author::CatalogFacts", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html", null ],
+    [ "morph::ui::author::ChartBandOptions", "d3/d02/structmorph_1_1ui_1_1author_1_1ChartBandOptions.html", null ],
     [ "morph::ui::author::ChartOptions", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html", null ],
     [ "morph::ui::author::ChartSeries", "d1/d54/structmorph_1_1ui_1_1author_1_1ChartSeries.html", null ],
     [ "morph::ui::author::CheckboxOptions", "d6/d46/structmorph_1_1ui_1_1author_1_1CheckboxOptions.html", null ],
@@ -751,6 +770,7 @@ var hierarchy =
     [ "morph::ui::ChangedRowsValue", "d4/de3/structmorph_1_1ui_1_1ChangedRowsValue.html", null ],
     [ "morph::ui::ChannelFacts", "d8/dc6/structmorph_1_1ui_1_1ChannelFacts.html", null ],
     [ "morph::ui::Chart", "d5/dee/structmorph_1_1ui_1_1Chart.html", null ],
+    [ "morph::ui::ChartBand", "db/dcf/structmorph_1_1ui_1_1ChartBand.html", null ],
     [ "morph::ui::ChartData", "dd/dcc/structmorph_1_1ui_1_1ChartData.html", null ],
     [ "morph::ui::ChartLine", "de/d88/structmorph_1_1ui_1_1ChartLine.html", null ],
     [ "morph::ui::ChartPadding", "db/dd6/structmorph_1_1ui_1_1ChartPadding.html", null ],
@@ -882,9 +902,14 @@ var hierarchy =
     [ "morph::ui::detail::catalogue::TitleParts", "d2/d80/structmorph_1_1ui_1_1detail_1_1catalogue_1_1TitleParts.html", null ],
     [ "morph::ui::detail::cells::Digits", "d7/dec/structmorph_1_1ui_1_1detail_1_1cells_1_1Digits.html", null ],
     [ "morph::ui::detail::ChartAxisKinds", "d2/d02/structmorph_1_1ui_1_1detail_1_1ChartAxisKinds.html", null ],
+    [ "morph::ui::detail::ChartRawBand", "d5/d08/structmorph_1_1ui_1_1detail_1_1ChartRawBand.html", null ],
     [ "morph::ui::detail::ChartRawLine", "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html", null ],
     [ "morph::ui::detail::ChartRawPoint", "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html", null ],
+    [ "morph::ui::detail::ChartRawTick", "df/db3/structmorph_1_1ui_1_1detail_1_1ChartRawTick.html", null ],
+    [ "morph::ui::detail::ChartRawXMarks", "d6/d8e/structmorph_1_1ui_1_1detail_1_1ChartRawXMarks.html", null ],
     [ "morph::ui::detail::CheckRuntime", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime.html", null ],
+    [ "morph::ui::detail::Chord", "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html", null ],
+    [ "morph::ui::detail::chord_names::NamedKey", "de/db0/structmorph_1_1ui_1_1detail_1_1chord__names_1_1NamedKey.html", null ],
     [ "morph::ui::detail::CommandCtx", "d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx.html", null ],
     [ "morph::ui::detail::CommandLineChoice", "d5/d05/structmorph_1_1ui_1_1detail_1_1CommandLineChoice.html", null ],
     [ "morph::ui::detail::ConvertedCell", "df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell.html", null ],
@@ -922,6 +947,7 @@ var hierarchy =
     [ "morph::ui::detail::Pages", "d3/d17/structmorph_1_1ui_1_1detail_1_1Pages.html", null ],
     [ "morph::ui::detail::PluralOperands", "d7/d43/structmorph_1_1ui_1_1detail_1_1PluralOperands.html", null ],
     [ "morph::ui::detail::QueryRuntime", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html", null ],
+    [ "morph::ui::detail::ReorderWork", "d7/de1/structmorph_1_1ui_1_1detail_1_1ReorderWork.html", null ],
     [ "morph::ui::detail::ResolvedSpans", "d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans.html", null ],
     [ "morph::ui::detail::RowSlot", "d2/dd9/classmorph_1_1ui_1_1detail_1_1RowSlot.html", null ],
     [ "morph::ui::detail::RowsObserver", "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html", null ],
@@ -1077,6 +1103,7 @@ var hierarchy =
     [ "morph::ui::ListedTour", "d8/dca/structmorph_1_1ui_1_1ListedTour.html", null ],
     [ "morph::ui::LoadedBundle", "db/d4f/structmorph_1_1ui_1_1LoadedBundle.html", null ],
     [ "morph::ui::LoadOptions", "d8/dc0/structmorph_1_1ui_1_1LoadOptions.html", null ],
+    [ "morph::ui::LoadRecord", "dc/d70/structmorph_1_1ui_1_1LoadRecord.html", null ],
     [ "morph::ui::LoadWarning", "d7/d8c/structmorph_1_1ui_1_1LoadWarning.html", null ],
     [ "morph::ui::LocaleFacts", "dd/d25/structmorph_1_1ui_1_1LocaleFacts.html", null ],
     [ "morph::ui::LoggedCommand", "d8/d58/structmorph_1_1ui_1_1LoggedCommand.html", null ],
@@ -1667,13 +1694,18 @@ var hierarchy =
         [ "morph::backend::HandlerDestroyedError", "db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html", null ],
         [ "morph::backend::TimeoutError", "d5/d80/structmorph_1_1backend_1_1TimeoutError.html", null ],
         [ "morph::forms::QuantityDecodeError", "d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html", null ],
+        [ "morph::journal::EventDecodeError", "d5/dfa/structmorph_1_1journal_1_1EventDecodeError.html", null ],
         [ "morph::journal::NullSinkError", "d6/d55/structmorph_1_1journal_1_1NullSinkError.html", null ],
         [ "morph::journal::SchemaMismatchError", "d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError.html", null ],
         [ "morph::journal::SerializationError", "d6/d23/structmorph_1_1journal_1_1SerializationError.html", null ],
+        [ "morph::journal::UnroutedEventError", "d4/d37/structmorph_1_1journal_1_1UnroutedEventError.html", null ],
         [ "morph::model::ActionRecordingError", "d5/db1/classmorph_1_1model_1_1ActionRecordingError.html", null ],
-        [ "morph::model::ActionRefusal", "d1/d95/classmorph_1_1model_1_1ActionRefusal.html", null ],
+        [ "morph::model::ActionRefusal", "d1/d95/classmorph_1_1model_1_1ActionRefusal.html", [
+          [ "morph::forms::DefinitionValuesRefusal", "d2/d4a/classmorph_1_1forms_1_1DefinitionValuesRefusal.html", null ]
+        ] ],
         [ "morph::model::ValidationError", "d7/d1a/structmorph_1_1model_1_1ValidationError.html", null ],
         [ "morph::offline::FileOfflineQueueError", "d6/d90/structmorph_1_1offline_1_1FileOfflineQueueError.html", null ],
+        [ "morph::offline::GuardedWriteError", "d5/d00/classmorph_1_1offline_1_1GuardedWriteError.html", null ],
         [ "morph::offline::OfflineQueueFullError", "d7/dd9/structmorph_1_1offline_1_1OfflineQueueFullError.html", null ],
         [ "morph::offline::SqliteOfflineQueueError", "dc/d46/structmorph_1_1offline_1_1SqliteOfflineQueueError.html", null ],
         [ "morph::session::TokenIssuanceError", "d1/da4/structmorph_1_1session_1_1TokenIssuanceError.html", null ],

@@ -84,6 +84,7 @@ var view_8hpp =
     [ "morph::ui::ChartSeries", "d9/dfd/structmorph_1_1ui_1_1ChartSeries.html", "d9/dfd/structmorph_1_1ui_1_1ChartSeries" ],
     [ "morph::ui::ChartLine", "de/d88/structmorph_1_1ui_1_1ChartLine.html", "de/d88/structmorph_1_1ui_1_1ChartLine" ],
     [ "morph::ui::ChartTick", "d5/dfb/structmorph_1_1ui_1_1ChartTick.html", "d5/dfb/structmorph_1_1ui_1_1ChartTick" ],
+    [ "morph::ui::ChartBand", "db/dcf/structmorph_1_1ui_1_1ChartBand.html", "db/dcf/structmorph_1_1ui_1_1ChartBand" ],
     [ "morph::ui::ChartData", "dd/dcc/structmorph_1_1ui_1_1ChartData.html", "dd/dcc/structmorph_1_1ui_1_1ChartData" ],
     [ "morph::ui::Chart", "d5/dee/structmorph_1_1ui_1_1Chart.html", "d5/dee/structmorph_1_1ui_1_1Chart" ],
     [ "morph::ui::KeyValue", "dc/df0/structmorph_1_1ui_1_1KeyValue.html", "dc/df0/structmorph_1_1ui_1_1KeyValue" ],

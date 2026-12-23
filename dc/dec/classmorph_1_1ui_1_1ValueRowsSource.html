@@ -178,6 +178,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a4617c85c4e4622f6224e42c9dd32b559"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells held: one per row of each column in use, and of the run column while grouped.  <br /></td></tr>
 <tr class="memitem:a930c74862aa4cffd1a5b312b3aa61aec" id="r_a930c74862aa4cffd1a5b312b3aa61aec"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a930c74862aa4cffd1a5b312b3aa61aec">cellsDerived</a> () const noexcept</td></tr>
 <tr class="memdesc:a930c74862aa4cffd1a5b312b3aa61aec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells derived so far: a row's field read, or its <span class="tt">sortBy</span> run, for a column in use.  <br /></td></tr>
+<tr class="memitem:a931b288a71ceaa5585d845c0c4519526" id="r_a931b288a71ceaa5585d845c0c4519526"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a931b288a71ceaa5585d845c0c4519526">columnKind</a> (std::string_view column) const</td></tr>
+<tr class="memdesc:a931b288a71ceaa5585d845c0c4519526"><td class="mdescLeft">&#160;</td><td class="mdescRight">The kind of <code class="param">column</code>, also while nothing uses it: its literal <span class="tt">kind</span>, else the kind its cells infer from the rows held now.  <br /></td></tr>
 <tr class="memitem:a1448d86f114b922b2654c277b879aa82" id="r_a1448d86f114b922b2654c277b879aa82"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a1448d86f114b922b2654c277b879aa82">invalidCells</a> (std::string_view column) const</td></tr>
 <tr class="memdesc:a1448d86f114b922b2654c277b879aa82"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells of <code class="param">column</code>, a column in use, that are not of its kind.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -193,7 +195,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Grouped, adjacent rows are one run while their <span class="tt">by</span> is the same element as the run's first row's (<span class="tt"><a class="el" href="../../d8/d0e/expression_8hpp.html#ac427f8dfd33d4e51983f9020873bc1ba" title="Equality of two elements, as valuesEqual where null equals only null: whether two adjacent rows belon...">detail::sameElement</a></span>, the rule of the interpreter's <span class="tt">group</span> and of <span class="tt">runs</span>). A run whose heading record changed while the runs kept their places is an <span class="tt">Updated</span> of its first source row.</p>
 <p><span class="tt"><a class="el" href="#aed18228374508a7396e1f65c84aa4efe" title="The rows and the cells of the columns in use.">snapshot()</a></span> returns one pointer until the rows or cells change. Every member is called on the runtime's owner. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00982">982</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00993">993</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae7d888704c87017604dc53135e42267b" name="ae7d888704c87017604dc53135e42267b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae7d888704c87017604dc53135e42267b">&#9670;&#160;</a></span>ValueRowsSource()</h2>
@@ -266,7 +268,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#a400cf26b24189c1757ee0646679655be">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01001">1001</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01012">1012</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +300,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#a0698dc4dccbbac45cf057a82359a0860">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01005">1005</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01016">1016</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -333,7 +335,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01010">1010</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01021">1021</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -400,7 +402,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ae85220d392336bdbe83386a4bc95df66">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01018">1018</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01029">1029</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -437,7 +439,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ad3c901aa7a9854a03fdb48bb51a7babb">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01022">1022</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01033">1033</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -556,7 +558,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Each run's heading record <span class="tt">{key, count, first, last, items}</span>, with its heading key in <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a274e58773d2fecb277b3de5c4c62c6a9" title="The field of a table&#39;s heading entry that holds the heading row&#39;s key; the rest of the entry is the r...">detail::kGroupHeadingField</a></span>, by run index, as <span class="tt">TableView::runs</span> holds them. </p>
 <dl class="section return"><dt>Returns</dt><dd>The records; none when the table is not grouped. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01048">1048</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01059">1059</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -692,7 +694,41 @@ Static Public Member Functions</h2></td></tr>
 <p>Cells derived so far: a row's field read, or its <span class="tt">sortBy</span> run, for a column in use. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01069">1069</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01080">1080</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a931b288a71ceaa5585d845c0c4519526" name="a931b288a71ceaa5585d845c0c4519526"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a931b288a71ceaa5585d845c0c4519526">&#9670;&#160;</a></span>columnKind()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> &gt; morph::ui::ValueRowsSource::columnKind </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The kind of <code class="param">column</code>, also while nothing uses it: its literal <span class="tt">kind</span>, else the kind its cells infer from the rows held now. </p>
+<p><span class="tt"><a class="el" href="#ad87b5c2af05c1bee19ed15a2a65504f4" title="The document&#39;s columns, then kGroupRunColumn while the table is grouped.">columns()</a></span> holds a column's inferred kind only from its first use, and <span class="tt"><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a></span> before it. A reader that interprets a cell before anything sorts or filters on its column (a cell's menu) asks this instead, so it reads the cell as the column will once it is in use. For a column not in use, each row's field is read, or its <span class="tt">sortBy</span> run untracked (one that throws is an empty cell), and nothing is kept. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The kind; none for an id the source does not have. </dd></dl>
 
 </div>
 </div>

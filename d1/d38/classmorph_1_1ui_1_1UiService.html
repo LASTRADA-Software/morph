@@ -145,6 +145,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a97d689952e3e755b7b1e70035f02f376"><td class="mdescLeft">&#160;</td><td class="mdescRight">Answers one request with no connection behind it: a <span class="tt">ui-hello</span> offer of events is accepted in the reply, and recorded nowhere.  <br /></td></tr>
 <tr class="memitem:a521159d2bd8e75b21dd6a6a2a726385d" id="r_a521159d2bd8e75b21dd6a6a2a726385d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a521159d2bd8e75b21dd6a6a2a726385d">handle</a> (<a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a> const &amp;request, <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;authorizer, <a class="el" href="../../d8/d2f/structmorph_1_1backend_1_1ConnectionFacts.html">::morph::backend::ConnectionFacts</a> &amp;facts) override</td></tr>
 <tr class="memdesc:a521159d2bd8e75b21dd6a6a2a726385d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Answers one request; a <span class="tt">ui-hello</span> that offers events and is answered <span class="tt">ok</span> sets <span class="tt">facts.events</span>.  <br /></td></tr>
+<tr class="memitem:ada3147f02b335c9ed0399e2c23d4e78a" id="r_ada3147f02b335c9ed0399e2c23d4e78a"><td class="memItemLeft"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a>&#160;</td><td class="memItemRight"><a class="el" href="#ada3147f02b335c9ed0399e2c23d4e78a">reply</a> (<a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a> const &amp;request, <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;authorizer)</td></tr>
+<tr class="memdesc:ada3147f02b335c9ed0399e2c23d4e78a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Answers one request as <span class="tt"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376" title="Answers one request with no connection behind it: a ui-hello offer of events is accepted in the reply...">handle</a></span> does, with no connection behind it, and returns the reply itself rather than its encoding: for a caller in the same process, which would otherwise decode at once what <span class="tt"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376" title="Answers one request with no connection behind it: a ui-hello offer of events is accepted in the reply...">handle</a></span> encoded.  <br /></td></tr>
 <tr class="memitem:a0f5e8ba2cde861ab60e93053e49eead8" id="r_a0f5e8ba2cde861ab60e93053e49eead8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0f5e8ba2cde861ab60e93053e49eead8">connectionClosed</a> (<a class="el" href="../../d6/d12/connection__writer_8hpp.html#a85eb19bfc15378ec6e1719bc0bbd6ad2">::morph::backend::ConnectionId</a> cid) override</td></tr>
 <tr class="memdesc:a0f5e8ba2cde861ab60e93053e49eead8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the session <code class="param">cid</code> held; when it was its principal's last, tells the file store (<span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ab3f6fb13a154acc85c77b6460cc6f220" title="Told that principal&#39;s last session closed: a store that frees files with their principal frees princi...">IFileStore::releasePrincipal</a></span>), logging and dropping anything the store throws.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1backend_1_1IEnvelopeService"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html">morph::backend::IEnvelopeService</a></td></tr>
@@ -180,7 +182,7 @@ IEnvelopeService &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IEnv
 </table>
 <p>A refusal is <span class="tt">err "unauthorized"</span>. A request body that is too large, malformed or carries a must-understand key is refused with the parser's reason. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00481">481</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ac9ac244f8579c90e84493fb529577e96" name="ac9ac244f8579c90e84493fb529577e96"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac9ac244f8579c90e84493fb529577e96">&#9670;&#160;</a></span>UiService()</h2>
@@ -360,6 +362,45 @@ IEnvelopeService &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IEnv
 <dl class="section return"><dt>Returns</dt><dd>The encoded reply. </dd></dl>
 
 <p>Reimplemented from <a class="el" href="../../d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#abfc8dd71a442686b61b259d60e17a08b">morph::backend::IEnvelopeService</a>.</p>
+
+</div>
+</div>
+<a id="ada3147f02b335c9ed0399e2c23d4e78a" name="ada3147f02b335c9ed0399e2c23d4e78a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ada3147f02b335c9ed0399e2c23d4e78a">&#9670;&#160;</a></span>reply()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a> morph::ui::UiService::reply </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>request</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>authorizer</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Answers one request as <span class="tt"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376" title="Answers one request with no connection behind it: a ui-hello offer of events is accepted in the reply...">handle</a></span> does, with no connection behind it, and returns the reply itself rather than its encoding: for a caller in the same process, which would otherwise decode at once what <span class="tt"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376" title="Answers one request with no connection behind it: a ui-hello offer of events is accepted in the reply...">handle</a></span> encoded. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">request</td><td>The envelope, its principal verified. </td></tr>
+    <tr><td class="paramname">authorizer</td><td>The server's authoriser. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The reply; <span class="tt">wire::encode</span> of it is exactly what <span class="tt"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376" title="Answers one request with no connection behind it: a ui-hello offer of events is accepted in the reply...">handle</a></span> returns for the same request. </dd></dl>
 
 </div>
 </div>

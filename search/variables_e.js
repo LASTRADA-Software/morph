@@ -124,7 +124,7 @@ var searchData=
   ['origin_121',['origin',['../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html#af2a061b36ccd3166a8458fb5033f9f60',1,'morph::ui::chat::ChatClient::DraftProposal']]],
   ['originkind_122',['originKind',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html#a1fb6748bcb1d4143a1f00d6044fb9192',1,'morph::journal::LogEntry']]],
   ['origintext_123',['originText',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html#a084ff1fb86b035f282083050138b76c1',1,'morph::journal::LogEntry']]],
-  ['outcome_124',['outcome',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html#a65b1a905d7736eaf3cb6ae8f112de353',1,'morph::journal::LogEntry::outcome'],['../dd/dd7/structmorph_1_1table_1_1SaveResult.html#a879d4db44ff85b7dbf90bafb382d6d2e',1,'morph::table::SaveResult::outcome']]],
+  ['outcome_124',['outcome',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html#a65b1a905d7736eaf3cb6ae8f112de353',1,'morph::journal::LogEntry::outcome'],['../d1/d60/structmorph_1_1offline_1_1GuardedWrite.html#ad65b8293a5377bdbec4b1ed62589efd9',1,'morph::offline::GuardedWrite::outcome'],['../dd/dd7/structmorph_1_1table_1_1SaveResult.html#a879d4db44ff85b7dbf90bafb382d6d2e',1,'morph::table::SaveResult::outcome']]],
   ['outer_125',['outer',['../d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead.html#a5dbd8e0eb7dae65f10a81e4e3f1cacdb',1,'morph::reactive::detail::TrackedRead']]],
   ['overflow_126',['overflow',['../d2/d80/structmorph_1_1ui_1_1RegionLayout.html#a7df314e91bb8a399d15346664136e89a',1,'morph::ui::RegionLayout']]],
   ['overlayparent_127',['overlayParent',['../d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#a368eac5a5302a32e9b5f3801398c3954',1,'morph::ui::CustomScreenChromeOptions']]],

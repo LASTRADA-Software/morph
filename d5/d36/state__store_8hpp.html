@@ -180,7 +180,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AViewsVersion" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AViewsVersion"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/dab/structmorph_1_1table_1_1detail_1_1ViewsVersion.html">morph::table::detail::ViewsVersion</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The version member alone, read before the rest.  <a href="../../d9/dab/structmorph_1_1table_1_1detail_1_1ViewsVersion.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AITableStateStore" id="r_morph_3A_3Atable_3A_3AITableStateStore"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html">morph::table::ITableStateStore</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where every table stores and loads its state. Completions are delivered on an executor the store owns.  <a href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where every table stores and loads its state. Completions are delivered on an executor the store owns, which need not be the session's owner: a session makes every call on its owner and takes every answer there.  <a href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AMemoryTableStateStore" id="r_morph_3A_3Atable_3A_3AMemoryTableStateStore"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d1/db0/classmorph_1_1table_1_1MemoryTableStateStore.html">morph::table::MemoryTableStateStore</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A store that keeps every document in a map, for as long as it lives.  <a href="../../d1/db0/classmorph_1_1table_1_1MemoryTableStateStore.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACarriedState" id="r_morph_3A_3Atable_3A_3ACarriedState"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d27/structmorph_1_1table_1_1CarriedState.html">morph::table::CarriedState</a></td></tr>
@@ -1191,7 +1191,7 @@ whatever is stored".</p>
 
 <p>The version of the state document this framework writes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00452">452</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1217,7 +1217,7 @@ whatever is stored".</p>
 
 <p>Reads state documents leniently: a member this version does not know is skipped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00563">563</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>

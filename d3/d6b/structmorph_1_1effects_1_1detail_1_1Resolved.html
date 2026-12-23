@@ -128,10 +128,16 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d6b/structm
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
+<tr class="memitem:a003275d1fd99bf09a841f08c1c262185" id="r_a003275d1fd99bf09a841f08c1c262185"><td class="memItemLeft"><a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a003275d1fd99bf09a841f08c1c262185">reclaimOf</a> (std::type_index model) const</td></tr>
+<tr class="memdesc:a003275d1fd99bf09a841f08c1c262185"><td class="mdescLeft">&#160;</td><td class="mdescRight">The action an instance of <code class="param">model</code> runs when it is reclaimed.  <br /></td></tr>
 <tr class="memitem:aef17c97bae85a8405211fcf02a53a2c1" id="r_aef17c97bae85a8405211fcf02a53a2c1"><td class="memItemLeft">std::optional&lt; std::vector&lt; <a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">Effect</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef17c97bae85a8405211fcf02a53a2c1">effectsOf</a> (std::string_view actionId) const</td></tr>
 <tr class="memdesc:aef17c97bae85a8405211fcf02a53a2c1"><td class="mdescLeft">&#160;</td><td class="mdescRight">See <span class="tt"><a class="el" href="../../d0/d83/effects_8hpp.html#a0da71756f3f2109d984819766d280ad6" title="The effects an action declared.">morph::effects::effectsOf</a></span>.  <br /></td></tr>
 <tr class="memitem:a1ce303800f18fc0827afdb3bc8e7e170" id="r_a1ce303800f18fc0827afdb3bc8e7e170"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../da/d4f/structmorph_1_1effects_1_1ActionRecord.html">ActionRecord</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1ce303800f18fc0827afdb3bc8e7e170">recordsOf</a> (std::string_view actionId) const</td></tr>
 <tr class="memdesc:a1ce303800f18fc0827afdb3bc8e7e170"><td class="mdescLeft">&#160;</td><td class="mdescRight">See <span class="tt"><a class="el" href="../../d0/d83/effects_8hpp.html#adc95fd735bc37851e0c8e0aa089659dd" title="The records an action&#39;s result holds, with the paths to each.">morph::effects::recordsOf</a></span>.  <br /></td></tr>
+<tr class="memitem:a4cde08a1f002b5d88f96b11827dfffb7" id="r_a4cde08a1f002b5d88f96b11827dfffb7"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">Effect</a> &gt; const *&#160;</td><td class="memItemRight"><a class="el" href="#a4cde08a1f002b5d88f96b11827dfffb7">effectsView</a> (std::string_view actionId) const</td></tr>
+<tr class="memdesc:a4cde08a1f002b5d88f96b11827dfffb7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The effects <code class="param">actionId</code> declared, read in place: what an execute asks, so it copies nothing.  <br /></td></tr>
+<tr class="memitem:a2838d5843f7f02be94dbd79f14e6fa30" id="r_a2838d5843f7f02be94dbd79f14e6fa30"><td class="memItemLeft">std::span&lt; <a class="el" href="../../da/d4f/structmorph_1_1effects_1_1ActionRecord.html">ActionRecord</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2838d5843f7f02be94dbd79f14e6fa30">recordsView</a> (std::string_view actionId) const</td></tr>
+<tr class="memdesc:a2838d5843f7f02be94dbd79f14e6fa30"><td class="mdescLeft">&#160;</td><td class="mdescRight">The records <code class="param">actionId's</code> result holds, read in place, as <span class="tt"><a class="el" href="#a4cde08a1f002b5d88f96b11827dfffb7" title="The effects actionId declared, read in place: what an execute asks, so it copies nothing.">effectsView</a></span> reads its effects.  <br /></td></tr>
 <tr class="memitem:a43ce5ea40cbe2a2a8f85244964f70986" id="r_a43ce5ea40cbe2a2a8f85244964f70986"><td class="memItemLeft"><a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a43ce5ea40cbe2a2a8f85244964f70986">recordNamed</a> (std::string_view name) const</td></tr>
 <tr class="memdesc:a43ce5ea40cbe2a2a8f85244964f70986"><td class="mdescLeft">&#160;</td><td class="mdescRight">See <span class="tt"><a class="el" href="../../d0/d83/effects_8hpp.html#a5f50dc416fcd1e869c24f9d0b86be794" title="A registered record, by wire name.">morph::effects::recordNamed</a></span>.  <br /></td></tr>
 <tr class="memitem:a55e843bbb18cea16d2d08edc6b889518" id="r_a55e843bbb18cea16d2d08edc6b889518"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a55e843bbb18cea16d2d08edc6b889518">actionsHolding</a> (std::string_view record) const</td></tr>
@@ -149,12 +155,50 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a788f408136cf693ee9c182139aca33ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The ids of the actions holding each record, by record name, in id order.  <br /></td></tr>
 <tr class="memitem:a20103be4ca7f7e1f6e6e88b659a159b9" id="r_a20103be4ca7f7e1f6e6e88b659a159b9"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d2/da8/structmorph_1_1effects_1_1ChangeTimeSource.html">ChangeTimeSource</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a20103be4ca7f7e1f6e6e88b659a159b9">changeTimes</a></td></tr>
 <tr class="memdesc:a20103be4ca7f7e1f6e6e88b659a159b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The actions that report when records change by time alone, in registration order.  <br /></td></tr>
+<tr class="memitem:aa0a8e4e3afc36dcf1019b1d354d5efa7" id="r_aa0a8e4e3afc36dcf1019b1d354d5efa7"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa0a8e4e3afc36dcf1019b1d354d5efa7">reclaims</a></td></tr>
+<tr class="memdesc:aa0a8e4e3afc36dcf1019b1d354d5efa7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reclaim actions, one per model, in registration order.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The matched and validated registries: what every read is answered from. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a003275d1fd99bf09a841f08c1c262185" name="a003275d1fd99bf09a841f08c1c262185"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a003275d1fd99bf09a841f08c1c262185">&#9670;&#160;</a></span>reclaimOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> const  * morph::effects::detail::Resolved::reclaimOf </td>
+          <td>(</td>
+          <td class="paramtype">std::type_index</td>          <td class="paramname"><span class="paramname"><em>model</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The action an instance of <code class="param">model</code> runs when it is reclaimed. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">model</td><td>The model's C++ type, as its holder reports it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The registration, valid as long as this object; null when the model registered none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aef17c97bae85a8405211fcf02a53a2c1" name="aef17c97bae85a8405211fcf02a53a2c1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aef17c97bae85a8405211fcf02a53a2c1">&#9670;&#160;</a></span>effectsOf()</h2>
 
@@ -187,7 +231,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its effects, or <span class="tt">nullopt</span> when it declared none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00458">458</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -223,7 +267,79 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The records its result holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00402">402</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00468">468</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4cde08a1f002b5d88f96b11827dfffb7" name="a4cde08a1f002b5d88f96b11827dfffb7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4cde08a1f002b5d88f96b11827dfffb7">&#9670;&#160;</a></span>effectsView()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">Effect</a> &gt; const  * morph::effects::detail::Resolved::effectsView </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>actionId</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The effects <code class="param">actionId</code> declared, read in place: what an execute asks, so it copies nothing. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">actionId</td><td>The action's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its effects, valid as long as this object; null when it declared none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2838d5843f7f02be94dbd79f14e6fa30" name="a2838d5843f7f02be94dbd79f14e6fa30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2838d5843f7f02be94dbd79f14e6fa30">&#9670;&#160;</a></span>recordsView()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::span&lt; <a class="el" href="../../da/d4f/structmorph_1_1effects_1_1ActionRecord.html">ActionRecord</a> const  &gt; morph::effects::detail::Resolved::recordsView </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>actionId</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The records <code class="param">actionId's</code> result holds, read in place, as <span class="tt"><a class="el" href="#a4cde08a1f002b5d88f96b11827dfffb7" title="The effects actionId declared, read in place: what an execute asks, so it copies nothing.">effectsView</a></span> reads its effects. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">actionId</td><td>The action's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The records, valid as long as this object; empty for an unknown action. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00486">486</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -259,7 +375,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The record, or null. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00412">412</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00495">495</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +411,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The ids of the actions whose result holds it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00503">503</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -314,7 +430,7 @@ Public Attributes</h2></td></tr>
 
 <p>The records, one entry per registered type, in registration order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +448,7 @@ Public Attributes</h2></td></tr>
 
 <p>Each action's effects, by action id; actions that declared none are absent. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00381">381</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -350,7 +466,7 @@ Public Attributes</h2></td></tr>
 
 <p>Each action's records, by action id; actions whose result holds none are absent. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00383">383</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00439">439</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -368,7 +484,7 @@ Public Attributes</h2></td></tr>
 
 <p>The ids of the actions holding each record, by record name, in id order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00385">385</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00441">441</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -386,7 +502,25 @@ Public Attributes</h2></td></tr>
 
 <p>The actions that report when records change by time alone, in registration order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa0a8e4e3afc36dcf1019b1d354d5efa7" name="aa0a8e4e3afc36dcf1019b1d354d5efa7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa0a8e4e3afc36dcf1019b1d354d5efa7">&#9670;&#160;</a></span>reclaims</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a>&gt; morph::effects::detail::Resolved::reclaims</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The reclaim actions, one per model, in registration order. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00445">445</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

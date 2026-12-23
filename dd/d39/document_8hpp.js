@@ -27,6 +27,7 @@ var document_8hpp =
     [ "morph::ui::Document", "d4/d02/structmorph_1_1ui_1_1Document.html", "d4/d02/structmorph_1_1ui_1_1Document" ],
     [ "morph::ui::detail::KeySpec", "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html", "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec" ],
     [ "morph::ui::detail::KindSpec", "df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html", "df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec" ],
+    [ "morph::ui::LoadRecord", "dc/d70/structmorph_1_1ui_1_1LoadRecord.html", "dc/d70/structmorph_1_1ui_1_1LoadRecord" ],
     [ "morph::ui::Commands", "dd/d39/document_8hpp.html#a6fe69a3d9daee6fa69dda107c09687e7", null ],
     [ "morph::ui::DocNodePtr", "dd/d39/document_8hpp.html#aae70bb9b0fa8cc016d2afb907d76bb7e", null ],
     [ "morph::ui::InstanceMode", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069ea", [
@@ -108,6 +109,8 @@ var document_8hpp =
     [ "morph::ui::detail::findKind", "dd/d39/document_8hpp.html#a3e278c51aea0b31b98c21da83efbe3e3", null ],
     [ "morph::ui::loadDocument", "dd/d39/document_8hpp.html#ad7dcdfd8c1f620ee9e35f6741b497aad", null ],
     [ "morph::ui::loadDocumentText", "dd/d39/document_8hpp.html#a76e8aa9369b168da3613fafebbc10f81", null ],
+    [ "morph::ui::recordingCatalog", "dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f", null ],
+    [ "morph::ui::loadRepeats", "dd/d39/document_8hpp.html#a6985289bfe833987a75416ba1e1aa742", null ],
     [ "morph::ui::loadTourText", "dd/d39/document_8hpp.html#aee00cff5c35c6c3b55e61074fd37eae2", null ],
     [ "morph::ui::nodeKinds", "dd/d39/document_8hpp.html#ad0aab0ab19d43a29248e8a7a68ddd7ce", null ],
     [ "morph::ui::partKinds", "dd/d39/document_8hpp.html#a4f06dbb7d6745e43eefd397f9bbd474e", null ],

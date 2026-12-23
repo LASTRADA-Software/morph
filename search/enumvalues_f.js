@@ -1,8 +1,8 @@
 var searchData=
 [
-  ['pagedown_0',['PageDown',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33',1,'morph::ui']]],
+  ['pagedown_0',['PageDown',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33',1,'PageDownmorph::ui'],['../d4/d97/chord_8hpp.html#a1709f3aa885e9621b9c801fa3413eadfaee3677bcca83ece9384b01e43952bf33',1,'PageDownmorph::ui::detail']]],
   ['pages_1',['Pages',['../dd/def/query_8hpp.html#af1630f4b464d7b96c9c466c7ef492f88a453aceb005ceaf54a47da15fee8b2a26',1,'morph::table']]],
-  ['pageup_2',['PageUp',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927',1,'morph::ui']]],
+  ['pageup_2',['PageUp',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927',1,'PageUpmorph::ui'],['../d4/d97/chord_8hpp.html#a1709f3aa885e9621b9c801fa3413eadfa9b869c510c75c5827ac82e49d4340927',1,'PageUpmorph::ui::detail']]],
   ['parallel_3',['Parallel',['../dc/dfd/control_8hpp.html#ac9b5149b64e788db3c18d8c5be3d552ca98402eecfbcefc336954458a01752131',1,'Parallelmorph::reactive'],['../d1/dc0/author_8hpp.html#a09f4371b2225fd190938f0d48a377ebba98402eecfbcefc336954458a01752131',1,'Parallelmorph::ui::author'],['../dd/d39/document_8hpp.html#a0876310d8741d2490f5e6df05ee936c2a98402eecfbcefc336954458a01752131',1,'Parallelmorph::ui']]],
   ['param_4',['Param',['../dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095ab7dccc7d9373cd4717256318909fcebe',1,'morph::ui::detail']]],
   ['part_5',['Part',['../dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a5bfce74acb2e639b27c22fd6464a59b9',1,'morph::ui::detail']]],

@@ -131,9 +131,13 @@ Inheritance diagram for morph::offline::IOfflineQueue:</div>
  <div class="center">
   <img src="../../d0/dc5/structmorph_1_1offline_1_1IOfflineQueue.png" usemap="#morph_3A_3Aoffline_3A_3AIOfflineQueue_map" alt=""/>
   <map id="morph_3A_3Aoffline_3A_3AIOfflineQueue_map" name="morph_3A_3Aoffline_3A_3AIOfflineQueue_map">
-<area href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html" title="Reference append-only, NDJSON-backed IOfflineQueue that persists payload, idempotencyKey,..." alt="morph::offline::FileOfflineQueue" shape="rect" coords="0,56,226,80"/>
-<area href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html" title="In-memory implementation of IOfflineQueue, owned by one executor." alt="morph::offline::InMemoryOfflineQueue" shape="rect" coords="236,56,462,80"/>
-<area href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html" title="Reference SQLite-backed IOfflineQueue: persists payload, idempotencyKey, and attempts across process ..." alt="morph::offline::SqliteOfflineQueue" shape="rect" coords="472,56,698,80"/>
+<area href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html" alt="morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;" shape="rect" coords="0,56,512,80"/>
+<area href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html" alt="morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;" shape="rect" coords="522,56,1034,80"/>
+<area href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html" alt="morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;" shape="rect" coords="1044,56,1556,80"/>
+<area href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html" title="The IOfflineQueue verbs of a queue whose state belongs to one executor, each forwarded to the state m..." alt="morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;" shape="rect" coords="1566,56,2078,80"/>
+<area href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html" title="Reference append-only, NDJSON-backed IOfflineQueue that persists payload, idempotencyKey,..." alt="morph::offline::FileOfflineQueue" shape="rect" coords="0,112,512,136"/>
+<area href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html" title="In-memory implementation of IOfflineQueue, owned by one executor." alt="morph::offline::InMemoryOfflineQueue" shape="rect" coords="522,112,1034,136"/>
+<area href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html" title="Reference SQLite-backed IOfflineQueue: persists payload, idempotencyKey, and attempts across process ..." alt="morph::offline::SqliteOfflineQueue" shape="rect" coords="1044,112,1556,136"/>
   </map>
 </div></div>
 <table class="memberdecls">
@@ -176,7 +180,7 @@ Protected Member Functions</h2></td></tr>
 <p>Items accumulate while the system is offline and are replayed by <span class="tt"><a class="el" href="../../d3/d55/classmorph_1_1offline_1_1SyncWorker.html" title="Replays queued actions from an IOfflineQueue on reconnect.">SyncWorker</a></span> on reconnect. The interface is intentionally minimal so that implementations can range from in-memory (<span class="tt"><a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html" title="In-memory implementation of IOfflineQueue, owned by one executor.">InMemoryOfflineQueue</a></span>) to SQLite or file-backed stores.</p>
 <dl class="section user"><dt>One owner</dt><dd>Every queue morph ships belongs to the executor it is given at construction. Its synchronous verbs answer only there; its writes (<span class="tt"><a class="el" href="#a1399eda29916d144d93c728f1e0d06e5" title="Removes the item identified by itemId.">markDone</a></span>, <span class="tt"><a class="el" href="#afe70e6b66397727a5e84b9235f64d1da" title="Persists an updated attempt count for an item. Default: no-op.">setAttempts</a></span>) run there, posted from anywhere else; a caller that is not on the owner asks through the completion overloads (<span class="tt"><a class="el" href="#a580ca19c41a025fd3a6f45f2f7fb9490" title="Appends payload to the queue with no idempotency key.">enqueue</a>(replyExec, …)</span>, <span class="tt">drain(replyExec)</span>, <span class="tt">size(replyExec)</span>). A <span class="tt"><a class="el" href="../../d3/d55/classmorph_1_1offline_1_1SyncWorker.html" title="Replays queued actions from an IOfflineQueue on reconnect.">SyncWorker</a></span> draining the queue runs on the queue's owner. See <span class="tt">docs/spec/offline/offline.md</span>, "One owner". </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00177">177</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00180">180</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a580ca19c41a025fd3a6f45f2f7fb9490" name="a580ca19c41a025fd3a6f45f2f7fb9490"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a580ca19c41a025fd3a6f45f2f7fb9490">&#9670;&#160;</a></span>enqueue() <span class="overload">[1/3]</span></h2>
@@ -210,7 +214,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A stable id that can be passed to <span class="tt"><a class="el" href="#a1399eda29916d144d93c728f1e0d06e5" title="Removes the item identified by itemId.">markDone()</a></span>. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#a128b884f80e0ad01d4c5142466b9c0b0">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#add838e99c2cec5205ae9a6e754f862b7">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a88bbf14621e61b7a11c6d390b80922e2">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Implemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#aedd3f1ae6f467b9c3848828cee2bb451">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>.</p>
 
 </div>
 </div>
@@ -264,9 +268,9 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A stable id that can be passed to <span class="tt"><a class="el" href="#a1399eda29916d144d93c728f1e0d06e5" title="Removes the item identified by itemId.">markDone()</a></span>. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#afa95d94e2a430047b9252c0f52d65fce">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#a09bb85941338ca833b3815a9e77f2380">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#aa3342ce935ef2cae8b2c7390c00d9175">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a6d2cb45821f265a3056004b7e5a12c37">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00250">250</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +302,7 @@ Protected Member Functions</h2></td></tr>
 <dl class="section user"><dt>Enqueue order is the implementation's to keep; the id does not imply it</dt><dd>"Enqueue order" is a property this method <b>requires</b> and that <span class="tt"><a class="el" href="../../d0/df8/structmorph_1_1offline_1_1QueueItem.html#a2a14f744ed7ff3f42104b17239932e84" title="Stable identifier assigned at enqueue time.">QueueItem::id</a></span> does not supply. Every implementation morph ships mints ids that happen to increase with insertion — an in-memory counter, a file offset, SQLite's <span class="tt">INTEGER PRIMARY KEY AUTOINCREMENT</span> — so each of them satisfies this method by presenting rows ordered by id. That is a property of those three stores, not of the type: a <span class="tt">uint64_t</span> neither promises monotonicity nor rules out an id minted from a GUID, a content hash, or a sharded sequence, and a store that reuses the id of a removed row does not order correctly either. An implementation over such a store must carry its own insertion sequence and order on <em>that</em>; ordering by the id would compile, survive a casual smoke test, and replay a user's actions out of order. <span class="tt">tests/offline_queue_conformance.hpp</span> asserts the ordering, so an implementation that gets this wrong fails there. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>Snapshot of all pending items. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#ac85206bc18b57fcf9f75c8e541e27286">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#a5e86e43f6de125aacba972686352c6a3">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a7d84c59b8a7487daff9ae3d10b8ae868">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Implemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#afc9519f46da1e908fe02bdb515661ef2">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>.</p>
 
 </div>
 </div>
@@ -333,7 +337,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Implemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#a4be4a6a891c066c4c0af7e902f101739">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#acf32c7e9f21fcd15b45be6cc41ea1c4a">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#af7af4a3bd277014c911b0e3d4652a398">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Implemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab72b3b9cbb5a3e9cd1405ae2edd1d1ee">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab72b3b9cbb5a3e9cd1405ae2edd1d1ee">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab72b3b9cbb5a3e9cd1405ae2edd1d1ee">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab72b3b9cbb5a3e9cd1405ae2edd1d1ee">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
 </div>
 </div>
@@ -363,9 +367,9 @@ Protected Member Functions</h2></td></tr>
 <p>Returns the number of pending items without removing them. </p>
 <p>Default implementation calls <span class="tt"><a class="el" href="#ad11f945b889e1f6d582a6bbd4fdfeaa5" title="Returns all pending items in enqueue order without removing them.">drain()</a>.<a class="el" href="#ac534551aa850902cd9b8fd45e134ade3" title="Returns the number of pending items without removing them.">size()</a></span> — correct but O(n) and allocates a full snapshot vector to answer a size query. Override for an O(1) or index-backed answer. </p><dl class="section return"><dt>Returns</dt><dd>Current pending item count. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#af96a2cf6553f3a44390fe07629b2d4a2">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#a60f482c2c96bcedf88298b9f4357d9f0">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a6ba81485a0911150f8aa9919869fa67c">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a51a98222bfc81ddfbbdf237962c08193">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00289">289</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00292">292</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -395,9 +399,9 @@ Protected Member Functions</h2></td></tr>
 <p>Returns the configured maximum depth, or <span class="tt">std::nullopt</span> if unbounded. </p>
 <p>Default: <span class="tt">std::nullopt</span> (unbounded) — preserves current behavior for any <span class="tt"><a class="el" href="../../d0/dc5/structmorph_1_1offline_1_1IOfflineQueue.html" title="Interface for durable storage of actions that could not be delivered.">IOfflineQueue</a></span> subclass that predates this method. </p><dl class="section return"><dt>Returns</dt><dd>The capacity <span class="tt"><a class="el" href="#a580ca19c41a025fd3a6f45f2f7fb9490" title="Appends payload to the queue with no idempotency key.">enqueue()</a></span> enforces, or <span class="tt">std::nullopt</span> if none. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#a1fdfff80a8b535fb2c19621d6cf13d4e">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#af3f1c800c9e4e8030dc28ffc0fc3cdf3">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a502fb36fc3b6d06d0b71562886764d70">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ae7347c8ff3268ecd8a35fc452e6d4d68">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ae7347c8ff3268ecd8a35fc452e6d4d68">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ae7347c8ff3268ecd8a35fc452e6d4d68">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ae7347c8ff3268ecd8a35fc452e6d4d68">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -437,9 +441,9 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#aa2f0108bf94c389f23caaaeda9aaa8be">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#aa95d031d5173014fe54d1052744828e4">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a75a81df376f6ce54a8acc5e076881912">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab18abefaf925251a504befe963867d66">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab18abefaf925251a504befe963867d66">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab18abefaf925251a504befe963867d66">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#ab18abefaf925251a504befe963867d66">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00312">312</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00315">315</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -486,7 +490,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The id <span class="tt">enqueue(payload, idempotencyKey)</span> would have returned, or the error it would have thrown. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00325">325</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00328">328</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -522,7 +526,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <span class="tt"><a class="el" href="#ad11f945b889e1f6d582a6bbd4fdfeaa5" title="Returns all pending items in enqueue order without removing them.">drain()</a></span> would have returned. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00338">338</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -558,7 +562,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <span class="tt"><a class="el" href="#ac534551aa850902cd9b8fd45e134ade3" title="Returns the number of pending items without removing them.">size()</a></span> would have returned. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00348">348</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -605,9 +609,9 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new item's id, or the enqueue's error. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#abedec619297ff9d25cb7200d8d45eb6b">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#a2d00eed781a2f59c618cefe7567b5654">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a205034e2a82b8f881cf8ede9d49932d2">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a2c77a78d4a9be6971bdb1e4a898f0cf6">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a2c77a78d4a9be6971bdb1e4a898f0cf6">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a2c77a78d4a9be6971bdb1e4a898f0cf6">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a2c77a78d4a9be6971bdb1e4a898f0cf6">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00358">358</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00361">361</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -643,9 +647,9 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The pending items. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#a97bd51261e65622c44abaa173b241767">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#ae2836df8cbc154fa062565c2a9272426">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a207537ea6c74d508d26fea3b4290064b">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#aa85b8fb415c3738541d71ad02621f302">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#aa85b8fb415c3738541d71ad02621f302">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#aa85b8fb415c3738541d71ad02621f302">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#aa85b8fb415c3738541d71ad02621f302">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00368">368</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00371">371</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -681,9 +685,9 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The pending item count. </dd></dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#a93b417af06463ccaad0c710d7301e293">morph::offline::FileOfflineQueue</a>, <a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html#aa5126ca0f0ea8462766820582f6612e2">morph::offline::InMemoryOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a8886f60a053e48edebb040e260d947a8">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#abce81dff3063023b0a13384cf68c8057">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#abce81dff3063023b0a13384cf68c8057">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#abce81dff3063023b0a13384cf68c8057">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#abce81dff3063023b0a13384cf68c8057">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00380">380</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>
@@ -723,9 +727,9 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#af6a72b2805560d317866b924d4cb8039">morph::offline::FileOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a158cd872caa3d353fd4a7a04e0327b5c">morph::offline::SqliteOfflineQueue</a>.</p>
+<p>Reimplemented in <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a307da11d340eb0439322e22da8319d46">morph::offline::OwnedOfflineQueue&lt; Queue, Name &gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a307da11d340eb0439322e22da8319d46">morph::offline::OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;</a>, <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a307da11d340eb0439322e22da8319d46">morph::offline::OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;</a>, and <a class="el" href="../../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html#a307da11d340eb0439322e22da8319d46">morph::offline::OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00395">395</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>

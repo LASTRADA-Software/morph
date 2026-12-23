@@ -146,11 +146,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:aab630debe13f40e27fd0d56b871ea9d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reply's <span class="tt"><a class="el" href="#aab630debe13f40e27fd0d56b871ea9d1" title="The reply&#39;s failed.">failed</a></span>.  <br /></td></tr>
 <tr class="memitem:aeec01e90dbe57227a60bcb0ef26c05dd" id="r_aeec01e90dbe57227a60bcb0ef26c05dd"><td class="memItemLeft">std::span&lt; std::int64_t const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aeec01e90dbe57227a60bcb0ef26c05dd">indices</a></td></tr>
 <tr class="memdesc:aeec01e90dbe57227a60bcb0ef26c05dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reply's <span class="tt"><a class="el" href="#aeec01e90dbe57227a60bcb0ef26c05dd" title="The reply&#39;s indices.">indices</a></span>.  <br /></td></tr>
+<tr class="memitem:a61442abb262e04c96b4beea49fb96140" id="r_a61442abb262e04c96b4beea49fb96140"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a61442abb262e04c96b4beea49fb96140">malformed</a></td></tr>
+<tr class="memdesc:a61442abb262e04c96b4beea49fb96140"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the reply's unloaded-level members are malformed (<span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#aeb09bc53ea34abb81b3ae8ebb8373da0" title="Why a page&#39;s members that say what is unloaded break the shapes a writer produces,...">partialPageProblem</a></span>); empty when they are not, or when the reply was already checked where it was decoded.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a window reads of a reply besides its rows' content. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01598">1598</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01619">1619</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="accd0cffea74ffc09c5e461f1dcd6cd38" name="accd0cffea74ffc09c5e461f1dcd6cd38"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#accd0cffea74ffc09c5e461f1dcd6cd38">&#9670;&#160;</a></span>keys</h2>
@@ -166,7 +168,7 @@ Public Attributes</h2></td></tr>
 
 <p>One key per row; empty when the window has no key function. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01600">1600</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01621">1621</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +186,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows in the reply. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01602">1602</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01623">1623</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +204,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#a82062c4449d0b584f2fa560aa344666f" title="The reply&#39;s unloadedRows.">unloadedRows</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01604">1604</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01625">1625</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +222,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#a8ab13d9feeee8b537e548c0a16dbf44d" title="The reply&#39;s total.">total</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01606">1606</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01627">1627</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +240,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#ab8244e49445ceee9aefe5cbb5cf27759" title="The reply&#39;s totalKind.">totalKind</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01608">1608</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01629">1629</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +258,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#a43d295886800d6c92c9222aee3cd5559" title="The reply&#39;s undecided.">undecided</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01610">1610</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01631">1631</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +276,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#a1694953e052909ffbd3085015ceae0fa" title="The reply&#39;s awaiting.">awaiting</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01612">1612</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01633">1633</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +294,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#aab630debe13f40e27fd0d56b871ea9d1" title="The reply&#39;s failed.">failed</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01614">1614</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01635">1635</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +312,25 @@ Public Attributes</h2></td></tr>
 
 <p>The reply's <span class="tt"><a class="el" href="#aeec01e90dbe57227a60bcb0ef26c05dd" title="The reply&#39;s indices.">indices</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01616">1616</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01637">1637</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a61442abb262e04c96b4beea49fb96140" name="a61442abb262e04c96b4beea49fb96140"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a61442abb262e04c96b4beea49fb96140">&#9670;&#160;</a></span>malformed</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::table::detail::WindowReply::malformed</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Why the reply's unloaded-level members are malformed (<span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#aeb09bc53ea34abb81b3ae8ebb8373da0" title="Why a page&#39;s members that say what is unloaded break the shapes a writer produces,...">partialPageProblem</a></span>); empty when they are not, or when the reply was already checked where it was decoded. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01640">1640</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

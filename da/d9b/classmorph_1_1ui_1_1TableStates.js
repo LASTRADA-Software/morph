@@ -8,6 +8,9 @@ var classmorph_1_1ui_1_1TableStates =
     [ "flush", "da/d9b/classmorph_1_1ui_1_1TableStates.html#ae478cb8b5ce9860845bcb7fb20662ee5", null ],
     [ "onSaveFailed", "da/d9b/classmorph_1_1ui_1_1TableStates.html#ae36a1dd9a530ddac6e3fc0aad6d759db", null ],
     [ "wordFailures", "da/d9b/classmorph_1_1ui_1_1TableStates.html#a734b15c2946694eccf8bb8ecff795bb4", null ],
+    [ "worded", "da/d9b/classmorph_1_1ui_1_1TableStates.html#a0a3a5c93c2cecd49aeb932b55e5b0d45", null ],
     [ "store", "da/d9b/classmorph_1_1ui_1_1TableStates.html#a63ab7b68a05e256421bda22e23a24de4", null ],
+    [ "onAnswer", "da/d9b/classmorph_1_1ui_1_1TableStates.html#ab424b07323e383cba34770e864d328fd", null ],
+    [ "onAnswer", "da/d9b/classmorph_1_1ui_1_1TableStates.html#a2263d2bf1d6f5d087b55e0f809d9b206", null ],
     [ "keep", "da/d9b/classmorph_1_1ui_1_1TableStates.html#a65d1342c09c69c2e8ae6c1337b922f3d", null ]
 ];

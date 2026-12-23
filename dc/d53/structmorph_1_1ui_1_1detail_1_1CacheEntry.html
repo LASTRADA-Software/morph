@@ -151,6 +151,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a279cd6cf379e0e908e9c16698d75b311"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a reply has been applied.  <br /></td></tr>
 <tr class="memitem:a99a70c9838baccc92eb39e52c8af2f8f" id="r_a99a70c9838baccc92eb39e52c8af2f8f"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a99a70c9838baccc92eb39e52c8af2f8f">error</a></td></tr>
 <tr class="memdesc:a99a70c9838baccc92eb39e52c8af2f8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's text; empty when none.  <br /></td></tr>
+<tr class="memitem:aa1bab575d98bc3cba8ea1979da98269a" id="r_aa1bab575d98bc3cba8ea1979da98269a"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aa1bab575d98bc3cba8ea1979da98269a">errorDetail</a></td></tr>
+<tr class="memdesc:aa1bab575d98bc3cba8ea1979da98269a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's own text, which <span class="tt"><a class="el" href="#a99a70c9838baccc92eb39e52c8af2f8f" title="The last failure&#39;s text; empty when none.">error</a></span> words for a person: what a developer reads in the inspector; empty when none. Set and cleared with <span class="tt"><a class="el" href="#a99a70c9838baccc92eb39e52c8af2f8f" title="The last failure&#39;s text; empty when none.">error</a></span>, and never read by a document.  <br /></td></tr>
 <tr class="memitem:aa72e43351ffc3fc2a72894e03bfb4b4e" id="r_aa72e43351ffc3fc2a72894e03bfb4b4e"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa72e43351ffc3fc2a72894e03bfb4b4e">errorKind</a></td></tr>
 <tr class="memdesc:aa72e43351ffc3fc2a72894e03bfb4b4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's kind; empty when none.  <br /></td></tr>
 <tr class="memitem:ab16bce680eb8672ba444d958f0d8e2f5" id="r_ab16bce680eb8672ba444d958f0d8e2f5"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab16bce680eb8672ba444d958f0d8e2f5">refusal</a></td></tr>
@@ -183,7 +185,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One entry of the session's query cache (spec 5 §5): one request in flight, one value, one error. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00543">543</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00545">545</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae86064029ebd617463b2cd6af515a2f9" name="ae86064029ebd617463b2cd6af515a2f9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae86064029ebd617463b2cd6af515a2f9">&#9670;&#160;</a></span>CacheEntry()</h2>
@@ -216,7 +218,7 @@ Public Attributes</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00546">546</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00548">548</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +272,7 @@ Public Attributes</h2></td></tr>
 
 <p>The cache key: model type, instance, action and canonical body. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00555">555</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -288,7 +290,7 @@ Public Attributes</h2></td></tr>
 
 <p>The model type. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00559">559</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -306,7 +308,7 @@ Public Attributes</h2></td></tr>
 
 <p>The action. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00559">559</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -324,7 +326,7 @@ Public Attributes</h2></td></tr>
 
 <p>The body's JSON text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00563">563</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -342,7 +344,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it is an <span class="tt"><a class="el" href="#a223fed46659af4ae7ca88d2a68616924" title="Whether it is an evaluate query.">evaluate</a></span> query. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00563">563</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -360,7 +362,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value shown: the confirmed value with the optimistic layers over it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -378,7 +380,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether a reply has been applied. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -396,7 +398,25 @@ Public Attributes</h2></td></tr>
 
 <p>The last failure's text; empty when none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00571">571</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa1bab575d98bc3cba8ea1979da98269a" name="aa1bab575d98bc3cba8ea1979da98269a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa1bab575d98bc3cba8ea1979da98269a">&#9670;&#160;</a></span>errorDetail</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::detail::CacheEntry::errorDetail</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The last failure's own text, which <span class="tt"><a class="el" href="#a99a70c9838baccc92eb39e52c8af2f8f" title="The last failure&#39;s text; empty when none.">error</a></span> words for a person: what a developer reads in the inspector; empty when none. Set and cleared with <span class="tt"><a class="el" href="#a99a70c9838baccc92eb39e52c8af2f8f" title="The last failure&#39;s text; empty when none.">error</a></span>, and never read by a document. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00574">574</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -414,7 +434,7 @@ Public Attributes</h2></td></tr>
 
 <p>The last failure's kind; empty when none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00571">571</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00576">576</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +452,7 @@ Public Attributes</h2></td></tr>
 
 <p>The last failure's action refusal; <span class="tt">null</span> when none or when it was not a refusal. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00573">573</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -450,7 +470,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether a request is in flight. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00575">575</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00580">580</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +488,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value the server last confirmed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00577">577</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00582">582</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -486,7 +506,7 @@ Public Attributes</h2></td></tr>
 
 <p>The optimistic writes still waiting, oldest first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00584">584</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -504,7 +524,7 @@ Public Attributes</h2></td></tr>
 
 <p>The generation of the request in flight; a reply of an older one is dropped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00581">581</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -522,7 +542,7 @@ Public Attributes</h2></td></tr>
 
 <p>When the last reply was applied. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00583">583</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00588">588</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -540,7 +560,7 @@ Public Attributes</h2></td></tr>
 
 <p>Marked stale by a <span class="tt">refetch</span>, a backend switch or a change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00585">585</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00590">590</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -558,7 +578,7 @@ Public Attributes</h2></td></tr>
 
 <p>Marked stale while a fetch was in flight: that fetch may have read before the change, so when it settles the entry stays stale and fetches once more. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00588">588</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00593">593</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -576,7 +596,7 @@ Public Attributes</h2></td></tr>
 
 <p>The mounted queries using it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00590">590</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00595">595</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -594,7 +614,7 @@ Public Attributes</h2></td></tr>
 
 <p>The eviction timer, while no query uses it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00592">592</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00597">597</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -612,7 +632,7 @@ Public Attributes</h2></td></tr>
 
 <p>The fields never cached. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00594">594</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00599">599</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -630,7 +650,7 @@ Public Attributes</h2></td></tr>
 
 <p>The alias's instance token the entry was read through. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00596">596</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00601">601</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -648,7 +668,7 @@ Public Attributes</h2></td></tr>
 
 <p>The records the entry's action returns, with the key field and paths of each; empty for an <span class="tt"><a class="el" href="#a223fed46659af4ae7ca88d2a68616924" title="Whether it is an evaluate query.">evaluate</a></span> entry, which holds none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00599">599</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00604">604</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

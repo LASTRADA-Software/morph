@@ -415,7 +415,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/dd2/ws__con
 <div class="line"><a id="l00293" name="l00293"></a><span class="lineno">  293</span><span class="comment">/// @p timeout bounds the whole read, from the first byte to the terminator:</span></div>
 <div class="line"><a id="l00294" name="l00294"></a><span class="lineno">  294</span><span class="comment">/// a loop timer closes the socket when it runs out, so a peer that dribbles</span></div>
 <div class="line"><a id="l00295" name="l00295"></a><span class="lineno">  295</span><span class="comment">/// one byte at a time cannot stretch the handshake past it. The header is</span></div>
-<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span><span class="comment">/// capped at 64 KiB, checked before each read, like `readHttpHeaderBlock`.</span></div>
+<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span><span class="comment">/// capped at 64 KiB, checked before each read.</span></div>
 <div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span><span class="comment">/// @param conn    The connection; must have no other read outstanding.</span></div>
 <div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span><span class="comment">/// @param timeout Bound on the whole read; zero disables it.</span></div>
 <div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span><span class="comment">/// @return The header and any bytes read past it, or `std::nullopt` if the</span></div>

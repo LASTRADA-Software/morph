@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d9/d37/task__h
 <div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;functional&gt;</span></div>
 <div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;memory&gt;</span></div>
 <div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;morph/export.hpp&gt;</span></div>
-<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;optional&gt;</span></div>
+<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;stdexcept&gt;</span></div>
 <div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span><span class="preprocessor">#include &lt;thread&gt;</span></div>
 <div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span><span class="preprocessor">#include &lt;utility&gt;</span></div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span> </div>
@@ -342,52 +342,108 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d9/d37/task__h
 <div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>    std::coroutine_handle&lt;promise_type&gt; handle;</div>
 <div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>};</div>
 <div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span><span class="comment"></span> </div>
-<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span><span class="comment">/// @brief The driver body: awaits @p task and hands its outcome to @p done.</span></div>
-<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
-<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span><span class="comment">/// @param executor The handler&#39;s resumer. Held in the frame, so it lives until</span></div>
-<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span><span class="comment">///        the handler has finished whatever holds it besides.</span></div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span><span class="comment">/// @param task     The handler&#39;s Task, not yet started.</span></div>
-<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span><span class="comment">/// @param done     Called once, on the strand, with the result or the exception.</span></div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span><span class="comment">/// @return The suspended driver.</span></div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>TaskHandlerDriver driveTaskHandler(std::shared_ptr&lt;::morph::exec::detail::TaskResumer&gt; executor,</div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>                                   ::core::async::Task&lt;R&gt; task,</div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>                                   std::function&lt;<span class="keywordtype">void</span>(std::optional&lt;R&gt;, std::exception_ptr)&gt; done) {</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>    <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(executor);</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>    std::optional&lt;R&gt; result;</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>    std::exception_ptr error;</div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>    <span class="keywordflow">try</span> {</div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>        <span class="comment">// The await is its own statement: MSVC cannot tail-call a call that</span></div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>        <span class="comment">// shares a full-expression with a `co_await` (C4737).</span></div>
-<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>        R value = <span class="keyword">co_await</span> std::move(task);</div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>        result.emplace(std::move(value));</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>    } <span class="keywordflow">catch</span> (...) {</div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>        error = std::current_exception();</div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>    }</div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>    done(std::move(result), error);</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>}</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span><span class="comment"></span> </div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span><span class="comment">/// @brief Starts a Task handler on the model&#39;s strand, in the calling strand task.</span></div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span><span class="comment">///</span></div>
-<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span><span class="comment">/// The handler&#39;s first step runs here, inside @p executor -- the current</span></div>
-<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span><span class="comment">/// executor, with the action&#39;s session -- and with the stop token set; every</span></div>
-<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span><span class="comment">/// later step is resumed through @p executor, on the same strand.</span></div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
-<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span><span class="comment">/// @param executor The handler&#39;s resumer.</span></div>
-<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span><span class="comment">/// @param task     The handler&#39;s Task, as the handler call returned it.</span></div>
-<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span><span class="comment">/// @param token    The stop token the handler observes.</span></div>
-<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span><span class="comment">/// @param done     Called once, on the strand, with the result or the exception.</span></div>
-<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
-<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span><span class="keywordtype">void</span> startTaskHandler(<span class="keyword">const</span> std::shared_ptr&lt;::morph::exec::detail::TaskResumer&gt;&amp; executor, ::core::async::Task&lt;R&gt; task,</div>
-<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>                      ::core::async::StopToken token, std::function&lt;<span class="keywordtype">void</span>(std::optional&lt;R&gt;, std::exception_ptr)&gt; done) {</div>
-<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>    <span class="keyword">auto</span> driver = driveTaskHandler&lt;R&gt;(executor, std::move(task), std::move(done));</div>
-<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>    driver.handle.promise().token = std::move(token);</div>
-<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>    executor-&gt;resumeHere(driver.handle);</div>
-<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>}</div>
-<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span> </div>
-<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>}  <span class="comment">// namespace detail</span></div>
-<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span> </div>
-<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>}  <span class="comment">// namespace morph::model</span></div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span><span class="comment">/// @brief What a Task handler&#39;s driver is told when the handler completes: the</span></div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span><span class="comment">///        handler&#39;s result in place, or its exception.</span></div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span><span class="comment">///</span></div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span><span class="comment">/// `result` points into the handler&#39;s Task promise, and is valid only for the</span></div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span><span class="comment">/// call; it is null exactly when `error` is set.</span></div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span><span class="keyword">using </span>TaskHandlerDone = std::function&lt;void(R* result, <span class="keyword">const</span> std::exception_ptr&amp; error)&gt;;</div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span><span class="comment"></span> </div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span><span class="comment">/// @brief Awaits a Task handler&#39;s completion and yields nothing.</span></div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span><span class="comment">///</span></div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span><span class="comment">/// `core::async::Task`&#39;s own awaiter returns the result by value, so a throw from</span></div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span><span class="comment">/// that move would come out of the same `co_await` as the handler&#39;s exception,</span></div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span><span class="comment">/// after the handler&#39;s mutation committed. This awaiter only starts the handler</span></div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span><span class="comment">/// and resumes the driver when it ends; the driver reads the outcome from the</span></div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span><span class="comment">/// handler&#39;s promise, where the result stays until the call has settled.</span></div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span><span class="comment">/// It does what `Task`&#39;s awaiter does on suspension for an awaiting coroutine</span></div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span><span class="comment">/// that carries no chain root, as the driver does not: it links the driver as</span></div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span><span class="comment">/// the continuation and passes its stop token down.</span></div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span><span class="keyword">class </span>TaskHandlerCompletion {</div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span><span class="keyword">public</span>:<span class="comment"></span></div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span><span class="comment">    /// @brief The handler&#39;s coroutine handle.</span></div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>    <span class="keyword">using </span>Handle = ::core::async::Task&lt;R&gt;::HandleType;</div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span><span class="comment"></span> </div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span><span class="comment">    /// @param handler The handler&#39;s frame, owned elsewhere; may be empty.</span></div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>    <span class="keyword">explicit</span> TaskHandlerCompletion(Handle handler) noexcept : _handler{handler}, _ready{!handler || handler.done()} {}</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span><span class="comment"></span> </div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span><span class="comment">    /// @return Whether there is nothing to wait for: no frame, or one already finished.</span></div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>    [[nodiscard]] <span class="keywordtype">bool</span> await_ready() <span class="keyword">const</span> <span class="keyword">noexcept</span> { <span class="keywordflow">return</span> _ready; }</div>
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span><span class="comment"></span> </div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span><span class="comment">    /// @brief Makes @p driver the handler&#39;s continuation, gives the handler the</span></div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span><span class="comment">    ///        driver&#39;s stop token, and starts the handler.</span></div>
+<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span><span class="comment">    /// @param driver The awaiting driver.</span></div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span><span class="comment">    /// @return The handler, resumed by symmetric transfer.</span></div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>    [[nodiscard]] std::coroutine_handle&lt;&gt; await_suspend(</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>        std::coroutine_handle&lt;TaskHandlerDriver::promise_type&gt; driver) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        <span class="keyword">auto</span>&amp; promise = _handler.promise();</div>
+<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>        promise.continuation = driver;</div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>        promise.setStopToken(driver.promise().stopToken());</div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>        <span class="keywordflow">return</span> _handler;</div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>    }</div>
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span><span class="comment"></span> </div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span><span class="comment">    /// @brief Yields nothing: the outcome is read from the handler&#39;s promise.</span></div>
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>    <span class="keywordtype">void</span> await_resume() <span class="keyword">const</span> <span class="keyword">noexcept</span> {}</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span> </div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>    Handle _handler;</div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    <span class="keywordtype">bool</span> _ready;</div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>};</div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span><span class="comment"></span> </div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span><span class="comment">/// @brief The driver body: awaits @p task and hands its outcome to @p done.</span></div>
+<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span><span class="comment">///</span></div>
+<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span><span class="comment">/// The result is never moved here: @p done receives it in the handler&#39;s</span></div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span><span class="comment">/// promise, so every move of it is the settling code&#39;s, after the commit, where</span></div>
+<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span><span class="comment">/// a throw is a recording failure rather than the handler&#39;s. The handler&#39;s frame</span></div>
+<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span><span class="comment">/// is freed after @p done returns, and before @p done itself is.</span></div>
+<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
+<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span><span class="comment">/// @param executor The handler&#39;s resumer. Held in the frame, so it lives until</span></div>
+<div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span><span class="comment">///        the handler has finished whatever holds it besides.</span></div>
+<div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span><span class="comment">/// @param task     The handler&#39;s Task, not yet started.</span></div>
+<div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span><span class="comment">/// @param done     Called once, on the strand, with the result or the exception.</span></div>
+<div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span><span class="comment">/// @return The suspended driver.</span></div>
+<div class="line"><a id="l00283" name="l00283"></a><span class="lineno">  283</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
+<div class="line"><a id="l00284" name="l00284"></a><span class="lineno">  284</span>TaskHandlerDriver driveTaskHandler(std::shared_ptr&lt;::morph::exec::detail::TaskResumer&gt; executor,</div>
+<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>                                   ::core::async::Task&lt;R&gt; task, TaskHandlerDone&lt;R&gt; done) {</div>
+<div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>    <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(executor);</div>
+<div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span>    <span class="comment">// A local, not the parameter, so the handler&#39;s frame is freed when the body</span></div>
+<div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span>    <span class="comment">// ends: before the parameters, and so before what `done` keeps alive.</span></div>
+<div class="line"><a id="l00289" name="l00289"></a><span class="lineno">  289</span>    <span class="keyword">auto</span> handler = std::move(task);</div>
+<div class="line"><a id="l00290" name="l00290"></a><span class="lineno">  290</span>    <span class="keyword">co_await</span> TaskHandlerCompletion&lt;R&gt;{handler.handle()};</div>
+<div class="line"><a id="l00291" name="l00291"></a><span class="lineno">  291</span>    <span class="keywordflow">if</span> (!handler.handle()) {</div>
+<div class="line"><a id="l00292" name="l00292"></a><span class="lineno">  292</span>        done(<span class="keyword">nullptr</span>, std::make_exception_ptr(std::logic_error{<span class="stringliteral">&quot;a Task handler returned a Task owning no frame&quot;</span>}));</div>
+<div class="line"><a id="l00293" name="l00293"></a><span class="lineno">  293</span>        <span class="keyword">co_return</span>;</div>
+<div class="line"><a id="l00294" name="l00294"></a><span class="lineno">  294</span>    }</div>
+<div class="line"><a id="l00295" name="l00295"></a><span class="lineno">  295</span>    <span class="keyword">auto</span>&amp; promise = handler.handle().promise();</div>
+<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span>    done(promise.exception ? <span class="keyword">nullptr</span> : &amp;*promise.result, promise.exception);</div>
+<div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span>}</div>
+<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span><span class="comment"></span> </div>
+<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span><span class="comment">/// @brief Starts a Task handler on the model&#39;s strand, in the calling strand task.</span></div>
+<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span><span class="comment">///</span></div>
+<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span><span class="comment">/// The handler&#39;s first step runs here, inside @p executor -- the current</span></div>
+<div class="line"><a id="l00302" name="l00302"></a><span class="lineno">  302</span><span class="comment">/// executor, with the action&#39;s session -- and with the stop token set; every</span></div>
+<div class="line"><a id="l00303" name="l00303"></a><span class="lineno">  303</span><span class="comment">/// later step is resumed through @p executor, on the same strand.</span></div>
+<div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span><span class="comment">/// @tparam R The handler&#39;s result type.</span></div>
+<div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span><span class="comment">/// @param executor The handler&#39;s resumer.</span></div>
+<div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span><span class="comment">/// @param task     The handler&#39;s Task, as the handler call returned it.</span></div>
+<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span><span class="comment">/// @param token    The stop token the handler observes.</span></div>
+<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span><span class="comment">/// @param done     Called once, on the strand, with the result in place or the</span></div>
+<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span><span class="comment">///                 exception; see `TaskHandlerDone`.</span></div>
+<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> R&gt;</div>
+<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span><span class="keywordtype">void</span> startTaskHandler(<span class="keyword">const</span> std::shared_ptr&lt;::morph::exec::detail::TaskResumer&gt;&amp; executor, ::core::async::Task&lt;R&gt; task,</div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>                      ::core::async::StopToken token, TaskHandlerDone&lt;R&gt; done) {</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>    <span class="keyword">auto</span> driver = driveTaskHandler&lt;R&gt;(executor, std::move(task), std::move(done));</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>    driver.handle.promise().token = std::move(token);</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>    executor-&gt;resumeHere(driver.handle);</div>
+<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span>}</div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span> </div>
+<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>}  <span class="comment">// namespace detail</span></div>
+<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span> </div>
+<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span>}  <span class="comment">// namespace morph::model</span></div>
 <div class="ttc" id="astrand_8hpp_html"><div class="ttname"><a href="../../de/dc1/strand_8hpp.html">strand.hpp</a></div><div class="ttdoc">morph&#39;s strands: one per model instance, from core-cpp&#39;s core::async::KeyedStrands,...</div></div>
 <div class="ttc" id="astructmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4_html_a1e700da0ae24555852f1789eda3a35d7"><div class="ttname"><a href="../../d6/dad/structmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4.html#a1e700da0ae24555852f1789eda3a35d7">morph::model::HandlerResult&lt;::core::async::Task&lt; R &gt; &gt;::type</a></div><div class="ttdeci">R type</div><div class="ttdoc">The action&#39;s result type: what the Task produces.</div><div class="ttdef"><b>Definition</b> <a href="#l00047">task_handler.hpp:47</a></div></div>
 <div class="ttc" id="astructmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4_html_a22c9f56829837fd82875b7e6a3e82ef4"><div class="ttname"><a href="../../d6/dad/structmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4.html#a22c9f56829837fd82875b7e6a3e82ef4">morph::model::HandlerResult&lt;::core::async::Task&lt; R &gt; &gt;::isTask</a></div><div class="ttdeci">static constexpr bool isTask</div><div class="ttdoc">Whether the handler is a coroutine returning core::async::Task.</div><div class="ttdef"><b>Definition</b> <a href="#l00049">task_handler.hpp:49</a></div></div>

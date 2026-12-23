@@ -21,5 +21,7 @@ var searchData=
   ['groupcolumn_18',['GroupColumn',['../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html',1,'morph::table::CompiledFilter']]],
   ['groupdraft_19',['GroupDraft',['../d9/d65/structmorph_1_1ui_1_1GroupDraft.html',1,'morph::ui']]],
   ['groupfilter_20',['GroupFilter',['../d0/d05/structmorph_1_1table_1_1GroupFilter.html',1,'morph::table']]],
-  ['groupoptions_21',['GroupOptions',['../d7/d69/structmorph_1_1ui_1_1author_1_1GroupOptions.html',1,'morph::ui::author']]]
+  ['groupoptions_21',['GroupOptions',['../d7/d69/structmorph_1_1ui_1_1author_1_1GroupOptions.html',1,'morph::ui::author']]],
+  ['guardedwrite_22',['GuardedWrite',['../d1/d60/structmorph_1_1offline_1_1GuardedWrite.html',1,'morph::offline']]],
+  ['guardedwriteerror_23',['GuardedWriteError',['../d5/d00/classmorph_1_1offline_1_1GuardedWriteError.html',1,'morph::offline']]]
 ];

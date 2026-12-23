@@ -8,5 +8,6 @@ var structmorph_1_1ui_1_1InspectedQuery =
     [ "key", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#af564296cceacdd121437a3b97503741d", null ],
     [ "state", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#a4016116f03f4fc5a752662f43e4cb422", null ],
     [ "age", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#a2d85b113fe4e38c613345aa1b6a86501", null ],
-    [ "lastError", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#a180fb02929049cb7667fccce9328eb7f", null ]
+    [ "lastError", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#a180fb02929049cb7667fccce9328eb7f", null ],
+    [ "shownError", "d4/d2f/structmorph_1_1ui_1_1InspectedQuery.html#abf53a7b71627a2da70c4d4c3fc5fbd5b", null ]
 ];

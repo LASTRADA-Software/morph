@@ -307,6 +307,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ae93ef5c4abccbddcfd26a0a68797030b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks <code class="param">query</code> against the table's columns and <code class="param">limits</code>.  <br /></td></tr>
 <tr class="memitem:a54eba96b754b614b09949c787d5625dd" id="r_a54eba96b754b614b09949c787d5625dd"><td class="memItemLeft">MORPH_API std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a54eba96b754b614b09949c787d5625dd">morph::table::detail::sortedLevels</a> (std::vector&lt; std::string_view &gt; levels)</td></tr>
 <tr class="memdesc:a54eba96b754b614b09949c787d5625dd"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">levels</code> sorted, each once.  <br /></td></tr>
+<tr class="memitem:aeb09bc53ea34abb81b3ae8ebb8373da0" id="r_aeb09bc53ea34abb81b3ae8ebb8373da0"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aeb09bc53ea34abb81b3ae8ebb8373da0">morph::table::detail::partialPageProblem</a> (std::span&lt; <a class="el" href="../../d4/d35/structmorph_1_1table_1_1UnloadedRow.html">UnloadedRow</a> const &gt; unloadedRows, std::size_t rows, std::span&lt; std::string const &gt; awaiting, std::span&lt; std::string const &gt; failed, std::span&lt; std::string const &gt; knownLevels, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits)</td></tr>
+<tr class="memdesc:aeb09bc53ea34abb81b3ae8ebb8373da0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a page's members that say what is unloaded break the shapes a writer produces, or nothing.  <br /></td></tr>
 <tr class="memitem:afb1543bb54827be4c99efb567e958f2f" id="r_afb1543bb54827be4c99efb567e958f2f"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d1a/structmorph_1_1table_1_1LevelsNeeded.html">LevelsNeeded</a>&#160;</td><td class="memItemRight"><a class="el" href="#afb1543bb54827be4c99efb567e958f2f">morph::table::levelsNeeded</a> (<a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;query, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead={}, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services={}, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
 <tr class="memdesc:afb1543bb54827be4c99efb567e958f2f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The levels <code class="param">query</code> needs: <span class="tt">order</span> for the columns it sorts and filters, <span class="tt">display</span> for the columns it names.  <br /></td></tr>
 <tr class="memitem:a58a20bce12f9188f45e782d3b186df29" id="r_a58a20bce12f9188f45e782d3b186df29"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../df/d24/structmorph_1_1table_1_1detail_1_1ComputedView.html">ComputedView</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a58a20bce12f9188f45e782d3b186df29">morph::table::detail::computeView</a> (<a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html">DataSource</a> const &amp;source, <a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;validated, <a class="el" href="../../d7/d2c/structmorph_1_1table_1_1ApplyOptions.html">ApplyOptions</a> const &amp;options)</td></tr>
@@ -416,7 +418,7 @@ Variables</h2></td></tr>
 
 <p>The source row of a key, or nothing when the snapshot has no row with that key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00548">548</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -442,7 +444,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01000">1000</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01021">1021</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +470,7 @@ template&lt;typename V&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01051">1051</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01072">1072</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -494,7 +496,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01155">1155</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01176">1176</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -520,7 +522,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01205">1205</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01226">1226</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -623,7 +625,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01566">1566</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01587">1587</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -657,7 +659,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01591">1591</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01612">1612</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -777,7 +779,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when one has. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00332">332</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1140,6 +1142,69 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The levels as strings. </dd></dl>
+
+</div>
+</div>
+<a id="aeb09bc53ea34abb81b3ae8ebb8373da0" name="aeb09bc53ea34abb81b3ae8ebb8373da0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeb09bc53ea34abb81b3ae8ebb8373da0">&#9670;&#160;</a></span>partialPageProblem()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; std::string &gt; morph::table::detail::partialPageProblem </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d4/d35/structmorph_1_1table_1_1UnloadedRow.html">UnloadedRow</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>unloadedRows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>awaiting</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>failed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>knownLevels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>limits</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Why a page's members that say what is unloaded break the shapes a writer produces, or nothing. </p>
+<p>The closed set: <span class="tt">unloadedRows</span> indices ascending, without duplicates, each a row of the page; a row's <span class="tt">levels</span> not empty, sorted, without duplicates, never the base level, each one of <code class="param">knownLevels</code>; its <span class="tt">failed</span> sorted, without duplicates and within its <span class="tt">levels</span>; the page's <span class="tt">awaiting</span> and <span class="tt">failed</span> sorted, without duplicates, never the base level, each known, and sharing no level. <code class="param">knownLevels</code> holds at most <span class="tt">limits.maxLevels</span> names, each at most <span class="tt">limits.maxTextLength</span> bytes. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">unloadedRows</td><td>The page's <span class="tt">unloadedRows</span>. </td></tr>
+    <tr><td class="paramname">rows</td><td>The page's row count. </td></tr>
+    <tr><td class="paramname">awaiting</td><td>The page's <span class="tt">awaiting</span>. </td></tr>
+    <tr><td class="paramname">failed</td><td>The page's <span class="tt">failed</span>. </td></tr>
+    <tr><td class="paramname">knownLevels</td><td>The levels the table's columns name, in any order. </td></tr>
+    <tr><td class="paramname">limits</td><td>The bounds on the levels. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The broken rule, worded for a <span class="tt">TableError</span> message; nothing when every rule holds. </dd></dl>
 
 </div>
 </div>
@@ -1625,7 +1690,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The date. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00727">727</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00748">748</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1661,7 +1726,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The days. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00734">734</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00755">755</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1861,7 +1926,7 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00802">802</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2291,7 +2356,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The groups; none when the row type declares none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01020">1020</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01041">1041</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2329,7 +2394,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01057">1057</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01078">1078</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2373,7 +2438,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell: an <span class="tt">int64</span>, or text that an integer column reads as invalid when no <span class="tt">int64</span> holds the value (rather than a wrapped negative number). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01089">1089</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01110">1110</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2417,7 +2482,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01104">1104</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01125">1125</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2466,7 +2531,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell; a <span class="tt">MeasureValue</span> whose id <code class="param">units</code> does not hold is a measure of <span class="tt">kUnknownUnit</span>, an invalid cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01125">1125</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01146">1146</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2504,7 +2569,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The readers. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01161">1161</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01182">1182</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2548,7 +2613,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01176">1176</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01197">1197</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2603,7 +2668,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The refused levels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01405">1405</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01426">1426</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2664,7 +2729,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The levels, sorted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01424">1424</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01445">1445</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2743,7 +2808,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The page, or the typed error the client shows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01456">1456</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01477">1477</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2792,7 +2857,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when it is left out. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02462">2462</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02507">2507</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2819,7 +2884,7 @@ template&lt;typename T&gt; </div>
 
 <p>What a view-row table holds for a source row that is not in the view. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00551">551</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00572">572</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

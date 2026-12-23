@@ -22,5 +22,6 @@ var searchData=
   ['formoutcome_19',['FormOutcome',['../d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728',1,'morph::ui::detail']]],
   ['framed_20',['Framed',['../db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a6b73ad372508225645eb96a2e505a602',1,'morph::ui']]],
   ['full_21',['Full',['../dd/d4a/dictation_8hpp.html#a44d8ff15b8a74a8f9f01b1cf8a38f213abbd47109890259c0127154db1af26c75',1,'morph::ui::chat']]],
-  ['full_22',['full',['../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542ae9dc924f238fa6cc29465942875fe8f0',1,'morph::offline::SqliteOfflineQueue']]]
+  ['full_22',['full',['../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542ae9dc924f238fa6cc29465942875fe8f0',1,'morph::offline::SqliteOfflineQueue']]],
+  ['function_23',['Function',['../d4/d97/chord_8hpp.html#a1709f3aa885e9621b9c801fa3413eadfa86408593c34af77fdd90df932f8b5261',1,'morph::ui::detail']]]
 ];

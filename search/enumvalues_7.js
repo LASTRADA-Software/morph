@@ -10,7 +10,7 @@ var searchData=
   ['help_7',['Help',['../dc/d3c/forms_2i18n_8hpp.html#aafa2d1e1b4bdb76c816da1a326b6294fa6a26f548831e6a8c26bfbbd9f6ec61e0',1,'morph::forms::i18n']]],
   ['hide_8',['Hide',['../d7/de8/table__config_8hpp.html#a4ed6403b69a2a93f8d9945a535982534a62a5e490880a92eef74f167d9dc6dca0',1,'morph::ui']]],
   ['hidecolumn_9',['HideColumn',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca0948c4198419effe234e210eeebae20c',1,'morph::ui']]],
-  ['home_10',['Home',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5',1,'morph::ui']]],
+  ['home_10',['Home',['../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5',1,'Homemorph::ui'],['../d4/d97/chord_8hpp.html#a1709f3aa885e9621b9c801fa3413eadfa8cf04a9734132302f96da8e113e80ce5',1,'Homemorph::ui::detail']]],
   ['horizontal_11',['Horizontal',['../d8/d11/view_8hpp.html#ae4ee7d904483365c5e7cee041ab772d5ac1b5fa03ecdb95d4a45dd1c40b02527f',1,'morph::ui']]],
   ['host_12',['Host',['../dd/d39/document_8hpp.html#ac0d7e4d139a4fa323e9fb63d9428cf0eac2ca16d048ec66e04bca283eab048ec2',1,'Hostmorph::ui'],['../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663ac2ca16d048ec66e04bca283eab048ec2',1,'Hostmorph::ui']]],
   ['hour_13',['Hour',['../d3/d89/date__pattern_8hpp.html#a2ef946a43d5a988fd701e98130632c83ab55e509c697e4cca0e1d160a7806698f',1,'morph::ui::detail::dates']]],

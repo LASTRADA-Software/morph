@@ -147,7 +147,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a0710ab863685823397d51d8b3e52755c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks for the list again while offered; the replies of one sync arrive in call order.  <br /></td></tr>
 <tr class="memitem:a371e1fb489c480b2fbd3eda34fe5880a" id="r_a371e1fb489c480b2fbd3eda34fe5880a"><td class="memItemLeft"><a id="a371e1fb489c480b2fbd3eda34fe5880a" name="a371e1fb489c480b2fbd3eda34fe5880a"></a>
 void&#160;</td><td class="memItemRight"><b>reconnected</b> ()</td></tr>
-<tr class="memdesc:a371e1fb489c480b2fbd3eda34fe5880a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The connection was made again: lists again while offered; probes again when the last failure was not the absent model. The session sends the watch itself. <br /></td></tr>
+<tr class="memdesc:a371e1fb489c480b2fbd3eda34fe5880a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The connection was made again: lists again while offered; probes again when the last list failed, or answered with something that is not a tour list, for a cause other than the absent model; does nothing before the first list, which the frame asks for. The session sends the watch itself. <br /></td></tr>
 <tr class="memitem:a4cc5dcd79640541bdb6b37c1b133f4c3" id="r_a4cc5dcd79640541bdb6b37c1b133f4c3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4cc5dcd79640541bdb6b37c1b133f4c3">deliverEvent</a> (<a class="el" href="../../d7/db7/structmorph_1_1wire_1_1EventBody.html">wire::EventBody</a> const &amp;event)</td></tr>
 <tr class="memdesc:a4cc5dcd79640541bdb6b37c1b133f4c3"><td class="mdescLeft">&#160;</td><td class="mdescRight">A server event: a <span class="tt">changes</span> naming <span class="tt">morph.tours</span>, or a <span class="tt">resync</span>, lists again while offered.  <br /></td></tr>
 <tr class="memitem:adda4bf706adc468160dd091bf47b76d6" id="r_adda4bf706adc468160dd091bf47b76d6"><td class="memItemLeft"><a id="adda4bf706adc468160dd091bf47b76d6" name="adda4bf706adc468160dd091bf47b76d6"></a>
@@ -162,9 +162,10 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Lists the runtime tours a server offers and keeps the list current. </p>
-<p><span class="tt"><a class="el" href="#af2c2bceb48ac8b10974330cc6f8ceb58" title="Asks for the list, and learns whether the server offers runtime tours.">list</a></span> asks <span class="tt">morph.tours.list</span>. An answer makes the tours offered, loads each listed tour with <span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#aee00cff5c35c6c3b55e61074fd37eae2" title="Loads one tour&#39;s JSON text, as one entry of the app document&#39;s tours is read: what a client makes of ...">loadTourText</a></span> (one that does not load is logged at warn and left out), tells <span class="tt"><a class="el" href="#a383aad7b91ff445bd0316143172bc063" title="Sets what is told after each list that answered.">setOnListed</a></span>'s handler, and has the session watch the record <span class="tt">morph.tours</span>. A server that never registered the model answers <span class="tt">unknown model type: morph.tours</span>: the sync then offers none, which is logged once per sync at debug, since a server without runtime tours is ordinary. Any other failure is logged at warn and keeps the last list. While offered, a <span class="tt">changes</span> event naming the record, a <span class="tt">resync</span> and a reconnect list again. Neither copyable nor movable; on the runtime's owner. </p>
+<p><span class="tt"><a class="el" href="#af2c2bceb48ac8b10974330cc6f8ceb58" title="Asks for the list, and learns whether the server offers runtime tours.">list</a></span> asks <span class="tt">morph.tours.list</span>. An answer that is a tour list makes the tours offered, loads each listed tour with <span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#aee00cff5c35c6c3b55e61074fd37eae2" title="Loads one tour&#39;s JSON text, as one entry of the app document&#39;s tours is read: what a client makes of ...">loadTourText</a></span> (one that does not load is logged at warn and left out), tells <span class="tt"><a class="el" href="#a383aad7b91ff445bd0316143172bc063" title="Sets what is told after each list that answered.">setOnListed</a></span>'s handler, and has the session watch the record <span class="tt">morph.tours</span>. A server that never registered the model answers <span class="tt">unknown model type:
+morph.tours</span>: the sync then offers none, which is logged once per sync at debug, since a server without runtime tours is ordinary. Any other failure, and an answer that is not a tour list, is logged at warn and keeps the last list; before the tours are offered it offers none. While offered, a <span class="tt">changes</span> event naming the record, a <span class="tt">resync</span> and a reconnect list again. Neither copyable nor movable; on the runtime's owner. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00030">30</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00033">33</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a97d99ba528709dd72b0ec5e1f74f93d0" name="a97d99ba528709dd72b0ec5e1f74f93d0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a97d99ba528709dd72b0ec5e1f74f93d0">&#9670;&#160;</a></span>TourSync()</h2>
@@ -306,7 +307,7 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <p>Whether the server offers runtime tours, as the last list found. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -336,7 +337,7 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <p>The tours the last list held, loaded, in the server's order. </p>
 <dl class="section return"><dt>Returns</dt><dd>They; empty before the first list and without the model. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -371,7 +372,7 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../dd/d2b/tour__sync_8hpp_source.html">tour_sync.hpp</a>.</p>
 
 </div>
 </div>

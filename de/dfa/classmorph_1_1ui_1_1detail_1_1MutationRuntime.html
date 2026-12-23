@@ -149,6 +149,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a2886414e4ffd683a6cbf586fdef640e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last applied result. A tracked read.  <br /></td></tr>
 <tr class="memitem:a3ef8879ba516cf5a2ce46f483c9c5aa7" id="r_a3ef8879ba516cf5a2ce46f483c9c5aa7"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3ef8879ba516cf5a2ce46f483c9c5aa7">error</a> () const</td></tr>
 <tr class="memdesc:a3ef8879ba516cf5a2ce46f483c9c5aa7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last applied failure's text, or <span class="tt">null</span>. A tracked read.  <br /></td></tr>
+<tr class="memitem:abdd79d42bca69aa16251c0df173dbacb" id="r_abdd79d42bca69aa16251c0df173dbacb"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#abdd79d42bca69aa16251c0df173dbacb">errorDetail</a> () const noexcept</td></tr>
+<tr class="memdesc:abdd79d42bca69aa16251c0df173dbacb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last applied failure's own text, which <span class="tt"><a class="el" href="#a3ef8879ba516cf5a2ce46f483c9c5aa7" title="The last applied failure&#39;s text, or null. A tracked read.">error</a></span> words for a person: what a developer reads in the inspector. Set and cleared with <span class="tt"><a class="el" href="#a3ef8879ba516cf5a2ce46f483c9c5aa7" title="The last applied failure&#39;s text, or null. A tracked read.">error</a></span>; not a tracked read.  <br /></td></tr>
 <tr class="memitem:ac334de267588e9f4ea555180f04245bd" id="r_ac334de267588e9f4ea555180f04245bd"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac334de267588e9f4ea555180f04245bd">errorKind</a> () const</td></tr>
 <tr class="memdesc:ac334de267588e9f4ea555180f04245bd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last applied failure's kind, or <span class="tt">null</span>. A tracked read.  <br /></td></tr>
 <tr class="memitem:a14268975d162bc9d447c35b918dcfafd" id="r_a14268975d162bc9d447c35b918dcfafd"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a14268975d162bc9d447c35b918dcfafd">refusal</a> () const</td></tr>
@@ -163,7 +165,7 @@ Public Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A mutation at run time (spec 5 §5): concurrency, optimistic writes and the reply's effects. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01958">1958</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01964">1964</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae7198ee2e86ac6078cd44bee974cb5ad" name="ae7198ee2e86ac6078cd44bee974cb5ad"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae7198ee2e86ac6078cd44bee974cb5ad">&#9670;&#160;</a></span>MutationRuntime()</h2>
@@ -264,7 +266,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a run is in flight or queued. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01983">1983</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01989">1989</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -294,7 +296,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied result. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01987">1987</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01993">1993</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -324,7 +326,37 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's text, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01991">1991</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01997">1997</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abdd79d42bca69aa16251c0df173dbacb" name="abdd79d42bca69aa16251c0df173dbacb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abdd79d42bca69aa16251c0df173dbacb">&#9670;&#160;</a></span>errorDetail()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string const  &amp; morph::ui::detail::MutationRuntime::errorDetail </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The last applied failure's own text, which <span class="tt"><a class="el" href="#a3ef8879ba516cf5a2ce46f483c9c5aa7" title="The last applied failure&#39;s text, or null. A tracked read.">error</a></span> words for a person: what a developer reads in the inspector. Set and cleared with <span class="tt"><a class="el" href="#a3ef8879ba516cf5a2ce46f483c9c5aa7" title="The last applied failure&#39;s text, or null. A tracked read.">error</a></span>; not a tracked read. </p>
+<dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02002">2002</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -354,7 +386,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's kind, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01995">1995</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02006">2006</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +416,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's action refusal, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01999">1999</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02010">2010</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -414,7 +446,7 @@ Public Member Functions</h2></td></tr>
 <p>The declaration. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02003">2003</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02014">2014</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -478,7 +510,7 @@ Public Member Functions</h2></td></tr>
 <p>The model type. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02013">2013</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02024">2024</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

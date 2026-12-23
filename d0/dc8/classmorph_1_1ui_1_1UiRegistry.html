@@ -132,6 +132,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ad9d853d15da0d8f07b0a334895a82571"><td class="mdescLeft">&#160;</td><td class="mdescRight">An empty registry.  <br /></td></tr>
 <tr class="memitem:aeffd84aad6901012d278b55fff460242" id="r_aeffd84aad6901012d278b55fff460242"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aeffd84aad6901012d278b55fff460242">addScreen</a> (<a class="el" href="../../d7/d47/structmorph_1_1ui_1_1CatalogEntry.html">CatalogEntry</a> entry, std::string text)</td></tr>
 <tr class="memdesc:aeffd84aad6901012d278b55fff460242"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a screen: its catalog entry and its document.  <br /></td></tr>
+<tr class="memitem:aea03eb5b3289e62ed5b56b53e443f3f2" id="r_aea03eb5b3289e62ed5b56b53e443f3f2"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aea03eb5b3289e62ed5b56b53e443f3f2">addScreen</a> (<a class="el" href="../../d7/d47/structmorph_1_1ui_1_1CatalogEntry.html">CatalogEntry</a> entry, std::string text, <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &amp;loaded, <a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const &amp;record)</td></tr>
+<tr class="memdesc:aea03eb5b3289e62ed5b56b53e443f3f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a screen whose text was already loaded, such as at an authoring registration, without loading it again when that load would repeat.  <br /></td></tr>
 <tr class="memitem:aecc0977a771be85a0603bef75053c5f6" id="r_aecc0977a771be85a0603bef75053c5f6"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aecc0977a771be85a0603bef75053c5f6">addEntry</a> (<a class="el" href="../../d7/d47/structmorph_1_1ui_1_1CatalogEntry.html">CatalogEntry</a> entry)</td></tr>
 <tr class="memdesc:aecc0977a771be85a0603bef75053c5f6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lists an entry that has no document: a host screen (<span class="tt">host</span>), or one the application has not built (<span class="tt">available: false</span>).  <br /></td></tr>
 <tr class="memitem:a2128f6b54dd36ef1e0e80b7090359c22" id="r_a2128f6b54dd36ef1e0e80b7090359c22"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2128f6b54dd36ef1e0e80b7090359c22">addFile</a> (<a class="el" href="../../db/d11/structmorph_1_1ui_1_1BundleFile.html">BundleFile</a> file)</td></tr>
@@ -149,7 +151,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Collects an application's screens and files and builds the bundle the UI service serves. </p>
 <p>Built once, before the service answers anything; <span class="tt"><a class="el" href="#a104e81c219e2531a0284d5d107d9c923" title="Builds the bundle.">build</a></span> copies everything into an immutable <span class="tt"><a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html" title="An application&#39;s bundle, built and immutable: what UiService serves.">ServedBundle</a></span>. A screen authored with the C++ builders is added by its emitted text, so an authoring registry feeds this one through <span class="tt"><a class="el" href="#aeffd84aad6901012d278b55fff460242" title="Registers a screen: its catalog entry and its document.">addScreen</a></span> without either depending on the other. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00200">200</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ad9d853d15da0d8f07b0a334895a82571" name="ad9d853d15da0d8f07b0a334895a82571"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad9d853d15da0d8f07b0a334895a82571">&#9670;&#160;</a></span>UiRegistry()</h2>
@@ -187,13 +189,13 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aeffd84aad6901012d278b55fff460242" name="aeffd84aad6901012d278b55fff460242"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aeffd84aad6901012d278b55fff460242">&#9670;&#160;</a></span>addScreen()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aeffd84aad6901012d278b55fff460242">&#9670;&#160;</a></span>addScreen() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -216,6 +218,49 @@ Public Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">entry</td><td>The catalog entry. </td></tr>
     <tr><td class="paramname">text</td><td>The document's JSON text, served byte for byte. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nothing, or the refusal. </dd></dl>
+
+</div>
+</div>
+<a id="aea03eb5b3289e62ed5b56b53e443f3f2" name="aea03eb5b3289e62ed5b56b53e443f3f2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aea03eb5b3289e62ed5b56b53e443f3f2">&#9670;&#160;</a></span>addScreen() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; void, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt; morph::ui::UiRegistry::addScreen </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d7/d47/structmorph_1_1ui_1_1CatalogEntry.html">CatalogEntry</a></td>          <td class="paramname"><span class="paramname"><em>entry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>loaded</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>record</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Registers a screen whose text was already loaded, such as at an authoring registration, without loading it again when that load would repeat. </p>
+<p>When <code class="param">record</code> is of <code class="param">text</code> and the registry's catalog has the same lookups and answers every question <code class="param">record</code> holds the same way (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#a6985289bfe833987a75416ba1e1aa742" title="Whether loading text against catalog would repeat the load record describes: the text is the one reco...">loadRepeats</a></span>), <code class="param">loaded</code> stands for the registry's own load; otherwise <code class="param">text</code> is loaded as <span class="tt">addScreen(entry, text)</span> loads it. Either way the outcome, a refusal included, is that overload's. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">entry</td><td>The catalog entry. </td></tr>
+    <tr><td class="paramname">text</td><td>The document's JSON text, served byte for byte. </td></tr>
+    <tr><td class="paramname">loaded</td><td>The document <code class="param">record's</code> load gave, with the default expression profile, as the registry loads. </td></tr>
+    <tr><td class="paramname">record</td><td>What that load asked of its catalog (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f" title="A catalog that answers as catalog does and writes every question and its answer into record.">recordingCatalog</a></span>). </td></tr>
   </table>
   </dd>
 </dl>
@@ -338,7 +383,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00293">293</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +418,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>

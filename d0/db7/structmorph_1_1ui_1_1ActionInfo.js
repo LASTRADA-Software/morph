@@ -1,5 +1,6 @@
 var structmorph_1_1ui_1_1ActionInfo =
 [
+    [ "operator==", "d0/db7/structmorph_1_1ui_1_1ActionInfo.html#a35874746967ce01b56ea1840a719104f", null ],
     [ "modelType", "d0/db7/structmorph_1_1ui_1_1ActionInfo.html#ab85a5553fa29dc12a09c267f4d59b90c", null ],
     [ "calculatedFields", "d0/db7/structmorph_1_1ui_1_1ActionInfo.html#aaf0aa8a1790016ee5208d8427b1fb923", null ],
     [ "secretFields", "d0/db7/structmorph_1_1ui_1_1ActionInfo.html#a3624d9881dcadf269431a10bb2587515", null ],

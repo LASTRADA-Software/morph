@@ -16,5 +16,6 @@ var classmorph_1_1ui_1_1ValueRowsSource =
     [ "unuse", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#abc6a091967258120903898523f80631c", null ],
     [ "cellsHeld", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a4617c85c4e4622f6224e42c9dd32b559", null ],
     [ "cellsDerived", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a930c74862aa4cffd1a5b312b3aa61aec", null ],
+    [ "columnKind", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a931b288a71ceaa5585d845c0c4519526", null ],
     [ "invalidCells", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a1448d86f114b922b2654c277b879aa82", null ]
 ];

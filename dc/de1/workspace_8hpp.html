@@ -163,6 +163,7 @@ Classes</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
 <tr class="memitem:ac588613cfacc29776a836250b58694ec" id="r_ac588613cfacc29776a836250b58694ec"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#ac588613cfacc29776a836250b58694ec">morph::ui::HeadPlacement</a> : std::uint8_t { <a class="el" href="#ac588613cfacc29776a836250b58694ecad2462560e9e13100f0435d16817bdc50">InPage</a>
+, <a class="el" href="#ac588613cfacc29776a836250b58694ecab11934b8cb7dc77cdf2b3f86d93eddbb">InPageTitled</a>
 , <a class="el" href="#ac588613cfacc29776a836250b58694ecab206a1b4ea1097761f78e8876f6da779">External</a>
  }</td></tr>
 <tr class="memdesc:ac588613cfacc29776a836250b58694ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a workspace draws the active screen's head row.  <a href="#ac588613cfacc29776a836250b58694ec">More...</a><br /></td></tr>
@@ -200,7 +201,9 @@ Variables</h2></td></tr>
 
 <p>Where a workspace draws the active screen's head row. </p>
 <table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ac588613cfacc29776a836250b58694ecad2462560e9e13100f0435d16817bdc50" name="ac588613cfacc29776a836250b58694ecad2462560e9e13100f0435d16817bdc50"></a>InPage&#160;</td><td class="fielddoc"><p>Above each page, inside the workspace. </p>
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ac588613cfacc29776a836250b58694ecad2462560e9e13100f0435d16817bdc50" name="ac588613cfacc29776a836250b58694ecad2462560e9e13100f0435d16817bdc50"></a>InPage&#160;</td><td class="fielddoc"><p>Above each page, inside the workspace; the tab strip carries the title. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ac588613cfacc29776a836250b58694ecab11934b8cb7dc77cdf2b3f86d93eddbb" name="ac588613cfacc29776a836250b58694ecab11934b8cb7dc77cdf2b3f86d93eddbb"></a>InPageTitled&#160;</td><td class="fielddoc"><p>Above each page, inside the workspace, under a title line of the head's own: the screen's title in the role and runs it asks for, with an <span class="tt">Inline</span> lead beside it. For a host whose top bar holds no title, so a lone tab, whose strip is hidden, still shows it. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="ac588613cfacc29776a836250b58694ecab206a1b4ea1097761f78e8876f6da779" name="ac588613cfacc29776a836250b58694ecab206a1b4ea1097761f78e8876f6da779"></a>External&#160;</td><td class="fielddoc"><p>Nowhere: the host mounts <span class="tt">headPartsForActive()</span> where it chooses, and a page holds only its screen. </p>
 </td></tr>
@@ -233,7 +236,7 @@ Variables</h2></td></tr>
 
 <p>The narrowest a head's lead is given before the trail wraps to a line of its own, in units. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>

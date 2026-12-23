@@ -145,7 +145,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a2d85b113fe4e38c613345aa1b6a86501" id="r_a2d85b113fe4e38c613345aa1b6a86501"><td class="memItemLeft">std::optional&lt; std::chrono::milliseconds &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2d85b113fe4e38c613345aa1b6a86501">age</a></td></tr>
 <tr class="memdesc:a2d85b113fe4e38c613345aa1b6a86501"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long ago the shown value arrived, on the session's clock; empty before any reply and for a mutation.  <br /></td></tr>
 <tr class="memitem:a180fb02929049cb7667fccce9328eb7f" id="r_a180fb02929049cb7667fccce9328eb7f"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a180fb02929049cb7667fccce9328eb7f">lastError</a></td></tr>
-<tr class="memdesc:a180fb02929049cb7667fccce9328eb7f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's text; empty when none.  <br /></td></tr>
+<tr class="memdesc:a180fb02929049cb7667fccce9328eb7f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's own text, as the failure carries it; empty when none.  <br /></td></tr>
+<tr class="memitem:abf53a7b71627a2da70c4d4c3fc5fbd5b" id="r_abf53a7b71627a2da70c4d4c3fc5fbd5b"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#abf53a7b71627a2da70c4d4c3fc5fbd5b">shownError</a></td></tr>
+<tr class="memdesc:abf53a7b71627a2da70c4d4c3fc5fbd5b"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a person is shown for the last failure: a refusal's text, or the sentence that stands for any other failure; empty when none.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A query or mutation as the inspector lists it. </p>
@@ -308,9 +310,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The last failure's text; empty when none. </p>
+<p>The last failure's own text, as the failure carries it; empty when none. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html">inspector.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abf53a7b71627a2da70c4d4c3fc5fbd5b" name="abf53a7b71627a2da70c4d4c3fc5fbd5b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abf53a7b71627a2da70c4d4c3fc5fbd5b">&#9670;&#160;</a></span>shownError</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::InspectedQuery::shownError</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What a person is shown for the last failure: a refusal's text, or the sentence that stands for any other failure; empty when none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html">inspector.hpp</a>.</p>
 
 </div>
 </div>

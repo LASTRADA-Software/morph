@@ -32,10 +32,12 @@ var searchData=
   ['evaluatereply_29',['EvaluateReply',['../d9/d06/structmorph_1_1ui_1_1EvaluateReply.html',1,'morph::ui']]],
   ['evaluator_30',['Evaluator',['../d6/d5e/classmorph_1_1ui_1_1detail_1_1Evaluator.html',1,'morph::ui::detail']]],
   ['eventbody_31',['EventBody',['../d7/db7/structmorph_1_1wire_1_1EventBody.html',1,'morph::wire']]],
-  ['eventkey_32',['EventKey',['../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html',1,'morph::ui::detail']]],
-  ['exactlyoneof_33',['ExactlyOneOf',['../d9/d06/structmorph_1_1forms_1_1ExactlyOneOf.html',1,'morph::forms']]],
-  ['explorer_34',['Explorer',['../d9/df4/classmorph_1_1ui_1_1Explorer.html',1,'morph::ui']]],
-  ['exploreroptions_35',['ExplorerOptions',['../db/d26/structmorph_1_1ui_1_1ExplorerOptions.html',1,'morph::ui']]],
-  ['expr_36',['Expr',['../d0/df6/structmorph_1_1ui_1_1Expr.html',1,'morph::ui']]],
-  ['expressionprofile_37',['ExpressionProfile',['../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html',1,'morph::ui']]]
+  ['eventdecodeerror_32',['EventDecodeError',['../d5/dfa/structmorph_1_1journal_1_1EventDecodeError.html',1,'morph::journal']]],
+  ['eventkey_33',['EventKey',['../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html',1,'morph::ui::detail']]],
+  ['eventrouter_34',['EventRouter',['../d3/dc9/classmorph_1_1journal_1_1EventRouter.html',1,'morph::journal']]],
+  ['exactlyoneof_35',['ExactlyOneOf',['../d9/d06/structmorph_1_1forms_1_1ExactlyOneOf.html',1,'morph::forms']]],
+  ['explorer_36',['Explorer',['../d9/df4/classmorph_1_1ui_1_1Explorer.html',1,'morph::ui']]],
+  ['exploreroptions_37',['ExplorerOptions',['../db/d26/structmorph_1_1ui_1_1ExplorerOptions.html',1,'morph::ui']]],
+  ['expr_38',['Expr',['../d0/df6/structmorph_1_1ui_1_1Expr.html',1,'morph::ui']]],
+  ['expressionprofile_39',['ExpressionProfile',['../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html',1,'morph::ui']]]
 ];

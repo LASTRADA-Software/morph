@@ -9,6 +9,10 @@ var searchData=
   ['outboxrelay_6',['OutboxRelay',['../d9/d67/structmorph_1_1journal_1_1OutboxRelay.html',1,'morph::journal']]],
   ['outboxrelayresult_7',['OutboxRelayResult',['../d8/da5/structmorph_1_1journal_1_1OutboxRelayResult.html',1,'morph::journal']]],
   ['overrides_8',['Overrides',['../d7/d6b/classmorph_1_1forms_1_1Overrides.html',1,'morph::forms']]],
-  ['ownerproberecorder_9',['OwnerProbeRecorder',['../d4/d2d/classmorph_1_1testing_1_1OwnerProbeRecorder.html',1,'morph::testing']]],
-  ['ownerstrand_10',['OwnerStrand',['../dc/db1/classmorph_1_1exec_1_1OwnerStrand.html',1,'morph::exec']]]
+  ['ownedofflinequeue_9',['OwnedOfflineQueue',['../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html',1,'morph::offline']]],
+  ['ownedofflinequeue_3c_20fileofflinequeue_2c_20_22fileofflinequeue_22_3e_10',['OwnedOfflineQueue&lt; FileOfflineQueue, &quot;FileOfflineQueue&quot;&gt;',['../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html',1,'morph::offline']]],
+  ['ownedofflinequeue_3c_20inmemoryofflinequeue_2c_20_22inmemoryofflinequeue_22_3e_11',['OwnedOfflineQueue&lt; InMemoryOfflineQueue, &quot;InMemoryOfflineQueue&quot;&gt;',['../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html',1,'morph::offline']]],
+  ['ownedofflinequeue_3c_20sqliteofflinequeue_2c_20_22sqliteofflinequeue_22_3e_12',['OwnedOfflineQueue&lt; SqliteOfflineQueue, &quot;SqliteOfflineQueue&quot;&gt;',['../df/d72/classmorph_1_1offline_1_1OwnedOfflineQueue.html',1,'morph::offline']]],
+  ['ownerproberecorder_13',['OwnerProbeRecorder',['../d4/d2d/classmorph_1_1testing_1_1OwnerProbeRecorder.html',1,'morph::testing']]],
+  ['ownerstrand_14',['OwnerStrand',['../dc/db1/classmorph_1_1exec_1_1OwnerStrand.html',1,'morph::exec']]]
 ];

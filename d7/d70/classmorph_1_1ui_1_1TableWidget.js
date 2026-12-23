@@ -31,6 +31,7 @@ var classmorph_1_1ui_1_1TableWidget =
     [ "setRealizedWindow", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a020a07b261a8647e6e39047e60ad1e70", null ],
     [ "setOnVisibleRangeChanged", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a486ab3fd77c43d5e42f7f7c327935449", null ],
     [ "setExistingKeys", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a791314b5fd53484092325b003d5e4750", null ],
+    [ "setPassiveKeys", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#adc0afdac86d436fb01801aab7f3d3624", null ],
     [ "setOnSelectAll", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a8d80d711db95d958e2e4eb722aa7b945", null ],
     [ "setSelectionView", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a3b9fde13b7fc6edec246043370055ea9", null ],
     [ "setOnStatusEntry", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a153e3e5aa4a185c5fbaea8fd8dde210f", null ],

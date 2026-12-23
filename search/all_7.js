@@ -85,7 +85,10 @@ var searchData=
   ['grow_82',['grow',['../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html#afeb4fa32f310851c100dd156579b5a95',1,'morph::ui::ColumnExtents']]],
   ['gt_83',['gt',['../dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a88f7b0a4cedf4c6be8f21bc342d4f438',1,'morph::table::FilterEntry']]],
   ['guard_84',['guard',['../da/df6/structmorph_1_1ui_1_1DocumentScreenHostOptions.html#ad4077b13c2d8cb4efb3e0391e77ec556',1,'morph::ui::DocumentScreenHostOptions::guard'],['../de/d0d/classmorph_1_1async_1_1CallbackToken.html#a4ac17ad8d956cc7df909f482f2c737da',1,'morph::async::CallbackToken::guard()'],['../d7/d9f/classmorph_1_1async_1_1CallbackScope.html#a5d4df9c68ae850b74193f9c4f060ae90',1,'morph::async::CallbackScope::guard()']]],
-  ['guardrefusalobserver_85',['GuardRefusalObserver',['../d3/dad/conceptmorph_1_1model_1_1GuardRefusalObserver.html',1,'morph::model']]],
-  ['guiexecutor_86',['guiExecutor',['../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a7cf0765d2e6bdcc796695116019542f4',1,'morph::bridge::BridgeHandler']]],
-  ['guis_87',['GUIs',['../index.html#forms--json-schema-generation-for-auto-built-guis',1,'&lt;span class=&quot;tt&quot;&gt;forms/&lt;/span&gt; — JSON-Schema generation for auto-built GUIs'],['../index.html#morphforms--schemas-for-auto-built-guis',1,'&lt;span class=&quot;tt&quot;&gt;morph::forms&lt;/span&gt; — schemas for auto-built GUIs']]]
+  ['guardedwrite_85',['GuardedWrite',['../d1/d60/structmorph_1_1offline_1_1GuardedWrite.html',1,'morph::offline']]],
+  ['guardedwriteerror_86',['GuardedWriteError',['../d5/d00/classmorph_1_1offline_1_1GuardedWriteError.html',1,'morph::offline']]],
+  ['guardrefusalobserver_87',['GuardRefusalObserver',['../d3/dad/conceptmorph_1_1model_1_1GuardRefusalObserver.html',1,'morph::model']]],
+  ['guardtransaction_88',['GuardTransaction',['../dd/d0c/conceptmorph_1_1offline_1_1GuardTransaction.html',1,'morph::offline']]],
+  ['guiexecutor_89',['guiExecutor',['../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a7cf0765d2e6bdcc796695116019542f4',1,'morph::bridge::BridgeHandler']]],
+  ['guis_90',['GUIs',['../index.html#forms--json-schema-generation-for-auto-built-guis',1,'&lt;span class=&quot;tt&quot;&gt;forms/&lt;/span&gt; — JSON-Schema generation for auto-built GUIs'],['../index.html#morphforms--schemas-for-auto-built-guis',1,'&lt;span class=&quot;tt&quot;&gt;morph::forms&lt;/span&gt; — schemas for auto-built GUIs']]]
 ];
