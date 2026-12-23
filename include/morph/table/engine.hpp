@@ -1622,8 +1622,9 @@ private:
         _obligeAll = _obligeAll || input.allChanged;
     }
 
-    // A failed job's sort and filter go back to those of the view shown.
-    void revert() {
+    // A failed job's sort and filter go back to those of the view shown. Returns whether that changed the request.
+    bool revert() {
+        bool const changed = _sort != _appliedSort || _filterSpec != _appliedFilterSpec;
         _sort = _appliedSort;
         _filterSpec = _appliedFilterSpec;
         _filter = _appliedFilter;
@@ -1634,6 +1635,7 @@ private:
         if (_columnsVersion != _viewColumnsVersion) {
             fitToColumns();
         }
+        return changed;
     }
 
     std::expected<void, TableError> runNow(Request kind) {
@@ -1645,7 +1647,7 @@ private:
         if (job.failure()) {
             recordOwnerStep(began);
             giveBack(job.input(), ticket);
-            revert();
+            static_cast<void>(revert());
             return std::unexpected(*job.failure());
         }
         auto const applied = install(job.input(), job.takeResult(), ticket);
@@ -1715,8 +1717,10 @@ private:
         }
         if (job->failure()) {
             giveBack(input, _runningTicket);
-            revert();
-            afterJob(job->failure());
+            // The request is back to the shown view's, which did not fail: rows changed while the job ran still wait
+            // for it. The same request again would only fail again, so the work restarts only when it changed.
+            bool const reverted = revert();
+            afterJob(job->failure(), reverted);
             return;
         }
         auto const began = std::chrono::steady_clock::now();
@@ -1729,17 +1733,17 @@ private:
     }
 
     // After a job returns: starts the work that remains (not after a failure,
-    // which would only fail again), lays out holds released meanwhile, ends
-    // `pending()`, and reports the failure. A handler may have started a job
-    // already; then `pending()` stays true.
-    void afterJob(std::optional<TableError> error) {
+    // which would only fail again, unless @p reverted put back another request), lays out holds released meanwhile,
+    // ends `pending()`, and reports the failure. A handler may have started a job already; then `pending()` stays
+    // true.
+    void afterJob(std::optional<TableError> error, bool reverted = false) {
         auto const alive = _alive.token();
-        if (!error && !_running && hasWork()) {
+        if ((!error || reverted) && !_running && hasWork()) {
             auto const done = schedule();
             if (alive.expired()) {
                 return;
             }
-            if (!done) {
+            if (!done && !error) {
                 error = done.error();
             }
         }

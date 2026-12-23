@@ -415,6 +415,37 @@ TEST_CASE("table: a service that throws on the worker reports through onError", 
     CHECK(engine.rowIdAt(0) == key(0));
 }
 
+// Mutation: Engine::finish starting no work after a failed job whose request it reverted (`afterJob` without
+// `reverted`): the row changed while the job ran stays where it was, with pending() false.
+TEST_CASE("table: a row changed while a failing sort runs is shown under the sort put back", "[table][pending]") {
+    ManualExecutor owner;
+    ManualExecutor worker;
+    auto const armed = std::make_shared<bool>(true);
+    EngineOptions options{.owner = &owner, .worker = &worker};
+    options.services.comparators.emplace("byValue", throwingComparator(armed));
+    std::vector<std::vector<Cell>> cells;
+    for (std::int64_t i = 0; i < 3000; ++i) {
+        cells.push_back({Cell{3000 - i}, Cell{i}});
+    }
+    auto const source = tabletest::makeSource({col("c", ColumnKind::Custom, "byValue"), col("n", ColumnKind::Integer)},
+                                              std::move(cells));
+    Engine engine{source, options};
+    std::vector<TableError> errors;
+    engine.onError([&](TableError const& error) { errors.push_back(error); });
+    REQUIRE(engine.setSort({{.column = "n", .dir = kDesc}}).has_value());
+    drain(owner, &worker);
+    REQUIRE(engine.rowIdAt(0) == key(2999));
+
+    REQUIRE(engine.setSort({{.column = "c", .dir = kAsc}}).has_value());
+    REQUIRE(engine.pending());
+    source->updateRow(0, {Cell{std::int64_t{3000}}, Cell{std::int64_t{1'000'000}}});
+    drain(owner, &worker);
+    CHECK_FALSE(engine.pending());
+    REQUIRE(errors.size() == 1);
+    CHECK(engine.sort() == SortChain{{.column = "n", .dir = kDesc}});
+    CHECK(engine.rowIdAt(0) == key(0));
+}
+
 // An exception that is not a std::exception ends the job like any other.
 TEST_CASE("table: a service that throws a non-standard exception fails the sort", "[table][pending]") {
     auto const armed = std::make_shared<bool>(true);
