@@ -132,6 +132,59 @@ TEST_CASE("covj form grid source: a sorted grid gives and covers no spans", "[co
     CHECK(f.source->covered(ui::Key{std::int64_t{2}}, "mass"));
 }
 
+// Mutation: the coverage kept for a filter that changes the view's rows (row 3, now under the span, reads as not
+// covered, and row 2, filtered out, as covered).
+TEST_CASE("covj form grid source: a filter moves the cells a span covers to the rows it leaves", "[covj][ui][grid]") {
+    GridFixture f{morph::test::grid::GridSpec{
+        .schema = std::string{morph::test::grid::kSpecimens},
+        .body = R"({"sampleId":1,"specimens":[{"label":"a"},{"label":"b"},{"label":"c"}]})",
+        .array = "specimens",
+        .columns = {},
+        .options = {}}};
+    f.source->setSpans([](morph::forms::RowState const& row) {
+        std::vector<ui::CellSpan> spans;
+        if (row.key() == 1) {
+            spans.push_back({.column = "mass", .rows = 2, .columns = 1});
+        }
+        return spans;
+    });
+    REQUIRE(f.source->covered(ui::Key{std::int64_t{2}}, "mass"));
+    REQUIRE_FALSE(f.source->covered(ui::Key{std::int64_t{3}}, "mass"));
+    morph::table::FilterEntry kept;
+    kept.oneOf = std::vector<std::string>{"a", "c"};
+    morph::table::FilterSpec filter;
+    filter.columns["label"] =
+        morph::table::ColumnFilter{.combine = morph::table::Combine::Any, .include = {kept}, .exclude = {}};
+    REQUIRE(f.source->view().setFilter(filter).has_value());
+    REQUIRE(morph::test::grid::keysOf(*f.source) ==
+            std::vector<ui::Key>{ui::Key{std::int64_t{1}}, ui::Key{std::int64_t{3}}});
+    CHECK(f.source->covered(ui::Key{std::int64_t{3}}, "mass"));
+    CHECK_FALSE(f.source->covered(ui::Key{std::int64_t{2}}, "mass"));
+}
+
+// A slider over a number and one over an integer, each in the column kind its JSON type gives. Mutation: every slider
+// an `Integer` column (a fraction is no whole number, and the column sorts it as text or not at all).
+TEST_CASE("covj form grid source: a fractional slider shows its value and sorts by it", "[covj][ui][grid]") {
+    GridFixture f{morph::test::grid::GridSpec{.schema = R"({"type":"object","title":"Rows","properties":{
+            "rows":{"type":"array","title":"Rows","x-order":0,"items":{"type":"object","properties":{
+              "ratio":{"type":"number","title":"Ratio","x-widget":"slider","x-min":0,"x-max":20,"x-step":0.25,
+                       "x-order":0},
+              "level":{"type":"integer","title":"Level","x-widget":"slider","x-min":0,"x-max":10,"x-order":1}}}}}})",
+                                              .body = R"({"rows":[{"ratio":10.5,"level":3},{"ratio":0.5,"level":2},
+                                                                   {"ratio":2.5,"level":10}]})",
+                                              .array = "rows",
+                                              .columns = {},
+                                              .options = {}}};
+    CHECK(f.source->text(ui::Key{std::int64_t{2}}, "ratio") == "0.5");
+    CHECK(f.source->text(ui::Key{std::int64_t{1}}, "level") == "3");
+    REQUIRE(f.source->view().setSort({morph::table::SortKey{.column = "ratio"}}).has_value());
+    CHECK(morph::test::grid::keysOf(*f.source) ==
+          std::vector<ui::Key>{ui::Key{std::int64_t{2}}, ui::Key{std::int64_t{3}}, ui::Key{std::int64_t{1}}});
+    REQUIRE(f.source->view().setSort({morph::table::SortKey{.column = "level"}}).has_value());
+    CHECK(morph::test::grid::keysOf(*f.source) ==
+          std::vector<ui::Key>{ui::Key{std::int64_t{2}}, ui::Key{std::int64_t{1}}, ui::Key{std::int64_t{3}}});
+}
+
 TEST_CASE("covj form grid source: derived cells are muted while a round runs, and the typed ones are not",
           "[covj][ui][grid]") {
     using namespace std::chrono_literals;

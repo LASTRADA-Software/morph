@@ -731,7 +731,7 @@ std::string fieldText(forms::FieldState& state, std::string_view column, FormatC
     }
     forms::FieldSpec const& spec = state.spec();
     table::TableColumn shown;
-    shown.info = table::ColumnInfo{.id = std::string{column}, .kind = columnKindOf(spec.kind)};
+    shown.info = table::ColumnInfo{.id = std::string{column}, .kind = columnKindOf(spec)};
     if (std::optional<std::uint32_t> const places = state.places().get()) {
         shown.display.decimals = places;
     } else if (spec.decimalPlaces) {
@@ -785,7 +785,7 @@ FormGridSource::FormGridSource(forms::FormSession& form, std::string arrayPath, 
         }
         auto const member = std::ranges::find(array.spec().children, column.field, &forms::FieldSpec::name);
         if (!column.field.empty() && member != array.spec().children.end()) {
-            infos.push_back(table::ColumnInfo{.id = column.id, .kind = detail::columnKindOf(member->kind)});
+            infos.push_back(table::ColumnInfo{.id = column.id, .kind = detail::columnKindOf(*member)});
             members.push_back(column.field);
             perRow.emplace_back();
         }
@@ -1107,7 +1107,7 @@ std::optional<std::pair<table::Cell, table::TableColumn>> FormGridSource::filter
         shown.info = table::ColumnInfo{.id = std::string{column}, .kind = table::ColumnKind::Text};
         return std::pair{detail::perRowCell(*state), shown};
     }
-    shown.info = table::ColumnInfo{.id = std::string{column}, .kind = detail::columnKindOf(state->spec().kind)};
+    shown.info = table::ColumnInfo{.id = std::string{column}, .kind = detail::columnKindOf(state->spec())};
     return std::pair{detail::memberCell(*state, shown.info.kind), shown};
 }
 
@@ -1176,14 +1176,31 @@ FormGridSource::Coverage const& FormGridSource::coverageNow() const {
     _rows->sync();
     std::shared_ptr<table::RowSnapshot const> const snapshot = _rowsSource->snapshot();
     bool const sorted = _rows->sorted();
-    if (_coverage && _coverage->snapshot == snapshot && _coverage->layout == _layout && _coverage->sorted == sorted) {
-        return *_coverage;
-    }
-    Coverage next{.snapshot = snapshot, .layout = _layout, .sorted = sorted, .covered = {}, .given = {}};
     Virtualization const limits{};
     auto const rows = static_cast<std::size_t>(std::max<std::int64_t>(_rows->total().rows, 0));
     // The mount draws the spans exactly while it realizes every row, so they cover cells exactly then.
     bool const applies = !sorted && detail::realizesEveryRow(limits, rows, _layout.size());
+    // The view's rows in order, while the spans apply: a filter changes them without a new snapshot.
+    std::vector<Key> order;
+    if (applies) {
+        order.reserve(rows);
+        for (std::size_t row = 0; row < rows; ++row) {
+            std::optional<TableRowRef> const ref = _rows->row(static_cast<std::int64_t>(row));
+            if (ref) {
+                order.push_back(ref->key);
+            }
+        }
+    }
+    if (_coverage && _coverage->snapshot == snapshot && _coverage->layout == _layout && _coverage->sorted == sorted &&
+        _coverage->order == order) {
+        return *_coverage;
+    }
+    Coverage next{.snapshot = snapshot,
+                  .layout = _layout,
+                  .sorted = sorted,
+                  .order = std::move(order),
+                  .covered = {},
+                  .given = {}};
     if (applies) {
         std::vector<std::string> declared;
         declared.reserve(_columns.size());

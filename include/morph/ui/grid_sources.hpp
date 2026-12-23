@@ -579,16 +579,18 @@ private:
         return count;
     }
 
-    // The cells the spans cover and the spans each row gives, as of a snapshot of the rows, the layout and the sort.
+    // The cells the spans cover and the spans each row gives, as of a snapshot of the rows, the layout, the sort and
+    // the rows the view shows.
     struct Coverage {
         std::shared_ptr<table::RowSnapshot const> snapshot;
         std::vector<std::string> layout;
         bool sorted = false;
+        std::vector<Key> order;
         std::unordered_map<Key, std::vector<std::string>> covered;
         std::unordered_map<Key, std::vector<CellSpan>> given;
     };
 
-    // The coverage of the rows now, computed again once the rows, the layout or the sort changed.
+    // The coverage of the rows now, computed again once the rows, the layout, the sort or the rows shown changed.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): rows, their spans, and the cells each covers.
     [[nodiscard]] Coverage const& coverageNow() const;
 
