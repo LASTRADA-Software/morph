@@ -1567,3 +1567,32 @@ TEST_CASE("interpreter commands: reset of a dialog restores every unbound input 
     h.settle();
     CHECK(probe() == opened);
 }
+
+// Mutation: show the tabs' own pick in lowerTabs rather than the element's value (after the reset the bar stays on
+// the second tab while `tabs.selected` is the first).
+TEST_CASE("interpreter commands: reset of an open dialog shows its tabs' first tab again", "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "resettabs",
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "tabs", "id": "pages", "testId": "bar", "tabs": [
+            { "id": "one", "label": "One", "children": [ { "kind": "text", "text": "1" } ] },
+            { "id": "two", "label": "Two", "children": [ { "kind": "text", "text": "2" } ] } ] },
+          { "kind": "text", "testId": "shown", "text": { "ref": "pages.selected" } },
+          { "kind": "button", "testId": "reset", "label": "reset", "onClick": [ { "reset": "dlg" } ] } ] } ] } })");
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    REQUIRE(screen);
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    int const bar = h.backend.find("Tabs", "testId", "bar").value();
+    h.backend.chooseIndex(bar, 1);
+    h.settle();
+    REQUIRE(h.backend.prop(bar, "selected") == "1");
+    REQUIRE(h.text("shown") == "two");
+    h.backend.click(h.byTestId("Button", "reset"));
+    h.settle();
+    CHECK(h.text("shown") == "one");
+    CHECK(h.backend.prop(bar, "selected") == "0");
+}
