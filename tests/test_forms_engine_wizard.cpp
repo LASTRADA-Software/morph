@@ -465,3 +465,37 @@ TEST_CASE("WizardSession: a submitter that throws or returns an empty Completion
     CHECK(wizard.stepDone(0));
     CHECK(wizard.current() == 0);
 }
+
+// Mutation: record the prefilled body as seen when entering the step submits it while its earlier save runs -> the
+// refused submission is never retried and the server keeps {"refId":1}.
+TEST_CASE("WizardSession: an automatic step entered again while its earlier save runs sends the new body after it",
+          "[forms-engine][wizard]") {
+    Stack stack{false, [](Call const& call) -> std::optional<std::string> {
+                    if (call.action == "WizStepOne") {
+                        return std::string{call.body.contains("first") ? R"({"id":1})" : R"({"id":2})"};
+                    }
+                    return std::nullopt;  // step two's reply is held
+                }};
+    stack.harness.type(stack.wizard->step(0), "label", "first");
+    stack.wizard->next();
+    stack.harness.settle();
+    REQUIRE(stack.wizard->current() == 1);
+    REQUIRE(stack.count("WizStepTwo") == 1);
+    CHECK(stack.harness.server.lastBody() == R"({"refId":1})");
+    std::size_t const firstSave = stack.harness.server.submits().size() - 1;
+
+    stack.wizard->back();
+    stack.harness.settle();
+    stack.harness.type(stack.wizard->step(0), "label", "second");
+    REQUIRE(stack.wizard->resolved("WizStepOne.id") == std::optional<std::string>{"2"});
+    stack.wizard->next();
+    stack.harness.settle();
+    REQUIRE(stack.wizard->current() == 1);
+    CHECK(stack.wizard->step(1).field("refId").text().peek() == "2");
+    CHECK(stack.count("WizStepTwo") == 1);  // refused while the first is in flight
+
+    stack.harness.server.resolveSubmit(firstSave, "{}");
+    stack.harness.settle();
+    REQUIRE(stack.count("WizStepTwo") == 2);
+    CHECK(stack.harness.server.lastBody() == R"({"refId":2})");
+}

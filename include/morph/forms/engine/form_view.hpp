@@ -356,9 +356,11 @@ inline ui::Node FieldView::defaultControl() const {
         .text = [form] { return detail::engine::resultText(*form); },
         .role = [form] { return form->lastError() != nullptr ? ui::TextRole::Error : ui::TextRole::Success; },
     };
-    // A quiet form still reports a failure: nothing else on it would say the save did not happen.
+    // A quiet form still reports a failure: nothing else on it would say the save did not happen. The outcome of a
+    // save of a record loaded before the one held is not shown: that record was not saved or refused.
     result.common.visible = [form, shared] {
-        return form->lastError() != nullptr || (shared->showStatus && form->lastReply().has_value());
+        return form->outcomeCurrent() &&
+               (form->lastError() != nullptr || (shared->showStatus && form->lastReply().has_value()));
     };
     result.common.testId = "form_result";
     children.push_back(ui::text(std::move(result)));

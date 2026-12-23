@@ -230,8 +230,15 @@ it. A view mounted on it is destroyed first.
   body was not ready) does not, because that body still carries the edit: automatic submission sends it as it would
   have sent the edit alone. `prefill` and `reset` replace every field, so no edit survives them and they always
   record their body. "Not yet sent" is judged against the top-level fields' snapshots when the body was last sent or
-  recorded. `submit()` while a submission is in flight is refused and records nothing, so the body typed during the
-  save is sent once it settles.
+  recorded. `submit()` while a submission is in flight is refused, and takes the body in flight as the one last
+  sent, so the body it was asked to send is sent once that one settles, even when a load or `assign` had recorded it
+  as seen (a wizard's automatic step entered again while its earlier save runs).
+- **A submission's outcome belongs to the record it was sent for.** `prefill` and `reset` load another record:
+  a reply that lands after one, and an outcome that settled before it, are about the record before. Such a reply
+  must never end an edit of the loaded record, even where a field holds the value that was sent, and its field
+  errors are not shown; the refusals held are cleared at the load. `outcomeCurrent()` is `false` while
+  `lastReply()`/`lastError()` are about an earlier record, and a form view then shows neither. `refill` and
+  `assign` are the same record and leave the outcome current.
 - **Edits since the last load.** The session keeps each top-level field's snapshot (its draft, unit and
   engagement, and its members' and rows') as `prefill`, `reset` or `assign` last left it, and as it was built.
   `refill(bodyJson)` loads like `prefill`, except that a top-level field whose snapshot differs (the user changed
@@ -525,9 +532,11 @@ edit, so a round never replaces a draft the user typed.
   `confirm()` runs it or `cancelConfirm()` drops it. A success refetches the list.
 - **The editor** is a `FormSession` over the row action's schema (from `schemas`; none when it is unknown).
   `open(rowKey)` prefills it from the row's bound values; a prefill replaces every field, so nothing typed for
-  another row carries over, and it submits nothing. Each success of the editor (its `successCount`) closes it and
-  refetches; a failure keeps it open, and so does a reply that refuses a field (`FormSession::saves` is false),
-  which saved nothing: the editor stays on the refusal and the list is not refetched.
+  another row carries over, and it submits nothing. Each success of the editor (its `successCount`) refetches, and
+  closes the editor when the save was of the row open now (`outcomeCurrent()`); a save of a row opened before never
+  closes the editor of the row open now. A failure keeps it open, and so does a reply that refuses a field
+  (`FormSession::saves` is false), which saved nothing: the editor stays on the refusal and the list is not
+  refetched.
 
 ## Wizards
 

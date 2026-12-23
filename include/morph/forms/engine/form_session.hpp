@@ -858,6 +858,13 @@ public:
     /// @return The exception, or null; cleared by the next success.
     [[nodiscard]] std::exception_ptr lastError() const { return _mutation.error(); }
 
+    /// @brief Whether `lastReply()` and `lastError()` are about the record the form holds: the submission they came
+    ///        from was sent after the last `prefill` or `reset`. A reply that lands after another record was loaded
+    ///        is about the record before it, so what shows a save's outcome hides it, and it marks nothing of the
+    ///        loaded record saved or refused. Tracked.
+    /// @return `true` while the last outcome is the loaded record's, and before any submission.
+    [[nodiscard]] bool outcomeCurrent() const { return _outcomeRecord.get() == _record.get(); }
+
     /// @brief How many submissions have succeeded. Tracked; each success ticks it, so an observer sees every
     ///        submission even when two replies are equal.
     /// @return The count.
@@ -904,6 +911,13 @@ private:
 
     // Ends the edit of what the last success sent. Runs untracked: the accept effect and the next send both call it.
     void acceptSent();
+
+    // The submission's runner: sends @p body through the host's submitter and notes, before the mutation applies
+    // the outcome, which record it was about.
+    [[nodiscard]] async::Completion<std::string> send(std::string body);
+
+    // A `prefill` or `reset` loaded another record: no earlier submission or refusal is about it.
+    void newRecord();
 
     void markLoaded();
 
@@ -1099,6 +1113,13 @@ private:
     reactive::Signal<std::uint64_t> _loadGeneration;
     /// @brief Moves with each load (`loadGeneration`); a switch of units as loaded leaves it.
     reactive::Signal<std::uint64_t> _loads;
+    /// @brief Moves with each `prefill` and `reset`: a new record, which no earlier submission was about.
+    reactive::Signal<std::uint64_t> _record;
+    /// @brief `_record` when the submission whose outcome the mutation holds was sent; set as it settles, before the
+    ///        mutation applies the outcome, so every Effect that reacts to the outcome reads the record it is about.
+    reactive::Signal<std::uint64_t> _outcomeRecord;
+    /// @brief The body of the submission in flight, or the last one sent.
+    std::optional<std::string> _runBody;
     /// @brief What `submit` runs first, by id, in the order added.
     std::vector<std::pair<std::size_t, std::function<void()>>> _beforeSubmit;
     std::size_t _nextHook = 0;
@@ -1119,6 +1140,7 @@ private:
     reactive::Signal<bool> _deriveFailing;
     reactive::TimerHandle _debounce;
     async::CallbackScope _deriveScope;
+    async::CallbackScope _submitScope;
     std::unique_ptr<reactive::Effect> _autoSubmit;
     std::unique_ptr<reactive::Effect> _acceptSent;
     std::unique_ptr<reactive::Effect> _refused;

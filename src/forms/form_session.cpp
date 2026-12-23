@@ -681,10 +681,12 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
                  return !accepts || accepts(*assembled);
              }},
       _body{runtime, [this] { return _ready.get() ? _assembled.get() : std::optional<std::string>{}; }},
-      _mutation{runtime, [this](std::string body) { return _submit(_core->model().actionType(), std::move(body)); }},
+      _mutation{runtime, [this](std::string body) { return send(std::move(body)); }},
       _attempts{runtime, std::uint64_t{0}},
       _loadGeneration{runtime, std::uint64_t{0}},
       _loads{runtime, std::uint64_t{0}},
+      _record{runtime, std::uint64_t{0}},
+      _outcomeRecord{runtime, std::uint64_t{0}},
       _refusals{runtime, std::map<std::string, Refused, std::less<>>{}},
       _deriveState{runtime, DeriveState::Current},
       _deriveFailing{runtime, false} {
@@ -816,16 +818,45 @@ void FormSession::submit() {
         return;
     }
     rememberSent();
-    // While a submission is in flight the Exclusive mutation refuses the run: what was last sent stays the body
-    // automatic submission compares with, so a body typed during the save is still sent once it settles.
-    auto lastSubmitted = std::exchange(_lastSubmitted, body);
+    // While a submission is in flight the Exclusive mutation refuses the run: the body in flight becomes the one
+    // automatic submission compares with, so the body asked for here is still sent once it settles, even when a
+    // load or a programmatic change had marked it as seen.
+    // Set before the run, which may settle before it returns.
+    _lastSubmitted = body;
     auto seenSnapshots = std::exchange(_seenSnapshots, snapshots());
+    auto inFlight = std::exchange(_runBody, body);
     if (_mutation.run(*body)) {
         _attempts.set(_attempts.peek() + 1);
     } else {
-        _lastSubmitted = std::move(lastSubmitted);
+        _lastSubmitted = inFlight;
         _seenSnapshots = std::move(seenSnapshots);
+        _runBody = std::move(inFlight);
     }
+}
+
+void FormSession::newRecord() {
+    _record.set(_record.peek() + 1);
+    // A refusal is about the record that was sent; the record loaded now was not.
+    _refusals.set({});
+}
+
+async::Completion<std::string> FormSession::send(std::string body) {
+    std::uint64_t const record = _record.peek();
+    auto [completion, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
+    auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
+    // The record is noted as the call settles, before the mutation applies its outcome: every Effect the outcome
+    // wakes then reads which record it is about, in whatever order they run.
+    async::callHost(runtime().owner(), [&] { return _submit(_core->model().actionType(), std::move(body)); })
+        .then(_submitScope,
+              [this, record, settle](std::string const& reply) {
+                  _outcomeRecord.set(record);
+                  settle->resolve(reply);
+              })
+        .onError(_submitScope, [this, record, settle](std::exception_ptr const& error) {
+            _outcomeRecord.set(record);
+            settle->reject(error);
+        });
+    return std::move(completion);
 }
 
 void FormSession::prefill(std::string_view bodyJson) {
@@ -842,6 +873,7 @@ void FormSession::prefill(std::string_view bodyJson) {
     });
     dropRoundsSent();
     markLoaded();
+    newRecord();
 }
 
 void FormSession::refill(std::string_view bodyJson) {
@@ -915,6 +947,7 @@ void FormSession::reset() {
     });
     dropRoundsSent();
     markLoaded();
+    newRecord();
 }
 
 std::size_t FormSession::addBeforeSubmit(std::function<void()> hook) {
@@ -1203,8 +1236,10 @@ void FormSession::acceptSent() {
         return;
     }
     _acceptedSuccesses = successes;
-    // A reply that names field errors did not save the record: what was sent stays an edit.
-    if (std::optional<std::string> const& reply = _mutation.lastResult(); reply.has_value() && !saves(*reply)) {
+    // A reply that names field errors did not save the record: what was sent stays an edit. A reply about a record
+    // loaded before the one held saved nothing of it, even where a field holds the value that was sent.
+    if (std::optional<std::string> const& reply = _mutation.lastResult();
+        _outcomeRecord.peek() != _record.peek() || (reply.has_value() && !saves(*reply))) {
         _sent.clear();
         return;
     }
@@ -1276,7 +1311,9 @@ void FormSession::takeFieldErrors(std::uint64_t successes, std::exception_ptr co
     bool const succeeded = successes != _errorsSeenSuccesses;
     _errorsSeenSuccesses = successes;
     _refusalSeen = error;
-    _refusals.set(succeeded ? fieldErrorsOf(_mutation.lastResult()) : std::map<std::string, Refused, std::less<>>{});
+    bool const current = _outcomeRecord.peek() == _record.peek();
+    _refusals.set(succeeded && current ? fieldErrorsOf(_mutation.lastResult())
+                                       : std::map<std::string, Refused, std::less<>>{});
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
@@ -1434,6 +1471,7 @@ void FormSession::autoSubmit() {
     _seenSnapshots = snapshots();
     rememberSent();
     std::string const toSend = *body;
+    _runBody = toSend;
     runtime().untracked([&] {
         if (_mutation.run(toSend)) {
             _attempts.set(_attempts.peek() + 1);

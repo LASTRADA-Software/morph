@@ -621,7 +621,8 @@ private:
     }
 
     // Each success of the editor's submission ticks its count: close the editor and reload the list. A reply that
-    // refuses a field saved nothing, so the editor stays open on the refusal and the list is not reloaded.
+    // refuses a field saved nothing, so the editor stays open on the refusal and the list is not reloaded. A save of
+    // a row opened before the one open now reloads the list but leaves the open row's editor as it is.
     void watchEditor() {
         std::uint64_t const successes = _editor->successCount();
         if (successes == _editorSuccesses) {
@@ -633,8 +634,11 @@ private:
                 reply.has_value() && !_editor->saves(*reply)) {
                 return;
             }
+            bool const openRowSaved = _editor->outcomeCurrent();
             _rt->batch([&] {
-                _openRow.set(std::nullopt);
+                if (openRowSaved) {
+                    _openRow.set(std::nullopt);
+                }
                 _list.refetch();
             });
         });
