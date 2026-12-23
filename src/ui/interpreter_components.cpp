@@ -167,9 +167,14 @@ void ScreenCore::runTransfer(Command const& command, CommandCtx const& ctx, Done
 void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Value const& file, Done done) {
     Value const name = evalIn(*ctx.scope, ctx.bindings.get(), command.extra);
     auto const hold = std::make_shared<TransferHold>(*this, _alive);
-    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target,
-                          preview = command.option == "preview", done,
-                          hold](std::expected<Value, std::string> const& reply) {
+    bool const preview = command.option == "preview";
+    std::uint64_t serial = 0;
+    if (NameRef const* const found = preview ? ctx.scope->find(command.target) : nullptr;
+        found != nullptr && found->category == NameCategory::State) {
+        serial = ++found->state->previews;
+    }
+    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target, preview, serial,
+                          done, hold](std::expected<Value, std::string> const& reply) {
         auto const held = weak.lock();
         if (!held) {
             hold->release();
@@ -178,7 +183,8 @@ void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Valu
         runtime().batch([&] {
             bool const succeeded = reply.has_value();
             NameRef const* const found = succeeded && preview ? held->find(target) : nullptr;
-            if (found != nullptr && found->category == NameCategory::State) {
+            // A preview overtaken by a later one into the same state is not written: the later one is shown.
+            if (found != nullptr && found->category == NameCategory::State && found->state->previews == serial) {
                 initState(*found->state->scope, *found->state);
                 session.noteWrite();
                 found->state->value->set(*reply);

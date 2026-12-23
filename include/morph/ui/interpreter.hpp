@@ -1463,6 +1463,9 @@ struct StateSlot {
     RtScope const* scope = nullptr;
     /// @brief Set while the init is evaluated, so a cyclic read gives `null` instead of recursing.
     bool initializing = false;
+    /// @brief How many `download` previews into this state were sent; a reply is written only when it answers the
+    ///        latest, so of two previews the later one wins whatever order they arrive in.
+    std::uint64_t previews = 0;
 };
 
 /// @brief One model alias at run time: the instance it names, and the channel bound to it.

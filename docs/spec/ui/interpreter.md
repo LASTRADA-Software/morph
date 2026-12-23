@@ -423,7 +423,8 @@ its target does not resolve, and when the host does not support it.
   arrives while its `exclusive` mutation is still running would be refused by it and left on the server
   with nothing referring to it: that is reported as ``upload: `m` is still running, so the uploaded file
   is not attached``, set as the transfer's `error`, and fails the command.
-- `download` to `preview` writes the local reference to the state it names.
+- `download` to `preview` writes the local reference to the state it names. Of two previews into one state the
+  later one sent is shown: a reply that is not the latest preview's is never written, whatever order they arrive in.
 - **Inline bytes.** `upload` with `"into": "bytes"` asks the host's `readFile` with the session's cap, refuses a
   reply over the cap even when the host did not, and runs the mutation with `as` (default `file`) set to the bytes
   in base64, and `nameAs` and `typeAs`, when given, to the file's name and media type; its transfer's `pending`,

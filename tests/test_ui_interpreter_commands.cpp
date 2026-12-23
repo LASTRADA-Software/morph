@@ -1596,3 +1596,24 @@ TEST_CASE("interpreter commands: reset of an open dialog shows its tabs' first t
     CHECK(h.text("shown") == "one");
     CHECK(h.backend.prop(bar, "selected") == "0");
 }
+
+// Mutation: write every preview reply in runDownload (the earlier download, answered last, is shown).
+TEST_CASE("interpreter commands: of two previews into one state the later one is shown, whatever order they arrive in",
+          "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(kCommands, who(3));
+    h.backend.click(h.byTestId("Button", "download"));
+    h.settle();
+    auto const first = h.host.downloadDone;
+    h.backend.click(h.byTestId("Button", "download"));
+    h.settle();
+    auto const second = h.host.downloadDone;
+    REQUIRE(first);
+    REQUIRE(second);
+    second(ui::Value{"/tmp/later"});
+    h.settle();
+    REQUIRE(readJson(*screen, R"({"ref": "url"})") == R"("/tmp/later")");
+    first(ui::Value{"/tmp/earlier"});
+    h.settle();
+    CHECK(readJson(*screen, R"({"ref": "url"})") == R"("/tmp/later")");
+}
