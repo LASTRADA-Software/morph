@@ -94,6 +94,7 @@ public:
     HostScope& operator=(const HostScope&) = delete;
     HostScope(HostScope&&) = delete;
     HostScope& operator=(HostScope&&) = delete;
+    /// @brief Names the host the scope replaced again.
     ~HostScope() { scope::current = _previous; }
 
 private:

@@ -213,7 +213,9 @@ private:
 /// @tparam T The value type.
 template <typename T>
 struct RejectOnStop {
+    /// @brief The wait to reject.
     std::shared_ptr<Pending<T>> pending;
+    /// @brief Rejects @ref pending with `OperationCancelled`; never throws.
     void operator()() const noexcept {
         try {
             static_cast<void>(pending->reject(std::make_exception_ptr(::core::async::OperationCancelled{})));
@@ -227,14 +229,19 @@ using IncompleteHook = void (*)(::morph::model::detail::IModelHolder&, Incomplet
 
 /// @brief One instance a procedure's attempt names.
 struct Lease {
+    /// @brief The model's type id.
     std::string typeId;
     /// @brief The key, as `keyToString` writes it; empty for a temporary.
     std::string primary;
+    /// @brief A temporary instance, made for this attempt alone.
     bool temporary = false;
+    /// @brief The instance's id on its backend.
     ::morph::exec::detail::ModelId mid{};
+    /// @brief The instance.
     std::shared_ptr<::morph::model::detail::IModelHolder> holder;
     /// @brief The instance's first-action state when the context created it; null otherwise.
     std::shared_ptr<::morph::backend::detail::HydrationState> created;
+    /// @brief What runs `onProcedureIncomplete` on it, or null.
     IncompleteHook incomplete = nullptr;
     /// @brief The directory reference is held.
     bool referenced = false;
@@ -260,12 +267,19 @@ struct Lease {
 /// Touched on the procedure's strand, except `phase`, `ended` and each lease's `busy`, which a handle copied out of
 /// the procedure may read from anywhere.
 struct State {
+    /// @brief The backend's side, or null when no backend started the procedure.
     std::shared_ptr<IProcedureHost> host;
+    /// @brief The procedure's action type id.
     std::string id;
+    /// @brief The session its calls run under.
     ::morph::session::Context session;
+    /// @brief The server's origin of the call, if any.
     std::optional<::morph::session::RunOrigin> origin;
+    /// @brief The procedure's stop token.
     ::core::async::StopToken token;
+    /// @brief Where the attempt stands.
     std::atomic<Phase> phase{Phase::Preparing};
+    /// @brief The attempt has ended and released what it held.
     std::atomic<bool> ended{false};
     /// @brief In the order they were first named; owned here so a handle's pointer stays valid.
     std::vector<std::unique_ptr<Lease>> leases;
@@ -302,10 +316,15 @@ struct State {
 
 /// @brief One instance one `acquire` argument names.
 struct Request {
+    /// @brief The model's type id.
     std::string typeId;
+    /// @brief The key, as `keyToString` writes it; empty for a temporary.
     std::string primary;
+    /// @brief A temporary instance, made for this attempt alone.
     bool temporary = false;
+    /// @brief Makes the instance when it does not exist yet.
     IProcedureHost::Factory factory;
+    /// @brief What runs `onProcedureIncomplete` on it, or null.
     IncompleteHook incomplete = nullptr;
 };
 
@@ -646,10 +665,15 @@ inline std::chrono::milliseconds backoff() {
 
 /// @brief What a procedure's journal entry carries beyond an action's, and what its backend announces.
 struct JournalFacts {
+    /// @brief The procedure's action type id.
     std::string procedure;
+    /// @brief The instances the last attempt named, as `Lease::touchedName` gives them.
     std::vector<std::string> touched;
+    /// @brief How the procedure ended, as its journal entry's `commit` names it (`committed`, `unknown`, ...).
     std::string commit;
+    /// @brief Why it did not commit; empty when it did.
     std::string cause;
+    /// @brief The shared instances it acquired, as its backend announces them.
     std::vector<::morph::model::detail::AcquiredInstance> acquired;
 };
 
@@ -952,6 +976,7 @@ private:
     std::optional<detail::JournalFacts> _facts;
 };
 
+/// @cond detail
 namespace detail {
 
 template <typename Action>
@@ -1021,6 +1046,7 @@ template <typename Action>
 }
 
 }  // namespace detail
+/// @endcond
 
 }  // namespace morph::procedure
 
