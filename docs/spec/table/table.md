@@ -1546,6 +1546,14 @@ The window has no clock and sends nothing: it returns what to fetch, and `Window
   past it is dropped (a page wholly past it goes, the page it falls in is cut and is complete), and a fetch in
   flight for a page wholly past it is forgotten, so its late reply is ignored. Otherwise such a page is never
   fetched again, and its first key would be a probe no reply answers.
+- **The first page is asked again after an invalidation, whatever the total.** An exact total stops `visible`
+  at the pages past it only while it is not older than the window's revision; the first page is fetched once
+  the window is invalidated, so a view read empty learns of a row a change, a resync, a reconnect or Retry
+  brought it.
+- **A stale page outside the covered rows is dropped.** `invalidate`, and a reply whose totals differ, drop each
+  stale page outside the range the latest `visible` covered. Such a page is fetched again only when the view
+  scrolls back to it, and until then its first key would be a probe at a place its row has left: each keyed
+  reply would find it elsewhere and invalidate the window again, for as long as changes arrive.
 - `superseded()` returns the fetches in flight for pages that are no longer within one page of the visible
   rows. The client cancels them through their stop tokens and tells the window with `cancelled`.
 
@@ -1556,7 +1564,10 @@ The window has no clock and sends nothing: it returns what to fetch, and `Window
 - Otherwise `Rows`, asking for **every key of the event**, held or not, and for one **probe** per run of held
   rows: the key of the run's first row. A held row with no unloaded level is asked for too: the event may be an
   edit.
-- `Nothing` when the window holds no row.
+- `Pages` too when the window holds no row but a reply has told it a total: a view read and found empty has no
+  held row whose place could show the change left it so, and the change may bring its first row.
+- `Nothing` when the window holds no row and no reply has told it a total: nothing has been shown yet, and the
+  first `visible` asks for every page it needs.
 - While any page fetch is in flight, it also records the event's keys.
 
 An event's keys are asked for whether or not the window holds them because an edit can bring a row the window

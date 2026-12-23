@@ -687,7 +687,8 @@ TEST_CASE("window: unloaded levels agree with the page after accept", "[table][w
 
 // Mutations: the total adopted without dropping what lies past it (`key(10)` stays); the pages past it dropped
 // but their fetches kept in flight (`pending()` stays true, the late reply is accepted).
-TEST_CASE("window: a view that empties shows no rows and asks no more", "[table][window]") {
+TEST_CASE("window: a view that empties shows no rows, asks no more pages, and asks its first again on a change",
+          "[table][window]") {
     Win window{10, 8};
     std::vector<std::string> const cols{"a"};
     holdTwoPages(window, cols, 20);
@@ -707,7 +708,9 @@ TEST_CASE("window: a view that empties shows no rows and asks no more", "[table]
     CHECK_FALSE(window.pending());
     CHECK_FALSE(window.accept(refetch[1], pageOf(10, range(10, 10), cols, 20)));
     CHECK(window.visible(0, 5, cols).empty());
-    CHECK(window.refresh(ids({3})).kind == Refresh::Nothing);
+    // A change to a view read empty asks its first page again: the changed row may be one the view holds now.
+    CHECK(window.refresh(ids({3})).kind == Refresh::Pages);
+    REQUIRE(window.visible(0, 5, cols).size() == 1);
 }
 
 namespace {
