@@ -287,7 +287,9 @@ forms stay exact-or-nothing for code that must not — a ledger totalling rows
 needs to *stop*, not carry on with a clamped balance. They check every intermediate the
 operation would form **before** forming any of it — detecting signed overflow
 by performing it and inspecting the result is itself undefined, so the question
-has to be answered from the operands alone.
+has to be answered from the operands alone. An exact numerator of `INT64_MIN`
+is an overflow in every checked form: the canonical form clamps it one ulp
+toward zero, which the operators accept and the checked forms must not.
 
 **The intermediate cross-terms are the binding constraint, not the result.**
 `checkedAdd` rejects operand pairs whose *final* value would have been
