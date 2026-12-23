@@ -1187,6 +1187,12 @@ public:
     /// @param kept   The draft the cell had when its editor opened.
     void editorCancelled(Key const& key, std::string_view column, std::string kept) override;
 
+    /// @brief A cell's editor closed with its draft unchanged: the cell is no longer the open one, so its text is
+    ///        the row's again, formatted, and a refetched row shows through.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    void editorClosed(Key const& key, std::string_view column) override;
+
     /// @brief The cell's marks: read-only, modified from its commit's success until its row's next fetch, refused,
     ///        and stale while its commit is out. Tracked.
     /// @param key    The row's key.

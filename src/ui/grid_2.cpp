@@ -532,6 +532,20 @@ void ModelGridSource::editorCancelled(Key const& key, std::string_view column, s
     bump();
 }
 
+void ModelGridSource::editorClosed(Key const& key, std::string_view column) {
+    CellRef const cell{.key = key, .column = std::string{column}};
+    if (_opened && _opened->cell == cell) {
+        if (!_opened->dirty) {
+            std::erase(_dirty, cell);
+        }
+        _edits->restoreDraft(key, column, std::move(_opened->held));
+        _opened.reset();
+    }
+    if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
+        _open.set(std::nullopt);
+    }
+    bump();
+}
 CellMarks ModelGridSource::marks(Key const& key, std::string_view column) const {
     static_cast<void>(_version.get());
     return CellMarks{.readOnly = readOnly(key, column),

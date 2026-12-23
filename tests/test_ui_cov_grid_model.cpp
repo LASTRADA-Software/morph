@@ -66,6 +66,18 @@ TEST_CASE("cov model grid: an editor opens blank on a value its field cannot rea
     CHECK(opened("weight", weight("kg")) == "2.000");  // the field's own unit
 }
 
+// Mutation: an editor left unchanged telling the source nothing (no `editorClosed` in `GridController::commit`): the
+// source still names the cell open and shows its draft's "1" over the refetched row's 4.
+TEST_CASE("model grid: a cell whose editor was left unchanged shows its row again", "[ui][grid]") {
+    ModelGridFixture f{{1, 2}};
+    f.grid->focusCell(at(1, "count"));
+    f.grid->press("F2");
+    f.grid->focusCell(at(2, "count"));
+    CHECK(f.commits.sent.empty());
+    f.rows->refetch(morph::table::RowId{std::int64_t{1}}, morph::test::grid::specimenRecord(1, 4));
+    CHECK(f.source->text(key(1), "count") == "4");
+}
+
 namespace {
 
 using morph::table::ViewOp;

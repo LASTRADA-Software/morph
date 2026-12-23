@@ -550,6 +550,8 @@ void GridController::commit() {
     if (changed) {
         noteChange();
         _source->committed();
+    } else {
+        _source->editorClosed(open->key, open->column);
     }
 }
 

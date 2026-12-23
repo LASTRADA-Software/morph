@@ -289,6 +289,16 @@ public:
         write(key, column, std::move(kept));
     }
 
+    /// @brief A cell's editor closed with its draft unchanged: neither a commit nor `editorCancelled` follows. A
+    /// source
+    ///        that holds the open cell apart lets it go. The default does nothing.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    virtual void editorClosed(Key const& key, std::string_view column) {
+        static_cast<void>(key);
+        static_cast<void>(column);
+    }
+
     /// @brief Writes into one cell what another cell of its column holds, as fill down does. The default writes the
     ///        draft when it differs; a source whose cells are entered in units of their own copies the amount, in the
     ///        unit the first cell is entered in, so equal text in another unit is not taken for an equal value.
