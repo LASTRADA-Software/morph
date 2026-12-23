@@ -657,6 +657,37 @@ TEST_CASE("A handler registration posted to the owner is dropped when the bridge
     SUCCEED();
 }
 
+// Mutation: drop the dead-bridge branch's rejection of what the binding holds -> the held call never settles.
+TEST_CASE("A call held for a posted registration is rejected when the bridge is gone before it runs",
+          "[bridge][bind][teardown]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    auto bridge = std::make_unique<Bridge>(std::make_unique<GateBackend>(pool), owner);
+
+    std::unique_ptr<BridgeHandler<BbpModel>> handler;
+    std::thread constructor{[&] { handler = std::make_unique<BridgeHandler<BbpModel>>(*bridge, &owner); }};
+    constructor.join();
+    Failure failure;
+    recordFailure(handler->execute(BbpPlain{.value = 1}), failure);
+
+    bridge.reset();
+    REQUIRE(pumpOwnerUntil(owner, [&] { return failure.settled; }));
+    CHECK(failure.what == "bridge destroyed before completion resolved");
+    handler.reset();
+}
+
+// Mutation: drop the generation check in the posted registration -> the destroyed handler's model is bound anyway,
+// and belongs to no one.
+TEST_CASE("A handler destroyed before its posted registration runs binds nothing", "[bridge][bind][teardown]") {
+    Rig rig;
+    std::unique_ptr<BridgeHandler<BbpModel>> handler;
+    std::thread constructor{[&] { handler = std::make_unique<BridgeHandler<BbpModel>>(*rig.bridge, &rig.owner); }};
+    constructor.join();
+
+    handler.reset();
+    rig.owner.runFor(std::chrono::milliseconds{5});
+    CHECK(rig.gate->heldBinds() == 0);
+}
 // A superseded reply must stay superseded however many binds follow it: the
 // count that marks it stale must never come back round to the value it carries.
 

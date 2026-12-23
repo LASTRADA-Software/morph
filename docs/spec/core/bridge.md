@@ -717,7 +717,10 @@ inside a running action, on a pool thread that is not the owner (a model that
 registers a sub-model). The handler cannot touch the bridge from there, so it
 posts its registration to the owner and returns; whatever is made through it
 meanwhile is held. That case is the reason the bind is a `Completion` rather
-than a blocking call, not a cost of it.
+than a blocking call, not a cost of it. When the posted registration runs, a
+handler destroyed since adopts nothing, so no instance is bound that no one
+owns; and when the bridge is gone by then, the calls held for the registration
+are rejected with `BridgeDestroyedError`, since `~Bridge` never tracked them.
 
 **`isBound()`** remains the synchronous, point-in-time answer: an atomic read of
 `currentId != 0`, safe from any thread. Nothing needs to wait on it, because a

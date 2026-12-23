@@ -1882,8 +1882,23 @@ private:
             return;
         }
         binding->bindInFlight = true;
-        _affinity.owner().post([this, token = _callbacks.token(), binding] {
+        // The handler's destruction moves the generation on (`deregisterHandler`): a task that finds it moved adopts
+        // nothing, or the instance it would bind belongs to no one.
+        auto const generation = binding->bindGeneration;
+        _affinity.owner().post([this, token = _callbacks.token(), binding, generation] {
             if (!token.active()) {
+                // The bridge is gone and never tracked the binding, so `~Bridge` did not see what it holds: the
+                // calls held for this registration are rejected here, as `~Bridge` rejects a tracked binding's.
+                binding->bindInFlight = false;
+                std::vector<Resume> rejected;
+                takeHeld(*binding, rejected);
+                auto const destroyed = std::make_exception_ptr(::morph::backend::BridgeDestroyedError{});
+                for (auto& resume : rejected) {
+                    resume(destroyed);
+                }
+                return;
+            }
+            if (binding->bindGeneration != generation) {
                 return;
             }
             binding->bindInFlight = false;
