@@ -1820,7 +1820,10 @@ Rules:
       The second of two order uses that do not fit together is the one refused, while the first's lease lives.
     - Sizes are not known before a load. When leased values come to exceed `maxBytes` while they load, the cache
       stops loading for order, drops the leases, ends every set, and announces the table's record without keys;
-      the next query meets the estimate, which is now measured, and is refused.
+      the next query meets the estimate, which is now measured, and is refused. The mean measured is that of the
+      leased values before any is evicted, and the fit uses it, or the mean of the values held when that is larger,
+      until a value of the level is invalidated: an eviction that takes the large values never lets the same order
+      in again.
     - A `Display` load that finds nothing evictable is stored over the bound and is the first evicted. The
       overshoot is at most one batch for each page being answered.
 11. **A failed load is remembered.** A key the loader returned no value for is `Failed` in every snapshot until

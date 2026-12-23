@@ -1148,7 +1148,7 @@ private:
             {
                 std::scoped_lock const lock{writer};
                 base = current;
-                mean = meanBytes();
+                mean = std::max(meanBytes(), overrunMean);
                 setsHeld = setBytes;
             }
             std::size_t ownLeased = 0;
@@ -1157,7 +1157,7 @@ private:
                     ownLeased += slot->bytes;
                 }
             }
-            auto const leasedAll = leasedBytes(*base, nowTicks);
+            auto const leasedAll = leasedIn(*base, nowTicks).bytes;
             auto const leasedOther = leasedAll - std::min(ownLeased, leasedAll);
             if ((keys.size() * mean) + leasedOther + setsHeld + keyBytes <= options.maxBytes) {
                 return {};
@@ -1187,13 +1187,25 @@ private:
             }
         }
 
-        // The bytes the order uses keep from eviction in `table`. Run with no lock held.
-        [[nodiscard]] static std::size_t leasedBytes(Table const& table, std::int64_t nowTicks) {
-            std::size_t out = 0;
+        // What the order uses keep from eviction: the bytes of every slot, and of the values alone their bytes and
+        // count.
+        struct Leased {
+            std::size_t bytes = 0;
+            std::size_t valueBytes = 0;
+            std::size_t values = 0;
+        };
+
+        // What the order uses keep from eviction in `table`. Run with no lock held.
+        [[nodiscard]] static Leased leasedIn(Table const& table, std::int64_t nowTicks) {
+            Leased out;
             for (auto const& shard : table.shards) {
                 for (auto const& [key, slot] : *shard) {
                     if (kept(*slot, nowTicks)) {
-                        out += slot->bytes;
+                        out.bytes += slot->bytes;
+                        if (slot->value) {
+                            out.valueBytes += slot->bytes;
+                            ++out.values;
+                        }
                     }
                 }
             }
@@ -1474,11 +1486,16 @@ private:
                 std::scoped_lock const lock{writer};
                 setsHeld = setBytes;
             }
-            if (leasedBytes(*table, ticks(now)) + setsHeld <= options.maxBytes) {
+            Leased const leased = leasedIn(*table, ticks(now));
+            if (leased.bytes + setsHeld <= options.maxBytes) {
                 return false;
             }
             {
                 std::scoped_lock const lock{writer};
+                if (leased.values > 0) {
+                    // Rounded up, so that the keys times the mean is never less than what overran the bound.
+                    overrunMean = std::max(overrunMean, (leased.valueBytes + leased.values - 1) / leased.values);
+                }
                 queues.at(static_cast<std::size_t>(LevelUse::Order)).clear();
                 std::erase_if(queued, [](auto const& entry) { return entry.second.use == LevelUse::Order; });
                 pendingLeases.clear();
@@ -1649,6 +1666,7 @@ private:
                 if (version != seen) {
                     continue;
                 }
+                overrunMean = 0;
                 bool recorded = false;
                 for (auto const& key : keys) {
                     if (inFlight.contains(key)) {
@@ -1723,6 +1741,7 @@ private:
             valueBytes = 0;
             failureBytes = 0;
             values = 0;
+            overrunMean = 0;
             bytes.store(0);
         }
 
@@ -1850,6 +1869,9 @@ private:
         std::size_t valueBytes = 0;
         std::size_t failureBytes = 0;
         std::size_t values = 0;
+        // The mean size of the leased values that last overran the bound; 0 before, and after an invalidation. The
+        // eviction that follows may take the large ones, and the mean of the rest would let the same order in again.
+        std::size_t overrunMean = 0;
         std::atomic<std::int64_t> useCounter{0};
         effects::AnnounceSink sink;
         std::function<void(std::span<RowId const>)> failedHandler;
