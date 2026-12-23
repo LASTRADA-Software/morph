@@ -4681,3 +4681,19 @@ TEST_CASE("qt_quick widgets: Tab in a multi-line input moves the focus on and wr
     CHECK(changes.empty());
     CHECK_FALSE(Scene::controlOf(*area).hasActiveFocus());
 }
+
+// Mutation (QML): leave a menu bar entry to Qt's ToolButton (Space only: Return does nothing).
+TEST_CASE("qt_quick widgets: Return on a menu bar entry chooses it", "[qt_quick]") {
+    Scene scene;
+    auto menu = scene.backend().createMenu(nullptr, ui::MenuStyle::Bar);
+    std::vector<std::vector<std::size_t>> paths;
+    menu->setOnActivate([&paths](std::vector<std::size_t> path) { paths.push_back(std::move(path)); });
+    menu->setItems({{.label = "File", .items = {{.label = "Open"}}}, {.label = "Wrap", .checked = true}});
+    scene.settle();
+    QList<QQuickItem*> const buttons = Scene::itemsOf(Scene::itemOf(*menu), "QQuickToolButton");
+    REQUIRE(buttons.size() == 2);
+    buttons.at(1)->forceActiveFocus();
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(paths == std::vector<std::vector<std::size_t>>{{1}});
+}
