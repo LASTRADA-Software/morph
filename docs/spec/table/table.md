@@ -1807,7 +1807,9 @@ Rules:
       its `retry` to `unwant`, which then ends those leases and never takes a holder off a set another query
       accepted for the same key vector. The set's protection is taken off its keys, a chunk at a time under the lock, only with its
       last holder or when its lease has run out. A repeat that arrives while the set's fitting `want` runs waits
-      for it, and is then a repeat, or fitted itself when that want was refused. A key is kept from eviction
+      for it, and is then a repeat, or fitted itself when that want was refused. A set is never accepted when the
+      bound ended every set while its fitting `want` ran (its own loads, run inline, may overrun it): its
+      protection is taken back, and its repeat is fitted again and refused. A key is kept from eviction
       while its own lease runs or a set protects it. A level no query has ordered by for `orderLease` is
       evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled:
       every order use, a plain or retried `want` as much as a `wantSet`, first ends the sets whose lease has run

@@ -886,6 +886,7 @@ private:
             core->endExpiredSets(nowTicks);
             std::optional<AcceptedSet> lapsed;
             std::uint64_t events = 0;
+            std::uint64_t endings = 0;
             {
                 std::unique_lock lock{core->writer};
                 // A fitting want of this same set runs: wait for it, so that a repeat learns whether it was
@@ -914,18 +915,24 @@ private:
                 }
                 core->settling.insert(set);
                 events = core->setEvents;
+                endings = core->setEndings;
             }
             auto const bytes = setBytesOf(*keys);
             std::vector<AcceptedSet> superseded;
             std::expected<void, TableError> wanted;
+            bool ended = false;
             {
                 Settling const settling{*core, set};
                 if (lapsed) {
                     core->unprotect(*lapsed->keys);
                 }
                 wanted = want(core, *keys, use, retry, Pass::Protect, bytes);
-                if (wanted) {
-                    std::scoped_lock const lock{core->writer};
+                std::scoped_lock const lock{core->writer};
+                // The bound ended every set while this one was wanted (its own loads may have overrun it): it is not
+                // accepted, so that its repeat is fitted again and learns the bound, rather than finding it accepted
+                // and queueing nothing.
+                ended = wanted && core->setEndings != endings;
+                if (wanted && !ended) {
                     auto const generation = core->current->generation;
                     for (auto entry = core->sets.begin(); entry != core->sets.end();) {
                         auto const next = std::next(entry);
@@ -948,6 +955,10 @@ private:
             // after the repeats waiting for the set are woken, so that none waits for this pass.
             for (auto const& old : superseded) {
                 core->unprotect(*old.keys);
+            }
+            if (ended) {
+                // What this want protected after the ending is taken back; what it protected before was cleared.
+                core->unprotect(*keys);
             }
             return wanted;
         }
@@ -1664,6 +1675,7 @@ private:
         // Under the writer mutex: ends every accepted set and every key's protection; the caller clears the slots
         // it does not drop.
         void endAllSets() {
+            ++setEndings;
             sets.clear();
             protectedKeys.clear();
             setBytes = 0;
@@ -1802,6 +1814,8 @@ private:
         std::unordered_map<RowId, std::int32_t> protectedKeys;
         std::uint64_t setEvents = 0;
         std::int64_t setsRecheckAt = std::numeric_limits<std::int64_t>::max();
+        // How many times every accepted set was ended at once (`endAllSets`); under `writer`.
+        std::uint64_t setEndings = 0;
         // The sets a `wantSet` is fitting, and what wakes the repeats of them that wait; under `writer`.
         std::unordered_set<std::vector<RowId> const*> settling;
         std::condition_variable setSettled;

@@ -1195,3 +1195,25 @@ TEST_CASE("level cache: a set that fits on its values but not with its keys is r
     CHECK(rig.callCount() == 0);
     CHECK(rig.cache.stats().bytes <= maxBytes);
 }
+
+// Mutation: a set recorded as accepted whatever happened during its want (no `setEndings` check in `wantSet`): its
+// own inline loads overrun the bound and end every set, the set is recorded after, and its repeat queues nothing and
+// succeeds.
+TEST_CASE("level cache: a set whose own loads outgrow the bound is not accepted, and its repeat is refused",
+          "[table][levels]") {
+    // One batch of 64 keys: the fit, at one byte a value, holds exactly; the values loaded overrun the bound.
+    auto const maxBytes = setKeyBytes(64) + 64;
+    REQUIRE(64 * smallValueBytes() > maxBytes);
+    Rig rig{[maxBytes](LevelCacheOptions& options) {
+        options.loads = nullptr;  // loads run inside the want
+        options.maxBytes = maxBytes;
+        options.expectedBytes = 1;
+    }};
+    auto const set = std::make_shared<std::vector<RowId> const>(keys(64));
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order));
+    CHECK(rig.callCount() == 1);
+    CHECK(detail::LevelCacheAccess::acceptedSets(rig.cache) == 0);
+    auto const again = rig.cache.wantSet(set, LevelUse::Order);
+    REQUIRE_FALSE(again.has_value());
+    CHECK(again.error().code == TableErrorCode::Unavailable);
+}
