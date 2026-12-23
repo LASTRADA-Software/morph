@@ -587,6 +587,13 @@ with no replay, and a failed action notifies nobody: an error reaches the
 caller through the `Completion` its `execute()` returned, not through the
 subscription.
 
+A result that settled before a `switchBackend` and is delivered on the owner
+after it was produced on an instance the switch released, and instance ids
+restart on each backend, so its id may now be another handler's. Such a result
+is published to the subscribers of the handler that made the call, never by its
+id, and promotes nothing: a result-keyed call's key is not assigned to the
+instance the binding holds now, which never ran the action.
+
 **`guiExecutor()`** returns the executor passed at construction.
 
 ## Model-free dispatch — `RawHandler`

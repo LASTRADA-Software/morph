@@ -302,6 +302,34 @@ TEST_CASE("Bridge: the subscription fan-out of a result settled on a pool thread
     REQUIRE(recorder.allPosted("Bridge::publishResult"));
 }
 
+// Mutation: publish a result delivered after a switch by its raw instance id -> it reaches the handler that now holds
+// that id on the new backend, and its own handler's subscriber misses it.
+TEST_CASE("Bridge: a result settled before a backend switch and delivered after it reaches its own handler only",
+          "[bridge][owner][subscription][switch]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), owner};
+    // Ids restart on each backend: here `producer` holds 2 and `other` 3; after the switch, 1 and 2.
+    auto gone = std::make_unique<morph::bridge::BridgeHandler<PingModel>>(bridge, &owner);
+    morph::bridge::BridgeHandler<PingModel> producer{bridge, &owner};
+    gone.reset();
+    morph::bridge::BridgeHandler<PingModel> other{bridge, &owner};
+
+    int producerHeard = 0;
+    int otherHeard = 0;
+    producer.subscribe<Pong>([&](Pong) { ++producerHeard; });
+    other.subscribe<Pong>([&](Pong) { ++otherHeard; });
+    std::optional<int> answered;
+    producer.execute(Ping{.value = 3}).then([&](Pong pong) { answered = pong.value; });
+    // Settled on the pool and queued for the owner, which has not run it yet.
+    REQUIRE(morph::testing::waitUntil([&] { return bridge.pendingCalls() == 0; }));
+    bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
+    REQUIRE(pumpOwnerUntil(owner, [&] { return answered.has_value() && producerHeard == 1; }));
+    owner.runFor(std::chrono::milliseconds{5});
+    CHECK(*answered == 6);
+    CHECK(producerHeard == 1);
+    CHECK(otherHeard == 0);
+}
 TEST_CASE("Bridge: a result the backend settles on the owner is published before execute returns",
           "[bridge][owner][subscription]") {
     // A backend whose strands run inline settles on the calling thread, which

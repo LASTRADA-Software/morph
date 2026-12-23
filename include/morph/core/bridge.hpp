@@ -455,11 +455,14 @@ public:
     /// @param publish       Whether the result is offered to the typed
     ///                      subscriptions; `Publish::No` for a call whose
     ///                      `R` is not the action's typed result.
+    /// @param backends      The bridge's count of backend switches, read on
+    ///                      the owner.
     BridgeSink(std::function<void(const R&)> onResult, std::shared_ptr<std::atomic<std::size_t>> pendingCalls,
                std::shared_ptr<SubscriptionRegistry<HandlerBinding>> subscriptions,
                ::morph::async::CallbackToken liveness, ::morph::exec::detail::OwnerAffinity owner,
-               Publish publish = Publish::Typed)
-        : _onResult{std::move(onResult)},
+               Publish publish = Publish::Typed, std::shared_ptr<const std::uint64_t> backends = {})
+        : _backends{std::move(backends)},
+          _onResult{std::move(onResult)},
           _pendingCalls{std::move(pendingCalls)},
           _subscriptions{std::move(subscriptions)},
           _liveness{std::move(liveness)},
@@ -468,8 +471,14 @@ public:
 
     /// @brief Names the instance this dispatch targets, for the fan-out.
     ///        Called on the owner before the dispatch.
-    /// @param mid The instance.
-    void target(::morph::exec::detail::ModelId mid) noexcept { _mid = mid; }
+    /// @param mid     The instance.
+    /// @param binding The producing binding's instance cell (`InstanceCell::share`).
+    void target(::morph::exec::detail::ModelId mid,
+                std::shared_ptr<const std::atomic<std::uint64_t>> binding = {}) noexcept {
+        _mid = mid;
+        _binding = std::move(binding);
+        _targetBackend = _backends ? *_backends : 0U;
+    }
 
     /// @brief Hands the sink the deadline entry it must disarm when it settles.
     ///
@@ -563,11 +572,22 @@ private:
         try {
             auto* const typedResult = static_cast<R*>(opaque.get());
             if (onOwner && _liveness.active()) {
-                if (_onResult) {
+                // A backend switch since the dispatch released the instance that produced this, and ids restart on
+                // each backend: `_mid` may now name another handler's instance. The result is published to the
+                // producing binding alone, and promotes nothing (`_onResult`), since the binding's instance now is
+                // one that never ran the action.
+                bool const switched = _backends && *_backends != _targetBackend;
+                if (_onResult && !switched) {
                     _onResult(*typedResult);
                 }
                 if constexpr (std::is_copy_constructible_v<R>) {
-                    if (offered() && _subscriptions->wants(_mid, std::type_index{typeid(R)})) {
+                    if (switched) {
+                        if (offered() && _binding) {
+                            _owner.note("Bridge::publishResult");
+                            _subscriptions->publishToBinding(_binding, std::type_index{typeid(R)},
+                                                             std::any{*typedResult});
+                        }
+                    } else if (offered() && _subscriptions->wants(_mid, std::type_index{typeid(R)})) {
                         _owner.note("Bridge::publishResult");
                         _subscriptions->publishResult(_mid, std::type_index{typeid(R)}, std::any{*typedResult});
                     }
@@ -602,6 +622,9 @@ private:
     }
 
     ::morph::exec::detail::ModelId _mid{};
+    std::shared_ptr<const std::atomic<std::uint64_t>> _binding;
+    std::shared_ptr<const std::uint64_t> _backends;
+    std::uint64_t _targetBackend = 0;
     std::function<void(const R&)> _onResult;
     std::shared_ptr<std::atomic<std::size_t>> _pendingCalls;
     std::shared_ptr<SubscriptionRegistry<HandlerBinding>> _subscriptions;
@@ -1366,6 +1389,7 @@ public:
         }
         _handlers = std::move(live);
         reindexHandlers();
+        ++*_backendSwitches;
         auto previous = std::exchange(_backend, next);
         next->notifyBackendChanged();
         installReconnectHandler(next);
@@ -2295,7 +2319,7 @@ private:
     std::shared_ptr<detail::BridgeSink<R>> makeSinkFor(std::function<void(const R&)> onResult, bool stoppable,
                                                        detail::Publish publish) {
         auto sink = std::make_shared<detail::BridgeSink<R>>(std::move(onResult), _pendingCalls, _subscriptions,
-                                                            _callbacks.token(), _affinity, publish);
+                                                            _callbacks.token(), _affinity, publish, _backendSwitches);
         _pendingCalls->fetch_add(1, std::memory_order_relaxed);
         if (stoppable) {
             sink->stopSource = std::make_shared<::core::async::StopSource>();
@@ -2421,7 +2445,7 @@ private:
             sink->abandon();
             return;
         }
-        sink->target(::morph::exec::detail::ModelId{raw});
+        sink->target(::morph::exec::detail::ModelId{raw}, binding.currentId.share());
         auto call = std::forward<MakeCall>(makeCall)();
         call.session = session;
         try {
@@ -2663,6 +2687,9 @@ private:
     // Count of calls not yet resolved -- see pendingCalls(). Shared with every
     // sink, which decrements it on the backend's thread. Never null.
     std::shared_ptr<std::atomic<std::size_t>> _pendingCalls{std::make_shared<std::atomic<std::size_t>>(0)};
+    /// @brief How many times `switchBackend` committed. Written and read on the owner only; a result delivered there
+    ///        compares it with the count at its dispatch.
+    std::shared_ptr<std::uint64_t> _backendSwitches{std::make_shared<std::uint64_t>(0)};
     // Declared last, so destroyed first: every continuation queued on the owner
     // finds its token expired before any member it would touch is torn down.
     ::morph::async::CallbackScope _callbacks;
