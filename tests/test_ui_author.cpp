@@ -2026,3 +2026,23 @@ TEST_CASE("pinned says the page is headJoined only for an inset page whose top b
     ui::Node const flush = ui::pinned(ui::text({.text = "body"}), {.top = ui::text({.text = "bar"}), .inset = 0});
     CHECK_FALSE(text(flush).contains("headJoined"));
 }
+
+// Mutation: drop the check of the stack-only options in ui::grid (a grid given `pageEdge` is written without it, and
+// the loader ignores what it does not read, so the edge is lost silently).
+TEST_CASE("author: a grid given an option only a row or column has throws, and its `selected` is refused at load",
+          "[ui][author]") {
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.pageEdge = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.headJoined = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.wrap = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.divided = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.padding = ui::AnyHandle{std::int64_t{2}}}), ui::AuthoringError);
+    auto const refused = refusalOf(ui::screen("author.selectedGrid", [](ui::Scope&) {
+        return ui::grid({ui::text({.text = "x"})}, {.columns = 2, .selected = ui::AnyHandle{true}});
+    }));
+    CHECK(refused.has_value());
+    auto const plain = refusalOf(ui::screen(
+        "author.plainGrid", [](ui::Scope&) { return ui::grid({ui::text({.text = "x"})}, {.columns = 2}); }));
+    INFO((plain ? plain->message() : std::string{}));
+    CHECK_FALSE(plain.has_value());
+}
+

@@ -234,7 +234,10 @@ expression of one),
   commitOn, onChange, onCommit, onSubmit}`; `prefix` is an expression, and `mono`, `wrap` (`false` writes `wrap: false`)
   and `align` (`Align::Start`, `Center`, `End`; absent writes no key) are written only when given.
 - **`column`, `row` and `grid`** take their children and `ContainerOptions{gap, padding (a column or row; a step, or `padding(vertical, horizontal)`), pageEdge (a column or row), selected (a column or row: a condition), columns, tracks, minColumnWidth (a grid: a literal number of units, the least width of a column), align, justify, wrap, divided}`; an
-  absent `align` or `justify` is left out, and a present one is written by name (`"center"`). `columns` and `tracks`
+  absent `align` or `justify` is left out, and a present one is written by name (`"center"`). A `grid` given an option
+  only a row or column has (`padding`, `wrap`, `divided`, `pageEdge`, `headJoined`) throws `AuthoringError`: the loader
+  ignores a key a node does not have, so written it would be lost silently. Its `justify` and `selected` are written,
+  and the loader refuses them. `columns` and `tracks`
   (`GridTrack{width, align}`, each key written only when given) are the grid's, and
   a grid's `justify` is written so the loader refuses it rather than dropped. `wrap` is a row's: the children
   continue on the next line when they do not fit; written on a column or a grid, the loader refuses it. `divided` draws a rule between the children of a column, or of a row that does not wrap; the loader refuses it on a wrapping row. `forEach`

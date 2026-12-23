@@ -4319,9 +4319,15 @@ struct RegionOptions {
 
 /// @brief A `grid` node.
 /// @param children The children.
-/// @param options  The gap, columns or tracks, and alignment; a `justify` is written, and the loader refuses it.
+/// @param options  The gap, columns or tracks, and alignment; a `justify` or `selected` is written, and the loader
+///                 refuses it.
 /// @return The node.
+/// @throws AuthoringError when @p options sets `padding`, `wrap`, `divided`, `pageEdge` or `headJoined`, which only a
+///         row or column has: the loader ignores a key a node does not have, so written they would be lost silently.
 [[nodiscard]] inline Node grid(Nodes const& children, ContainerOptions const& options = {}) {
+    if (options.padding.present() || options.wrap || options.divided || options.pageEdge || options.headJoined) {
+        throw AuthoringError{"a grid has no padding, wrap, divided, pageEdge or headJoined: only a row or column has"};
+    }
     detail::NodeWriter node{"grid"};
     node.put("children", children)
         .put("gap", options.gap)
@@ -4348,6 +4354,7 @@ struct RegionOptions {
     if (options.justify) {
         node.text("justify", detail::justifyName(*options.justify));
     }
+    node.put("selected", options.selected);
     return node.done();
 }
 
