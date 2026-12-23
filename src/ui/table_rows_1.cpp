@@ -1320,6 +1320,12 @@ table::ColumnKind ValueRowsSource::kindOf(std::size_t column, Held const& held) 
     if (auto const& declared = _columns[column].kind) {
         return *declared;
     }
+    // A column with no cell to vote keeps the kind it has: rows that are empty for a moment would otherwise make it
+    // text, and the engine drops a filter whose operator text does not have (`gt`, `between`).
+    if (std::ranges::all_of(std::span{held.counts}.subspan(1), [](std::size_t count) { return count == 0; })) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `column` indexes `_columns`, and `_infos` holds one entry per column
+        return _infos[column].kind;
+    }
     return detail::inferredKind(held.counts, held.votes);
 }
 

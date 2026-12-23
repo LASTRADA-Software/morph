@@ -447,6 +447,31 @@ TEST_CASE("value rows source: kept rows in a new order are a Reset, with or with
     CHECK(keysInView(*engine) == std::vector<std::int64_t>{2, 0, 1});
 }
 
+// Mutation: a column with no cell to vote inferred as text (`ValueRowsSource::kindOf` without the kept kind): the
+// engine drops the `gt` filter, and the rows coming back show both.
+TEST_CASE("value rows source: a column whose rows are empty for a moment keeps its kind and its filter",
+          "[ui][table]") {
+    RowsFixture h;
+    auto const src = sourceOf(h, {col("n")});
+    auto const engine = engineOver(h, src);
+    src->use("n");
+    ValueList const rows{rec({{"id", 1}, {"n", 1}}), rec({{"id", 2}, {"n", 9}})};
+    src->assign(rows);
+    h.settle();
+    REQUIRE(kindOf(*src, "n") == table::ColumnKind::Integer);
+    table::FilterSpec filter;
+    filter.columns["n"].include = {table::FilterEntry{.gt = std::string{"5"}}};
+    REQUIRE(engine->setFilter(filter));
+    h.settle();
+    REQUIRE(keysInView(*engine) == std::vector<std::int64_t>{2});
+    src->assign(ValueList{});
+    h.settle();
+    CHECK(kindOf(*src, "n") == table::ColumnKind::Integer);
+    src->assign(rows);
+    h.settle();
+    CHECK(keysInView(*engine) == std::vector<std::int64_t>{2});
+}
+
 // Mutation: keep the last duplicate (the view holds "c" and not "a").
 
 TEST_CASE("value rows source: a duplicate key keeps its first row", "[ui][table]") {
