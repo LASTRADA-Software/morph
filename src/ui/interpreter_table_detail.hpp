@@ -204,6 +204,10 @@ struct TableConfig {
     bool menus = true;
     /// The table's own layout, as the user or the stored state left it; none: as declared.
     std::optional<table::ColumnLayoutValue> held;
+    /// What the stored state names of columns and groups the table lacks now, as fitting it put aside. Every save
+    /// writes it back, so a column absent for this session keeps its place, width, sort and filter for when it
+    /// returns.
+    table::CarriedState carried;
     /// The document's `layout`; null while the table holds its own.
     reactive::Computed<Value>* bound = nullptr;
     /// Bumped on every change of the columns or of the held layout.

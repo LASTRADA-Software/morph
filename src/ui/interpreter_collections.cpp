@@ -224,7 +224,9 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     };
     config.save = [&table](table::StateDocument const& document, StateParts parts) {
         if (table.stateKey) {
-            table.states->changed(*table.stateKey, document, parts);
+            table::StateDocument withCarried = document;
+            withCarried.carried = table.config.carried;
+            table.states->changed(*table.stateKey, withCarried, parts);
         }
     };
     // What a stored state or a saved view is fitted to: the node's column parts, of the kinds their cells infer.
@@ -527,6 +529,7 @@ void ScreenCore::storedRowsState(RowsTable& table, std::optional<std::string> co
     table::FitReport fitted;
     table::StateDocument const document =
         table::fitState(std::move(*start), table.config.description().value_or(table::TableDescription{}), fitted);
+    table.config.carried = document.carried;
     // A table started from the default view, with nothing stored, holds it as its state: the next change saves on
     // top of it rather than over nothing.
     if (!json && table.states != nullptr && table.stateKey) {
@@ -644,7 +647,9 @@ void ScreenCore::wireCollectionTable(ElementState& element, std::string modelTyp
     };
     config.save = [&table](table::StateDocument const& document, StateParts parts) {
         if (table.stateKey) {
-            table.states->changed(*table.stateKey, document, parts);
+            table::StateDocument withCarried = document;
+            withCarried.carried = table.config.carried;
+            table.states->changed(*table.stateKey, withCarried, parts);
         }
     };
     // What a stored state or a saved view is fitted to: the view document's columns, each of which sorts and filters.
@@ -790,6 +795,7 @@ void ScreenCore::storedCollectionState(RowsTable& table, std::optional<std::stri
     table::FitReport fitted;
     table::StateDocument const document =
         table::fitState(std::move(*start), table.config.description().value_or(table::TableDescription{}), fitted);
+    table.config.carried = document.carried;
     // A table started from the default view, with nothing stored, holds it as its state: the next change saves on
     // top of it rather than over nothing.
     if (!json && table.states != nullptr && table.stateKey) {

@@ -909,7 +909,9 @@ void ScreenCore::wireModelTable(ElementState& element) {
     config.touch = [this, &element] { tableGesture(element); };
     config.save = [&model](table::StateDocument const& document, StateParts parts) {
         if (model.stateKey) {
-            model.states->changed(*model.stateKey, document, parts);
+            table::StateDocument withCarried = document;
+            withCarried.carried = model.config.carried;
+            model.states->changed(*model.stateKey, withCarried, parts);
         }
     };
     // The filters the rows hold; the user's go to the rows through `ObservedRows`, which marks them the user's.
@@ -1257,6 +1259,7 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
                        "the stored filter on `" + drop.id + "` is not applied: the table has no such column");
             }
         }
+        model.config.carried = document.carried;
     }
     // A table started from the default view, with nothing stored, holds it as its state: the next change saves on
     // top of it rather than over nothing.
