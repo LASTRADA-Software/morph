@@ -2863,7 +2863,7 @@ loopback.
 | `handshakeTimeout` | `std::chrono::milliseconds` | `10 s` |
 | `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
 | `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
-| `binaryFrames` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityBinaryFrames`; this backend reads binary frames and always writes text ones |
+| `binaryFrames` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityBinaryFrames`; this backend writes binary frames once the reply names it too, and reads both opcodes whatever this says |
 
 ### `SocketBackend` (namespace `morph::net`)
 
