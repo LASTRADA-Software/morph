@@ -1798,9 +1798,23 @@ private:
                                    std::vector<::morph::wire::InstanceTopic> const& topics, ConnectionId caller,
                                    std::string_view callerPrincipal, Authentications& asked) {
         bool dropped = false;
+        // The authorizer is host code and may throw, for a token it cannot check: that is a failed check for this
+        // watch alone, so the connections after this one still get the change.
+        auto const passes = [](auto&& check) {
+            try {
+                return static_cast<bool>(check());
+            } catch (std::exception const& exc) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] a watch's check threw; the watch is dropped: {}", exc.what());
+            } catch (...) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] a watch's check threw; the watch is dropped: unknown exception");
+            }
+            return false;
+        };
         // Copied out before a drop: dropping frees the `Watch` it came from.
         auto const authenticated = [&](detail::Watch const& watch) {
-            if (stillAuthenticated(watch, asked)) {
+            if (passes([&] { return stillAuthenticated(watch, asked); })) {
                 return true;
             }
             std::string const principal = watch.principal;
@@ -1816,7 +1830,7 @@ private:
             if (watch == nullptr || !authenticated(*watch)) {
                 continue;
             }
-            if (!mayWatchRecord(watch->context, change.record)) {
+            if (!passes([&] { return mayWatchRecord(watch->context, change.record); })) {
                 _watches.remove(cid, ::morph::wire::WatchBody{.records = {change.record}, .instances = {}});
                 dropped = true;
                 continue;
@@ -1834,7 +1848,7 @@ private:
                 if (watch == nullptr || !authenticated(*watch)) {
                     continue;
                 }
-                if (!mayWatchInstance(watch->context, topic.modelType)) {
+                if (!passes([&] { return mayWatchInstance(watch->context, topic.modelType); })) {
                     _watches.remove(cid, ::morph::wire::WatchBody{
                                              .records = {},
                                              .instances = {{.modelType = topic.modelType, .primary = topic.primary}}});

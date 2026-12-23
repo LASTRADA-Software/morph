@@ -1318,6 +1318,8 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     std::set<std::string, std::less<>> deniedActions;
     /// Principals `authorizeInstance` refuses.
     std::set<std::string, std::less<>> deniedInstances;
+    /// Tokens whose `authenticate` throws, as an authorizer may for a token it cannot check.
+    std::set<std::string, std::less<>> throwing;
 
     void expire(std::string token) {
         std::scoped_lock const lock{mtx};
@@ -1339,6 +1341,9 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     }
     [[nodiscard]] std::optional<std::string> authenticate(const ::morph::session::Context& ctx) const override {
         std::scoped_lock const lock{mtx};
+        if (throwing.contains(ctx.token)) {
+            throw std::runtime_error("token cannot be checked");
+        }
         if (!authenticates || ctx.token.empty() || expired.contains(ctx.token)) {
             return std::nullopt;
         }
@@ -1384,6 +1389,32 @@ TEST_CASE("expired_watch_dropped_at_send", "[push][watch]") {
     CHECK(rig.wire(caller).resyncs() == 0U);
 }
 
+TEST_CASE("an authorizer that throws for one watcher drops that watcher only; later connections still get the change",
+          "[push][watch]") {
+    auto guard = std::make_shared<FlipGuard>();
+    FanRig rig{std::chrono::milliseconds{0}, guard};
+    auto const caller = rig.connect();
+    auto const failing = rig.connect();
+    auto const later = rig.connect();
+    rig.watch(caller, records({"T_FanRow"}), "alice");
+    rig.watch(failing, records({"T_FanRow"}), "carol");
+    rig.watch(later, records({"T_FanRow"}), "dave");
+    auto const mid = rig.create(caller, {}, "alice");
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwing.insert("carol");
+    }
+
+    CHECK(rig.execute(caller, mid, "T_FanEdit", R"({"id":1})", "alice").kind == "ok");
+    rig.flush();
+
+    // A throw is a failed check: carol's watch goes and she is told once; the connection after hers is unaffected.
+    CHECK(rig.wire(later).changes().size() == 1U);
+    CHECK(rig.wire(later).resyncs() == 0U);
+    CHECK(rig.wire(failing).changes().empty());
+    CHECK(rig.wire(failing).resyncs() == 1U);
+    CHECK(rig.recordWatchers("T_FanRow") == std::vector<ConnectionId>{caller, later});
+}
 TEST_CASE("lister_not_writer_still_receives", "[push][watch]") {
     auto guard = std::make_shared<FlipGuard>();
     for (auto const writer : kFanRowWriters) {

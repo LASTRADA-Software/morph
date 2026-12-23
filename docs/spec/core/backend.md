@@ -1401,6 +1401,10 @@ through `dispatchExecute`.
      watch. The action that wrote the change is not consulted, so a principal
      that may list a record but not write it still receives its changes.
 
+  An authorizer that throws in either step is a failed check for that
+  recipient's watch alone: the watch is dropped as for a refusal, and the
+  fan-out goes on to every later recipient, which must still get the change.
+
   A dropped watch's topic leaves the body, and the connection is sent one
   `resync` after its event, however many watches the fan-out dropped
   (`sendResync`; see [Resync for dropped watches](#resync-for-dropped-watches)).
