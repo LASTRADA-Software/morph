@@ -121,3 +121,27 @@ TEST_CASE("covg typed table: a row's tone, label, spans and heading reach the ba
     rig.owner.runAll();
     CHECK(rig.backend.prop(rowWith(rig.backend, rig.table, "1"), "label") == "Item uno");
 }
+
+// The rows' widgets are made anew on the way back, and may lie where the old ones did. Mutation: a row without a
+// widget keeping the address of its last one and the spans that was told (the span is missing whenever the address is
+// used again).
+TEST_CASE("covg typed table: a row's span is back after the table held many rows for a while", "[covg][ui][mount]") {
+    ui::TableOptions options;
+    options.virtualize = {.threshold = 20, .overscan = 0};
+    Rig rig{std::move(options)};
+    std::vector<Item> const few = rig.items.peek();
+    std::vector<Item> many;
+    for (std::int64_t id = 100; id-- > 0;) {
+        many.push_back({.id = id + 1, .name = "many", .heading = false});
+    }
+    REQUIRE(rig.backend.prop(rowWith(rig.backend, rig.table, "1"), "rowSpans") == "0:2");
+    int missing = 0;
+    for (int round = 0; round < 50; ++round) {
+        rig.items.set(many);
+        rig.owner.runAll();
+        rig.items.set(few);
+        rig.owner.runAll();
+        missing += rig.backend.prop(rowWith(rig.backend, rig.table, "1"), "rowSpans") == "0:2" ? 0 : 1;
+    }
+    CHECK(missing == 0);
+}

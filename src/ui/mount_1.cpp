@@ -1658,19 +1658,45 @@ void Mounter::resolveSpans(TableWidget& widget, SpanTable& table) {
         }
         table.lastRefused = std::move(refused);
     }
+    // Every row's widget is in the order, so one that is not is gone, and its address may be another's next.
+    if (!table.spanned.empty()) {
+        std::unordered_set<Widget const*> placedNow;
+        for (SpanTable::Placed const& placed : table.order) {
+            placedNow.insert(placed.widget);
+        }
+        std::erase_if(table.spanned, [&placedNow](Widget const* told) { return !placedNow.contains(told); });
+    }
     for (std::size_t index = 0; index < table.order.size(); ++index) {
         SpanTable::Placed const& placed = table.order.at(index);
         auto const found = table.rows.find(placed.key);
-        if (placed.widget == nullptr || found == table.rows.end()) {
+        if (placed.widget == nullptr) {
+            if (found != table.rows.end()) {
+                found->second.told = nullptr;
+                found->second.sent.clear();
+            }
+            continue;
+        }
+        if (found == table.rows.end()) {
+            // A row without spans that took over the widget of one that had some.
+            if (table.spanned.erase(placed.widget) != 0) {
+                widget.setRowSpans(*placed.widget, {});
+            }
             continue;
         }
         RowSpanEntry& entry = found->second;
+        bool stale = false;
         if (entry.told != placed.widget) {
             entry.told = placed.widget;
             entry.sent.clear();
+            stale = table.spanned.contains(placed.widget);
         }
-        if (resolved.effective.at(index) != entry.sent) {
+        if (stale || resolved.effective.at(index) != entry.sent) {
             entry.sent = resolved.effective.at(index);
+            if (entry.sent.empty()) {
+                table.spanned.erase(placed.widget);
+            } else {
+                table.spanned.insert(placed.widget);
+            }
             widget.setRowSpans(*placed.widget, entry.sent);
         }
     }

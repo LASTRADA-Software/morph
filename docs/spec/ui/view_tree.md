@@ -466,6 +466,9 @@ each on `Table` and `TableOptions` alike:
   `widget.focus()`; when `editing` changes, the row is given another key, or the row goes, it calls
   `setCellEditor(row, column, nullptr)` and unmounts the editor. A focused cell's row stays realized, so an open
   editor's row is never pooled.
+- **A row's look is its own.** A row's widget may pass to another row of the table. The mount then gives the backend
+  the new row's tone, label, marks and modified mark, and resets each the new row does not have: a group's heading
+  never shows the tone or the name of the row whose widget it took.
 - **Marks are a cell's.** `markedCell(content, marks)` gives `MarkedCell{content, marks}` (`CellMarks{readOnly,
   modified, error, stale, muted}`), a node a `TableSource::cellView` returns, whose content may be an `accentedCell`.
   The mount mounts the content as the cell and binds the marks in the cell's own scope, as an accent is: it calls
@@ -645,7 +648,10 @@ span is a property of the row, not of the cell.
 
 The resolve walks the rows top to bottom, one column at a time, and diffs the result against what was last sent:
 `TableWidget::setRowSpans` is called for each row whose effective spans changed, the last call for a row with an empty
-list, and never for a row that has never had one. A row that was removed needs no call. It resolves after the rows
+list, and never for a row that has never had one. A row that was removed needs no call. A row given the widget of a
+removed row is told its own spans, an empty list included when the removed row had any, since a backend keeps a span
+by widget; and a row whose widget went, as one outside a table's window, is told its spans again on its next widget. It
+resolves after the rows
 Effect's reconcile and after a change of one row's `spans`, so a backend can see an inconsistent span, for the
 duration of one change (the last covered row removed, the rows moved under an unchanged span). Hence the backends'
 tolerance below. A requested span is refused, and its cell draws in its own row alone, when:
