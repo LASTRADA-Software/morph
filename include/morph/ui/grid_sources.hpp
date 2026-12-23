@@ -67,6 +67,8 @@ struct GridColumn {
     std::function<std::optional<std::vector<std::string>>(forms::RowState const&)> options;
     /// @brief The row's member's placeholder; empty keeps the field's. Tracked.
     std::function<std::string(forms::RowState const&)> placeholder;
+    /// @brief How the column shows a cell that edits a member, beyond its places, which are the member's.
+    table::ColumnDisplay display;
 };
 
 /// @brief The rows of a grid of a form: the engine's view over a `FormRowsSource`, less the rows added since the sort
@@ -278,10 +280,29 @@ MORPH_API void applyUnitOverlay(std::unordered_map<std::string, std::optional<st
 /// @param state  The field.
 /// @param column The column's id.
 /// @param format How values are shown.
-/// @return The draft while blank or not encoding, else the value at the places the field takes: its `places()`, its
-///         `x-decimalPlaces`, its display places, or none for an integer.
+/// @param display How the column shows its cells; its `decimals` are not read.
+/// @return The draft while not encoding, `display.empty` while blank, else the value at the places the field takes:
+/// its
+///         `places()`, its `x-decimalPlaces`, its display places, or none for an integer. An amount entered in another
+///         unit than the canonical one is shown in that unit, at its places, and named: `1.5 kg`.
 [[nodiscard]] MORPH_API std::string fieldText(forms::FieldState& state, std::string_view column,
-                                              FormatContext const& format);
+                                              FormatContext const& format, table::ColumnDisplay const& display = {});
+
+/// @brief A field's text for the clipboard, which `pasteField` reads back as the same value: the text of `fieldText`
+///        with no column display, an amount of a field with several units always naming its unit; a list's and a
+///        date's draft; a choice whose text spells another literal, as its own literal. Tracked.
+/// @param state  The field.
+/// @param column The column's id.
+/// @param format How values are shown.
+/// @return The text.
+[[nodiscard]] MORPH_API std::string copiedText(forms::FieldState& state, std::string_view column,
+                                               FormatContext const& format);
+
+/// @brief Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its
+///        label; an amount that names one of the field's units, in that unit; anything else as it is.
+/// @param state The field.
+/// @param text  The text.
+MORPH_API void pasteField(forms::FieldState& state, std::string text);
 
 }  // namespace detail
 
@@ -399,6 +420,18 @@ public:
     /// @param column The column's id.
     /// @return The text.
     [[nodiscard]] std::string text(Key const& key, std::string_view column) const override;
+
+    /// @brief The cell's text for the clipboard (`detail::copiedText`). Tracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The text.
+    [[nodiscard]] std::string copied(Key const& key, std::string_view column) const override;
+
+    /// @brief Writes pasted text into the cell's field (`detail::pasteField`); does nothing for a cell with none.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param text   The text.
+    void pasted(Key const& key, std::string_view column, std::string text) override;
 
     /// @brief Why the cell's value is refused: its draft does not encode, or the last submission refused it. Tracked.
     /// @param key    The row's key.
@@ -802,6 +835,18 @@ public:
     /// @param column The column's id.
     /// @return The text.
     [[nodiscard]] std::string text(Key const& key, std::string_view column) const override;
+
+    /// @brief The cell's text for the clipboard (`detail::copiedText`). Tracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The text.
+    [[nodiscard]] std::string copied(Key const& key, std::string_view column) const override;
+
+    /// @brief Writes pasted text into the cell's field (`detail::pasteField`); does nothing for a cell with none.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param text   The text.
+    void pasted(Key const& key, std::string_view column, std::string text) override;
 
     /// @brief Why the cell's value is refused: its draft does not encode, or the last submission refused it. Tracked.
     /// @param key    The row's key.

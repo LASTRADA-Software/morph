@@ -1350,7 +1350,7 @@ std::string GridController::copy() const {
                         }
                     } else if (_source->positionOf(ref->key)) {
                         for (std::string const& column : cells->columns) {
-                            line.emplace_back(_source->text(ref->key, column));
+                            line.emplace_back(_source->copied(ref->key, column));
                         }
                     } else {
                         continue;
@@ -1363,7 +1363,7 @@ std::string GridController::copy() const {
         for (Key const& key : cells->keys) {
             std::vector<std::optional<std::string>> line;
             for (std::string const& column : cells->columns) {
-                line.emplace_back(_source->text(key, column));
+                line.emplace_back(_source->copied(key, column));
             }
             rows.push_back(std::move(line));
         }
@@ -1447,7 +1447,7 @@ PasteResult GridController::paste(std::string_view text) {
                     ++result.readOnly;
                     continue;
                 }
-                _source->write(cell.key, cell.column, cells.at(at));
+                _source->pasted(cell.key, cell.column, cells.at(at));
                 ++result.written;
             }
         }

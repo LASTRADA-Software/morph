@@ -175,7 +175,7 @@ TEST_CASE("covj form grid source: a fractional slider shows its value and sorts 
                                               .array = "rows",
                                               .columns = {},
                                               .options = {}}};
-    CHECK(f.source->text(ui::Key{std::int64_t{2}}, "ratio") == "0.5");
+    CHECK(f.source->text(ui::Key{std::int64_t{2}}, "ratio") == "0,5");  // the fixture's German text
     CHECK(f.source->text(ui::Key{std::int64_t{1}}, "level") == "3");
     REQUIRE(f.source->view().setSort({morph::table::SortKey{.column = "ratio"}}).has_value());
     CHECK(morph::test::grid::keysOf(*f.source) ==

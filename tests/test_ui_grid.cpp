@@ -1623,6 +1623,33 @@ TEST_CASE("grid: a document's grid selects cells, copies and pastes them, and ad
     CHECK(form.field("specimens").rows().size() == 2);
 }
 
+// Mutation: the lowering leaving a column's display keys out of `GridColumn::display`.
+TEST_CASE("grid: a document's grid column shows its cells by its display keys", "[ui][grid][interpreter]") {
+    ui::testing::TableHarness h;
+    ui::testing::addAction(h, "Lims_RecordSpecimens", std::string{morph::test::grid::kSpecimens},
+                           ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    std::string document{kCellsGridDocument};
+    std::string_view const column = R"({"id":"mass","field":"mass"})";
+    document.replace(document.find(column), column.size(),
+                     R"({"id":"mass","field":"mass","grouping":true,"empty":"-"})");
+    auto const screen = h.mount(document);
+    ui::testing::elementOf(*screen, "rec")
+        .form->prefill(R"({"sampleId":4,"specimens":[{"mass":{"num":2469,"den":2,"dp":2}},{"note":"b"}]})");
+    h.settle();
+    std::vector<std::string> shown;
+    int const table = h.byTestId("Table", "grid");
+    for (std::int64_t const key : {1, 2}) {
+        std::optional<int> const row = h.backend.tableRow(table, ui::Key{key});
+        REQUIRE(row.has_value());
+        for (int const cell : h.backend.children(*row)) {
+            if (h.backend.prop(cell, "column") == "0") {
+                shown.push_back(h.backend.prop(cell, "text"));
+            }
+        }
+    }
+    CHECK(shown == std::vector<std::string>{"1,234.50", "-"});
+}
+
 // Mutation: the loader taking `appendRows` on a table over rows (it loads).
 TEST_CASE("grid: the loader keeps cells and row operations to grids", "[ui][grid][interpreter][cells]") {
     ui::testing::TableHarness h;

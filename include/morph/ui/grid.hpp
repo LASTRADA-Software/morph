@@ -223,6 +223,23 @@ public:
     /// @return The text.
     [[nodiscard]] virtual std::string text(Key const& key, std::string_view column) const = 0;
 
+    /// @brief The text a copy writes for a cell: one `pasted` reads back as the same value. The default is the
+    ///        display text. Tracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The text.
+    [[nodiscard]] virtual std::string copied(Key const& key, std::string_view column) const {
+        return text(key, column);
+    }
+
+    /// @brief Writes pasted text into a cell. The default writes it as the draft.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param text   The text.
+    virtual void pasted(Key const& key, std::string_view column, std::string text) {
+        write(key, column, std::move(text));
+    }
+
     /// @brief Why a cell's value is refused. Tracked.
     /// @param key    The row's key.
     /// @param column The column's id.

@@ -113,8 +113,12 @@ specification grid that holds a value to one place and the next row to three say
 On a grid column, `decimals` and `unit` are the field's overlays and mean what they mean on a `form` field: the
 entry places, which are also the wire's `dp`, and the unit entered in. The column's display
 ([`table.md`](table.md#how-a-column-shows-its-cells)) follows them: a cell shows its value to the places its
-field takes, so a grid never shows a value at places other than those it is entered with. The display-only
-keys (`rounding`, `padPlaces`, `grouping`, `empty`, `labels`) keep their meaning on a grid.
+field takes, so a grid never shows a value at places other than those it is entered with. An amount entered in
+another unit than the field's canonical one is shown in that unit and names it: `1.5 kg`. A loaded value takes a
+row's places and unit from its exact value, never from text rounded to the field's own
+([`../forms/engine.md`](../forms/engine.md)). The display-only
+keys (`rounding`, `padPlaces`, `grouping`, `empty`, `labels`, `date`) keep their meaning on a grid; they are the
+column's, so `labels` are not read per row.
 
 ### Derived values
 
@@ -368,11 +372,15 @@ is deferred work.
   {"key", "column"}}`, the rectangle's two corners by row key and column id; the rectangle is the rows between
   the two keys' view positions and the columns between the two ids' places in the layout. `null` is no
   selection. A sort or a column move keeps the corners and so may change the rectangle, as a spreadsheet does.
-- **Copy** writes the rectangle as [`table.md`](table.md#copy) writes rows: tab-separated display text.
+- **Copy** writes the rectangle as [`table.md`](table.md#copy) writes rows: tab-separated text. A cell of a grid of a
+  form writes text that a paste reads back as the same value: an amount of a field with several units always names
+  its unit, a list and a date write their draft, and the column's `empty`, `labels`, `grouping` and `date` are left
+  out.
 - **Paste** (`Ctrl+V`) takes tab-separated text and writes it from the focused cell right and down, the block
   keeping its shape. Each value is read as the cell's draft, in the user's locale, and encoded by the cell's
   field, so a pasted "12,5" in a comma locale is 12.5 and a pasted "abc" in a number column is an invalid draft,
-  kept. A value that lands on a read-only or covered cell is dropped, and the status line says how many were.
+  kept. For a choice the text is an option's value or its label; an amount that ends with one of the field's units
+  (`1,5 kg`) switches the cell to that unit, and one that names none is in the unit the cell is in. A value that lands on a read-only or covered cell is dropped, and the status line says how many were.
   Rows the block runs past are added when `appendRows` allows, up to the field's `maxItems`, and dropped
   otherwise, said in the status line.
 - **Fill down** (`Ctrl+D`) copies the first row of the rectangle into its other rows, editable cells only. A cell entered in a unit of its own takes the amount in the unit the first row is entered in: it is switched to that unit, and equal text in another unit is never taken for an equal value.

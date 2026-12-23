@@ -566,6 +566,10 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
                 return readRow ? textOf(readRow->first, readRow->second) : std::string{};
             };
         }
+        // The places are the overlay's above, read per row.
+        made.display = displayOf(*column, {}, [this, &ctx, places = column->prop("decimals")](ExprPtr const& expr) {
+            return expr == places ? Value{} : once(ctx, expr);
+        });
         columns.push_back(std::move(made));
     }
     if (columns.empty()) {

@@ -759,13 +759,143 @@ void applyUnitOverlay(std::unordered_map<std::string, std::optional<std::string>
     }
 }
 
-std::string fieldText(forms::FieldState& state, std::string_view column, FormatContext const& format) {
+namespace {
+
+// The amount @p state holds in the unit it is entered in, when that is not the canonical one: the exact amount and the
+// unit. Nothing for the canonical unit, a value that is no amount and a conversion past the exact range. Tracked.
+std::optional<std::pair<math::Rational, forms::UnitOption>> enteredAmount(forms::FieldState& state) {
+    forms::Encoding const& encoding = state.encoded().get();
+    std::size_t const index = state.unit().get();
+    std::vector<forms::UnitOption> const& units = state.spec().units;
+    if (index == 0 || index >= units.size() || !encoding.has_value() || !encoding->has_value()) {
+        return std::nullopt;
+    }
+    Decimal const* const canonical = (*encoding)->value.asDecimal();
+    forms::UnitOption const& unit = units.at(index);
+    if (canonical == nullptr || unit.num == 0) {
+        return std::nullopt;
+    }
+    auto const amount = math::checkedMul(
+        canonical->value,
+        math::Rational{math::Numerator{unit.den}, math::Denominator{unit.num}, math::DecimalPlaces{unit.decimals}});
+    return amount ? std::optional{std::pair{*amount, unit}} : std::nullopt;
+}
+
+// The JSON scalar @p text spells, if it does.
+bool spellsLiteral(std::string_view text) {
+    auto const literal = forms::detail::engine::parseJson(text);
+    return literal && !literal->is_object() && !literal->is_array() && !literal->is_null();
+}
+
+// The draft a pasted text is for a choice of @p options: the option it spells, holds as text or is labelled.
+std::optional<std::string> optionOf(std::vector<forms::ChoiceOption> const& options, std::string const& text) {
+    std::string const quoted = forms::detail::engine::quote(text);
+    for (auto const& matches :
+         {std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == text; }},
+          std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == quoted; }},
+          std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.label == text; }}}) {
+        if (auto const found = std::ranges::find_if(options, matches); found != options.end()) {
+            return found->valueJson;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+std::string copiedText(forms::FieldState& state, std::string_view column, FormatContext const& format) {
+    using forms::FieldKind;
+    forms::FieldSpec const& spec = state.spec();
+    forms::Encoding const& encoding = state.encoded().get();
+    bool const valid = encoding.has_value() && encoding->has_value();
+    switch (spec.kind) {
+        case FieldKind::Array:
+        case FieldKind::Date:
+        case FieldKind::DateTime:
+        case FieldKind::EpochDate:
+        case FieldKind::EpochDateTime:
+            return state.draft();
+        case FieldKind::Enum:
+        case FieldKind::Choice: {
+            std::string text = fieldText(state, column, format);
+            // Text that spells a literal of another kind, such as an id of digits, is copied as its own literal.
+            return valid && (*encoding)->value.asString() != nullptr && spellsLiteral(text) ? state.draft() : text;
+        }
+        case FieldKind::Quantity: {
+            std::string text = fieldText(state, column, format);
+            if (valid && spec.units.size() > 1 && !enteredAmount(state)) {
+                text += ' ' + spec.units.front().display;
+            }
+            return text;
+        }
+        case FieldKind::Text:
+        case FieldKind::Multiline:
+        case FieldKind::Boolean:
+        case FieldKind::Integer:
+        case FieldKind::Slider:
+        case FieldKind::Number:
+        case FieldKind::Decimal:
+        case FieldKind::Object:
+        case FieldKind::ObjectArray:
+        default:
+            return fieldText(state, column, format);
+    }
+}
+
+void pasteField(forms::FieldState& state, std::string text) {
+    using forms::FieldKind;
+    forms::FieldSpec const& spec = state.spec();
+    std::string const trimmed{forms::detail::engine::trim(text)};
+    if (trimmed.empty()) {
+        state.text().set(std::move(text));
+        return;
+    }
+    if (spec.kind == FieldKind::Enum) {
+        state.text().set(optionOf(spec.enumOptions, trimmed).value_or(trimmed));
+        return;
+    }
+    if (spec.kind == FieldKind::Choice) {
+        // Options not fetched yet cannot say what the text is: a literal is one, anything else is a text value.
+        std::string const unknown = spellsLiteral(trimmed) ? trimmed : forms::detail::engine::quote(trimmed);
+        state.text().set(optionOf(state.options(), trimmed).value_or(unknown));
+        return;
+    }
+    if (spec.kind == FieldKind::Quantity) {
+        // The longest unit the text ends with, after a digit or a space: `mg` is not `g`.
+        std::size_t unit = spec.units.size();
+        std::size_t length = 0;
+        for (std::size_t at = 0; at < spec.units.size(); ++at) {
+            for (std::string const* const name : {&spec.units.at(at).display, &spec.units.at(at).id}) {
+                if (name->size() <= length || name->size() >= trimmed.size() || !trimmed.ends_with(*name)) {
+                    continue;
+                }
+                char const before = trimmed.at(trimmed.size() - name->size() - 1);
+                if (before == ' ' || (before >= '0' && before <= '9')) {
+                    unit = at;
+                    length = name->size();
+                }
+            }
+        }
+        if (unit < spec.units.size()) {
+            state.switchUnit(unit);
+            text =
+                std::string{forms::detail::engine::trim(std::string_view{trimmed}.substr(0, trimmed.size() - length))};
+        }
+    }
+    state.text().set(std::move(text));
+}
+
+std::string fieldText(forms::FieldState& state, std::string_view column, FormatContext const& format,
+                      table::ColumnDisplay const& display) {
     forms::Encoding const& encoding = state.encoded().get();
     if (!encoding.has_value() || !encoding->has_value()) {
-        return state.draft();
+        // A blank cell shows what the column gives for it; a refused draft stays as typed.
+        return encoding.has_value() || !state.draft().empty() ? state.draft() : display.empty;
     }
     forms::FieldSpec const& spec = state.spec();
     table::TableColumn shown;
+    shown.display = display;
+    shown.display.decimals.reset();
     shown.info = table::ColumnInfo{.id = std::string{column}, .kind = columnKindOf(spec)};
     if (std::optional<std::uint32_t> const places = state.places().get()) {
         shown.display.decimals = places;
@@ -776,7 +906,19 @@ std::string fieldText(forms::FieldState& state, std::string_view column, FormatC
     } else if (spec.kind == forms::FieldKind::Integer) {
         shown.display.decimals = 0;
     }
-    return formatCell(memberCell(state, shown.info.kind), shown, format);
+    std::string text = formatCell(memberCell(state, shown.info.kind), shown, format);
+    auto const entered = enteredAmount(state);
+    if (!entered) {
+        return text;
+    }
+    // A label names the value, whatever unit it is entered in.
+    table::TableColumn plain = shown;
+    plain.display.labels.clear();
+    if (!shown.display.labels.empty() && formatCell(memberCell(state, shown.info.kind), plain, format) != text) {
+        return text;
+    }
+    plain.display.decimals = entered->second.decimals;
+    return formatCell(table::Cell{entered->first}, plain, format) + ' ' + entered->second.display;
 }
 
 }  // namespace morph::ui::detail
@@ -945,7 +1087,18 @@ std::string FormGridSource::text(Key const& key, std::string_view column) const 
         return {};
     }
     static_cast<void>(_formatVersion.get());
-    return detail::fieldText(*state, column, _format);
+    return detail::fieldText(*state, column, _format, declared->display);
+}
+
+std::string FormGridSource::copied(Key const& key, std::string_view column) const {
+    forms::FieldState* const state = field(key, column);
+    return state == nullptr ? text(key, column) : detail::copiedText(*state, column, _format);
+}
+
+void FormGridSource::pasted(Key const& key, std::string_view column, std::string text) {
+    if (forms::FieldState* const state = field(key, column)) {
+        detail::pasteField(*state, std::move(text));
+    }
 }
 
 std::optional<std::string> FormGridSource::error(Key const& key, std::string_view column) const {
@@ -1440,6 +1593,17 @@ std::string FixedGridSource::text(Key const& key, std::string_view column) const
     }
     static_cast<void>(_formatVersion.get());
     return detail::fieldText(*state, column, _format);
+}
+
+std::string FixedGridSource::copied(Key const& key, std::string_view column) const {
+    forms::FieldState* const state = field(key, column);
+    return state == nullptr ? text(key, column) : detail::copiedText(*state, column, _format);
+}
+
+void FixedGridSource::pasted(Key const& key, std::string_view column, std::string text) {
+    if (forms::FieldState* const state = field(key, column)) {
+        detail::pasteField(*state, std::move(text));
+    }
 }
 
 std::optional<std::string> FixedGridSource::error(Key const& key, std::string_view column) const {

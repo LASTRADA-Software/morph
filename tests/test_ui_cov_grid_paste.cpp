@@ -151,7 +151,52 @@ morph::test::grid::GridSpec kindsOf(std::string body, std::vector<ui::GridColumn
             .options = {}};
 }
 
+// Copies a cell of row 1 and pastes it into row 2.
+void copyDown(GridFixture& f, std::string const& column) {
+    f.grid->select(ui::CellRange{.anchor = at(1, column), .focus = at(1, column)});
+    std::string const copied = f.grid->copy();
+    f.grid->select(ui::CellRange{.anchor = at(2, column), .focus = at(2, column)});
+    f.grid->focusCell(at(2, column));
+    CAPTURE(copied);
+    CHECK(f.grid->paste(copied).written == 1);
+    f.h.settle();
+}
+
 }  // namespace
+
+// Mutation: `copied` writing the canonical amount with no unit (1.5 kg is pasted into a cell in kg as 1500 kg), or
+// `pasteField` leaving the unit in the draft (the cell is refused).
+TEST_CASE("cov grid paste: a copied amount is pasted as the same amount, whatever unit each cell is in",
+          "[ui][grid][cov]") {
+    GridFixture f{kindsOf(R"({"rows":[{},{}]})")};
+    forms::FieldState& first = f.form->field("rows[0].mass");
+    forms::FieldState& second = f.form->field("rows[1].mass");
+    first.switchUnit(1);
+    first.text().set("1,5");
+    f.h.settle();
+    CHECK(f.source->text(ui::Key{std::int64_t{1}}, "mass") == "1,500 kg");
+    copyDown(f, "mass");
+    CHECK(f.json("rows[1].mass") == f.json("rows[0].mass"));
+    // From the canonical unit into a cell entered in kg.
+    first.switchUnit(0);
+    second.switchUnit(1);
+    copyDown(f, "mass");
+    CHECK(second.unit().peek() == 0);
+    CHECK(f.json("rows[1].mass") == f.json("rows[0].mass"));
+}
+
+// Mutation: a copy of a list or an enum writing the cell's display text, pasted as the draft.
+TEST_CASE("cov grid paste: a list and an enum are pasted as the values they were copied from", "[ui][grid][cov]") {
+    GridFixture f{kindsOf(R"({"rows":[{"tags":["red"],"unit":"g"},{}]})")};
+    copyDown(f, "tags");
+    CHECK(f.json("rows[1].tags") == R"(["red"])");
+    copyDown(f, "unit");
+    CHECK(f.json("rows[1].unit") == R"("g")");
+    f.form->field("rows[0].unit").text().set(R"("12")");  // text that spells a number stays text
+    f.h.settle();
+    copyDown(f, "unit");
+    CHECK(f.json("rows[1].unit") == R"("12")");
+}
 
 // Mutation: `showAtPlaces` leaving the draft as it is (row 1 is refused, row 2 reads 1,23).
 TEST_CASE("cov grid paste: a loaded amount is shown at its row's places from its exact value", "[ui][grid][cov]") {
@@ -183,4 +228,24 @@ TEST_CASE("cov grid paste: a unit overlay converts a loaded amount from its exac
     mass.text().set("7,0");
     mass.switchUnit(1);  // a draft the user typed is converted as text
     CHECK(mass.draft() == "0,007");
+}
+
+// Mutation: `fieldText` reading the places alone.
+TEST_CASE("cov grid paste: a grid column keeps its display settings", "[ui][grid][cov]") {
+    std::vector<ui::GridColumn> columns = kindColumns();
+    columns.front().display.grouping = true;
+    columns.front().display.padPlaces = false;
+    columns.front().display.empty = "-";
+    columns.front().display.labels = {{.operand = "0", .text = "none"}};
+    GridFixture f{kindsOf(R"({"rows":[{"mass":{"num":12500,"den":1,"dp":1}},{},{"mass":{"num":0,"den":1,"dp":1}}]})",
+                          std::move(columns))};
+    ui::FormatContext format{.locale = "de", .numeric = ui::localeFacts("de").numeric};
+    f.source->setFormat(format);
+    f.h.settle();
+    CHECK(f.source->text(ui::Key{std::int64_t{1}}, "mass") == "12.500");
+    CHECK(f.source->text(ui::Key{std::int64_t{2}}, "mass") == "-");
+    CHECK(f.source->text(ui::Key{std::int64_t{3}}, "mass") == "none");
+    // The clipboard holds what the cell takes, not how the column shows it.
+    CHECK(f.source->copied(ui::Key{std::int64_t{2}}, "mass").empty());
+    CHECK(f.source->copied(ui::Key{std::int64_t{3}}, "mass") == "0,0 g");
 }
