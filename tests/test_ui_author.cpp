@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <morph/forms/blank_as.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/author.hpp>
@@ -2044,5 +2045,16 @@ TEST_CASE("author: a grid given an option only a row or column has throws, and i
         "author.plainGrid", [](ui::Scope&) { return ui::grid({ui::text({.text = "x"})}, {.columns = 2}); }));
     INFO((plain ? plain->message() : std::string{}));
     CHECK_FALSE(plain.has_value());
+}
+
+// Mutation: cast the integer in ui::documentInteger without checking its range (the largest unsigned integer becomes
+// -1 in the document).
+TEST_CASE("author: an unsigned literal past the document's 64-bit range is refused, not wrapped", "[ui][author]") {
+    CHECK_THROWS_AS(ui::detail::scalarValue(std::numeric_limits<std::uint64_t>::max()), ui::AuthoringError);
+    CHECK(ui::detail::scalarValue(std::uint64_t{std::numeric_limits<std::int64_t>::max()}) ==
+          morph::ui::Value{std::numeric_limits<std::int64_t>::max()});
+    // The table's "never virtualize" count is written as the largest document integer.
+    CHECK(text(ui::table(ui::ref("rows"), {.virtualizeThreshold = std::numeric_limits<std::size_t>::max()}))
+              .contains(R"("virtualizeThreshold":9223372036854775807)"));
 }
 

@@ -12,6 +12,7 @@
 #include <glaze/glaze.hpp>
 #include <initializer_list>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
@@ -492,10 +493,24 @@ concept HandleOperands = Operand<L> && Operand<R> && (IsHandle<L>::value || IsHa
 template <typename L, typename R>
 using ArithmeticT = std::conditional_t<IsHandle<L>::value, typename ValueOf<L>::type, typename ValueOf<R>::type>;
 
+/// @brief A C++ integer as a document integer, which is 64-bit signed.
+/// @tparam I The integer's type.
+/// @param integer The integer.
+/// @return The integer.
+/// @throws AuthoringError when @p integer is outside `std::int64_t`.
+template <std::integral I>
+[[nodiscard]] std::int64_t documentInteger(I integer) {
+    if (!std::in_range<std::int64_t>(integer)) {
+        throw AuthoringError{"the integer " + std::to_string(integer) + " is outside a document's 64-bit range"};
+    }
+    return static_cast<std::int64_t>(integer);
+}
+
 /// @brief A C++ scalar as a document value.
 /// @tparam L The scalar's type.
 /// @param literal The scalar.
 /// @return The value.
+/// @throws AuthoringError when @p literal is an integer outside `std::int64_t`.
 template <typename L>
 [[nodiscard]] Value scalarValue(L const& literal) {
     if constexpr (std::same_as<L, bool> || std::same_as<L, Decimal> || std::same_as<L, Quantity> ||
@@ -504,7 +519,7 @@ template <typename L>
     } else if constexpr (std::same_as<L, math::Rational>) {
         return Value{Decimal{literal}};
     } else if constexpr (std::integral<L>) {
-        return Value{static_cast<std::int64_t>(literal)};
+        return Value{documentInteger(literal)};
     } else {
         return Value{std::string{std::string_view{literal}}};
     }
@@ -5048,10 +5063,13 @@ namespace detail {
         node.raw("valign", detail::alignName(*options.valign));
     }
     if (options.virtualizeThreshold != 2000) {
-        node.raw("virtualizeThreshold", static_cast<std::int64_t>(options.virtualizeThreshold));
+        // The largest count, for never, is written as the largest document integer, which is as far out of reach.
+        node.raw("virtualizeThreshold", static_cast<std::int64_t>(std::min<std::size_t>(
+                                            options.virtualizeThreshold, std::numeric_limits<std::int64_t>::max())));
     }
     if (options.virtualizeOverscan != 10) {
-        node.raw("virtualizeOverscan", static_cast<std::int64_t>(options.virtualizeOverscan));
+        node.raw("virtualizeOverscan", static_cast<std::int64_t>(std::min<std::size_t>(
+                                           options.virtualizeOverscan, std::numeric_limits<std::int64_t>::max())));
     }
     return node.put("sort", options.sort)
         .put("onSortChange", options.onSortChange)
