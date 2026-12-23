@@ -246,8 +246,10 @@ canonical body is the body's JSON with record fields in name order.
 - **A mark during a fetch is kept.** `Session::markStale` marks an entry stale. While the entry's fetch is
   in flight, it also sets `refetchAfter`. That fetch may have read before the change, so when it settles
   the entry keeps its new value, stays stale, and fetches once more through a mounted query that uses it.
-  A success never clears a mark that arrived during the fetch. An entry no query uses when its fetch
-  settles stays stale, and fetches when a query mounts on it.
+  A success never clears a mark that arrived during the fetch, and neither does a failure: a failed fetch
+  with `refetchAfter` set fetches once more as a successful one does, since the change or the reconnect
+  that marked it may be what cures the failure. An entry no query uses when its fetch settles stays
+  stale, and fetches when a query mounts on it.
 - **Eviction.** An entry no mounted query uses is dropped `keepUnused` after its last user left. Without
   a scheduler, entries are kept.
 - **Secrets.** An action's `secretFields` are removed from what its entry keeps.

@@ -359,3 +359,31 @@ TEST_CASE("cache: a page declares its open and partial members to the result wal
     CHECK(holders[0].open == std::vector<std::string>{"awaiting", "distinct"});
     CHECK(holders[0].partial == "unloadedRows");
 }
+
+namespace {
+
+// One query whose action returns `T_Row`, so its entry is watched.
+constexpr char const* kWatchedRows = R"({
+  "vocab": "ui/1", "id": "rows",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "rows": { "model": "sample", "action": "Push_ListRows" } },
+  "view": { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "query": "rows" } ] } } })";
+
+constexpr char const* kWatchedTwoRows = R"([{"code":"a","name":"x"},{"code":"b","name":"y"}])";
+
+}  // namespace
+
+// Mutation: leave `refetchAfter` alone on a failure (the second fetch is never sent).
+TEST_CASE("fetch_failing_after_reconnected_still_refetches_once", "[ui][interpreter][cache]") {
+    Harness h{true};
+    auto screen = h.mount(kWatchedRows);
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 1);
+    // The fetch in flight may fail on the very connection the reconnect replaced: it is still owed a fetch.
+    h.session.reconnected();
+    h.settle();
+    h.fail(0);
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
+    h.reply(1, kWatchedTwoRows);
+    CHECK(h.dispatcher.count("Push_ListRows") == 2);
+}
+

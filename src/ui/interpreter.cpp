@@ -1255,6 +1255,13 @@ void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::st
         entry.errorKind.set(std::move(kind));
         entry.refusal.set(std::move(refusal));
         entry.pending.set(false);
+        // A change marked while the fetch was in flight is owed a fetch whatever this one answered: the failure may
+        // be the very thing the change, or the reconnect that marked it, has since cured.
+        entry.stale = entry.refetchAfter;
+        if (entry.refetchAfter) {
+            entry.refetchAfter = false;
+            refetchMounted(entry);
+        }
     });
 }
 
