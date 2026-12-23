@@ -594,9 +594,11 @@ own; two columns naming one detail column each fetch it, per cell.
 **Decode and round trip.** `detail` is written only when it is not empty, so a description that names none has the
 JSON, and the revision, it has without this member; a description reads back equal to the one written.
 
-**Platform.** A terminal has no hover: its table asks when the cell takes the focus, once per key and column until
-the focus moves to another cell, and shows the detail in the status line as it shows a focused cell's tooltip. Qt
-Quick asks after the style's press-and-hold interval of hover, and at once while the cell holds the keyboard focus.
+**Platform.** Every backend asks again for a cell that offers its detail anew, after its row took another record,
+on its next trigger. A terminal has no hover: its table asks when the cell takes the focus, and again while the
+focus stays on it once the cell, answered, offers a detail again; it shows the detail in the status line as it
+shows a focused cell's tooltip. Qt Quick asks after the style's press-and-hold interval of hover, and at once while
+the cell holds the keyboard focus.
 `RecordingBackend::askCellDetail` stands for either and calls the handler only for a cell that offers a detail.
 
 **Accessibility.** Keyboard focus asks at once, so a keyboard or screen-reader user does not wait for a hover delay.

@@ -1574,9 +1574,11 @@ TEST_CASE("tui table: a header with a unit reads Mass [kg]", "[tui][table]") {
 }
 
 // Mutations: the terminal table never asking for a detail (nothing is asked on focus); asking again for the cell it
-// asked for (a second ask once the accent is told again, as the mount tells it when it rebinds the cell).
-TEST_CASE("tui table: a focused cell that offers a detail asks for it once, then shows it in the status line",
-          "[tui][table]") {
+// asked for (a second ask once the accent is told again, as the mount tells it when it rebinds the cell); the asked
+// cell not forgotten once answered (no ask when it offers a detail again for a new record).
+TEST_CASE(
+    "tui table: a focused cell that offers a detail asks for it once per offer, then shows it in the status line",
+    "[tui][table]") {
     TuiWindowFixture f{100, 4, {.pinned = 0}};
     std::vector<std::pair<ui::Key, std::size_t>> asked;
     f.table->setOnCellDetail([&asked](ui::Key const& key, std::size_t column) { asked.emplace_back(key, column); });
@@ -1596,6 +1598,10 @@ TEST_CASE("tui table: a focused cell that offers a detail asks for it once, then
     f.settle();
     CHECK(asked.size() == 1);
     CHECK(f.screenLine(31).contains("Above limit"));
+    // The row takes a new record and the cell offers its detail again: the focus still on it asks again.
+    f.table->setCellAccent(row, 1, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true});
+    f.settle();
+    CHECK(asked.size() == 2);
 }
 
 // Mutation: the terminal table placing a source table's cells by their order in the row, not by `setCellColumn` (a
