@@ -30,7 +30,7 @@ node type. [`store.md`](store.md) builds user-intent state on these nodes, and
 
 | Type | Behaviour |
 |---|---|
-| `Signal<T>` | A source. `get()` subscribes the innermost tracked run; `peek()` does not. `set(v)` skips a value equal to the current one ([the equality gate](#the-equality-gate)); `mutate(f)` changes the value in place and always notifies. |
+| `Signal<T>` | A source. `get()` subscribes the innermost tracked run; `peek()` does not. `set(v)` skips a value equal to the current one ([the equality gate](#the-equality-gate)); `mutate(f)` changes the value in place and always notifies, also when `f` throws (it may have changed the value first); the throw then reaches the caller. |
 | `Computed<T>` | A derived value: lazy (the first read computes it), cached in a `std::optional<T>` so `T` needs no default constructor, recomputed only after a source it read really changed. An equal result stops propagation ([the equality gate](#the-equality-gate)). A failure is state ([below](#a-computed-that-fails)). |
 | `Effect` | A side effect: runs once in its constructor, then in a flush after any source it read changed. It carries the depth of the `Scope` that made it, which orders the flush ([below](#flush-order)). |
 | `Scope` | Owns Effects, Computeds and adopted objects, destroys them newest first, and nests ([below](#scope)). |

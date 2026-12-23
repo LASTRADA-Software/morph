@@ -100,16 +100,23 @@ public:
         notify();
     }
 
-    /// @brief Changes the value in place and always notifies observers.
+    /// @brief Changes the value in place and always notifies observers, also when @p fn throws: it may have changed
+    ///        the value before it threw, and readers must not keep the value from before.
     /// @tparam F A callable taking `T&`.
     /// @param fn The mutation.
+    /// @throws std::exception whatever @p fn throws, rethrown after observers were notified.
     template <typename F>
         requires std::invocable<F, T&>
     void mutate(F&& fn) {
         if (!writable()) {
             return;
         }
-        std::invoke(std::forward<F>(fn), _value);
+        try {
+            std::invoke(std::forward<F>(fn), _value);
+        } catch (...) {
+            notify();
+            throw;
+        }
         notify();
     }
 
