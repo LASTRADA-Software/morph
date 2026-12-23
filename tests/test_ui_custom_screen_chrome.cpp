@@ -1008,3 +1008,56 @@ TEST_CASE("custom screen chrome: a removed screen's drafted tab goes to the clos
     CHECK(rig.text("heading") == "Kept");
     CHECK(rig.notices.back().contains("stays open in its tab"));
 }
+
+// Mutation: let CustomScreenChrome::confirmSaveAs go on from its check without asking whether its dialog is still open
+// (the cancelled name is saved and replaces the tab).
+TEST_CASE("custom screen chrome: Save as... from the source view cancelled during its check saves nothing",
+          "[ui][custom-screens][chrome]") {
+    morph::exec::ThreadPoolExecutor storePool{1};
+    auto const store = std::make_shared<custom_client::GatedStore>(storePool);
+    ChromeRig rig{Offer::Store, store};
+    rig.open("notes.edit", note(1));
+    rig.click("source_button_notes.edit");
+    rig.click("source_save_as");
+    rig.type("save_as_title", "Tset");
+    rig.click("save_as_confirm");
+    rig.click("save_as_cancel");
+    REQUIRE(rig.pump([&rig] { return !rig.find("TextInput", "save_as_title").has_value(); }));
+    // A round trip after the check: a save sent from its answer would have reached the store before this answers.
+    std::optional<bool> barrier;
+    rig.sync->check("notes.edit", std::string{kEdit},
+                    [&barrier](auto const& answered) { barrier = answered.has_value(); });
+    REQUIRE(rig.pump([&barrier] { return barrier.has_value(); }));
+    std::optional<bool> second;
+    rig.sync->check("notes.edit", std::string{kEdit},
+                    [&second](auto const& answered) { second = answered.has_value(); });
+    REQUIRE(rig.pump([&second] { return second.has_value(); }));
+    CHECK(store->puts == 0);
+    CHECK(rig.screenOf(0) == "notes.edit");
+}
+
+// Mutation: close whatever save dialog is open when a save finishes (the dialog open for the second tab is gone).
+TEST_CASE("custom screen chrome: a finished Save as... of one tab leaves the dialog open for another",
+          "[ui][custom-screens][chrome]") {
+    morph::exec::ThreadPoolExecutor storePool{1};
+    auto const store = std::make_shared<custom_client::GatedStore>(storePool);
+    ChromeRig rig{Offer::Store, store};
+    custom_client::GateGuard const guard{*store};
+    rig.open("notes.edit", note(1));
+    draftHeading(rig, "notes.edit", "Edited by hand");
+    store->hold();
+    rig.click("draft_save_as_notes.edit");
+    rig.type("save_as_title", "One");
+    rig.click("save_as_confirm");
+    rig.click("save_as_cancel");
+    REQUIRE(rig.pump([&rig] { return !rig.find("TextInput", "save_as_title").has_value(); }));
+    rig.open("notes.edit", note(2));
+    rig.chrome->askSaveAs(rig.tabAt(1), false);
+    REQUIRE(rig.find("TextInput", "save_as_title").has_value());
+    rig.type("save_as_title", "Two");
+    store->release();
+    REQUIRE(rig.pump([&rig] { return morph::ui::isCustomScreenId(rig.screenOf(0)); }));
+    rig.pump([] { return false; }, std::chrono::milliseconds{100});
+    REQUIRE(rig.find("TextInput", "save_as_title").has_value());
+    CHECK(rig.field("save_as_title") == "Two");
+}
