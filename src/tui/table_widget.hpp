@@ -260,6 +260,7 @@ public:
 protected:
     [[nodiscard]] ::core::tui::Size measureNatural() const override;
     void childForgotten(WidgetBase& child) override;
+    void grandchildForgotten(WidgetBase& child, WidgetBase& grandchild) override;
 
 private:
     /// A column as it is drawn: its index into `_columns`, and where its cells go, from the end of the gutter.

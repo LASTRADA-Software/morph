@@ -377,6 +377,9 @@ public:
 protected:
     virtual void childAttached(WidgetBase& child);
     virtual void childForgotten(WidgetBase& child);
+    /// @p grandchild, a child of this container's child @p child, is being destroyed: whatever is kept by its address
+    /// goes now, since the next widget may be made at the same one.
+    virtual void grandchildForgotten(WidgetBase& child, WidgetBase& grandchild);
 
 private:
     std::vector<WidgetBase*> _children;

@@ -1239,6 +1239,44 @@ TEST_CASE("tui table: a spanning cell is drawn once over the rows it covers, and
     CHECK(harness.draw() == Rows{"  Name  Qty", "  apple 3", "  kiwi  12", "  plum  7"});
 }
 
+// Mutation: a destroyed cell's column kept until its row is laid out (the heading is taken for a pooled cell and gets
+// no place).
+TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn", "[tui][table]") {
+    Harness harness{40, 6};
+    auto table = harness.make<TableImpl>(nullptr);
+    table->setColumns({{.label = "A"}});
+    table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+    table->setColumnWindow(std::vector<std::size_t>{0}, std::vector<int>{0}, std::vector<int>{20}, 20, 0);
+    auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    table->setRowIndex(*row, 0);
+    auto pooled = harness.make<TextImpl>(row.get());
+    table->setCellColumn(*row, *pooled, std::nullopt);
+    static_cast<void>(harness.draw());
+    void const* const address = pooled.get();
+    pooled.reset();
+    // The allocator decides where the next widget goes: the ones made elsewhere are kept until one takes the place.
+    std::vector<std::unique_ptr<TextImpl>> elsewhere;
+    std::unique_ptr<TextImpl> heading;
+    for (int attempt = 0; attempt < 4096; ++attempt) {
+        auto made = harness.make<TextImpl>(row.get());
+        if (static_cast<void const*>(made.get()) == address) {
+            heading = std::move(made);
+            break;
+        }
+        elsewhere.push_back(std::move(made));
+    }
+    elsewhere.clear();
+    if (heading == nullptr) {
+        SKIP("this allocator does not use a freed address again");
+    }
+    table->setRowHeading(*row);
+    heading->setText("Group one");
+    static_cast<void>(harness.draw());
+    CHECK(harness.draw().at(1).contains("Group one"));
+    heading.reset();
+    row.reset();
+}
+
 // Mutation: hit-test the drawn text area alone (the blank covered lines of a centred cell select the covered row).
 TEST_CASE("tui table: a click on a blank line of a centred spanning cell selects the row that gives the span",
           "[tui][table][span]") {

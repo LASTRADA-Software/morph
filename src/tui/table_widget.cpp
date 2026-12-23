@@ -814,6 +814,16 @@ void TableImpl::childForgotten(WidgetBase& child) {
     }
 }
 
+void TableImpl::grandchildForgotten(WidgetBase& child, WidgetBase& grandchild) {
+    if (auto const cells = _cellColumns.find(&child); cells != _cellColumns.end()) {
+        cells->second.erase(&grandchild);
+    }
+    // The plan points at the cells it lifted; the next fit makes it again.
+    if (std::ranges::contains(_plan, &grandchild, &SpanPlace::cell)) {
+        _plan.clear();
+    }
+}
+
 std::vector<std::size_t> TableImpl::markedRows() const {
     std::vector<std::size_t> marked;
     std::size_t index = 0;
@@ -2343,13 +2353,6 @@ void TableImpl::slotCells(std::vector<DrawnColumn> const& drawn) {
         // A row with no cell keeps one empty slot, so it is never laid out by extents it was not given.
         if (slots.empty()) {
             slots.push_back(CellSlot{});
-        }
-        // A cell that is gone leaves its row: what is kept is the row's children's columns.
-        if (auto const cells = _cellColumns.find(row);
-            cells != _cellColumns.end() && cells->second.size() > stack->children().size()) {
-            std::erase_if(cells->second, [stack](auto const& entry) {
-                return !std::ranges::contains(stack->children(), entry.first);
-            });
         }
         stack->setCellSlots(std::move(slots));
     }
