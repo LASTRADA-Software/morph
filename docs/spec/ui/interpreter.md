@@ -201,6 +201,11 @@ canonical body is the body's JSON with record fields in name order.
     - The changes queued before one fetch go out as at most one `watch` and one `unwatch`. A screen
       whose queries hold different records sends one small `watch` per fetch.
     - Without a `watcher` the session still counts, so `Session::watchSet()` answers, and sends nothing.
+    - **A failed `watch` is asked for again.** A `watch` request whose exchange fails (a transport error,
+      a server error such as `rate limited`) leaves the server without its topics, so each one still
+      wanted (counted, or an extra watch) goes back into the queue, and the next flush — the next fetch —
+      sends it. A topic the server refused in its answer is not asked for again. A failed `unwatch` is
+      not repeated.
     - **`Session::reconnected()`**, and every `resync`, sends the whole set with `replace: true`, which
       supersedes anything queued, then marks every entry but an `evaluate` one stale. A mounted entry
       refetches, and an entry whose fetch is in flight fetches once more when it settles: that fetch

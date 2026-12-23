@@ -1252,6 +1252,10 @@ private:
     /// @param body The body.
     void sendWatch(std::string_view kind, wire::WatchBody const& body) const;
 
+    /// @brief Queues again each topic of a failed `watch` that is still wanted, for the next flush to send.
+    /// @param body The failed request's body.
+    void requeueWatch(wire::WatchBody const& body);
+
     /// @brief Marks every entry but an `evaluate` one stale and refetches the mounted ones, in one batch.
     void markAllStale();
 

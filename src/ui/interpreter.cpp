@@ -2033,12 +2033,32 @@ void Session::sendWatch(std::string_view kind, wire::WatchBody const& body) cons
             }
             answered();
         })
-        .onError([extras, answered](std::exception_ptr const& error) {
+        .onError([extras, answered, weak,
+                  body = kind == wire::kWatchKind ? body : wire::WatchBody{}](std::exception_ptr const& error) {
             for (std::string const& record : extras) {
                 ::morph::log::logWarn("the watch on `{}` failed: {}", record, detail::failureText(error));
             }
+            // A failed request leaves the server without the topics, so the ones still wanted go back into the queue
+            // and the next flush asks again.
+            if (auto const registry = weak.lock(); registry && registry->session != nullptr) {
+                registry->session->requeueWatch(body);
+            }
             answered();
         });
+}
+
+void Session::requeueWatch(wire::WatchBody const& body) {
+    for (std::string const& record : body.records) {
+        if (_recordRefs.contains(record) || _extraWatch.contains(record)) {
+            _watchRecords.insert(record);
+        }
+    }
+    for (wire::InstanceTopic const& topic : body.instances) {
+        auto key = std::pair{topic.modelType, topic.primary};
+        if (_instanceRefs.contains(key)) {
+            _watchInstances.insert(std::move(key));
+        }
+    }
 }
 
 void Session::flushWatches() {

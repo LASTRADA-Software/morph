@@ -387,3 +387,21 @@ TEST_CASE("fetch_failing_after_reconnected_still_refetches_once", "[ui][interpre
     CHECK(h.dispatcher.count("Push_ListRows") == 2);
 }
 
+// Mutation: forget the failed watch's topics (no second watch goes out).
+TEST_CASE("failed_watch_is_asked_for_again_at_the_next_read", "[ui][interpreter][cache]") {
+    Harness h{true};
+    h.watchFailure = "rate limited";
+    auto screen = h.mount(kWatchedRows);
+    REQUIRE(h.watches.size() == 1);
+    h.reply(0, kWatchedTwoRows);
+    h.watchFailure.reset();
+    // The next read sends the watch first, as every read does.
+    h.session.backendChanged("primary");
+    h.settle();
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
+    REQUIRE(h.watches.size() == 2);
+    CHECK(h.watches.back().kind == "watch");
+    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+    CHECK(h.watches.back().callsBefore == 1);
+}
+

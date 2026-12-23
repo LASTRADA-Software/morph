@@ -570,6 +570,8 @@ struct Harness {
     ui::Catalog catalog = corpusCatalog();
     /// @brief The watch requests sent, oldest first; only with `recordWatches`.
     std::vector<WatchSent> watches;
+    /// @brief While set, each recorded watch request fails with this text instead of being answered.
+    std::optional<std::string> watchFailure;
     morph::testing::StepExecutor owner;
     reactive::Runtime runtime{owner};
     reactive::testing::ManualScheduler scheduler;
@@ -624,7 +626,11 @@ struct Harness {
         return [this](std::string const& kind, std::string const& body) {
             watches.push_back(WatchSent{.kind = kind, .body = body, .callsBefore = dispatcher.calls.size()});
             auto [completion, promise] = async::Completion<std::string>::makeSettleable(&owner);
-            promise.resolve(std::string{"{}"});
+            if (watchFailure) {
+                promise.reject(std::make_exception_ptr(std::runtime_error{*watchFailure}));
+            } else {
+                promise.resolve(std::string{"{}"});
+            }
             return std::move(completion);
         };
     }
