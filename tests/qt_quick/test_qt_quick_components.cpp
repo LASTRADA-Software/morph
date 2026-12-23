@@ -18,6 +18,7 @@
 #include <morph/qt_quick/components.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/view.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -568,4 +569,27 @@ TEST_CASE("qt_quick components: a dialog restyle without the footer part is refu
           "restyle of `dialog`: BareDialog does not declare closeButton, closeButtonChanged, description, "
           "descriptionChanged, descriptionRuns, descriptionRunsChanged, footer, footerChanged, footerNote, "
           "footerNoteChanged, headNote, headNoteChanged");
+}
+
+// Mutation: keep a host component by its engine's address alone (an engine made later at the same address finds the
+// dead one, and the custom node shows its fallback).
+TEST_CASE("qt_quick components: a host component loads again in an engine made where a destroyed one was",
+          "[qt_quick]") {
+    Components components;
+    QTemporaryDir const dir;
+    REQUIRE(dir.isValid());
+    components.addHost(
+        "Grid", 3,
+        writeFile(dir, QStringLiteral("Grid.qml"),
+                  "import QtQuick\nItem { property var host; property string title; implicitWidth: 5 }\n"));
+    // One storage for every scene, so each engine is made at the address the one before it had.
+    std::optional<Scene> scene;
+    for (int run = 0; run < 3; ++run) {
+        scene.emplace(morph::qt_quick::BackendOptions{.components = &components});
+        Shown shown = show(*scene, CustomRequest{.name = "Grid", .props = {"title"}, .minVersion = 3});
+        CHECK(shown.custom != nullptr);
+        shown = {};
+        scene.reset();
+    }
+    CHECK(components.failures().empty());
 }
