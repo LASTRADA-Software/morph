@@ -2,6 +2,7 @@
 
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -397,7 +398,11 @@ private:
         }
 
         [[nodiscard]] std::vector<LogEntry> entries(std::string_view entityKey) const {
-            std::ifstream input{_path};
+            // Binary, so no byte reads as the end of the file (a text-mode read on Windows stops at 0x1A); the
+            // '\r' a text-mode write puts before each '\n' is dropped from the line below.
+            std::error_code sizeError;
+            auto const fileSize = std::filesystem::file_size(_path, sizeError);
+            std::ifstream input{_path, std::ios::binary};
             if (!input && std::filesystem::exists(_path)) {
                 // Distinguish "no journal yet" (absent: legitimately empty, and the
                 // constructor's dedup rebuild depends on that) from "journal present
@@ -408,10 +413,21 @@ private:
             }
             std::vector<std::string> lines;
             std::string line;
+            std::uintmax_t consumed = 0;
             while (std::getline(input, line)) {
+                consumed += line.size() + 1;
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
                 if (!line.empty()) {
                     lines.push_back(line);
                 }
+            }
+            // A read error ends the loop as the end of the file does. Taking the part read for the whole journal
+            // would drop the later entries' idempotency keys, and a relayed entry could be written twice. The last
+            // line may lack its '\n', which counts one byte more than the file holds.
+            if (input.bad() || (!sizeError && consumed < fileSize)) {
+                throw std::runtime_error("FileActionLog: reading " + _path.string() + " stopped before its end");
             }
             std::vector<LogEntry> out;
             for (std::size_t i = 0; i < lines.size(); ++i) {

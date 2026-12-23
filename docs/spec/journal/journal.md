@@ -765,7 +765,12 @@ is currently on disk, including anything written but not yet `flush()`ed if the
 platform's stdio buffering has already handed it to the OS. `flush()` first for
 a guaranteed-durable view. Strictly-empty lines are skipped before decoding
 (the check is `line.empty()`; a whitespace-only line is *not* treated as blank
-and is handed to `fromJson`).
+and is handed to `fromJson`). The file is read in binary, so no byte ends the
+read early on any platform, and the `\r` a text-mode write leaves before each
+`\n` is dropped. A read must reach the end of the file: a stream error, or
+fewer bytes read than the file held when the read began, throws
+`std::runtime_error` and is never taken for the whole journal, since the open
+rebuilds its idempotency-key set from what `entries()` returns.
 
 **Torn-write repair (on open).** A crash between `append()`'s `fwrite` and the
 next `flush()` can leave a truncated final line (bytes written, never
