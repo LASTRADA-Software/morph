@@ -401,7 +401,9 @@ its target does not resolve, and when the host does not support it.
   `Session::backendChanged` runs, in one batch, every mounted screen's and the app root's `onBackendChange`, then
   marks every entry stale and refetches the mounted queries, and sets `{"env": "backend"}`; the command then
   succeeds. A failed switch is reported as `backendSwitchFailed: reason`, fails the command and refetches nothing.
-  A switch that commits after its screen is gone touches nothing of it.
+  A switch belongs to the session, not to the screen that asked: one that commits after that screen is
+  gone still runs `Session::backendChanged` for every open screen, while the asking screen's own
+  commands after it do not run. A failed switch whose screen is gone is not reported.
 - `set` of `app.name` writes the app root's state (below); with no app root it goes to the host's
   `setAppValue`.
 - `setLocale` replaces the session's locale and installs the locale table's number, money and date facts

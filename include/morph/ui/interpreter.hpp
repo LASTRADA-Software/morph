@@ -1001,6 +1001,10 @@ public:
     /// @param backend The backend now in use.
     void backendChanged(std::string const& backend);
 
+    /// @brief A token that expires when this session is destroyed, for a completion that may outlive it.
+    /// @return The token.
+    [[nodiscard]] std::weak_ptr<void const> lifetime() const noexcept { return _lifetime; }
+
     /// @brief Registers a mounted screen or app document, whose `onBackendChange` a backend switch runs.
     /// @param screen It. Borrowed until `detachScreen`.
     void attachScreen(detail::ScreenCore& screen) { _screens.push_back(&screen); }
@@ -1295,6 +1299,7 @@ private:
     static void detachQuery(detail::QueryRuntime& query);
 
     reactive::Runtime* _runtime;
+    std::shared_ptr<void const> _lifetime = std::make_shared<int const>(0);
     SessionOptions _options;
     reactive::Signal<std::set<std::string, std::less<>>> _permitted;
     std::map<std::string, int, std::less<>> _recordRefs;
