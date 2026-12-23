@@ -149,7 +149,8 @@ row of gap 1 that wraps, `align: center`, and stretches from `kHeadLeadMinimum` 
 the tools, the actions as buttons and the head's own menu. Where the trail fits beside the lead (32 units, or its natural width where that is less), the lead takes
 the rest of the width; where it does not, the trail drops to a line of its own at the trailing edge. The test ids are
 `head`, `head_lead`, `head_trail`, `head_subtitle`, `head_status_<n>` (the badge's place among the visible
-ones), `head_tool_<id>`, `head_action_<id>` and `head_menu`. A tool is a `TextInput` (a search) or a dropdown
+ones; a badge's text and tone follow in place, and a place that comes to hold another icon, as when a badge before it
+hides, is drawn again with that badge's icon), `head_tool_<id>`, `head_action_<id>` and `head_menu`. A tool is a `TextInput` (a search) or a dropdown
 `Select`, keyed by its id: its value is bound to the tool's, it draws no caption, its label is its accessible name,
 its width is the tool's (none for 0), and it is disabled while the tool is; an edit or a choice goes to
 `ScreenHead::edit`, Enter in a search to `ScreenHead::submit`, and the field shows what the document binds. A button is disabled while its action is, and a click runs the action through
