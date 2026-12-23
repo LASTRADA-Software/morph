@@ -4541,3 +4541,27 @@ TEST_CASE("qt_quick widgets: Enter presses the action of a banner and of an empt
     scene.key(Qt::Key_Enter, Qt::KeypadModifier);
     CHECK(creates == 1);
 }
+
+// Mutation (QML): a second key handler on the tree beside the base's (the chord runs, then the tree selects too).
+TEST_CASE("qt_quick widgets: a chord declared on a tree takes the key, which the tree does not handle again",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    auto label = scene.backend().createText(tree.get());
+    label->setText("one");
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = false, .expanded = false}});
+    std::vector<ui::Key> selected;
+    tree->setOnSelect([&selected](ui::Key key) { selected.push_back(std::move(key)); });
+    std::vector<std::string> chords;
+    tree->setKeys({"Enter"}, [&chords](std::string const& chord) { chords.push_back(chord); });
+    scene.settle();
+    tree->focus();
+    scene.key(Qt::Key_Return);
+    CHECK(chords == std::vector<std::string>{"Enter"});
+    CHECK(selected.empty());
+    // The control: without the chord, Enter is the tree's own.
+    tree->setKeys({}, [](std::string const&) {});
+    scene.settle();
+    scene.key(Qt::Key_Return);
+    CHECK(selected.size() == 1);
+}

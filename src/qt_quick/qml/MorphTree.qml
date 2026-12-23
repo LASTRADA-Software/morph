@@ -102,39 +102,44 @@ MorphWidget {
         }
     }
 
-    Keys.onPressed: event => {
-        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+    // The tree's own keys, after its chords (the base's handler runs both): plain keys, or exactly Ctrl with an arrow
+    // for a move, so an ancestor's chord with other modifiers still reaches it.
+    function ownKey(event: var): bool {
+        const mods = event.modifiers & ~Qt.KeypadModifier
+        const plain = mods === Qt.NoModifier
+        const ctrl = mods === Qt.ControlModifier
         let name = ""
         switch (event.key) {
         case Qt.Key_Up:
-            name = ctrl ? "moveUp" : "up"
+            name = ctrl ? "moveUp" : plain ? "up" : ""
             break
         case Qt.Key_Down:
-            name = ctrl ? "moveDown" : "down"
+            name = ctrl ? "moveDown" : plain ? "down" : ""
             break
         case Qt.Key_Left:
-            name = ctrl ? "moveOut" : "left"
+            name = ctrl ? "moveOut" : plain ? "left" : ""
             break
         case Qt.Key_Right:
-            name = ctrl ? "moveIn" : "right"
+            name = ctrl ? "moveIn" : plain ? "right" : ""
             break
         case Qt.Key_Home:
-            name = "home"
+            name = plain ? "home" : ""
             break
         case Qt.Key_End:
-            name = "end"
+            name = plain ? "end" : ""
             break
         case Qt.Key_Asterisk:
-            name = "openSiblings"
+            // Shift is how most layouts type the asterisk.
+            name = plain || mods === Qt.ShiftModifier ? "openSiblings" : ""
             break
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            name = "enter"
+            name = plain ? "enter" : ""
             break
         }
-        if (name !== "") {
-            root.fire("key", name)
-            event.accepted = true
-        }
+        if (name === "")
+            return false
+        root.fire("key", name)
+        return true
     }
 }
