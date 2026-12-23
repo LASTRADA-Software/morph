@@ -324,7 +324,9 @@ std::optional<morph::time::DateTime> parseLocal(std::string_view text, ui::DateM
 // not replace the buffer, which would move the cursor to the end.
 void TextInputImpl::setText(std::string_view text) {
     if (text != _field->text()) {
+        // The application replaced the text: Ctrl+Z must not bring back what was typed over another value.
         _field->setText(text);
+        _field->clearUndoHistory();
         refresh();
     }
     _reported = std::string{_field->text()};
@@ -532,6 +534,7 @@ void DateTimeInputImpl::setValue(std::optional<morph::time::Timestamp> const& va
     auto const text = value && value->hasValue() ? shownOf(**value) : std::string{};
     if (text != _field->text()) {
         _field->setText(text);
+        _field->clearUndoHistory();
     }
     _committed = instantOf(text);
     _invalid = false;
@@ -649,6 +652,7 @@ void DateTimeInputImpl::commit(std::optional<morph::time::DateTime> value) {
 void FilePickerImpl::setPath(std::string_view path) {
     if (path != _field->text()) {
         _field->setText(path);
+        _field->clearUndoHistory();
         refresh();
     }
     _committed = std::string{_field->text()};
@@ -690,6 +694,7 @@ void FilePickerImpl::pick() {
 void ColorInputImpl::setValue(std::string_view value) {
     if (value != _field->text()) {
         _field->setText(value);
+        _field->clearUndoHistory();
     }
     _committed = std::string{value};
     _refused.clear();

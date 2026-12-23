@@ -98,6 +98,23 @@ TEST_CASE("tui fields: setText with new text replaces it and fires nothing", "[t
     CHECK(harness.draw() == Rows{"new"});
 }
 
+// Mutation: setText keeping the field's undo history (no `clearUndoHistory`): Ctrl+Z brings back what was typed before
+// the application set "other", and reports it as an edit.
+TEST_CASE("tui fields: Ctrl+Z after the application set the text does not bring back the earlier text",
+          "[tui][fields]") {
+    Harness harness{20, 1};
+    auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+    std::vector<std::string> changes;
+    input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+    harness.focus(*input);
+    static_cast<void>(harness.type("ab"));
+    input->setText("other");
+    changes.clear();
+    static_cast<void>(harness.send(::core::tui::test::charKey('z', Modifier::Ctrl)));
+    CHECK(changes.empty());
+    CHECK(harness.draw() == Rows{"other"});
+}
+
 TEST_CASE("tui fields: Tab, Shift+Tab and Esc are left to the frontend and the dialog", "[tui][fields]") {
     Harness harness{20, 1};
     auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
