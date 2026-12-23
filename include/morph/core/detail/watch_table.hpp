@@ -266,6 +266,13 @@ public:
         answers.at(static_cast<std::size_t>(kind)).insert_or_assign(std::string{name}, admitted);
     }
 
+    /// @brief Forgets @p session's cached answers when no watched topic carries it: what a `watch` that failed
+    ///        before its `add` does, so its answers are not kept for the next one.
+    /// @param session A session whose principal is the verified one.
+    void forgetIdle(::morph::session::Context const& session) {
+        forgetIfIdle(SessionKey{session.principal, session.token});
+    }
+
 private:
     using InstanceKey = std::pair<std::string, std::string>;
     // (verified principal, token): what an admission answer was decided on.

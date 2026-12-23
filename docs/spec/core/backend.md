@@ -1257,7 +1257,8 @@ execute path reads it. The UI layer sends them; nothing on the server outside
     token**: two tokens of one principal, such as a scoped agent token and a
     full one, may carry different claims. Each `(principal, token)` counts the
     topics watched with it, and its answers are forgotten when the count
-    returns to zero. A caller with no verified principal is judged afresh each
+    returns to zero, or, at zero, when the `watch` that cached them ends on
+    any exit, an authorizer that throws included. A caller with no verified principal is judged afresh each
     time, since an authorizer that does not authenticate may still tell such
     callers apart by their token. A name no record has, and a model type not
     registered, are refused without caching, so a peer cannot grow the cache

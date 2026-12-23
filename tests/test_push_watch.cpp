@@ -1320,6 +1320,8 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     std::set<std::string, std::less<>> deniedInstances;
     /// Tokens whose `authenticate` throws, as an authorizer may for a token it cannot check.
     std::set<std::string, std::less<>> throwing;
+    /// Principals for whom `authorize` throws instead of admitting: only a refusal is answered.
+    std::set<std::string, std::less<>> throwInsteadOfAdmitting;
 
     void expire(std::string token) {
         std::scoped_lock const lock{mtx};
@@ -1329,6 +1331,10 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
         std::scoped_lock const lock{mtx};
         deniedActions.insert(principal + "/" + std::string{actionType});
     }
+    void allow(std::string const& principal, std::string_view actionType) {
+        std::scoped_lock const lock{mtx};
+        deniedActions.erase(principal + "/" + std::string{actionType});
+    }
     void denyInstances(std::string principal) {
         std::scoped_lock const lock{mtx};
         deniedInstances.insert(std::move(principal));
@@ -1337,7 +1343,11 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     [[nodiscard]] bool authorize(const ::morph::session::Context& ctx, std::string_view /*modelType*/,
                                  std::string_view actionType) const override {
         std::scoped_lock const lock{mtx};
-        return !deniedActions.contains(principalOf(ctx.token) + "/" + std::string{actionType});
+        bool const admitted = !deniedActions.contains(principalOf(ctx.token) + "/" + std::string{actionType});
+        if (admitted && throwInsteadOfAdmitting.contains(principalOf(ctx.token))) {
+            throw std::runtime_error("authorizer failed");
+        }
+        return admitted;
     }
     [[nodiscard]] std::optional<std::string> authenticate(const ::morph::session::Context& ctx) const override {
         std::scoped_lock const lock{mtx};
@@ -1414,6 +1424,43 @@ TEST_CASE("an authorizer that throws for one watcher drops that watcher only; la
     CHECK(rig.wire(failing).changes().empty());
     CHECK(rig.wire(failing).resyncs() == 1U);
     CHECK(rig.recordWatchers("T_FanRow") == std::vector<ConnectionId>{caller, later});
+}
+// Mutation: let a throw in a watch's admission leave handleWatch without forgetting the idle session -> the refusal
+// cached before the throw answers the next watch, after the right was given.
+TEST_CASE("a watch that fails half way keeps none of its cached answers", "[push][watch]") {
+    auto guard = std::make_shared<FlipGuard>();
+    guard->deny("rita", "T_FanListRows");
+    for (auto const writer : kFanRowWriters) {
+        guard->deny("rita", writer);
+    }
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwInsteadOfAdmitting.insert("rita");
+    }
+    FanRig rig{std::chrono::milliseconds{0}, guard};
+    auto const reader = rig.connect();
+    auto const watchAs = [&](std::vector<std::string> names) {
+        ::morph::wire::Envelope env;
+        env.kind = std::string{::morph::wire::kWatchKind};
+        env.callId = 2;
+        env.session.token = "rita";
+        env.body = glz::write_json(records(std::move(names))).value_or(std::string{});
+        return ::morph::wire::decode(rig.server->handleInline(::morph::wire::encode(env), reader));
+    };
+    // T_FanRow is refused and that answer cached; T_FanPrivate's check then throws.
+    CHECK(watchAs({"T_FanRow", "T_FanPrivate"}).kind == "err");
+
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwInsteadOfAdmitting.clear();
+    }
+    guard->allow("rita", "T_FanListRows");
+    auto const again = watchAs({"T_FanRow"});
+    REQUIRE(again.kind == "ok");
+    auto const parsed = ::morph::wire::readWatchReply(again.body);
+    REQUIRE(parsed);
+    CHECK(parsed->refusedRecords.empty());
+    CHECK(rig.recordWatchers("T_FanRow") == std::vector<ConnectionId>{reader});
 }
 TEST_CASE("lister_not_writer_still_receives", "[push][watch]") {
     auto guard = std::make_shared<FlipGuard>();

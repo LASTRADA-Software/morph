@@ -2166,19 +2166,27 @@ private:
             _watches.remove(cid, *body);
         } else {
             ::morph::wire::WatchBody admitted{.records = {}, .instances = {}, .replace = body->replace};
-            std::set<std::string_view> seenRecords;
-            for (auto const& record : body->records) {
-                if (seenRecords.insert(record).second) {
-                    (mayWatchRecord(env.session, record) ? admitted.records : refused.refusedRecords)
-                        .push_back(record);
+            try {
+                std::set<std::string_view> seenRecords;
+                for (auto const& record : body->records) {
+                    if (seenRecords.insert(record).second) {
+                        (mayWatchRecord(env.session, record) ? admitted.records : refused.refusedRecords)
+                            .push_back(record);
+                    }
                 }
-            }
-            std::set<std::pair<std::string_view, std::string_view>> seenInstances;
-            for (auto const& topic : body->instances) {
-                if (seenInstances.emplace(topic.modelType, topic.primary).second) {
-                    (mayWatchInstance(env.session, topic.modelType) ? admitted.instances : refused.refusedInstances)
-                        .push_back(topic);
+                std::set<std::pair<std::string_view, std::string_view>> seenInstances;
+                for (auto const& topic : body->instances) {
+                    if (seenInstances.emplace(topic.modelType, topic.primary).second) {
+                        (mayWatchInstance(env.session, topic.modelType) ? admitted.instances
+                                                                        : refused.refusedInstances)
+                            .push_back(topic);
+                    }
                 }
+            } catch (...) {
+                // `add` never runs, and it is what forgets an idle session's answers: forget them here, or the
+                // answers cached before the throw outlive a right given since, one entry per token.
+                _watches.forgetIdle(env.session);
+                throw;
             }
             auto overCap =
                 _watches.add(cid, admitted, detail::Watch{.context = env.session, .principal = env.session.principal});
