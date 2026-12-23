@@ -125,6 +125,7 @@ public:
 
     /// @brief Installs a sign-in (spec 6 §5): a session built from the current one with @p principal and @p token
     ///        replaced, carried by every later model call and UI-service request, then the catalog reloaded for it.
+    ///        A change of principal rejects the mutations held offline, which the new one must not send.
     /// @param principal The principal the sign-in mutation answered.
     /// @param token     The session token it answered; empty when the source's server needs none, as in process.
     /// @param done      Called once, on the owner, once the catalog for the new session is current, with whether it

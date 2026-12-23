@@ -2,14 +2,17 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <exception>
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "../attributes.hpp"
+#include "../core/action_refusal.hpp"
 #include "../core/backend.hpp"
 #include "../core/completion.hpp"
 #include "../core/host_call.hpp"
@@ -40,6 +43,10 @@ namespace morph::ui {
 /// call's caller is told through its completion, `backend::DisconnectedError` holds the call, and during a replay the
 /// calls behind it go on.
 ///
+/// A held call belongs to the principal who made it, and a replay goes out under whoever is signed in then. So
+/// `principalChanged` rejects every held call instead of keeping it for the next principal, and a call on its way at
+/// that moment is rejected, not held, when it turns out not to have reached the server.
+///
 /// Single-threaded: every call, and `replay`, runs on the owner the replies are delivered on. Held calls keep their
 /// channel, and with it the model binding, until they settle.
 class QueueingDispatcher final : public Dispatcher {
@@ -65,6 +72,15 @@ public:
     ///        Nothing happens while a replay is already running.
     void replay() { State::next(_state); }
 
+    /// @brief The code of the refusal a held call is rejected with once another principal is signed in.
+    static constexpr std::string_view kPrincipalChangedCode = "morph.offline.principalChanged";
+
+    /// @brief Rejects every held call with a `model::ActionRefusal` of `kPrincipalChangedCode`: another principal is
+    ///        signed in, or none, and must not send what this one made. Call it before the new session is installed.
+    ///
+    /// A call whose replay is under way was sent for the principal who made it, and settles with its reply.
+    void principalChanged() { State::principalChanged(_state); }
+
     /// @brief How many calls are held.
     /// @return The count.
     [[nodiscard]] std::size_t held() const noexcept { return _state->held.size(); }
@@ -79,6 +95,7 @@ private:
         std::string actionId;
         std::string bodyJson;
         async::Completion<std::string>::Promise promise;
+        std::uint64_t era = 0;  // `State::era` when the call was made.
     };
 
     struct State {
@@ -87,6 +104,7 @@ private:
         exec::IExecutor* owner;
         std::deque<Held> held;
         bool replaying = false;
+        std::uint64_t era = 0;  // Moves on with every change of the principal.
         std::function<void(std::size_t)> observer;
 
         // Holds @p call at the back of the queue.
@@ -110,6 +128,30 @@ private:
             }
         }
 
+        [[nodiscard]] static std::exception_ptr notSent() {
+            return std::make_exception_ptr(
+                model::ActionRefusal{std::string{kPrincipalChangedCode},
+                                     {},
+                                     "This change was made offline by another user, and was not sent."});
+        }
+
+        static void principalChanged(std::shared_ptr<State> const& state) {
+            ++state->era;
+            // The first call stays while its replay is under way: its reply settles it.
+            std::deque<Held> dropped;
+            while (state->held.size() > (state->replaying ? 1U : 0U)) {
+                dropped.push_front(std::move(state->held.back()));
+                state->held.pop_back();
+            }
+            if (dropped.empty()) {
+                return;
+            }
+            state->changed();
+            for (Held& call : dropped) {
+                call.promise.reject(notSent());
+            }
+        }
+
         // Sends the oldest held call; on its reply settles its caller and sends the next.
         static void next(std::shared_ptr<State> const& state) {
             if (state->replaying || state->held.empty()) {
@@ -129,6 +171,10 @@ private:
                 .onError([weak](std::exception_ptr const& error) {
                     auto const held = weak.lock();
                     if (!held) {
+                        return;
+                    }
+                    if (isOffline(error) && held->held.front().era != held->era) {
+                        settle(held, [](Held& call) { call.promise.reject(notSent()); });
                         return;
                     }
                     if (isOffline(error)) {
@@ -166,21 +212,30 @@ private:
             auto [held, promise] = async::Completion<std::string>::makeSettleable(_state->owner);
             if (!_state->held.empty()) {
                 // Behind calls already waiting: sending it now would overtake them.
-                _state->hold(Held{
-                    .channel = _inner, .actionId = actionId, .bodyJson = bodyJson, .promise = std::move(promise)});
+                _state->hold(Held{.channel = _inner,
+                                  .actionId = actionId,
+                                  .bodyJson = bodyJson,
+                                  .promise = std::move(promise),
+                                  .era = _state->era});
                 return std::move(held);
             }
             auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
             std::weak_ptr<State> const weak = _state;
             auto sent = async::callHost(*_state->owner, [&] { return _inner->execute(actionId, bodyJson, options); });
             sent.then([settle](std::string const& reply) { settle->resolve(reply); })
-                .onError([inner = _inner, weak, settle, actionId, bodyJson](std::exception_ptr const& error) {
+                .onError([inner = _inner, weak, settle, actionId, bodyJson,
+                          era = _state->era](std::exception_ptr const& error) {
                     auto const state = weak.lock();
                     if (state && isOffline(error)) {
+                        if (era != state->era) {
+                            settle->reject(State::notSent());
+                            return;
+                        }
                         state->hold(Held{.channel = inner,
                                          .actionId = actionId,
                                          .bodyJson = bodyJson,
-                                         .promise = std::move(*settle)});
+                                         .promise = std::move(*settle),
+                                         .era = era});
                         return;
                     }
                     settle->reject(error);

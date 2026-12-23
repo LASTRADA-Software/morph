@@ -509,6 +509,10 @@ void Source::poll(std::function<void(std::vector<std::string> changed)> changed)
 }
 
 void Source::signIn(std::string principal, std::string token, std::function<void(bool)> done) {
+    // Before the new session is installed: what was held offline was made by, and is refused for, the old principal.
+    if (_queue && principal != _session.principal) {
+        _queue->principalChanged();
+    }
     _session.principal = std::move(principal);
     _session.token = std::move(token);
     if (_bridge) {

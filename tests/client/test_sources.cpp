@@ -7,6 +7,7 @@
 // clang-format on
 
 #include <algorithm>
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
@@ -741,6 +742,10 @@ namespace {
 // bind and execute, in order.
 class ConnectingBackend final : public morph::backend::LocalBackend {
 public:
+    // While set, no call reaches the server.
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): the test drops the connection.
+    std::atomic<bool> offline{false};
+
     using LocalBackend::LocalBackend;
     void setConnectHandler(std::function<void()> const& handler) override { *_handler = handler; }
     void setReconnectHandler(std::function<void()> handler, morph::exec::IExecutor* exec) override {
@@ -758,6 +763,10 @@ public:
                      morph::exec::IExecutor* cbExec,
                      std::shared_ptr<morph::async::detail::ISettleSink> sink) override {
         note("execute");
+        if (offline) {
+            sink->settleException(std::make_exception_ptr(morph::backend::DisconnectedError{}));
+            return;
+        }
         LocalBackend::executeInto(mid, std::move(call), cbExec, std::move(sink));
     }
 
@@ -912,6 +921,33 @@ TEST_CASE("remote_source_refetches_after_the_bridge_rebinds", "[client][source][
         CHECK(log.problems.empty());
     }
     source.close();
+}
+
+// A sign-in while a mutation waits offline, crossed with who signs in: another principal, or the same one with a new
+// token. Mutation: install the new session without telling the queue (the held call is sent as the new principal).
+TEST_CASE("Source: a mutation held offline is refused once another principal signs in", "[client][source]") {
+    for (bool const samePerson : {false, true}) {
+        CAPTURE(samePerson);
+        FakeAppContext context;
+        ReconnectingSource source;
+        REQUIRE(openAndWait(context, source).has_value());
+        source.signIn("ada", "t-1", [](bool) {});
+        source.backend->offline = true;
+
+        std::string failure;
+        auto const channel = source.dispatcher().bind("Probe_Model", morph::bridge::BindSharing::Private, "");
+        channel
+            ->execute("Probe_Login", "{}", morph::ui::CallOptions{.evaluate = false, .queueOffline = true, .stop = {}})
+            .then([](std::string const&) {})
+            .onError([&failure](std::exception_ptr const& error) { failure = morph::ui::detail::failureText(error); });
+        REQUIRE(pumpUntil(context.owner(),
+                          [&] { return std::ranges::contains(source.backend->calls(), std::string{"execute"}); }));
+        bool signedIn = false;
+        source.signIn(samePerson ? "ada" : "bob", "t-2", [&signedIn](bool) { signedIn = true; });
+        REQUIRE(pumpUntil(context.owner(), [&] { return signedIn && (samePerson || !failure.empty()); }));
+        CHECK(failure == (samePerson ? "" : "This change was made offline by another user, and was not sent."));
+        source.close();
+    }
 }
 
 TEST_CASE("makeLocalServer serves the application's catalog", "[client][local-server]") {
