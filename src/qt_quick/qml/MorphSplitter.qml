@@ -186,8 +186,13 @@ MorphWidget {
         const after = panes[gap + 1]
         const both = root.extentOf(before) + root.extentOf(after)
         const least = pane => root.axis === 0 ? (pane.SplitView.minimumHeight ?? 0) : (pane.SplitView.minimumWidth ?? 0)
-        const lowest = least(before)
-        const highest = Math.max(lowest, both - least(after))
+        const most = pane => {
+            const bound = root.axis === 0 ? pane.SplitView.maximumHeight : pane.SplitView.maximumWidth
+            return bound === undefined || bound < 0 ? Infinity : bound
+        }
+        // Both panes keep within their least and their most sizes, as SplitView holds them.
+        const lowest = Math.max(least(before), both - most(after))
+        const highest = Math.max(lowest, Math.min(most(before), both - least(after)))
         const back = root.axis === 0 ? Qt.Key_Up : Qt.Key_Left
         const forth = root.axis === 0 ? Qt.Key_Down : Qt.Key_Right
         let target
@@ -202,6 +207,9 @@ MorphWidget {
         else
             return false
         target = Math.max(lowest, Math.min(highest, target))
+        // A key that moves nothing reports nothing.
+        if (Math.abs(target - root.extentOf(before)) < 0.5)
+            return true
         if (root.axis === 0) {
             before.SplitView.preferredHeight = target
             after.SplitView.preferredHeight = both - target

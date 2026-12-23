@@ -4137,3 +4137,45 @@ TEST_CASE("qt_quick containers: Left and Right on a tab select its neighbour and
     scene.settle();
     CHECK(picks == std::vector<std::size_t>{0, 1});
 }
+
+// Mutation (QML): bound the splitter's keys by the panes' least sizes alone (Right past the first pane's most size
+// reports a size the pane does not have).
+TEST_CASE("qt_quick containers: a splitter key past a pane's most size moves and reports nothing", "[qt_quick]") {
+    Scene scene;
+    auto splitter = scene.backend().createSplitter(nullptr, ui::Axis::Horizontal);
+    splitter->setLayout({.width = ui::Sizing::fixed(60), .height = ui::Sizing::fixed(20)});
+    auto first = scene.backend().createButton(splitter.get());
+    auto second = scene.backend().createButton(splitter.get());
+    first->setLabel("First");
+    second->setLabel("Second");
+    first->setLayout({.maxWidth = 8});
+    std::vector<std::vector<int>> resized;
+    splitter->setOnResize([&resized](std::vector<int> sizes) { resized.push_back(std::move(sizes)); });
+    splitter->setSizes({8, 8});
+    scene.settle();
+    QQuickItem const& firstItem = Scene::itemOf(*first);
+    qreal const before = firstItem.width();
+    auto* const firstButton = firstItem.property("focusTarget").value<QQuickItem*>();
+    REQUIRE(firstButton != nullptr);
+    firstButton->forceActiveFocus(Qt::TabFocusReason);
+    bool const wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    bool onHandle = false;
+    for (int tabs = 0; tabs < 4 && !onHandle; ++tabs) {
+        scene.key(Qt::Key_Tab);
+        QQuickItem* const focused = scene.window().activeFocusItem();
+        QAccessibleInterface* const node =
+            focused != nullptr ? QAccessible::queryAccessibleInterface(focused) : nullptr;
+        onHandle = node != nullptr && node->role() == QAccessible::Separator;
+    }
+    QAccessible::setActive(wasActive);
+    REQUIRE(onHandle);
+    scene.key(Qt::Key_Right);
+    scene.settle();
+    CHECK(firstItem.width() == Catch::Approx(before).margin(1.0));
+    CHECK(resized.empty());
+    // The control: Left moves the handle, and is reported.
+    scene.key(Qt::Key_Left);
+    scene.settle();
+    CHECK(resized.size() == 1);
+}
