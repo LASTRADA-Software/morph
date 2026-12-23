@@ -26,6 +26,25 @@ MorphWidget {
     Accessible.role: Accessible.Tree
     Accessible.name: root.label
 
+    // A scroll around the tree follows the focused item, which is the tree whatever row has the focus, so the focused
+    // row is revealed here. Once the turn is over: the scroll has then followed the tree, and new rows have a place.
+    onFocusedIndexChanged: Qt.callLater(root.revealFocusedRow)
+    onActiveFocusChanged: Qt.callLater(root.revealFocusedRow)
+    function revealFocusedRow() {
+        const row = root.focusedIndex >= 0 ? column.children[root.focusedIndex] ?? null : null
+        if (!root.activeFocus || !row)
+            return
+        for (let up = root.parent; up; up = up.parent)
+            root.revealIn(up, row)
+    }
+
+    // Asks `ancestor` to scroll `row` into view when it scrolls. The parameter is untyped because an ancestor is any
+    // item, and only some of them have `revealRect`.
+    function revealIn(ancestor: var, row: Item) {
+        if (typeof ancestor.revealRect === "function")
+            ancestor.revealRect(root, 0, row.y, root.width, row.height)
+    }
+
     ColumnLayout {
         id: column
         anchors.fill: parent

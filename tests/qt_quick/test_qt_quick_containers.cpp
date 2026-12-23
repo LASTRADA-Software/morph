@@ -1285,6 +1285,40 @@ TEST_CASE("qt_quick containers: a scroll area brings the focused child into view
     CHECK(shown.y() + last.height() <= area.height() + 1);
 }
 
+// Mutation (QML): drop MorphTree's `revealFocusedRow` (the scroll follows the tree as one item, so one of the ends the
+// keys go to stays out of view).
+TEST_CASE("qt_quick containers: a tree taller than its scroll brings the focused row into view", "[qt_quick]") {
+    Scene scene;
+    auto scroll = scene.backend().createScroll(nullptr, ui::Axis::Vertical);
+    scroll->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::fixed(5)});
+    auto tree = scene.backend().createTree(scroll.get());
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    std::vector<ui::TreeRow> rows;
+    for (std::int64_t at = 0; at < 30; ++at) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText("row" + std::to_string(at));
+        rows.push_back({.key = ui::Key{at}, .depth = 0, .hasChildren = false, .expanded = false});
+    }
+    tree->setRows(rows);
+    scene.settle();
+    QQuickItem const& area = Scene::itemOf(*scroll);
+    auto const inView = [&area](ui::TextWidget const& label) {
+        QQuickItem const& row = Scene::itemOf(label);
+        qreal const top = row.mapToItem(&area, QPointF{0, 0}).y();
+        return top >= -1 && top + row.height() <= area.height() + 1;
+    };
+    Scene::itemOf(*tree).forceActiveFocus();
+    scene.settle();
+    scene.key(Qt::Key_End);
+    scene.settle();
+    CHECK(inView(*labels.back()));
+    CHECK_FALSE(inView(*labels.front()));
+    scene.key(Qt::Key_Home);
+    scene.settle();
+    CHECK(inView(*labels.front()));
+    CHECK_FALSE(inView(*labels.back()));
+}
+
 // Mutations: drop the `revealRect` call in MorphTextArea's `revealCursor` (contentY stays where focus left it); make
 // `setCursor` skip the snap to a code point's start.
 TEST_CASE(
