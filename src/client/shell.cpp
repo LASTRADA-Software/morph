@@ -654,6 +654,7 @@ private:
             _session->clear();
             _application->signOut();
         };
+        frame.compact = compactFrame(_backend->widthClass());
         _frame = std::make_unique<ui::ShellFrame>(*_backend, nullptr, std::move(frame));
         _frame->setCompact(compactFrame(_backend->widthClass()));
         // Re-wired on every rebuild, since _frame is replaced here but _application is not: the sink must
@@ -1380,7 +1381,8 @@ private:
         _appDocument.reset();
         ui::Catalog const catalog = _source->catalog();
         if (auto const app = bundle.documents.find(ui::kAppFile); app != bundle.documents.end()) {
-            auto loaded = ui::loadDocumentText(app->second, ui::LoadOptions{.catalog = catalog});
+            auto loaded = ui::loadDocumentText(app->second,
+                                               ui::LoadOptions{.catalog = catalog, .chartTypes = ui::ChartTypes::Any});
             if (loaded) {
                 _appDocument = std::make_shared<ui::Document const>(std::move(*loaded));
             } else {
@@ -1392,7 +1394,8 @@ private:
                 problem(refusal->message());
                 continue;
             }
-            auto loaded = ui::loadDocumentText(bundle.documents.at(screenId), ui::LoadOptions{.catalog = catalog});
+            auto loaded = ui::loadDocumentText(bundle.documents.at(screenId),
+                                               ui::LoadOptions{.catalog = catalog, .chartTypes = ui::ChartTypes::Any});
             if (!loaded) {
                 problem(loaded.error().message());
                 continue;
@@ -1728,8 +1731,10 @@ private:
             }
         }
         reloadApp(changed);
-        ui::ReloadOutcome const outcome = ui::reloadDocuments(
-            changed, *_source->bundle(), ui::LoadOptions{.catalog = _source->catalog()}, _documents, *_host, mounted);
+        ui::ReloadOutcome const outcome =
+            ui::reloadDocuments(changed, *_source->bundle(),
+                                ui::LoadOptions{.catalog = _source->catalog(), .chartTypes = ui::ChartTypes::Any},
+                                _documents, *_host, mounted);
         for (ui::Refusal const& refusal : outcome.refused) {
             problem("reload refused: " + refusal.message());
         }
@@ -1748,7 +1753,8 @@ private:
         if (text == _source->bundle()->documents.end()) {
             return;
         }
-        auto loaded = ui::loadDocumentText(text->second, ui::LoadOptions{.catalog = _source->catalog()});
+        auto loaded = ui::loadDocumentText(
+            text->second, ui::LoadOptions{.catalog = _source->catalog(), .chartTypes = ui::ChartTypes::Any});
         if (!loaded) {
             problem("reload refused: " + loaded.error().message());
             return;

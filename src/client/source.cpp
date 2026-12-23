@@ -163,7 +163,9 @@ std::function<std::shared_ptr<ui::Document const>(std::string_view)> Source::doc
             cached->second.text == text->second) {
             return cached->second.document;
         }
-        auto document = ui::loadDocumentText(text->second, ui::LoadOptions{.catalog = catalog()});
+        // Any application series type, as the server checked the document against the types it registers.
+        auto document = ui::loadDocumentText(text->second,
+                                             ui::LoadOptions{.catalog = catalog(), .chartTypes = ui::ChartTypes::Any});
         if (!document) {
             if (onRefused) {
                 onRefused(document.error());
