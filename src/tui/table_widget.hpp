@@ -274,10 +274,16 @@ private:
         WidgetBase* origin = nullptr;  ///< The row that gives the span.
         WidgetBase* cell = nullptr;    ///< The spanning cell, a child of the table's view while the plan holds it.
         std::size_t column = 0;
-        std::size_t columns = 1;  ///< How many columns it covers from `column`, its own included.
-        std::size_t first = 0;    ///< The origin's place among the shown rows.
-        std::size_t last = 0;     ///< The last covered row's place.
+        std::vector<std::size_t> covers;  ///< The columns it covers, its own first, in the order they are drawn.
+        std::size_t first = 0;            ///< The origin's place in `rowsInOrder`.
+        std::size_t last = 0;             ///< The last covered row's place.
     };
+    /// The shown rows from top to bottom: over a source by their view index, else as they are held.
+    [[nodiscard]] std::vector<WidgetBase*> rowsInOrder() const;
+    /// The columns shown, in the order they are drawn: the mount's window once it gave one, else all of them.
+    [[nodiscard]] std::vector<std::size_t> columnOrder() const;
+    /// The cell of @p row in @p column, or null.
+    [[nodiscard]] WidgetBase* cellAt(WidgetBase* row, std::size_t column) const;
     /// The lines of @p row: its natural height, a line at least, and what a spanning cell it ends needs besides.
     [[nodiscard]] int heightOf(WidgetBase const& row) const;
     /// The area of each spanning cell for a table of @p size: the lines of the rows it covers, clipped to those

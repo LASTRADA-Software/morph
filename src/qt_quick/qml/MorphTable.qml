@@ -921,9 +921,12 @@ MorphWidget {
         const rows = []
         for (let i = 0; i < root.rowsHolder.children.length; ++i) {
             const row = root.rowsHolder.children[i]
-            if (row.visible && row.table === root)
+            if (row.visible && row.table === root && (!root.sourceRows || row.viewRow >= 0))
                 rows.push(row)
         }
+        // Over a source the rows are held in no order: each is drawn at its view row.
+        if (root.sourceRows)
+            rows.sort((one, other) => one.viewRow - other.viewRow)
         const extras = new Map()
         const inset = 2 * Theme.tableCellPaddingY
         for (let at = 0; at < rows.length; ++at) {
@@ -932,20 +935,25 @@ MorphWidget {
                 let own = 0
                 for (let r = at; r <= last; ++r)
                     own += rows[r].ownHeight
-                const cell = rows[at].content.children[span.column]
+                const cell = rows[at].cellOf(span.column)
                 const need = cell ? cell.implicitHeight + inset : 0
                 extras.set(rows[last], Math.max(extras.get(rows[last]) ?? 0, need - own))
             }
         }
-        for (const row of rows)
-            row.spanExtra = Math.max(0, extras.get(row) ?? 0)
+        for (const row of rows) {
+            const extra = Math.max(0, extras.get(row) ?? 0)
+            if (row.spanExtra === extra)
+                continue
+            row.spanExtra = extra
+            root.scheduleRows()
+        }
         for (let at = 0; at < rows.length; ++at) {
             const blocks = []
             for (const span of rows[at].spanPlan) {
                 const last = Math.min(at + span.rows, rows.length) - 1
                 let height = 0
                 for (let r = at; r <= last; ++r)
-                    height += rows[r].implicitHeight
+                    height += root.sourceRows ? rows[r].height : rows[r].implicitHeight
                 blocks.push({"column": span.column, "height": height})
             }
             if (JSON.stringify(blocks) !== JSON.stringify(rows[at].spanBlocks))
@@ -1952,7 +1960,7 @@ MorphWidget {
             const floor = epoch === undefined || epoch < 0 ? 0
                         : epoch !== row.measuredEpoch ? root.rowHeights[row.viewRow]
                         : root.rowHeightFloors[row.viewRow]
-            const height = Math.max(floor, row.measuredHeight)
+            const height = Math.max(floor, row.measuredHeight + row.spanExtra)
             const known = root.rowHeights[row.viewRow]
             if (known === undefined || Math.abs(known - height) > 0.01)
                 changed = true
@@ -1969,6 +1977,8 @@ MorphWidget {
             row.y = root.rowTop(row.viewRow)
             row.height = heights[row.viewRow]
         }
+        if (rows.some(row => row.spanPlan.length > 0))
+            root.scheduleSpans()
         const target = root.rowTop(anchor) + into
         if (Math.abs(target - flick.contentY) >= 0.5)
             flick.contentY = target

@@ -2013,6 +2013,63 @@ TEST_CASE("qt_quick table: a spanning cell reaches the foot of the rows it cover
     CHECK(first.height() < 1.5 * oneRow);
 }
 
+// Mutations: `placeWindowed` without the span (the cell is one column wide and ends with its row); a span's cells
+// taken by their places in the row (with A hidden, C's cells are covered in place of B's); the rows taken as they are
+// held (row 2's cell is covered in place of row 1's); a span that goes uncovering a pooled cell.
+TEST_CASE("qt_quick table: over a source a spanning cell is drawn over the rows and the columns it covers",
+          "[qt_quick][span]") {
+    Scene scene;
+    auto table = scene.backend().createTable(nullptr);
+    table->setColumns({{.label = "A", .valign = ui::Align::Stretch},
+                       {.label = "B", .valign = ui::Align::Stretch},
+                       {.label = "C", .valign = ui::Align::Stretch},
+                       {.label = "D", .valign = ui::Align::Stretch}});
+    table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+    std::vector<std::unique_ptr<ui::StackWidget>> rows(3);
+    std::vector<std::vector<std::unique_ptr<ui::TextWidget>>> cells(3);
+    for (std::size_t const at : {std::size_t{2}, std::size_t{0}, std::size_t{1}}) {
+        rows.at(at) = scene.backend().createStack(table.get(), ui::Axis::Horizontal);
+        table->setRowKey(*rows.at(at), ui::Key{static_cast<std::int64_t>(at)});
+        table->setRowIndex(*rows.at(at), at);
+        for (std::size_t column = 0; column < 4; ++column) {
+            cells.at(at).push_back(scene.backend().createText(rows.at(at).get()));
+            cells.at(at).back()->setText("cell");
+            // A is hidden, so its cells are pooled.
+            table->setCellColumn(*rows.at(at), *cells.at(at).back(),
+                                 column == 0 ? std::nullopt : std::optional<std::size_t>{column});
+        }
+    }
+    // Drawn as B, D, C.
+    std::vector<std::size_t> const order{1, 3, 2};
+    table->setVisibleColumns(order);
+    table->setColumnWindow(order, std::vector<int>{0, 80, 160}, std::vector<int>{80, 80, 80}, 240, 0);
+    scene.settle();
+    auto const shown = [&](std::size_t row, std::size_t column) {
+        return Scene::itemOf(*cells.at(row).at(column)).isVisible();
+    };
+    QQuickItem const& spanning = Scene::itemOf(*cells.at(0).at(1));
+    qreal const oneRow = spanning.height();
+    qreal const oneColumn = spanning.width();
+    table->setRowSpans(*rows.at(0), {ui::RowSpan{.column = 1, .rows = 2, .columns = 2}});
+    scene.settle();
+    CHECK(spanning.width() > oneColumn + 79.0);
+    CHECK(spanning.height() > 1.5 * oneRow);
+    CHECK_FALSE(shown(0, 3));
+    CHECK_FALSE(shown(1, 1));
+    CHECK_FALSE(shown(1, 3));
+    CHECK(shown(0, 2));
+    CHECK(shown(1, 2));
+    CHECK(shown(2, 1));
+    CHECK(shown(2, 3));
+    table->setRowSpans(*rows.at(0), {});
+    scene.settle();
+    CHECK(shown(1, 1));
+    CHECK(shown(0, 3));
+    CHECK_FALSE(shown(0, 0));  // still pooled
+    CHECK(spanning.height() < 1.5 * oneRow);
+    CHECK(spanning.width() < oneColumn + 1.0);
+}
+
 // Mutation: let `cover` write `true` on uncovering (the cell the document hid shows again).
 TEST_CASE("qt_quick table: uncovering a cell the document hid leaves it hidden", "[qt_quick][span]") {
     Scene scene;

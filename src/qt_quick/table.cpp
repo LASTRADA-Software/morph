@@ -13,11 +13,14 @@
 #include <cmath>
 #include <cstdint>
 #include <morph/ui/cell_format.hpp>
+#include <numeric>
 #include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 
@@ -590,6 +593,10 @@ void TableImpl::setColumnWindow(
                                   {QStringLiteral("offset"), offset},
                                   {QStringLiteral("width"), width}});
     }
+    _columnOrder.assign(columns.begin(), columns.end());
+    if (!_spans.empty() || _planned) {
+        rowsChanged();
+    }
     write("windowTotalWidth", totalWidth);
     write("pinnedShown", static_cast<int>(std::min(pinned, columns.size())));
     write("windowColumns", window);
@@ -762,6 +769,9 @@ void TableImpl::setCellColumn(ui::Widget& row, ui::Widget& cell, std::optional<s
     }
     base->offer("measuredIndex", column ? static_cast<int>(*column) : -1);
     base->cover(!column.has_value());
+    if (!_spans.empty() || _planned) {
+        rowsChanged();
+    }
     // A cell reports a change of its width itself, but its width may have changed before it had this column, and a
     // pooled cell's content is rebound after its column is set. Its width in this column is told to the table once the
     // pass is over, when the content is the row's own.
@@ -824,6 +834,27 @@ void TableImpl::releasing(ItemBase& child) noexcept {
     rowsChanged();
 }
 
+namespace {
+
+// The cell of @p row in @p column, or null: over a source the one placed in it, an open editor's item left out, else
+// the one at that place in the row.
+ItemBase* cellAt(TableRowImpl const& row, std::size_t column, bool overSource) {
+    auto const& cells = row.children();
+    if (!overSource) {
+        return column < cells.size() ? cells.at(column) : nullptr;
+    }
+    auto const* const editor = row.read("editorItem").value<QQuickItem*>();
+    for (ItemBase* const cell : cells) {
+        if (cell->item() != nullptr && cell->item() != editor &&
+            cell->item()->property("measuredIndex").toInt() == static_cast<int>(column)) {
+            return cell;
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
 // Coverage follows the rows' order, so it is worked out here from the rows as they stand, whenever a row comes, goes,
 // moves or is told its spans, and never from a span alone.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): works out coverage in one pass in the rows' order: the spans carried from earlier rows decide what each next row covers
@@ -837,26 +868,42 @@ void TableImpl::planSpans() {
             rows.push_back(row);
         }
     }
+    // Over a source the rows are held in no order: each is drawn at its view row, and a pooled one has none.
+    bool const overSource = read("sourceRows").toBool();
+    std::vector<std::size_t> order;
+    if (overSource) {
+        std::erase_if(rows, [](TableRowImpl const* row) { return !row->viewRow().has_value(); });
+        std::ranges::sort(rows, {}, [](TableRowImpl const* row) { return row->viewRow().value_or(0); });
+        order = _columnOrder;
+    }
+    if (order.empty()) {
+        std::size_t columns = 0;
+        for (TableRowImpl const* const row : rows) {
+            columns = std::max(columns, row->children().size());
+        }
+        order.resize(columns);
+        std::ranges::iota(order, std::size_t{0});
+    }
     std::vector<QVariantList> plans(rows.size());
     std::vector<QVariantList> coveredColumns(rows.size());
-    std::vector<std::vector<bool>> covered(rows.size());
-    std::vector<std::size_t> coveredUntil;
-    for (std::size_t index = 0; index < rows.size(); ++index) {
-        covered.at(index).assign(rows.at(index)->children().size(), false);
-    }
+    std::unordered_set<ItemBase const*> covered;
+    std::unordered_map<std::size_t, std::size_t> coveredUntil;
     for (std::size_t index = 0; index < rows.size(); ++index) {
         auto const found = _spans.find(rows.at(index));
         if (found == _spans.end() || heading(*rows.at(index))) {
             continue;
         }
-        std::size_t const cells = rows.at(index)->children().size();
-        coveredUntil.resize(std::max(coveredUntil.size(), cells), 0);
         for (ui::RowSpan const& span : found->second) {
-            if (span.column >= cells || span.rows == 0 || coveredUntil.at(span.column) > index) {
+            auto const place = std::ranges::find(order, span.column);
+            ItemBase const* const spanning =
+                place == order.end() ? nullptr : cellAt(*rows.at(index), span.column, overSource);
+            if (spanning == nullptr || span.rows == 0 || coveredUntil[span.column] > index) {
                 continue;
             }
-            // The columns it covers, its own and the next ones, clipped at the row's last cell.
-            std::size_t const wide = std::max<std::size_t>(1, std::min(span.columns, cells - span.column));
+            // The columns it covers, its own and the ones drawn after it, clipped at the last one shown.
+            auto const wide = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(span.columns), 1,
+                                                         std::distance(place, order.end()));
+            std::vector<std::size_t> const covers(place, std::next(place, wide));
             std::size_t last = std::min(index + span.rows, rows.size()) - 1;
             for (std::size_t between = index + 1; between <= last; ++between) {
                 if (heading(*rows.at(between))) {
@@ -867,17 +914,22 @@ void TableImpl::planSpans() {
             if (last == index && wide == 1) {
                 continue;
             }
-            for (std::size_t column = span.column; column < span.column + wide; ++column) {
-                coveredUntil.at(column) = last + 1;
+            QVariantList over;
+            for (std::size_t const column : covers) {
+                coveredUntil[column] = last + 1;
+                over.append(static_cast<int>(column));
             }
             plans.at(index).append(QVariantMap{{QStringLiteral("column"), static_cast<qulonglong>(span.column)},
                                                {QStringLiteral("rows"), static_cast<qulonglong>(last - index + 1)},
-                                               {QStringLiteral("columns"), static_cast<qulonglong>(wide)}});
+                                               {QStringLiteral("over"), over}});
             for (std::size_t between = index; between <= last; ++between) {
-                for (std::size_t column = span.column; column < span.column + wide; ++column) {
-                    if ((between != index || column != span.column) && column < covered.at(between).size()) {
-                        covered.at(between).at(column) = true;
-                        coveredColumns.at(between).append(static_cast<qulonglong>(column));
+                for (std::size_t const column : covers) {
+                    if (between == index && column == span.column) {
+                        continue;
+                    }
+                    if (ItemBase const* const cell = cellAt(*rows.at(between), column, overSource); cell != nullptr) {
+                        covered.insert(cell);
+                        coveredColumns.at(between).append(static_cast<int>(column));
                     }
                 }
             }
@@ -894,9 +946,8 @@ void TableImpl::planSpans() {
         if (QQuickItem* const rowItem = row.item(); rowItem != nullptr) {
             rowItem->setZ(origin ? static_cast<qreal>(rows.size() - index) : 0.0);
         }
-        auto const& cells = row.children();
-        for (std::size_t column = 0; column < cells.size(); ++column) {
-            cells.at(column)->cover(covered.at(index).at(column));
+        for (ItemBase* const cell : row.children()) {
+            cell->coverBySpan(covered.contains(cell));
         }
     }
     _planned = any;

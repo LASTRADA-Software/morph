@@ -176,14 +176,21 @@ QObject* ItemBase::part(char const* name) const {
 void ItemBase::showVisible(bool visible) {
     _visible = visible;
     if (_item != nullptr) {
-        _item->setVisible(visible && !_covered);
+        _item->setVisible(visible && !covered());
     }
 }
 
 void ItemBase::cover(bool covered) {
     _covered = covered;
     if (_item != nullptr) {
-        _item->setVisible(_visible && !_covered);
+        _item->setVisible(_visible && !this->covered());
+    }
+}
+
+void ItemBase::coverBySpan(bool covered) {
+    _spanCovered = covered;
+    if (_item != nullptr) {
+        _item->setVisible(_visible && !this->covered());
     }
 }
 

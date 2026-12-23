@@ -1239,6 +1239,81 @@ TEST_CASE("tui table: a spanning cell is drawn once over the rows it covers, and
     CHECK(harness.draw() == Rows{"  Name  Qty", "  apple 3", "  kiwi  12", "  plum  7"});
 }
 
+namespace {
+
+// A table over a source, its widgets told what the mount tells them: columns A to D, six cells wide each, in `order`
+// at its offsets, and three rows held in the order 2, 0, 1 with a cell for each column.
+struct ArrangedTable {
+    explicit ArrangedTable(Harness& harness) : table{harness.make<TableImpl>(nullptr)} {
+        table->setColumns({{.label = "A"}, {.label = "B"}, {.label = "C"}, {.label = "D"}});
+        table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+        for (std::size_t const at : {std::size_t{2}, std::size_t{0}, std::size_t{1}}) {
+            auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+            table->setRowKey(*row, key(static_cast<std::int64_t>(at)));
+            table->setRowIndex(*row, at);
+            for (std::size_t column = 0; column < 4; ++column) {
+                cells.push_back(harness.make<TextImpl>(row.get()));
+                cells.back()->setText(std::string{"abcd"}.substr(column, 1) + std::to_string(at));
+                table->setCellColumn(*row, *cells.back(), column);
+            }
+            rows.push_back(std::move(row));
+        }
+    }
+
+    void arrange(std::vector<std::size_t> const& order, std::size_t pinned) {
+        std::vector<int> offsets;
+        std::vector<int> widths;
+        for (std::size_t at = 0; at < order.size(); ++at) {
+            offsets.push_back(static_cast<int>(at) * 6);
+            widths.push_back(6);
+        }
+        table->setVisibleColumns(order);
+        table->setColumnWindow(order, offsets, widths, static_cast<int>(order.size()) * 6, pinned);
+    }
+
+    std::unique_ptr<TableImpl> table;
+    std::vector<std::unique_ptr<StackImpl>> rows;
+    std::vector<std::unique_ptr<TextImpl>> cells;
+};
+
+}  // namespace
+
+// Mutations: a span's cell taken by its place in the row (with A hidden, C's cell is lifted and `c1` is gone); its
+// columns counted by index (after a move the span covers C, not D); the rows taken as they are held (row 2's cell is
+// covered in place of row 1's).
+TEST_CASE("tui table: a span follows its column when columns are hidden or moved", "[tui][table][span]") {
+    Harness harness{40, 6};
+    ArrangedTable made{harness};
+    made.arrange({1, 2, 3}, 0);
+    made.table->setRowSpans(*made.rows.at(1), {ui::RowSpan{.column = 1, .rows = 2, .columns = 1}});
+    static_cast<void>(harness.draw());
+    Rows drawn = harness.draw();
+    REQUIRE(drawn.size() >= 4);
+    CHECK((drawn.at(1).contains("b0") || drawn.at(2).contains("b0")));
+    CHECK(drawn.at(1).contains("c0"));
+    CHECK_FALSE(drawn.at(2).contains("b1"));
+    CHECK(drawn.at(2).contains("c1"));
+    CHECK(drawn.at(3).contains("b2"));
+    CHECK(drawn.at(3).contains("c2"));
+
+    // B, D, C, A: the span over two columns covers B and D.
+    made.arrange({1, 3, 2, 0}, 0);
+    made.table->setRowSpans(*made.rows.at(1), {ui::RowSpan{.column = 1, .rows = 1, .columns = 2}});
+    static_cast<void>(harness.draw());
+    drawn = harness.draw();
+    CHECK(drawn.at(1).contains("b0"));
+    CHECK_FALSE(drawn.at(1).contains("d0"));
+    CHECK(drawn.at(1).contains("c0"));
+    CHECK(drawn.at(1).contains("a0"));
+    CHECK(drawn.at(2).contains("d1"));
+
+    made.table->setRowSpans(*made.rows.at(1), {});
+    static_cast<void>(harness.draw());
+    CHECK(harness.draw().at(1).contains("d0"));
+    made.cells.clear();
+    made.rows.clear();
+}
+
 // Mutation: a destroyed cell's column kept until its row is laid out (the heading is taken for a pooled cell and gets
 // no place).
 TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn", "[tui][table]") {

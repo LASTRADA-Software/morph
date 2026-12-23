@@ -684,8 +684,13 @@ where a row's widget may be released while the rows it covers are still shown, s
 
 A span's `columns` (`RowSpan::columns`) covers that many visible columns from its own, its own included, in every row
 it covers; the giver has already cut it at a column the user moved or hid (`cutColumns`), and the mount passes it on.
-A span whose own column is hidden covers nothing and is not sent. Both backends draw a span across columns over the
-columns from its own by index, clipped at the last, and hide the cells it covers in its own row and the rows below.
+A span whose own column is hidden covers nothing and is not sent. Both backends must find a span's cell, and the cells
+it covers, by their columns and never by their places in the row: the span covers its own column and the ones drawn
+after it, in the order the arrangement gives, clipped at the last one shown, and the cells it covers in its own row
+and the rows below are hidden. The block is drawn over those columns where they are drawn now, so it follows a
+resize, a pin and a sideways scroll; the part that scrolls under the pinned columns is cut off. This holds for a
+table over a source as for one over `rows`, whose rows are taken in the order of their view rows. A click anywhere on
+the block is a click on the spanning cell.
 A grid of a form gives its spans through `FormGridSource::setSpans`, and a fixed grid through its cells' `rows` and
 `columns` (`FixedCell`): `covered` is true for every cell another row's span covers, only while the grid is unsorted
 and its rows are not windowed, which is exactly while the mount draws the spans, and the walk, a paste and a click
