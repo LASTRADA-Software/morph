@@ -7,23 +7,19 @@
 #include <QTimer>
 #include <QUrl>
 #include <QWebSocket>
-#include <atomic>
 #include <chrono>
-#include <core/async/StopToken.hpp>
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <morph/attributes.hpp>
 #include <morph/core/backend.hpp>
+#include <morph/core/detail/protocol_client.hpp>
 #include <morph/core/envelope_transport.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/wire.hpp>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <unordered_set>
+#include <vector>
 
 namespace morph::qt {
 
@@ -103,8 +99,8 @@ struct QtWebSocketBackendConfig {
 /// the thread the socket lives on, as Qt's own objects do: every verb is called
 /// there (the `Bridge`'s owner is that thread) and every reply slot runs there,
 /// so none of it takes a lock. A debug build asserts it at each site.
-/// `deregisterModel()` is fire-and-forget: it sends the message and files only
-/// its `callId`, so the reply can be recognised and dropped.
+/// `deregisterModel()` is fire-and-forget: it sends the message and files
+/// nothing, so its reply is dropped as one no call waits for.
 ///
 /// @par TLS
 /// Pass a `QSslConfiguration` to enable `wss://`. Build it with `tlsVerifyingConfig()`
@@ -114,7 +110,7 @@ struct QtWebSocketBackendConfig {
 /// for local development and tests only — see security.md's "Transport security" section.
 ///
 /// @par SSL-less Qt builds (`QT_NO_SSL`, including the standard Qt-for-WebAssembly build)
-/// The constructor's `tls` parameter (and the `_tls` member) does not exist at all
+/// The constructor's `tls` parameter does not exist at all
 /// when Qt itself was configured without SSL — `QSslConfiguration` isn't a type
 /// Qt provides in that configuration, so there is no value to accept or ignore.
 /// `wss://` still works on such a build regardless: in a WASM/browser
@@ -126,7 +122,9 @@ struct QtWebSocketBackendConfig {
 /// @par Threading
 /// Must be used from the Qt event loop thread. Every verb and the internal
 /// message handler are called on that thread.
-class QtWebSocketBackend : public ::morph::backend::detail::IBackend, public ::morph::backend::IEnvelopeTransport {
+class QtWebSocketBackend : public ::morph::backend::detail::IBackend,
+                           public ::morph::backend::IEnvelopeTransport,
+                           private ::morph::backend::detail::ITransport {
 public:
     /// @brief Alias for the reconnect configuration struct.
     using Config = QtWebSocketBackendConfig;
@@ -227,8 +225,8 @@ public:
     /// @return A `Completion` resolved with `Negotiated` if the server accepted
     ///         `kProtocolVersion`, or `LegacyPeer` if it does not understand
     ///         `"hello"`; rejected with a `std::runtime_error` if the server
-    ///         rejects the version or the socket is not connected, and with
-    ///         `backend::DisconnectedError` if it drops before the reply.
+    ///         rejects the version, and with `backend::DisconnectedError` if the
+    ///         socket is not connected or drops before the reply.
     [[nodiscard]] ::morph::async::Completion<::morph::wire::ProtocolNegotiationResult> negotiateProtocolVersion(
         ::morph::exec::IExecutor& replyExec MORPH_LIFETIMEBOUND);
 
@@ -270,13 +268,16 @@ public:
     /// connection to settle. The queued request is sent — with a call-id
     /// assigned at that point — the moment `connected` fires next, first
     /// connect included, in FIFO order. If the backend is torn down first,
-    /// `cancelPending` rejects each queued entry exactly once. Once a first
-    /// open has been refused and `retryFirstConnect` is off, no connect is
-    /// coming: a private bind then rejects at once with
-    /// `backend::DisconnectedError`. A keyed bind on
-    /// a disconnected socket rejects immediately instead: it may re-point a
-    /// live instance, and replaying that against a later connection would
-    /// attach from a `current` that connection never issued.
+    /// `cancelPending` rejects each queued entry exactly once. Once no further
+    /// connect will be attempted — a first open refused with
+    /// `retryFirstConnect` off, or a drop with `reconnectEnabled` off — a
+    /// private bind rejects at once with `backend::DisconnectedError`. A keyed
+    /// bind on a disconnected socket rejects at once with
+    /// `backend::DisconnectedError` too: it may re-point a live instance, and
+    /// replaying that against a later connection would attach from a
+    /// `current` that connection never issued. A server's `err` reply rejects
+    /// with `"register failed: <message>"` (`"attach failed: ..."` for an
+    /// attach).
     ///
     /// @param request Owning bind request; moved from. `request.factory` is
     ///                unused — the server instantiates the model from
@@ -304,7 +305,9 @@ public:
     /// sends the `assign` envelope with a fresh `callId` and returns an
     /// unsettled `Completion`. The documented no-op cases (empty `primary`,
     /// zero `mid`) resolve with @p request's `mid` without sending anything,
-    /// matching `IBackend::promoteModel`. A disconnected socket rejects.
+    /// matching `IBackend::promoteModel`. A disconnected socket rejects with
+    /// `backend::DisconnectedError`, and an `err` reply with
+    /// `"assign failed: <message>"`.
     ///
     /// @param request Owning promote request; moved from.
     /// @param cbExec  Executor the continuation is delivered on. Borrowed: it
@@ -325,7 +328,8 @@ public:
     /// @brief Asks the server for the live shared primary keys of @p typeId.
     ///
     /// Sends an `instances` envelope with a fresh `callId`; the reply settles
-    /// the returned `Completion`. A disconnected socket rejects.
+    /// the returned `Completion`. A disconnected socket rejects with
+    /// `backend::DisconnectedError`.
     /// @param typeId String type-id to enumerate.
     /// @param cbExec Executor the answer is delivered on. Borrowed: it must
     ///        outlive the returned `Completion`.
@@ -340,8 +344,9 @@ public:
     ///
     /// The envelope gets a fresh `callId` and keeps the session it carries. Made while the socket is not connected,
     /// it is held and sent at the next connect, the first included, as a private bind is; `cancelPending`, a drop
-    /// and the destructor reject what is pending or held. After a first open that was refused with
-    /// `retryFirstConnect` off, no connect is coming, so it rejects at once instead. On the socket's thread.
+    /// and the destructor reject what is pending or held. Once no further connect will be attempted (a first open
+    /// refused with `retryFirstConnect` off, or a drop with `reconnectEnabled` off), it rejects at once instead. On
+    /// the socket's thread.
     /// @param envelope The request; its `callId` is replaced.
     /// @param cbExec   Executor the answer is delivered on. Borrowed: it must outlive the returned `Completion`.
     /// @return A `Completion` resolved with the reply envelope, `ok` or `err`; rejected with
@@ -356,8 +361,8 @@ public:
     /// `deregister` leaves the model registered on the server indefinitely.
     ///
     /// The request carries a real, non-zero `callId` from the counter every
-    /// other request uses, filed in `_pendingDeregisters` only so its reply is
-    /// recognised and dropped.
+    /// other request uses; it is filed nowhere, so its reply is dropped. While
+    /// the socket is down, nothing is sent.
     ///
     /// @param mid Id of the model to remove on the server.
     void deregisterModel(::morph::exec::detail::ModelId mid) override;
@@ -401,16 +406,23 @@ public:
     void setReconnectHandler(std::function<void()> handler, ::morph::exec::IExecutor* exec) override;
 
     /// @brief Installs a handler invoked on every successful connect, including the first.
+    ///
+    /// Runs after the `"hello"` and the calls held for the connect have been
+    /// sent, and before the reconnect handler is posted. A handler that throws
+    /// is logged; the connection carries on.
     /// @param handler Callable invoked on the Qt thread after every successful connect
     ///                (first and subsequent). Pass `nullptr` to clear.
     void setConnectHandler(const std::function<void()>& handler) override;
 
-    /// @brief Installs a handler invoked whenever the socket drops.
+    /// @brief Installs a handler invoked when an established connection drops.
     ///
-    /// Fires before reconnect scheduling, so an observer sees the disconnected
-    /// state even when a retry follows immediately.
-    /// @param handler Callable invoked on the Qt thread whenever the connection
-    ///                drops. Pass `nullptr` to clear.
+    /// Runs once per drop, before the pending calls are failed and before any
+    /// reconnect is scheduled, so an observer sees the outage even when a
+    /// retry follows immediately. It does not run for a connect attempt that
+    /// fails, nor for the backend's own teardown. A handler that throws is
+    /// logged; the backend carries on.
+    /// @param handler Callable invoked on the Qt thread when an established
+    ///                connection drops. Pass `nullptr` to clear.
     void setDisconnectHandler(const std::function<void()>& handler) override;
 
     /// @brief Installs the handler each server-initiated event is posted to.
@@ -436,223 +448,21 @@ public:
     void setSession(::morph::session::Context session) override;
 
 private:
-    /// @brief A request waiting for its reply: what the reply settles, and
-    ///        what a cancel rejects. Exactly one of the two is called.
-    struct PendingControl {
-        /// Settles the caller's `Completion` from the matching reply.
-        std::function<void(const ::morph::wire::Envelope&)> reply;
-        /// Rejects it, when the request is cancelled or never sent.
-        std::function<void(const std::exception_ptr&)> fail;
-        /// Whether the envelope keeps the session it carries (`request`) instead of the backend's.
-        bool keepSession = false;
-    };
-
-    /// @brief A `PendingControl` whose reply is a bare `modelId`
-    ///        (`register`, `registerShared`, `attach`, `assign`).
-    /// @param promise The caller's promise.
-    /// @return The pending entry that settles @p promise.
-    static PendingControl modelIdReply(::morph::async::Completion<::morph::exec::detail::ModelId>::Promise promise);
-
-    /// @brief Decodes one message, from a text frame or a binary one that
-    ///        passed the UTF-8 check, and routes it.
-    /// @param message The message's UTF-8 bytes.
-    void onMessage(std::string_view message);
-
-    /// @brief Writes @p encoded as a binary frame once the connection's
-    ///        `"hello"` exchange named `binaryFrames` on both sides, and as a
-    ///        text frame otherwise.
-    /// @param encoded One encoded envelope.
-    void sendEncoded(const std::string& encoded);
-
-    /// @brief Dispatches a reply to whichever pending table holds its `callId`,
-    ///        and drops it when none does.
-    /// @param env Decoded reply envelope.
-    void routeReply(const ::morph::wire::Envelope& env);
-
-    /// @brief Settles the execute filed under `env.callId`, if one is pending.
-    /// @param env Decoded reply envelope.
-    /// @return `true` if an execute was found and settled.
-    bool tryRouteExecuteReply(const ::morph::wire::Envelope& env);
-
-    /// @brief Settles the request filed under `env.callId` in `_pendingControl`, if any.
-    /// @param env Decoded reply envelope.
-    /// @return `true` if a pending request was found and settled.
-    bool tryRouteControlReply(const ::morph::wire::Envelope& env);
-
-    /// @brief Drops the reply to a fire-and-forget deregister.
-    /// @param env Decoded reply envelope.
-    /// @return `true` if the id belonged to a pending deregister.
-    bool tryRouteDeregisterReply(const ::morph::wire::Envelope& env);
-
-    /// @brief Schedules a reconnect attempt with exponential backoff.
-    void scheduleReconnect();
-
-    /// @brief Attempts to reopen the socket using the saved URL/TLS config.
-    void attemptReconnect();
-
-    /// @brief Rejects every execute already sent with `DisconnectedAfterSendError`,
-    ///        before a drop or the destructor sweeps the rest with `DisconnectedError`.
-    void failSentExecutes();
-
-    /// @brief Assigns a call-id, files @p pending under it, and sends @p env.
-    ///
-    /// The one send path every request but `execute` takes. It encodes before
-    /// filing: a throwing `wire::encode()` after filing would leave an entry
-    /// waiting for a reply to a message that was never sent, so a throw
-    /// rejects through @p pending instead.
-    ///
-    /// @param env     Request envelope to send; its `callId`/`session` are
-    ///                stamped here.
-    /// @param pending Settled when the matching reply arrives, or rejected by
-    ///                `cancelPending`.
-    void sendControl(::morph::wire::Envelope env, PendingControl pending);
-
-    /// @brief Sends every private bind, then every request, queued while the
-    ///        socket was not yet connected, each in FIFO order. Called from the
-    ///        `connected` slot, before the reconnect handler fires.
-    void flushQueuedRegistrations();
-
-    /// @brief Sends a `cancel` for every pending execute whose stop was
-    ///        requested since the last drain, if the server advertised
-    ///        `"cancel"`. On the socket's thread, from `_cancelWake`.
-    void drainCancels();
-
-    /// @brief Sends a fire-and-forget `cancel` for @p target; its reply is
-    ///        filed nowhere and dropped.
-    /// @param target        Id of the execute to stop.
-    /// @param callerSession Session the execute carried.
-    void sendCancel(uint64_t target, const ::morph::session::Context& callerSession);
-
-    /// @brief Sends the `"hello"` a connect sends, recording what the server
-    ///        advertises; a refusal is logged, never thrown.
-    void resendHello();
-
-    /// @brief The `"hello"` this backend sends: `kProtocolVersion`, offering
-    ///        the raw body form when `Config::rawBody` is on.
-    /// @return The envelope.
-    [[nodiscard]] ::morph::wire::Envelope helloEnvelope() const;
-
-    /// @brief Records what a `"hello"` reply advertises: `"cancel"`, and the
-    ///        raw body form and binary frames when this backend offered them.
-    /// @param reply The decoded reply.
-    void learnCapabilities(const ::morph::wire::Envelope& reply);
-
-    /// @brief The form this backend writes bodies in.
-    /// @return `Raw` once the connection's `"hello"` exchange named it on both sides, else `Escaped`.
-    [[nodiscard]] ::morph::wire::BodyForm bodyForm() const noexcept {
-        return _rawBody ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
-    }
-
-    /// @brief Asserts, in a debug build, that @p site runs on the socket's
-    ///        thread — where every table this backend keeps belongs.
-    /// @param site Name of the calling body.
-    void checkThread(char const* site) const noexcept;
+    void open() override;
+    bool send(std::string frame, ::morph::backend::detail::FrameKind kind) override;
+    void armReconnect(std::chrono::milliseconds delay) override;
+    void wake() noexcept override;
+    void noteOwner(char const* site) const noexcept override;
 
     QUrl _serverUrl;
-#ifndef QT_NO_SSL
-    std::optional<QSslConfiguration> _tls;
-#endif
-    Config _cfg;
     QWebSocket _socket;
     QTimer _reconnectTimer;
-    /// Zero-interval single shot whose `timeout` runs `drainCancels` on the
-    /// socket's thread. A stop callback, on any thread, starts it through a
-    /// queued `QMetaObject::invokeMethod(&_cancelWake, "start")`.
+    /// Zero-interval single shot whose `timeout` runs the client's stop drain
+    /// on the socket's thread; `wake` starts it from any thread.
     QTimer _cancelWake;
-    std::chrono::milliseconds _currentReconnectDelay;
-    bool _connected{false};
-    bool _everConnected{false};
-    /// True once the first open was refused and no retry of it is configured: calls that would queue for a connect
-    /// reject instead, since none is coming.
-    bool _firstOpenFailed{false};
-    bool _shuttingDown{false};
-    std::function<void()> _reconnectHandler;
-    ::morph::exec::IExecutor* _reconnectExec{nullptr};
-    std::function<void()> _connectHandler;
-    std::function<void()> _disconnectHandler;
-    /// Guards `_eventHandler` and `_eventExec`, which `setEventHandler` may
-    /// write from any thread while the socket's thread reads them.
-    std::mutex _eventMutex;
-    std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _eventHandler;
-    ::morph::exec::IExecutor* _eventExec{nullptr};
-    ::morph::session::Context _session;
-    /// Set by `negotiateProtocolVersion`: re-send `"hello"` on each connect.
-    bool _negotiate{false};
-    /// Whether this connection's server advertised `"cancel"`. Cleared on
-    /// every disconnect, learned again from the next `"hello"` reply.
-    bool _cancelAdvertised{false};
-    /// Whether this connection's `"hello"` exchange named the raw body form on
-    /// both sides. Cleared on every disconnect, learned again from the next
-    /// `"hello"` reply.
-    bool _rawBody{false};
-    /// Whether this connection's `"hello"` exchange named `binaryFrames` on
-    /// both sides. Cleared on every disconnect, learned again from the next
-    /// `"hello"` reply.
-    bool _binaryFrames{false};
-
-    /// The stop callback a stoppable execute registers. Runs on whichever
-    /// thread requested the stop, so it touches no table: it marks its call
-    /// and queues a start of `_cancelWake`, whose drain runs on the socket's
-    /// thread. A start queued for a destroyed timer is dropped with it.
-    struct CancelOnStop {
-        std::shared_ptr<std::atomic<bool>> requested;
-        QTimer* wake{nullptr};
-        void operator()() const noexcept;
-    };
-
-    struct PendingExecute {
-        std::shared_ptr<::morph::async::detail::CompletionState<std::shared_ptr<void>>> state;
-        std::function<std::shared_ptr<void>(std::string_view)> deserialize;
-        ::morph::exec::IExecutor* cbExec{nullptr};
-        /// The call's stop source, or null for a call nothing can stop.
-        std::shared_ptr<::core::async::StopSource> stop;
-        /// The execute's session, for the cancel; empty without `stop`.
-        ::morph::session::Context session;
-        /// Set by the stop callback, cleared by the drain that sends the
-        /// cancel; null without `stop`.
-        std::shared_ptr<std::atomic<bool>> stopRequested;
-        /// Registered on `stop`; deregistered when the entry goes, so a stop
-        /// after the reply sends nothing.
-        std::shared_ptr<::core::async::StopCallback<CancelOnStop>> watch;
-    };
-    uint64_t _nextCallId{0};
-    // Every table below is touched only on the socket's thread: by the verbs,
-    // called there, and by the reply slot, which runs there. All of them share
-    // the one `callId` counter, so an id names one request across them.
-    std::unordered_map<uint64_t, PendingExecute> _pending;
-
-    /// @brief In-flight requests other than `execute` — `register`,
-    ///        `registerShared`, `attach`, `assign`, `instances`, `hello` —
-    ///        keyed by `callId`.
-    ///
-    /// Apart from `_pending` because an execute reply is deserialised into the
-    /// action's result, while each of these settles its own value type.
-    std::unordered_map<uint64_t, PendingControl> _pendingControl;
-
-    /// @brief One private `bindModel` issued before the socket had finished
-    ///        connecting. No call-id is assigned until the request is actually
-    ///        sent (from `flushQueuedRegistrations`), so a queued entry that
-    ///        never gets to fire (backend destroyed first) is drained by
-    ///        `cancelPending` from here rather than by call-id.
-    struct QueuedRegistration {
-        std::string typeId;
-        std::string contextKey;
-        ::morph::async::Completion<::morph::exec::detail::ModelId>::Promise promise;
-    };
-    std::vector<QueuedRegistration> _queuedRegistrations;
-
-    /// @brief One `request` made while the socket was not connected, sent at the next connect; drained by
-    ///        `cancelPending` like a queued registration.
-    struct QueuedRequest {
-        ::morph::wire::Envelope envelope;
-        PendingControl pending;
-    };
-    std::vector<QueuedRequest> _queuedRequests;
-
-    /// @brief Call-ids of `deregister` envelopes still awaiting their (unused)
-    ///        reply, so the reply is recognised and dropped. A late reply for
-    ///        an id no longer here (the backend was cancelled) is dropped too.
-    std::unordered_set<uint64_t> _pendingDeregisters;
+    /// The protocol: every table, state and handler. Touched on the socket's
+    /// thread, except its event handler and connected flag.
+    std::shared_ptr<::morph::backend::detail::ProtocolClient> _client;
 };
 
 }  // namespace morph::qt

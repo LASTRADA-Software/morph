@@ -680,7 +680,7 @@ TEST_CASE("morph::qt::QtWebSocketBackend: a keyed bindModel on a never-connected
     observe(bind, outcome);
     cbExec.drain();
     CHECK(outcome.modelId.load() == 0U);
-    CHECK(outcome.failure == "disconnected");
+    CHECK(outcome.failure == morph::backend::DisconnectedError{}.what());
 }
 
 // ── The delivery thread, which the surface makes structural ─────────────────
@@ -1233,9 +1233,8 @@ TEST_CASE("morph::qt::QtWebSocketBackend: requests on a never-connected socket r
     REQUIRE_FALSE(backend.waitForConnected(200));
 
     morph::exec::MainThreadExecutor cbExec;
-    REQUIRE_THROWS_WITH(awaitOn(cbExec, backend.instances("WsEchoModel", cbExec)), "disconnected");
-    REQUIRE_THROWS_WITH(awaitOn(cbExec, backend.negotiateProtocolVersion(cbExec)),
-                        "protocol negotiation failed: disconnected");
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.instances("WsEchoModel", cbExec)), morph::backend::DisconnectedError);
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.negotiateProtocolVersion(cbExec)), morph::backend::DisconnectedError);
 }
 
 // With no retry configured, a first open that never reaches the server is final: the
@@ -1296,14 +1295,49 @@ TEST_CASE("morph::qt::QtWebSocketBackend: requests after the server closes rejec
     wsServer.reset();
     pumpUntil([] { return false; }, 20);
 
-    REQUIRE_THROWS_WITH(awaitOn(cbExec, backend.instances("WsEchoModel", cbExec)), "disconnected");
-    REQUIRE_THROWS_WITH(awaitOn(cbExec, backend.bindModel({.typeId = "WsEchoModel",
-                                                           .factory = nullptr,
-                                                           .contextKey = "acct-1",
-                                                           .primary = "acct-1",
-                                                           .current = {}},
-                                                          cbExec)),
-                        "disconnected");
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.instances("WsEchoModel", cbExec)), morph::backend::DisconnectedError);
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.bindModel({.typeId = "WsEchoModel",
+                                                         .factory = nullptr,
+                                                         .contextKey = "acct-1",
+                                                         .primary = "acct-1",
+                                                         .current = {}},
+                                                        cbExec)),
+                      morph::backend::DisconnectedError);
+}
+
+// With reconnect off, a drop after an established connection is final: no
+// connect is coming, so the calls that would queue for one reject at once
+// instead of waiting forever.
+TEST_CASE(
+    "morph::qt::QtWebSocketBackend: with reconnect off, a private bind or request after an established "
+    "connection drops rejects with DisconnectedError",
+    "[qt][ws][lifecycle][disconnect]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    auto wsServer = std::make_unique<morph::qt::QtWebSocketServer>(*server, quint16{0});
+    REQUIRE(wsServer->listen());
+
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer->port())};
+    morph::qt::QtWebSocketBackend backend{url, morph::qt::QtWebSocketBackend::Config{.reconnectEnabled = false}};
+    REQUIRE(backend.waitForConnected());
+    std::atomic<bool> dropped{false};
+    backend.setDisconnectHandler([&] { dropped.store(true); });
+
+    wsServer->close();
+    wsServer.reset();
+    pumpUntil([&] { return dropped.load(); });
+    REQUIRE(dropped.load());
+
+    morph::exec::MainThreadExecutor cbExec;
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.request(morph::wire::makeHello(), cbExec)),
+                      morph::backend::DisconnectedError);
+    REQUIRE_THROWS_AS(
+        awaitOn(cbExec,
+                backend.bindModel(
+                    {.typeId = "WsEchoModel", .factory = nullptr, .contextKey = {}, .primary = {}, .current = {}},
+                    cbExec)),
+        morph::backend::DisconnectedError);
 }
 
 TEST_CASE("morph::qt::QtWebSocketBackend: negotiateProtocolVersion succeeds against a real RemoteServer",
