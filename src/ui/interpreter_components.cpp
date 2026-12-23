@@ -276,6 +276,20 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
             // The mutation's body cannot name the reference (a body is checked where the mutation is declared),
             // so the reference is added to it under `as`, `file` by default.
             MutationRuntime& mutation = *found->mutation;
+            // An exclusive mutation still running would refuse the run, leaving the file uploaded with nothing
+            // referring to it: that is reported, not dropped.
+            if (mutation.decl().concurrency == Concurrency::Exclusive && mutation.pending()) {
+                std::string const why = "upload: `" + command->target +
+                                        "` is still running, so the uploaded file "
+                                        "is not attached";
+                report(command->path, why);
+                if (transfer != nullptr) {
+                    transfer->error.set(Value{why});
+                }
+                done(false);
+                hold->release();
+                return;
+            }
             Value const base = mutation.declaredBody(*kept.bindings);
             ValueRecord fields = base.asRecord() == nullptr ? ValueRecord{} : *base.asRecord();
             for (auto& [member, value] : *reply) {
@@ -289,6 +303,12 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
     };
     if (host == nullptr) {
         unsupported(command, "`upload`");
+        done(false);
+        return;
+    }
+    // One transfer state follows one upload: a second one into it would share its `pending` and its outcome.
+    if (transfer != nullptr && transfer->pending.peek()) {
+        report(command.path, "upload: `" + command.transfer + "` is still uploading");
         done(false);
         return;
     }

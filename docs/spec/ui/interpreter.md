@@ -412,7 +412,12 @@ its target does not resolve, and when the host does not support it.
   inside the mutation's `onSuccess`, before they are removed); `signOut` clears the cache.
 - `upload` marks its transfer pending, follows the host's progress, and on success runs its mutation
   with the file reference added to the mutation's body under `as` (`file` by default). A body cannot
-  name the reference itself, since a mutation's body is checked where the mutation is declared.
+  name the reference itself, since a mutation's body is checked where the mutation is declared. A
+  transfer follows one upload at a time: an `upload` into a transfer that is still pending is reported
+  as ``upload: `id` is still uploading``, fails its command and never reaches the host. A file that
+  arrives while its `exclusive` mutation is still running would be refused by it and left on the server
+  with nothing referring to it: that is reported as ``upload: `m` is still running, so the uploaded file
+  is not attached``, set as the transfer's `error`, and fails the command.
 - `download` to `preview` writes the local reference to the state it names.
 - **Inline bytes.** `upload` with `"into": "bytes"` asks the host's `readFile` with the session's cap, refuses a
   reply over the cap even when the host did not, and runs the mutation with `as` (default `file`) set to the bytes

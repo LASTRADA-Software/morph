@@ -255,6 +255,36 @@ TEST_CASE("interpreter commands: an upload reports progress, then runs its mutat
     CHECK(readJson(*screen, R"({"ref": "up.error"})") == R"("too large")");
 }
 
+// Mutation: let a second upload into the same transfer start (the host is asked twice).
+TEST_CASE(
+    "interpreter commands: a second upload into a transfer still uploading is refused, and an upload whose "
+    "mutation is still running is reported",
+    "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(kCommands, who(3));
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.settle();
+    CHECK(std::ranges::count(h.host.log, std::string{"uploadFor Lims_SampleModel Lims_Attach"}) == 1);
+    REQUIRE(h.diagnostics.size() == 1);
+    CHECK(h.diagnostics.back().reason == "upload: `up` is still uploading");
+    CHECK(h.text("progress") == "0/true");
+
+    // The first file arrives; its mutation is still running when the next upload's file arrives.
+    h.host.uploadDone(ui::Value{"file-1"});
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_Attach") == 1);
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.settle();
+    h.host.uploadDone(ui::Value{"file-2"});
+    h.settle();
+    CHECK(h.dispatcher.count("Lims_Attach") == 1);
+    REQUIRE(h.diagnostics.size() == 2);
+    CHECK(h.diagnostics.back().reason == "upload: `attach` is still running, so the uploaded file is not attached");
+    CHECK(readJson(*screen, R"({"ref": "up.error"})") ==
+          R"("upload: `attach` is still running, so the uploaded file is not attached")");
+}
+
 TEST_CASE("interpreter commands: a download to preview binds its local reference", "[ui][interpreter]") {
     Harness h;
     auto screen = h.mount(kCommands, who(3));
