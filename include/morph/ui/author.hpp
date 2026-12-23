@@ -3222,14 +3222,16 @@ public:
     /// @brief A `value` point: one typed setting.
     /// @tparam T The setting's type.
     /// @param name     The point's name.
-    /// @param fallback The default.
+    /// @param fallback The default; null writes none.
     /// @return The point.
     template <typename T>
     Point valuePoint(std::string const& name, Value const& fallback = {}) {
         Json decl = Json::object_t{};
         detail::put(decl, "kind", std::string{"value"});
         detail::put(decl, "type", detail::typeName<T>());
-        detail::put(decl, "default", valueToJson(fallback));
+        if (!fallback.isNull()) {
+            detail::put(decl, "default", valueToJson(fallback));
+        }
         return addPoint(name, std::move(decl));
     }
 

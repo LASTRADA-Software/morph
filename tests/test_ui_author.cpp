@@ -2058,3 +2058,13 @@ TEST_CASE("author: an unsigned literal past the document's 64-bit range is refus
               .contains(R"("virtualizeThreshold":9223372036854775807)"));
 }
 
+// Mutation: write `default` from ui::Screen::valuePoint whatever the fallback (a point with none writes
+// `"default":null`, which the loader refuses for an integer).
+TEST_CASE("author: a value point with no default writes none, and its screen registers", "[ui][author]") {
+    auto const refused = refusalOf(ui::screen("author.rowsPoint", [](ui::Scope& screen) {
+        auto rows = screen.valuePoint<std::int64_t>("rows");
+        return ui::text({.text = ui::format("{0}", {rows.pref()})});
+    }));
+    INFO((refused ? refused->message() : std::string{}));
+    CHECK_FALSE(refused.has_value());
+}
