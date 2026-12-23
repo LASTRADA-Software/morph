@@ -142,7 +142,7 @@ bool QtWebSocketBackend::waitForConnected(int timeoutMs) {
 ::morph::async::Completion<::morph::exec::detail::ModelId> QtWebSocketBackend::bindModel(
     ::morph::backend::detail::BindRequest request, ::morph::exec::IExecutor& cbExec) {
     auto [completion, state] = completionOn<::morph::exec::detail::ModelId>(&cbExec);
-    _client->bind(std::move(request), std::move(state));
+    _client->bind(request, std::move(state));
     return std::move(completion);
 }
 
@@ -195,7 +195,7 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) { _
     env.actionType = call.actionTypeId;
     env.body = call.serializeBody();
     env.session = ::morph::backend::detail::sessionOf(call.session);
-    _client->execute(std::move(env), std::move(state), call.deserializeResult, std::move(call.stopSource));
+    _client->execute(std::move(env), std::move(state), call.deserializeResult, call.stopSource);
     return std::move(completion);
 }
 

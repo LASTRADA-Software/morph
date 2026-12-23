@@ -1305,11 +1305,13 @@ bool ScreenCore::chartBox(detail::ChartRawPoint& point, DocNode const& series, S
         return true;
     }
     auto const& [whiskerLow, boxLow, boxHigh, whiskerHigh] = parts;
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): with no gap, every part and `y` hold a value.
     if (*whiskerHigh < *boxHigh || *boxHigh < *point.y || *point.y < *boxLow || *boxLow < *whiskerLow) {
         report(series.prop("y")->path, "a box's `low`, `q1`, `y`, `q3` and `high` ascend; this box is left out");
         return false;
     }
     point.box = detail::ChartRawBox{.low = *whiskerLow, .q1 = *boxLow, .q3 = *boxHigh, .high = *whiskerHigh};
+    // NOLINTEND(bugprone-unchecked-optional-access)
     return true;
 }
 

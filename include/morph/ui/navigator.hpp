@@ -400,7 +400,7 @@ private:
     void listEntries();
 
     // The module's row of the collapsed form, hidden until module groups are on.
-    void makeModuleRow(Module& module);
+    void makeModuleRow(Module& made);
 
     void makeGroup(Group& group);
 

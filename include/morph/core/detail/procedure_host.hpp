@@ -80,6 +80,7 @@ public:
 namespace scope {
 /// The host the calling thread's Task handler is starting under; null outside such a start. One object per process:
 /// a backend in one shared object names the host that a procedure compiled into another reads.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): per thread, set only by `HostScope`.
 MORPH_PROCESS_UNIQUE inline thread_local std::shared_ptr<IProcedureHost> const* current = nullptr;
 }  // namespace scope
 

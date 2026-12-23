@@ -386,9 +386,12 @@ struct ChartBins {
 /// @param count  The number of bins, 1 to `kChartMaxBins`.
 /// @return The counts, or empty when @p width is not above 0, @p count lies outside 1 to `kChartMaxBins`, or the
 ///         arithmetic overflows.
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): the first bin's start, then the bins' width, as a histogram is
+// described.
 [[nodiscard]] inline std::optional<ChartBins> chartHistogram(std::span<math::Rational const> values,
                                                              math::Rational const& from, math::Rational const& width,
                                                              std::size_t count) {
+    // NOLINTEND(bugprone-easily-swappable-parameters)
     if (width.numerator <= 0 || count == 0 || count > kChartMaxBins) {
         return std::nullopt;
     }
@@ -432,29 +435,29 @@ struct ChartBoxStats {
     std::vector<math::Rational> outliers;
 };
 
-/// @brief The quantile @p p of sorted values by linear interpolation between the closest ranks (Hyndman and Fan's
-///        definition 7, the default of R and of NumPy): with `h = (n − 1) × p`, `x[⌊h⌋] + (h − ⌊h⌋) × (x[⌊h⌋ + 1] −
-///        x[⌊h⌋])`, counting from 0.
-/// @param sorted The values, ascending.
-/// @param p      The quantile, from 0 to 1.
+/// @brief The quantile @p quantile of sorted values by linear interpolation between the closest ranks (Hyndman and
+///        Fan's definition 7, the default of R and of NumPy): with `h = (n − 1) × quantile`, `x[⌊h⌋] + (h − ⌊h⌋) ×
+///        (x[⌊h⌋ + 1] − x[⌊h⌋])`, counting from 0.
+/// @param sorted   The values, ascending.
+/// @param quantile The quantile, from 0 to 1.
 /// @return The quantile, or empty when there are no values or the arithmetic overflows.
 [[nodiscard]] inline std::optional<math::Rational> chartQuantile(std::vector<math::Rational> const& sorted,
-                                                                 math::Rational const& p) {
+                                                                 math::Rational const& quantile) {
     if (sorted.empty()) {
         return std::nullopt;
     }
-    auto const h =
-        math::checkedMul(math::Rational{static_cast<std::int64_t>(sorted.size()) - 1, math::DecimalPlaces{0}}, p);
-    if (!h) {
+    auto const position = math::checkedMul(
+        math::Rational{static_cast<std::int64_t>(sorted.size()) - 1, math::DecimalPlaces{0}}, quantile);
+    if (!position) {
         return std::nullopt;
     }
-    auto const rank = static_cast<std::size_t>(chartFloor(*h));
+    auto const rank = static_cast<std::size_t>(chartFloor(*position));
     math::Rational const& below = sorted.at(rank);
     if (rank + 1 >= sorted.size()) {
         return below;
     }
     auto const fraction =
-        math::checkedSub(*h, math::Rational{static_cast<std::int64_t>(rank), math::DecimalPlaces{0}});
+        math::checkedSub(*position, math::Rational{static_cast<std::int64_t>(rank), math::DecimalPlaces{0}});
     auto const step = math::checkedSub(sorted.at(rank + 1), below);
     auto const part = fraction && step ? math::checkedMul(*fraction, *step) : fraction;
     auto const value = part ? math::checkedAdd(below, *part) : part;
@@ -481,20 +484,25 @@ struct ChartBoxStats {
     static math::Rational const kHalf{math::Numerator{1}, math::Denominator{2}, math::DecimalPlaces{1}};
     static math::Rational const kThreeQuarters{math::Numerator{3}, math::Denominator{4}, math::DecimalPlaces{2}};
     static math::Rational const kReach{math::Numerator{3}, math::Denominator{2}, math::DecimalPlaces{1}};
-    std::optional<math::Rational> const q1 = chartQuantile(sorted, kQuarter);
+    std::optional<math::Rational> const lowerQuartile = chartQuantile(sorted, kQuarter);
     std::optional<math::Rational> const median = chartQuantile(sorted, kHalf);
-    std::optional<math::Rational> const q3 = chartQuantile(sorted, kThreeQuarters);
-    if (!q1 || !median || !q3) {
+    std::optional<math::Rational> const upperQuartile = chartQuantile(sorted, kThreeQuarters);
+    if (!lowerQuartile || !median || !upperQuartile) {
         return std::nullopt;
     }
-    auto const spread = math::checkedSub(*q3, *q1);
+    auto const spread = math::checkedSub(*upperQuartile, *lowerQuartile);
     auto const reach = spread ? math::checkedMul(*spread, kReach) : spread;
-    auto const lowFence = reach ? math::checkedSub(*q1, *reach) : reach;
-    auto const highFence = reach ? math::checkedAdd(*q3, *reach) : reach;
+    auto const lowFence = reach ? math::checkedSub(*lowerQuartile, *reach) : reach;
+    auto const highFence = reach ? math::checkedAdd(*upperQuartile, *reach) : reach;
     if (!lowFence || !highFence) {
         return std::nullopt;
     }
-    ChartBoxStats stats{.low = *q1, .q1 = *q1, .median = *median, .q3 = *q3, .high = *q3, .outliers = {}};
+    ChartBoxStats stats{.low = *lowerQuartile,
+                        .q1 = *lowerQuartile,
+                        .median = *median,
+                        .q3 = *upperQuartile,
+                        .high = *upperQuartile,
+                        .outliers = {}};
     bool lowSet = false;
     for (math::Rational const& value : sorted) {
         if (value < *lowFence || *highFence < value) {
@@ -529,6 +537,42 @@ struct ChartReduceItem {
     bool marked = false;
 };
 
+/// @brief The first of the least and of the greatest of a run of values, by index; what `chartReduce` keeps of a run.
+struct ChartExtremes {
+    /// @brief The index of the first least value; none before a value is taken.
+    std::optional<std::size_t> least;
+    /// @brief The index of the first greatest value; none before a value is taken.
+    std::optional<std::size_t> greatest;
+    /// @brief The least value taken; none before a value is taken.
+    std::optional<math::Rational> leastValue;
+    /// @brief The greatest value taken; none before a value is taken.
+    std::optional<math::Rational> greatestValue;
+
+    /// @brief Takes one value, which replaces an extreme only when strictly beyond it, so the first one stays.
+    /// @param index The value's index.
+    /// @param value The value.
+    void take(std::size_t index, math::Rational const& value) {
+        if (!leastValue || value < *leastValue) {
+            least = index;
+            leastValue = value;
+        }
+        if (!greatestValue || *greatestValue < value) {
+            greatest = index;
+            greatestValue = value;
+        }
+    }
+
+    /// @brief Marks the indexes of both extremes, where taken, as kept.
+    /// @param keep One flag per point; the extremes' flags are set.
+    void markIn(std::vector<bool>& keep) const {
+        for (std::optional<std::size_t> const extreme : {least, greatest}) {
+            if (extreme) {
+                keep.at(*extreme) = true;
+            }
+        }
+    }
+};
+
 /// @brief The points a long line or scatter series keeps: what its pixels can show, its extremes and its marks.
 ///
 /// A series of at most `kChartMaxDrawn` points keeps every one. A longer one of *n* points is divided into
@@ -551,56 +595,39 @@ struct ChartReduceItem {
         return kept;
     }
     std::vector<bool> keep(count, false);
-    std::optional<std::size_t> leastX;
-    std::optional<std::size_t> greatestX;
-    for (std::size_t index = 0; index < count; ++index) {
-        ChartReduceItem const& item = items[index];
-        bool const gapStarts = !item.y && (index == 0 || items[index - 1].y);
-        if (item.marked || gapStarts) {
+    ChartExtremes xExtremes;
+    // Before the first point a value is taken to precede it, so a series that starts with a gap keeps that gap.
+    bool previousHasValue = true;
+    std::size_t index = 0;
+    for (ChartReduceItem const& item : items) {
+        if (item.marked || (!item.y && previousHasValue)) {
             keep.at(index) = true;
         }
         if (item.x) {
-            if (!leastX || *item.x < *items[*leastX].x) {
-                leastX = index;
-            }
-            if (!greatestX || *items[*greatestX].x < *item.x) {
-                greatestX = index;
-            }
+            xExtremes.take(index, *item.x);
         }
+        previousHasValue = item.y.has_value();
+        ++index;
     }
-    for (std::optional<std::size_t> const extreme : {leastX, greatestX}) {
-        if (extreme) {
-            keep.at(*extreme) = true;
-        }
-    }
+    xExtremes.markIn(keep);
     for (std::size_t run = 0; run < kChartReduceRuns; ++run) {
         std::size_t const begin = run * count / kChartReduceRuns;
         std::size_t const end = (run + 1) * count / kChartReduceRuns;
         keep.at(begin) = true;
         keep.at(end - 1) = true;
-        std::optional<std::size_t> least;
-        std::optional<std::size_t> greatest;
-        for (std::size_t index = begin; index < end; ++index) {
-            std::optional<math::Rational> const& value = items[index].y;
-            if (!value) {
-                continue;
+        ChartExtremes yExtremes;
+        std::size_t place = begin;
+        for (ChartReduceItem const& item : items.subspan(begin, end - begin)) {
+            if (item.y) {
+                yExtremes.take(place, *item.y);
             }
-            if (!least || *value < *items[*least].y) {
-                least = index;
-            }
-            if (!greatest || *items[*greatest].y < *value) {
-                greatest = index;
-            }
+            ++place;
         }
-        for (std::optional<std::size_t> const extreme : {least, greatest}) {
-            if (extreme) {
-                keep.at(*extreme) = true;
-            }
-        }
+        yExtremes.markIn(keep);
     }
-    for (std::size_t index = 0; index < count; ++index) {
-        if (keep.at(index)) {
-            kept.push_back(index);
+    for (std::size_t at = 0; at < count; ++at) {
+        if (keep.at(at)) {
+            kept.push_back(at);
         }
     }
     return kept;

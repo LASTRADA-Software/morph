@@ -278,7 +278,7 @@ public:
     void execute(::morph::wire::Envelope env,
                  std::shared_ptr<::morph::async::detail::CompletionState<std::shared_ptr<void>>> state,
                  std::shared_ptr<void> (*deserialize)(std::string_view),
-                 std::shared_ptr<::core::async::StopSource> stop) {
+                 std::shared_ptr<::core::async::StopSource> const& stop) {
         _transport->noteOwner("ProtocolClient::execute");
         if (_state != State::Connected) {
             state->setException(std::make_exception_ptr(DisconnectedError{}));
@@ -312,7 +312,7 @@ public:
     }
 
     /// @brief `IBackend::bindModel`, settling @p state.
-    void bind(BindRequest request, std::shared_ptr<::morph::async::detail::CompletionState<ModelIdT>> state) {
+    void bind(BindRequest const& request, std::shared_ptr<::morph::async::detail::CompletionState<ModelIdT>> state) {
         _transport->noteOwner("ProtocolClient::bind");
         if (request.primary.empty()) {
             if (request.current.v != 0U) {
@@ -348,24 +348,24 @@ public:
     void instances(const std::string& typeId,
                    std::shared_ptr<::morph::async::detail::CompletionState<std::vector<std::string>>> state) {
         _transport->noteOwner("ProtocolClient::instances");
-        control(
-            ::morph::wire::makeInstances(typeId),
-            PendingControl{.reply =
-                               [state](const ::morph::wire::Envelope& env) {
-                                   if (env.kind != "ok") {
-                                       state->setException(::morph::wire::controlFailure("instances", env.message));
-                                       return;
-                                   }
-                                   std::vector<std::string> keys;
-                                   if (auto errCode = glz::read_json(keys, env.body)) {
-                                       state->setException(std::make_exception_ptr(std::runtime_error{
-                                           "instances decode failed: " + glz::format_error(errCode, env.body)}));
-                                       return;
-                                   }
-                                   state->setValue(std::move(keys));
-                               },
-                           .fail = [state](const std::exception_ptr& exc) { state->setException(exc); }},
-            false);
+        control(::morph::wire::makeInstances(typeId),
+                PendingControl{
+                    .reply =
+                        [state](const ::morph::wire::Envelope& env) {
+                            if (env.kind != "ok") {
+                                state->setException(::morph::wire::controlFailure("instances", env.message));
+                                return;
+                            }
+                            std::vector<std::string> keys;
+                            if (auto errCode = glz::read_json(keys, env.body)) {
+                                state->setException(std::make_exception_ptr(std::runtime_error{
+                                    "instances decode failed: " + glz::format_error(errCode, env.body)}));
+                                return;
+                            }
+                            state->setValue(std::move(keys));
+                        },
+                    .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); }},
+                false);
     }
 
     /// @brief `IEnvelopeTransport::request`, settling @p state with the reply, `ok` or `err`.
@@ -373,9 +373,10 @@ public:
                  std::shared_ptr<::morph::async::detail::CompletionState<::morph::wire::Envelope>> state) {
         _transport->noteOwner("ProtocolClient::request");
         control(std::move(env),
-                PendingControl{.reply = [state](const ::morph::wire::Envelope& reply) { state->setValue(reply); },
-                               .fail = [state](const std::exception_ptr& exc) { state->setException(exc); },
-                               .keepSession = true},
+                PendingControl{
+                    .reply = [state](const ::morph::wire::Envelope& reply) { state->setValue(reply); },
+                    .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); },
+                    .keepSession = true},
                 true);
     }
 
@@ -476,15 +477,16 @@ private:
     static PendingControl modelIdReply(char const* what,
                                        std::shared_ptr<::morph::async::detail::CompletionState<ModelIdT>> state,
                                        std::optional<ModelIdT> echo) {
-        return PendingControl{.reply =
-                                  [what, state, echo](const ::morph::wire::Envelope& env) {
-                                      if (env.kind == "ok") {
-                                          state->setValue(echo.value_or(ModelIdT{env.modelId}));
-                                      } else {
-                                          state->setException(::morph::wire::controlFailure(what, env.message));
-                                      }
-                                  },
-                              .fail = [state](const std::exception_ptr& exc) { state->setException(exc); }};
+        return PendingControl{
+            .reply =
+                [what, state, echo](const ::morph::wire::Envelope& env) {
+                    if (env.kind == "ok") {
+                        state->setValue(echo.value_or(ModelIdT{env.modelId}));
+                    } else {
+                        state->setException(::morph::wire::controlFailure(what, env.message));
+                    }
+                },
+            .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); }};
     }
 
     void open() {
@@ -584,7 +586,7 @@ private:
                                        }
                                    },
                                .fail =
-                                   [answer](const std::exception_ptr& exc) {
+                                   [answer = std::move(answer)](const std::exception_ptr& exc) {
                                        if (answer) {
                                            answer->setException(exc);
                                        }
@@ -612,6 +614,7 @@ private:
     /// Settles every pending execute with @p executes, every control call with @p others, and the held calls too
     /// unless @p held is false. Each table is emptied before anything settles, so a call a continuation files is
     /// not swept by this sweep.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): what ends the executes, then what ends the rest.
     void rejectAll(const std::exception_ptr& executes, const std::exception_ptr& others, bool held) {
         auto drainedExecutes = std::exchange(_executes, {});
         auto drainedControls = std::exchange(_controls, {});

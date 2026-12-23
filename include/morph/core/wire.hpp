@@ -1235,6 +1235,7 @@ struct glz::from<glz::JSON, ::morph::wire::detail::WireBody> {
     /// @param it    Position of the value; whitespace before it is already skipped.
     /// @param end   End of the input.
     template <auto Opts>
+    // NOLINTNEXTLINE(readability-identifier-length): the names glaze gives its reader's parameters.
     static void op(auto&& value, is_context auto&& ctx, auto&& it, auto end) {
         if (it == end) {
             ctx.error = glz::error_code::unexpected_end;

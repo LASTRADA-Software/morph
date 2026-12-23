@@ -1684,7 +1684,11 @@ public:
         // action rather than owning it (see that struct), and `call` is gone
         // long before the task runs.
         run.action = std::move(call.action);
-        run.session = call.session ? std::move(call.session) : emptySession();
+        if (call.session) {
+            run.session = std::move(call.session);
+        } else {
+            run.session = emptySession();
+        }
         run.modelTypeId = call.modelTypeId;
         run.actionTypeId = call.actionTypeId;
         run.holder = std::move(holder);

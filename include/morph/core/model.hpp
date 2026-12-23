@@ -487,6 +487,7 @@ protected:
         }
     }
 
+public:
     /// @brief Forwards to `Model::takeProcedureReport()` iff `Model` declared one matching `ProcedureReporting`.
     /// @return The report, or empty.
     [[nodiscard]] std::optional<ProcedureReport> takeProcedureReport() override {
@@ -497,6 +498,7 @@ protected:
         }
     }
 
+protected:
     /// @brief Forwards to `Model::decorateLogEntry(entry)` iff `Model` declared one matching
     ///        `LogEntryDecorating`; no-op otherwise.
     void onRecording(::morph::journal::LogEntry& entry) override {

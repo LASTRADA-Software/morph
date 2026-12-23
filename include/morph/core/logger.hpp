@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -105,13 +106,10 @@ using Logger = std::function<void(LogLevel, std::string_view)>;
 /// @param msg The text to check.
 /// @return `true` when `sanitizeLogLine(msg)` would return the same bytes.
 [[nodiscard]] constexpr bool isCleanLogLine(std::string_view msg) noexcept {
-    for (char const chr : msg) {
+    return std::ranges::none_of(msg, [](char const chr) {
         auto const byte = static_cast<unsigned char>(chr);
-        if (byte < 0x20 || byte == 0x7f) {
-            return false;
-        }
-    }
-    return true;
+        return byte < 0x20 || byte == 0x7f;
+    });
 }
 
 /// @brief Escapes newline and control characters so a message cannot forge log

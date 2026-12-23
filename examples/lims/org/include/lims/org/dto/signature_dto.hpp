@@ -145,7 +145,7 @@ struct ListSignaturesResult {
 struct GetSigningStatus {
     /// @brief Always ready.
     /// @return `true`.
-    [[nodiscard]] bool validate() const noexcept { return true; }
+    [[nodiscard]] static bool validate() noexcept { return true; }
 };
 
 /// @brief One person's signing status.

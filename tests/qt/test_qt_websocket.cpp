@@ -4179,7 +4179,8 @@ TEST_CASE("QtWebSocketBackend raw body: a server that refuses the hello on conne
     CHECK(request.contains(kEscapedEcho));
     CHECK_FALSE(fake.isBinary(1));
     fake.answerOk(request, R"({"echoed":7})", false);
-    CHECK(echoResult(owner, std::move(comp)) == R"({"echoed":7})");
+    auto const echoed = echoResult(owner, std::move(comp));
+    CHECK(echoed == R"({"echoed":7})");
     CHECK(backend.waitForConnected(0));
 }
 
@@ -4275,7 +4276,8 @@ TEST_CASE("QtWebSocketBackend binary frames: a reply in a binary frame settles i
 
     auto comp = echoCompletion(backend, owner);
     fake.answerOk(fake.frame(1), R"({"echoed":7})", true);
-    CHECK(echoResult(owner, std::move(comp)) == R"({"echoed":7})");
+    auto const echoed = echoResult(owner, std::move(comp));
+    CHECK(echoed == R"({"echoed":7})");
 }
 
 TEST_CASE("QtWebSocketBackend binary frames: a binary message that is not UTF-8 closes the connection with 1007",

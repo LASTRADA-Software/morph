@@ -870,6 +870,9 @@ struct ChartImpl::BarLayout {
 // A bar's cells are laid out in eighths of a row from a baseline on a row boundary. The tip's height uses the same
 // linear map as `rowOf`, so a bar at a tick's value ends in the tick's row. Where bars share a cell the one whose
 // tip is nearer the baseline is drawn last, so it is in front.
+// One pass per bar -- place it, size it in eighths, fill its cells, mark its tip -- whose steps share the baseline
+// and the plot's bounds.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot const& plot) const {
     BarLayout layout;
     std::vector<std::size_t> barSeries;

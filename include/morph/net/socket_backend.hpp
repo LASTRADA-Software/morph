@@ -296,7 +296,7 @@ public:
                                                                          ::morph::exec::IExecutor& cbExec) override {
         auto [comp, state] = completionOn<::morph::exec::detail::ModelId>(&cbExec);
         _loop->post([core = _core, request = std::move(request), state = std::move(state)]() mutable {
-            core->client->bind(std::move(request), std::move(state));
+            core->client->bind(request, std::move(state));
         });
         return std::move(comp);
     }
@@ -425,7 +425,7 @@ public:
         env.session = ::morph::backend::detail::sessionOf(call.session);
         _loop->post([core = _core, env = std::move(env), state = std::move(state),
                      deserialize = call.deserializeResult, stop = std::move(call.stopSource)]() mutable {
-            core->client->execute(std::move(env), std::move(state), deserialize, std::move(stop));
+            core->client->execute(std::move(env), std::move(state), deserialize, stop);
         });
         return std::move(comp);
     }

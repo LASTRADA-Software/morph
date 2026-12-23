@@ -71,6 +71,7 @@ std::optional<std::pair<double, std::string_view>> measureOf(Json const& value,
     Json const* const unit = object != nullptr ? memberOf(*object, "unit") : nullptr;
     auto const amount = number != nullptr ? numberOf(*number) : std::nullopt;
     auto const* const unitText = unit != nullptr ? std::get_if<std::string>(&unit->data) : nullptr;
+    // NOLINTNEXTLINE(readability-qualified-auto): an iterator, which only some standard libraries make a pointer.
     auto const known = unitText != nullptr ? std::ranges::find(units, *unitText) : units.end();
     if (!amount || known == units.end()) {
         return std::nullopt;
