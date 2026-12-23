@@ -424,10 +424,11 @@ DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::Da
       _offsetMinutes{offsetMinutes} {
     relay().on(QStringLiteral("edit"), [this](QVariant const& payload) {
         QString const text = payload.toString().trimmed();
+        // The handlers are called through a copy: one may destroy this widget, and with it the stored handler.
         if (text.isEmpty()) {
             _shown.clear();
-            if (_onChange) {
-                _onChange(std::nullopt);
+            if (auto const onChange = _onChange) {
+                onChange(std::nullopt);
             }
             return;
         }
@@ -442,8 +443,8 @@ DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::Da
         // stay ISO beside a field that shows its value in the pattern.
         _shown = _pattern.empty() ? text : formatDateTime(*parsed, _mode, _offsetMinutes, _pattern);
         show(_shown);
-        if (_onChange) {
-            _onChange(morph::time::Timestamp{*parsed});
+        if (auto const onChange = _onChange) {
+            onChange(morph::time::Timestamp{*parsed});
         }
     });
     relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { picked(payload); });
@@ -485,8 +486,8 @@ void DateTimeImpl::picked(QVariant const& day) {
     QString const text = formatDateTime(instant, _mode, _offsetMinutes, _pattern);
     _shown = text;
     show(text, true);
-    if (_onChange) {
-        _onChange(morph::time::Timestamp{instant});
+    if (auto const onChange = _onChange) {
+        onChange(morph::time::Timestamp{instant});
     }
 }
 

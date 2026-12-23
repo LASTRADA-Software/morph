@@ -4565,3 +4565,46 @@ TEST_CASE("qt_quick widgets: a chord declared on a tree takes the key, which the
     scene.key(Qt::Key_Return);
     CHECK(selected.size() == 1);
 }
+
+namespace {
+
+// Whether the handler that owns a probe was destroyed while it ran, as a handler that destroys its own widget would
+// destroy a handler called in place.
+bool handlerRunning = false;
+bool handlerFreedWhileRunning = false;
+
+struct HandlerProbe {
+    HandlerProbe() = default;
+    HandlerProbe(HandlerProbe const&) = delete;
+    HandlerProbe& operator=(HandlerProbe const&) = delete;
+    HandlerProbe(HandlerProbe&&) = delete;
+    HandlerProbe& operator=(HandlerProbe&&) = delete;
+    ~HandlerProbe() {
+        if (handlerRunning) {
+            handlerFreedWhileRunning = true;
+        }
+    }
+};
+
+}  // namespace
+
+// Mutation: call the stored change handler in place (the handler is freed while it runs).
+TEST_CASE("qt_quick widgets: a date-time input's change handler may destroy the input", "[qt_quick]") {
+    Scene scene;
+    std::unique_ptr<ui::DateTimeInputWidget> input =
+        scene.backend().createDateTimeInput(nullptr, ui::DateMode::Date, 0);
+    handlerRunning = false;
+    handlerFreedWhileRunning = false;
+    input->setOnChange([probe = std::make_shared<HandlerProbe>(), &input](std::optional<morph::time::Timestamp>) {
+        handlerRunning = true;
+        input.reset();
+        handlerRunning = false;
+    });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("2026-10-12"));
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(input == nullptr);
+    CHECK_FALSE(handlerFreedWhileRunning);
+}
