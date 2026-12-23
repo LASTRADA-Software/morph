@@ -2167,7 +2167,7 @@ void actionSourceRegistrationRequired() {}
         /* peer's reader rejects, or be silently mangled by glaze's chunked */                             \
         /* fast path — see its doc comment in registry.hpp.                 */                             \
         if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(action, out)) {   \
-            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+            throw morph::model::detail::ParseError{glz::format_error(errCode)};                            \
         }                                                                                                  \
         return out;                                                                                        \
     }                                                                                                      \
@@ -2200,7 +2200,7 @@ void actionSourceRegistrationRequired() {}
         /* caller data back (a paste's content, a fetched record) and needs */                             \
         /* the identical treatment.                                          */                            \
         if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(result, out)) {   \
-            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+            throw morph::model::detail::ParseError{glz::format_error(errCode)};                            \
         }                                                                                                  \
         return out;                                                                                        \
     }                                                                                                      \
