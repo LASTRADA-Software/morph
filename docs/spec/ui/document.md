@@ -791,6 +791,8 @@ registration reads an action's own description through it ([author.md](author.md
   (`1`, `1.0` and `1e0` are equal, and so are `0` and `-0`; an integer and a double are compared exactly, never
   through a double), objects by their members in any order and arrays element by element; a `move` whose `from`
   equals its `path` changes nothing once that location exists, and is refused as a missing path when it does not.
+  A token that indexes an array is `0` or digits without a leading zero (RFC 6901): every operation refuses `01` in
+  its `path` or `from` as `op N (name path): the path writes an array index with a leading zero`, before it runs.
 - **`diffJson(before, after)`** answers the patch that turns `before` into `after`; it cannot fail. Objects are compared
   member by member and arrays element by element, so a change is one operation at its own pointer: a member only in
   `before` is a `remove`, one only in `after` an `add`, and a value that differs and is not a container on both sides a

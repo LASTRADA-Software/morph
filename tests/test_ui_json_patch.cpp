@@ -134,6 +134,25 @@ TEST_CASE("a_pointer_whose_escape_is_not_0_or_1_is_refused", "[ui][json_patch]")
     CHECK(escaped.has_value());
 }
 
+// Mutation: drop the index check before the operation -> replace, test and copy read `/a/01` as index 1.
+TEST_CASE("an_array_index_with_a_leading_zero_is_refused_by_every_operation", "[ui][json_patch]") {
+    Json const document = json(R"({"a":[1,2,[3]],"o":{"01":5}})");
+    std::vector<std::string_view> const patches = {
+        R"([{"op":"replace","path":"/a/01","value":9}])",   R"([{"op":"remove","path":"/a/01"}])",
+        R"([{"op":"test","path":"/a/01","value":2}])",      R"([{"op":"add","path":"/a/01","value":9}])",
+        R"([{"op":"copy","from":"/a/01","path":"/b"}])",    R"([{"op":"move","from":"/a/00","path":"/b"}])",
+        R"([{"op":"replace","path":"/a/02/0","value":9}])",
+    };
+    for (std::string_view const patch : patches) {
+        INFO(patch);
+        auto const applied = morph::ui::applyJsonPatch(document, json(patch));
+        CHECK_FALSE(applied.has_value());
+    }
+    // `0` itself is an index, and `01` names an object's member as any other name does.
+    CHECK(morph::ui::applyJsonPatch(document, json(R"([{"op":"replace","path":"/a/0","value":9}])")).has_value());
+    CHECK(morph::ui::applyJsonPatch(document, json(R"([{"op":"replace","path":"/o/01","value":9}])")).has_value());
+}
+
 // Mutation: report something for equal documents.
 TEST_CASE("equal_documents_diff_to_an_empty_patch", "[ui][json_patch]") {
     Json const document = json(R"({"a":[1,{"b":null}],"c":"x"})");
