@@ -12,6 +12,20 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Selects and focuses the shown tab @p step from @p index for a plain arrow; leaves any other key unaccepted.
+    function stepTab(event: var, index: int, step: int) {
+        const next = index + step
+        if (event.modifiers !== Qt.NoModifier || next < 0 || next >= root.shownCount) {
+            event.accepted = false
+            return
+        }
+        event.accepted = true
+        root.fire("select", next)
+        const button = tabs.itemAt(next)
+        if (button)
+            button.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     property list<string> labels: []
     property bool barShown: true
     property string moreLabel: "More"
@@ -183,11 +197,16 @@ MorphWidget {
                             leftInset: index > 0 ? Theme.tabGap : 0
                             leftPadding: Theme.tabInsetX + leftInset
                             rightPadding: Theme.tabInsetX
+                            // An arrow selects the neighbouring tab and reports it, as a click does; past the last
+                            // shown tab Right goes to More.
+                            Keys.onLeftPressed: event => root.stepTab(event, index, -1)
                             Keys.onRightPressed: event => {
-                                if (index === root.shownCount - 1 && more.visible) {
+                                if (index === root.shownCount - 1 && more.visible && event.modifiers === Qt.NoModifier) {
                                     more.forceActiveFocus()
                                     event.accepted = true
+                                    return
                                 }
+                                root.stepTab(event, index, 1)
                             }
                             contentItem: Text {
                                 textFormat: Text.PlainText

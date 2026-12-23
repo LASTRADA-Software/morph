@@ -4113,3 +4113,27 @@ TEST_CASE("qt_quick containers: measure the items of a compact shell around a tw
     }
     WARN(record);
 }
+
+// Mutation (QML): leave Left to Qt's TabBar and accept Right only on the last tab (the highlight moves, nothing is
+// reported).
+TEST_CASE("qt_quick containers: Left and Right on a tab select its neighbour and report it", "[qt_quick]") {
+    Scene scene;
+    auto tabs = scene.backend().createTabs(nullptr);
+    tabs->setTabs({"A", "B", "C"});
+    std::vector<std::size_t> picks;
+    tabs->setOnSelect([&picks](std::size_t index) { picks.push_back(index); });
+    auto page = scene.backend().createSlot(tabs.get());
+    tabs->setSelected(1);
+    scene.settle();
+    QList<QQuickItem*> const buttons = Scene::itemsOf(Scene::itemOf(*tabs), "QQuickTabButton");
+    REQUIRE(buttons.size() == 3);
+    buttons.at(1)->forceActiveFocus();
+    scene.key(Qt::Key_Left);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{0});
+    tabs->setSelected(0);
+    scene.settle();
+    scene.key(Qt::Key_Right);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{0, 1});
+}
