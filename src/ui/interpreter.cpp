@@ -614,7 +614,7 @@ namespace {
 /// the path, and its keys can spell the next member, so a record on the way is followed through the member when it has
 /// one and through each of its values with the member still to follow. A struct searched that way only finds more rows
 /// to patch by key. At the path's end a record with the key field is a row, and a record without it is a map whose
-/// values are the rows.
+/// values are rows, lists of rows or further maps.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
@@ -646,12 +646,10 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         out.push_back(&value);
         return;
     }
-    // A map at the end of the path: its values are rows, or lists of rows.
+    // A map at the end of the path: its values are rows, lists of rows, or further maps, as core's walk reads them.
     for (auto const& [name, item] : *record) {
         static_cast<void>(name);
-        if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
-            out.push_back(&item);
-        } else if (item.asList() != nullptr) {
+        if (item.asRecord() != nullptr || item.asList() != nullptr) {
             keyedRowsAt(item, path, keyField, out);
         }
     }
@@ -700,8 +698,8 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
 
 /// @brief Patches the keyed rows in every value of a record that is a map.
 ///
-/// Below the path's end only the values that are rows or lists are followed: a record without the key field there is
-/// a member of a row, not a map of rows.
+/// Below the path's end only the values that are records or lists are followed: a record without the key field there
+/// is a further map of rows, as core's walk reads it.
 /// @param record   The record.
 /// @param path     The members still to follow from each value.
 /// @param keyField The record's key field.
@@ -714,8 +712,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     bool changed = false;
     for (auto& [name, item] : out) {
         static_cast<void>(name);
-        bool const isRow = item.asRecord() != nullptr && item.asRecord()->contains(keyField);
-        if (path.empty() && !isRow && item.asList() == nullptr) {
+        if (path.empty() && item.asRecord() == nullptr && item.asList() == nullptr) {
             continue;
         }
         changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;

@@ -472,3 +472,21 @@ TEST_CASE("a_topic_past_the_servers_bounds_is_left_out_of_the_watch_set", "[ui][
     CHECK(morph::wire::readWatchBody(h.watches.back().body)->records == std::vector<std::string>{atLimit});
 }
 
+// Mutation: at the end of the path follow only a map's rows and lists in keyedRowsAt and patchKeyedMembers (the row in
+// the inner map keeps its old name, as core reported its key).
+TEST_CASE("an_updates_reply_patches_a_row_in_a_map_of_maps_at_the_end_of_its_path", "[ui][interpreter][cache]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "header",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+      "view": { "kind": "text", "text": "x" } })");
+    REQUIRE(h.dispatcher.count("Push_Header") == 1);
+    h.reply(0, R"({"header":{"rows":{"g":{"h":{"code":"b","name":"y"}},"k":{"code":"a","name":"x"}}}})");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"b","name":"z"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.settle();
+    CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+          R"({"header":{"rows":{"g":{"h":{"code":"b","name":"z"}},"k":{"code":"a","name":"x"}}}})");
+    CHECK(h.dispatcher.count("Push_Header") == 1);
+}
