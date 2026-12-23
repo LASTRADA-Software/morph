@@ -1177,6 +1177,7 @@ void FormGridSource::applyOverlays() {
     }
     // The first units a load's rows take, switched together after the walk (one batch, one pass over the form).
     std::vector<std::pair<forms::FieldState*, std::size_t>> asLoaded;
+    std::vector<std::pair<forms::FieldState*, std::optional<std::uint32_t>>> placed;
     for (auto const& row : _rowsSource->array().rows()) {
         for (GridColumn const& column : _columns) {
             forms::FieldState* const state = memberOf(column, *row);
@@ -1189,7 +1190,7 @@ void FormGridSource::applyOverlays() {
             std::string placeholder = column.placeholder ? column.placeholder(*row) : std::string{};
             _form->runtime().untracked([&] {
                 if (column.decimals && state->places().peek() != places) {
-                    state->places().set(places);
+                    placed.emplace_back(state, places);
                 }
                 if (column.unit) {
                     applyUnit(*state, unit, asLoaded);
@@ -1203,7 +1204,11 @@ void FormGridSource::applyOverlays() {
             });
         }
     }
-    _form->runtime().untracked([&] { _form->switchUnitsAsLoaded(asLoaded); });
+    // The places first: a unit is switched from the draft at the places it has.
+    _form->runtime().untracked([&] {
+        _form->showAtPlacesAsLoaded(placed);
+        _form->switchUnitsAsLoaded(asLoaded);
+    });
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): rows, their spans, and the cells each covers.

@@ -154,6 +154,7 @@ void FixedGridSource::applyOverlays() {
         _unitGeneration = generation;
     }
     std::vector<std::pair<forms::FieldState*, std::size_t>> asLoaded;
+    std::vector<std::pair<forms::FieldState*, std::optional<std::uint32_t>>> placed;
     for (Expanded const& row : _expanded) {
         for (auto const& [column, state] : row.fields) {
             auto const found = row.row->cells.find(column);
@@ -167,7 +168,7 @@ void FixedGridSource::applyOverlays() {
             std::string placeholder = cell.placeholder ? cell.placeholder(row.specimen) : std::string{};
             _rt->untracked([&] {
                 if (cell.decimals && state->places().peek() != places) {
-                    state->places().set(places);
+                    placed.emplace_back(state, places);
                 }
                 if (cell.unit) {
                     detail::applyUnitOverlay(_unitApplied, *state, unit, asLoaded);
@@ -181,8 +182,12 @@ void FixedGridSource::applyOverlays() {
             });
         }
     }
-    if (!asLoaded.empty()) {
-        _rt->untracked([&] { _form->switchUnitsAsLoaded(asLoaded); });
+    // The places first: a unit is switched from the draft at the places it has.
+    if (!asLoaded.empty() || !placed.empty()) {
+        _rt->untracked([&] {
+            _form->showAtPlacesAsLoaded(placed);
+            _form->switchUnitsAsLoaded(asLoaded);
+        });
     }
 }
 

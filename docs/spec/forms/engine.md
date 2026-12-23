@@ -493,7 +493,12 @@ edit, so a round never replaces a draft the user typed.
   `refill` still reaches the collection. A computed or derived member is never `modified`.
 - **`switchUnitsAsLoaded(switches)`** switches units the same way, converting each draft: what the first unit a grid's
   per-row `unit` overlay gives each loaded row is, so the cell is not modified by it and a revert returns to it. It
-  takes unit switches only, so nothing beyond the cells it names is recorded as loaded.
+  takes unit switches only, so nothing beyond the cells it names is recorded as loaded. `showAtPlacesAsLoaded(changes)`
+  gives fields their places the same way: what a grid's per-row `decimals` overlay does.
+- **A loaded number is shown from its exact value.** A `Number`, `Decimal` or `Quantity` keeps the value it was loaded
+  with. While its draft still shows that value, a switch of units and `FieldState::showAtPlaces` must read the draft
+  from the value again, in the new unit or at the new places, never from the text already rounded: 1234 g loaded into
+  a field of one place in kg reads 1234 when switched to g. A draft the user changed is converted, or kept, as text.
 - **Order.** Each kind of reply keeps the sequence it last loaded; a reply of an older round loads nothing, so derived
   values never go back to an older result. A load drops the rounds sent before it: after `prefill` (another record)
   or `reset`, no reply of a round sent earlier loads, so values computed for one record never land on another; after a

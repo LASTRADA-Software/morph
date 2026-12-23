@@ -286,13 +286,56 @@ void FieldState::switchUnit(std::size_t index) {
     if (index == 0 && _places.peek().has_value()) {
         target.decimals = std::min(*_places.peek(), math::kMaxDecimalPlaces);
     }
-    auto converted = convertDraft(_text.peek(), _spec->units.at(current), target, _core->values().locale);
+    std::string draft = _text.peek();
+    UnitOption from = _spec->units.at(current);
+    if (showsLoaded()) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): `showsLoaded` is false without a loaded value.
+        draft = decodeScalar(*_spec, *_wire, _core->values(), _places.peek(), index);
+        from = target;
+    }
+    auto converted = convertDraft(draft, from, target, _core->values().locale);
     _core->runtime().batch([&] {
         _unit.set(index);
         if (!detail::engine::trim(_text.peek()).empty()) {
             _text.set(converted.value_or(std::string{}));
         }
     });
+}
+
+bool FieldState::showsLoaded() const {
+    if (!_wire.has_value()) {
+        return false;
+    }
+    std::size_t const unit = _unit.peek();
+    std::string const shown = decodeScalar(*_spec, *_wire, _core->values(), _places.peek(), unit);
+    if (shown.empty() || _text.peek() == shown) {
+        return !shown.empty();
+    }
+    // A unit switch writes the draft grouped.
+    return unit < _spec->units.size() &&
+           convertDraft(shown, _spec->units.at(unit), _spec->units.at(unit), _core->values().locale) == _text.peek();
+}
+
+void FieldState::showAtPlaces(std::optional<std::uint32_t> places) {
+    // Places are the canonical unit's: a draft in another unit is not written at them.
+    bool const again = _unit.peek() == 0 && showsLoaded();
+    _core->runtime().batch([&] {
+        _places.set(places);
+        if (again) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): `showsLoaded` is false without a loaded value.
+            _text.set(decodeScalar(*_spec, *_wire, _core->values(), places, 0));
+        }
+    });
+}
+
+void FieldState::keepWire(detail::engine::Json const* value) {
+    bool const exact =
+        _spec->kind == FieldKind::Number || _spec->kind == FieldKind::Decimal || _spec->kind == FieldKind::Quantity;
+    if (exact && value != nullptr && !value->is_null()) {
+        _wire = *value;
+    } else {
+        _wire.reset();
+    }
 }
 
 FieldState* FieldState::member(std::string_view name) const noexcept {
@@ -433,6 +476,7 @@ void FieldState::load(detail::engine::Json const* value) {
         _engaged.set(present && value->is_array());
         return;
     }
+    keepWire(value);
     // The wire value is in the canonical unit; the draft is shown in the entry unit.
     std::size_t const unit = _spec->entryUnit;
     std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
@@ -444,6 +488,7 @@ void FieldState::load(detail::engine::Json const* value) {
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
 void FieldState::clear() {
+    _wire.reset();
     _text.set(std::string{});
     _unit.set(_spec->entryUnit);
     _engaged.set(false);
@@ -894,6 +939,7 @@ void FormSession::refill(std::string_view bodyJson) {
             // person typed: the record's form of the same value (`1.000` for `1`) is left out, so a refill
             // never rewrites text the person may still be typing.
             if (submitMode() == SubmitMode::Automatic && field.encodesLike(incoming)) {
+                field.keepWire(incoming);
                 continue;
             }
             field.load(incoming);
@@ -1176,6 +1222,21 @@ void FormSession::switchUnitsAsLoaded(std::span<std::pair<FieldState*, std::size
     writeKeepingLoaded(targets, [&] {
         for (auto const& [field, index] : switches) {
             field->switchUnit(index);
+        }
+    });
+}
+
+void FormSession::showAtPlacesAsLoaded(std::span<std::pair<FieldState*, std::optional<std::uint32_t>> const> changes) {
+    if (changes.empty()) {
+        return;
+    }
+    std::vector<FieldState*> targets;
+    for (auto const& entry : changes) {
+        targets.push_back(entry.first);
+    }
+    writeKeepingLoaded(targets, [&] {
+        for (auto const& [field, places] : changes) {
+            field->showAtPlaces(places);
         }
     });
 }

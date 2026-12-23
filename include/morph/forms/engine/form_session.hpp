@@ -391,7 +391,16 @@ public:
     /// @brief Switches a Quantity's entry unit, converting the draft exactly (half away from
     ///        zero to the new unit's decimals). A user action.
     /// @param index The new unit, an index into `spec().units`.
+    ///
+    /// A draft that still shows the loaded value is read from that value again, in the new unit, so digits the old
+    /// unit's places could not show are not lost.
     void switchUnit(std::size_t index);
+
+    /// @brief Gives the field its places as part of how it was loaded: a draft that still shows the loaded value is
+    ///        read from that value again at the new places; any other draft stays as typed and is checked against
+    ///        them.
+    /// @param places The places; nothing takes the schema's.
+    void showAtPlaces(std::optional<std::uint32_t> places);
 
     /// @brief An Object's members, in `x-order`.
     /// @return The members; empty for every other kind.
@@ -461,6 +470,11 @@ public:
     // NOLINTNEXTLINE(misc-no-recursion,readability-function-cognitive-complexity)
     void load(detail::engine::Json const* value);
 
+    /// @brief Takes @p value as the loaded value without writing the draft, which already encodes as it does
+    ///        (`encodesLike`). A field of a kind with no places keeps none.
+    /// @param value The wire value, or null for blank.
+    void keepWire(detail::engine::Json const* value);
+
     /// @brief Blanks the draft, the unit, the engagement, the members and the rows.
     // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
     void clear();
@@ -491,6 +505,9 @@ private:
     /// The options request for the current parents, or nullopt while one does not encode, or while a row's member was
     /// never opened.
     [[nodiscard]] std::optional<std::string> optionsRequest() const;
+
+    /// Whether the draft still shows the loaded exact value, in the unit and at the places it has now. Untracked.
+    [[nodiscard]] bool showsLoaded() const;
 
     /// Clears a selection the options no longer back — once the query has answered for the
     /// current parents, so a value set before its options arrive survives the fetch. A failed
@@ -525,6 +542,8 @@ private:
     reactive::Signal<bool> _engaged;
     reactive::Signal<bool> _opened;
     reactive::Signal<std::optional<std::vector<std::string>>> _narrow;
+    /// The exact value a Number, Decimal or Quantity was loaded with; none for another kind and for a blank.
+    std::optional<detail::engine::Json> _wire;
     /// The placeholder a grid column's overlay gives the field's row; empty for the schema's.
     std::string _placeholderOverride;
     reactive::Signal<std::vector<std::shared_ptr<RowState>>> _rows;
@@ -845,6 +864,12 @@ public:
     ///        are one batch and one pass over the top-level fields, so a load's rows cost no more than one switch.
     /// @param switches Each field, a scalar of this session, and the index into its `spec().units` to switch it to.
     void switchUnitsAsLoaded(std::span<std::pair<FieldState*, std::size_t> const> switches);
+
+    /// @brief Gives fields their places as part of how they were loaded (`FieldState::showAtPlaces`): what a grid's
+    ///        per-row `decimals` overlay does. A cell that held its loaded value is recorded as loaded with what it
+    ///        holds afterwards, as `switchUnitsAsLoaded` records it.
+    /// @param changes Each field, a scalar of this session, and its places.
+    void showAtPlacesAsLoaded(std::span<std::pair<FieldState*, std::optional<std::uint32_t>> const> changes);
 
     /// @brief Whether a submission is in flight. Tracked.
     /// @return `true` while one is.
