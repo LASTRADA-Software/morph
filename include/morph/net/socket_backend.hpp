@@ -619,6 +619,7 @@ private:
         }
 
         bool send(std::string frame, ::morph::backend::detail::FrameKind kind) override {
+            noteOwner("SocketBackend::send");
             if (!conn) {
                 return false;
             }
@@ -630,6 +631,7 @@ private:
         }
 
         void armReconnect(std::chrono::milliseconds delay) override {
+            noteOwner("SocketBackend::reconnect");
             backoffTimer = loop.loop().addTimer(loop.loop().clock().now() + delay, &Core::onBackoff, this);
         }
 

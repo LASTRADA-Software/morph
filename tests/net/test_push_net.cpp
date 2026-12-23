@@ -249,6 +249,9 @@ TEST_CASE("net_event_is_routed_before_reply_matching", "[push][channel]") {
     for (;;) {
         if (auto frame = reader.tryExtractFrame()) {
             request = ::morph::wire::decode(frame->payload);
+            if (request.kind == "hello") {
+                continue;  // sent on connect; this server never answers it
+            }
             break;
         }
         std::array<char, 4096> buf{};

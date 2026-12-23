@@ -270,12 +270,15 @@ public:
         }
     }
 
-    // Reads frames until a Text one arrives and decodes it as an Envelope --
+    // Reads frames until a message arrives and decodes it as an Envelope --
     // for tests that need to answer a specific request (e.g. by its callId).
+    // A message is a text or a binary frame: once the backend has read a hello
+    // reply that names binaryFrames, every request it writes is a binary one.
     morph::wire::Envelope receiveEnvelope() {
         for (;;) {
             auto frame = receiveFrame();
-            if (frame.opcode == morph::net::detail::WsOpcode::kText) {
+            if (frame.opcode == morph::net::detail::WsOpcode::kText ||
+                frame.opcode == morph::net::detail::WsOpcode::kBinary) {
                 return morph::wire::decode(frame.payload);
             }
         }
@@ -2454,9 +2457,9 @@ TEST_CASE("SocketBackend: every socket write is made on the loop, whichever thre
     stack.backend->deregisterModel(mid);
     stack.loop.runAndWait([] {});
 
-    CHECK(recorder.allPosted("SocketBackend::bindModel"));
-    CHECK(recorder.allPosted("SocketBackend::execute"));
-    CHECK(recorder.allPosted("SocketBackend::deregisterModel"));
+    CHECK(recorder.allPosted("ProtocolClient::bind"));
+    CHECK(recorder.allPosted("ProtocolClient::execute"));
+    CHECK(recorder.allPosted("ProtocolClient::deregister"));
     CHECK(recorder.count("SocketBackend::send") >= 3U);
     CHECK(recorder.allPosted("SocketBackend::send"));
 }
@@ -2474,10 +2477,10 @@ TEST_CASE("SocketBackend: pending calls are filed, matched and swept on the loop
     stack.backend->cancelPending(std::make_exception_ptr(std::runtime_error{"swept"}));
     stack.loop.runAndWait([] {});
 
-    CHECK(recorder.allPosted("SocketBackend::execute"));
-    CHECK(recorder.allPosted("SocketBackend::bindModel"));
-    CHECK(recorder.allPosted("SocketBackend::reply"));
-    CHECK(recorder.allPosted("SocketBackend::cancelPending"));
+    CHECK(recorder.allPosted("ProtocolClient::execute"));
+    CHECK(recorder.allPosted("ProtocolClient::bind"));
+    CHECK(recorder.allPosted("ProtocolClient::onMessage"));
+    CHECK(recorder.allPosted("ProtocolClient::cancelPending"));
 }
 
 TEST_CASE("SocketBackend: waitForConnected registers its waiter on the loop", "[net][socket_backend][owner]") {
@@ -2612,9 +2615,9 @@ TEST_CASE("SocketBackend: the session and the reconnect handler are stored on th
     stack.backend->setReconnectHandler(nullptr, nullptr);
     stack.loop.runAndWait([] {});
 
-    CHECK(recorder.allPosted("SocketBackend::setSession"));
-    CHECK(recorder.allPosted("SocketBackend::setReconnectHandler"));
-    CHECK(recorder.allPosted("SocketBackend::bindModel"));
+    CHECK(recorder.allPosted("ProtocolClient::setSession"));
+    CHECK(recorder.allPosted("ProtocolClient::setReconnectHandler"));
+    CHECK(recorder.allPosted("ProtocolClient::bind"));
 }
 
 TEST_CASE("SocketBackend: a synchronous verb called on the loop's own thread fails instead of waiting on itself",
