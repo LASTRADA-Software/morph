@@ -4105,6 +4105,9 @@ public:
     /// @param mid     Live instance to promote.
     /// @param typeId  Model type id.
     /// @param primary Canonical string encoding of the key to file it under.
+    /// @throws std::exception the server's refusal, as `wire::controlFailure` builds it: an unauthorized caller, or an
+    ///         instance of another type than the key's. The cases the server declines as no-ops answer `ok` and do
+    ///         not throw.
     void assignPrimary(::morph::exec::detail::ModelId mid, const std::string& typeId,
                        std::string_view primary) override {
         note("SimulatedRemoteBackend::assignPrimary");
@@ -4113,7 +4116,12 @@ public:
         }
         auto env = ::morph::wire::makeAssign(typeId, std::string{primary}, mid.v);
         env.session = _session;
-        (void)_server.handleInline(::morph::wire::encode(env), _cid);
+        // The server answers `ok` for every no-op case; anything else is a refusal, and a refused promotion filed
+        // nothing, so the caller must not take the key as held.
+        auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
+        if (reply.kind != "ok") {
+            std::rethrow_exception(::morph::wire::controlFailure("assign", reply.message));
+        }
     }
 
     /// @brief Asks the server for the live shared primary keys of @p typeId.

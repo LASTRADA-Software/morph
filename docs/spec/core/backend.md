@@ -228,6 +228,13 @@ carries the current session. A wire-backed backend that overrides
 `setSession`: the local path never serialises a `Context` onto a wire
 envelope, so there is nothing to stamp.
 
+Every wire-backed implementation reads the reply to each control envelope it
+sends and waits for, and never reports a refused one as done:
+`SimulatedRemoteBackend::assignPrimary` throws the `wire::controlFailure` of
+an `err` reply, so the default `promoteModel` rejects, as the socket
+backends' `promoteModel` does. The no-op cases of `assign` are answered `ok`
+and do not throw.
+
 ## Envelope requests — `IEnvelopeTransport`
 
 A protocol layered on the wire, such as the UI service's `ui-*` kinds ([ui/service.md](../ui/service.md)), needs to send

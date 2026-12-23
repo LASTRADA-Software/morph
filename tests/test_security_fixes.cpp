@@ -464,3 +464,42 @@ TEST_CASE("SimulatedRemoteBackend::listInstances carries the session, so a verif
     REQUIRE_NOTHROW(keys = backend.listInstances("SEC_EchoModel"));
     CHECK(keys.empty());
 }
+
+namespace {
+
+/// Admits every call, and a registration only while `allowRegister` holds.
+struct RegisterGate final : morph::session::IAuthorizer {
+    std::atomic<bool> allowRegister{true};
+    [[nodiscard]] bool authorize(const morph::session::Context& /*ctx*/, std::string_view /*modelType*/,
+                                 std::string_view /*actionType*/) const override {
+        return true;
+    }
+    [[nodiscard]] bool authorizeRegister(const morph::session::Context& /*ctx*/,
+                                         std::string_view /*modelType*/) const override {
+        return allowRegister.load();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("SimulatedRemoteBackend::assignPrimary throws when the server refuses the promotion",
+          "[remote][auth][security]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto gate = std::make_shared<RegisterGate>();
+    auto registry = makeEchoRegistry();
+    auto dispatcher = makeEchoDispatcher();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, gate, dispatcher, registry);
+    morph::backend::SimulatedRemoteBackend backend{*server};
+    auto const mid = backend.registerModel("SEC_EchoModel", {});
+    REQUIRE(mid.v != 0U);
+
+    gate->allowRegister = false;
+    CHECK_THROWS(backend.assignPrimary(mid, "SEC_EchoModel", "7"));
+    CHECK(backend.listInstances("SEC_EchoModel").empty());
+
+    // The no-op cases are answered `ok` and stay quiet.
+    gate->allowRegister = true;
+    CHECK_NOTHROW(backend.assignPrimary(mid, "SEC_EchoModel", "7"));
+    CHECK_NOTHROW(backend.assignPrimary(mid, "SEC_EchoModel", "8"));
+    CHECK(backend.listInstances("SEC_EchoModel") == std::vector<std::string>{"7"});
+}
