@@ -235,6 +235,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_wire_body_form.cpp
     test_remote_reply_envelopes.cpp
     test_reply_router.cpp
+    test_protocol_client.cpp
     test_wire_schemas.cpp
     test_protocol_version.cpp
     test_limit_policy.cpp
