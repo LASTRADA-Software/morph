@@ -425,3 +425,22 @@ TEST_CASE("cov expression: a runs whose by fails inside and yields null", "[ui][
     CHECK(run(R"({"runs":{"lit":[{"a":"t"}]},"as":"x","by":{"fn":"add","args":[{"ref":"x.a"},1]}})") ==
           "null | an arithmetic operand is not a number");
 }
+
+// Mutation: cut the ISO text at fixed places -> "10000-01-0 T00:3".
+TEST_CASE("cov expression: an instant the display zone moves past year 9999 is out of range, not cut text",
+          "[ui][expr][cov]") {
+    ui::StaticEnvironment env;
+    env.format.utcOffsetMinutes = 60;
+    env.names.insert_or_assign("when", ui::Value{*morph::time::DateTime::fromIso8601("9999-12-31T23:30:00Z")});
+    env.names.insert_or_assign("before", ui::Value{*morph::time::DateTime::fromIso8601("9999-12-31T22:30:00Z")});
+    auto const show = [&env](std::string_view text) {
+        auto const parsed = ui::parseExpression(*ui::parseJson(text));
+        REQUIRE(parsed.has_value());
+        return ui::evaluate(**parsed, env);
+    };
+    CHECK(show(R"({"fn":"dateTime","args":[{"ref":"when"}]})").isNull());
+    CHECK(show(R"({"fn":"date","args":[{"ref":"when"}]})").isNull());
+    REQUIRE_FALSE(env.diagnostics.empty());
+    CHECK(env.diagnostics.back().reason == "the date is out of range");
+    CHECK(show(R"({"fn":"dateTime","args":[{"ref":"before"}]})") == ui::Value{"9999-12-31 23:30"});
+}

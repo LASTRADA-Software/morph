@@ -338,7 +338,9 @@ the `render::TranslationProvider`, the `UnitTable`, the display zone's offset an
   one screen never mixes two forms of a date; without a pattern they write `2026-10-11` and
   `2026-10-11 08:30` (`long` adds seconds). An instant is shifted to the display zone first. A date
   is that calendar day at any offset, and `dateTime` shows it as midnight of that day in the display
-  zone, as a date input does. `""` is `null` without a report.
+  zone, as a date input does. `""` is `null` without a report. Without a `DateFormatter`, an instant
+  the display zone moves outside the years 1 to 9999 is `null`, reported "the date is out of range",
+  as `dateAdd` reports it: a pattern and the ISO form write four-digit years only, and never a cut text.
 
 - `dateRange(from, to)` writes two days as one span, each read as `date` reads (an instant is shifted to the
   display zone first): `20–24 Oct 2026` within a month, `28 Oct – 3 Nov 2026` within a year, `30 Dec 2026 – 2 Jan
