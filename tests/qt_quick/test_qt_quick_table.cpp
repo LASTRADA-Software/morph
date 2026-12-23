@@ -3723,3 +3723,40 @@ TEST_CASE("qt_quick table: Shift with an arrow in a Single table moves the curre
     scene.settle();
     CHECK_FALSE(reported.empty());
 }
+
+// Mutation (QML): drop MorphTable.refocusMovedHeader (the moved header is made again without the focus, and the second
+// Ctrl+Shift+Right reaches nothing).
+TEST_CASE("qt_quick table: a header moved with the keyboard keeps the focus for the next move", "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    table.table->setColumns({{.label = "A", .width = ui::Sizing::fixed(10)},
+                             {.label = "B", .width = ui::Sizing::fixed(10)},
+                             {.label = "C", .width = ui::Sizing::fixed(10)}});
+    std::vector<std::size_t> order{0, 1, 2};
+    auto const arrange = [&table, &order] {
+        std::vector<int> offsets;
+        std::vector<int> widths;
+        for (std::size_t at = 0; at < order.size(); ++at) {
+            offsets.push_back(static_cast<int>(at) * 80);
+            widths.push_back(80);
+        }
+        table.table->setVisibleColumns(order);
+        table.table->setColumnWindow(order, offsets, widths, 240, 0);
+    };
+    std::vector<std::pair<std::size_t, std::size_t>> moves;
+    table.table->setOnColumnMove([&](std::size_t column, std::size_t position) {
+        moves.emplace_back(column, position);
+        std::erase(order, column);
+        order.insert(order.begin() + static_cast<std::ptrdiff_t>(position), column);
+        arrange();
+    });
+    arrange();
+    scene.settle();
+    headerOf(*table.table, 0).forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Right, Qt::ControlModifier | Qt::ShiftModifier);
+    scene.settle();
+    scene.key(Qt::Key_Right, Qt::ControlModifier | Qt::ShiftModifier);
+    scene.settle();
+    CHECK(moves == std::vector<std::pair<std::size_t, std::size_t>>{{0, 1}, {0, 2}});
+    CHECK(order == std::vector<std::size_t>{1, 2, 0});
+}

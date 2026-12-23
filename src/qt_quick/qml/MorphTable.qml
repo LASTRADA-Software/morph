@@ -223,13 +223,53 @@ MorphWidget {
             const place = root.placeOf(column)
             const count = root.visibleColumns.length > 0 ? root.visibleColumns.length : root.columns.length
             const target = event.key === Qt.Key_Left ? place - 1 : place + 1
-            if (place >= 0 && target >= 0 && target < count)
+            if (place >= 0 && target >= 0 && target < count) {
+                root.movedHeader = column
                 root.fire("columnMove", {"column": column, "position": target})
+            }
             return true
         }
         if (root.hasMenu && ((event.key === Qt.Key_F10 && mods === Qt.ShiftModifier) || event.key === Qt.Key_Menu)) {
             root.fire("menu", column)
             return true
+        }
+        return false
+    }
+
+    // The column a header key just moved, or -1. Its header is made again when the order changes, which drops the
+    // focus; the focus goes to the new header, for the next key, unless something else has taken it meanwhile.
+    property int movedHeader: -1
+    function refocusMovedHeader() {
+        if (root.movedHeader < 0)
+            return
+        Qt.callLater(() => {
+            const column = root.movedHeader
+            root.movedHeader = -1
+            const focused = root.Window.activeFocusItem
+            // The focus a destroyed header leaves falls to a focus scope inside the table or around it; focus taken
+            // elsewhere meanwhile is left where it is.
+            if (column < 0 || (focused && !root.encloses(focused) && !root.enclosedBy(focused)))
+                return
+            const header = root.headerItem(column)
+            if (header)
+                header.forceActiveFocus(Qt.TabFocusReason)
+        })
+    }
+    onVisibleColumnsChanged: root.refocusMovedHeader()
+
+    // Whether `item` is the table or one of its items.
+    function encloses(item: Item): bool {
+        for (let at = item; at; at = at.parent) {
+            if (at === root)
+                return true
+        }
+        return false
+    }
+    // Whether `item` is one of the items the table sits in.
+    function enclosedBy(item: Item): bool {
+        for (let at = root.parent; at; at = at.parent) {
+            if (at === item)
+                return true
         }
         return false
     }
@@ -477,6 +517,7 @@ MorphWidget {
     property int windowEpoch: 0
     property string windowShape: ""
     onWindowColumnsChanged: {
+        root.refocusMovedHeader()
         const shape = root.windowColumns.map(entry => entry.column + ":" + Math.round(entry.width)).join(",")
         if (shape !== root.windowShape) {
             root.windowShape = shape
@@ -822,6 +863,7 @@ MorphWidget {
     }
 
     onColumnsChanged: {
+        root.refocusMovedHeader()
         root.cachesReset = true
         root.toldWidths = []
         root.settleLater()
