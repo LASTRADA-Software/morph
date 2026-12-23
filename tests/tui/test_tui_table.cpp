@@ -1183,6 +1183,25 @@ TEST_CASE("tui table: runs in a wrapping column end each cut line in an ellipsis
     CHECK(drawn.at(2) == "  secon…");
 }
 
+// A cut that falls between two runs keeps its ellipsis: the run that just fits gives up its last cell for the mark,
+// in a column that wraps and in one that does not. Mutation: cut each run against the room left alone (the first run
+// fills the width, the second is cut to nothing, and the line reads "abcdef").
+TEST_CASE("tui table: runs cut between two runs end in an ellipsis", "[tui][table][columns]") {
+    for (bool const wrap : {true, false}) {
+        CAPTURE(wrap);
+        Harness harness{30, 4};
+        auto const table = harness.make<TableImpl>(nullptr);
+        table->setColumns({{.label = "Note", .width = ui::Sizing::fixed(6), .wrap = wrap}});
+        auto const row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+        auto const note = harness.make<TextImpl>(row.get());
+        note->setSpans({{.text = "abcdef"}, {.text = "ghi", .strong = true}});
+        table->setRowKey(*row, key(1));
+        auto const drawn = harness.draw();
+        REQUIRE(drawn.size() >= 2);
+        CHECK(drawn.at(1) == "  abcde…");
+    }
+}
+
 // Mutation: leave the container cell's natural width out of `leastWidths` (the column narrows below a nested text).
 TEST_CASE("tui table: a container cell keeps its natural least width", "[tui][table][columns]") {
     Harness harness{24, 3};
