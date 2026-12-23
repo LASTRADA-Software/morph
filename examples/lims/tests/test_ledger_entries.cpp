@@ -1023,7 +1023,8 @@ TEST_CASE("ledger entries: an identical repeat answers the first entry after its
     CHECK_THROWS_AS(lims::LedgerModel::record(posting("k", 200)), lims::Conflict);
 }
 
-// Mutation: drop the catch of the unique-key failure from record (the loser surfaces a database exception).
+// Mutation: drop writePosting's lookup inside the transaction and report Recorded from PostingSources::doRecord when
+// its insert skipped the row (the loser commits a second entry for the key).
 TEST_CASE("ledger entries: simultaneous first calls with one key record one entry and both answer it",
           "[lims][ledger]") {
     DbFixture fixture;

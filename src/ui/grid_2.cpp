@@ -887,9 +887,10 @@ std::string ModelGridSource::wireOf(Value const& value, forms::FieldSpec const& 
         }
     }
     if (kind == forms::FieldKind::EpochDateTime) {
+        // The second the column's `DateTime` cell holds, so the editor opens on, and writes back, the value the grid
+        // shows and sorts on.
         if (time::DateTime const* const instant = value.asTimestamp()) {
-            return std::to_string(
-                std::chrono::duration_cast<std::chrono::seconds>(instant->value.time_since_epoch()).count());
+            return std::to_string(detail::timestampCell(*instant, table::ColumnKind::DateTime));
         }
     }
     return ::morph::json::write(valueToJson(value)).value_or("null");

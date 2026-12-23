@@ -3,23 +3,46 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "../util/rational.hpp"
 
 /// @file
-/// @brief The exact arithmetic of a chart's axes: the padded range of its values and the ticks that label it.
+/// @brief The exact arithmetic of a chart's axes, linear or logarithmic: the padded range of its values, the ticks
+///        that label it, and where a value lies on a logarithmic axis.
 ///
 /// Specified in `docs/spec/ui/interpreter.md`, "Charts". Everything here is `math::Rational`; a chart converts to
 /// `double` only once its range and ticks are known, so no label is derived from a rounded position.
 
 namespace morph::ui {
+
+/// @brief The most horizontal reference lines a chart draws, and the most vertical ones.
+inline constexpr std::size_t kChartMaxLines = 16;
+/// @brief The most bands a chart draws.
+inline constexpr std::size_t kChartMaxBands = 8;
+/// @brief The most ticks a document gives one axis.
+inline constexpr std::size_t kChartMaxTicks = 24;
+/// @brief The most code points in a given tick's label.
+inline constexpr std::size_t kChartMaxTickLabel = 32;
+
+/// @brief How many code points a UTF-8 text holds: its bytes that do not continue a sequence.
+/// @param text The text.
+/// @return The count.
+[[nodiscard]] inline std::size_t chartCodePoints(std::string_view text) {
+    static constexpr unsigned kContinuationMask = 0xC0U;
+    static constexpr unsigned kContinuation = 0x80U;
+    return static_cast<std::size_t>(std::ranges::count_if(text, [](char byte) {
+        return (static_cast<unsigned>(static_cast<unsigned char>(byte)) & kContinuationMask) != kContinuation;
+    }));
+}
 
 /// @brief One axis of a chart: its ends, exact.
 struct ChartRange {
@@ -187,6 +210,182 @@ struct ChartPadding {
         ticks.values.push_back(*value);
     }
     return ticks;
+}
+
+/// @brief How an axis places its values.
+enum class ChartScale : std::uint8_t {
+    Linear,  ///< At the value itself.
+    Log,     ///< At the value's decimal logarithm; holds values above 0 only.
+};
+
+/// @brief `mantissa × 10^exponent`, exactly, tagged with the places it has after the point.
+/// @param mantissa The mantissa: 1, 2 or 5.
+/// @param exponent The power of ten.
+/// @return The value, or empty when @p exponent lies outside -18 to 18 or the value does not fit.
+[[nodiscard]] inline std::optional<math::Rational> chartLogStep(std::int64_t mantissa, int exponent) {
+    static constexpr int kLowest = -18;
+    static constexpr int kHighest = 18;
+    if (exponent < kLowest || exponent > kHighest) {
+        return std::nullopt;
+    }
+    auto value = math::checkedMul(math::Rational{mantissa, math::DecimalPlaces{0}}, chartPowerOfTen(exponent));
+    if (!value) {
+        return std::nullopt;
+    }
+    value->decimalPlaces = math::DecimalPlaces{exponent < 0 ? static_cast<std::uint32_t>(-exponent) : 0U};
+    return *value;
+}
+
+/// @brief The exponent of the greatest power of ten not above @p value.
+/// @param value The value, above 0.
+/// @return The exponent, or empty when it lies outside -18 to 18.
+[[nodiscard]] inline std::optional<int> chartDecade(math::Rational const& value) {
+    static constexpr int kLowest = -18;
+    static constexpr int kHighest = 18;
+    if (value.numerator <= 0 || value < chartPowerOfTen(kLowest)) {
+        return std::nullopt;
+    }
+    int exponent = kLowest;
+    while (exponent < kHighest && !(value < chartPowerOfTen(exponent + 1))) {
+        ++exponent;
+    }
+    return exponent;
+}
+
+/// @brief The axis of a logarithmic scale that holds every value: from the largest 1, 2 or 5 × 10ᵏ strictly below the
+///        least to the least one strictly above the greatest, so the outermost value is inside the plot.
+///
+/// No values at all give 1 to 10.
+/// @param values The values the axis must hold, each above 0.
+/// @return The range, or empty when a value is not above 0 or an end lies beyond 10⁻¹⁸ or 5 × 10¹⁸.
+[[nodiscard]] inline std::optional<ChartRange> chartLogRange(std::span<math::Rational const> values) {
+    if (values.empty()) {
+        return ChartRange{.low = math::Rational{1, math::DecimalPlaces{0}},
+                          .high = math::Rational{10, math::DecimalPlaces{0}}};
+    }
+    static constexpr std::array<std::int64_t, 3> kMantissas = {1, 2, 5};
+    auto const [lowest, highest] = std::ranges::minmax(values);
+    std::optional<int> const low = chartDecade(lowest);
+    std::optional<int> const high = chartDecade(highest);
+    if (!low || !high) {
+        return std::nullopt;
+    }
+    // Ascending candidates of the two decades around each end: the last one below the least value is the greatest,
+    // the first one above the greatest value the least.
+    std::optional<math::Rational> below;
+    for (int exponent = *low - 1; exponent <= *low; ++exponent) {
+        for (std::int64_t const mantissa : kMantissas) {
+            std::optional<math::Rational> const step = chartLogStep(mantissa, exponent);
+            if (step && *step < lowest) {
+                below = step;
+            }
+        }
+    }
+    std::optional<math::Rational> above;
+    for (int exponent = *high; exponent <= *high + 1 && !above; ++exponent) {
+        for (std::int64_t const mantissa : kMantissas) {
+            std::optional<math::Rational> const step = chartLogStep(mantissa, exponent);
+            if (step && highest < *step && !above) {
+                above = step;
+            }
+        }
+    }
+    if (!below || !above) {
+        return std::nullopt;
+    }
+    return ChartRange{.low = *below, .high = *above};
+}
+
+/// @brief The ticks of a logarithmic axis: its powers of ten, ends included; where more than 10 lie there, those whose
+///        exponent is a multiple of the least stride leaving 10 or fewer. Where fewer than three powers lie there,
+///        every 1, 2 and 5 × 10ᵏ inside it, and where those are fewer than three too, `chartTicks` of the same range.
+///
+/// Each value is tagged with its own places (`0.05` with two, `20` with none), and `places` is 0.
+/// @param range The axis, its low end above 0 and below its high end.
+/// @return The ticks, or empty when the range is not one or `chartTicks` finds none.
+[[nodiscard]] inline std::optional<ChartTicks> chartLogTicks(ChartRange const& range) {
+    static constexpr int kLowest = -18;
+    static constexpr int kHighest = 18;
+    static constexpr std::size_t kMostPowers = 10;
+    if (range.low.numerator <= 0 || !(range.low < range.high)) {
+        return std::nullopt;
+    }
+    auto const inside = [&range](math::Rational const& value) {
+        return !(value < range.low) && !(range.high < value);
+    };
+    std::vector<int> powers;
+    for (int exponent = kLowest; exponent <= kHighest; ++exponent) {
+        if (inside(chartPowerOfTen(exponent))) {
+            powers.push_back(exponent);
+        }
+    }
+    ChartTicks ticks;
+    if (powers.size() >= 3) {
+        int stride = 1;
+        auto const kept = [&powers](int every) {
+            return static_cast<std::size_t>(
+                std::ranges::count_if(powers, [every](int exponent) { return exponent % every == 0; }));
+        };
+        while (kept(stride) > kMostPowers) {
+            ++stride;
+        }
+        for (int const exponent : powers) {
+            if (exponent % stride == 0) {
+                ticks.values.push_back(chartPowerOfTen(exponent));
+            }
+        }
+        return ticks;
+    }
+    static constexpr std::array<std::int64_t, 3> kMantissas = {1, 2, 5};
+    for (int exponent = kLowest; exponent <= kHighest; ++exponent) {
+        for (std::int64_t const mantissa : kMantissas) {
+            std::optional<math::Rational> const step = chartLogStep(mantissa, exponent);
+            if (step && inside(*step)) {
+                ticks.values.push_back(*step);
+            }
+        }
+    }
+    if (ticks.values.size() >= 3) {
+        return ticks;
+    }
+    std::optional<ChartTicks> linear = chartTicks(range);
+    if (!linear) {
+        return std::nullopt;
+    }
+    for (math::Rational& value : linear->values) {
+        value.decimalPlaces = math::DecimalPlaces{linear->places};
+    }
+    linear->places = 0;
+    return linear;
+}
+
+/// @brief Where a value lies on a logarithmic axis: its decimal logarithm.
+///
+/// The factors of ten of the numerator and the denominator are counted exactly, so a power of ten is placed at its
+/// exponent exactly on every platform; what remains goes through `std::log10`, whose last binary place may differ
+/// between platforms.
+/// @param value The value, above 0.
+/// @return Its decimal logarithm.
+[[nodiscard]] inline double chartLogPosition(math::Rational const& value) {
+    std::int64_t numerator = value.numerator;
+    std::int64_t denominator = value.denominator;
+    int exponent = 0;
+    while (numerator % 10 == 0 && numerator != 0) {
+        numerator /= 10;
+        ++exponent;
+    }
+    while (denominator % 10 == 0) {
+        denominator /= 10;
+        --exponent;
+    }
+    auto position = static_cast<double>(exponent);
+    if (numerator != 1) {
+        position += std::log10(static_cast<double>(numerator));
+    }
+    if (denominator != 1) {
+        position -= std::log10(static_cast<double>(denominator));
+    }
+    return position;
 }
 
 }  // namespace morph::ui

@@ -2499,6 +2499,162 @@ TEST_CASE("summary: a summary row is drawn as one, outside the rows", "[ui][moun
     CHECK(backend.prop(cells.front(), "text") == "bb");
 }
 
+namespace {
+
+// A `TableSource` of rows `a`, a summary row (key 0), `b` and `c`, keyed 1, 0, 2 and 3, every row realized.
+ui::TableSource summarySource(Runtime& runtime, Owner& owner) {
+    auto const source = std::make_shared<ui::ValueRowsSource>(
+        runtime, std::vector<ui::ValueColumn>{ui::ValueColumn{.id = "name"}},
+        [](Value const& row) { return Key{*row.field("id")->asInt()}; }, nullptr);
+    ui::ValueList records;
+    for (auto const& [id, name] : {std::pair{1, "a"}, {0, "total"}, {2, "b"}, {3, "c"}}) {
+        ui::ValueRecord record;
+        record.emplace("id", Value{std::int64_t{id}});
+        record.emplace("name", Value{std::string{name}});
+        records.emplace_back(std::move(record));
+    }
+    source->assign(records);
+    ui::TableSource mounted;
+    mounted.rows = std::make_shared<ui::EngineRows>(source, morph::ui::ValueRowsSource::recordOf(),
+                                                    table::EngineOptions{.owner = &owner});
+    mounted.alwaysWindowed = false;
+    mounted.cellView = [](std::size_t, Signal<Value> const& row) {
+        return ui::text({.text = [&row] { return fieldText(row.get(), "name"); }});
+    };
+    mounted.rowView = [](Signal<Value> const& row) {
+        return ui::TableRowLook{.summary = *row.peek().field("id")->asInt() == 0};
+    };
+    return mounted;
+}
+
+// A range handed to `onSelectRange`, as `<anchor>-<focus>/<replace|extend>`.
+std::string rangeText(std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
+    return std::to_string(anchor) + "-" + std::to_string(focus) +
+           (change == ui::SelectionChange::Replace ? "/replace" : "/extend");
+}
+
+}  // namespace
+
+// Mutation: setRowSummary recording the property alone, so the recording table treats the row as a data row (a click
+// selects it, a toggle adds it, it can be activated).
+TEST_CASE("summary: the recording table never selects a summary row", "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    std::vector<std::vector<Key>> reports;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    settle();
+    int const widget = backend.all("Table").front();
+    REQUIRE(backend.prop(rowWith(backend, widget, "0"), "summary") == "true");
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    backend.clickRow(widget, Key{std::int64_t{2}}, ui::RowClick::Toggle);
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1,2]");
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Toggle);
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Only);
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1,2]");
+    CHECK(reports.size() == before);
+    CHECK_THROWS_AS(backend.activateRow(widget, Key{std::int64_t{0}}), std::logic_error);
+}
+
+// Mutations: the recording backend resolving a Shift-click, Ctrl+A or Shift+Down over a source over the rows it holds
+// (each then selects rows and reports them, and onSelectRange is never called); a Ctrl-click leaving the view-row
+// anchor where it was (the last range starts at 0).
+TEST_CASE("source: the recording table hands a range and Ctrl+A to onSelectRange as view rows",
+          "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    std::vector<std::vector<Key>> reports;
+    std::vector<std::string> ranges;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    options.onSelectRange = [&ranges](std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
+        ranges.push_back(rangeText(anchor, focus, change));
+    };
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    settle();
+    int const widget = backend.all("Table").front();
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    settle();
+    REQUIRE(backend.prop(widget, "selection") == "[1]");
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Range);  // the summary row: nothing handed
+    CHECK(backend.press(widget, "Ctrl+A"));
+    settle();
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend"});
+    backend.focusMove(widget, ui::FocusMove::First);
+    settle();
+    REQUIRE(backend.focusCell(widget).first == 0);
+    CHECK(backend.press(widget, "Shift+Down"));
+    settle();
+    CHECK(backend.focusCell(widget).first == 1);
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace"});
+    CHECK(backend.prop(widget, "selection") == "[1]");
+    CHECK(reports.size() == before);
+    // A Ctrl-click makes its row the anchor, so the next range starts there.
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Toggle);
+    backend.clickRow(widget, Key{std::int64_t{2}}, ui::RowClick::Range);
+    settle();
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace", "3-2/replace"});
+    CHECK(backend.prop(widget, "selection") == "[1,3]");
+}
+
+// Mutation: the recording backend falling back to its own rows when no onSelectRange is given (Ctrl+A and the
+// Shift-click then select rows and report them).
+TEST_CASE("source: without onSelectRange a range and Ctrl+A over a source select nothing", "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    std::vector<std::vector<Key>> reports;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    settle();
+    int const widget = backend.all("Table").front();
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    settle();
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
+    CHECK(backend.press(widget, "Ctrl+A"));
+    CHECK(backend.press(widget, "Shift+Down"));
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1]");
+    CHECK(reports.size() == before);
+}
+
 // Mutations: the resolve tracking cover in the span's own place only (row 2's span over a covered place is kept); the
 // resolve checking only where a span starts (row 2's wide span over a covered place is kept in the second table).
 TEST_CASE("spans: a span across columns refuses a later span over the cells it covers", "[ui][mount][spans]") {
@@ -2796,4 +2952,85 @@ TEST_CASE("ui::Mounted: a tree whose rows are not the rows of its content is rep
                       [](Signal<int> const&) { return ui::text({.text = "row"}); }, std::move(spec))};
     owner.runAll();
     CHECK(probe.count(ui::detail::site::kTreeRowsOutOfStep) == 1);
+}
+
+// Mutation: drop the setPassiveKeys call from the windowed reconcile, or build the list from realized rows only.
+TEST_CASE("ui::table: a windowed table tells its backend every heading key, realized or not", "[ui][mount]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    struct Line {
+        std::int64_t id = 0;
+        bool operator==(Line const&) const = default;
+    };
+    std::vector<Line> ten;
+    ten.reserve(10);
+    for (std::int64_t id = 0; id < 10; ++id) {
+        ten.push_back({.id = id});
+    }
+    Signal<std::vector<Line>> lines{runtime, ten};
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::table<Line>(
+            {{.label = "Name"}}, [&lines] { return lines.get(); }, [](Line const& line) { return ui::Key{line.id}; },
+            std::function<ui::TableRowView(Signal<Line> const&)>{[](Signal<Line> const& line) {
+                return ui::TableRowView{.cells = {ui::text({.text = std::to_string(line.peek().id)})},
+                                        .heading = line.peek().id == 1 || line.peek().id == 7};
+            }},
+            {.virtualize = {.threshold = 5, .overscan = 2}, .selectionMode = ui::SelectionMode::Multiple})};
+    int const table = backend.idOf(mounted.root());
+    owner.runAll();
+    // Rows 0 and 1 are realized; row 7, a heading too, never was.
+    REQUIRE(backend.prop(table, "realizedWindow") == "0+2/10");
+    CHECK(backend.prop(table, "passiveKeys") == "1,7");
+
+    // A change of rows tells the headings again, and a heading that left is no longer among them.
+    lines.mutate([](std::vector<Line>& rows) { std::erase_if(rows, [](Line const& row) { return row.id == 7; }); });
+    owner.runAll();
+    CHECK(backend.prop(table, "passiveKeys") == "1");
+}
+
+// Mutation: drop the clearing calls from the below-threshold branch of the windowed reconcile, or send them on every
+// pass below the threshold rather than on the crossing alone.
+TEST_CASE("ui::table: a windowed table that falls below its threshold clears its backend's keys once", "[ui][mount]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    struct Line {
+        std::int64_t id = 0;
+        bool operator==(Line const&) const = default;
+    };
+    std::vector<Line> ten;
+    ten.reserve(10);
+    for (std::int64_t id = 0; id < 10; ++id) {
+        ten.push_back({.id = id});
+    }
+    Signal<std::vector<Line>> lines{runtime, ten};
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::table<Line>(
+            {{.label = "Name"}}, [&lines] { return lines.get(); }, [](Line const& line) { return ui::Key{line.id}; },
+            std::function<ui::TableRowView(Signal<Line> const&)>{[](Signal<Line> const& line) {
+                return ui::TableRowView{.cells = {ui::text({.text = std::to_string(line.peek().id)})},
+                                        .heading = line.peek().id == 1};
+            }},
+            {.virtualize = {.threshold = 5, .overscan = 2}, .selectionMode = ui::SelectionMode::Multiple})};
+    int const table = backend.idOf(mounted.root());
+    owner.runAll();
+    REQUIRE(backend.prop(table, "passiveKeys") == "1");
+    auto const passiveCalls = [&backend] {
+        return std::ranges::count_if(backend.log(),
+                                     [](std::string const& line) { return line.contains(" passiveKeys="); });
+    };
+
+    // Three rows: below the threshold, so the backend holds no key that has no row and no heading told up front.
+    lines.set({{.id = 0}, {.id = 1}, {.id = 2}});
+    owner.runAll();
+    CHECK(backend.prop(table, "passiveKeys").empty());
+    auto const afterCrossing = passiveCalls();
+
+    // A change that stays below the threshold tells the backend nothing more.
+    lines.set({{.id = 0}, {.id = 2}});
+    owner.runAll();
+    CHECK(passiveCalls() == afterCrossing);
 }

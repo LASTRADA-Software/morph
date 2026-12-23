@@ -45,7 +45,10 @@ std::string TableViews::failed(table::ViewsPart part, std::string const& reason)
     return reason.empty() ? std::string{"Views could not be saved"} : "Views could not be saved: " + reason;
 }
 
-std::string TableViews::reasonOf(std::exception_ptr const& error) {
+std::string TableViews::reasonOf(Held const& held, std::exception_ptr const& error) {
+    if (auto worded = held.states->worded(error)) {
+        return std::move(*worded);
+    }
     std::string reason;
     try {
         std::rethrow_exception(error);
@@ -96,9 +99,9 @@ void TableViews::loadPart(std::shared_ptr<Held> const& held, Part Held::* member
         .then([held, member, done](std::optional<table::StoredTableState> const& stored) {
             done(take((*held).*member, stored).value_or(std::string{}));
         })
-        .onError([done](std::exception_ptr const& error) {
+        .onError([held, done](std::exception_ptr const& error) {
             std::string text = "The saved views could not be loaded";
-            if (auto const cause = reasonOf(error); !cause.empty()) {
+            if (auto const cause = reasonOf(*held, error); !cause.empty()) {
                 text += ": " + cause;
             }
             done(std::move(text));
@@ -144,11 +147,13 @@ void TableViews::attempt(std::shared_ptr<Saving> const& saving, std::string expe
         return saving->part == table::ViewsPart::Own ? store.save(part.key, json, std::move(expected))
                                                      : store.publish(part.key, saving->operation, std::move(expected));
     });
-    sent.then([saving, document = std::move(*applied), json](table::SaveResult const& result) mutable {
+    saving->held->states->onAnswer(
+        std::move(sent),
+        [saving, document = std::move(*applied), json](table::SaveResult const& result) mutable {
             answered(saving, std::move(document), std::move(json), result);
-        })
-        .onError([saving](std::exception_ptr const& error) {
-            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(error)))});
+        },
+        [saving](std::exception_ptr const& error) {
+            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }
 
@@ -188,8 +193,9 @@ void TableViews::answered(std::shared_ptr<Saving> const& saving, table::ViewsDoc
 
 void TableViews::reload(std::shared_ptr<Saving> const& saving) {
     Part const& part = partIn(*saving->held, saving->part);
-    async::callHost(*saving->held->owner, [&] { return saving->held->states->store().load(part.key); })
-        .then([saving](std::optional<table::StoredTableState> const& stored) {
+    saving->held->states->onAnswer(
+        async::callHost(*saving->held->owner, [&] { return saving->held->states->store().load(part.key); }),
+        [saving](std::optional<table::StoredTableState> const& stored) {
             Part& reread = partIn(*saving->held, saving->part);
             if (auto failure = take(reread, stored)) {
                 saving->promise.resolve(Result{std::unexpected(
@@ -204,9 +210,9 @@ void TableViews::reload(std::shared_ptr<Saving> const& saving) {
             } else {
                 attempt(saving, saving->fellBack ? std::string{} : std::string{table::kNoDocument});
             }
-        })
-        .onError([saving](std::exception_ptr const& error) {
-            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(error)))});
+        },
+        [saving](std::exception_ptr const& error) {
+            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }
 

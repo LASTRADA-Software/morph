@@ -54,18 +54,11 @@ public:
 
     /// Runs everything posted to the owner and to Qt, until nothing is left, and lays the window out.
     void settle() {
-        for (int round = 0; round < 50; ++round) {
-            _owner.runAll();
-            flushQt();
-            if (_owner.pending() == 0) {
-                break;
-            }
-        }
+        drain();
         if (QQuickTest::qIsPolishScheduled(&_window)) {
             static_cast<void>(QQuickTest::qWaitForPolish(&_window));
         }
-        _owner.runAll();
-        flushQt();
+        drain();
     }
 
     /// The centre of a widget's item, in window coordinates.
@@ -151,6 +144,21 @@ public:
     }
 
 private:
+    // One owner task, then Qt's events, in turn, until neither has work: as an application's `QtExecutor` posts each
+    // task as a queued event of its own, so what Qt posts meanwhile (a QML report through `Qt.callLater`) runs between
+    // two owner tasks, never after the owner's whole queue.
+    void drain() {
+        constexpr int kMaxSteps = 10'000;
+        for (int step = 0; step < kMaxSteps; ++step) {
+            bool const ran = _owner.runOne();
+            flushQt();
+            if (!ran && _owner.pending() == 0) {
+                return;
+            }
+        }
+        FAIL("Scene::settle: the owner still had work after " << kMaxSteps << " steps");
+    }
+
     static void flushQt() {
         for (int round = 0; round < 3; ++round) {
             QCoreApplication::sendPostedEvents();

@@ -25,7 +25,6 @@
 #include <vector>
 
 #include "../attributes.hpp"
-#include "detail/tcp_socket.hpp"
 #include "detail/ws_connection.hpp"
 #include "detail/ws_frame.hpp"
 #include "detail/ws_handshake.hpp"
@@ -223,21 +222,11 @@ private:
             if (listener || server == nullptr) {
                 return false;
             }
-            ::morph::net::detail::TcpSocket bound;
-            try {
-                bound = ::morph::net::detail::TcpSocket::listen(requestedPort, cfg.backlog);
-            } catch (const std::exception&) {
+            auto bound = ::core::net::listen(loop.loop(), "127.0.0.1", requestedPort, cfg.backlog);
+            if (!bound) {
                 return false;
             }
-            if (!bound.setNonBlocking()) {
-                return false;
-            }
-            auto adopted = ::core::net::adoptListener(loop.loop(), bound.nativeHandle());
-            if (!adopted) {
-                return false;  // `bound` still owns the descriptor and closes it
-            }
-            static_cast<void>(bound.release());
-            listener = std::move(*adopted);
+            listener = std::move(*bound);
             port.store(listener->boundPort());
             ++generation;
             loop.loop().spawn(acceptFlow(shared_from_this(), listener.get(), generation));

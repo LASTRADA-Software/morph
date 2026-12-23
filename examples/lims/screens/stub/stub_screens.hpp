@@ -22,8 +22,8 @@ void addStubScreens(morph::ui::author::ScreenRegistry& screens, std::vector<List
 /// @return The ids.
 [[nodiscard]] std::vector<std::string_view> stubScreenIds();
 
-/// @brief The app document's members for the stub screens: the sample counts the navigator shows on the review and
-///        instrument entries. For `addApplicationDocument`, in a bundle that registers these screens.
+/// @brief The app document's members for the stub screens: the sample count the navigator shows on the instrument
+///        entry. For `addApplicationDocument`, in a bundle that registers these screens.
 /// @return JSON members, each led by a comma.
 [[nodiscard]] std::string_view stubNavigation();
 
@@ -33,21 +33,9 @@ namespace stub {
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen eSignatureScreen();
 
-/// @brief Sample receipt at the bench: scan, check, receive, next.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen receiptScreen();
-
 /// @brief An instrument's record, with its status, tabs and actions.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen instrumentScreen();
-
-/// @brief The audit trail, its facets beside a read-only table.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen auditScreen();
-
-/// @brief The sample list, a dense table with bulk actions over the selected rows.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen samplesScreen();
 
 /// @brief Setting up a stability study, its conditions × timepoints grid beside a live summary.
 /// @return The screen.
@@ -56,14 +44,6 @@ namespace stub {
 /// @brief A 96-well plate's layout, samples dragged into wells or filled into the selected ones.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen plateScreen();
-
-/// @brief Result entry on a worksheet, each change asked for its reason.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen resultsScreen();
-
-/// @brief Review and approval, the queue beside the worksheet under review.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen reviewScreen();
 
 /// @brief The lab operations console, its dashboard and worklist beside a sample pane.
 /// @return The screen.

@@ -992,8 +992,9 @@ TEST_CASE("the_read_tools_refuse_arguments_they_cannot_read_and_say_which", "[ch
         {.tool = 2, .arguments = R"({"pointer":"/id/more"})", .expected = "holds no members"},
         {.tool = 2, .arguments = R"({"pointer":"/a~1b"})", .expected = "no member `a/b`"},
         {.tool = 2, .arguments = R"({"pointer":"/a~0b"})", .expected = "no member `a~b`"},
-        {.tool = 2, .arguments = R"({"pointer":"/a~2"})", .expected = "no member `a~2`"},
-        {.tool = 2, .arguments = R"({"pointer":"/a~"})", .expected = "no member `a~`"}};
+        {.tool = 2, .arguments = R"({"pointer":"/a~2"})", .expected = "`/a~2` has a `~` not followed by 0 or 1"},
+        {.tool = 2, .arguments = R"({"pointer":"/a~"})", .expected = "`/a~` has a `~` not followed by 0 or 1"},
+        {.tool = 0, .arguments = R"({"pointer":"/view/a~x/b"})", .expected = "`/view/a~x` has a `~` not followed"}};
     for (Case const& item : cases) {
         INFO(item.arguments);
         auto const outcome = Direct::called(direct.reads.at(item.tool), direct.context(), item.arguments);

@@ -797,7 +797,7 @@ indexes the spec for every one.
 
 | Header | Responsibility |
 |---|---|
-| `ui/value.hpp` | `Value`, `ValueKind`, `ValueList`, `ValueRecord`, `Decimal`, `Quantity`, `Type`, `TypeKind`, `parseType`, `valueFromJson`, `valueToJson`, `parseJson`, `Json`, `Refusal`, `pointerAppend` (`morph::ui::`) — the document's typed values and types and their JSON form. See `docs/spec/ui/document.md`. |
+| `ui/value.hpp` | `Value`, `ValueKind`, `ValueList`, `ValueRecord`, `Decimal`, `Quantity`, `Type`, `TypeKind`, `parseType`, `valueFromJson`, `valueToJson`, `parseJson`, `Json`, `Refusal`, `pointerAppend`, `pointerEscape`, `pointerUnescape`, `pointerTokens` (`morph::ui::`) — the document's typed values and types and their JSON form. See `docs/spec/ui/document.md`. |
 | `ui/message.hpp` | `MessagePattern`, `parseMessage`, `formatMessage`, `MessageLocale`, `FormattedMessage`, `PluralCategory`, `pluralCategory`, `formatNumber` — the MessageFormat 2 subset of `t` and its CLDR plural rules. See `docs/spec/ui/expressions.md`. |
 | `ui/expression.hpp` | `Expr`, `ExprKind`, `FunctionId`, `parseExpression`, `NameResolver`, `PermissiveResolver`, `checkExpression`, `Environment`, `StaticEnvironment`, `FormatContext`, `UnitTable`, `UnitInfo`, `evaluate`, `walk`, `isName`, `functionNames` — the `expr/1` language. See `docs/spec/ui/expressions.md`. |
 | `ui/document.hpp` | `Document`, `ScopeDecl` and the declaration structs, `Command`, `CommandKind`, `DocNode`, `Component`, `CustomizePoint`, `Catalog`, `ModelInfo`, `ActionInfo`, `LoadOptions`, `loadDocument`, `loadDocumentText`, `nodeKinds` — the document model and its load-time validation. See `docs/spec/ui/document.md`. |

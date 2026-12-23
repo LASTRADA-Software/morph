@@ -536,6 +536,83 @@ TEST_CASE("morph::backend::LocalBackend: a call that started with no metric sink
 }
 #endif  // MORPH_OBSERVABILITY_DISABLED
 
+#ifndef MORPH_OBSERVABILITY_DISABLED
+TEST_CASE("morph::backend::LocalBackend: an execute on an unknown model is counted as refused, not as an error",
+          "[backend][local][observability]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor cbExec;
+    morph::backend::LocalBackend backend{pool};
+    auto const mid =
+        backend.registerModel("BE_CounterModel", morph::model::detail::ModelFactory::create<CounterModel>);
+    backend.deregisterModel(mid);
+
+    std::mutex sampleMtx;
+    std::vector<std::string> reasons;
+    int errors = 0;
+    morph::observe::setMetricSink([&](const morph::observe::MetricEvent& evt) {
+        std::scoped_lock const lock{sampleMtx};
+        if (evt.metric == morph::observe::Metric::executeRefused) {
+            for (auto const& [key, value] : evt.tags) {
+                reasons.push_back(std::string{key} + "=" + std::string{value});
+            }
+        } else if (evt.metric == morph::observe::Metric::executeErrors) {
+            ++errors;
+        }
+    });
+
+    std::atomic<bool> failed{false};
+    backend.execute(mid, pendingCall([] {}), &cbExec)
+        .then([](const std::shared_ptr<void>&) {})
+        .onError([&](const std::exception_ptr&) { failed = true; });
+    REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return failed.load(); }));
+
+    std::scoped_lock const lock{sampleMtx};
+    CHECK(reasons == std::vector<std::string>{"reason=modelNotFound"});
+    CHECK(errors == 0);
+}
+#endif  // MORPH_OBSERVABILITY_DISABLED
+
+#ifndef MORPH_OBSERVABILITY_DISABLED
+TEST_CASE("morph::backend::LocalBackend: executeWaitMs covers the time a call queued behind the one before it",
+          "[backend][local][observability]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor cbExec;
+    morph::backend::LocalBackend backend{pool};
+    auto const mid =
+        backend.registerModel("BE_CounterModel", morph::model::detail::ModelFactory::create<CounterModel>);
+
+    std::mutex sampleMtx;
+    std::vector<double> waits;
+    std::vector<std::string> tags;
+    morph::observe::setMetricSink([&](const morph::observe::MetricEvent& evt) {
+        if (evt.metric == morph::observe::Metric::executeWaitMs) {
+            std::scoped_lock const lock{sampleMtx};
+            waits.push_back(evt.value);
+            for (auto const& [key, value] : evt.tags) {
+                tags.push_back(std::string{key} + "=" + std::string{value});
+            }
+        }
+    });
+
+    // Both are admitted before the first finishes, so the second waits on the
+    // instance's strand for at least the first one's run.
+    std::atomic<int> done{0};
+    backend.execute(mid, pendingCall([] { std::this_thread::sleep_for(std::chrono::milliseconds(40)); }), &cbExec)
+        .then([&](const std::shared_ptr<void>&) { done.fetch_add(1); });
+    backend.execute(mid, pendingCall([] {}), &cbExec).then([&](const std::shared_ptr<void>&) { done.fetch_add(1); });
+    REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return done.load() == 2; }));
+
+    std::scoped_lock const lock{sampleMtx};
+    REQUIRE(waits.size() == 2U);
+    // A lower bound only, as for executeLatencyMs.
+    CHECK(waits[1] >= 40.0);
+    CHECK(tags == std::vector<std::string>{"modelType=BE_CounterModel", "actionType=BE_CounterAction",
+                                           "modelType=BE_CounterModel", "actionType=BE_CounterAction"});
+}
+#endif  // MORPH_OBSERVABILITY_DISABLED
+
 namespace {
 
 /// What a hand-built Task handler kept when it started: the token it was given

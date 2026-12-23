@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "qt_quick/kinds.hpp"
 
@@ -33,6 +34,26 @@ std::function<void(QVariant const&)> actionHandler(ui::Action action) {
             action();
         }
     };
+}
+
+// MorphButton's `emphasis`: 0 normal, 1 primary, 2 danger, 3 ghost, 4 danger outlined.
+int emphasisIndex(ui::ButtonEmphasis emphasis) {
+    switch (emphasis) {
+        case ui::ButtonEmphasis::Normal:
+            return 0;
+        case ui::ButtonEmphasis::Primary:
+            return 1;
+        case ui::ButtonEmphasis::Danger:
+            return 2;
+        case ui::ButtonEmphasis::Ghost:
+            return 3;
+        case ui::ButtonEmphasis::DangerOutline:
+            return 4;
+        default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
+            return 0;
+    }
 }
 
 // A list entry's content: a slot that never scrolls, since the entry grows with what it holds.
@@ -98,20 +119,7 @@ void ButtonImpl::setIcon(std::string_view icon) {
     write("icon", toQString(icon));
 }
 
-void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) {
-    // MorphButton's `emphasis`: 0 normal, 1 primary, 2 danger, 3 ghost, 4 danger outlined.
-    int shown = 0;
-    if (emphasis == ui::ButtonEmphasis::Primary) {
-        shown = 1;
-    } else if (emphasis == ui::ButtonEmphasis::Danger) {
-        shown = 2;
-    } else if (emphasis == ui::ButtonEmphasis::Ghost) {
-        shown = 3;
-    } else if (emphasis == ui::ButtonEmphasis::DangerOutline) {
-        shown = 4;
-    }
-    write("emphasis", shown);
-}
+void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) { write("emphasis", emphasisIndex(emphasis)); }
 
 // MorphButton's `style`: 0 push, 1 item.
 void ButtonImpl::setStyle(ui::ButtonStyle style) { write("style", style == ui::ButtonStyle::Item ? 1 : 0); }
@@ -174,16 +182,10 @@ void MenuImpl::setTrigger(ui::MenuTrigger const& trigger) {
     write("triggerAvatar", toQString(trigger.avatar));
     // MorphMenu's `triggerCaret`: 0 none, 1 down, 2 up and down.
     write("triggerCaret", trigger.caret == ui::MenuCaret::Down ? 1 : trigger.caret == ui::MenuCaret::UpDown ? 2 : 0);
-    // MorphMenu's `triggerEmphasis`: 0 normal, 1 primary, 2 danger, 3 ghost.
-    int shown = 0;
-    if (trigger.emphasis == ui::ButtonEmphasis::Primary) {
-        shown = 1;
-    } else if (trigger.emphasis == ui::ButtonEmphasis::Danger) {
-        shown = 2;
-    } else if (trigger.emphasis == ui::ButtonEmphasis::Ghost) {
-        shown = 3;
-    }
-    write("triggerEmphasis", shown);
+    // MorphMenu's `triggerEmphasis` counts as MorphButton's `emphasis` up to 3, ghost; it has no outlined trigger, so
+    // a danger-outlined one draws as normal.
+    write("triggerEmphasis",
+          trigger.emphasis == ui::ButtonEmphasis::DangerOutline ? 0 : emphasisIndex(trigger.emphasis));
 }
 
 std::string MenuImpl::shownText() const {
@@ -459,17 +461,30 @@ ChartImpl::ChartImpl(Context& context, ui::ContainerWidget* parent)
 // The chart as one map of numbers and strings, which the item paints in one pass: a tone or a clip as its
 // enumerator's index, -1 for no tone, and a gap as `gap` rather than a missing value.
 void ChartImpl::setData(ui::ChartData const& data) {
-    QVariantList ticks;
-    for (ui::ChartTick const& tick : data.yTicks) {
-        ticks.append(
-            QVariantMap{{QStringLiteral("value"), tick.value}, {QStringLiteral("text"), toQString(tick.text)}});
-    }
-    QVariantList lines;
-    for (ui::ChartLine const& line : data.lines) {
-        lines.append(QVariantMap{{QStringLiteral("value"), line.value},
-                                 {QStringLiteral("label"), toQString(line.label)},
-                                 {QStringLiteral("tone"), static_cast<int>(line.tone)},
-                                 {QStringLiteral("style"), static_cast<int>(line.style)}});
+    auto const ticksOf = [](std::vector<ui::ChartTick> const& from) {
+        QVariantList ticks;
+        for (ui::ChartTick const& tick : from) {
+            ticks.append(
+                QVariantMap{{QStringLiteral("value"), tick.value}, {QStringLiteral("text"), toQString(tick.text)}});
+        }
+        return ticks;
+    };
+    auto const linesOf = [](std::vector<ui::ChartLine> const& from) {
+        QVariantList lines;
+        for (ui::ChartLine const& line : from) {
+            lines.append(QVariantMap{{QStringLiteral("value"), line.value},
+                                     {QStringLiteral("label"), toQString(line.label)},
+                                     {QStringLiteral("tone"), static_cast<int>(line.tone)},
+                                     {QStringLiteral("style"), static_cast<int>(line.style)}});
+        }
+        return lines;
+    };
+    QVariantList bands;
+    for (ui::ChartBand const& band : data.bands) {
+        bands.append(QVariantMap{{QStringLiteral("from"), band.from},
+                                 {QStringLiteral("to"), band.to},
+                                 {QStringLiteral("label"), toQString(band.label)},
+                                 {QStringLiteral("tone"), static_cast<int>(band.tone)}});
     }
     QVariantList series;
     for (ui::ChartSeries const& one : data.series) {
@@ -495,8 +510,11 @@ void ChartImpl::setData(ui::ChartData const& data) {
                                {QStringLiteral("yMax"), data.yMax},
                                {QStringLiteral("barSlot"), data.barSlot},
                                {QStringLiteral("yLabel"), toQString(data.yLabel)},
-                               {QStringLiteral("ticks"), ticks},
-                               {QStringLiteral("lines"), lines},
+                               {QStringLiteral("ticks"), ticksOf(data.yTicks)},
+                               {QStringLiteral("xTicks"), ticksOf(data.xTicks)},
+                               {QStringLiteral("lines"), linesOf(data.lines)},
+                               {QStringLiteral("xLines"), linesOf(data.xLines)},
+                               {QStringLiteral("bands"), bands},
                                {QStringLiteral("series"), series}});
 }
 

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <morph/core/executor.hpp>
 #include <thread>
@@ -21,6 +22,15 @@ bool waitFor(std::function<bool()> const& pred, std::chrono::milliseconds timeou
         std::this_thread::sleep_for(50us);
     }
     return true;
+}
+
+// Skips a case that needs @p spinners workers spinning at once: a pool leaves one processor of those it may run on
+// to its posters, so it lets fewer spin on a machine, or under an affinity, with fewer processors.
+void requireSpinners(std::size_t spinners) {
+    auto const processors = morph::exec::detail::usableProcessors();
+    if (processors != 0 && processors <= spinners) {
+        SKIP("needs " << spinners + 1 << " processors, has " << processors);
+    }
 }
 
 }  // namespace
@@ -64,6 +74,7 @@ TEST_CASE("morph::exec::ThreadPoolExecutor loses no task to a post racing a work
 
 TEST_CASE("morph::exec::ThreadPoolExecutor runs a task posted between the end of a spin and the lock",
           "[executor][pool-spin]") {
+    requireSpinners(1);
     std::atomic<bool> armed{true};
     std::atomic<bool> inGap{false};
     std::atomic<bool> release{false};
@@ -89,6 +100,7 @@ TEST_CASE("morph::exec::ThreadPoolExecutor runs a task posted between the end of
 
 TEST_CASE("morph::exec::ThreadPoolExecutor wakes a sleeper for the second queued task while one worker spins",
           "[executor][pool-spin]") {
+    requireSpinners(1);
     std::atomic<bool> armed{true};
     std::atomic<bool> inGap{false};
     std::atomic<bool> release{false};
@@ -156,6 +168,7 @@ TEST_CASE("morph::exec::ThreadPoolExecutor with a zero spin sleeps at once and n
 }
 
 TEST_CASE("morph::exec::ThreadPoolExecutor with a spin spins after a task and then sleeps", "[executor][pool-spin]") {
+    requireSpinners(1);
     std::atomic<int> spins{0};
     morph::exec::PoolOptions options;
     options.spinBeforeSleep = 200us;
@@ -169,6 +182,7 @@ TEST_CASE("morph::exec::ThreadPoolExecutor with a spin spins after a task and th
 }
 
 TEST_CASE("morph::exec::ThreadPoolExecutor lets at most maxSpinners workers spin", "[executor][pool-spin]") {
+    requireSpinners(2);
     std::atomic<int> inSpinGap{0};
     std::atomic<int> peak{0};
     std::atomic<bool> release{false};
@@ -189,6 +203,38 @@ TEST_CASE("morph::exec::ThreadPoolExecutor lets at most maxSpinners workers spin
         // Two are spinners parked in the hook; the other two went to sleep at once.
         REQUIRE(peak.load() == 2);
         release.store(true);
+    }
+}
+
+// Mutation: let as many workers spin as `maxSpinners` asks, and every processor is held by a spinner.
+TEST_CASE("morph::exec::ThreadPoolExecutor never lets as many workers spin as there are processors",
+          "[executor][pool-spin]") {
+    auto const processors = morph::exec::detail::usableProcessors();
+    if (processors < 2) {
+        SKIP("one processor: covered by the task queue's one-processor case");
+    }
+    std::atomic<std::size_t> inSpinGap{0};
+    std::atomic<std::size_t> peak{0};
+    std::atomic<bool> release{false};
+    morph::exec::PoolOptions options;
+    options.spinBeforeSleep = 50us;
+    options.maxSpinners = processors + 1;
+    options.afterSpin = [&] {
+        std::size_t const now = inSpinGap.fetch_add(1) + 1;
+        std::size_t seen = peak.load();
+        while (now > seen && !peak.compare_exchange_weak(seen, now)) {
+        }
+        waitFor([&] { return release.load(); });
+        inSpinGap.fetch_sub(1);
+    };
+    {
+        morph::exec::ThreadPoolExecutor pool{processors + 1, options};
+        // Every worker that may spin is parked in the hook, and the two others went to sleep at once.
+        bool const settled =
+            waitFor([&] { return pool.sleepingWorkers() == 2 && inSpinGap.load() == processors - 1; });
+        release.store(true);
+        REQUIRE(settled);
+        REQUIRE(peak.load() == processors - 1);
     }
 }
 

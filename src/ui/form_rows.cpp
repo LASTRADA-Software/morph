@@ -117,9 +117,7 @@ table::Cell memberCell(forms::FieldState const& field, table::ColumnKind kind) {
                 return *seconds;
             }
             if (time::DateTime const* const instant = value.asTimestamp()) {
-                std::int64_t const seconds =
-                    std::chrono::floor<std::chrono::seconds>(instant->value).time_since_epoch().count();
-                return seconds;
+                return timestampCell(*instant, kind);
             }
             break;
         case table::ColumnKind::Quantity:

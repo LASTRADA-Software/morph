@@ -80,7 +80,7 @@ used locally or serialised for a remote round-trip:
 | `deserializeResult` | `std::shared_ptr<void> (*)(std::string_view)` | Deserialises a JSON reply into the opaque result. Only called on the remote path. Never reads the action. |
 | `localOp` | `std::shared_ptr<void> (*)(IModelHolder&, void* action)` | Executes `action` directly against a model holder. Only called on the local path. |
 | `localOpAsync` | `void (*)(IModelHolder&, std::shared_ptr<void> action, const std::shared_ptr<TaskResumer>&, core::async::StopToken, LocalDone)` | Set instead of `localOp` when the action's handler returns `core::async::Task`: starts it on the model's strand and reports the result or exception through `LocalDone` when the Task completes. Only called on the local path. See [`coroutines.md`](coroutines.md). |
-| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one on every typed call whose handler is a Task (none in a `MORPH_CLIENT_ONLY` build, which cannot tell) and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
+| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one on every typed call whose handler is a Task, on every typed call in a `MORPH_CLIENT_ONLY` build (which cannot tell, and whose calls are all remote), and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
 | `session` | `morph::session::Context` | Session context. Local backends thread it through a thread-local before invoking `localOp`; remote backends serialise it into the wire envelope. |
 
 There is one member function, `serializeBody()`, which pairs
@@ -659,7 +659,9 @@ external reference is dropped.
 | `attach`, `assign`, `instances` | see [shared_instances.md](shared_instances.md#wire-requests) | `ok` (with `modelId`, or the key list in `body`), or `err` | The shared-instance requests: re-point a binding, file a live instance under a key, list a type's live keys. `attach` and `assign` are gated by `authorizeRegister`, `instances` by `authorize(session, typeId, {})`. |
 
 **Execute flow.** Admission runs on the server strand (`dispatchExecute`), the
-action on the model's strand. Admission, in order:
+action on the model's strand. Each refusal below, and a throw out of admission,
+is counted once by the `executeRefused` metric with its reason, before the reply
+([observability.md](observability.md#refusals)). Admission, in order:
 
 0. **Verify and compare, before anything can refuse.** The server calls
    `_authorizer->admit(env.session, env.modelType, env.actionType)` once, on
@@ -704,6 +706,12 @@ action on the model's strand. Admission, in order:
    owner. Denied → `err "unauthorized"` (with `callId`), no dispatch. The default
    hook allows all; `env.session` already carries the verified principal
    stamped in step 3, so the hook compares the recorded owner against it.
+5a. **Registered action.** `(modelType, actionType)` must be registered with
+   the dispatcher, for the instance's own model type. Otherwise →
+   `err "unknown action: <modelType>/<actionType>"`, no dispatch. The pair is
+   the client's claim; refusing it here means nothing after admission (metric
+   tags, log fields, the span) carries a type no model registered. The
+   dispatcher's runner would refuse a holder of another type anyway.
 6. **Payload completeness** (opt-in; see
    [`PayloadCompleteness`](#payloadcompleteness--enforcing-the-action-evolution-policy)).
 7. **Reserve the in-flight slot**, arm `LimitPolicy::executeTimeout` if one is
@@ -721,7 +729,12 @@ action on the model's strand. Admission, in order:
    `self->_dispatcher`, never a bare reference capture.
 
 The reply is sent exactly once, by whichever of the model strand's finish and
-the `executeTimeout` gets there first. Before sending it, that path posts the
+the `executeTimeout` gets there first; if the frame leaves by exception before
+the run reaches the model's strand, `dispatchEnvelope`'s catch answers and the
+reservation only claims the call, so an armed timeout stays silent. All three
+claim one once-flag, held with the reply and the call's tag in a single
+per-call `CallSettle`, so an execute allocates once for the three. Before
+sending the reply, the path that answers posts the
 in-flight decrement — and the call's withdrawal from the cancellable calls —
 back to the server strand, so a `health()` or
 `drainedWithin()` asked by someone who has seen the reply already counts it as
@@ -1311,7 +1324,15 @@ through `dispatchExecute`.
   reply, calls `effects::deriveChanges(actionType, result, ranOn)`. `ranOn` is
   the instance the action ran on: its model type, its id, and, for a keyed
   shared instance, the primary of the directory key it held when the execute
-  was admitted (`RemoteRun::sharedKey`; empty for a private instance). Changes
+  was admitted (`RemoteRun::sharedKey`; empty for a private instance). `ranOn`
+  is built only when a `changesInstance` effect reports it, and the declared
+  effects and the records a result holds are read in place from the resolved
+  registries, never copied: an action that declares no effect pays one lookup
+  and **no** allocation to ask, and an `updates<R>` effect copies `R`'s name
+  once, into the change it reports. Checked by
+  `tests/test_remote_execute_allocations.cpp`, which gives the model type and
+  the record names a size no other allocation of the call has and counts the
+  allocations of that size. Changes
   that are not empty are posted to the server strand as
   `fanOut(changes, caller, callerPrincipal)`, where `caller` is the execute's
   connection (`RemoteRun::cid`) and `callerPrincipal` its verified principal. The reply is written exactly as without fan-out. A failed
@@ -1334,7 +1355,18 @@ through `dispatchExecute`.
   keys derived, and its instance topics as `InstanceTopic{modelType, primary,
   instance}`. Before it is encoded, the body passes through
   `RemoteServer::reauthorise`, the one place a recipient's topics are
-  narrowed. A body left with no topic is not sent. What is left is queued
+  narrowed. A body left with no topic is not sent. A recipient's share names
+  the fan-out's changes by index and reads them in place: a change, its keys
+  included, is not copied for a recipient on its way to the recipient's queue.
+  Recipients whose narrowed shares are equal — the same topics, each record
+  with or without its keys alike — share one merged body, and the `changes`
+  event encoding it is encoded once, by the first of them whose queue is
+  sent; a recipient sent anything else has a body of its own. The event is a
+  function of the body alone, so sharing never changes what a connection
+  receives or in what order. Each further recipient costs one copy of the
+  event's bytes, the one its writer takes (`ConnectionWriter::write` takes a
+  `std::string`), and no copy of the change: checked by the fan-out case of
+  `tests/test_remote_execute_allocations.cpp`. What is left is queued
   on the connection and sent merged with the connection's other changes
   ([Coalescing](#coalescing)), written as `post` writes, held back behind a
   full backlog. A merged event that would exceed `wire::kMaxEnvelopeBytes` is
@@ -1379,6 +1411,13 @@ through `dispatchExecute`.
     client's reader refuses a longer list, and a whole-type change
     over-notifies but never misses. Instance topics are deduplicated on
     `{modelType, primary, instance}`.
+  - *Shared bodies.* An empty queue given a fan-out's shared body
+    (`detail::SharedChanges`) holds it as it is. Anything queued after it
+    merges the shared body into the queue's own entries first, leaving the
+    shared body as it was; merging an already merged body again changes
+    nothing, so the connection is sent what queueing the topics one by one
+    would send it. A shared body and its encoded event live until the last
+    queue holding it is sent, discarded or closed.
   - *When the queue is sent.* The first change queued opens a window of
     `ServerConfig::coalesceWindow` (50 ms by default) on the server's strand
     timer — the `TimeoutScheduler` drain deadlines use, created by the first
@@ -1445,7 +1484,10 @@ through `dispatchExecute`.
 `execute` envelope is rejected with `err "server shutting down"` (checked once,
 first, on the server strand — before authorization or registry lookups run);
 `deregister` (and any other envelope kind) is still served so clients can tear
-down cleanly during the drain window. It is posted, so an envelope handed to
+down cleanly during the drain window. An `executeWithOrigin` call after it is
+refused the same way, by `dispatchExecute`'s first gate: a server-side execute
+must not take an in-flight slot during the drain either, so `drainedWithin`
+never waits for one. It is posted, so an envelope handed to
 `handle()` after it returned is refused, and one admitted before it — even one
 the same client sent a moment earlier — runs to its reply. Idempotent, and
 irreversible — there is no un-shutdown; a restarted service constructs a fresh
@@ -1590,6 +1632,20 @@ connection's id. It checks that a posted event reaches the handler, that an
 event carrying the `callId` of a call in flight reaches the handler and leaves
 that call to its real reply, and that 50 events on one connection arrive in
 the order they were posted.
+
+The disconnect rule of `DisconnectedAfterSendError` (Error types) has one
+conformance case too, `disconnectConformance` in
+`tests/disconnect_conformance.hpp`, run on `SocketBackend` and
+`QtWebSocketBackend` (`[disconnect]`). Each suite hands it a way to connect a
+backend, to drop and restore the server, and the owner its completions settle
+on. It checks that an `execute` the server applied is rejected with the
+subtype when the connection drops, and when the backend is destroyed with no
+`cancelPending` first; that one filed after the backend saw the drop is
+rejected with exactly `DisconnectedError` and never reaches the server; and
+that `ui::QueueingDispatcher` over the transport fails a queued call the server
+applied before a drop, holds nothing, and after the server returns has applied
+it once. A new remote transport runs it from its own suite. The simulated
+backend does not: it has no connection to lose.
 
 ## `QtWebSocketBackend` — client-side WebSocket transport
 
@@ -2021,7 +2077,7 @@ and the core-cpp modules `morph` already links: the HTTP/1.1 Upgrade handshake
 (`Sec-WebSocket-Key`/`Sec-WebSocket-Accept`, via a hand-rolled SHA-1 and
 core-cpp's `core::base64::encode`) and the masked/unmasked text-frame codec are
 implemented in `include/morph/net/detail/` (`sha1.hpp`, `ws_handshake.hpp`,
-`ws_frame.hpp`, `tcp_socket.hpp`), and the sockets, the listener and the
+`ws_frame.hpp`), and the sockets, the listener and the
 timers underneath are core-cpp's `core::net` event loop's. Because both
 transports round-trip the same
 `wire::Envelope`, a `SocketBackend` client and a `QtWebSocketServer`
@@ -2219,11 +2275,11 @@ connection attempt.
 **`SocketServer` — server-side transport.** Fronts a `RemoteServer` by
 reference — the same non-owning-reference lifetime rule as `QtWebSocketServer`
 applies (see Lifetime & ownership). `listen()` binds `127.0.0.1:port` (`0`
-lets the OS assign a free port, exactly like the Qt transport) with
-`SO_REUSEADDR`, hands the listener to the loop (`core::net::adoptListener`)
-and spawns the accept flow; each accepted connection gets a flow that performs
-the server-side handshake (bounded as a whole by `handshakeTimeout`), then
-reads framed text messages and calls the **scoped**
+lets the OS assign a free port, exactly like the Qt transport) on the loop
+with `core::net::listen`, which sets `SO_REUSEADDR`, and spawns the accept
+flow; each accepted connection gets a flow that performs the server-side
+handshake (bounded as a whole by `handshakeTimeout`), then reads framed text
+messages and calls the **scoped**
 `RemoteServer::handle(msg, reply, cid)`. A server built with the loop-less
 constructor creates its loop on the first `listen()`; a process out of
 descriptors gets `false` rather than a throw.
@@ -2264,16 +2320,6 @@ releases inside the supported range that predate that classification, as
 the listener, so `port()` reads `0` and a later `listen()` binds afresh.
 Connections already accepted are untouched.
 
-**The listener's non-blocking mode stops at the listener.**
-`TcpSocket`'s fd-adopting constructor clears `O_NONBLOCK` on every descriptor it
-takes ownership of, so a connection from `accept()` or `tryAccept()` is always
-blocking, whatever mode the listener it came from is in. The transports do not
-read through `TcpSocket` — the loop's sockets are non-blocking by
-design — but the tests and any blocking caller do: macOS/BSD propagate a
-listening socket's `O_NONBLOCK` onto the sockets `accept(2)` returns (POSIX
-permits this; Linux does not do it), and a blocking reader of such a socket
-fails on `EAGAIN` before its peer has written.
-
 ## Cancelling a remote call on the server
 
 `SocketBackend` and `QtWebSocketBackend` tell the server when they abandon an
@@ -2301,8 +2347,15 @@ A call is cancelled on the server when:
   sends the cancel only if the call is still waiting for its reply, and the
   pending table stays the owner's alone, with no lock. A stop after the reply sends
   nothing: the callback is deregistered with the pending entry. A call with no
-  stop source — `Bridge` gives one only to a call whose handler is a Task,
-  the one kind a server can stop — never registers one.
+  stop source never registers one. `Bridge` gives one to a typed call whose
+  handler is a Task, the one kind a server can stop, and to every typed call
+  in a `MORPH_CLIENT_ONLY` build, which cannot see the server's handler: there
+  a deadline or a stop always sends a cancel, and the server answers one for
+  a handler it cannot stop with the same no-op `ok`. In a client-only build a
+  deadline and a stop through `BridgeHandler::execute(action, stop)` must each
+  stop the call's stop source while it waits for its reply, and neither may
+  stop it once the reply has settled the call
+  (`tests/client_only/test_client_only_cancel.cpp`).
 - **`cancelPending` sweeps it** — `~Bridge` and `Bridge::switchBackend` call it.
   Every drained execute is cancelled, with or without a stop source: in a
   client-only build `Bridge` cannot tell a Task handler from an ordinary one,
@@ -2990,9 +3043,9 @@ it. See [concurrency_and_lifetimes.md](../concurrency_and_lifetimes.md#morph_lif
   the `QCoreApplication` must still pump Qt events while any blocking
   `morph::net` call is outstanding, or the Qt-side peer starves (see the
   `SocketBackend`/`SocketServer` Threading note above).
-- **`morph::net` is Linux/macOS only.** The listener is bound through
-  `TcpSocket`, a thin wrapper over POSIX `sys/socket.h`, before the loop adopts
-  it; `MORPH_BUILD_NET=ON` on Windows produces a `message(WARNING ...)` and
+- **`morph::net` is Linux/macOS only.** Its sockets and listener are
+  `core::net`'s, but its tests drive their peer over POSIX sockets;
+  `MORPH_BUILD_NET=ON` on Windows produces a `message(WARNING ...)` and
   builds nothing; there is no Windows/Winsock2 support. Teardown does not
   depend on the kernel: closing the
   listener and each connection's socket resumes their parked flows through the

@@ -590,7 +590,7 @@ std::expected<std::unique_ptr<ScreenHandle>, MountError> Workspace::mountPage(Wo
     if (!handle) {
         return handle;
     }
-    if (_headPlacement == HeadPlacement::InPage && (*handle)->head() != nullptr) {
+    if (_headPlacement != HeadPlacement::External && (*handle)->head() != nullptr) {
         // Mounted after the screen, since it reads the handle, and moved above it.
         page->head.emplace(*_runtime, *_backend, headRow(tab), page->slot.get());
         page->slot->moveChild(page->head->root(), 0);
@@ -656,6 +656,38 @@ Text Workspace::buildHeadEyebrow(WorkspaceTabId tab) const {
     text.common.testId = "head_eyebrow";
     text.common.visible = Prop<bool>{[this, tab] { return eyebrowHasContent(tab); }};
     return text;
+}
+
+Row Workspace::buildTitleLine(WorkspaceTabId tab) const {
+    // The tab's caption, as the strip would show it, unless the screen gives the title as runs.
+    auto const caption = [this, tab] {
+        static_cast<void>(_model->tabs().get());
+        ScreenHandle const* const handle = _model->handleOf(tab);
+        if (handle == nullptr) {
+            return std::string{};
+        }
+        return handle->title().get() + (handle->dirty().get() ? " •" : "");
+    };
+    Text title{.text = Prop<std::string>{caption},
+               .role = Prop<TextRole>{[this, tab] {
+                   ScreenHead const* const head = headOf(tab);
+                   reactive::Computed<TextRole> const* const role = head == nullptr ? nullptr : head->titleRole();
+                   return role == nullptr ? TextRole::Heading : role->get();
+               }},
+               .field = {},    // NOLINT(readability-trailing-comma)
+               .common = {}};  // NOLINT(readability-trailing-comma): the last designator is empty braces.
+    title.spans = Prop<std::vector<TextSpan>>{[this, tab] { return titleSpansOf(headOf(tab)); }};
+    title.common.testId = "head_title";
+    Row line{.children = {},
+             .gap = 2,
+             .common = {},           // NOLINT(readability-trailing-comma)
+             .tone = std::nullopt};  // NOLINT(readability-trailing-comma): the last designator is empty braces.
+    line.children.push_back(ui::text(std::move(title)));
+    line.children.push_back(ui::row(buildHeadLead(tab, LeadPlacement::Inline)));
+    line.common.testId = "head_title_line";
+    line.common.layout.width = Sizing::stretch();
+    line.align = Align::Center;
+    return line;
 }
 
 bool Workspace::leadHasContent(WorkspaceTabId tab) const {
@@ -899,16 +931,23 @@ Node Workspace::headRow(WorkspaceTabId tab) const {
     row.children.push_back(ui::actionBar(buildHeadTrail(tab)));
     row.common.testId = "head";
     row.common.layout.width = Sizing::stretch();
-    row.common.visible = Prop<bool>{[this, tab] { return leadHasContent(tab) || trailHasContent(tab); }};
+    // An `Inline` lead sits on the title line, so the row shows for its trail alone.
+    row.common.visible = Prop<bool>{[this, tab] {
+        return (leadHasContent(tab) && leadPlacementOf(tab) != LeadPlacement::Inline) || trailHasContent(tab);
+    }};
     row.align = Align::Start;
     row.justify = Justify::End;
     row.wrap = true;
     Column block{.children = {}, .gap = 1, .common = {}};
     block.children.push_back(ui::text(buildHeadEyebrow(tab)));
+    bool const titled = _headPlacement == HeadPlacement::InPageTitled;
+    if (titled) {
+        block.children.push_back(ui::row(buildTitleLine(tab)));
+    }
     block.children.push_back(ui::row(std::move(row)));
     block.common.testId = "head_block";
     block.common.layout.width = Sizing::stretch();
-    block.common.visible = Prop<bool>{[this, tab] { return headHasContent(tab); }};
+    block.common.visible = Prop<bool>{[this, tab, titled] { return titled || headHasContent(tab); }};
     return ui::column(std::move(block));
 }
 

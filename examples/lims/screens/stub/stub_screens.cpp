@@ -20,16 +20,11 @@ struct StubEntry {
     morph::ui::author::Screen (*make)() = nullptr;
 };
 
-constexpr std::array<StubEntry, 10> kStubs{{
+constexpr std::array<StubEntry, 5> kStubs{{
     {.id = "lims.stub.esignature", .title = "E-signature", .make = &stub::eSignatureScreen},
-    {.id = "lims.stub.receipt", .title = "Sample receipt", .make = &stub::receiptScreen},
     {.id = "lims.stub.instrument", .title = "Instrument record", .make = &stub::instrumentScreen},
-    {.id = "lims.stub.audit", .title = "Audit trail", .make = &stub::auditScreen},
-    {.id = "lims.stub.samples", .title = "Sample list", .make = &stub::samplesScreen},
     {.id = "lims.stub.stability", .title = "Stability study setup", .make = &stub::stabilityScreen},
     {.id = "lims.stub.plate", .title = "Plate layout", .make = &stub::plateScreen},
-    {.id = "lims.stub.results", .title = "Result entry", .make = &stub::resultsScreen},
-    {.id = "lims.stub.review", .title = "Review and approval", .make = &stub::reviewScreen},
     {.id = "lims.stub.console", .title = "Lab operations console", .make = &stub::consoleScreen},
 }};
 
@@ -54,10 +49,8 @@ std::vector<std::string_view> stubScreenIds() {
 
 std::string_view stubNavigation() {
     return R"(,
-  "state": { "awaitingReview": { "init": 4 }, "instrumentsOnHold": { "init": 1 } },
+  "state": { "instrumentsOnHold": { "init": 1 } },
   "navigation": [
-    { "screen": "lims.stub.review", "text": { "fn": "format", "args": [ "{0}", { "ref": "awaitingReview" } ] },
-      "tone": "info", "visible": { "fn": "ne", "args": [ { "ref": "awaitingReview" }, 0 ] } },
     { "screen": "lims.stub.instrument", "text": { "fn": "format", "args": [ "{0}", { "ref": "instrumentsOnHold" } ] },
       "tone": "warn", "visible": { "fn": "ne", "args": [ { "ref": "instrumentsOnHold" }, 0 ] } } ])";
 }

@@ -68,10 +68,7 @@ bool isPlainKey(::core::tui::KeyEvent const& key, KeyCode code) noexcept {
     return theme.textNormal;
 }
 
-void BannerImpl::setTone(ui::Tone tone) {
-    _tone = tone;
-    refresh();
-}
+void BannerImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
 void BannerImpl::setText(std::string_view text) {
     _text = std::string{text};
@@ -85,15 +82,9 @@ void BannerImpl::setSpans(std::vector<ui::TextSpan> const& spans) {
     refresh();
 }
 
-void BannerImpl::setActionLabel(std::string_view label) {
-    _actionLabel = std::string{label};
-    refresh();
-}
+void BannerImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
 
-void BannerImpl::setDismissible(bool dismissible) {
-    _dismissible = dismissible;
-    refresh();
-}
+void BannerImpl::setDismissible(bool dismissible) { assign(_dismissible, dismissible); }
 
 void BannerImpl::setActionStyle(ui::BannerActionStyle style, bool stretch) {
     _actionStyle = style;
@@ -236,15 +227,9 @@ void ToastImpl::paint(::core::tui::Canvas& canvas) {
     canvas.putString(0, 0, _text, style);
 }
 
-void BadgeImpl::setTone(ui::Tone tone) {
-    _tone = tone;
-    refresh();
-}
+void BadgeImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
-void BadgeImpl::setText(std::string_view text) {
-    _text = std::string{text};
-    refresh();
-}
+void BadgeImpl::setText(std::string_view text) { assign(_text, text); }
 
 // A framework icon's glyph before the text; any other icon stays undrawn, as text.
 std::string BadgeImpl::caption() const {
@@ -317,15 +302,9 @@ void BadgeImpl::remove() {
     handler();
 }
 
-void ImageImpl::setSource(ui::ImageSource const& source) {
-    _source = source;
-    refresh();
-}
+void ImageImpl::setSource(ui::ImageSource const& source) { assign(_source, source); }
 
-void ImageImpl::setAlt(std::string_view alt) {
-    _alt = std::string{alt};
-    refresh();
-}
+void ImageImpl::setAlt(std::string_view alt) { assign(_alt, alt); }
 
 void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
     _regions = regions;
@@ -333,10 +312,7 @@ void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
     refresh();
 }
 
-void ImageImpl::setSelectedRegion(std::string_view regionId) {
-    _selected = std::string{regionId};
-    refresh();
-}
+void ImageImpl::setSelectedRegion(std::string_view regionId) { assign(_selected, regionId); }
 
 std::string ImageImpl::headline() const {
     switch (_source.state) {
@@ -450,15 +426,9 @@ void ImageImpl::report(std::size_t index) {
     }
 }
 
-void ProgressImpl::setValue(std::optional<double> value) {
-    _value = value;
-    refresh();
-}
+void ProgressImpl::setValue(std::optional<double> value) { assign(_value, value); }
 
-void ProgressImpl::setLabel(std::string_view label) {
-    _label = std::string{label};
-    refresh();
-}
+void ProgressImpl::setLabel(std::string_view label) { assign(_label, label); }
 
 // The bar, the percentage after it (`100%` at the widest), and the label.
 ::core::tui::Size ProgressImpl::measureNatural() const {
@@ -491,20 +461,11 @@ void ProgressImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-void StepsImpl::setSteps(std::vector<ui::Step> const& steps) {
-    _steps = steps;
-    refresh();
-}
+void StepsImpl::setSteps(std::vector<ui::Step> const& steps) { assign(_steps, steps); }
 
-void StepsImpl::setCurrent(std::optional<std::size_t> index) {
-    _current = index;
-    refresh();
-}
+void StepsImpl::setCurrent(std::optional<std::size_t> index) { assign(_current, index); }
 
-void StepsImpl::setLabelled(bool labelled) {
-    _labelled = labelled;
-    refresh();
-}
+void StepsImpl::setLabelled(bool labelled) { assign(_labelled, labelled); }
 
 namespace {
 
@@ -615,20 +576,11 @@ std::string shownValue(ui::KeyValueItem const& item) {
 
 }  // namespace
 
-void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) {
-    _items = items;
-    refresh();
-}
+void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) { assign(_items, items); }
 
-void KeyValueImpl::setCaptionPlacement(ui::CaptionPlacement placement) {
-    _captions = placement;
-    refresh();
-}
+void KeyValueImpl::setCaptionPlacement(ui::CaptionPlacement placement) { assign(_captions, placement); }
 
-void KeyValueImpl::setCaptionWidth(int units) {
-    _captionWidth = units;
-    refresh();
-}
+void KeyValueImpl::setCaptionWidth(int units) { assign(_captionWidth, units); }
 
 // The caption column's width: the one the node sets, else the widest caption.
 int KeyValueImpl::captionWidth() const {
@@ -690,20 +642,11 @@ void KeyValueImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-void EmptyStateImpl::setTitle(std::string_view title) {
-    _title = std::string{title};
-    refresh();
-}
+void EmptyStateImpl::setTitle(std::string_view title) { assign(_title, title); }
 
-void EmptyStateImpl::setText(std::string_view text) {
-    _text = std::string{text};
-    refresh();
-}
+void EmptyStateImpl::setText(std::string_view text) { assign(_text, text); }
 
-void EmptyStateImpl::setActionLabel(std::string_view label) {
-    _actionLabel = std::string{label};
-    refresh();
-}
+void EmptyStateImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
 
 int EmptyStateImpl::actionRow() const { return (_title.empty() ? 0 : 1) + static_cast<int>(splitLines(_text).size()); }
 
@@ -855,10 +798,7 @@ std::vector<std::string> wrapped(std::string_view text, int width) {
 
 }  // namespace
 
-void ChartImpl::setData(ui::ChartData const& data) {
-    _data = data;
-    refresh();
-}
+void ChartImpl::setData(ui::ChartData const& data) { assign(_data, data); }
 
 ::core::tui::Size ChartImpl::measureNatural() const { return {.width = 40, .height = 8}; }
 
@@ -1026,6 +966,7 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
 
 // A line's row is drawn once, by the most severe line on it; its label is that line's. A cell a bar covers keeps the
 // bar, a terminal cell holding one glyph; the label is written over it.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per line kind, label and covered cell.
 void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool byLines, BarLayout const& bars) const {
     auto const& theme = canvas.theme();
     std::vector<ui::ChartLine const*> rows(static_cast<std::size_t>(plot.top + plot.rows), nullptr);
@@ -1039,6 +980,29 @@ void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool b
         for (ui::ChartTick const& tick : _data.yTicks) {
             std::string const text = fitted(tick.text, plot.left - 1);
             canvas.putString(plot.rowOf(_data, tick.value), plot.left - 1 - displayWidth(text), text, theme.textMuted);
+        }
+    }
+    for (ui::ChartLine const& line : _data.xLines) {
+        std::string_view glyph = "│";
+        if (line.style == ui::ChartLineStyle::Dashed) {
+            glyph = "╎";
+        } else if (line.style == ui::ChartLineStyle::Dotted) {
+            glyph = "┆";
+        }
+        auto const& style = lineStyle(theme, line.tone);
+        int const column = plot.columnOf(_data, line.value);
+        for (int row = plot.top; row < plot.top + plot.rows; ++row) {
+            if (!bars.cells.contains({row, column})) {
+                canvas.put(row, column, glyph, style);
+            }
+        }
+        // The label on the plot's top row, after the line, or before it where the plot's right edge leaves no room.
+        int const width = displayWidth(line.label);
+        int const end = plot.left + plot.columns;
+        if (width > 0 && column + 1 + width <= end) {
+            canvas.putString(plot.top, column + 1, line.label, style);
+        } else if (width > 0 && column - width >= plot.left) {
+            canvas.putString(plot.top, column - width, line.label, style);
         }
     }
     for (std::size_t row = 0; row < rows.size(); ++row) {
@@ -1064,6 +1028,24 @@ void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool b
         } else {
             int const width = std::min(displayWidth(line->label), plot.columns);
             canvas.putString(static_cast<int>(row), plot.left + plot.columns - width, line->label, style);
+        }
+    }
+}
+
+// Each band's rows shaded `░` in its tone's style under everything else, and its label at the left of its top row.
+void ChartImpl::paintBands(::core::tui::Canvas& canvas, Plot const& plot) const {
+    auto const& theme = canvas.theme();
+    for (ui::ChartBand const& band : _data.bands) {
+        auto const& style = lineStyle(theme, band.tone);
+        int const top = plot.rowOf(_data, band.to);
+        int const bottom = plot.rowOf(_data, band.from);
+        for (int row = top; row <= bottom; ++row) {
+            for (int column = plot.left; column < plot.left + plot.columns; ++column) {
+                canvas.put(row, column, "░", style);
+            }
+        }
+        if (!band.label.empty()) {
+            canvas.putString(top, plot.left, fitted(band.label, plot.columns), style);
         }
     }
 }
@@ -1138,6 +1120,10 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     auto const& theme = canvas.theme();
     int row = plot.top + plot.rows;
     std::vector<std::pair<int, std::string const*>> labels;
+    labels.reserve(_data.xTicks.size());
+    for (ui::ChartTick const& tick : _data.xTicks) {
+        labels.emplace_back(plot.columnOf(_data, tick.value), &tick.text);
+    }
     for (ui::ChartSeries const& series : _data.series) {
         for (ui::ChartPoint const& point : series.points) {
             if (!point.xLabel.empty()) {
@@ -1182,7 +1168,7 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
         paintSummary(canvas);
         return;
     }
-    bool const byLines = _data.lines.size() >= 3;
+    bool const byLines = _data.yTicks.empty() && _data.lines.size() >= 3;
     int gutter = 0;
     if (byLines) {
         for (ui::ChartLine const& line : _data.lines) {
@@ -1193,9 +1179,11 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
             gutter = std::max(gutter, displayWidth(tick.text));
         }
     }
-    bool const hasLabels = std::ranges::any_of(_data.series, [](ui::ChartSeries const& series) {
-        return std::ranges::any_of(series.points, [](ui::ChartPoint const& point) { return !point.xLabel.empty(); });
-    });
+    bool const hasLabels =
+        !_data.xTicks.empty() || std::ranges::any_of(_data.series, [](ui::ChartSeries const& series) {
+            return std::ranges::any_of(series.points,
+                                       [](ui::ChartPoint const& point) { return !point.xLabel.empty(); });
+        });
     Plot plot;
     plot.top = _data.yLabel.empty() ? 0 : 1;
     plot.left = std::min(gutter, kChartGutterLimit) + 1;
@@ -1208,6 +1196,7 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
     if (!_data.yLabel.empty()) {
         canvas.putString(0, 0, _data.yLabel, canvas.theme().textMuted);
     }
+    paintBands(canvas, plot);
     BarLayout const bars = barLayout(canvas.theme(), plot);
     for (auto const& [position, cell] : bars.cells) {
         canvas.put(position.first, position.second, cell.glyph, cell.style);

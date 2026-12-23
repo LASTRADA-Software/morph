@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <cstdint>
 #include <exception>
 #include <map>
 #include <memory>
@@ -15,6 +16,23 @@
 #include "../core/executor.hpp"
 
 namespace morph::offline {
+
+/// @brief What one `IReplayLedger::record()` call did.
+///
+/// A closed set: every caller that dispatches on it handles each value, and an
+/// implementation never reports anything else.
+enum class RecordOutcome : std::uint8_t {
+    /// This call stored its payload: no entry existed for the id, so this call
+    /// won. A guarded write in the same transaction may commit.
+    Recorded,
+    /// An entry for the id already existed: its payload is kept and this
+    /// call's is discarded, so this call lost. A guarded write in the same
+    /// transaction must roll back and answer the existing entry instead.
+    AlreadyRecorded,
+    /// The id is empty, which is not an identity: nothing was stored, and a
+    /// later `lookup()` of it still reports `std::nullopt`.
+    NotKeyed,
+};
 
 /// @brief Interface for an op-id-keyed exactly-once replay ledger.
 ///
@@ -101,33 +119,72 @@ struct IReplayLedger {
     /// exists to prevent: a crash between the write and the record redelivers
     /// the operation and it is re-applied.
     ///
-    /// @par Idempotent: first-write-wins
-    /// Recording an @p opId within @p scope that is already decided is a
-    /// no-op — the existing payload is kept, `payload` here is discarded, and
-    /// no error is raised. This is the same contract
-    /// `morph::journal::IActionLog::append()`'s idempotency-key dedup already
-    /// ships (`journal/action_log.hpp`'s own doc comment: "if an entry with
-    /// the same key was already recorded, treat the call as a no-op"): a
-    /// redelivered retry that reaches `record()` a second time (e.g. because
-    /// a reply was lost after the first commit) must not overwrite a payload
-    /// a caller may already have replayed to someone else.
+    /// @par Idempotent: first-write-wins, and the result says who won
+    /// Recording an @p opId within @p scope that is already decided keeps the
+    /// existing payload, discards `payload` here, raises no error, and returns
+    /// `RecordOutcome::AlreadyRecorded`. A redelivered retry that reaches
+    /// `record()` a second time (e.g. because a reply was lost after the first
+    /// commit) must not overwrite a payload a caller may already have replayed
+    /// to someone else. The result is how a caller learns it lost a race
+    /// between its `lookup()` and this call: never from an exception, so a SQL
+    /// implementation inserts in a form that does not fail on its unique key
+    /// (`INSERT ... ON CONFLICT DO NOTHING`) and reports from the rows it
+    /// changed. A caller that lost rolls back the write this call guards and
+    /// answers the winner's entry; `applyOnce()` (`offline/apply_once.hpp`) is
+    /// that sequence.
     ///
     /// @par Empty `opId`
-    /// A no-op — there is no identity to record against, so `lookup()` for an
-    /// empty id must keep reporting `std::nullopt` regardless of how many
-    /// times `record()` is called with one.
+    /// Stores nothing and returns `RecordOutcome::NotKeyed` — there is no
+    /// identity to record against, so `lookup()` for an empty id keeps
+    /// reporting `std::nullopt` however many times `record()` is called with
+    /// one.
+    ///
+    /// @par Where it runs
+    /// On the thread that calls it, which for an implementation with an owner
+    /// (`InMemoryReplayLedger`) must be that owner: the result is the state
+    /// the owner holds. A caller elsewhere records through
+    /// `record(replyExec, scope, opId, payload)`.
     ///
     /// @param scope   Caller-chosen partition; must match the `scope` a later
     ///                `lookup()` uses to find this entry.
-    /// @param opId    The operation id being recorded. A no-op if empty.
+    /// @param opId    The operation id being recorded. Nothing is stored if
+    ///                it is empty.
     /// @param payload Opaque payload to associate with @p opId; empty for a
     ///                skip-only caller that only cares whether a hit occurred.
+    /// @return `RecordOutcome::Recorded` when this call stored @p payload,
+    ///         `RecordOutcome::AlreadyRecorded` when an entry for @p opId was
+    ///         already there, `RecordOutcome::NotKeyed` when @p opId is empty.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    void record(std::string_view scope, std::string_view opId, std::string payload) {
+    [[nodiscard]] RecordOutcome record(std::string_view scope, std::string_view opId, std::string payload) {
         if (opId.empty()) {
-            return;
+            return RecordOutcome::NotKeyed;
         }
-        doRecord(scope, opId, std::move(payload));
+        return doRecord(scope, opId, std::move(payload));
+    }
+
+    /// @brief Records @p opId within @p scope on the ledger's owner, and
+    ///        delivers what that did on @p replyExec.
+    ///
+    /// The form of `record()` for a caller that is not on the ledger's owner.
+    /// Same rules: first-write-wins, and an empty @p opId stores nothing.
+    /// @param replyExec Where the outcome is delivered, and where the caller
+    ///        attaches to it. Borrowed: it must outlive the completion.
+    /// @param scope     Caller-chosen partition.
+    /// @param opId      The operation id being recorded. An empty one answers
+    ///                  `RecordOutcome::NotKeyed` and stores nothing.
+    /// @param payload   Opaque payload to associate with @p opId.
+    /// @return What `record(scope, opId, payload)` would have returned on the
+    ///         owner; a throw from the implementation rejects it.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
+    [[nodiscard]] ::morph::async::Completion<RecordOutcome> record(
+        ::morph::exec::IExecutor& replyExec MORPH_LIFETIMEBOUND, std::string_view scope, std::string_view opId,
+        std::string payload) {
+        if (opId.empty()) {
+            auto settleable = ::morph::async::Completion<RecordOutcome>::makeSettleable(&replyExec);
+            settleable.second.resolve(RecordOutcome::NotKeyed);
+            return std::move(settleable.first);
+        }
+        return askRecord(replyExec, std::string{scope}, std::string{opId}, std::move(payload));
     }
 
     /// @brief Reports whether @p opId within @p scope has already been
@@ -177,6 +234,31 @@ protected:
         return std::move(settleable.first);
     }
 
+    /// @brief What `record(replyExec, scope, opId, payload)` asks. The default
+    ///        records where it is called, for an implementation with no
+    ///        owner; one with an owner records there.
+    /// @param replyExec Where the outcome is delivered.
+    /// @param scope     Caller-chosen partition.
+    /// @param opId      The operation id being recorded; never empty here.
+    /// @param payload   Opaque payload to associate with @p opId.
+    /// @return What `doRecord()` returned; a throw from it rejects the
+    ///         completion.
+    // An override may keep what it is given, so the arguments are its to move; scope and opId are not
+    // interchangeable.
+    // NOLINTBEGIN(bugprone-easily-swappable-parameters,performance-unnecessary-value-param)
+    [[nodiscard]] virtual ::morph::async::Completion<RecordOutcome> askRecord(::morph::exec::IExecutor& replyExec,
+                                                                              std::string scope, std::string opId,
+                                                                              std::string payload) {
+        // NOLINTEND(bugprone-easily-swappable-parameters,performance-unnecessary-value-param)
+        auto settleable = ::morph::async::Completion<RecordOutcome>::makeSettleable(&replyExec);
+        try {
+            settleable.second.resolve(doRecord(scope, opId, std::move(payload)));
+        } catch (...) {
+            settleable.second.reject(std::current_exception());
+        }
+        return std::move(settleable.first);
+    }
+
     /// @brief Storage hook for `lookup()`.
     /// @param scope Caller-chosen partition, forwarded verbatim from `lookup()`.
     /// @param opId  The operation id to look up; never empty here -- the
@@ -185,14 +267,19 @@ protected:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
     [[nodiscard]] virtual std::optional<std::string> doLookup(std::string_view scope, std::string_view opId) const = 0;
 
-    /// @brief Storage hook for `record()`. Must be a no-op if @p scope/@p opId
-    ///        is already recorded (first-write-wins).
+    /// @brief Storage hook for `record()`. Must store nothing and return
+    ///        `RecordOutcome::AlreadyRecorded` if @p scope/@p opId is already
+    ///        recorded (first-write-wins), and must not throw for that case.
     /// @param scope   Caller-chosen partition, forwarded verbatim from `record()`.
     /// @param opId    The operation id being recorded; never empty here -- the
     ///                public wrapper already handled that case.
     /// @param payload Opaque payload to associate with @p opId.
+    /// @return `RecordOutcome::Recorded` when this call stored @p payload,
+    ///         `RecordOutcome::AlreadyRecorded` otherwise; never
+    ///         `RecordOutcome::NotKeyed`.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    virtual void doRecord(std::string_view scope, std::string_view opId, std::string payload) = 0;
+    [[nodiscard]] virtual RecordOutcome doRecord(std::string_view scope, std::string_view opId,
+                                                 std::string payload) = 0;
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 
@@ -211,8 +298,9 @@ protected:
 /// The entries belong to the executor given at construction, which must run
 /// one task at a time — the executor the guarded writes run on, so a
 /// `lookup()` and the `record()` after it are one check-then-set. `lookup()`
-/// answers only there; `record()` runs there, posted from anywhere else; a
-/// caller elsewhere looks up through `lookup(replyExec, scope, opId)`.
+/// and `record()` answer only there; a caller elsewhere uses
+/// `lookup(replyExec, scope, opId)` and `record(replyExec, scope, opId,
+/// payload)`, which run on the owner and deliver on `replyExec`.
 class InMemoryReplayLedger : public IReplayLedger {
 public:
     /// @brief Constructs an empty ledger belonging to @p owner.
@@ -265,20 +353,32 @@ protected:
     }
 
     /// @brief Records @p opId within @p scope in the in-memory map, unless
-    ///        already present (first-write-wins). On the owner; posted there
-    ///        from anywhere else.
+    ///        already present (first-write-wins). On the owner.
     /// @param scope   Caller-chosen partition.
     /// @param opId    The operation id being recorded; never empty here.
     /// @param payload Opaque payload to associate with @p opId.
+    /// @return Whether this call stored @p payload.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    void doRecord(std::string_view scope, std::string_view opId, std::string payload) override {
-        _owned.apply("InMemoryReplayLedger::record", [key = Key{std::string{scope}, std::string{opId}},
-                                                      payload = std::move(payload)](State& state) mutable {
-            // emplace (not insert_or_assign): first-write-wins, per record()'s
-            // own doc comment -- a second record() for the same (scope, opId)
-            // must not overwrite a payload a caller may already have replayed.
-            state.entries.emplace(std::move(key), std::move(payload));
-        });
+    [[nodiscard]] RecordOutcome doRecord(std::string_view scope, std::string_view opId, std::string payload) override {
+        return insert(_owned.read("InMemoryReplayLedger::record"), Key{std::string{scope}, std::string{opId}},
+                      std::move(payload));
+    }
+
+    /// @brief Records on the owner, answered on @p replyExec.
+    /// @param replyExec Where the outcome is delivered.
+    /// @param scope     Caller-chosen partition.
+    /// @param opId      The operation id being recorded; never empty here.
+    /// @param payload   Opaque payload to associate with @p opId.
+    /// @return Whether the call stored @p payload.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
+    [[nodiscard]] ::morph::async::Completion<RecordOutcome> askRecord(::morph::exec::IExecutor& replyExec,
+                                                                      std::string scope, std::string opId,
+                                                                      std::string payload) override {
+        return _owned.ask<RecordOutcome>(
+            "InMemoryReplayLedger::record", replyExec,
+            [key = Key{std::move(scope), std::move(opId)}, payload = std::move(payload)](State& state) mutable {
+                return insert(state, std::move(key), std::move(payload));
+            });
     }
 
     /// @brief Looks up on the owner, answered on @p replyExec.
@@ -311,6 +411,14 @@ private:
             return std::nullopt;
         }
         return iter->second;
+    }
+
+    /// Stores @p payload under @p key in @p state unless an entry is there.
+    static RecordOutcome insert(State& state, Key key, std::string payload) {
+        // emplace, not insert_or_assign: a second record() for the same key
+        // must not overwrite a payload a caller may already have replayed.
+        auto const inserted = state.entries.emplace(std::move(key), std::move(payload)).second;
+        return inserted ? RecordOutcome::Recorded : RecordOutcome::AlreadyRecorded;
     }
 
     ::morph::exec::detail::OwnedState<State> _owned;

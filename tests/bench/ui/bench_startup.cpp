@@ -143,7 +143,8 @@ Startup startup(std::size_t screens) {
         entry.title = screen->id;
         texts.push_back(screen->text);
         out.bundleBytes += screen->text.size();
-        auto const added = served.addScreen(std::move(entry), std::string{screen->text});
+        // The registration's own load is taken, so the registry loads nothing when its catalog answers the same.
+        auto const added = served.addScreen(std::move(entry), screen->text, screen->document, *screen->record);
         REQUIRE(added.has_value());
     }
     auto bundle = served.build();

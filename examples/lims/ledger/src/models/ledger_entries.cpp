@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <morph/offline/apply_once.hpp>
 #include <morph/offline/replay_ledger.hpp>
 #include <morph/session/session.hpp>
 #include <morph/table/query.hpp>
@@ -27,6 +28,7 @@
 #include "lims/org/core/errors.hpp"
 #include "lims/org/core/model_support.hpp"
 #include "lims/org/core/money.hpp"
+#include "lims/org/db/write_transaction.hpp"
 #include "lims/org/models/org_model.hpp"
 
 namespace lims {
@@ -407,12 +409,13 @@ protected:
     }
 
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    void doRecord(std::string_view scope, std::string_view opId, std::string payload) override {
-        db::PostingSourceRecord row;
-        row.scope = Lightweight::SqlAnsiString<32>{std::string{scope}};
-        row.sourceKey = Lightweight::SqlAnsiString<128>{std::string{opId}};
-        row.entry = Lightweight::SqlAnsiString<32>{payload};
-        _mapper.Create(row);
+    [[nodiscard]] ::morph::offline::RecordOutcome doRecord(std::string_view scope, std::string_view opId,
+                                                           std::string payload) override {
+        auto insert = _mapper.Connection().Query(db::PostingSourceRecord::TableName).Insert();
+        insert.Set("scope", std::string{scope}).Set("source_key", std::string{opId}).Set("entry", payload);
+        return insertUnlessPresent(_mapper.Connection(), insert.ToSql())
+                   ? ::morph::offline::RecordOutcome::Recorded
+                   : ::morph::offline::RecordOutcome::AlreadyRecorded;
     }
 
 private:
@@ -722,9 +725,11 @@ namespace {
     return PostingResult{.entryId = JournalEntryId{entry}, .date = timestampFromMillis(first.header.dateMs.Value())};
 }
 
-}  // namespace
-
-PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest const& request) {
+/// @brief Throws unless @p request can be recorded: everything it must name, and a rate and lines that agree.
+/// @param request The request.
+/// @return The company's currency.
+/// @throws ValidationError if the request is incomplete, unbalanced or has an unusable rate.
+CurrencyCode requirePostable(PostingRequest const& request) {
     if (!request.company.hasValue() || !request.date.hasValue() || request.sourceKey.empty() ||
         request.sourceKey.size() > 128 || request.sourceReference.size() > 128 || !request.rate.hasValue()) {
         throw ValidationError{"record: a company, a date, a source key and a rate are required"};
@@ -732,6 +737,33 @@ PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest co
     CurrencyCode const base = companyCurrency(request.company);
     requireRate("record", *request.rate, request.currency, base);
     requireBalanced("record", request.lines, request.currency, base, request.rate);
+    return base;
+}
+
+/// @brief The entry a request already recorded, read outside any write's transaction.
+/// @param request The request, already checked by `requirePostable`.
+/// @return The first entry when the request is the one recorded; nothing when the key is new.
+/// @throws Conflict if the key is recorded for a different request.
+[[nodiscard]] std::optional<PostingResult> knownPosting(PostingRequest const& request) {
+    Lightweight::DataMapper mapper;
+    PostingSources const sources{mapper};
+    return answerKnown(mapper, sources, std::to_string(*request.company), request);
+}
+
+/// @brief Writes the entry @p request asks for and records its source key, in the caller's open transaction.
+///
+/// An already recorded key is answered from inside the transaction, as `AlreadyRecorded` with the first entry. When
+/// the key is recorded by a concurrent posting after that check, the record reports `AlreadyRecorded` with no result,
+/// and the caller must roll this transaction back.
+/// @param mapper The caller's mapper, inside its transaction.
+/// @param request The request, already checked by `requirePostable`.
+/// @param base The company's currency.
+/// @return What the record reported, and the entry.
+/// @throws Conflict if the key is recorded for a different request.
+/// @throws ValidationError if the rate is not the ledger's dated rate, or the period does not take postings.
+[[nodiscard]] ::morph::offline::GuardedWrite<PostingResult> writePosting(Lightweight::DataMapper& mapper,
+                                                                         PostingRequest const& request,
+                                                                         CurrencyCode base) {
     // The transaction opens with a write, so it holds the database's write lock before it reads anything: a
     // transaction that read first and wrote later is turned away at once with a raw "database is locked" when a
     // concurrent one already holds the write lock, instead of waiting for it. The statement changes no row.
@@ -747,7 +779,7 @@ PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest co
     // The key is looked up before anything that can change between calls (the dated rate, the period's state), so
     // an identical repeat answers the first entry after either has changed.
     if (auto const answer = answerKnown(mapper, sources, scope, request)) {
-        return *answer;
+        return {.outcome = ::morph::offline::RecordOutcome::AlreadyRecorded, .result = answer};
     }
     if (request.currency != base) {
         auto const dated = LedgerModel::rateOn(request.company, request.currency, base, request.date);
@@ -765,25 +797,46 @@ PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest co
     header.sourceKey = Lightweight::SqlAnsiString<128>{request.sourceKey};
     header.sourceReference = Lightweight::SqlAnsiString<128>{request.sourceReference};
     std::int64_t const entryId = writeEntry(mapper, header, accounts, request.lines);
-    sources.record(scope, request.sourceKey, std::to_string(entryId));
-    return PostingResult{.entryId = JournalEntryId{entryId}, .date = request.date};
+    PostingResult written{.entryId = JournalEntryId{entryId}, .date = request.date};
+    switch (sources.record(scope, request.sourceKey, std::to_string(entryId))) {
+        case ::morph::offline::RecordOutcome::Recorded:
+        case ::morph::offline::RecordOutcome::NotKeyed:
+            return {.outcome = ::morph::offline::RecordOutcome::Recorded, .result = written};
+        case ::morph::offline::RecordOutcome::AlreadyRecorded:
+            break;
+    }
+    return {.outcome = ::morph::offline::RecordOutcome::AlreadyRecorded, .result = std::nullopt};
+}
+
+}  // namespace
+
+PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest const& request) {
+    auto const written = writePosting(mapper, request, requirePostable(request));
+    if (!written.result.has_value()) {
+        // The caller's transaction holds this call's entry, which a concurrent posting's key now contradicts: it must
+        // roll back, and a retry answers the winner's entry.
+        throw Conflict{"record: source key " + request.sourceKey + " was recorded by a concurrent posting; try again"};
+    }
+    return *written.result;
 }
 
 PostingResult LedgerModel::record(PostingRequest const& request) {
-    auto const attempt = [&request] {
-        Lightweight::DataMapper attemptMapper;
-        Lightweight::SqlTransaction sqlTxn{attemptMapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-        auto const result = recordPostingIn(attemptMapper, request);
-        sqlTxn.Commit();
-        return result;
+    CurrencyCode const base = requirePostable(request);
+    auto const attempt = [&request, base] {
+        return ::morph::offline::applyOnce([&request] { return knownPosting(request); },
+                                           [] { return WriteTransaction{}; },
+                                           [&request, base](WriteTransaction& transaction) {
+                                               return writePosting(transaction.mapper, request, base);
+                                           });
     };
     try {
         return attempt();
-    } catch (Lightweight::SqlException const&) {
-        // A concurrent first call with this key committed between this call's lookup and its write (the unique
-        // key refuses the second row), and this call's transaction is rolled back. The second try finds the
-        // winner's row and answers it, or reports the key's different body; a failure that is not that race fails
-        // again and surfaces.
+    } catch (Lightweight::SqlException const& busy) {
+        // A concurrent posting held the write lock past the connection's timeout, and this call's transaction is
+        // rolled back. One more try; a failure that is not the lock surfaces as it is.
+        if (!isBusy(busy)) {
+            throw;
+        }
         try {
             return attempt();
         } catch (Lightweight::SqlException const& again) {

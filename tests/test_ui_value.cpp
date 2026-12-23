@@ -176,6 +176,17 @@ TEST_CASE("ui value: typed reading converts timestamps and widens integers to de
 TEST_CASE("ui value: refusals and JSON pointers", "[ui][value]") {
     CHECK(morph::ui::pointerAppend("", "a/b~c") == "/a~1b~0c");
     CHECK(morph::ui::pointerAppend("/x", std::size_t{3}) == "/x/3");
+    CHECK(morph::ui::pointerEscape("~1/") == "~01~1");
+    CHECK(morph::ui::pointerUnescape("~01~1") == "~1/");
+    CHECK(morph::ui::pointerUnescape("") == "");
+    for (std::string_view const invalid : {"a~2", "a~", "~", "~~0", "a~/"}) {
+        CHECK_FALSE(morph::ui::pointerUnescape(invalid).has_value());
+    }
+    CHECK_FALSE(morph::ui::pointerTokens("/a/b~2/c").has_value());
+    CHECK(morph::ui::pointerTokens("") == std::vector<std::string>{});
+    CHECK(morph::ui::pointerTokens("/") == std::vector<std::string>{""});
+    CHECK(morph::ui::pointerTokens("/a~1b//c~0") == std::vector<std::string>{"a/b", "", "c~"});
+    CHECK_FALSE(morph::ui::pointerTokens("a/b").has_value());
     CHECK(morph::ui::Refusal{.document = "d", .path = "/a", .reason = "r"}.message() == "document d at /a: r");
     CHECK(morph::ui::Refusal{.document = "", .path = "", .reason = "r"}.message() == "at /: r");
     CHECK(morph::ui::kindName(ValueKind::Timestamp) == "timestamp");

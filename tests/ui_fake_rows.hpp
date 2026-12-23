@@ -159,6 +159,12 @@ public:
         changed(index);
     }
 
+    // Row @p index has loaded every level: a change of the row.
+    void load(std::int64_t index) {
+        _levels.erase(index);
+        changed(index);
+    }
+
     // Row @p index failed to load @p level: a change of the row.
     void fail(std::int64_t index, std::string const& level) {
         add(_levels[index].levels, level);

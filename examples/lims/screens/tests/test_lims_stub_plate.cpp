@@ -68,7 +68,7 @@ TEST_CASE("plate, expanded: the samples to place beside the 12-column plate, A3 
     CHECK(screen.text("more") == "+ 9 more");
     CHECK(screen.text("selected") == "6 wells selected · A3–A8");
     // The title is runs: the plate's ID in the mono face.
-    CHECK(screen.prop("Text", "shell_title", "spans") == "[Plate ,PL-0193;mono]");
+    CHECK(screen.prop("Text", "head_title", "spans") == "[Plate ,PL-0193;mono]");
     // The head's subtitle carries the worksheet's ID in the mono face.
     CHECK(screen.prop("Text", "head_subtitle_inline", "spans") ==
           "[ELISA\\, host cell protein · worksheet ,WS-2026-0415;mono]");

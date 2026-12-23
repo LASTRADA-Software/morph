@@ -23,10 +23,7 @@ using ::core::tui::EventResult;
 
 std::string CollapsibleImpl::heading() const { return (_open ? "▾ " : "▸ ") + _title; }
 
-void CollapsibleImpl::setTitle(std::string_view title) {
-    _title = std::string{title};
-    refresh();
-}
+void CollapsibleImpl::setTitle(std::string_view title) { assign(_title, title); }
 
 void CollapsibleImpl::setHeader(ui::Widget& header) {
     _header = &WidgetBase::of(header);
@@ -143,10 +140,7 @@ void CollapsibleImpl::click(::core::tui::Point cell) {
     }
 }
 
-void SplitterImpl::setSizes(std::vector<int> const& sizes) {
-    _sizes = sizes;
-    refresh();
-}
+void SplitterImpl::setSizes(std::vector<int> const& sizes) { assign(_sizes, sizes); }
 
 int SplitterImpl::along(::core::tui::Point cell) const noexcept {
     return _axis == ui::Axis::Horizontal ? cell.x : cell.y;

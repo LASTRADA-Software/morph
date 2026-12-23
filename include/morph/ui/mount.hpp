@@ -418,14 +418,38 @@ struct MORPH_API KeyedRows {
 /// @return Indexed by target position: whether that widget stays.
 [[nodiscard]] MORPH_API std::vector<bool> stableTargets(std::vector<std::size_t> const& sequence);
 
+/// @brief A count of the element steps a reorder takes, for tests that bound its cost.
+///
+/// One step is one element a pass over a list visits, one node of a position index a query or an update visits,
+/// or one lookup or insert in a hash set. The count is exact and the same on every platform, so a test can hold it
+/// against a bound instead of timing the work.
+struct ReorderWork {
+    /// @brief The steps taken so far.
+    std::size_t steps = 0;
+};
+
 /// @brief Brings a container's children from their current order into the target order with `moveChild`,
 ///        moving only the children outside a longest run already in order.
+///
+/// Each moved child goes directly before its successor in the target order, so the backend sees the same calls,
+/// in the same order, however the positions are found; finding them takes O(n log n) steps in all.
 /// @param container The container.
-/// @param current Its children, in their current order. Kept equal to the container's order after every move, so
-///        it is still that order when a move throws.
+/// @param current Its children, in their current order. Equal to the container's order when this returns or
+///        throws: the target order, or as far as the moves got when one throws.
 /// @param target The same children, in the order wanted.
+/// @param work When not null, the steps taken are added to it.
 MORPH_API void reorderChildren(ContainerWidget& container, std::vector<Widget*>& current,
-                               std::vector<Widget*> const& target);
+                               std::vector<Widget*> const& target, ReorderWork* work = nullptr);
+
+/// @brief A focus chain's children after their container was reordered.
+/// @param children The container's children on the chain, in their chain order.
+/// @param order The container's children in their new order; children not on the chain are skipped.
+/// @param work When not null, the steps taken are added to it.
+/// @return The entries of @p order that are in @p children, in @p order's order, then the rest of @p children in
+///         their own order.
+[[nodiscard]] MORPH_API std::vector<Widget*> chainChildrenInOrder(std::vector<Widget*> const& children,
+                                                                  std::vector<Widget*> const& order,
+                                                                  ReorderWork* work = nullptr);
 
 /// @brief Where one Tabs keeps its pages: a slot per tab, made the first time the tab is selected and kept, hidden,
 ///        after.

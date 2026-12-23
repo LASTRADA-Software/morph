@@ -8,6 +8,7 @@
 #include <morph/core/bridge.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/model_key.hpp>
+#include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/offline/offline_queue.hpp>
@@ -621,6 +622,11 @@ BRIDGE_DECLARE_ACTION(lims::SampleModel, lims::VerifyResult, "VerifyResult")
 BRIDGE_REGISTER_EFFECTS(lims::VerifyResult, ::morph::effects::changes<lims::VerificationView>)
 BRIDGE_DECLARE_ACTION(lims::SampleModel, lims::ListVerifications, "ListVerifications", ::morph::model::Loggable::No)
 BRIDGE_DECLARE_ACTION(lims::SampleModel, lims::GetAuditTrail, "GetAuditTrail", ::morph::model::Loggable::No)
+// A trail is read from the journal, which every write on a sample appends to, so a change to any of the sample's
+// records is a change to its trail.
+BRIDGE_REGISTER_RECORD(
+    lims::AuditTrailResult, "Lims_AuditTrail", ::morph::record::keyless,
+    ::morph::record::derivedFrom<lims::SampleView, lims::ResultView, lims::VerificationView, lims::ConflictView>)
 
 // The declaration macros declare a non-const status object each.
 // NOLINTBEGIN(misc-const-correctness)

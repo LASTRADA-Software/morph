@@ -210,6 +210,42 @@ TEST_CASE("model table: an editor opens holding the cell's value, whatever its k
     CHECK(f.commits.sent.empty());
 }
 
+// Timestamps to the second: an epoch-seconds editor opens on the second a rows table's `DateTime` cell holds for the
+// same timestamp, rounded down toward negative infinity. Each timestamp's second and the UTC text of it are fixed
+// values, and `convertedCell`, which reads the cell through the rule's one owner, gives the same second.
+// Mutation: the editor's value truncated toward zero (-1 ms opens on 1970-01-01T00:00:00, -1001 ms on second -1).
+
+TEST_CASE("model table: an epoch-seconds editor opens on the second its cell holds, rounded down",
+          "[ui][table][edit]") {
+    struct Case {
+        std::int64_t millis;
+        std::int64_t seconds;
+        std::string_view text;
+    };
+    std::initializer_list<Case> const cases{{.millis = -86'400'001, .seconds = -86'401, .text = "1969-12-30T23:59:59"},
+                                            {.millis = -1001, .seconds = -2, .text = "1969-12-31T23:59:58"},
+                                            {.millis = -1000, .seconds = -1, .text = "1969-12-31T23:59:59"},
+                                            {.millis = -1, .seconds = -1, .text = "1969-12-31T23:59:59"},
+                                            {.millis = 0, .seconds = 0, .text = "1970-01-01T00:00:00"},
+                                            {.millis = 999, .seconds = 0, .text = "1970-01-01T00:00:00"},
+                                            {.millis = 1001, .seconds = 1, .text = "1970-01-01T00:00:01"}};
+    std::vector<std::int64_t> keys(cases.size());
+    // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
+    std::iota(keys.begin(), keys.end(), std::int64_t{1});
+    ModelGridFixture f{keys};
+    std::int64_t rowKey = 0;
+    for (Case const& stamp : cases) {
+        ++rowKey;
+        CAPTURE(stamp.millis);
+        morph::time::DateTime const instant{
+            std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{stamp.millis}}};
+        morph::test::grid::setField(*f.rows, rowKey, "at", Value{instant});
+        CHECK(f.source->draft(key(rowKey), "at") == stamp.text);
+        CHECK(morph::ui::detail::convertedCell(Value{instant}, table::ColumnKind::DateTime, nullptr).cell ==
+              table::Cell{stamp.seconds});
+    }
+}
+
 // Mutation: ModelGridSource::moveKey not telling the controller (focus stays on key 5). Where a focused row the window
 // no longer holds is, and which row takes focus when it leaves, are the mount's: the TableHarness cases below.
 

@@ -19,6 +19,7 @@
 #include <morph/core/effects.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
+#include <morph/core/observability.hpp>
 #include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
@@ -1096,6 +1097,51 @@ TEST_CASE("unwatched_type_posts_nothing", "[push][watch]") {
     CHECK(rig.wire(other).snapshot().empty());
 }
 
+#ifndef MORPH_OBSERVABILITY_DISABLED
+TEST_CASE("fan_out_recipients_counts_the_connections_each_fan_out_addresses", "[push][watch][observability]") {
+    ::morph::observe::ScopedObserveOverride const guard;
+    std::mutex mtx;
+    std::vector<double> sizes;
+    ::morph::observe::setMetricSink([&](::morph::observe::MetricEvent const& evt) {
+        if (evt.metric == ::morph::observe::Metric::fanOutRecipients) {
+            std::scoped_lock const lock{mtx};
+            sizes.push_back(evt.value);
+        }
+    });
+    // The samples since the last call. The server's own time-fact fan-outs
+    // reach nobody here and can land in any window, as zeros.
+    auto const taken = [&] {
+        std::scoped_lock const lock{mtx};
+        return std::exchange(sizes, {});
+    };
+    FanRig rig;
+    auto const caller = rig.connect();
+    auto const other = rig.connect();
+    auto const bystander = rig.connect();
+    rig.watch(caller, records({"T_FanRow"}));
+    rig.watch(other, records({"T_FanRow"}));
+    rig.watch(bystander, records({"T_FanOther"}));
+    auto const mid = rig.create(caller);
+    static_cast<void>(taken());
+
+    CHECK(rig.execute(caller, mid, "T_FanEdit", R"({"id":5})").kind == "ok");
+    rig.flush();
+    auto const edited = taken();
+    CHECK(std::ranges::count(edited, 2.0) == 1);
+    CHECK(std::ranges::count(edited, 0.0) == std::ssize(edited) - 1);
+
+    // A change nobody watches is still a fan-out, of size zero.
+    ::morph::effects::Changes unwatched;
+    ::morph::effects::detail::addRecordChange(unwatched, "T_WatchRow", std::nullopt);
+    std::vector<::morph::effects::Changes> batch;
+    batch.push_back(std::move(unwatched));
+    rig.fanOut(std::move(batch), 0);
+    auto const nobody = taken();
+    CHECK_FALSE(nobody.empty());
+    CHECK(std::ranges::count(nobody, 0.0) == std::ssize(nobody));
+}
+#endif  // MORPH_OBSERVABILITY_DISABLED
+
 TEST_CASE("unnegotiated_connection_receives_nothing", "[push][watch]") {
     FanRig rig;
     auto const negotiated = rig.connect();
@@ -1728,6 +1774,45 @@ TEST_CASE("merged_keys_never_exceed_client_bound", "[push][watch]") {
     }
 }
 
+// A share several recipients hold merges into a queue as its topics would, and is left as it was. Mutation: count a
+// held share's keys as zero -- the key limit is reached late.
+TEST_CASE("a_queue_merges_a_held_share_as_it_merges_its_topics", "[push][watch]") {
+    ::morph::effects::Changes topics = rowChange({"1", "2", "1"});
+    topics.records.push_back({.record = "T_FanOther", .keys = std::nullopt});
+    ::morph::effects::Changes const later = rowChange({"2", "3"});
+    ::morph::effects::Changes const other{
+        .records = {{.record = "T_FanOther", .keys = std::vector{glz::raw_json{"9"}}}}, .instances = {}};
+
+    ChangeCoalescer merged;
+    merged.add(topics);
+    auto const shared = merged.share();
+    CHECK(merged.empty());
+
+    ChangeCoalescer viaShare;
+    viaShare.add(shared);
+    CHECK(viaShare.keyCount() == 3U);
+    viaShare.add(later);
+    viaShare.add(other);
+
+    ChangeCoalescer direct;
+    direct.add(topics);
+    direct.add(later);
+    direct.add(other);
+
+    CHECK(viaShare.keyCount() == direct.keyCount());
+    auto const viaBody = viaShare.take();
+    auto const directBody = direct.take();
+    REQUIRE(viaBody.records.size() == 2U);
+    REQUIRE(directBody.records.size() == 2U);
+    CHECK(keysOf(viaBody.records[0]) == std::vector<std::string>{"1", "2", "3"});
+    CHECK(keysOf(viaBody.records[0]) == keysOf(directBody.records[0]));
+    CHECK_FALSE(viaBody.records[1].keys.has_value());
+    CHECK_FALSE(directBody.records[1].keys.has_value());
+
+    REQUIRE(shared->body.records.size() == 2U);
+    CHECK(keysOf(shared->body.records[0]) == std::vector<std::string>{"1", "2"});
+}
+
 TEST_CASE("instance_topics_deduplicated", "[push][watch]") {
     ChangeCoalescer queue;
     ::morph::effects::InstanceChange const keyed{.modelType = std::string{kFanModel}, .instance = 4, .primary = "k1"};
@@ -1849,6 +1934,77 @@ TEST_CASE("a_second_burst_after_the_window_closed_is_sent_too", "[push][watch]")
     rig.fanOut({rowChange({"2"})}, caller);
     REQUIRE(::morph::testing::waitUntil([&] { return rig.wire(cid).changes().size() == 2U; }));
     CHECK(keysOf(rig.wire(cid).changes().back().records.front()) == std::vector<std::string>{"2"});
+}
+
+// Recipients sent the same topics share one body and one encoded event; a recipient sent a record without its keys
+// has a body of its own. Mutation: share bodies by the topics alone, not by whether their keys are sent -- bob and
+// carol are sent alice's keys, or alice none.
+TEST_CASE("shared_bodies_keep_each_recipients_keys", "[push][watch]") {
+    auto guard = std::make_shared<FlipGuard>();
+    FanRig rig{std::chrono::milliseconds{0}, guard};
+    auto const caller = rig.connect();
+    auto const sameAlice = rig.connect();
+    auto const bob = rig.connect();
+    auto const carol = rig.connect();
+    rig.watch(caller, records({"T_FanPrivate", "T_FanRow"}), "alice");
+    rig.watch(sameAlice, records({"T_FanPrivate", "T_FanRow"}), "alice:other");
+    rig.watch(bob, records({"T_FanPrivate", "T_FanRow"}), "bob");
+    rig.watch(carol, records({"T_FanPrivate", "T_FanRow"}), "carol");
+
+    ::morph::effects::Changes changes{.records = {{.record = "T_FanPrivate", .keys = std::vector{glz::raw_json{"4"}}},
+                                                  {.record = "T_FanRow", .keys = std::vector{glz::raw_json{"6"}}}},
+                                      .instances = {}};
+    rig.fanOut({std::move(changes)}, caller, "alice");
+
+    for (auto const cid : {caller, sameAlice, bob, carol}) {
+        bool const writer = cid == caller || cid == sameAlice;
+        INFO("connection " << cid << (writer ? " (alice)" : ""));
+        auto const bodies = rig.wire(cid).changes();
+        REQUIRE(bodies.size() == 1U);
+        REQUIRE(bodies.front().records.size() == 2U);
+        CHECK(bodies.front().records[0].record == "T_FanPrivate");
+        if (writer) {
+            CHECK(keysOf(bodies.front().records[0]) == std::vector<std::string>{"4"});
+        } else {
+            CHECK_FALSE(bodies.front().records[0].keys.has_value());
+        }
+        CHECK(bodies.front().records[1].record == "T_FanRow");
+        CHECK(keysOf(bodies.front().records[1]) == std::vector<std::string>{"6"});
+    }
+}
+
+// Two queues hold one fan-out's shared body; each then merges later changes into a copy of its own. Mutation: merge a
+// later change into the shared body -- `first` is sent `T_FanOther`, which it never watched.
+TEST_CASE("a_queue_holding_a_shared_body_merges_later_changes_into_its_own", "[push][watch]") {
+    FanRig rig{std::chrono::milliseconds{0}, nullptr, std::chrono::milliseconds{20}};
+    auto const caller = rig.connect();
+    auto const first = rig.connect();
+    auto const second = rig.connect();
+    rig.watch(first, records({"T_FanRow"}));
+    rig.watch(second, records({"T_FanRow", "T_FanOther"}));
+
+    // One strand task, so all three land in the same windows.
+    rig.fanOut({rowChange({"1"}),
+                ::morph::effects::Changes{
+                    .records = {{.record = "T_FanOther", .keys = std::vector{glz::raw_json{"9"}}}}, .instances = {}},
+                rowChange({"2"})},
+               caller);
+    REQUIRE(::morph::testing::waitUntil(
+        [&] { return rig.wire(first).changes().size() == 1U && rig.wire(second).changes().size() == 1U; }));
+    rig.flush();
+
+    auto const firstBodies = rig.wire(first).changes();
+    REQUIRE(firstBodies.size() == 1U);
+    REQUIRE(firstBodies.front().records.size() == 1U);
+    CHECK(keysOf(firstBodies.front().records.front()) == std::vector<std::string>{"1", "2"});
+
+    auto const secondBodies = rig.wire(second).changes();
+    REQUIRE(secondBodies.size() == 1U);
+    REQUIRE(secondBodies.front().records.size() == 2U);
+    CHECK(secondBodies.front().records[0].record == "T_FanRow");
+    CHECK(keysOf(secondBodies.front().records[0]) == std::vector<std::string>{"1", "2"});
+    CHECK(secondBodies.front().records[1].record == "T_FanOther");
+    CHECK(keysOf(secondBodies.front().records[1]) == std::vector<std::string>{"9"});
 }
 
 // Mutation: leave the window marked open when a queue is discarded -- changes queued afterwards never get a window.

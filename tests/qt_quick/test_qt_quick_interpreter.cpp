@@ -5,8 +5,10 @@
 // a dialog dismisses and reopens; lists reconcile with the fewest moves, keep focus across a reorder and carry an
 // int64 key above 2^53; and spec 5 §7's server-calculated values show in the rendered cells, stale while in flight.
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QFile>
+#include <QImage>
 #include <QList>
 #include <QPointF>
 #include <QQmlEngine>
@@ -16,12 +18,14 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
+#include <QVariant>
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <morph/qt_quick/backend.hpp>
@@ -1162,4 +1166,97 @@ TEST_CASE(
     INFO("flick height " << flick->height() << ", tallest row " << tallest);
     CHECK(inView >= 20);
     CHECK(table->property("realizedCount").toInt() >= inView);
+}
+
+// A table whose every cell is realized learns its columns' widths a column at a time, and each width changes the
+// column window. A row measures its cells once for the window it settles in, not once per change: the measures stay a
+// small multiple of the cells, however many columns report.
+// Mutation: place a row at once for every change of the column window (MorphTableRow.qml's `onWindowColumnsChanged`
+// calling `place`): each cell is then measured about fifty times.
+TEST_CASE("qt_quick interpreter: a document table that realizes every cell measures each a bounded number of times",
+          "[qt_quick][interpreter][table]") {
+    QtHarness h;
+    h.scene.window().resize(1280, 800);
+    h.scene.settle();
+    // 80 rows of 30 columns: under the column and cell thresholds, so every row and every column is realized.
+    bench::WideTableSource const source{{.rows = 80, .columns = 30, .seed = 7}};
+    auto const screen = h.mount(bench::wideRowsDocument(source));
+    QQuickItem const* const table = QtHarness::widget("wide").item();
+    REQUIRE(table != nullptr);
+    REQUIRE(table->property("arranged").toBool());
+    CHECK(table->property("realizedCount").toInt() == 80);
+    CHECK(table->property("realizedColumnCount").toInt() == 30);
+    auto const* const plane = table->property("content").value<QQuickItem*>();
+    REQUIRE(plane != nullptr);
+    int cells = 0;
+    for (QQuickItem const* const row : plane->childItems()) {
+        if (row->property("viewRow").toInt() < 0) {
+            continue;
+        }
+        auto const* const content = row->property("content").value<QQuickItem*>();
+        REQUIRE(content != nullptr);
+        for (QQuickItem const* const cell : content->childItems()) {
+            if (cell->isVisible()) {
+                ++cells;
+            }
+        }
+    }
+    REQUIRE(cells == 80 * 30);
+    int const measures = table->property("rowMeasures").toInt();
+    INFO("measures " << measures << " over " << cells << " cells, column window changes "
+                     << table->property("windowEpoch").toInt());
+    CHECK(measures <= 4 * cells);
+}
+
+namespace {
+
+// The theme's default error colour, which the chart below draws only its band and its x line in.
+bool isErrColour(QColor const& colour) {
+    constexpr QRgb kErr = 0xc62828;
+    return std::abs(colour.red() - qRed(kErr)) <= 8 && std::abs(colour.green() - qGreen(kErr)) <= 8 &&
+           std::abs(colour.blue() - qBlue(kErr)) <= 8;
+}
+
+}  // namespace
+
+// Mutation: leave `xTicks`, `xLines` or `bands` out of the map ChartImpl::setData writes (the item then has none,
+// and nothing on the window is the error colour), or skip the bands in MorphChart.qml (no row then holds the band's
+// edge).
+TEST_CASE("qt_quick interpreter: a document chart's ticks, x line and band reach the item and are drawn",
+          "[qt_quick][interpreter][chart]") {
+    QtHarness h;
+    h.scene.window().resize(400, 300);
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "annotated",
+      "view": { "kind": "chart", "testId": "chart", "summary": "Annotated", "yMin": 0, "yMax": 10,
+        "series": [ { "points": { "lit": [ { "v": 2 }, { "v": 3 }, { "v": 4 } ] }, "y": { "row": "v" } } ],
+        "xTicks": [ { "value": 0, "label": "first" }, { "value": 2, "label": "last" } ],
+        "xLines": [ { "value": 1, "label": "change", "tone": "err" } ],
+        "bands": [ { "from": 6, "to": 8, "label": "zone", "tone": "err" } ] } })");
+    QQuickItem const* const item = QtHarness::widget("chart").item();
+    REQUIRE(item != nullptr);
+    QVariantMap const chart = item->property("chart").toMap();
+    QVariantList const ticks = chart.value(QStringLiteral("xTicks")).toList();
+    REQUIRE(ticks.size() == 2);
+    CHECK(ticks.at(1).toMap().value(QStringLiteral("text")).toString() == QStringLiteral("last"));
+    QVariantList const lines = chart.value(QStringLiteral("xLines")).toList();
+    REQUIRE(lines.size() == 1);
+    CHECK(lines.at(0).toMap().value(QStringLiteral("value")).toDouble() == 1.0);
+    CHECK(lines.at(0).toMap().value(QStringLiteral("tone")).toInt() == static_cast<int>(ui::Tone::Err));
+    QVariantList const bands = chart.value(QStringLiteral("bands")).toList();
+    REQUIRE(bands.size() == 1);
+    CHECK(bands.at(0).toMap().value(QStringLiteral("from")).toDouble() == 6.0);
+    CHECK(bands.at(0).toMap().value(QStringLiteral("to")).toDouble() == 8.0);
+    CHECK(bands.at(0).toMap().value(QStringLiteral("label")).toString() == QStringLiteral("zone"));
+    // Drawn: the band's two edges are rows of the error colour across most of the plot.
+    QImage const image = h.scene.window().grabWindow();
+    int wideRows = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        int count = 0;
+        for (int x = 0; x < image.width(); ++x) {
+            count += isErrColour(image.pixelColor(x, y)) ? 1 : 0;
+        }
+        wideRows += count > image.width() / 2 ? 1 : 0;
+    }
+    CHECK(wideRows >= 2);
 }

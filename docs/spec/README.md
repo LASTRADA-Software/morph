@@ -131,6 +131,8 @@ framework runs on the decoded action, on every dispatch path, before
 [`forms/sections.md`](forms/sections.md) — independently editable action drafts on one screen ·
 [`forms/instance_constraints.md`](forms/instance_constraints.md) — per-instance values in framework schema keys, for
 form definitions that are data ·
+[`forms/definition_values.md`](forms/definition_values.md) — fields defined at run time, carried by one compiled
+action and checked against the definition version they name ·
 [`forms/engine.md`](forms/engine.md) — the C++ forms engine: a form's model,
 rules, exact values and reactive session, headless ·
 [`table/engine.md`](table/engine.md) — sorting, filtering and view
@@ -194,6 +196,7 @@ for each action ·
 commands ·
 [`ui/view_tree.md`](ui/view_tree.md) ·
 [`ui/backend_contract.md`](ui/backend_contract.md) ·
+[`ui/chords.md`](ui/chords.md) ·
 [`ui/frontend.md`](ui/frontend.md) ·
 [`tui/frontend.md`](tui/frontend.md) — the view tree a screen mounts into,
 the widgets every renderer implements, the seam that picks a renderer at

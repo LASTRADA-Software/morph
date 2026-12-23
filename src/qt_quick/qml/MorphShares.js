@@ -52,3 +52,29 @@ function stretchNatural(members) {
     }
     return weights * ratio
 }
+// A child's own extent along one dimension: its fixed amount (`kind` 1), else @p implicit, within its bounds, a
+// negative bound being none; amounts and bounds count @p unit.
+function extentOf(kind, amount, implicit, minimum, maximum, unit) {
+    let extent = kind === 1 ? amount * unit : implicit
+    if (minimum >= 0)
+        extent = Math.max(extent, minimum * unit)
+    if (maximum >= 0)
+        extent = Math.min(extent, maximum * unit)
+    return extent
+}
+
+// @p cell's natural width: as `extentOf` gives it for @p widget, the cell as a MorphItem, else its implicit width.
+function naturalWidth(cell, widget, unit) {
+    if (!widget)
+        return cell.implicitWidth
+    return extentOf(widget.widthKind, widget.widthAmount, cell.implicitWidth, widget.minWidthUnits,
+                    widget.maxWidthUnits, unit)
+}
+
+// @p cell's natural height: as `extentOf` gives it for @p widget, the cell as a MorphItem, else its implicit height.
+function naturalHeight(cell, widget, unit) {
+    if (!widget)
+        return cell.implicitHeight
+    return extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
+                    widget.maxHeightUnits, unit)
+}

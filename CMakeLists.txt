@@ -691,6 +691,7 @@ target_sources(morph
         include/morph/offline/sync_worker.hpp
         include/morph/offline/file_offline_queue.hpp
         include/morph/offline/replay_ledger.hpp
+        include/morph/offline/apply_once.hpp
         include/morph/session/session.hpp
         include/morph/forms/derive.hpp
         include/morph/forms/field_errors.hpp
@@ -822,12 +823,15 @@ target_sources(morph
         include/morph/forms/sections.hpp
         include/morph/forms/views.hpp
         include/morph/forms/widget_hints.hpp
+        include/morph/journal/event_router.hpp
         include/morph/journal/outbox.hpp
         include/morph/offline/reconnect_coordinator.hpp
         include/morph/session/session_auth.hpp
         include/morph/util/tagged.hpp
         include/morph/util/json_write.hpp
         include/morph/forms/instance_constraints.hpp
+        include/morph/forms/definition_values.hpp
+        include/morph/forms/definition_check.hpp
         include/morph/forms/engine/field_model.hpp
         include/morph/forms/engine/rules.hpp
         include/morph/forms/engine/values.hpp
@@ -1454,7 +1458,6 @@ if(MORPH_BUILD_NET)
             FILES
                 include/morph/net/detail/sha1.hpp
                 include/morph/net/detail/ws_handshake.hpp
-                include/morph/net/detail/tcp_socket.hpp
                 include/morph/net/detail/ws_connection.hpp
                 include/morph/net/detail/ws_frame.hpp
                 include/morph/net/socket_server.hpp

@@ -181,6 +181,11 @@ inline std::filesystem::path pathFromUtf8(const char* utf8) {
 /// existing row's id (`INSERT ... ON CONFLICT ... DO NOTHING`, then a lookup
 /// on a no-op conflict). Empty keys (the default) are exempt, so keyless
 /// items behave exactly as `InMemoryOfflineQueue` does — never deduplicated.
+/// The `maxDepth()` check runs before the insert is attempted, so a keyed
+/// enqueue that would have been a dedup hit is also refused while the queue is
+/// full: a documented, accepted conservatism rather than an extra round trip.
+/// Every verb throws `SqliteOfflineQueueError` when a statement fails, the row
+/// count included, rather than reporting an empty queue.
 ///
 /// @par Crash safety
 /// `drain()` never deletes, so a crash between `drain()` and `markDone()`
@@ -202,14 +207,10 @@ inline std::filesystem::path pathFromUtf8(const char* utf8) {
 /// `IOfflineQueue`, "One owner"): every statement runs there, one at a time.
 /// The application's enqueue-on-failure path and `SyncWorker`'s drain share
 /// the queue by sharing that owner.
-class SqliteOfflineQueue : public IOfflineQueue {
+class SqliteOfflineQueue : public OwnedOfflineQueue<SqliteOfflineQueue, "SqliteOfflineQueue"> {
     class State;
 
 public:
-    using IOfflineQueue::drain;
-    using IOfflineQueue::enqueue;  // keep the two-arg and completion overloads visible
-    using IOfflineQueue::size;
-
     /// @brief `PRAGMA busy_timeout` set at construction: how long
     ///        a statement blocks on `SQLITE_BUSY` before giving up, in
     ///        milliseconds.
@@ -301,121 +302,13 @@ public:
     SqliteOfflineQueue(SqliteOfflineQueue&&) = delete;
     SqliteOfflineQueue& operator=(SqliteOfflineQueue&&) = delete;
 
-    /// @brief Inserts @p payload with an empty idempotency key. On the owner.
-    /// @param payload Serialised action to persist.
-    /// @return The new row's id (`SELECT last_insert_rowid()`).
-    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
-    /// @throws SqliteOfflineQueueError if a statement fails, including the
-    ///         row count the `maxDepth()` check reads.
-    [[nodiscard]] uint64_t enqueue(std::string payload) override {
-        return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload);
-    }
-
-    /// @brief Inserts @p payload carrying @p idempotencyKey in one write. On
-    ///        the owner. A non-empty key already present on a row is
-    ///        deduplicated: the existing row's id is returned and nothing new
-    ///        is inserted.
-    /// @param payload        Serialised action to persist.
-    /// @param idempotencyKey Stable dedup token; empty means "no dedup".
-    /// @return The new row's id, or the existing row's id on a dedup hit.
-    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
-    ///         Checked before the insert is attempted, so a call that would
-    ///         have resolved to a dedup hit (inserting nothing) can also be
-    ///         rejected when the queue happens to be full at the same time —
-    ///         a documented, accepted conservatism rather than an extra
-    ///         round trip to special-case it.
-    /// @throws SqliteOfflineQueueError if a statement fails, including the
-    ///         row count the `maxDepth()` check reads.
-    [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
-        return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload, idempotencyKey);
-    }
-
-    /// @brief Returns all pending rows in ascending-id (enqueue) order. On the owner.
-    /// @return Snapshot of all pending items; the table is unchanged.
-    [[nodiscard]] std::vector<QueueItem> drain() const override {
-        return _owned.read("SqliteOfflineQueue::drain").drain();
-    }
-
-    /// @brief Deletes the row identified by @p itemId, on the owner. No-op if absent.
-    ///
-    /// Called off the owner, the delete is posted there and this returns at
-    /// once; a statement that fails there is logged, and the row stays queued.
-    /// @param itemId Id returned by the corresponding `enqueue()` call.
-    void markDone(uint64_t itemId) override {
-        _owned.apply("SqliteOfflineQueue::markDone", [itemId](State& state) { state.markDone(itemId); });
-    }
-
-    /// @brief Persists an updated attempt count for @p itemId, on the owner.
-    ///        No-op if absent.
-    /// @param itemId   Id of the item whose count changed.
-    /// @param attempts New cumulative attempt count to store.
-    void setAttempts(uint64_t itemId, Attempts attempts) override {
-        _owned.apply("SqliteOfflineQueue::setAttempts",
-                     [itemId, attempts](State& state) { state.setAttempts(itemId, attempts); });
-    }
-
-    /// @brief Returns the number of pending rows. On the owner.
-    /// @return Current pending item count (`COUNT(*)` against the table).
-    /// @throws SqliteOfflineQueueError if the count cannot be read (a locked
-    ///         database, an I/O error), rather than reporting an empty queue.
-    [[nodiscard]] std::size_t size() const override { return _owned.read("SqliteOfflineQueue::size").size(); }
-
-    /// @brief Returns the configured maximum depth, or `std::nullopt` if
-    ///        unbounded. Callable anywhere: fixed at construction.
-    /// @return The capacity `enqueue()` enforces, or `std::nullopt` if none.
-    [[nodiscard]] std::optional<std::size_t> maxDepth() const override { return _maxDepth; }
-
-protected:
-    /// @brief Stamps an idempotency key onto an already-inserted row, on the
-    ///        owner. No-op if @p itemId is absent. Reachable only if a caller
-    ///        invokes the base `IOfflineQueue::enqueue(payload, key)` default
-    ///        through an `IOfflineQueue&` -- this class's own
-    ///        `enqueue(payload, key)` override above stamps the key inline in
-    ///        the same INSERT instead.
-    /// @param itemId         Id of the row to stamp.
-    /// @param idempotencyKey Key to store.
-    void setIdempotencyKey(uint64_t itemId, std::string idempotencyKey) override {
-        _owned.apply("SqliteOfflineQueue::setIdempotencyKey",
-                     [itemId, idempotencyKey = std::move(idempotencyKey)](State& state) mutable {
-                         state.setIdempotencyKey(itemId, idempotencyKey);
-                     });
-    }
-
-    /// @brief Enqueues on the owner, answered on @p replyExec.
-    /// @param replyExec      Where the answer is delivered.
-    /// @param payload        Serialised action to persist.
-    /// @param idempotencyKey Stable dedup token; may be empty.
-    /// @return The row's id, or the enqueue's error.
-    [[nodiscard]] ::morph::async::Completion<uint64_t> askEnqueue(::morph::exec::IExecutor& replyExec,
-                                                                  std::string payload,
-                                                                  std::string idempotencyKey) override {
-        return _owned.ask<uint64_t>("SqliteOfflineQueue::enqueue", replyExec,
-                                    [payload = std::move(payload), idempotencyKey = std::move(idempotencyKey)](
-                                        State& state) mutable { return state.enqueue(payload, idempotencyKey); });
-    }
-
-    /// @brief Reads every pending row on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending items, or the read's error.
-    [[nodiscard]] ::morph::async::Completion<std::vector<QueueItem>> askDrain(
-        ::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::vector<QueueItem>>("SqliteOfflineQueue::drain", replyExec,
-                                                  [](State& state) { return state.drain(); });
-    }
-
-    /// @brief Counts the rows on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending item count.
-    [[nodiscard]] ::morph::async::Completion<std::size_t> askSize(::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::size_t>("SqliteOfflineQueue::size", replyExec,
-                                       [](State& state) { return state.size(); });
-    }
-
 private:
+    friend OwnedOfflineQueue;
+
     /// Adopts @p state, built by the public constructor, and copies out what
     /// is fixed at construction so it can be read from any thread.
     SqliteOfflineQueue(::morph::exec::IExecutor& owner, std::shared_ptr<State> state)
-        : _maxDepth{state->maxDepth()},
+        : OwnedOfflineQueue{state->maxDepth()},
           _synchronousLevel{state->synchronousLevel()},
           _journalMode{state->journalMode()},
           _owned{owner, std::move(state)} {}
@@ -913,7 +806,6 @@ private:
         detail::CachedStatement _dataVersion{"PRAGMA data_version;"};
     };
 
-    std::optional<std::size_t> _maxDepth;
     // SQLite's numeric synchronous level, read back at construction.
     int _synchronousLevel{-1};
     // The mode the database actually ended up in, as read back at construction

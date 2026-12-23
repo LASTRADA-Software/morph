@@ -167,12 +167,26 @@ failure. The surfaces, each with the same rule:
   `The table's arrangement could not be saved: …`. A `Refused` the store answers itself keeps the reason the store
   gave: that is the store's answer, not an exception. A `TableStates` built outside a session words such a failure
   with `failureText` unless given `wordFailures`, since its `onSaveFailed` handler is then host code, not a screen.
+- **A table's saved-views messages.** A `TableViews` load, save or publish whose store completion fails, or whose
+  store call throws, words the failure through its `TableStates` (`TableStates::worded`, the same `wordFailures`
+  wording): `The saved views could not be loaded: …`, `Views could not be saved: …` and
+  `This view could not be published: …` end with the refusal's text or the sentence. A `Refused` or `Conflict` the
+  store answers keeps its own words, and so does a document that does not read. Over a `TableStates` with no
+  `wordFailures`, built outside a session, the message carries the exception's `what()`, and nothing after the
+  prefix for a failure that is not a `std::exception`.
 
 Text that is not shown to a person keeps the exception's own text (`detail::failureText`): the problem a table
 reports when its stored state cannot be loaded, which goes to the diagnostics a client logs; the error a
-`PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line. The saved-views
-messages of `TableViews` (`The saved views could not be loaded: …`, `Views could not be saved: …`) do not yet follow
-the rule and still carry the exception's text.
+`PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line.
+
+**The development inspector is a developer surface, not a person's.** The reason for hiding a failure's text is that
+the person cannot act on it; a developer can, and the inspector exists only in development mode
+([`inspector.md`](inspector.md)). So beside the `error` it shows, a query's cache entry and a mutation keep the
+failure's own text, and the inspector's `lastError` carries that text: `detail::failureText` for a failure that is an
+exception, a refusal's `what()`, and for a failure the framework raises without one (a reply that is not a document
+value, a model alias with no instance) the text it logs. Its `shownError` carries the `error` a person is shown. Both
+are set by the same failure and cleared by the same success, so they never describe two different failures. Nothing a
+document reads holds the kept text: `error`, `errorKind` and `refusal` are unchanged.
 
 `errorKind` is unchanged: `offline`, `timeout` and the other kinds still tell a screen which failure it was, and a
 document words those itself. A failure that is not a `std::exception` is treated the same, and logged as

@@ -4,6 +4,7 @@
 // change of its record, which replies it ignores, and what it drops when the total shrinks or too many pages are
 // held.
 
+#include <array>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -33,30 +34,43 @@ struct Entry {
 
 std::int64_t contentOf(Entry const& entry) { return entry.key + (entry.edited ? 1000 : 0); }
 
+// A typed row holding one integer, declaring the levels the cases name, so a typed window admits them.
+struct LeveledInt {
+    int value = 0;
+    static constexpr std::array<ColumnLevel, 5> columnLevels() noexcept {
+        return {{{.column = "v", .level = "a"},
+                 {.column = "v", .level = "b"},
+                 {.column = "v", .level = "broken"},
+                 {.column = "v", .level = "later"},
+                 {.column = "v", .level = "slow"}}};
+    }
+};
+
 // A window of typed rows whose row is its content, and whose key is the content modulo 1000.
 struct IntRows {
-    using Window = PageWindow<int>;
+    using Window = PageWindow<LeveledInt>;
 
     static Window make(std::int64_t pageSize, std::size_t maxPages, bool keyed = true, std::size_t maxKeys = 10) {
         return Window{
             pageSize, maxPages,
-            keyed ? RowKey<int>{[](int const& row) { return RowId{std::int64_t{row % 1000}}; }} : RowKey<int>{},
+            keyed ? RowKey<LeveledInt>{[](LeveledInt const& row) { return RowId{std::int64_t{row.value % 1000}}; }}
+                  : RowKey<LeveledInt>{},
             maxKeys};
     }
 
-    static Page<int> page(std::int64_t first, std::int64_t count, std::optional<std::int64_t> total) {
-        Page<int> out;
+    static Page<LeveledInt> page(std::int64_t first, std::int64_t count, std::optional<std::int64_t> total) {
+        Page<LeveledInt> out;
         for (std::int64_t at = 0; at < count; ++at) {
-            out.rows.push_back(static_cast<int>(first + at));
+            out.rows.push_back(LeveledInt{.value = static_cast<int>(first + at)});
         }
         out.total = total;
         return out;
     }
 
-    static Page<int> keyed(std::vector<Entry> const& entries, std::optional<std::int64_t> total) {
-        Page<int> out;
+    static Page<LeveledInt> keyed(std::vector<Entry> const& entries, std::optional<std::int64_t> total) {
+        Page<LeveledInt> out;
         for (auto const& entry : entries) {
-            out.rows.push_back(static_cast<int>(contentOf(entry)));
+            out.rows.push_back(LeveledInt{.value = static_cast<int>(contentOf(entry))});
             out.indices.push_back(entry.index);
         }
         out.total = total;
@@ -69,7 +83,7 @@ struct IntRows {
 
     static std::optional<std::int64_t> at(Window const& window, std::int64_t index) {
         auto const* const row = window.row(index);
-        return row == nullptr ? std::nullopt : std::optional<std::int64_t>{*row};
+        return row == nullptr ? std::nullopt : std::optional<std::int64_t>{row->value};
     }
 };
 

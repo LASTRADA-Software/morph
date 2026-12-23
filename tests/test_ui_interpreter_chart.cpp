@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ui_interpreter_support.hpp"
@@ -436,4 +438,157 @@ TEST_CASE("chart: x positions whose range overflows draw nothing, with a report"
         CHECK((chartProp(h, "series") == "[]") == item.overflows);
         CHECK(reported(h, "overflow its arithmetic") == (item.overflows ? 1 : 0));
     }
+}
+
+namespace {
+
+// A recorded range `[lo,hi]` as its two numbers.
+std::pair<double, double> rangeOf(std::string const& text) {
+    std::size_t const comma = text.find(',');
+    return {std::stod(text.substr(1, comma - 1)), std::stod(text.substr(comma + 1, text.size() - comma - 2))};
+}
+
+// A chart over @p view's keys, with @p state.
+std::string chartDocument(std::string_view view, std::string_view state = "{}") {
+    return std::format(R"({{ "vocab": "ui/1", "id": "axes", "state": {},
+      "view": {{ "kind": "chart", "testId": "chart", {} }} }})",
+                       state, view);
+}
+
+}  // namespace
+
+// Mutation: keep the points' xLabels beside given ticks (the series then records `a@0`), or skip sorting the given
+// ticks (`xTicks` then starts with 10 mm).
+TEST_CASE("chart: a sieve curve on a log horizontal axis, labelled by the ticks the document gives",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(R"("summary": "Grading curve", "xScale": "log", "yMin": 0, "yMax": 100,
+      "series": [ { "points": { "lit": [ { "s": 1, "p": 10, "l": "a" }, { "s": 10, "p": 60, "l": "b" } ] },
+                    "x": { "row": "s" }, "y": { "row": "p" }, "xLabel": { "row": "l" } } ],
+      "xTicks": [ { "value": 10, "label": "10 mm" }, { "value": 1, "label": "1 mm" } ],
+      "xLines": [ { "value": 2, "label": "d50", "tone": "info", "style": "dotted" } ])"));
+    // Powers of ten sit at their exponents exactly.
+    CHECK(chartProp(h, "xTicks") == "[1 mm@0,10 mm@1]");
+    CHECK(chartProp(h, "series") == "[;true;[@0,10;;|@1,60;;]]");
+    // The axis runs from 0.5 to 20: the 1-2-5 steps strictly outside 1 and 10.
+    auto const [low, high] = rangeOf(chartProp(h, "xRange"));
+    CHECK(low == Catch::Approx(-0.30102999566398120).epsilon(1e-12));
+    CHECK(high == Catch::Approx(1.3010299956639812).epsilon(1e-12));
+    std::string const lines = chartProp(h, "xLines");
+    CHECK(lines.starts_with("[d50@0.30102999566398"));
+    CHECK(lines.ends_with(";info;dotted]"));
+    CHECK(chartProp(h, "yRange") == "[0,100]");
+    CHECK(chartProp(h, "summary") == "Grading curve");
+    CHECK(h.diagnostics.empty());
+}
+
+// Mutation: draw a value at or below 0 as a gap rather than leaving it out (the series then records `gap`), or tick
+// a log axis linearly (`yTicks` then holds 200, 400, ...).
+TEST_CASE("chart: a log value axis ticks its powers of ten and leaves out values at or below 0, reported once",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(R"("summary": "s", "yScale": "log",
+      "series": [ { "points": { "lit": [ { "v": 3 }, { "v": 0 }, { "v": 40 }, { "v": -1 }, { "v": 700 } ] },
+                    "y": { "row": "v" } } ])"));
+    CHECK(chartProp(h, "yTicks") == "[10@1,100@2,1000@3]");
+    auto const [low, high] = rangeOf(chartProp(h, "yRange"));
+    CHECK(low == Catch::Approx(0.30102999566398120).epsilon(1e-12));
+    CHECK(high == 3.0);
+    std::string const series = chartProp(h, "series");
+    CHECK(std::ranges::count(series, '|') == 2);
+    CHECK(series.starts_with("[;true;[@0,"));
+    CHECK(series.contains("|@2,"));
+    CHECK(series.contains("|@4,2.845"));
+    CHECK_FALSE(series.contains("gap"));
+    CHECK(reported(h, "a logarithmic axis holds numbers above 0") == 1);
+}
+
+// Mutation: read a date on a log horizontal axis as its milliseconds (the point is then kept and not reported).
+TEST_CASE("chart: a log horizontal axis leaves out a date and a 0, and ticks its 1-2-5 steps",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(R"("summary": "s", "xScale": "log",
+      "series": [ { "points": { "lit": [ { "x": "2026-01-01", "v": 1 }, { "x": 5, "v": 2 }, { "x": 0, "v": 3 } ] },
+                    "x": { "row": "x" }, "y": { "row": "v" } } ])"));
+    std::string const series = chartProp(h, "series");
+    CHECK(std::ranges::count(series, '|') == 0);
+    CHECK(series.ends_with(",2;;]]"));
+    // 5 alone spans 2 to 10, which holds one power of ten: the ticks are its 1-2-5 steps.
+    std::string const ticks = chartProp(h, "xTicks");
+    CHECK(ticks.starts_with("[2@0.30102999566398"));
+    CHECK(ticks.contains(",5@0.69897000433601"));
+    CHECK(ticks.ends_with(",10@1]"));
+    CHECK(reported(h, "a logarithmic axis holds numbers above 0") == 1);
+}
+
+// Mutation: label the axis by the lines whenever there are three (`yTicks` is then empty).
+TEST_CASE("chart: given ticks label the value axis beside three lines, sorted, each value once, inside a fixed end",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(
+        R"("summary": "s", "yMax": 102,
+      "series": [ { "points": { "lit": [ { "v": 99 }, { "v": 101 } ] }, "y": { "row": "v" } } ],
+      "lines": [ { "value": 99 }, { "value": 100 }, { "value": 101 } ],
+      "yTicks": [ { "value": 100, "label": "target" }, { "value": { "ref": "dup" } }, { "value": { "lit": { "num": 995, "den": 10, "dp": 1 } } },
+                  { "value": 103 }, { "value": 101, "label": { "ref": "long" } } ])",
+        R"({ "dup": { "init": 100 }, "long": { "init": "a label that runs well past thirty-two characters" } })"));
+    CHECK(chartProp(h, "yTicks") == "[99.5@99.5,target@100,101@101]");
+    CHECK(chartProp(h, "lines") == "[99@99;neutral;solid,100@100;neutral;solid,101@101;neutral;solid]");
+    // The ticks are held by the axis, 103 too, before `yMax` fixes its upper end.
+    CHECK(chartProp(h, "yRange") == "[98.8,102]");
+    CHECK(reported(h, "a chart's ticks list each value once") == 1);
+    CHECK(reported(h, "a tick's label is at most 32 characters") == 1);
+}
+
+// Mutation: leave the bands out of the values the axis holds (`yRange` is then [0.95,2.05]).
+TEST_CASE("chart: bands are held by the value axis, cut at a fixed end, and one running downward is reported",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(
+        R"("summary": "Bands", "yMax": 12,
+      "series": [ { "points": { "lit": [ { "v": 1 }, { "v": 2 } ] }, "y": { "row": "v" } } ],
+      "bands": [ { "from": 0, "to": 10, "label": "zone", "tone": "warn" }, { "from": { "ref": "lo" }, "to": 3 },
+                 { "from": { "lit": { "num": 15, "den": 10, "dp": 1 } }, "to": 20 }, { "from": 13, "to": 14 } ])",
+        R"({ "lo": { "init": 5 } })"));
+    CHECK(chartProp(h, "yRange") == "[-1,12]");
+    CHECK(chartProp(h, "bands") == "[zone@0..10;warn,@1.5..12;neutral]");
+    CHECK(reported(h, "a band's `from` is below its `to`") == 1);
+    // A band adds nothing to the text alternative.
+    CHECK(chartProp(h, "summary") == "Bands");
+}
+
+// Mutation: read an x line's date on an index axis as its milliseconds (`xRange` then spans to 1.7e12).
+TEST_CASE("chart: an x line on an index axis is held by it, and a date there is reported",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(R"("summary": "s",
+      "series": [ { "points": { "lit": [ { "v": 1 }, { "v": 2 }, { "v": 3 } ] }, "y": { "row": "v" } } ],
+      "xLines": [ { "value": 5, "label": "change", "tone": "err", "style": "dashed" }, { "value": "2026-01-01" } ])"));
+    CHECK(chartProp(h, "xLines") == "[change@5;err;dashed]");
+    CHECK(chartProp(h, "xRange") == "[-0.25,5.25]");
+    CHECK(reported(h, "without `x`, a chart's x ticks and x lines are numbers") == 1);
+}
+
+// Mutation: drop the check on computed ends of a log axis (`yRange` then starts at the logarithm of 0).
+TEST_CASE("chart: a computed yMin at 0 on a log axis is reported, and the values' range is kept",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(chartDocument(R"("summary": "s", "yScale": "log", "yMin": { "ref": "lo" },
+      "series": [ { "points": { "lit": [ { "v": 10 }, { "v": 100 } ] }, "y": { "row": "v" } } ])",
+                                        R"({ "lo": { "init": 0 } })"));
+    // 10 to 100 spans 5 to 200.
+    auto const [low, high] = rangeOf(chartProp(h, "yRange"));
+    CHECK(low == Catch::Approx(0.69897000433601886).epsilon(1e-12));
+    CHECK(high == Catch::Approx(2.3010299956639812).epsilon(1e-12));
+    CHECK(reported(h, "`yMin` and `yMax` on a logarithmic axis are above 0") == 1);
+}
+
+// A chart that gives no ticks, bands or x lines records none of them, so its log reads as it did without them.
+TEST_CASE("chart: a chart without the new parts records no xTicks, xLines or bands", "[ui][interpreter][chart]") {
+    Harness h;
+    auto screen = h.mount(simpleChart(R"({ "lit": [ { "v": 1 }, { "v": 2 } ] })", "[]"));
+    auto const id = h.byTestId("Chart", "chart");
+    CHECK_FALSE(h.backend.hasProp(id, "xTicks"));
+    CHECK_FALSE(h.backend.hasProp(id, "xLines"));
+    CHECK_FALSE(h.backend.hasProp(id, "bands"));
 }

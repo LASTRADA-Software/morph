@@ -100,6 +100,14 @@ std::atomic<bool>& flowSlowRelease() {
     static std::atomic<bool> release{false};
     return release;
 }
+// Holds a FlowStepOne labelled `kHeldLabel` inside execute() until set, so a
+// test can make a switch's cancel land while the call is certainly still
+// running, however slowly the test thread reaches it.
+std::atomic<bool>& flowHeldRelease() {
+    static std::atomic<bool> release{true};
+    return release;
+}
+constexpr char const* kHeldLabel = "held until the switch cancels it";
 }  // namespace
 
 struct FlowStepSlow {
@@ -121,6 +129,9 @@ struct FlowTestModel {
 
     FlowStepOneResult execute(const FlowStepOne& action) {
         std::this_thread::sleep_for(std::chrono::milliseconds{50});
+        while (action.label == kHeldLabel && !flowHeldRelease().load()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+        }
         // A sentinel label to let a test deterministically fail one specific
         // fire of FlowStepOne (e.g. a stale, already-superseded one) without
         // needing a real backend-switch race.
@@ -381,11 +392,26 @@ TEST_CASE("FlowSession: set<> on an action that is not the current step throws",
     CHECK_THROWS_AS(flow.set<&FlowStepTwo::note>(std::string{"too early"}), std::logic_error);
 }
 
+namespace {
+// Releases the held FlowStepOne once its pending call is rejected. The switch
+// destroys this backend after cancelling it, and the destruction waits for the
+// running call, so the release has to come from the cancel itself.
+class ReleasingLocalBackend : public morph::backend::LocalBackend {
+public:
+    using LocalBackend::LocalBackend;
+    void cancelPending(const std::exception_ptr& exc) override {
+        LocalBackend::cancelPending(exc);
+        flowHeldRelease().store(true);
+    }
+};
+}  // namespace
+
 TEST_CASE("FlowSession: backend switch mid-flight surfaces BackendChangedError on the flow's onError", "[flows]") {
     morph::exec::ThreadPoolExecutor pool{2};
     morph::exec::MainThreadExecutor cbExec;
-    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    morph::bridge::Bridge bridge{std::make_unique<ReleasingLocalBackend>(pool), cbExec};
     morph::bridge::BridgeHandler<FlowTestModel> handler{bridge, &cbExec};
+    REQUIRE(handler.isBound());
 
     std::atomic<bool> sawBackendChanged{false};
     morph::flows::FlowSession<FlowTestModel, FlowStepOne, FlowStepTwo> flow{
@@ -398,7 +424,9 @@ TEST_CASE("FlowSession: backend switch mid-flight surfaces BackendChangedError o
             }
         }};
 
-    flow.set<&FlowStepOne::label>(std::string{"racing"});  // starts a 50ms fire (see FlowTestModel)
+    // The fire is still running when the switch cancels it: it is held until the cancel.
+    flowHeldRelease().store(false);
+    flow.set<&FlowStepOne::label>(std::string{kHeldLabel});
     bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
 
     REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return sawBackendChanged.load(); }));

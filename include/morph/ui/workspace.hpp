@@ -48,8 +48,12 @@ struct WorkspaceTab {
 
 /// @brief Where a workspace draws the active screen's head row.
 enum class HeadPlacement : std::uint8_t {
-    /// @brief Above each page, inside the workspace.
+    /// @brief Above each page, inside the workspace; the tab strip carries the title.
     InPage,
+    /// @brief Above each page, inside the workspace, under a title line of the head's own: the screen's title in the
+    ///        role and runs it asks for, with an `Inline` lead beside it. For a host whose top bar holds no title, so
+    ///        a lone tab, whose strip is hidden, still shows it.
+    InPageTitled,
     /// @brief Nowhere: the host mounts `headPartsForActive()` where it chooses, and a page holds only its screen.
     External,
 };
@@ -227,8 +231,8 @@ public:
     [[nodiscard]] HeadParts headPartsForActive() const;
 
     /// @brief Where the active tab's head puts its lead. A tracked read.
-    /// @return The place; `Below` with no active tab. With the head in the page (`HeadPlacement::InPage`) the tab
-    ///         bar carries the title, so `Inline` reads as `Below` there.
+    /// @return The place; `Below` with no active tab. With `HeadPlacement::InPage` the tab bar carries the title, so
+    ///         `Inline` reads as `Below` there.
     [[nodiscard]] LeadPlacement activeLeadPlacement() const;
 
     /// @brief Whether the active tab's head is a single line: it has no eyebrow, and its lead is not drawn under the
@@ -419,6 +423,8 @@ private:
 
     // The head's eyebrow as a muted text, hidden while there is none.
     [[nodiscard]] Text buildHeadEyebrow(WorkspaceTabId tab) const;
+    // The in-page title line of `HeadPlacement::InPageTitled`: the title and the `Inline` lead.
+    [[nodiscard]] Row buildTitleLine(WorkspaceTabId tab) const;
 
     // Whether the head has a subtitle or a badge.
     [[nodiscard]] bool leadHasContent(WorkspaceTabId tab) const;

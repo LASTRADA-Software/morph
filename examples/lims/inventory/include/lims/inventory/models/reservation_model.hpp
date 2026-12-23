@@ -19,16 +19,17 @@ namespace lims {
 /// @brief One bench's reservations for one sample: the lots its analyses will consume.
 ///
 /// One private instance per bench (a screen registers its own). The instance names its reservation rows with a token
-/// of its own, so a second instance of the same principal is another bench. Destroying the instance deletes its rows:
-/// that is what happens when its screen unmounts, and when the server reclaims the instance because the connection
-/// that registered it closed. A reservation also lapses an hour after the last one, with no timer: a lapsed row
-/// counts for nothing.
+/// of its own, so a second instance of the same principal is another bench. When the server reclaims the instance
+/// (its screen unmounts, or the connection that registered it closes), it runs `ReleaseReservation` on it first, so
+/// the rows are deleted by an action and a bench watching the lots is told. Where no server reclaims it (a local
+/// backend), destroying the instance deletes what it still holds, and nobody is told. A reservation also lapses an
+/// hour after the last one, with no timer: a lapsed row counts for nothing.
 class ReservationModel {
 public:
     /// @brief Names this bench with a fresh random token.
     ReservationModel();
 
-    /// @brief Deletes this bench's reservation. A failure is logged, never thrown.
+    /// @brief Deletes the reservation this bench still holds. A failure is logged, never thrown.
     ~ReservationModel();
     ReservationModel(ReservationModel const&) = delete;
     ReservationModel& operator=(ReservationModel const&) = delete;
@@ -78,4 +79,5 @@ BRIDGE_REGISTER_EFFECTS(lims::ReserveForSample, ::morph::effects::changes<lims::
 BRIDGE_DECLARE_ACTION(lims::ReservationModel, lims::ReleaseReservation, "ReleaseReservation")
 BRIDGE_REGISTER_EFFECTS(lims::ReleaseReservation, ::morph::effects::changes<lims::ReservationView>,
                         ::morph::effects::changes<lims::LotStockView>)
+BRIDGE_REGISTER_RECLAIM(lims::ReservationModel, lims::ReleaseReservation)
 // NOLINTEND(misc-const-correctness)

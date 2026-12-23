@@ -196,10 +196,76 @@ arise here>`. A bare `n/a` is not an answer.
   some CI leg, or the gap is filed.
 - **Limits and closed sets.** A limit is enforced before the resource it
   bounds is spent, and a test shows it. A dispatch over node kinds or ops is a
-  `switch` over an `enum` without `default` (the build already runs
-  `-Wswitch-enum`), never a fallback that silently accepts a new kind. The
+  `switch` over an `enum` that lists every enumerator, so `-Wswitch-enum` names
+  it when a kind is added; never a fallback that silently accepts a new kind.
+  The build also runs `-Wswitch-default`, so the switch keeps a `default:`
+  beside the last case, with a comment saying it is there only for that
+  warning. The
   return of every C call that can fail (`sqlite3_step`, `fflush`, `fsync`) is
   checked.
+
+## Running the tests
+
+Run the tests a change can break, not the whole suite. CI runs every test on
+every platform; the local run exists to catch a break before a push, and the
+full suite costs most of an hour of CPU to say the same thing.
+
+```sh
+cmake --preset cl-qt-release      # once; any Ninja preset whose legs the change touches
+python3 scripts/affected_tests.py --build build/cl-qt-release --build-first --run
+```
+
+`scripts/affected_tests.py` measures the change against the merge-base with
+`origin/master` (`--base` to change it, `--files` to name paths), builds only
+the test binaries the change reaches, and runs only the test cases it can
+reach, through `ctest`. It decides that from the build's own records, not from
+a hand-kept map:
+
+- a changed test source runs the cases defined in it;
+- a changed header runs every case whose translation unit includes it;
+- a changed library source counts as a change to the header it implements
+  (the one of its name beside it or in its module under `include/morph`,
+  never another module's header of the same name), and every library source
+  that includes a changed header counts as changed too, so a test that
+  reaches the code through another header is still run.
+
+Breaking `TableViews::find` and running two whole test binaries showed 11
+failing cases; all 11 were in the script's selection of 1444 of 2585.
+`--build-first` never builds a target that a ctest case builds itself, such
+as a link check that must fail.
+
+Rules:
+
+- **Read what the script reports, not only its exit code.** A file listed as
+  *not built in this configuration* (a Qt file in a Qt-off build, POSIX code
+  on Windows) has no local test at all. Configure a preset that builds it, or
+  say in the pull request that only CI tests it.
+- **A build-system change runs everything.** When `CMakeLists.txt`, `cmake/`,
+  `CMakePresets.json` or `vcpkg.json` changed, the script exits 2 and selects
+  nothing; re-configure and run the full suite of the binaries you changed.
+- **Run a new test on its own first**, failing before the fix and passing
+  after (*Fails without the fix* above): `ctest --test-dir <build> -R "<name>"`.
+- **Qt tests run off screen.** `QT_QPA_PLATFORM=offscreen` must be set for
+  any Qt or Qt Quick test binary run by hand; the script sets it when it is
+  unset. Without it the tests open windows on the desktop.
+- **Build only named targets**, `cmake --build <build> --target <binary>`,
+  never the default target: it builds every example and test binary.
+- **Compile as few times as you can.** A build here takes minutes to hours.
+  Reading, writing and reasoning about code takes seconds. So make the whole
+  change first: library, tests, spec, and every call site it moves. Then
+  build once. Don't rebuild to check one edit at a time. Read the code to
+  settle a question about it rather than compiling an experiment. The
+  exceptions are the runs a fix needs: the new test failing before the fix,
+  then passing after it.
+- **Compare failures by name against the base** when a binary already fails
+  on the base in this environment (font metrics under `offscreen`); a count
+  hides a swap.
+
+The selection follows includes, so a test that reaches the changed code only
+through a callback or a type-erased handle made elsewhere is missed, and so is
+a library source whose header has another name and no private header beside
+it that only sources of other names implement. That is the trade for not
+running everything; CI is the complete check.
 
 ## Adding or changing an action
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import "MorphShares.js" as Shares
 
 // A grid: children row-major in its tracks, `gap` (a spacing step) apart; a child's span widens it. Without `tracks`
 // it has `columns` equal stretch tracks, as wide by nature as `columns` times the widest cell. `place` lays every
@@ -76,30 +77,12 @@ MorphWidget {
         }
     }
 
-    // A cell's own extent along one dimension: its fixed amount, else its implicit extent, within its bounds.
-    function extentOf(kind: int, amount: int, implicit: real, minimum: int, maximum: int, unit: real): real {
-        let extent = kind === 1 ? amount * unit : implicit
-        if (minimum >= 0)
-            extent = Math.max(extent, minimum * unit)
-        if (maximum >= 0)
-            extent = Math.min(extent, maximum * unit)
-        return extent
-    }
-
     function naturalWidth(cell: Item): real {
-        const widget = cell as MorphItem
-        if (!widget)
-            return cell.implicitWidth
-        return root.extentOf(widget.widthKind, widget.widthAmount, cell.implicitWidth, widget.minWidthUnits,
-                             widget.maxWidthUnits, Theme.unitWidth)
+        return Shares.naturalWidth(cell, cell as MorphItem, Theme.unitWidth)
     }
 
     function naturalHeight(cell: Item): real {
-        const widget = cell as MorphItem
-        if (!widget)
-            return cell.implicitHeight
-        return root.extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
-                             widget.maxHeightUnits, Theme.unitHeight)
+        return Shares.naturalHeight(cell, cell as MorphItem, Theme.unitHeight)
     }
 
     // Lays the shown cells out by the tracks, as the terminal does: row-major, a cell whose span does not fit the

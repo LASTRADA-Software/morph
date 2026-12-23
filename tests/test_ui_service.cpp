@@ -8,10 +8,13 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
+#include <morph/ui/author.hpp>
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/chat/panel.hpp>
 #include <morph/ui/service.hpp>
@@ -269,6 +272,201 @@ TEST_CASE("UiRegistry::addFile refuses what it cannot serve", "[ui-service][regi
             "the app document's id is `app`");
 }
 
+// Spec rule: a file is admitted exactly when the `ok` reply carrying it fits `kMaxEnvelopeBytes` whatever call id the
+// request carries. The reply's size is measured here by encoding it with the widest call id. Mutation: measure the
+// reply with call id 0 (the file one byte over is admitted, and a reply to a request with a long call id overflows).
+TEST_CASE("UiRegistry admits a file exactly when its reply fits one envelope with any call id",
+          "[ui-service][registry]") {
+    auto const replyBytes = [](std::string const& body) {
+        return morph::wire::encode(morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max(), body)).size();
+    };
+    // A control byte is six bytes on the wire, so a file inside kMaxFileBytes reaches the envelope bound.
+    std::size_t const frame = replyBytes("y") - 1;
+    std::size_t const room = morph::wire::kMaxEnvelopeBytes - frame;
+    std::string const atBound = std::string(room / 6, '\x01') + std::string(room % 6, 'y');
+    REQUIRE(atBound.size() <= morph::ui::kMaxFileBytes);
+    REQUIRE(replyBytes(atBound) == morph::wire::kMaxEnvelopeBytes);
+
+    UiRegistry registry = emptyRegistry();
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "fits", atBound))) == "<accepted>");
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "over", atBound + "y"))) ==
+            "the file does not fit one envelope once escaped");
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "quote", "\"" + atBound))) ==
+            "the file does not fit one envelope once escaped");
+}
+
+// Spec rule: the registry's computed reply size and `wire::encode`'s output agree on every body. `wire::encode` owns
+// the escaping; the arithmetic is a second copy of it, so this feeds both the same inputs. Mutation: count a control
+// byte as two bytes, or `"` as one (a single-byte body disagrees).
+TEST_CASE("okReplyBytes agrees with wire::encode on every byte and on awkward bodies", "[ui-service][registry]") {
+    auto const encoded = [](std::string const& body) {
+        return morph::wire::encode(morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max(), body)).size();
+    };
+    for (int byte = 0; byte < 256; ++byte) {
+        std::string const body(1, static_cast<char>(byte));
+        CAPTURE(byte);
+        CHECK(morph::ui::detail::okReplyBytes(body) == encoded(body));
+    }
+    std::vector<std::string> const bodies{
+        "",
+        R"("\"\\)",
+        std::string("a\0b", 3),
+        "\xc3\xa9\xe4\xb8\xad\xf0\x9f\x98\x80",
+        "\xff\xfe\xc3\x80\x80",
+        "\x7f\x1f\x01\n\r\t\b\f\x0b",
+        "</script>\u2028",
+        R"({"vocab":"ui/1","text":"a \"quoted\" \\ path\n"})",
+        std::string(1000, '\x01') + "\"",
+        std::string(morph::ui::kMaxFileBytes, 'a'),
+        std::string(morph::ui::kMaxFileBytes, '\x01'),
+    };
+    for (std::string const& body : bodies) {
+        CAPTURE(body.size());
+        CHECK(morph::ui::detail::okReplyBytes(body) == encoded(body));
+    }
+}
+
+namespace {
+
+// How many questions a catalog was asked: every validation of a document asks its catalog about the models and
+// actions it names, so a registration that asks none beyond a fixed set validated nothing more.
+struct Questions {
+    std::size_t asked = 0;
+};
+
+morph::ui::Catalog counted(morph::ui::Catalog const& inner, std::shared_ptr<Questions> const& questions) {
+    morph::ui::Catalog out;
+    out.model = [inner, questions](std::string_view typeId) {
+        ++questions->asked;
+        return inner.model(typeId);
+    };
+    out.action = [inner, questions](std::string_view actionId) {
+        ++questions->asked;
+        return inner.action(actionId);
+    };
+    return out;
+}
+
+std::size_t recordedQuestions(morph::ui::LoadRecord const& record) {
+    return record.models.size() + record.actions.size() + record.schemas.size() + record.views.size() +
+           record.wizards.size();
+}
+
+struct Recorded {
+    std::shared_ptr<morph::ui::LoadRecord> record = std::make_shared<morph::ui::LoadRecord>();
+    morph::ui::Document document;
+};
+
+Recorded recordedLoad(std::string const& text, morph::ui::Catalog catalog) {
+    Recorded out;
+    out.record->text = text;
+    auto loaded =
+        morph::ui::loadDocumentText(text, {.catalog = morph::ui::recordingCatalog(std::move(catalog), out.record)});
+    REQUIRE(loaded);
+    out.document = std::move(*loaded);
+    return out;
+}
+
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization,cert-err58-cpp): built from literals; a throw fails the run at load.
+morph::ui::ApplicationInfo const kApplication{.id = "lims", .version = "1.4.0"};
+
+}  // namespace
+
+// Spec rule: a screen added with the document an earlier load of the same text gave, against a catalog that answered
+// every question as the registry's does, is not loaded again; the registry asks each recorded question once and
+// nothing else. Mutation: always load the text in addScreenImpl (the registry asks the load's questions, more than
+// the record holds).
+TEST_CASE("UiRegistry adds an already loaded screen without loading it again", "[ui-service][registry]") {
+    std::string const text{uiservice::kVerify};
+    Recorded const earlier = recordedLoad(text, uiservice::facts());
+    REQUIRE(recordedQuestions(*earlier.record) > 0);
+
+    auto const loading = std::make_shared<Questions>();
+    UiRegistry plain{kApplication, counted(uiservice::facts(), loading)};
+    REQUIRE(plain.addScreen(entry("lims.verify"), text));
+
+    auto const sharing = std::make_shared<Questions>();
+    UiRegistry shared{kApplication, counted(uiservice::facts(), sharing)};
+    REQUIRE(shared.addScreen(entry("lims.verify"), text, earlier.document, *earlier.record));
+
+    CHECK(sharing->asked == recordedQuestions(*earlier.record));
+    CHECK(loading->asked > sharing->asked);
+    // The bundle is the same either way.
+    auto const fromLoad = plain.build();
+    auto const fromShare = shared.build();
+    REQUIRE(fromLoad);
+    REQUIRE(fromShare);
+    CHECK((*fromLoad)->digest == (*fromShare)->digest);
+    REQUIRE((*fromShare)->screens.size() == 1U);
+    CHECK((*fromShare)->screens.front().topQueries == (*fromLoad)->screens.front().topQueries);
+    CHECK((*fromShare)->screens.front().actions == (*fromLoad)->screens.front().actions);
+    CHECK((*fromShare)->screens.front().modelTypes == (*fromLoad)->screens.front().modelTypes);
+}
+
+// Spec rule: when the earlier load would not repeat, the registry loads the text itself, and the outcome is exactly
+// `addScreen(entry, text)`'s. Mutation: in loadRepeats, skip comparing the answers (the first section accepts what the
+// plain registration refuses), the text (the second refuses the report), or the lookups (the third's loadRepeats
+// holds).
+TEST_CASE("UiRegistry loads an already loaded screen again when its catalog answers differently",
+          "[ui-service][registry]") {
+    std::string const verify{uiservice::kVerify};
+    Recorded const earlier = recordedLoad(verify, uiservice::facts());
+
+    SECTION("a question answered differently") {
+        morph::ui::Catalog withoutTrail = uiservice::facts();
+        withoutTrail.action = [inner = withoutTrail.action](std::string_view actionId) {
+            return actionId == "Lims_Trail" ? std::nullopt : inner(actionId);
+        };
+        UiRegistry plain{kApplication, withoutTrail};
+        UiRegistry shared{kApplication, withoutTrail};
+        auto const loaded = plain.addScreen(entry("lims.verify"), verify);
+        auto const sharedOutcome = shared.addScreen(entry("lims.verify"), verify, earlier.document, *earlier.record);
+        REQUIRE_FALSE(loaded);
+        REQUIRE_FALSE(sharedOutcome);
+        CHECK(sharedOutcome.error().message() == loaded.error().message());
+    }
+    SECTION("another text") {
+        std::string const report{uiservice::kReport};
+        UiRegistry shared{kApplication, uiservice::facts()};
+        // Taken at its word, the earlier document's id would not be this entry's.
+        REQUIRE(shared.addScreen(entry("lims.report"), report, earlier.document, *earlier.record));
+        auto const built = shared.build();
+        REQUIRE(built);
+        CHECK((*built)->screens.front().hash == contentHash(report));
+        CHECK((*built)->screens.front().topQueries.front().action == "Lims_Report");
+    }
+    SECTION("a lookup on one side only") {
+        morph::ui::Catalog withSchemas = uiservice::facts();
+        withSchemas.schema = [](std::string_view /*actionId*/) { return std::optional<std::string>{}; };
+        REQUIRE_FALSE(morph::ui::loadRepeats(*earlier.record, verify, withSchemas));
+        // The form node needs a schema the catalog now says is missing.
+        UiRegistry plain{kApplication, withSchemas};
+        UiRegistry shared{kApplication, withSchemas};
+        auto const loaded = plain.addScreen(entry("lims.verify"), verify);
+        auto const sharedOutcome = shared.addScreen(entry("lims.verify"), verify, earlier.document, *earlier.record);
+        CHECK(sharedOutcome.has_value() == loaded.has_value());
+        if (!loaded) {
+            CHECK(sharedOutcome.error().message() == loaded.error().message());
+        }
+    }
+}
+
+// Spec rule: an authoring registration records its load, and against the catalog it gathered the record repeats, so a
+// `UiRegistry` built over that catalog takes the registered screen without loading it. Mutation: leave the record
+// unset in ScreenRegistry::add.
+TEST_CASE("ScreenRegistry records the load a UiRegistry over its catalog can take", "[ui-service][registry]") {
+    morph::ui::author::ScreenRegistry screens;
+    auto const added = screens.add(morph::ui::author::screen(
+        "plain", [](morph::ui::author::Scope&) { return morph::ui::author::text({.text = "x"}); }));
+    REQUIRE(added);
+    morph::ui::author::RegisteredScreen const& registered = **added;
+    REQUIRE(registered.record != nullptr);
+    CHECK(registered.record->text == registered.text);
+    CHECK(morph::ui::loadRepeats(*registered.record, registered.text, screens.catalog()));
+    UiRegistry served{kApplication, screens.catalog()};
+    CHECK(served.addScreen(entry("plain"), registered.text, registered.document, *registered.record));
+}
+
 TEST_CASE("UiRegistry::build refuses a bundle it cannot serve", "[ui-service][registry]") {
     std::string const chart = "Rectangle {}";
     std::string const screen =
@@ -359,6 +557,36 @@ TEST_CASE("ui-hello names the application and the digest, and refuses a client m
         Envelope const reply = ask(service, *authorizer, request("ui-hello", "", R"({"!push":true})"));
         REQUIRE(reply.kind == "err");
         REQUIRE(reply.message == "the must-understand key `!push` in the ui-hello request is not understood");
+    }
+}
+
+// Spec rule: `reply` and `handle` agree, byte for byte once encoded, on every kind, answered or refused: `handle` is
+// `reply` encoded, so an in-process caller that skips the envelope sees exactly what a remote one decodes. Mutation:
+// let `reply` keep the request's call id off its answer (every case disagrees).
+TEST_CASE("UiService::reply is the envelope handle encodes, for every kind", "[ui-service]") {
+    auto const bundle = uiservice::bundle();
+    UiService service{bundle};
+    auto const authorizer = uiservice::authorizer();
+    std::vector<Envelope> const requests{
+        request("ui-hello", "vera", helloBody({"ui/1", "expr/1", "ui-theme/1"})),
+        request("ui-hello", "vera", helloBody({"ui/1"})),
+        request("ui-hello", "", helloBody({"ui/1", "expr/1", "ui-theme/1"})),
+        request("ui-hello", "vera", "{"),
+        request("ui-catalog", "vera"),
+        request("ui-catalog", "tech"),
+        request("ui-catalog", ""),
+        request("ui-fetch", "vera", fetchBody(bundle->digest)),
+        request("ui-fetch", "vera", fetchBody(contentHash("missing"))),
+        request("ui-fetch", "vera", "not json"),
+        request("ui-evaluate", "vera"),
+        request("ui-texts", "vera"),
+        request("ui-file", "vera", R"({"op":"begin"})"),
+    };
+    for (Envelope const& asked : requests) {
+        CAPTURE(asked.kind, asked.session.principal, asked.body);
+        Envelope const answered = service.reply(asked, *authorizer);
+        CHECK(answered.callId == asked.callId);
+        CHECK(morph::wire::encode(answered) == service.handle(asked, *authorizer));
     }
 }
 

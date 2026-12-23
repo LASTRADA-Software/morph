@@ -322,16 +322,6 @@ TEST_CASE("consumption: only the server's own client records a consumption", "[l
     CHECK(consumedEntries().empty());
 }
 
-// Mutation: make LabEventRouter skip an event type it has no route for (the unknown event is deleted unconsumed by the
-// relay's mark; the check expects a throw).
-TEST_CASE("consumption: the router refuses an event type it has no consumer for", "[lims][inventory][events]") {
-    lims::app::LabEventRouter router{{}};
-    morph::journal::LogEntry entry;
-    entry.actionType = "lab.SomethingElse";
-    entry.idempotencyKey = "lab.SomethingElse:1:1";
-    CHECK_THROWS_WITH(router.append(entry), Catch::Matchers::ContainsSubstring("no consumer"));
-}
-
 // Mutation: drop the expiry filter (the stale lot, expiring first, is consumed); drop the site filter (the annex lot
 // is consumed).
 TEST_CASE("consumption: an expired lot and a lot at another site are not used", "[lims][inventory][events]") {

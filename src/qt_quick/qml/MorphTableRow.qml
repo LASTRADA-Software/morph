@@ -19,8 +19,9 @@ import QtQuick.Layouts
 //
 // In a table whose columns the mount lays out (`table.arranged`), each cell is placed in the column C++ gave it
 // (`measuredIndex`), at the window's offset and width; a pinned column's cell is held at the leading edge, over the
-// rest. A cell whose column has not loaded (`cellLoads`) keeps its content, bound but invisible, under a mark: a
-// rounded bar 3 em wide for one not loaded, an error mark of the same width for one that failed. A cell's accent
+// rest. A cell whose column has not loaded (`cellLoads`) keeps its content, bound but invisible and hidden from
+// assistive technology, under a mark: a rounded bar 3 em wide for one not loaded, an error mark of the same width for
+// one that failed. A cell's accent
 // (`cellAccents`) tints its slot over the row's background and under the cell, at half the tone's fill, so the
 // cell keeps its tone in a toned or selected row and the selection shows through; a tooltip draws the "more here"
 // mark, shows on hover after the style's delay and at once while the cell has the keyboard focus, and is the slot's
@@ -131,6 +132,21 @@ MorphWidget {
         return root.cellLoads[String(column)] ?? 0
     }
     onCellLoadsChanged: root.placeForTable()
+    // The cells this row hid from assistive technology while they had not loaded, so it shows only those again.
+    property var quietCells: []
+    // Hides @p cell's content from assistive technology while it has not loaded, or shows it again: hidden content
+    // stays bound, and a typed row holds a default there, which a screen reader would read as the value. The table
+    // names the cell "Loading" or "Could not be loaded" in its place; an arrival is not announced on its own.
+    function quietCell(cell: Item, quiet: bool) {
+        const at = root.quietCells.indexOf(cell)
+        if (quiet && at < 0 && !cell.Accessible.ignored) {
+            cell.Accessible.ignored = true
+            root.quietCells = root.quietCells.filter(held => held !== null).concat([cell])
+        } else if (!quiet && at >= 0) {
+            cell.Accessible.ignored = false
+            root.quietCells = root.quietCells.filter(held => held !== null && held !== cell)
+        }
+    }
     // The columns whose cells have an accent, by column as text: {tone, tooltip, invalid}. C++ writes it.
     property var cellAccents: ({})
     // The accents drawn in those cells' slots: [{x, offset, width, column, tone, tooltip, pinned}].
@@ -461,6 +477,7 @@ MorphWidget {
                 cell.opacity = 0
             else if (cell.opacity === 0)
                 cell.opacity = cell.stale !== undefined ? Qt.binding(() => cell.stale ? Theme.staleOpacity : 1.0) : 1
+            root.quietCell(cell, load !== 0)
             if (load !== 0)
                 marks.push({"x": left + inset, "width": room, "load": load, "align": across, "pinned": pinned,
                             "tip": loaded === 0 && accent ? accent.tooltip : ""})
@@ -614,8 +631,10 @@ MorphWidget {
         function onScrollXChanged() {
             root.placePinned()
         }
+        // Once per event loop turn: the mount widens the columns one report at a time, and every widening changes the
+        // window, so placing on each would measure every cell once per column.
         function onWindowColumnsChanged() {
-            root.place()
+            root.schedulePlace()
         }
     }
     // A height change while placing is the placing's own (the row's implicit height follows its cells), and the
@@ -972,6 +991,9 @@ MorphWidget {
                 radius: height / 2
                 color: root.scheme.muted
                 opacity: 0.35
+                Accessible.role: Accessible.StaticText
+                Accessible.name: "Loading"
+                Accessible.ignored: !visible
             }
             Text {
                 id: failedText
@@ -984,6 +1006,7 @@ MorphWidget {
                 color: root.scheme.error
                 Accessible.role: Accessible.StaticText
                 Accessible.name: mark.modelData.tip ? mark.modelData.tip : "Could not be loaded"
+                Accessible.ignored: !visible
                 Accessible.description: mark.modelData.tip ?? ""
                 HoverHandler {
                     id: failedHover

@@ -1294,8 +1294,9 @@ std::optional<Node> ScreenCore::lowerDisplay(DocNode const& node, LowerCtx const
     if (kind == "steps") {
         Steps spec;
         spec.items =
-            slotProp<std::vector<Step>>([scope = ctx.scope, bindings = ctx.bindings, expr = node.prop("items")] {
+            slotProp<std::vector<Step>>([this, scope = ctx.scope, bindings = ctx.bindings, expr = node.prop("items")] {
                 std::vector<Step> steps;
+                bool unknownState = false;
                 Value const items = evalIn(*scope, bindings.get(), expr);
                 if (ValueList const* const list = items.asList()) {
                     for (Value const& item : *list) {
@@ -1305,10 +1306,13 @@ std::optional<Node> ScreenCore::lowerDisplay(DocNode const& node, LowerCtx const
                         std::string const name = state == nullptr ? std::string{} : textOf(*state, {});
                         steps.push_back(Step{
                             .label = label == nullptr ? std::string{} : textOf(*label, scope->formatting()),
-                            .state = stepStateOf(name),
+                            .state = stepStateOf(name, &unknownState),
                             .detail = detail == nullptr ? std::string{} : textOf(*detail, scope->formatting()),
                         });
                     }
+                }
+                if (unknownState) {
+                    report(expr->path, kStepStateReason);
                 }
                 return steps;
             });
@@ -1436,11 +1440,16 @@ Node ScreenCore::lowerPanel(DocNode const& node, LowerCtx const& ctx, ElementSta
 Node ScreenCore::lowerSplitter(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     KindKit const kit{*this, node, ctx, element};
     ExprPtr const orientation = node.prop("orientation");
+    bool unknownAxis = false;
     Splitter spec{
         .children = kit.children("children"),
-        .orientation =
-            orientation && axisOf(once(ctx, orientation)) == Axis::Vertical ? Axis::Vertical : Axis::Horizontal,
+        .orientation = orientation && axisOf(once(ctx, orientation), &unknownAxis) == Axis::Vertical
+                           ? Axis::Vertical
+                           : Axis::Horizontal,
     };
+    if (unknownAxis) {
+        report(orientation->path, kAxisReason);
+    }
     // The loader refuses a literal percent pane of a literal vertical splitter; a computed orientation is known only
     // here, so a percent pane it makes vertical is reported and takes its content size.
     if (spec.orientation == Axis::Vertical) {
@@ -1625,7 +1634,12 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
     }
     if (kind == "scroll") {
         ExprPtr const axis = node.prop("axis");
-        Scroll spec{.child = kit.child("children"), .axis = axis ? axisOf(once(ctx, axis)) : Axis::Vertical};
+        bool unknownAxis = false;
+        Scroll spec{.child = kit.child("children"),
+                    .axis = axis ? axisOf(once(ctx, axis), &unknownAxis) : Axis::Vertical};
+        if (unknownAxis) {
+            report(axis->path, kAxisReason);
+        }
         commonOf(node, ctx, element, spec.common);
         return ui::scroll(std::move(spec));
     }

@@ -61,6 +61,11 @@
 
 namespace morph::ui::detail {
 
+/// What a chart reports for a value its logarithmic axis cannot hold: one at or below 0, or a date.
+inline constexpr std::string_view kChartLogRefusal = "a logarithmic axis holds numbers above 0; this one is left out";
+/// What a chart reports for a given tick whose value an earlier tick of its axis already has.
+inline constexpr std::string_view kChartTickTwice = "a chart's ticks list each value once; this one is left out";
+
 /// One row a copy writes: its view index, and its cells' texts by the columns copied, none for an unloaded cell.
 struct CopyRow {
     std::int64_t viewRow = 0;
@@ -328,15 +333,24 @@ inline constexpr std::string_view kSpanToneReason =
 /// @return The justification.
 [[nodiscard]] Justify justifyOf(std::string_view name);
 
-/// @brief An axis by name: `horizontal`, or vertical for anything else.
-/// @param value The value.
-/// @return The axis.
-[[nodiscard]] Axis axisOf(Value const& value);
+/// @brief What a computed axis of no known name is told.
+inline constexpr std::string_view kAxisReason = R"(an axis is "horizontal" or "vertical"; another value is vertical)";
 
-/// @brief A step's state by name: `active`, `done`, `failed`, or pending for anything else.
-/// @param name The name.
+/// @brief What a list of steps with a computed state of no known name is told.
+inline constexpr std::string_view kStepStateReason =
+    "a step's state is pending, active, done or failed, or null for pending; a step of another state is drawn pending";
+
+/// @brief An axis by name: `horizontal`, or vertical for anything else.
+/// @param value   The value.
+/// @param unknown Set, when given, when @p value is neither `horizontal` nor `vertical`; the axis is then vertical.
+/// @return The axis.
+[[nodiscard]] Axis axisOf(Value const& value, bool* unknown = nullptr);
+
+/// @brief A step's state by name: `active`, `done`, `failed`, or pending for any other name, empty included.
+/// @param name    The name; empty for a state that is absent or null.
+/// @param unknown Set, when given, when @p name is none of the four names and not empty; the state is then pending.
 /// @return The state.
-[[nodiscard]] StepState stepStateOf(std::string_view name);
+[[nodiscard]] StepState stepStateOf(std::string_view name, bool* unknown = nullptr);
 
 /// @brief The options of a select, from a list of scalars or of records with a key and a `label`.
 /// @param options The list.

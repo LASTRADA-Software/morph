@@ -224,7 +224,8 @@ the same one for the command and the switcher, and a tab that is not dirty is ne
 ## Where each part is drawn
 
 The screen's head is in the page: a bundle that declares `search`, `inbox`, `help` or `principal`, or any tour, mounts
-its workspace with `HeadPlacement::InPage`, so the top bar holds no title or head actions and the parts, in this order:
+its workspace with `HeadPlacement::InPageTitled`, so the page's head draws the title (in the role and runs the screen
+asks for, with an inline lead beside it) and the top bar holds no title or head actions and the parts, in this order:
 
 | Part | Expanded `ShellFrame` |
 |---|---|
@@ -392,7 +393,7 @@ is not declared either; the brand is a mark and a name.
 | `contextField`, `localeField` | Declared per read | The request is visible in the declaration; no schema sniffing |
 | Hit members fixed | `screen`, `params`, `title`, `detail`, `kind` | A search has to open a screen; naming every member would only repeat the same five |
 | `context` is an `env` name, `setContext` a command | `ui/1` gains both | A read needs no new form; a change needs a refusal by value and a rebuild per frame, which a host command cannot give |
-| The head in the page | `HeadPlacement::InPage` once parts are declared | The mockup's top bar is search, inbox and person; the page holds the title |
+| The head in the page | `HeadPlacement::InPageTitled` once parts are declared | The mockup's top bar is search, inbox and person; the page holds the title |
 | The panel | A backend container, non-modal | A dialog traps focus; a plain stack in a wrapping row would grow the bar |
 | A pause before search | 200 ms, the last edit wins | Keystrokes then cost one request, and replies to an old text are discarded |
 | Language and format | Two choices | `Session::setLocale` sets both; `Session::setFormatLocale` overrides the numeric, money and date facts, and the override stays through later language changes |

@@ -159,6 +159,17 @@ gets the processor. The queue is therefore free of locks but not "lock-free" in
 the strict sense: a preempted thread delays the one that needs its slot, and no
 other.
 
+**Platform: one processor.** Where every thread shares one processor (a
+container limited to one CPU, or Valgrind, which runs one thread at a time), a
+thread preempted between two steps keeps every thread that waits for it waiting
+until the scheduler runs it again. Every wait in the queue and the pool must
+therefore end in a sleep or a block, never in polling and yielding alone: a
+scheduler may hand the processor straight back to a thread that yields. For the
+same reason no idle worker spins there (see
+[Spin before sleep](#spin-before-sleep)). The queue's threaded tests run each
+case a second time with all of its threads on one processor, on Windows and
+Linux; elsewhere they run only spread over the machine.
+
 **Freeing a block.** A thread may touch a block only after it has advanced an
 index over one of the block's slots. A thread that read a block's address and
 was then overtaken holds an index that has been passed; its compare-exchange
@@ -189,7 +200,7 @@ sleeping:
 | Option | Default | Meaning |
 |---|---|---|
 | `spinBeforeSleep` | 25 us | How long one worker spins on an atomic queue counter after the queue empties, before it takes the lock and sleeps. `0` disables spinning: a worker sleeps the moment it finds nothing to do. |
-| `maxSpinners` | 1 | How many workers may spin at once; the rest sleep at once. `0` also disables spinning. |
+| `maxSpinners` | 1 | How many workers may spin at once; the rest sleep at once. `0` also disables spinning. The pool lowers it to one less than the processors it may run on (below). |
 | `afterSpin` | empty | Test seam, called on a worker after its spin ends and while it still counts as spinning. |
 
 A spinning worker reads the queue's two indices and the stop flag, and writes
@@ -200,6 +211,39 @@ A worker therefore burns at most `spinBeforeSleep` of CPU after each task that
 leaves the queue empty, and none while the pool is idle for longer than that.
 At most `maxSpinners` workers do it at the same time, so a pool of 64 workers
 costs one spinning core.
+
+**Spinners never hold every processor.** A spinning worker keeps its processor
+until it finds a task, sees the stop flag, runs out of `spinBeforeSleep`, or the
+scheduler preempts it at the end of its time slice (milliseconds, far longer
+than a spin). The task it waits for, and the stop flag, come from threads that
+need a processor of their own. So a pool must never let as many workers spin as
+there are processors it may run on: the limit is the smaller of `maxSpinners`
+and one less than that count, and on one processor no worker spins at all,
+whatever `spinBeforeSleep` says. A spinner on the only processor would make the
+thread that posts the next task, or that destroys the pool, wait out the rest of
+the spinner's time slice on every spin.
+
+The count is `detail::usableProcessors()`, read once, when the pool is
+constructed:
+
+| Platform | Count |
+|---|---|
+| Windows | Processors in the process's affinity mask. When the process's threads span several processor groups, the mask is not available and the count is `std::thread::hardware_concurrency()`. |
+| Linux | Processors in the constructing thread's affinity (`sched_getaffinity`), which the workers inherit. |
+| Elsewhere | `std::thread::hardware_concurrency()`. |
+
+When the count is unknown (0), `maxSpinners` applies unchanged. What the count
+does not see: an affinity narrowed after the pool was constructed, a CPU quota
+that throttles time rather than processors (a container's `--cpus`), and a tool
+that runs one thread at a time on a machine of many (Valgrind). There a spinner
+still holds a processor others need, for at most `spinBeforeSleep` per task that
+leaves the queue empty; a caller that expects those conditions sets
+`spinBeforeSleep` to zero.
+
+Tests: `ThreadPoolExecutor: on one processor no worker spins whatever spin it is
+given` (pinned to one processor, Windows and Linux) and `never lets as many
+workers spin as there are processors` (on the machine as it is). The cases that need a worker spinning skip themselves where too few
+processors are usable.
 
 The spin is bounded by elapsed time (`steady_clock`), never by a count of
 iterations, because a CPU relax hint costs about 10 cycles on some CPUs and 140
@@ -261,7 +305,8 @@ waits until it has woken, so a notified worker that does not run yet still count
 **Stop.** The destructor sets `_stop` and then notifies all under `_m`. A sleeper
 reads `_stop` under `_m` before it waits, so it either sees the flag or gets the
 notify. A spinner sees the flag within one check, so the join waits at most one
-spin period past the drain.
+spin period past the drain; the destructor's thread can set the flag while a
+worker spins because no spinner holds the last processor.
 
 **Where threads do not exist.** Under single-threaded WebAssembly the header
 compiles, and constructing a pool fails as starting any `std::thread` does there.

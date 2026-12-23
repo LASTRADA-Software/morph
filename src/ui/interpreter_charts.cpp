@@ -54,7 +54,8 @@ DocNode const* summaryPartOf(DocNode const& table, Value const& record);
 }  // namespace
 
 std::vector<detail::ChartRawLine> ScreenCore::chartLines(DocNode const& node, RtScope const& scope,
-                                                         Bindings const* bindings, std::optional<std::string>& unit) {
+                                                         Bindings const* bindings, std::optional<std::string>& unit,
+                                                         ChartScale scale) {
     FormatContext const& format = scope.formatting();
     std::vector<detail::ChartRawLine> lines;
     for (DocNodePtr const& part : node.partList("lines")) {
@@ -63,6 +64,10 @@ std::vector<detail::ChartRawLine> ScreenCore::chartLines(DocNode const& node, Rt
         std::optional<math::Rational> const magnitude =
             value.isNull() ? std::nullopt : chartMagnitude(value, valueExpr->path, unit);
         if (!magnitude) {
+            continue;
+        }
+        if (scale == ChartScale::Log && magnitude->numerator <= 0) {
+            report(valueExpr->path, kChartLogRefusal);
             continue;
         }
         detail::ChartRawLine line{.value = *magnitude, .label = std::nullopt};
@@ -78,8 +83,161 @@ std::vector<detail::ChartRawLine> ScreenCore::chartLines(DocNode const& node, Rt
     return lines;
 }
 
+std::vector<detail::ChartRawTick> ScreenCore::chartYTicks(DocNode const& node, RtScope const& scope,
+                                                          Bindings const* bindings, std::optional<std::string>& unit,
+                                                          ChartScale scale) {
+    std::vector<detail::ChartRawTick> ticks;
+    for (DocNodePtr const& part : node.partList("yTicks")) {
+        ExprPtr const valueExpr = part->prop("value");
+        Value const value = evalIn(scope, bindings, valueExpr);
+        std::optional<math::Rational> const magnitude =
+            value.isNull() ? std::nullopt : chartMagnitude(value, valueExpr->path, unit);
+        if (!magnitude) {
+            continue;
+        }
+        if (scale == ChartScale::Log && magnitude->numerator <= 0) {
+            report(valueExpr->path, kChartLogRefusal);
+            continue;
+        }
+        if (std::ranges::find(ticks, *magnitude, &detail::ChartRawTick::value) != ticks.end()) {
+            report(valueExpr->path, detail::kChartTickTwice);
+            continue;
+        }
+        detail::ChartRawTick tick{.value = *magnitude, .label = std::nullopt};
+        if (ExprPtr const label = part->prop("label")) {
+            tick.label = chartTickLabel(evalIn(scope, bindings, label), label->path, scope.formatting());
+        }
+        ticks.push_back(std::move(tick));
+    }
+    return ticks;
+}
+
+std::vector<detail::ChartRawBand> ScreenCore::chartBands(DocNode const& node, RtScope const& scope,
+                                                         Bindings const* bindings, std::optional<std::string>& unit,
+                                                         ChartScale scale) {
+    std::vector<detail::ChartRawBand> bands;
+    for (DocNodePtr const& part : node.partList("bands")) {
+        std::array<std::optional<math::Rational>, 2> ends;
+        bool drawn = true;
+        for (auto const& [key, end] : {std::pair{"from", &ends.at(0)}, std::pair{"to", &ends.at(1)}}) {
+            ExprPtr const expr = part->prop(key);
+            Value const value = evalIn(scope, bindings, expr);
+            *end = value.isNull() ? std::nullopt : chartMagnitude(value, expr->path, unit);
+            if (*end && scale == ChartScale::Log && (*end)->numerator <= 0) {
+                report(expr->path, kChartLogRefusal);
+                end->reset();
+            }
+            drawn = drawn && end->has_value();
+        }
+        std::optional<math::Rational> const low = ends.at(0);
+        std::optional<math::Rational> const high = ends.at(1);
+        if (!drawn || !low.has_value() || !high.has_value()) {
+            continue;
+        }
+        if (!(*low < *high)) {
+            report(part->path, "a band's `from` is below its `to`; this one is not drawn");
+            continue;
+        }
+        detail::ChartRawBand band{.from = *low, .to = *high};
+        if (ExprPtr const label = part->prop("label")) {
+            band.label = textOf(evalIn(scope, bindings, label), scope.formatting());
+        }
+        if (ExprPtr const tone = part->prop("tone")) {
+            band.tone = chartToneOf(evalIn(scope, bindings, tone), tone->path).value_or(Tone::Neutral);
+        }
+        bands.push_back(std::move(band));
+    }
+    return bands;
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per tick and line kind on each kind of axis.
+detail::ChartRawXMarks ScreenCore::chartXMarks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                               detail::ChartAxisKinds& kinds, ChartScale scale) {
+    FormatContext const& format = scope.formatting();
+    std::span<DocNodePtr const> const series = node.partList("series");
+    bool const indexed = series.empty() || series.front()->prop("x") == nullptr;
+    // A position on the horizontal axis, with the value it was read from; none for `null` and for a value the axis
+    // does not take, which is reported.
+    auto const positionOf = [&](ExprPtr const& expr) -> std::optional<std::pair<math::Rational, Value>> {
+        Value value = evalIn(scope, bindings, expr);
+        if (value.isNull()) {
+            return std::nullopt;
+        }
+        std::optional<Number> const number = numeric(value);
+        if (scale == ChartScale::Log && !number) {
+            report(expr->path, kChartLogRefusal);
+            return std::nullopt;
+        }
+        std::optional<math::Rational> position;
+        if (indexed) {
+            if (!number) {
+                report(expr->path,
+                       "without `x`, a chart's x ticks and x lines are numbers, the points' indexes; this "
+                       "one is left out");
+                return std::nullopt;
+            }
+            position = number->value;
+        } else {
+            position = chartPosition(value, expr->path, kinds);
+        }
+        if (!position) {
+            return std::nullopt;
+        }
+        if (scale == ChartScale::Log && position->numerator <= 0) {
+            report(expr->path, kChartLogRefusal);
+            return std::nullopt;
+        }
+        return std::pair{*position, std::move(value)};
+    };
+    detail::ChartRawXMarks marks;
+    for (DocNodePtr const& part : node.partList("xTicks")) {
+        ExprPtr const valueExpr = part->prop("value");
+        auto const read = positionOf(valueExpr);
+        if (!read) {
+            continue;
+        }
+        if (std::ranges::find(marks.ticks, read->first, &detail::ChartRawTick::value) != marks.ticks.end()) {
+            report(valueExpr->path, detail::kChartTickTwice);
+            continue;
+        }
+        detail::ChartRawTick tick{.value = read->first, .label = std::nullopt};
+        if (ExprPtr const label = part->prop("label")) {
+            tick.label = chartTickLabel(evalIn(scope, bindings, label), label->path, format);
+        }
+        // A tick without a label shows its value as a value is shown, so a date reads as a date.
+        tick.label = tick.label.value_or(textOf(read->second, format));
+        marks.ticks.push_back(std::move(tick));
+    }
+    for (DocNodePtr const& part : node.partList("xLines")) {
+        auto const read = positionOf(part->prop("value"));
+        if (!read) {
+            continue;
+        }
+        detail::ChartRawLine line{.value = read->first, .label = std::nullopt};
+        if (ExprPtr const label = part->prop("label")) {
+            line.label = textOf(evalIn(scope, bindings, label), format);
+        }
+        if (ExprPtr const tone = part->prop("tone")) {
+            line.tone = chartToneOf(evalIn(scope, bindings, tone), tone->path).value_or(Tone::Neutral);
+        }
+        line.style = detail::chartLineStyle(part->name("style"));
+        marks.lines.push_back(std::move(line));
+    }
+    return marks;
+}
+
+std::optional<std::string> ScreenCore::chartTickLabel(Value const& value, std::string const& path,
+                                                      FormatContext const& format) {
+    std::string text = textOf(value, format);
+    if (chartCodePoints(text) > kChartMaxTickLabel) {
+        report(path, "a tick's label is at most 32 characters; it shows its value");
+        return std::nullopt;
+    }
+    return text;
+}
+
 ChartRange ScreenCore::chartFixedRange(DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                                       std::optional<std::string>& unit, ChartRange const& range) {
+                                       std::optional<std::string>& unit, ChartRange const& range, ChartScale scale) {
     ChartRange fixed = range;
     for (auto const& [key, end] : {std::pair{"yMin", &fixed.low}, std::pair{"yMax", &fixed.high}}) {
         if (ExprPtr const expr = node.prop(key)) {
@@ -88,6 +246,10 @@ ChartRange ScreenCore::chartFixedRange(DocNode const& node, RtScope const& scope
                 *end = chartMagnitude(value, expr->path, unit).value_or(*end);
             }
         }
+    }
+    if (scale == ChartScale::Log && (fixed.low.numerator <= 0 || fixed.high.numerator <= 0)) {
+        report(pointerAppend(node.path, "yMin"), "`yMin` and `yMax` on a logarithmic axis are above 0");
+        return range;
     }
     if (fixed.high > fixed.low) {
         return fixed;
@@ -99,15 +261,22 @@ ChartRange ScreenCore::chartFixedRange(DocNode const& node, RtScope const& scope
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per way a series can be drawn or clipped.
 bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const& scope, Bindings const* bindings,
                              std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                             ChartRange const& range) {
+                             ChartRange const& range, ChartScale yScale, ChartScale xScale,
+                             detail::ChartRawXMarks& marks) {
     auto const positionOf = [positioned](detail::ChartRawPoint const& point) {
         return positioned && point.x ? *point.x
                                      : math::Rational{static_cast<std::int64_t>(point.index), math::DecimalPlaces{0}};
     };
+    // Positions read from `x` mean nothing on an axis whose points sit at their index because the kinds mixed.
+    if (!positioned && !node.partList("series").empty() && node.partList("series").front()->prop("x") != nullptr) {
+        marks = {};
+    }
     std::vector<math::Rational> positions;
     for (auto const& points : series) {
         std::ranges::transform(points, std::back_inserter(positions), positionOf);
     }
+    std::ranges::transform(marks.ticks, std::back_inserter(positions), &detail::ChartRawTick::value);
+    std::ranges::transform(marks.lines, std::back_inserter(positions), &detail::ChartRawLine::value);
     // The room one position gives its bars: the least distance between two of their positions, gaps included, so a
     // bar never grows over the label of an empty position between two.
     std::vector<math::Rational> barPositions;
@@ -146,12 +315,43 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
         positions.push_back(*below);
         positions.push_back(*above);
     }
-    std::optional<ChartRange> const across = chartRange(positions, 0);
+    std::optional<ChartRange> const across =
+        xScale == ChartScale::Log ? chartLogRange(positions) : chartRange(positions, 0);
     if (!across) {
         return false;
     }
-    data.xMin = realOf(across->low);
-    data.xMax = realOf(across->high);
+    auto const xAt = [xScale](math::Rational const& value) {
+        return xScale == ChartScale::Log ? chartLogPosition(value) : realOf(value);
+    };
+    auto const yAt = [yScale](math::Rational const& value) {
+        return yScale == ChartScale::Log ? chartLogPosition(value) : realOf(value);
+    };
+    data.xMin = xAt(across->low);
+    data.xMax = xAt(across->high);
+    FormatContext const& format = scope.formatting();
+    if (!node.partList("xTicks").empty()) {
+        std::ranges::stable_sort(marks.ticks, {}, &detail::ChartRawTick::value);
+        for (detail::ChartRawTick const& tick : marks.ticks) {
+            data.xTicks.push_back(ChartTick{.value = xAt(tick.value), .text = tick.label.value_or(std::string{})});
+        }
+    } else if (xScale == ChartScale::Log) {
+        if (std::optional<ChartTicks> const ticks = chartLogTicks(*across)) {
+            for (math::Rational const& tick : ticks->values) {
+                data.xTicks.push_back(ChartTick{
+                    .value = xAt(tick), .text = detail::chartNumberText(tick, tick.decimalPlaces.value, format)});
+            }
+        }
+    }
+    for (detail::ChartRawLine const& line : marks.lines) {
+        data.xLines.push_back(ChartLine{
+            .value = xAt(line.value),
+            .label = line.label.value_or(std::string{}),
+            .tone = line.tone,
+            .style = line.style,
+        });
+    }
+    // Ticks label the horizontal axis alone, so it is never labelled twice.
+    bool const ticked = !data.xTicks.empty();
     std::size_t index = 0;
     for (DocNodePtr const& part : node.partList("series")) {
         ChartSeries drawn;
@@ -159,21 +359,21 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
             drawn.style = ChartStyle::Bars;
         }
         if (ExprPtr const label = part->prop("label")) {
-            drawn.label = textOf(evalIn(scope, bindings, label), scope.formatting());
+            drawn.label = textOf(evalIn(scope, bindings, label), format);
         }
         drawn.joined = drawn.style == ChartStyle::Line && (!part->flags.contains("joined") || part->flag("joined"));
         for (detail::ChartRawPoint& point : series.at(index)) {
             ChartPoint out{
-                .x = realOf(positionOf(point)),
+                .x = xAt(positionOf(point)),
                 .y = std::nullopt,
                 .clip = ChartClip::None,
-                .xLabel = std::move(point.xLabel),
+                .xLabel = ticked ? std::string{} : std::move(point.xLabel),
                 .tone = point.tone,
                 .note = std::move(point.note),
             };
             if (point.y) {
                 auto const [shown, clip] = detail::chartClipped(*point.y, range);
-                out.y = realOf(shown);
+                out.y = yAt(shown);
                 out.clip = clip;
             }
             drawn.points.push_back(std::move(out));
@@ -184,6 +384,7 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
     return true;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the chart's parts in the order they are read and placed.
 ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings) {
     FormatContext const& format = scope.formatting();
     ChartData data;
@@ -191,13 +392,18 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     if (ExprPtr const label = node.prop("yLabel")) {
         data.yLabel = textOf(evalIn(scope, bindings, label), format);
     }
+    ChartScale const xScale = node.name("xScale") == "log" ? ChartScale::Log : ChartScale::Linear;
+    ChartScale const yScale = node.name("yScale") == "log" ? ChartScale::Log : ChartScale::Linear;
     std::optional<std::string> unit;
     detail::ChartAxisKinds kinds;
     std::vector<std::vector<detail::ChartRawPoint>> series;
     for (DocNodePtr const& part : node.partList("series")) {
-        series.push_back(chartPoints(*part, scope, bindings, unit, kinds));
+        series.push_back(chartPoints(*part, scope, bindings, unit, kinds, xScale, yScale));
     }
-    std::vector<detail::ChartRawLine> const lines = chartLines(node, scope, bindings, unit);
+    std::vector<detail::ChartRawLine> const lines = chartLines(node, scope, bindings, unit, yScale);
+    std::vector<detail::ChartRawTick> givenTicks = chartYTicks(node, scope, bindings, unit, yScale);
+    std::vector<detail::ChartRawBand> const bands = chartBands(node, scope, bindings, unit, yScale);
+    detail::ChartRawXMarks xMarks = chartXMarks(node, scope, bindings, kinds, xScale);
     // The values the axis must hold, and the places they are shown at.
     std::vector<math::Rational> values;
     for (auto const& points : series) {
@@ -208,6 +414,16 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
         }
     }
     std::ranges::transform(lines, std::back_inserter(values), &detail::ChartRawLine::value);
+    std::uint32_t widest = 0;
+    for (math::Rational const& value : values) {
+        widest = std::max(widest, value.decimalPlaces.value);
+    }
+    // Given ticks and bands are held by the axis too, so what the document drew always lies inside it.
+    std::ranges::transform(givenTicks, std::back_inserter(values), &detail::ChartRawTick::value);
+    for (detail::ChartRawBand const& band : bands) {
+        values.push_back(band.from);
+        values.push_back(band.to);
+    }
     // A bar grows from 0, so the axis holds 0; the baseline's side is padded only when something lies beyond it, so
     // that the baseline is the plot's edge when nothing does.
     std::vector<math::Rational> axisValues = values;
@@ -229,43 +445,76 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
         padding.low = std::ranges::any_of(values, [](math::Rational const& value) { return value.numerator < 0; });
         padding.high = std::ranges::any_of(values, [](math::Rational const& value) { return value.numerator > 0; });
     }
-    std::uint32_t widest = 0;
-    for (math::Rational const& value : values) {
-        widest = std::max(widest, value.decimalPlaces.value);
-    }
     ExprPtr const placesExpr = node.prop("yPlaces");
     std::int64_t const* const fixedPlaces = placesExpr ? placesExpr->literal.asInt() : nullptr;
     std::uint32_t const places = fixedPlaces != nullptr ? static_cast<std::uint32_t>(*fixedPlaces) : widest;
-    std::optional<ChartRange> const computed = chartRange(axisValues, places, padding);
+    std::optional<ChartRange> const computed =
+        yScale == ChartScale::Log ? chartLogRange(axisValues) : chartRange(axisValues, places, padding);
     if (!computed) {
         report(node.path, "the chart's values overflow its arithmetic; it draws nothing");
         return data;
     }
-    ChartRange const range = chartFixedRange(node, scope, bindings, unit, *computed);
-    data.yMin = realOf(range.low);
-    data.yMax = realOf(range.high);
-    // Three or more lines are the scale a reader reads the chart against; fewer leave the values without one.
-    std::optional<ChartTicks> const ticks = lines.size() < 3 ? chartTicks(range) : std::nullopt;
-    if (ticks) {
-        std::uint32_t const tickPlaces = std::max(places, ticks->places);
-        for (math::Rational const& tick : ticks->values) {
-            data.yTicks.push_back(
-                ChartTick{.value = realOf(tick), .text = detail::chartNumberText(tick, tickPlaces, format)});
+    ChartRange const range = chartFixedRange(node, scope, bindings, unit, *computed, yScale);
+    auto const yAt = [yScale](math::Rational const& value) {
+        return yScale == ChartScale::Log ? chartLogPosition(value) : realOf(value);
+    };
+    auto const inside = [&range](math::Rational const& value) {
+        return !(value < range.low) && !(range.high < value);
+    };
+    data.yMin = yAt(range.low);
+    data.yMax = yAt(range.high);
+    if (!node.partList("yTicks").empty()) {
+        // The document's ticks are the axis's only ones; one beyond a fixed end is not drawn.
+        std::ranges::stable_sort(givenTicks, {}, &detail::ChartRawTick::value);
+        for (detail::ChartRawTick const& tick : givenTicks) {
+            if (inside(tick.value)) {
+                data.yTicks.push_back(ChartTick{
+                    .value = yAt(tick.value),
+                    .text = tick.label.value_or(
+                        detail::chartNumberText(tick.value, std::max(places, tick.value.decimalPlaces.value), format)),
+                });
+            }
+        }
+    } else if (lines.size() < 3) {
+        // Three or more lines are the scale a reader reads the chart against; fewer leave the values without one.
+        if (yScale == ChartScale::Log) {
+            if (std::optional<ChartTicks> const ticks = chartLogTicks(range)) {
+                for (math::Rational const& tick : ticks->values) {
+                    data.yTicks.push_back(ChartTick{
+                        .value = yAt(tick),
+                        .text = detail::chartNumberText(tick, std::max(places, tick.decimalPlaces.value), format)});
+                }
+            }
+        } else if (std::optional<ChartTicks> const ticks = chartTicks(range)) {
+            std::uint32_t const tickPlaces = std::max(places, ticks->places);
+            for (math::Rational const& tick : ticks->values) {
+                data.yTicks.push_back(
+                    ChartTick{.value = realOf(tick), .text = detail::chartNumberText(tick, tickPlaces, format)});
+            }
         }
     }
     for (detail::ChartRawLine const& line : lines) {
         data.lines.push_back(ChartLine{
-            .value = realOf(line.value),
+            .value = yAt(line.value),
             .label = line.label.value_or(detail::chartNumberText(line.value, places, format)),
             .tone = line.tone,
             .style = line.style,
         });
     }
+    // A band is cut at a fixed end, and one wholly beyond it is not drawn.
+    for (detail::ChartRawBand const& band : bands) {
+        math::Rational const low = std::max(band.from, range.low);
+        math::Rational const high = std::min(band.to, range.high);
+        if (low < high) {
+            data.bands.push_back(ChartBand{.from = yAt(low), .to = yAt(high), .label = band.label, .tone = band.tone});
+        }
+    }
     if (kinds.numbers && kinds.instants) {
         report(pointerAppend(node.path, "series"),
                "a chart's `x` values are all numbers or all dates and instants; the points are spaced by index");
     }
-    if (!chartSeries(data, node, scope, bindings, series, kinds.numbers != kinds.instants, range)) {
+    if (!chartSeries(data, node, scope, bindings, series, kinds.numbers != kinds.instants, range, yScale, xScale,
+                     xMarks)) {
         report(node.path, "the chart's positions overflow its arithmetic; it draws nothing");
         ChartData summaryAlone;
         summaryAlone.summary = std::move(data.summary);

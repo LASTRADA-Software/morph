@@ -96,16 +96,10 @@ public:
     explicit BadgeImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
     void setTone(ui::Tone tone) override;
     void setText(std::string_view text) override;
-    void setIcon(std::string_view icon) override {
-        _icon = std::string{icon};
-        refresh();
-    }
+    void setIcon(std::string_view icon) override { assign(_icon, icon); }
     void setOnRemove(ui::Action onRemove, std::string_view label) override;
     /// An outline badge is drawn in parentheses, a filled one in brackets.
-    void setStyle(ui::BadgeStyle style) override {
-        _style = style;
-        refresh();
-    }
+    void setStyle(ui::BadgeStyle style) override { assign(_style, style); }
     /// A cell has no corners, so a shape draws nothing.
     void setShape(ui::ControlShape shape) override { static_cast<void>(shape); }
     /// Every face of a terminal is monospace, so a mono label draws nothing new.
@@ -231,13 +225,15 @@ private:
 };
 
 /// Chart: points and bars plotted in character cells. A gutter at the left holds the reference lines' labels when
-/// three or more label the axis, else the ticks'; each line is a row of `─`, `╌` or `┄` in its tone. A point is its
-/// series' glyph (`●`, `■`, `▲`, `◆`) in the series colour, a marked one `✕` in its tone with its note after it, a
-/// clipped one `△` or `▽` on the edge row. Points are not joined: a cell is twice as tall as it is wide, so box
-/// characters between cells would draw slopes that are not there. A `Bars` series is a run of block characters per
-/// position (`█`, and `▁` to `▇` for a partial end cell), drawn before the lines, which leave the cells a bar covers
-/// alone. Below the plot, the points' labels and, for two or more series, the legend. Smaller than 20 by 5 cells, it
-/// shows its summary, muted, in place of the plot.
+/// there are no ticks and three or more lines label the axis, else the ticks'; each line is a row of `─`, `╌` or `┄`
+/// in its tone. A point is its series' glyph (`●`, `■`, `▲`, `◆`) in the series colour, a marked one `✕` in its tone
+/// with its note after it, a clipped one `△` or `▽` on the edge row. Points are not joined: a cell is twice as tall as
+/// it is wide, so box characters between cells would draw slopes that are not there. A `Bars` series is a run of block
+/// characters per position (`█`, and `▁` to `▇` for a partial end cell), drawn before the lines, which leave the cells
+/// a bar covers alone. A band shades its rows `░` in its tone under everything, its label at the left of its top row;
+/// an x line is a column of `│`, `╎` or `┆` drawn with the lines, its label on the top row beside it. Below the plot,
+/// the horizontal axis's ticks and the points' labels and, for two or more series, the legend. Smaller than 20 by 5
+/// cells, it shows its summary, muted, in place of the plot.
 class ChartImpl final : public TuiWidget<ui::ChartWidget> {
 public:
     explicit ChartImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
@@ -262,6 +258,7 @@ private:
     struct BarLayout;
     [[nodiscard]] BarLayout barLayout(::core::tui::Theme const& theme, Plot const& plot) const;
     void paintSummary(::core::tui::Canvas& canvas) const;
+    void paintBands(::core::tui::Canvas& canvas, Plot const& plot) const;
     void paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool byLines, BarLayout const& bars) const;
     void paintBarMarks(::core::tui::Canvas& canvas, Plot const& plot, BarLayout const& bars) const;
     void paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const;

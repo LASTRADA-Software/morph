@@ -188,16 +188,14 @@ inline FileQueueRecord fromJson(std::string_view json) {
 ///
 /// @par Idempotency-key dedup
 /// A keyed `enqueue` does a linear scan over the currently-pending items to
-/// look for a matching `idempotencyKey` — O(pending items) per call. That is
-/// fine at the queue depths this reference implementation targets; a host
-/// with high-volume keyed enqueues should prefer `SqliteOfflineQueue`, whose
-/// dedup is index-backed.
-class FileOfflineQueue : public IOfflineQueue {
+/// look for a matching `idempotencyKey` — O(pending items) per call. A hit
+/// returns the existing item's id, writes nothing and bypasses the `maxDepth()`
+/// check. `setIdempotencyKey` skips a key another pending item already holds,
+/// leaving the item unkeyed. The scan is fine at the queue depths this
+/// reference implementation targets; a host with high-volume keyed enqueues
+/// should prefer `SqliteOfflineQueue`, whose dedup is index-backed.
+class FileOfflineQueue : public OwnedOfflineQueue<FileOfflineQueue, "FileOfflineQueue"> {
 public:
-    using IOfflineQueue::drain;
-    using IOfflineQueue::enqueue;  // keep the two-arg and completion overloads visible
-    using IOfflineQueue::size;
-
     /// @brief Opens (or creates) the queue log at @p path, replaying and
     ///        compacting whatever is already there; the queue belongs to @p owner.
     ///
@@ -220,7 +218,8 @@ public:
     /// @throws std::runtime_error if @p path cannot be opened/rewritten.
     FileOfflineQueue(::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND, std::filesystem::path path,
                      ::morph::core::FileIoOps ioOps = {}, std::optional<std::size_t> maxDepth = std::nullopt)
-        : _maxDepth{maxDepth}, _owned{owner, std::make_shared<State>(std::move(path), std::move(ioOps))} {}
+        : OwnedOfflineQueue{maxDepth},
+          _owned{owner, std::make_shared<State>(std::move(path), std::move(ioOps), maxDepth)} {}
 
     ~FileOfflineQueue() override = default;
 
@@ -229,117 +228,16 @@ public:
     FileOfflineQueue(FileOfflineQueue&&) = delete;
     FileOfflineQueue& operator=(FileOfflineQueue&&) = delete;
 
-    /// @brief Appends @p payload with no idempotency key. On the owner.
-    /// @param payload Serialised action to persist.
-    /// @return A stable id that can be passed to `markDone()`.
-    [[nodiscard]] uint64_t enqueue(std::string payload) override { return enqueue(std::move(payload), {}); }
-
-    /// @brief Appends @p payload carrying @p idempotencyKey. On the owner. A
-    ///        non-empty key already present on a pending item is
-    ///        deduplicated: the existing item's id is returned and nothing new
-    ///        is written.
-    /// @param payload        Serialised action to persist.
-    /// @param idempotencyKey Stable dedup token; empty means "no dedup".
-    /// @return The new item's id, or the existing item's id on a dedup hit.
-    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`
-    ///         (a dedup hit above bypasses this check and always succeeds).
-    [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
-        return _owned.read("FileOfflineQueue::enqueue")
-            .enqueue(std::move(payload), std::move(idempotencyKey), _maxDepth);
-    }
-
-    /// @brief Returns all pending items in ascending-id (enqueue) order. On the owner.
-    /// @return Snapshot of all pending items; the file itself is unchanged.
-    [[nodiscard]] std::vector<QueueItem> drain() const override {
-        return _owned.read("FileOfflineQueue::drain").drain();
-    }
-
-    /// @brief Returns the number of pending items. On the owner.
-    /// @return Current pending item count.
-    [[nodiscard]] std::size_t size() const override { return _owned.read("FileOfflineQueue::size").size(); }
-
-    /// @brief Returns the configured maximum depth, or `std::nullopt` if
-    ///        unbounded. Callable anywhere: fixed at construction.
-    /// @return The capacity `enqueue()` enforces, or `std::nullopt` if none.
-    [[nodiscard]] std::optional<std::size_t> maxDepth() const override { return _maxDepth; }
-
-    /// @brief Tombstones @p itemId, on the owner. No-op if not found.
-    ///
-    /// Called off the owner, the tombstone is posted there and this returns
-    /// at once; a write that fails there is logged, and the item stays queued.
-    /// @param itemId Id returned by the corresponding `enqueue()` call.
-    void markDone(uint64_t itemId) override {
-        _owned.apply("FileOfflineQueue::markDone", [itemId](State& state) { state.markDone(itemId); });
-    }
-
-    /// @brief Persists an updated attempt count for @p itemId, on the owner.
-    ///        No-op if not found.
-    /// @param itemId   Id of the item whose count changed.
-    /// @param attempts New cumulative attempt count to store.
-    void setAttempts(uint64_t itemId, Attempts attempts) override {
-        _owned.apply("FileOfflineQueue::setAttempts",
-                     [itemId, attempts](State& state) { state.setAttempts(itemId, attempts); });
-    }
-
-protected:
-    /// @brief Stamps an idempotency key onto an already-enqueued item, on the
-    ///        owner. No-op if @p itemId is not found. Reachable only if a
-    ///        caller invokes the base `IOfflineQueue::enqueue(payload, key)`
-    ///        default through an `IOfflineQueue&` — this class's own
-    ///        `enqueue(payload, key)` override above stamps the key inline instead.
-    ///
-    ///        A non-empty key another pending item already holds is skipped,
-    ///        never raised: the item stays unkeyed, so that path yields an
-    ///        extra unkeyed item rather than a dedup hit (`IOfflineQueue`'s
-    ///        contract for a deduplicating implementation).
-    /// @param itemId         Id of the item to stamp.
-    /// @param idempotencyKey Key to store.
-    void setIdempotencyKey(uint64_t itemId, std::string idempotencyKey) override {
-        _owned.apply("FileOfflineQueue::setIdempotencyKey",
-                     [itemId, idempotencyKey = std::move(idempotencyKey)](State& state) mutable {
-                         state.setIdempotencyKey(itemId, std::move(idempotencyKey));
-                     });
-    }
-
-    /// @brief Enqueues on the owner, answered on @p replyExec.
-    /// @param replyExec      Where the answer is delivered.
-    /// @param payload        Serialised action to persist.
-    /// @param idempotencyKey Stable dedup token; may be empty.
-    /// @return The item's id, or the enqueue's error.
-    [[nodiscard]] ::morph::async::Completion<uint64_t> askEnqueue(::morph::exec::IExecutor& replyExec,
-                                                                  std::string payload,
-                                                                  std::string idempotencyKey) override {
-        return _owned.ask<uint64_t>("FileOfflineQueue::enqueue", replyExec,
-                                    [maxDepth = _maxDepth, payload = std::move(payload),
-                                     idempotencyKey = std::move(idempotencyKey)](State& state) mutable {
-                                        return state.enqueue(std::move(payload), std::move(idempotencyKey), maxDepth);
-                                    });
-    }
-
-    /// @brief Snapshots on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending items.
-    [[nodiscard]] ::morph::async::Completion<std::vector<QueueItem>> askDrain(
-        ::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::vector<QueueItem>>("FileOfflineQueue::drain", replyExec,
-                                                  [](State& state) { return state.drain(); });
-    }
-
-    /// @brief Counts on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending item count.
-    [[nodiscard]] ::morph::async::Completion<std::size_t> askSize(::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::size_t>("FileOfflineQueue::size", replyExec, [](State& state) { return state.size(); });
-    }
-
 private:
+    friend OwnedOfflineQueue;
+
     /// The file, the pending items and the id high-water mark; touched only on
     /// the owner once the constructor has returned. Closes the file when the
     /// last task that holds it, or the queue, lets go.
     class State {
     public:
-        State(std::filesystem::path path, ::morph::core::FileIoOps ioOps)
-            : _path{std::move(path)}, _io{std::move(ioOps)} {
+        State(std::filesystem::path path, ::morph::core::FileIoOps ioOps, std::optional<std::size_t> maxDepth)
+            : _path{std::move(path)}, _io{std::move(ioOps)}, _maxDepth{maxDepth} {
             // No constructor-time repairTornTail() here, deliberately. Calling it
             // before load() would not heal an "interior merge from a doubled-up
             // short write": repairTornTail only trims bytes after the final
@@ -382,7 +280,7 @@ private:
         State(State&&) = delete;
         State& operator=(State&&) = delete;
 
-        uint64_t enqueue(std::string payload, std::string idempotencyKey, std::optional<std::size_t> maxDepth) {
+        uint64_t enqueue(std::string payload, std::string idempotencyKey) {
             MORPH_ZONE("FileOfflineQueue::enqueue");
             if (!idempotencyKey.empty()) {
                 for (const auto& [existingId, item] : _items) {
@@ -391,10 +289,10 @@ private:
                     }
                 }
             }
-            if (maxDepth && _items.size() >= *maxDepth) {
+            if (_maxDepth && _items.size() >= *_maxDepth) {
                 ::morph::observe::detail::emitMetric(::morph::observe::Metric::queueOverflow,
                                                      static_cast<double>(_items.size()));
-                throw OfflineQueueFullError{*maxDepth, _items.size()};
+                throw OfflineQueueFullError{*_maxDepth, _items.size()};
             }
             uint64_t const itemId = ++_nextId;
             QueueItem item{.id = itemId, .payload = std::move(payload), .idempotencyKey = std::move(idempotencyKey)};
@@ -749,6 +647,7 @@ private:
 
         std::filesystem::path _path;
         ::morph::core::FileIoOps _io;
+        std::optional<std::size_t> _maxDepth;
         std::FILE* _file = nullptr;
         // Set when a failed write could not be rolled back, so a partial record may
         // still sit at the end of `_path`. Every later write on this object is
@@ -760,7 +659,6 @@ private:
         uint64_t _nextId{0};
     };
 
-    std::optional<std::size_t> _maxDepth;
     ::morph::exec::detail::OwnedState<State> _owned;
 };
 

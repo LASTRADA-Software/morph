@@ -24,6 +24,7 @@
 #include "../../util/datetime.hpp"
 #include "../backend.hpp"
 #include "../mount.hpp"
+#include "../table_rows.hpp"
 #include "../view.hpp"
 
 /// @file
@@ -3109,6 +3110,514 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a table of rows `a`, a heading, `b` and `c`, once with every row realized and once windowed (its
+///        `Virtualization::threshold` below its row count). In each, Ctrl+A selects the three data rows, a Ctrl-click
+///        on the heading changes nothing and reports nothing, and a click on `a` then a Shift-click on `c` selects
+///        `a`, `b` and `c`: a range, a toggle and select-all pass over the heading.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectionPassesOverHeading(ConformanceProbe& probe) {
+    Checks checks;
+    for (bool const windowed : {false, true}) {
+        std::string const where = windowed ? " of a windowed table" : "";
+        reactive::Signal<std::vector<Entry>> const rows{
+            probe.runtime(),
+            {{.id = 1, .label = "a"}, {.id = 0, .label = "group"}, {.id = 2, .label = "b"}, {.id = 3, .label = "c"}}};
+        std::vector<SelectionReport> reports;
+        TableOptions options{.selectionMode = SelectionMode::Multiple,
+                             .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                 std::ranges::sort(keys);
+                                 reports.push_back({.keys = std::move(keys), .change = change});
+                             }};
+        if (windowed) {
+            options.virtualize.threshold = 1;
+        }
+        Mounted const view{
+            probe.runtime(), probe.backend(),
+            ui::table<Entry>(
+                {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+                std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                    return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                        .heading = entry.peek().id == 0};
+                }},
+                std::move(options))};
+        probe.settle();
+        probe.press(view.root(), "Ctrl+A");
+        probe.settle();
+        checks.text("the rows Ctrl+A selects" + where, "0,2,3", rowTexts(probe.selectedRows(view.root())));
+        checks.text("Ctrl+A's report" + where, "1,2,3/extend", lastReport(reports));
+        std::size_t const before = reports.size();
+        probe.clickRow(view.root(), 1, RowClick::Toggle);
+        probe.settle();
+        checks.text("the rows selected after a Ctrl-click on the heading" + where, "0,2,3",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.that(reports.size() == before, "a Ctrl-click on the heading row reported a selection" + where);
+        probe.clickRow(view.root(), 0, RowClick::Only);
+        probe.settle();
+        probe.clickRow(view.root(), 3, RowClick::Range);
+        probe.settle();
+        checks.text("the rows a Shift-click selects across the heading" + where, "0,2,3",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("the Shift-click's report" + where, "1,2,3/replace", lastReport(reports));
+    }
+    return checks.result();
+}
+
+/// @brief Case: a table of rows `a`, a heading, `b` and a last heading, once with every row realized and once
+///        windowed. After a click on `a`, Shift+Down passes over the heading and selects `a` and `b`; Shift+Down
+///        again, with only a heading below `b`, keeps `a` and `b` selected and never reports an empty selection;
+///        Shift+Up passes back over the heading and selects `a` alone; a Shift-click on the heading then changes
+///        nothing and reports nothing. A range never ends on a heading row.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> shiftArrowPassesOverHeading(ConformanceProbe& probe) {
+    constexpr std::int64_t tailId = 9;
+    Checks checks;
+    for (bool const windowed : {false, true}) {
+        std::string const where = windowed ? " of a windowed table" : "";
+        reactive::Signal<std::vector<Entry>> const rows{probe.runtime(),
+                                                        {{.id = 1, .label = "a"},
+                                                         {.id = 0, .label = "group"},
+                                                         {.id = 2, .label = "b"},
+                                                         {.id = tailId, .label = "tail"}}};
+        std::vector<SelectionReport> reports;
+        TableOptions options{.selectionMode = SelectionMode::Multiple,
+                             .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                 std::ranges::sort(keys);
+                                 reports.push_back({.keys = std::move(keys), .change = change});
+                             }};
+        if (windowed) {
+            options.virtualize.threshold = 1;
+        }
+        Mounted const view{
+            probe.runtime(), probe.backend(),
+            ui::table<Entry>(
+                {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+                std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                    std::int64_t const rowId = entry.peek().id;
+                    return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                        .heading = rowId == 0 || rowId == tailId};
+                }},
+                std::move(options))};
+        probe.settle();
+        probe.clickRow(view.root(), 0, RowClick::Only);
+        probe.settle();
+        probe.press(view.root(), "Shift+Down");
+        probe.settle();
+        checks.text("the rows Shift+Down selects across the heading" + where, "0,2",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("Shift+Down's report across the heading" + where, "1,2/replace", lastReport(reports));
+        probe.press(view.root(), "Shift+Down");
+        probe.settle();
+        checks.text("the rows selected after Shift+Down toward only a heading" + where, "0,2",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("the last report after Shift+Down toward only a heading" + where, "1,2/replace",
+                    lastReport(reports));
+        probe.press(view.root(), "Shift+Up");
+        probe.settle();
+        checks.text("the rows Shift+Up selects back across the heading" + where, "0",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("Shift+Up's report back across the heading" + where, "1/replace", lastReport(reports));
+        std::size_t const before = reports.size();
+        probe.clickRow(view.root(), 1, RowClick::Range);
+        probe.settle();
+        checks.text("the rows selected after a Shift-click on the heading" + where, "0",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.that(reports.size() == before, "a Shift-click on the heading row reported a selection" + where);
+    }
+    return checks.result();
+}
+
+/// @brief The `TableSource` the summary-row cases mount: rows `a`, a summary row, `b` and `c`, keyed 1, 0, 2 and 3,
+///        every row realized.
+/// @param probe The backend under test, whose runtime the source lives in.
+/// @return The source.
+[[nodiscard]] inline TableSource summarySource(ConformanceProbe& probe) {
+    constexpr std::int64_t summaryId = 0;
+    auto const source =
+        std::make_shared<ValueRowsSource>(probe.runtime(), std::vector<ValueColumn>{ValueColumn{.id = "name"}},
+                                          [](Value const& row) { return Key{*row.field("id")->asInt()}; });
+    ValueList records;
+    for (auto const& [rowId, name] :
+         {std::pair<std::int64_t, char const*>{1, "a"}, {summaryId, "total"}, {2, "b"}, {3, "c"}}) {
+        ValueRecord record;
+        record.emplace("id", Value{rowId});
+        record.emplace("name", Value{std::string{name}});
+        records.emplace_back(std::move(record));
+    }
+    source->assign(records);
+    TableSource mounted;
+    mounted.rows = std::make_shared<EngineRows>(source, ValueRowsSource::recordOf(),
+                                                table::EngineOptions{.owner = &probe.runtime().owner()});
+    mounted.alwaysWindowed = false;
+    mounted.cellView = [](std::size_t, reactive::Signal<Value> const& row) {
+        return ui::text({.text = [&row] {
+            Value const* const name = row.get().field("name");
+            return name != nullptr && name->asString() != nullptr ? *name->asString() : std::string{};
+        }});
+    };
+    mounted.rowView = [](reactive::Signal<Value> const& row) {
+        return TableRowLook{.summary = *row.peek().field("id")->asInt() == summaryId};
+    };
+    return mounted;
+}
+
+/// @brief Case: a `TableSource` table of rows `a`, a summary row, `b` and `c`, every row realized, under `Multiple`
+///        selection. A click on `a` selects it; a Ctrl-click and then a click on the summary row change nothing and
+///        report nothing; a Ctrl-click on `b` then adds `b`. A summary row is passive, as a heading row is. Only the
+///        clicks a backend resolves itself are driven: over a source, a range and Ctrl+A go to the host as view rows
+///        (`TableOptions::onSelectRange`), which `rangeOverSourceGoesToHost` checks.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> clickPassesOverSummary(ConformanceProbe& probe) {
+    std::vector<SelectionReport> reports;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table({TableColumn{.id = "name", .label = "Name"}}, summarySource(probe),
+                  TableOptions{.selectionMode = SelectionMode::Multiple,
+                               .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                   std::ranges::sort(keys);
+                                   reports.push_back({.keys = std::move(keys), .change = change});
+                               }})};
+    probe.settle();
+    Checks checks;
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    checks.text("the rows a click on a selects", "0", rowTexts(probe.selectedRows(view.root())));
+    checks.text("the click's report", "1/replace", lastReport(reports));
+    std::size_t const before = reports.size();
+    probe.clickRow(view.root(), 1, RowClick::Toggle);
+    probe.settle();
+    checks.text("the rows selected after a Ctrl-click on the summary row", "0",
+                rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 1, RowClick::Only);
+    probe.settle();
+    checks.text("the rows selected after a click on the summary row", "0", rowTexts(probe.selectedRows(view.root())));
+    checks.that(reports.size() == before, "a click or a Ctrl-click on the summary row reported a selection");
+    probe.clickRow(view.root(), 2, RowClick::Toggle);
+    probe.settle();
+    checks.text("the rows selected after a Ctrl-click on b", "0,2", rowTexts(probe.selectedRows(view.root())));
+    checks.text("the Ctrl-click's report on b", "1,2/extend", lastReport(reports));
+    return checks.result();
+}
+
+/// @brief Case: the `TableSource` table of `clickPassesOverSummary` (`a`, a summary row, `b`, `c`, every row
+///        realized, `Multiple`), with an `onSelectRange` that records the view rows it is given and resolves nothing.
+///        Over a source the backend does not hold every row, so it resolves no range and no select-all itself: a
+///        click on `a` then a Shift-click on `c` hand `0-3` as `Replace` to `onSelectRange`; a Shift-click on the
+///        summary row hands nothing; Ctrl+A hands the whole view, `0-3`, as `Extend`; a Ctrl-click on `b` makes it
+///        the anchor, so a Shift-click on `a` hands `2-0`. None of these changes the selection or reports one. The
+///        same table mounted first with no `onSelectRange`: after a click on `a`, a Shift-click on `c` and Ctrl+A
+///        select nothing and report nothing.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> rangeOverSourceGoesToHost(ConformanceProbe& probe) {
+    Checks checks;
+    // The table with no `onSelectRange` first: the backend still resolves nothing itself.
+    {
+        std::vector<SelectionReport> bareReports;
+        Mounted const bare{
+            probe.runtime(), probe.backend(),
+            ui::table({TableColumn{.id = "name", .label = "Name"}}, summarySource(probe),
+                      TableOptions{.selectionMode = SelectionMode::Multiple,
+                                   .onSelectionChange = [&bareReports](std::vector<Key> keys, SelectionChange change) {
+                                       std::ranges::sort(keys);
+                                       bareReports.push_back({.keys = std::move(keys), .change = change});
+                                   }})};
+        probe.settle();
+        probe.clickRow(bare.root(), 0, RowClick::Only);
+        probe.settle();
+        std::size_t const bareBefore = bareReports.size();
+        probe.clickRow(bare.root(), 3, RowClick::Range);
+        probe.settle();
+        probe.press(bare.root(), "Ctrl+A");
+        probe.settle();
+        checks.text("the rows selected after a Shift-click and Ctrl+A with no onSelectRange", "0",
+                    rowTexts(probe.selectedRows(bare.root())));
+        checks.that(bareReports.size() == bareBefore,
+                    "a Shift-click or Ctrl+A over a source with no onSelectRange reported a selection");
+    }
+    std::vector<SelectionReport> reports;
+    std::vector<std::string> ranges;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             std::ranges::sort(keys);
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.onSelectRange = [&ranges](std::size_t anchor, std::size_t focus, SelectionChange change) {
+        ranges.push_back(std::to_string(anchor) + "-" + std::to_string(focus) +
+                         (change == SelectionChange::Replace ? "/replace" : "/extend"));
+    };
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table({TableColumn{.id = "name", .label = "Name"}}, summarySource(probe), std::move(options))};
+    probe.settle();
+    auto const handed = [&ranges] {
+        std::string text;
+        for (std::string const& range : ranges) {
+            text += (text.empty() ? "" : ";") + range;
+        }
+        return text;
+    };
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    checks.text("the rows a click on a selects", "0", rowTexts(probe.selectedRows(view.root())));
+    std::size_t const before = reports.size();
+    probe.clickRow(view.root(), 3, RowClick::Range);
+    probe.settle();
+    checks.text("the range a Shift-click on c hands to onSelectRange", "0-3/replace", handed());
+    probe.clickRow(view.root(), 1, RowClick::Range);
+    probe.settle();
+    checks.text("the ranges handed after a Shift-click on the summary row", "0-3/replace", handed());
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.text("the ranges handed after Ctrl+A", "0-3/replace;0-3/extend", handed());
+    checks.text("the rows selected after a Shift-click and Ctrl+A over a source", "0",
+                rowTexts(probe.selectedRows(view.root())));
+    checks.that(reports.size() == before, "a Shift-click or Ctrl+A over a source reported a selection itself");
+    probe.clickRow(view.root(), 2, RowClick::Toggle);
+    probe.settle();
+    checks.text("the Ctrl-click's report on b", "1,2/extend", lastReport(reports));
+    probe.clickRow(view.root(), 0, RowClick::Range);
+    probe.settle();
+    checks.text("the ranges handed after a Shift-click on a from the anchor b", "0-3/replace;0-3/extend;2-0/replace",
+                handed());
+    checks.text("the rows selected at the end", "0,2", rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
+/// @brief Case: a windowed table of 500 data rows and then a heading, whose row lies far outside the realized window
+///        and is never realized. Ctrl+A reports every data row in row order, realized or not, and never the heading's
+///        key: select-all passes over a passive row the backend has not built. Then 500 more data rows go in front,
+///        so the anchor (the first data row, clicked) lies far outside the window, and a Shift-click on the new first
+///        row reports every data row from there to the anchor, in row order.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectAllPassesOverUnrealizedHeading(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    constexpr std::int64_t headingId = 0;
+    Checks checks;
+    std::vector<Entry> entries;
+    for (std::int64_t id = 1; id <= dataRows; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+    }
+    entries.push_back({.id = headingId, .label = "group"});
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), std::move(entries)};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 1;
+    options.virtualize.overscan = 2;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table<Entry>(
+            {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+            std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                    .heading = entry.peek().id == headingId};
+            }},
+            std::move(options))};
+    probe.settle();
+    ContainerWidget const* const table = asContainer(view.root());
+    checks.that(table != nullptr && probe.childCount(*table) < static_cast<std::size_t>(dataRows),
+                "the windowed table realized every row, so its heading was built");
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    std::vector<Key> expected;
+    for (std::int64_t id = 1; id <= dataRows; ++id) {
+        expected.emplace_back(id);
+    }
+    checks.that(!reports.empty() && reports.back().keys == expected,
+                "Ctrl+A did not report every data row in row order, realized or not; it reported " +
+                    std::to_string(reports.empty() ? 0 : reports.back().keys.size()) + " keys");
+    checks.that(reports.empty() || !std::ranges::contains(reports.back().keys, Key{headingId}),
+                "Ctrl+A reported the key of a heading row that was never realized");
+    // The anchor, row 1, then moves far below the window: a Shift-click on the new first row covers every data row
+    // from there to the anchor, none of them realized but the first.
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    std::vector<Entry> moved;
+    std::vector<Key> range;
+    for (std::int64_t id = dataRows + 1; id <= 2 * dataRows; ++id) {
+        moved.push_back({.id = id, .label = "row " + std::to_string(id)});
+        range.emplace_back(id);
+    }
+    range.emplace_back(std::int64_t{1});
+    std::vector<Entry> const before = rows.peek();
+    moved.insert(moved.end(), before.begin(), before.end());
+    rows.set(std::move(moved));
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Range);
+    probe.settle();
+    checks.that(!reports.empty() && reports.back().keys == range,
+                "a Shift-click to an anchor outside the window did not report every data row between them in row "
+                "order; it reported " +
+                    std::to_string(reports.empty() ? 0 : reports.back().keys.size()) + " keys");
+    return checks.result();
+}
+
+/// @brief A `Multiple` table over @p rows, windowed from its first row on, whose user's selection is recorded in
+///        @p reports with the keys in the order reported.
+/// @param rows    The rows.
+/// @param reports Where each report goes.
+/// @return The node.
+[[nodiscard]] inline Node windowedReportingTable(reactive::Signal<std::vector<Entry>> const& rows,
+                                                 std::vector<SelectionReport>& reports) {
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 1;
+    options.virtualize.overscan = 2;
+    return ui::table<Entry>(
+        {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+        [](reactive::Signal<Entry> const& entry) {
+            return std::vector<Node>{ui::text({.text = [&entry] { return entry.get().label; }})};
+        },
+        std::move(options));
+}
+
+/// @brief Data rows keyed @p first to @p last, in that order.
+/// @param first The first key.
+/// @param last  The last key.
+/// @return The rows.
+[[nodiscard]] inline std::vector<Entry> keyedEntries(std::int64_t first, std::int64_t last) {
+    std::vector<Entry> entries;
+    for (std::int64_t id = first; id <= last; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+    }
+    return entries;
+}
+
+/// @brief Case: in a windowed table of 500 rows, rows 1 and 2 are selected, then 500 rows go in front of them, so
+///        their rows are released. A Ctrl-click on the new first row, and then Space on the row below it, each report
+///        the released keys still selected beside the toggled one: a toggle keeps every selected key that exists,
+///        realized or not.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> toggleKeepsReleasedSelection(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedEntries(1, dataRows)};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), windowedReportingTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    probe.clickRow(view.root(), 1, RowClick::Toggle);
+    probe.settle();
+    std::vector<Entry> moved = keyedEntries(dataRows + 1, 2 * dataRows);
+    std::vector<Entry> const before = rows.peek();
+    moved.insert(moved.end(), before.begin(), before.end());
+    rows.set(std::move(moved));
+    probe.settle();
+    ContainerWidget const* const table = asContainer(view.root());
+    checks.that(table != nullptr && probe.childCount(*table) < static_cast<std::size_t>(dataRows),
+                "the windowed table realized every row");
+    checks.text("the realized rows marked once the selected rows went out of the window", "",
+                rowTexts(probe.selectedRows(view.root())));
+    auto const sortedLast = [&reports] {
+        if (reports.empty()) {
+            return std::string{"none"};
+        }
+        SelectionReport last = reports.back();
+        std::ranges::sort(last.keys);
+        return lastReport({last});
+    };
+    probe.clickRow(view.root(), 0, RowClick::Toggle);
+    probe.settle();
+    checks.text("a Ctrl-click's report beside selected rows the window released", "1,2,501/extend", sortedLast());
+    probe.press(view.root(), "Down");
+    probe.press(view.root(), "Space");
+    probe.settle();
+    checks.text("Space's report beside selected rows the window released", "1,2,501,502/extend", sortedLast());
+    return checks.result();
+}
+
+/// @brief Case: in a windowed table of 500 rows, a click on row 1 makes it the anchor and Down moves the current row
+///        to row 2; then row 1 moves to the end, so its row is released. Shift+Down reports every row from row 3, the
+///        new current row, to the anchor, in row order: the anchor holds by key, realized or not.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> keyboardRangeFromReleasedAnchor(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedEntries(1, dataRows)};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), windowedReportingTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    probe.press(view.root(), "Down");
+    probe.settle();
+    std::vector<Entry> moved = keyedEntries(2, dataRows);
+    moved.push_back(rows.peek().front());
+    rows.set(std::move(moved));
+    probe.settle();
+    checks.text("the realized rows marked once the anchor's row went out of the window", "",
+                rowTexts(probe.selectedRows(view.root())));
+    probe.press(view.root(), "Shift+Down");
+    probe.settle();
+    std::vector<Key> expected;
+    for (std::int64_t id = 3; id <= dataRows; ++id) {
+        expected.emplace_back(id);
+    }
+    expected.emplace_back(std::int64_t{1});
+    std::string reported = "nothing";
+    if (!reports.empty()) {
+        std::vector<Key> const& keys = reports.back().keys;
+        reported =
+            std::to_string(keys.size()) + " keys" +
+            (keys.empty() ? std::string{} : ", from " + keyTexts({keys.front()}) + " to " + keyTexts({keys.back()}));
+    }
+    checks.that(
+        !reports.empty() && reports.back().keys == expected && reports.back().change == SelectionChange::Replace,
+        "Shift+Down from an anchor the window released did not report rows 3 to 500 and then 1, as a "
+        "replace; it reported " +
+            reported);
+    return checks.result();
+}
+
+/// @brief Case: a windowed table of five data rows (its `Virtualization::threshold` three) shrinks to two, below the
+///        threshold. Ctrl+A then reports exactly the two rows left, never a key of a row that went with the window.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectAllAfterWindowEnds(ConformanceProbe& probe) {
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(),
+                                              {{.id = 1, .label = "a"},
+                                               {.id = 2, .label = "b"},
+                                               {.id = 3, .label = "c"},
+                                               {.id = 4, .label = "d"},
+                                               {.id = 5, .label = "e"}}};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             std::ranges::sort(keys);
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 3;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table<Entry>(
+            {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+            [](reactive::Signal<Entry> const& entry) {
+                return std::vector<Node>{ui::text({.text = [&entry] { return entry.get().label; }})};
+            },
+            std::move(options))};
+    probe.settle();
+    rows.set({{.id = 1, .label = "a"}, {.id = 2, .label = "b"}});
+    probe.settle();
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.text("Ctrl+A's report once the table fell below its threshold", "1,2/extend", lastReport(reports));
+    checks.text("the rows Ctrl+A selects once the table fell below its threshold", "0,1",
+                rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
 /// @brief Case: a click on a sortable column's header reports its index once, a click on another column's header
 ///        reports nothing, and showing a sort reports nothing.
 /// @param probe The backend under test.
@@ -5152,7 +5661,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 70> const cases{{
+    static std::array<ConformanceCase, 78> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5255,6 +5764,21 @@ struct MinColumnGridSpec {
          .run = detail::filterButtonReportsColumn},
         {.name = "table: a group's filter button reports the group", .run = detail::groupFilterButtonReportsGroup},
         {.name = "a slider shows and announces its value text", .run = detail::sliderShowsAndAnnouncesValueText},
+        {.name = "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table",
+         .run = detail::selectionPassesOverHeading},
+        {.name = "Ctrl+A and a range cover every data row of a windowed table, never a heading it never realized",
+         .run = detail::selectAllPassesOverUnrealizedHeading},
+        {.name = "Ctrl+A covers only the rows left once a windowed table falls below its threshold",
+         .run = detail::selectAllAfterWindowEnds},
+        {.name = "a Ctrl-click and Space keep the selected keys whose rows a windowed table released",
+         .run = detail::toggleKeepsReleasedSelection},
+        {.name = "Shift+Down ranges from an anchor whose row a windowed table released",
+         .run = detail::keyboardRangeFromReleasedAnchor},
+        {.name = "Shift with an arrow passes over a heading row, also in a windowed table",
+         .run = detail::shiftArrowPassesOverHeading},
+        {.name = "a click and a Ctrl-click on a summary row select nothing", .run = detail::clickPassesOverSummary},
+        {.name = "over a source, a range and Ctrl+A go to onSelectRange as view rows",
+         .run = detail::rangeOverSourceGoesToHost},
     }};
     return cases;
 }

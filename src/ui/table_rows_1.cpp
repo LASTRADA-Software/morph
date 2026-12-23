@@ -807,6 +807,14 @@ table::ColumnKind inferredKind(std::array<std::size_t, kValueVotes> const& count
     return kind == table::ColumnKind::Integer && decimals ? table::ColumnKind::Decimal : kind;
 }
 
+std::int64_t timestampCell(time::DateTime const& instant, table::ColumnKind kind) {
+    // `floor`, not `duration_cast`: a cast truncates toward zero, which puts a time before the epoch a unit late.
+    if (kind == table::ColumnKind::Date) {
+        return std::chrono::floor<std::chrono::days>(instant.value).time_since_epoch().count();
+    }
+    return std::chrono::floor<std::chrono::seconds>(instant.value).time_since_epoch().count();
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one conversion per column kind, kept together.
 ConvertedCell convertedCell(Value const& value, table::ColumnKind kind, table::UnitRegistry const* units) {
     using table::ColumnKind;
@@ -819,12 +827,6 @@ ConvertedCell convertedCell(Value const& value, table::ColumnKind kind, table::U
                    : ConvertedCell{.cell = table::Cell{table::Measure{.amount = {}, .unit = table::kUnknownUnit}},
                                    .invalid = true};
     };
-    auto const floorDiv = [](std::int64_t count, std::int64_t per) {
-        std::int64_t const quotient = count / per;
-        return (count % per) < 0 ? quotient - 1 : quotient;
-    };
-    constexpr std::int64_t kMillisPerSecond = 1000;
-    constexpr std::int64_t kMillisPerDay = 86'400'000;
     switch (kind) {
         case ColumnKind::Text:
         case ColumnKind::Custom:
@@ -858,14 +860,12 @@ ConvertedCell convertedCell(Value const& value, table::ColumnKind kind, table::U
             return invalid();
         case ColumnKind::DateTime:
             if (auto const* const instant = value.asTimestamp()) {
-                return {.cell = table::Cell{floorDiv(instant->value.time_since_epoch().count(), kMillisPerSecond)},
-                        .invalid = false};
+                return {.cell = table::Cell{timestampCell(*instant, kind)}, .invalid = false};
             }
             return invalid();
         case ColumnKind::Date:
             if (auto const* const instant = value.asTimestamp()) {
-                return {.cell = table::Cell{floorDiv(instant->value.time_since_epoch().count(), kMillisPerDay)},
-                        .invalid = false};
+                return {.cell = table::Cell{timestampCell(*instant, kind)}, .invalid = false};
             }
             if (auto const* const text = value.asString()) {
                 if (auto const days = table::IsoDateParser{}.parseDate(*text, {})) {
@@ -1168,6 +1168,39 @@ std::size_t ValueRowsSource::cellsHeld() const noexcept {
         cells += held.cells == nullptr ? 0 : held.cells->size();
     }
     return cells + (_runCells == nullptr ? 0 : _runCells->size());
+}
+
+std::optional<table::ColumnKind> ValueRowsSource::columnKind(std::string_view column) const {
+    auto const columnIndex = columnOf(column);
+    if (!columnIndex) {
+        return std::nullopt;
+    }
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `column` indexes `_columns`, and `_held` and `_infos` hold one entry per column (columnOf returns an index into `_columns`)
+    std::size_t const index = *columnIndex;
+    if (_columns[index].kind || _held[index].uses > 0) {
+        return _infos[index].kind;
+    }
+    // Votes as `rebuild` casts them, without deriving cells or tracking a `sortBy`.
+    std::vector<detail::ValueVote> votes;
+    votes.reserve(_rows->size());
+    std::array<std::size_t, detail::kValueVotes> counts{};
+    for (Value const& row : *_rows) {
+        Value value;
+        if (_columns[index].sortBy) {
+            try {
+                value = _runtime->untracked([&] { return _columns[index].sortBy(row); });
+            } catch (...) {
+                value = Value{};
+            }
+        } else {
+            value = fieldOf(index, row);
+        }
+        detail::ValueVote const vote = detail::voteOf(value);
+        votes.push_back(vote);
+        ++counts.at(static_cast<std::size_t>(vote));
+    }
+    return detail::inferredKind(counts, votes);
+    // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 }
 
 std::size_t ValueRowsSource::invalidCells(std::string_view column) const {

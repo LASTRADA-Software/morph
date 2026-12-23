@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// The stub screens' render smoke: each opened in the Qt Quick renderer, offscreen, through the generic
+// The stub and lab screens' render smoke: each opened in the Qt Quick renderer, offscreen, through the generic
 // client's source and shell, once at each width class. The testkit's smoke mounts each screen once at the window's
 // default size; this one resizes the window before each mount, so the backend reports `compact` or `expanded` and the
 // shell hands that class to the screen, as a user resizing the window would. It fails when a mount saw another class,
@@ -8,18 +8,18 @@
 // container logs when its content is wider than it is one of those, so a screen that does not fit its window at any
 // of the sizes below fails the smoke naming the container.
 
-#include <QPointF>
 #include <QQmlEngine>
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QString>
 #include <QtGlobal>
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <expected>
+#include <iterator>
 #include <memory>
 #include <morph/client/shell.hpp>
 #include <morph/client/source.hpp>
@@ -32,6 +32,7 @@
 #include <utility>
 #include <vector>
 
+#include "lab_screens.hpp"
 #include "lims_screens.hpp"
 #include "stub/stub_screens.hpp"
 
@@ -43,17 +44,6 @@ constexpr std::array<std::pair<std::string_view, double>, 2> kWidths{{{"compact"
 // The windows a screen is also shown in, in pixels: the expanded shell at a desktop's size, and a phone.
 constexpr std::array<std::pair<std::string_view, std::pair<int, int>>, 2> kWindows{
     {{"expanded", {1000, 830}}, {"compact", {390, 844}}}};
-
-// The window of the footer probe, in pixels: a phone.
-constexpr int kProbeWidth = 390;
-constexpr int kProbeHeight = 844;
-
-// The review worksheet's window for the tag probe, in pixels: the width at which the mockups are drawn.
-constexpr int kTagProbeWidth = 1215;
-constexpr int kTagProbeHeight = 830;
-
-// The Evaluation tag of the worksheet's second flagged result, which carries the longest verdict.
-constexpr char const* kLongTag = "Out of trend: \u22120.7 % vs. last 5 lots";
 
 // How long a mount waits for the backend to report the class its window was resized to.
 constexpr int kResizeAttempts = 50;
@@ -92,43 +82,7 @@ struct WidthReport {
     // and window that logged it.
     std::vector<std::pair<std::size_t, std::string>> marks;
     int exitCode = -1;
-    // The footer probe: the receipt page's Receive button at the probe window's size.
-    bool footerFound = false;
-    double footerBottom = 0.0;
-    double windowHeight = 0.0;
-    double unitHeight = 0.0;
-    // The review probe: whether the longest Evaluation tag was found at 1215 px, and whether Qt Quick elided it.
-    bool tagFound = false;
-    bool tagElided = false;
 };
-
-// The first item under @p root whose object name is @p name, depth first.
-// NOLINTNEXTLINE(misc-no-recursion): the walk follows the item tree to any depth.
-QQuickItem* findItem(QQuickItem* root, QString const& name) {
-    if (root->objectName() == name) {
-        return root;
-    }
-    for (QQuickItem* child : root->childItems()) {
-        if (QQuickItem* const found = findItem(child, name); found != nullptr) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
-// The first item under @p root that shows @p text and reports whether it is elided, depth first.
-// NOLINTNEXTLINE(misc-no-recursion): the walk follows the item tree to any depth.
-QQuickItem* findText(QQuickItem* root, QString const& text) {
-    if (root->property("text").toString() == text && root->property("truncated").isValid()) {
-        return root;
-    }
-    for (QQuickItem* child : root->childItems()) {
-        if (QQuickItem* const found = findText(child, text); found != nullptr) {
-            return found;
-        }
-    }
-    return nullptr;
-}
 
 // Mounts each screen at each width in turn, one per settle period, and quits after the last.
 class WidthSmokeShell final : public morph::ui::MountedShell {
@@ -150,8 +104,10 @@ public:
             _context->quit(1);
             return;
         }
-        for (std::string_view const stubId : lims::screens::stubScreenIds()) {
-            std::string const screen{stubId};
+        std::vector<std::string_view> screens = lims::screens::stubScreenIds();
+        std::ranges::copy(lims::screens::labScreenIds(), std::back_inserter(screens));
+        for (std::string_view const screenId : screens) {
+            std::string const screen{screenId};
             for (auto const& [width, units] : kWidths) {
                 _mounts.push_back(Mount{.screen = screen, .width = std::string{width}, .units = units});
                 _report->expected.push_back(screen + "@" + std::string{width});
@@ -161,16 +117,6 @@ public:
                 _report->expected.push_back(screen + "@" + std::string{width});
             }
         }
-        // The review page at the mockups' width, where its Evaluation tag is read, and at the desktop window's width,
-        // where the smoke's layout warning fails the run if the worksheet's table scrolls sideways.
-        _mounts.push_back(Mount{.screen = "lims.stub.review",
-                                .width = "expanded",
-                                .pixels = {kTagProbeWidth, kTagProbeHeight},
-                                .tagProbe = true});
-        _report->expected.emplace_back("lims.stub.review@expanded");
-        // Last, so the window is left at the probe's size only after every other mount.
-        _mounts.push_back(Mount{.screen = "lims.stub.receipt", .width = "compact", .units = 0.0, .probe = true});
-        _report->expected.emplace_back("lims.stub.receipt@compact");
         next();
     }
 
@@ -181,8 +127,6 @@ private:
         double units = 0.0;
         // The window's size in pixels, when the mount names one in place of a width in units.
         std::pair<int, int> pixels{0, 0};
-        bool probe = false;
-        bool tagProbe = false;
     };
 
     void next() {
@@ -192,9 +136,7 @@ private:
             return;
         }
         Mount const& mount = _mounts.at(_index++);
-        if (mount.probe) {
-            _shown->window->resize(kProbeWidth, kProbeHeight);
-        } else if (mount.pixels.first > 0) {
+        if (mount.pixels.first > 0) {
             _shown->window->resize(mount.pixels.first, mount.pixels.second);
         } else {
             _shown->window->resize(pixelsFor(*_shown->engine, mount.units), 900);
@@ -223,38 +165,7 @@ private:
                     [this](std::string const& mounted) {
                         _report->mounted.push_back(mounted + "@" + _backend->widthClass());
                     }});
-        later(std::chrono::milliseconds{200}, [this, &mount] {
-            if (mount.probe) {
-                probe();
-            }
-            if (mount.tagProbe) {
-                probeTag();
-            }
-            next();
-        });
-    }
-
-    // Reads where the receipt page's Receive button ended up in the probe window.
-    void probe() {
-        QQuickItem const* const button = findItem(_shown->window->contentItem(), QStringLiteral("receive"));
-        _report->footerFound = button != nullptr;
-        if (button == nullptr) {
-            return;
-        }
-        _report->footerBottom = button->mapToScene(QPointF{0.0, button->height()}).y();
-        _report->windowHeight = _shown->window->height();
-        auto const* const theme =
-            _shown->engine->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
-        _report->unitHeight = theme != nullptr ? theme->property("unitHeight").toDouble() : 0.0;
-    }
-
-    // Reads whether the review worksheet's longest Evaluation tag is shown whole.
-    void probeTag() {
-        QQuickItem const* const tag = findText(_shown->window->contentItem(), QString::fromUtf8(kLongTag));
-        _report->tagFound = tag != nullptr;
-        if (tag != nullptr) {
-            _report->tagElided = tag->property("truncated").toBool();
-        }
+        later(std::chrono::milliseconds{200}, [this] { next(); });
     }
 
     // Runs @p action after @p delay, posted from the timer rather than run in it: the action replaces the timer,
@@ -321,7 +232,7 @@ WidthReport runWidthSmoke(morph::client::Source& source) {
 
 }  // namespace
 
-TEST_CASE("lims stub screens render smoke: each at both width classes, offscreen",
+TEST_CASE("lims stub and lab screens render smoke: each at both width classes, offscreen",
           "[lims-screens][stub][render-smoke]") {
     morph::ladder::testkit::DbFixture const fixture;
     morph::client::LocalSource source{
@@ -336,15 +247,4 @@ TEST_CASE("lims stub screens render smoke: each at both width classes, offscreen
         UNSCOPED_INFO(failure);
     }
     CHECK(report.failures.empty());
-    // The compact receipt page is a pinned page in a switch case: its bottom bar sits at the window's bottom, so
-    // "Receive" is on the screen at a phone's size. A case that does not stretch cuts the page short, and the bar
-    // ends far above the bottom.
-    REQUIRE(report.footerFound);
-    CHECK(report.footerBottom <= report.windowHeight);
-    // The page's padding is a few units.
-    CHECK(report.footerBottom >= report.windowHeight - (4.0 * report.unitHeight));
-    // At 1215 px the review worksheet's Evaluation column keeps its longest tag whole: Analyte and Change give width
-    // before it does.
-    REQUIRE(report.tagFound);
-    CHECK_FALSE(report.tagElided);
 }

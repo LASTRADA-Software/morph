@@ -3,6 +3,7 @@
 // A chart's axis arithmetic, exact: the padded range of its values, the ticks that label it, and the overflows that
 // leave a chart without either.
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <format>
@@ -133,4 +134,104 @@ TEST_CASE("A chart has no ticks on an empty, reversed, too narrow or overflowing
     CHECK(text(ui::chartTicks({.low = whole(50),
                                .high = fraction((50 * 100'000'000'000'000'000) + 1, 100'000'000'000'000'000, 17)})) ==
           "none");
+}
+
+namespace {
+
+// A log axis's ticks with each value's own places: `n/d:places`.
+std::string placed(std::optional<ui::ChartTicks> const& ticks) {
+    if (!ticks) {
+        return "none";
+    }
+    std::string out;
+    for (math::Rational const& value : ticks->values) {
+        out += (out.empty() ? "" : " ") + std::format("{}:{}", value, value.decimalPlaces.value);
+    }
+    return out;
+}
+
+}  // namespace
+
+// Mutation: pad a log axis by the linear rule (0.063 to 63 then spans -3.0 to 66.2, not 0.05 to 100).
+TEST_CASE("A log axis runs from the 1-2-5 step strictly below its least value to the one strictly above its greatest",
+          "[ui][chart]") {
+    std::vector<math::Rational> const sieve{fraction(63, 1000, 3), whole(63)};
+    CHECK(text(ui::chartLogRange(sieve)) == "1/20 .. 100");
+    // A value on a step is inside the plot, not on its edge.
+    std::vector<math::Rational> const decades{whole(1), whole(100)};
+    CHECK(text(ui::chartLogRange(decades)) == "1/2 .. 200");
+    std::vector<math::Rational> const one{whole(2)};
+    CHECK(text(ui::chartLogRange(one)) == "1 .. 5");
+    std::vector<math::Rational> const fives{whole(5), whole(50)};
+    CHECK(text(ui::chartLogRange(fives)) == "2 .. 100");
+    CHECK(text(ui::chartLogRange({})) == "1 .. 10");
+}
+
+TEST_CASE("A log axis has no range for a value at or below 0 or an end beyond 10^-18 or 5 x 10^18", "[ui][chart]") {
+    std::vector<math::Rational> const zero{whole(0), whole(5)};
+    CHECK(text(ui::chartLogRange(zero)) == "none");
+    std::vector<math::Rational> const negative{whole(-1)};
+    CHECK(text(ui::chartLogRange(negative)) == "none");
+    // 10^-18 needs 5 x 10^-19 below it.
+    std::vector<math::Rational> const tiny{ui::chartPowerOfTen(-18)};
+    CHECK(text(ui::chartLogRange(tiny)) == "none");
+    // 2 x 10^-18 has 10^-18 below it.
+    std::vector<math::Rational> const smallest{fraction(2, 1'000'000'000'000'000'000, 18)};
+    CHECK(text(ui::chartLogRange(smallest)) == "1/1000000000000000000 .. 1/200000000000000000");
+    // 5 x 10^18 needs 10^19 above it.
+    std::vector<math::Rational> const huge{whole(5'000'000'000'000'000'000)};
+    CHECK(text(ui::chartLogRange(huge)) == "none");
+    std::vector<math::Rational> const largest{whole(4'000'000'000'000'000'000)};
+    CHECK(text(ui::chartLogRange(largest)) == "2000000000000000000 .. 5000000000000000000");
+}
+
+// Mutation: drop the stride (a 37-decade axis then has 37 ticks).
+TEST_CASE("A log axis's ticks are its powers of ten, at most 10, else its 1-2-5 steps, else its linear ticks",
+          "[ui][chart]") {
+    SECTION("powers of ten, each at its own places") {
+        CHECK(placed(ui::chartLogTicks({.low = fraction(1, 20, 2), .high = whole(100)})) == "1/10:1 1:0 10:0 100:0");
+    }
+    SECTION("the powers whose exponent is a multiple of the least stride leaving ten or fewer") {
+        auto const ticks = ui::chartLogTicks({.low = ui::chartPowerOfTen(-18), .high = ui::chartPowerOfTen(18)});
+        REQUIRE(ticks);
+        // A stride of 3 leaves 13 (-18 to 18); 4 leaves 9 (-16 to 16).
+        CHECK(ticks->values.size() == 9);
+        CHECK(ticks->values.front() == ui::chartPowerOfTen(-16));
+        CHECK(ticks->values.back() == ui::chartPowerOfTen(16));
+    }
+    SECTION("1, 2 and 5 times a power where fewer than three powers lie inside") {
+        CHECK(placed(ui::chartLogTicks({.low = fraction(1, 2, 1), .high = whole(2)})) == "1/2:1 1:0 2:0");
+        CHECK(placed(ui::chartLogTicks({.low = fraction(1, 20, 2), .high = whole(2)})) ==
+              "1/20:2 1/10:1 1/5:1 1/2:1 1:0 2:0");
+    }
+    SECTION("the linear ticks where fewer than three 1-2-5 steps lie inside") {
+        CHECK(placed(ui::chartLogTicks({.low = whole(3), .high = whole(4)})) == "3:1 7/2:1 4:1");
+    }
+    SECTION("none on a range that is no log axis") {
+        CHECK(placed(ui::chartLogTicks({.low = whole(0), .high = whole(10)})) == "none");
+        CHECK(placed(ui::chartLogTicks({.low = whole(10), .high = whole(10)})) == "none");
+    }
+}
+
+// Platform: a power of ten is placed from its exact factors of ten, never through log10, so these compare exactly.
+// Mutation: place every value at std::log10(realOf(value)) (0.001 is then -2.9999999999999996 on some platforms).
+TEST_CASE("A log axis places a power of ten at its exponent exactly, and other values at their logarithm",
+          "[ui][chart]") {
+    CHECK(ui::chartLogPosition(whole(1)) == 0.0);
+    CHECK(ui::chartLogPosition(whole(1000)) == 3.0);
+    CHECK(ui::chartLogPosition(fraction(1, 1000, 3)) == -3.0);
+    CHECK(ui::chartLogPosition(ui::chartPowerOfTen(-18)) == -18.0);
+    CHECK(ui::chartLogPosition(ui::chartPowerOfTen(18)) == 18.0);
+    // The rest may differ between platforms in the last binary place only.
+    CHECK(ui::chartLogPosition(whole(2)) == Catch::Approx(0.30102999566398120).epsilon(1e-15));
+    CHECK(ui::chartLogPosition(fraction(63, 1000, 3)) == Catch::Approx(-1.2006594505464183).epsilon(1e-15));
+    CHECK(ui::chartLogPosition(fraction(1, 20, 2)) == Catch::Approx(-1.3010299956639812).epsilon(1e-15));
+}
+
+TEST_CASE("A chart counts a label's characters as code points", "[ui][chart]") {
+    CHECK(ui::chartCodePoints("") == 0);
+    CHECK(ui::chartCodePoints("mm") == 2);
+    CHECK(ui::chartCodePoints("\xC2\xB5m") == 2);
+    CHECK(ui::chartCodePoints("\xE2\x88\x92"
+                              "1 SD") == 5);
 }

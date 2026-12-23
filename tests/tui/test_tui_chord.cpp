@@ -8,9 +8,11 @@
 #include <core/tui/Modifier.hpp>
 #include <morph/ui/document.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "tui/chord.hpp"
+#include "ui/chord_cases.hpp"
 
 using core::tui::KeyCode;
 using core::tui::KeyEvent;
@@ -44,13 +46,16 @@ TEST_CASE("tui chord: the lock keys are not modifiers", "[tui][chord]") {
     CHECK(matchesChord("Ctrl+S", letter(U's', Modifier::Ctrl | Modifier::CapsLock | Modifier::NumLock)));
 }
 
-// Mutation: compare names with case (lower-case chords and upper-case letters stop matching).
-TEST_CASE("tui chord: names and letters match without regard to case", "[tui][chord]") {
-    CHECK(matchesChord("ctrl+s", letter(U's', Modifier::Ctrl)));
-    CHECK(matchesChord("CTRL+S", letter(U's', Modifier::Ctrl)));
+// Mutation: compare names without regard to case (`ctrl+s` then matches), or keep a letter's case (`Ctrl+S` then
+// stops matching the lower-case key a terminal reports).
+TEST_CASE("tui chord: names are spelled exactly, and a letter is one key in either case", "[tui][chord]") {
+    CHECK(matchesChord("Ctrl+S", letter(U's', Modifier::Ctrl)));
+    CHECK(matchesChord("Ctrl+s", letter(U's', Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("ctrl+s", letter(U's', Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("CTRL+S", letter(U's', Modifier::Ctrl)));
     CHECK(matchesChord("Esc", special(KeyCode::Escape)));
-    CHECK(matchesChord("escape", special(KeyCode::Escape)));
-    CHECK(matchesChord("Control+Return", special(KeyCode::Enter, Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("escape", special(KeyCode::Escape)));
+    CHECK_FALSE(matchesChord("Control+Return", special(KeyCode::Enter, Modifier::Ctrl)));
 }
 
 // Mutation: drop the capital-letter rule (a terminal's `S` no longer matches Shift+S).
@@ -65,8 +70,9 @@ TEST_CASE("tui chord: named keys, function keys and space", "[tui][chord]") {
     CHECK(matchesChord("F5", special(KeyCode::F5)));
     CHECK(matchesChord("PageDown", special(KeyCode::PageDown)));
     CHECK(matchesChord("Space", letter(U' ')));
-    CHECK(matchesChord("Super+K", letter(U'k', Modifier::Super)));
-    CHECK(matchesChord("Cmd+K", letter(U'k', Modifier::Super)));
+    CHECK(matchesChord("Meta+K", letter(U'k', Modifier::Super)));
+    CHECK_FALSE(matchesChord("Super+K", letter(U'k', Modifier::Super)));
+    CHECK_FALSE(matchesChord("Cmd+K", letter(U'k', Modifier::Super)));
 }
 
 // Mutation: split the chord at its last `+` (Ctrl++ then names an empty key and matches nothing).
@@ -79,8 +85,50 @@ TEST_CASE("tui chord: a plus is a key of its own", "[tui][chord]") {
 TEST_CASE("tui chord: a chord that does not parse matches nothing", "[tui][chord]") {
     CHECK_FALSE(matchesChord("Hyper+S", letter(U's')));
     CHECK_FALSE(matchesChord("Ctrl+Banana", letter(U'b', Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("Ctrl+Ctrl+S", letter(U's', Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("Ctrl+ ", letter(U' ', Modifier::Ctrl)));
     CHECK_FALSE(matchesChord("", letter(U's')));
     CHECK_FALSE(chordKey("Ctrl+").has_value());
+}
+
+// Mutation: compare names without regard to case, or drop Home from the key table (the terminal then recognises a
+// chord the Qt Quick backend refuses, or refuses one it recognises).
+TEST_CASE("tui chord: the terminal recognises exactly the chords of the shared cases", "[tui][chord]") {
+    for (morph::ui::testing::ChordCase const& chordCase : morph::ui::testing::kChordCases) {
+        INFO(chordCase.chord);
+        auto const event = chordKey(chordCase.chord);
+        CHECK(event.has_value() == chordCase.recognised);
+        if (event) {
+            CHECK(matchesChord(chordCase.chord, *event));
+        }
+    }
+}
+
+// Mutation: map PageUp to PageDown, or Meta to Alt (the chord then fires on another key).
+TEST_CASE("tui chord: each named key and modifier maps to the terminal's own", "[tui][chord]") {
+    struct Named {
+        std::string_view chord;
+        KeyCode code;
+    };
+    for (Named const named :
+         {Named{.chord = "Enter", .code = KeyCode::Enter}, Named{.chord = "Esc", .code = KeyCode::Escape},
+          Named{.chord = "Escape", .code = KeyCode::Escape}, Named{.chord = "Tab", .code = KeyCode::Tab},
+          Named{.chord = "Backspace", .code = KeyCode::Backspace}, Named{.chord = "Delete", .code = KeyCode::Delete},
+          Named{.chord = "Insert", .code = KeyCode::Insert}, Named{.chord = "Home", .code = KeyCode::Home},
+          Named{.chord = "End", .code = KeyCode::End}, Named{.chord = "PageUp", .code = KeyCode::PageUp},
+          Named{.chord = "PageDown", .code = KeyCode::PageDown}, Named{.chord = "Up", .code = KeyCode::Up},
+          Named{.chord = "Down", .code = KeyCode::Down}, Named{.chord = "Left", .code = KeyCode::Left},
+          Named{.chord = "Right", .code = KeyCode::Right}, Named{.chord = "F1", .code = KeyCode::F1},
+          Named{.chord = "F24", .code = KeyCode::F24}}) {
+        INFO(named.chord);
+        CHECK(matchesChord(named.chord, special(named.code)));
+    }
+    CHECK(matchesChord("Space", letter(U' ')));
+    CHECK(matchesChord("Ctrl+-", letter(U'-', Modifier::Ctrl)));
+    CHECK(matchesChord("Meta+K", letter(U'k', Modifier::Super)));
+    CHECK_FALSE(matchesChord("Meta+K", letter(U'k', Modifier::Alt)));
+    CHECK(matchesChord("Ctrl+Alt+Shift+Meta+F5",
+                       special(KeyCode::F5, Modifier::Ctrl | Modifier::Alt | Modifier::Shift | Modifier::Super)));
 }
 
 // Mutation: leave the codepoint out of a character's event (a field would take it as no character).

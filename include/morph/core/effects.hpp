@@ -11,6 +11,7 @@
 #include <morph/export.hpp>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -169,6 +170,22 @@ struct ChangeTimeSource {
     /// @param rhs The other.
     /// @return True when action, model and records match.
     friend bool operator==(ChangeTimeSource const& lhs, ChangeTimeSource const& rhs) = default;
+};
+
+/// @brief The action the server runs on an instance of a model when it reclaims the instance.
+struct ReclaimSource {
+    /// The action's id.
+    std::string action;
+    /// The type id of the model the action belongs to.
+    std::string model;
+    /// The model's C++ type, which an instance's holder reports.
+    std::type_index type;
+
+    /// @brief Memberwise equality.
+    /// @param lhs One source.
+    /// @param rhs The other.
+    /// @return True when action, model and type match.
+    friend bool operator==(ReclaimSource const& lhs, ReclaimSource const& rhs) = default;
 };
 
 namespace detail {
@@ -349,6 +366,45 @@ inline bool registerChangeTimeOnce() noexcept {
     return true;
 }
 
+/// @brief The process-level list of reclaim actions, appended to by static registrars.
+/// @return The mutable list.
+MORPH_API std::vector<ReclaimSource>& mutableReclaimsRegistry();
+
+/// @brief Adds a reclaim action, unless an equal registration is already there.
+/// @param list The registry to add to.
+/// @param declared The registration.
+inline void addReclaim(std::vector<ReclaimSource>& list, ReclaimSource declared) {
+    if (std::ranges::find(list, declared) == list.end()) {
+        list.push_back(std::move(declared));
+    }
+}
+
+/// @brief Static-init helper for `BRIDGE_REGISTER_RECLAIM`.
+/// @tparam Model The model whose instances run the action when they are reclaimed.
+/// @tparam Action The action; default-constructible, and one `Model` executes.
+/// @return Always true, so the result can initialise a namespace-scope variable.
+template <typename Model, typename Action>
+inline bool registerReclaimOnce() noexcept {
+    static_assert(std::is_default_constructible_v<Action>,
+                  "BRIDGE_REGISTER_RECLAIM: the server sends the action with no fields, so it must be "
+                  "default-constructible");
+    static_assert(
+        requires(Model& model, Action const& action) { model.execute(action); },
+        "BRIDGE_REGISTER_RECLAIM: the model must execute the action");
+    // NOLINTNEXTLINE(misc-static-assert,cert-dcl03-c)
+    assert(!::morph::model::registrationPhaseClosed() &&
+           "registerReclaimOnce: registration after the registration phase closed. The process-level "
+           "registries are unsynchronised and are read-only once dispatch begins -- registering now "
+           "races their internals against concurrent lookups. Load and register plugin modules before "
+           "the first dispatch.");
+    addReclaim(mutableReclaimsRegistry(), ReclaimSource{
+                                              .action = std::string{::morph::model::ActionTraits<Action>::typeId()},
+                                              .model = std::string{::morph::model::ModelTraits<Model>::typeId()},
+                                              .type = std::type_index{typeid(Model)},
+                                          });
+    return true;
+}
+
 /// @brief The process-level registry of added effects, appended to by static registrars.
 /// @return The mutable map.
 MORPH_API AddedEffectsMap& mutableAddedEffectsRegistry();
@@ -385,6 +441,16 @@ struct Resolved {
     std::map<std::string, std::vector<std::string>, std::less<>> holding;
     /// @brief The actions that report when records change by time alone, in registration order.
     std::vector<ChangeTimeSource> changeTimes;
+    /// @brief The reclaim actions, one per model, in registration order.
+    std::vector<ReclaimSource> reclaims;
+
+    /// @brief The action an instance of @p model runs when it is reclaimed.
+    /// @param model The model's C++ type, as its holder reports it.
+    /// @return The registration, valid as long as this object; null when the model registered none.
+    [[nodiscard]] ReclaimSource const* reclaimOf(std::type_index model) const {
+        auto const found = std::ranges::find(reclaims, model, &ReclaimSource::type);
+        return found == reclaims.end() ? nullptr : &*found;
+    }
 
     /// @brief See `morph::effects::effectsOf`.
     /// @param actionId The action's id.
@@ -404,6 +470,23 @@ struct Resolved {
             return found->second;
         }
         return {};
+    }
+
+    /// @brief The effects @p actionId declared, read in place: what an execute asks, so it copies nothing.
+    /// @param actionId The action's id.
+    /// @return Its effects, valid as long as this object; null when it declared none.
+    [[nodiscard]] std::vector<Effect> const* effectsView(std::string_view actionId) const {
+        auto const found = effects.find(actionId);
+        return found != effects.end() ? &found->second : nullptr;
+    }
+
+    /// @brief The records @p actionId's result holds, read in place, as `effectsView` reads its effects.
+    /// @param actionId The action's id.
+    /// @return The records, valid as long as this object; empty for an unknown action.
+    [[nodiscard]] std::span<ActionRecord const> recordsView(std::string_view actionId) const {
+        auto const found = actionRecords.find(actionId);
+        return found != actionRecords.end() ? std::span<ActionRecord const>{found->second}
+                                            : std::span<ActionRecord const>{};
     }
 
     /// @brief See `morph::effects::recordNamed`.
@@ -494,13 +577,14 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
 /// @param slotConflicts Action ids registered by more than one action type.
 /// @param added Every action's added effects, by action id.
 /// @param changeTimes Every time-derived fact.
+/// @param reclaims Every reclaim action.
 /// @return The resolved registries.
 /// @throws morph::model::EffectsRegistrationError listing every problem, when there is one.
 [[nodiscard]] inline Resolved resolve(std::vector<record::RecordInfo> records,
                                       model::detail::ActionResultSlotMap const& resultSlots,
                                       EffectsMap const& declared, std::vector<std::string> const& slotConflicts,
-                                      AddedEffectsMap const& added,
-                                      std::vector<DeclaredChangeTime> const& changeTimes) {
+                                      AddedEffectsMap const& added, std::vector<DeclaredChangeTime> const& changeTimes,
+                                      std::vector<ReclaimSource> const& reclaims) {
     std::vector<std::string> problems;
 
     // An identical registration, as a record registered in a header gives once per translation unit, is
@@ -714,6 +798,28 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
         resolved.changeTimes.push_back(std::move(source));
     }
 
+    for (auto const& reclaim : reclaims) {
+        if (!resultSlots.contains(reclaim.action)) {
+            problems.push_back("`" + reclaim.action + "` runs when a " + reclaim.model +
+                               " is reclaimed, but is not a registered action");
+            continue;
+        }
+        // The reclaim runs only to release what the instance held and to say so: an action that announces nothing
+        // would release in silence, which is what a destructor already does.
+        auto const effects = resolved.effects.find(reclaim.action);
+        if (effects == resolved.effects.end() ||
+            std::ranges::all_of(effects->second, [](Effect const& effect) { return effect.kind == Kind::None; })) {
+            problems.push_back("`" + reclaim.action + "` runs when a " + reclaim.model +
+                               " is reclaimed, so it must declare what it changes");
+            continue;
+        }
+        if (std::ranges::find(resolved.reclaims, reclaim.type, &ReclaimSource::type) != resolved.reclaims.end()) {
+            problems.push_back("model `" + reclaim.model + "` registers two reclaim actions");
+            continue;
+        }
+        resolved.reclaims.push_back(reclaim);
+    }
+
     if (!problems.empty()) {
         throw model::EffectsRegistrationError(std::move(problems));
     }
@@ -728,15 +834,14 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
 /// @param slotConflicts Action ids registered by more than one action type.
 /// @param added The added effects, by action id.
 /// @param changeTimes The time-derived facts.
+/// @param reclaims The reclaim actions.
 /// @return The resolved registries.
 /// @throws morph::model::EffectsRegistrationError listing every problem, when there is one.
-[[nodiscard]] inline Resolved resolveForTesting(std::vector<record::RecordInfo> records,
-                                                model::detail::ActionResultSlotMap const& resultSlots,
-                                                EffectsMap const& declared,
-                                                std::vector<std::string> const& slotConflicts = {},
-                                                AddedEffectsMap const& added = {},
-                                                std::vector<DeclaredChangeTime> const& changeTimes = {}) {
-    return resolve(std::move(records), resultSlots, declared, slotConflicts, added, changeTimes);
+[[nodiscard]] inline Resolved resolveForTesting(
+    std::vector<record::RecordInfo> records, model::detail::ActionResultSlotMap const& resultSlots,
+    EffectsMap const& declared, std::vector<std::string> const& slotConflicts = {}, AddedEffectsMap const& added = {},
+    std::vector<DeclaredChangeTime> const& changeTimes = {}, std::vector<ReclaimSource> const& reclaims = {}) {
+    return resolve(std::move(records), resultSlots, declared, slotConflicts, added, changeTimes, reclaims);
 }
 
 /// @brief The process registries, matched and validated on the first call.
@@ -837,6 +942,30 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
     namespace {                                                                           \
     [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_change_time_reg_, __COUNTER__) = \
         morph::effects::detail::registerChangeTimeOnce<M, A, __VA_ARGS__>();              \
+    }
+#endif
+
+/// @def BRIDGE_REGISTER_RECLAIM
+/// @brief Registers action @p A as what an instance of model @p M runs when the server reclaims it.
+///
+/// When `RemoteServer` destroys an instance of @p M because its last reference went (the connection that held it
+/// closed, or a `deregister`), it first runs @p A on the instance, with no fields, on the instance's strand behind any
+/// action still in flight there, under the principal the instance was registered for. @p A's declared effects are
+/// announced to watchers as an execute's are, so a claim the instance held on shared rows (an edit lease, a
+/// reservation) is released by an action and its release is heard. A failure is logged and the instance is destroyed
+/// either way. A reclaim action that is not a registered action, that declares no effects or only `none`, or a model
+/// that registers a second, different one, is refused on the first read. Repeating the same registration is a no-op.
+/// Expands to nothing under `MORPH_CLIENT_ONLY`. See `docs/spec/core/shared_instances.md`, "Reclaim actions".
+/// @param M The model type.
+/// @param A The action type; default-constructible, and one @p M executes.
+#ifdef MORPH_CLIENT_ONLY
+#define BRIDGE_REGISTER_RECLAIM(M, A)
+#else
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): a registration macro is the public API.
+#define BRIDGE_REGISTER_RECLAIM(M, A)                                                                                 \
+    namespace {                                                                                                       \
+    [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_reclaim_reg_,                                                \
+                                                  __COUNTER__) = morph::effects::detail::registerReclaimOnce<M, A>(); \
     }
 #endif
 

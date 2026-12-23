@@ -174,7 +174,8 @@ TEST_CASE("domain events: a billable line is recorded only by the server's own c
     CHECK(linesOf(lab.sample).empty());
 }
 
-// Mutation: drop the catch in InvoiceModel::storeLine (the loser of the race surfaces the index's refusal).
+// Mutation: report Recorded from ConsumedEvents::doRecord when its insert skipped the row (the loser's line commits
+// beside the winner's: two lines).
 TEST_CASE("domain events: two deliveries of one event that race past the lookup bill once", "[lims][events]") {
     lims::test::LabFixture const fixture;
     auto const lab = lims::test::publishedSample();

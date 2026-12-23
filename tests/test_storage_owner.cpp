@@ -452,9 +452,20 @@ TEST_CASE("InMemoryReplayLedger: a record from a pool thread and a lookup from t
     auto ledger = buildOnOwner<morph::offline::InMemoryReplayLedger>(owner);
 
     OwnerProbeRecorder const recorder{owner.coreExecutor()};
-    onPool(pool, [&] { ledger->record("scope", "op-1", "payload"); });
-    owner.drain();
+    // Recorded twice from the pool: each record runs on the owner, and its outcome is delivered on the app.
+    std::optional<morph::async::Completion<morph::offline::RecordOutcome>> first;
+    std::optional<morph::async::Completion<morph::offline::RecordOutcome>> second;
+    onPool(pool, [&] {
+        first.emplace(ledger->record(app, "scope", "op-1", "payload"));
+        second.emplace(ledger->record(app, "scope", "op-1", "later"));
+    });
+    auto const won = deliverOn(owner, app, std::move(*first));
+    auto const lost = deliverOn(owner, app, std::move(*second));
     CHECK(recorder.allPosted("InMemoryReplayLedger::record"));
+    CHECK(won.value == std::optional{morph::offline::RecordOutcome::Recorded});
+    CHECK(lost.value == std::optional{morph::offline::RecordOutcome::AlreadyRecorded});
+    CHECK(won.onReplyExec);
+    CHECK(lost.onReplyExec);
 
     auto seen = deliverOn(owner, app, ledger->lookup(app, "scope", "op-1"));
     CHECK(recorder.allPosted("InMemoryReplayLedger::lookup"));

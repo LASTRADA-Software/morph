@@ -194,6 +194,32 @@ TEST_CASE("cov rows pure: convertedCell reads a value as each kind and flags wha
     CHECK(bad(Value{std::int64_t{1}}, static_cast<ColumnKind>(99)));
 }
 
+// Timestamps to the second: the second, or in a `Date` column the day, rounded down toward negative infinity, as
+// fixed values. `convertedCell` reads a timestamp through `timestampCell`, so the two agree on every input.
+// Mutation: truncate toward zero (-1 ms is second 0 and day 0).
+TEST_CASE("cov rows pure: timestamps to the second, rounded down in every column kind", "[ui][table][cov]") {
+    struct Case {
+        std::int64_t millis;
+        std::int64_t seconds;
+        std::int64_t days;
+    };
+    for (Case const& stamp :
+         {Case{.millis = -86'400'001, .seconds = -86'401, .days = -2},
+          Case{.millis = -86'400'000, .seconds = -86'400, .days = -1},
+          Case{.millis = -1001, .seconds = -2, .days = -1}, Case{.millis = -1000, .seconds = -1, .days = -1},
+          Case{.millis = -1, .seconds = -1, .days = -1}, Case{.millis = 0, .seconds = 0, .days = 0},
+          Case{.millis = 999, .seconds = 0, .days = 0}, Case{.millis = 86'400'000, .seconds = 86'400, .days = 1}}) {
+        CAPTURE(stamp.millis);
+        morph::time::DateTime const instant{
+            std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{stamp.millis}}};
+        CHECK(detail::timestampCell(instant, ColumnKind::DateTime) == stamp.seconds);
+        CHECK(detail::timestampCell(instant, ColumnKind::Text) == stamp.seconds);
+        CHECK(detail::timestampCell(instant, ColumnKind::Date) == stamp.days);
+        CHECK(detail::convertedCell(Value{instant}, ColumnKind::DateTime, nullptr).cell == Cell{stamp.seconds});
+        CHECK(detail::convertedCell(Value{instant}, ColumnKind::Date, nullptr).cell == Cell{stamp.days});
+    }
+}
+
 TEST_CASE("cov rows pure: sameCell and sameObject tell a change from a copy", "[ui][table][cov]") {
     CHECK(ui::detail::sameCell(Cell{std::int64_t{1}}, Cell{std::int64_t{1}}));
     CHECK_FALSE(ui::detail::sameCell(Cell{std::int64_t{1}}, Cell{std::int64_t{2}}));

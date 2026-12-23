@@ -25,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "../forms/definition_values.hpp"
 #include "../forms/derive.hpp"
 #include "../forms/field_errors.hpp"
 #include "../forms/forms.hpp"
@@ -600,6 +601,52 @@ inline void recordActionFailure(IModelHolder& holder, std::string modelType, std
     });
 }
 
+/// @brief Records @p failure as @p Action's `Outcome::Failed` entry when the action is loggable and @p holder has a
+///        log attached; otherwise does nothing, and never calls @p payloadOf.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param failure What the guard or `Model::execute` threw.
+/// @param payloadOf Produces the payload the entry records.
+template <typename Model, typename Action, typename PayloadOf>
+void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const std::exception& failure,
+                    [[maybe_unused]] PayloadOf const& payloadOf) {
+    if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+        if (holder.hasActionLog()) {
+            recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
+                                std::string{ActionTraits<Action>::typeId()}, payloadOf(),
+                                actionPayloadSchema<Action>(), failure.what());
+        }
+    }
+}
+
+/// @brief Records a Task handler's failure @p error as `journalFailure` does. Records nothing for an exception that
+///        is not a `std::exception`, and swallows a throw from the recording, so the caller reports @p error itself.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param error What the handler's Task failed with; not null.
+/// @param payloadOf Produces the payload the entry records.
+template <typename Model, typename Action, typename PayloadOf>
+void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const std::exception_ptr& error,
+                    [[maybe_unused]] PayloadOf const& payloadOf) noexcept {
+    if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+        try {
+            if (holder.hasActionLog()) {
+                try {
+                    std::rethrow_exception(error);
+                } catch (const std::exception& exc) {
+                    journalFailure<Model, Action>(holder, exc, payloadOf);
+                } catch (...) {  // NOLINT(bugprone-empty-catch): a throw that is not a std::exception is not recorded
+                }
+            }
+        } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's own exception is the one reported
+        }
+    }
+}
+
 /// @brief The execution sites' guard step: runs @p Action's guard on @p model, and on a refusal journals it as
 ///        `Outcome::Failed` exactly as a throw from `Model::execute` is, tells the model, and rethrows.
 ///
@@ -622,13 +669,7 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
         try {
             guardAction(std::as_const(model), action);
         } catch (const std::exception& refusal) {
-            if constexpr (actionLoggable<Action>() == Loggable::Yes) {
-                if (holder.hasActionLog()) {
-                    recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                        std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                        actionPayloadSchema<Action>(), refusal.what());
-                }
-            }
+            journalFailure<Model, Action>(holder, refusal, payloadOf);
             if constexpr (GuardRefusalObserver<Model, Action>) {
                 model.onGuardRefused(action, refusal);
             }
@@ -640,6 +681,162 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
         static_cast<void>(action);
         static_cast<void>(payloadOf);
     }
+}
+
+/// @brief The gates every execution path applies to an action before its guard and `Model::execute`: clears its
+///        derived members, recomputes its computed fields, and enforces `ActionValidator<Action>::ready`.
+///
+/// Derived members are cleared before the recompute, so neither a computed field nor the model reads a value the
+/// caller sent for one. The recompute runs before the validator, so a validator reading a computed field sees the
+/// authoritative value. An action decoded from JSON passes `decodeAction`'s wire gates first.
+/// @tparam Model The model type; its id names the `ValidationError`.
+/// @tparam Action The action type.
+/// @param action The action, changed in place.
+/// @throws ValidationError if the recomputed action fails its validator.
+template <typename Model, typename Action>
+void prepareAction(Action& action) {
+    // Runtime field values are checked only by a guard and only at an action's top level, so a carrier anywhere else,
+    // or one without a guard, would reach the handler unchecked.
+    static_assert(!::morph::forms::detail::nestsDefinitionValues<Action>(),
+                  "a DefinitionValues is checked only as a top-level member of an action; this action holds one "
+                  "inside an optional, a container or a nested struct");
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() <= 1,
+                  "an action carries at most one DefinitionValues member");
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() == 0 || DeclaresGuard<Action>,
+                  "an action carrying DefinitionValues declares a guard that checks them: "
+                  "`using guard = morph::forms::DefinitionValuesGuard;`, or a guard calling requireDefinitionValues");
+    ::morph::forms::clearDerived(action);
+    ::morph::forms::recomputeAll(action);
+    if (!ActionValidator<Action>::ready(action)) {
+        throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
+    }
+}
+
+/// @brief Decodes @p payloadJson into an `Action` and applies every gate that runs before its guard: the wire gates
+///        of a decoded payload, then `prepareAction`.
+///
+/// The wire gates round each `Quantity` field to its declared precision, so a hand-built payload matches the
+/// schema's advertised `x-decimalPlaces`, and refuse an engaged `Quantity` outside its unit's declared bounds before
+/// the validator runs (see `docs/spec/forms/forms.md`, "Pre-decode wire validation"). An action built in process
+/// has no wire form and passes `prepareAction` alone.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @param payloadJson The action's JSON body.
+/// @return The decoded, reconciled, recomputed and validated action.
+/// @throws ValidationError if the action fails `ActionValidator<Action>::ready`.
+template <typename Model, typename Action>
+Action decodeAction(std::string_view payloadJson) {
+    MORPH_ZONE("decodeAction");
+    auto action = ActionTraits<Action>::fromJson(payloadJson);
+    ::morph::forms::reconcileDeclaredPrecision(action);
+    ::morph::forms::enforceQuantityBounds(action);
+    prepareAction<Model>(action);
+    return action;
+}
+
+// MSVC's C4702 fires on the `return` below for any action whose handler never returns -- a test double whose body is
+// a bare `throw`, for instance. The warning is correct for that instantiation and wrong as a verdict on this
+// statement, which every other instantiation reaches. It is suppressed here rather than in each translation unit that
+// instantiates such a handler, because the set of those is open-ended.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4702)
+#endif
+/// @brief Runs a prepared @p action's guard and `Model::execute` on @p model, journaling a refusal or a throw from
+///        either as `Outcome::Failed` and rethrowing it unchanged.
+///
+/// `Model::execute` is the only call inside the `try` that records a failure, because it is the only one whose throw
+/// means the action was rejected; the guard records its own refusal. Recording the success is the caller's, after
+/// this returns, through `journalSuccess`: the mutation has committed by then, so a throw is no longer a rejection.
+/// Moving or boxing the result is likewise the caller's: a throw from either happens after the commit.
+/// @tparam Model The model type.
+/// @tparam Action The action type; its handler is an ordinary one.
+/// @tparam PayloadOf A callable returning the action's JSON payload, called only to record an entry.
+/// @param holder The holder executing the action.
+/// @param model The holder's model.
+/// @param action The prepared action.
+/// @param payloadOf Produces the payload a `Failed` entry records.
+/// @return What `Model::execute` returned.
+template <typename Model, typename Action, typename PayloadOf>
+auto executeJournaled(IModelHolder& holder, Model& model, Action& action, PayloadOf const& payloadOf) {
+    runGuardJournaled(holder, model, std::as_const(action), payloadOf);
+    try {
+        return invokeExecute(model, action);
+    } catch (const std::exception& exc) {
+        journalFailure<Model, Action>(holder, exc, payloadOf);
+        throw;
+    }
+}
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+/// @brief Records a committed action's `Outcome::Succeeded` entry, serialising @p result for it.
+///
+/// The model's mutation has committed when this runs, so a failure here is never reported as a rejection: a throw
+/// from `resultToJson` or from the append becomes `ActionRecordingError`, carrying the result JSON when serialising
+/// it succeeded. A throw from `resultToJson` leaves no entry, because a `Succeeded` entry carries the result.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam AlwaysSerialise Whether the caller needs the result JSON even when nothing is recorded.
+/// @tparam Result The result type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param result The committed result.
+/// @param payloadOf Produces the payload the entry records.
+/// @return The result JSON, or empty when @p AlwaysSerialise is false and nothing was recorded.
+/// @throws ActionRecordingError if serialising the result or appending the entry threw a `std::exception`.
+template <typename Model, typename Action, bool AlwaysSerialise, typename Result, typename PayloadOf>
+std::string journalSuccess([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const Result& result,
+                           [[maybe_unused]] PayloadOf const& payloadOf) {
+    std::string resultJson;
+    try {
+        if constexpr (AlwaysSerialise) {
+            resultJson = ActionTraits<Action>::resultToJson(result);
+        }
+        if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+            if (holder.hasActionLog()) {
+                if constexpr (!AlwaysSerialise) {
+                    resultJson = ActionTraits<Action>::resultToJson(result);
+                }
+                // entityKey/principal/timestampMs are filled in by recordIfAttached.
+                recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
+                                    std::string{ActionTraits<Action>::typeId()}, payloadOf(),
+                                    actionPayloadSchema<Action>(), resultJson);
+            }
+        }
+    } catch (const std::exception& exc) {
+        throw ActionRecordingError{std::move(resultJson), exc.what()};
+    }
+    return resultJson;
+}
+
+/// @brief Journals a Task handler's completion and says what its caller reports.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam AlwaysSerialise As `journalSuccess`.
+/// @tparam Result The handler's result type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param error What the Task failed with, or null.
+/// @param result The Task's result; read only when @p error is null.
+/// @param payloadOf Produces the payload the entry records.
+/// @param resultJson Receives `journalSuccess`'s result JSON.
+/// @return @p error for a failed Task, the recording's failure for a committed one that could not be recorded
+///         (`ActionRecordingError`, or a throw that is not a `std::exception`), else null.
+template <typename Model, typename Action, bool AlwaysSerialise, typename Result, typename PayloadOf>
+std::exception_ptr journalTaskOutcome(IModelHolder& holder, const std::exception_ptr& error, const Result* result,
+                                      PayloadOf const& payloadOf, std::string& resultJson) noexcept {
+    if (error) {
+        journalFailure<Model, Action>(holder, error, payloadOf);
+        return error;
+    }
+    try {
+        resultJson = journalSuccess<Model, Action, AlwaysSerialise>(holder, *result, payloadOf);
+    } catch (...) {
+        return std::current_exception();
+    }
+    return nullptr;
 }
 
 /// @brief Exception thrown when JSON serialisation or deserialisation fails.
@@ -876,6 +1073,7 @@ public:
         Key key{std::string{modelId}, std::string{actionId}};
         detail::claimId(_actionTypes, "action", key, key.first + "/" + key.second, std::type_index{typeid(Action)});
         ActionEntry& entry = _actions[std::move(key)];
+        entry.model = std::type_index{typeid(Model)};
         if constexpr (isTaskHandler<decltype(detail::invokeExecute(std::declval<Model&>(),
                                                                    std::declval<Action&>()))>) {
             entry.asyncRunner = &runTaskHandler<Model, Action>;
@@ -901,60 +1099,7 @@ public:
     }
 
 private:
-    /// @brief Decodes @p payloadJson into an `Action` and applies every gate
-    ///        that must run before any handler sees it.
-    /// @tparam Model  Concrete model type.
-    /// @tparam Action Concrete action type.
-    /// @param payloadJson The action's JSON body.
-    /// @return The decoded, reconciled, recomputed and validated action.
-    /// @throws ValidationError if the action fails `ActionValidator<Action>::ready`.
-    template <typename Model, typename Action>
-    static Action prepareAction(std::string_view payloadJson) {
-        MORPH_ZONE("ActionDispatcher::prepareAction");
-        auto action = ActionTraits<Action>::fromJson(payloadJson);
-        // Round any Quantity fields to their declared precision so a
-        // hand-built wire payload matches the schema's advertised
-        // x-decimalPlaces, exactly as the client bridge dispatch path
-        // (ActionExecuteRegistry::registerAction, bridge.hpp) already does.
-        // No-op for actions with no Quantity members. See
-        // docs/spec/forms/forms.md.
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        // Pre-decode wire validation seam: reject a Quantity field whose
-        // engaged value falls outside its unit's declared bounds
-        // (UnitTraits<E>::bounds), before the action's own validate()
-        // (a business-rule check) ever runs. No-op for actions with no
-        // Quantity members, or whose units declare no bounds(). See
-        // docs/spec/forms/forms.md, "Pre-decode wire validation".
-        ::morph::forms::enforceQuantityBounds(action);
-        // Overwrite any computed fields from their declared inputs. This is
-        // the true server-side execution site for every remote and Qt
-        // WebSocket topology (RemoteServer -> ActionDispatcher::dispatch) --
-        // the one path a hand-built wire envelope reaches directly,
-        // bypassing every client-side gate. A tampered computed value on
-        // the wire is discarded here, before the validator check and
-        // Model::execute run. No-op for actions with no computedFields. See
-        // docs/spec/forms/forms.md. A derived member is the model's to set: what the client sent for it is cleared
-        // first, so neither the model nor a computed field over it reads a forged value.
-        ::morph::forms::clearDerived(action);
-        ::morph::forms::recomputeAll(action);
-        // Enforce the action's validator on the server dispatch path — the
-        // one path an untrusted remote client can drive directly with a
-        // hand-built envelope, bypassing the client-side gates
-        // (morph::flows::FlowSession::set<> and
-        // ActionExecuteRegistry::registerAction). ActionValidator<Action>::ready
-        // auto-detects a `bool validate() const` member and defaults to
-        // `true` for actions with no validator, so this is a no-op for
-        // unvalidated actions (zero behavior change) and a hard gate for
-        // validated ones. The exception propagates out of this lambda to
-        // ActionDispatcher::dispatch's caller (RemoteServer::dispatchExecute's
-        // strand catch turns it into an `err` reply).
-        if (!ActionValidator<Action>::ready(action)) {
-            throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
-        }
-        return action;
-    }
-
-    /// @brief The evaluator of `(Model, Action)`: the gates `prepareAction` applies, made as checks rather than
+    /// @brief The evaluator of `(Model, Action)`: the gates `decodeAction` applies, made as checks rather than
     ///        refusals, with no `Model::execute`, no journal entry and no model instance.
     /// @tparam Model  Concrete model type.
     /// @tparam Action Concrete action type.
@@ -975,8 +1120,11 @@ private:
         return evaluation;
     }
 
-    /// @brief The runner of an ordinary handler: prepares the action, runs
-    ///        `Model::execute`, journals the outcome and returns the JSON result.
+    /// @brief The runner of an ordinary handler: decodes and prepares the action, runs `Model::execute`, journals
+    ///        the outcome and returns the JSON result.
+    ///
+    /// The journal records @p payloadJson as received, not the prepared action re-serialised: replay decodes and
+    /// prepares it again, and the runner then spends no serialisation on it.
     /// @tparam Model  Concrete model type.
     /// @tparam Action Concrete action type.
     /// @param holder      The model instance.
@@ -984,70 +1132,10 @@ private:
     /// @return The JSON-encoded result.
     template <typename Model, typename Action>
     static std::string runHandler(IModelHolder& holder, std::string_view payloadJson) {
-        auto action = prepareAction<Model, Action>(payloadJson);
-        auto& model = holder.template into<Model>();
-        // The guard ran just above, in its own try. Model::execute is the only call inside this try, because it is
-        // the only one whose failure means the action was rejected. A
-        // rejected or throwing execution -- a validation failure, a lost
-        // connection, a rejected write -- records Outcome::Failed (when a
-        // log is attached and Action is loggable) so it leaves an audit
-        // trail rather than silence, and the exception is rethrown
-        // unchanged. See docs/spec/journal/journal.md, "Outcome".
-// MSVC's C4702 fires on the `return` below for any action whose handler never
-// returns -- a test double whose body is a bare `throw`, for instance. The
-// warning is correct for that instantiation and wrong as a verdict on this
-// statement, which every other instantiation reaches. It is suppressed here
-// rather than in each translation unit that instantiates such a handler,
-// because the set of those is open-ended: eleven test files already qualify.
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4702)
-#endif
-        detail::runGuardJournaled(holder, model, action, [&] { return std::string{payloadJson}; });
-        auto result = [&] {
-            try {
-                return detail::invokeExecute(model, action);
-            } catch (const std::exception& exc [[maybe_unused]]) {
-                if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                    if (holder.hasActionLog()) {
-                        detail::recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                                    std::string{ActionTraits<Action>::typeId()},
-                                                    std::string{payloadJson}, detail::actionPayloadSchema<Action>(),
-                                                    exc.what());
-                    }
-                }
-                throw;
-            }
-        }();
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-        // Past this point the model's mutation has committed, so neither
-        // step below may be reported as an execution failure. Both can
-        // still throw -- resultToJson raises ParseError, and a sink that
-        // could not reach its backend is required to throw (see
-        // journal/action_log.hpp) -- and inside the try above that throw
-        // would tell the caller a durable write was rejected and file an
-        // Outcome::Failed entry naming the infrastructure fault as the
-        // action's own error. ActionRecordingError instead says what is
-        // true: the action ran, the reporting of it did not. A throw from
-        // resultToJson leaves no entry at all, because a Succeeded entry
-        // carries the result and there is none to carry.
-        std::string resultJson;
-        try {
-            resultJson = ActionTraits<Action>::resultToJson(result);
-            if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                if (holder.hasActionLog()) {
-                    // entityKey/principal/timestampMs are filled in by recordIfAttached.
-                    detail::recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
-                                                std::string{ActionTraits<Action>::typeId()}, std::string{payloadJson},
-                                                detail::actionPayloadSchema<Action>(), resultJson);
-                }
-            }
-        } catch (const std::exception& exc) {
-            throw ActionRecordingError{std::move(resultJson), exc.what()};
-        }
-        return resultJson;
+        auto action = detail::decodeAction<Model, Action>(payloadJson);
+        auto const payloadOf = [&] { return std::string{payloadJson}; };
+        auto result = detail::executeJournaled(holder, holder.template into<Model>(), action, payloadOf);
+        return detail::journalSuccess<Model, Action, true>(holder, result, payloadOf);
     }
 
     /// @brief The runner of a Task handler: prepares the action, starts the
@@ -1063,9 +1151,6 @@ private:
     /// @param token       The stop token the handler observes.
     /// @param done        Called exactly once, on the strand.
     template <typename Model, typename Action>
-    // runHandler's decode, validation and journalling, around a Task instead of
-    // a call; kept in one piece for the same reason runHandler is.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     static void runTaskHandler(IModelHolder& holder, std::string_view payloadJson,
                                const std::shared_ptr<::morph::exec::detail::TaskResumer>& executor,
                                ::core::async::StopToken token, DispatchDone done) {
@@ -1075,7 +1160,7 @@ private:
         std::shared_ptr<Action> action;
         ::core::async::Task<R> task;
         try {
-            action = std::make_shared<Action>(prepareAction<Model, Action>(payloadJson));
+            action = std::make_shared<Action>(detail::decodeAction<Model, Action>(payloadJson));
             auto& model = holder.template into<Model>();
             detail::runGuardJournaled(holder, model, *action, [&] { return std::string{payloadJson}; });
             task = detail::invokeExecute(model, *action);
@@ -1083,60 +1168,15 @@ private:
             done(std::string{}, std::current_exception());
             return;
         }
-        detail::startTaskHandler<R>(
-            executor, std::move(task), std::move(token),
-            [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
-                std::optional<R> result, const std::exception_ptr& error) mutable {
-                // `holder` is read only when the action is loggable; this keeps the capture used otherwise.
-                static_cast<void>(holder);
-                if (error) {
-                    // The handler failed, so the action was rejected: recorded
-                    // Outcome::Failed, as runHandler records a throw from
-                    // Model::execute. A journal write that throws here fails the
-                    // call with the handler's own exception still.
-                    try {
-                        if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                            if (holder.hasActionLog()) {
-                                try {
-                                    std::rethrow_exception(error);
-                                } catch (const std::exception& exc) {
-                                    detail::recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                                                std::string{ActionTraits<Action>::typeId()}, payload,
-                                                                detail::actionPayloadSchema<Action>(), exc.what());
-                                } catch (...) {  // NOLINT(bugprone-empty-catch): as runHandler
-                                    // Not a std::exception: recorded nowhere, as runHandler's
-                                    // rethrow leaves such a throw unrecorded.
-                                }
-                            }
-                        }
-                    } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's exception is reported
-                    }
-                    done(std::string{}, error);
-                    return;
-                }
-                // The Task completed, so the model's mutation has committed: as in
-                // runHandler, failing to serialise the result or to record it is an
-                // ActionRecordingError, never a rejection.
-                std::string resultJson;
-                try {
-                    resultJson = ActionTraits<Action>::resultToJson(*result);
-                    if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                        if (holder.hasActionLog()) {
-                            detail::recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
-                                                        std::string{ActionTraits<Action>::typeId()}, payload,
-                                                        detail::actionPayloadSchema<Action>(), resultJson);
-                        }
-                    }
-                } catch (const std::exception& exc) {
-                    done(std::string{},
-                         std::make_exception_ptr(ActionRecordingError{std::move(resultJson), exc.what()}));
-                    return;
-                } catch (...) {
-                    done(std::string{}, std::current_exception());
-                    return;
-                }
-                done(std::move(resultJson), nullptr);
-            });
+        detail::startTaskHandler<R>(executor, std::move(task), std::move(token),
+                                    [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
+                                        const R* result, const std::exception_ptr& error) mutable {
+                                        // Serialised where the handler left it: the result is never moved.
+                                        std::string resultJson;
+                                        auto const failure = detail::journalTaskOutcome<Model, Action, true>(
+                                            holder, error, result, [&] { return payload; }, resultJson);
+                                        done(failure ? std::string{} : std::move(resultJson), failure);
+                                    });
     }
 
 public:
@@ -1228,6 +1268,28 @@ public:
             return;
         }
         done(std::move(result), nullptr);
+    }
+
+    /// @brief What is registered under one `(modelId, actionId)` pair, as far as admitting a call needs it.
+    struct Registration {
+        /// @brief The model type the pair was registered for; a holder of any other type is refused by its runners.
+        std::type_index model;
+        /// @brief Whether the handler is a Task handler (see `dispatchesAsync`).
+        bool async;
+    };
+
+    /// @brief Looks up `(modelId, actionId)` once, for a caller that admits a call before dispatching it.
+    ///
+    /// No allocation: looked up by view, as `dispatch` is.
+    /// @param modelId  Model type-id.
+    /// @param actionId Action type-id.
+    /// @return The registration, or `std::nullopt` for an unregistered pair.
+    [[nodiscard]] std::optional<Registration> registration(std::string_view modelId, std::string_view actionId) const {
+        auto iter = _actions.find(detail::PairKeyView{modelId, actionId});
+        if (iter == _actions.end()) {
+            return std::nullopt;
+        }
+        return Registration{.model = iter->second.model, .async = iter->second.asyncRunner != nullptr};
     }
 
     /// @brief Returns whether `(modelId, actionId)` has a Task handler, which
@@ -1445,6 +1507,8 @@ private:
     /// structural and makes those three one hash each rather than one hash
     /// into a different table each.
     struct ActionEntry {
+        /// @brief The model type the pair was registered for: the only holder type its runners accept.
+        std::type_index model{typeid(void)};
         /// @brief Type-erased decode/execute/encode runner.
         Runner runner;
         /// @brief The Task handler runner, or null for an ordinary handler.
@@ -1773,8 +1837,14 @@ bool registerActionExecutorOnce(std::string_view modelId, std::string_view actio
 /// compiling clean and surfacing only as `ModelRegistryFactory::create`'s
 /// runtime `"unknown model type"`, far from the cause. The body does nothing;
 /// only whether an explicit instantiation for `Model` exists anywhere the
-/// linker looks is being tested.
-/// @tparam Model Concrete model type a `BRIDGE_DECLARE_MODEL` call named.
+/// linker looks is being tested. `Model` is the concrete model type a
+/// `BRIDGE_DECLARE_MODEL` call named.
+///
+/// The template parameters are described in prose, not with the Doxygen
+/// template-parameter command: the explicit instantiation
+/// `BRIDGE_REGISTER_MODEL_SOURCE` emits takes this comment along, and clang's
+/// `-Wdocumentation` rejects that command on a declaration that is not a
+/// template. Doxygen hides this namespace.
 template <typename Model>
 void modelSourceRegistrationRequired() {}
 
@@ -1782,9 +1852,9 @@ void modelSourceRegistrationRequired() {}
 ///
 /// Same mechanism as `modelSourceRegistrationRequired` above, keyed on the
 /// `(Model, Action)` pair `BRIDGE_DECLARE_ACTION` and
-/// `BRIDGE_REGISTER_ACTION_SOURCE` were each invoked with.
-/// @tparam Model  Model type the action belongs to.
-/// @tparam Action Concrete action type a `BRIDGE_DECLARE_ACTION` call named.
+/// `BRIDGE_REGISTER_ACTION_SOURCE` were each invoked with: `Model` is the
+/// model type the action belongs to, `Action` the concrete action type a
+/// `BRIDGE_DECLARE_ACTION` call named. Described in prose for the same reason.
 template <typename Model, typename Action>
 void actionSourceRegistrationRequired() {}
 
@@ -2072,86 +2142,153 @@ void actionSourceRegistrationRequired() {}
     BRIDGE_REGISTER_ACTION_FOR_CLIENT_5(M, A, RESULT, NAME, ::morph::model::Loggable::Yes)
 // clang-format on
 
-/// @brief `ActionTraits<A>`'s specialisation alone -- the type-only half
-///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` decomposes into, reused directly
-///        by `BRIDGE_DECLARE_ACTION` for the case that wants the trait
-///        specialisation in a header without registering anything there.
-///        Parameterised only on how `Result` is spelled, exactly like
-///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` below.
-/// @param M           Model type (see each public macro's own doc comment for
+/// @brief The four JSON codec functions of `ActionTraits<A>`, written once
+///        for both places they are defined.
+///
+/// Inside the trait specialisation (`SPEC` = `static`, `QUAL` empty) they are
+/// inline members, compiled in every translation unit that sees the
+/// specialisation: a class template's explicit specialisation is an ordinary
+/// class, so its inline member functions are compiled whether or not anything
+/// calls them. Out of line (`SPEC` empty, `QUAL` = the specialisation's
+/// qualified name followed by `::`) they are the one definition
+/// `BRIDGE_REGISTER_ACTION_SOURCE` emits for a `BRIDGE_DECLARE_ACTION`
+/// declaration. One body for both, so the two forms cannot write or read
+/// different bytes. The trailing return types are looked up in the class's
+/// scope in both forms, which is what lets `Result` stay unqualified.
+/// @param SPEC `static` in the class body, empty out of line.
+/// @param QUAL Empty in the class body, `morph::model::ActionTraits<A>::` out of line.
+/// @param A    Concrete action type.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_CODECS(SPEC, QUAL, A)                                                         \
+    SPEC auto QUAL toJson(const A& action) -> std::string {                                                \
+        std::string out;                                                                                   \
+        /* EscapingWriteOpts, not write_json: a raw control byte in any     */                             \
+        /* caller-supplied string field would otherwise produce a body the  */                             \
+        /* peer's reader rejects, or be silently mangled by glaze's chunked */                             \
+        /* fast path — see its doc comment in registry.hpp.                 */                             \
+        if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(action, out)) {   \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+        }                                                                                                  \
+        return out;                                                                                        \
+    }                                                                                                      \
+    SPEC auto QUAL fromJson(std::string_view jsonStr) -> A {                                               \
+        A action{};                                                                                        \
+        /* null_terminated=false: jsonStr is a caller-supplied view with no      */                        \
+        /* guaranteed trailing '\0' (e.g. an execute envelope's `body`) — see    */                        \
+        /* the identical rationale on morph::wire::decode (wire.hpp).            */                        \
+        static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
+        /* The codec boundary for an action payload: morph::wire carries `body` as                         \
+           an opaque string and never parses it, so this is the first and only                             \
+           place a Rational inside it is decoded. A Rational decode cannot fail --                         \
+           it clamps what it cannot represent -- so {"num":5,"den":0,"dp":2} would                         \
+           otherwise arrive as a plausible 5/1 that no model-level validate() could                        \
+           recognise as altered. Deciding that a silently-altered payload is a                             \
+           protocol violation belongs here, where we know the bytes came off a wire. */                    \
+        ::morph::math::WireClampScope const clampedRationals;                                              \
+        if (auto const errCode = glz::read<kLenientRead>(action, jsonStr)) {                               \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+        }                                                                                                  \
+        if (clampedRationals.clamped() != 0) {                                                             \
+            throw morph::model::detail::ParseError{                                                        \
+                "action body contains a Rational that cannot be represented exactly"};                     \
+        }                                                                                                  \
+        return action;                                                                                     \
+    }                                                                                                      \
+    SPEC auto QUAL resultToJson(const Result& result) -> std::string {                                     \
+        std::string out;                                                                                   \
+        /* EscapingWriteOpts: see toJson() above — a result body carries    */                             \
+        /* caller data back (a paste's content, a fetched record) and needs */                             \
+        /* the identical treatment.                                          */                            \
+        if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(result, out)) {   \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+        }                                                                                                  \
+        return out;                                                                                        \
+    }                                                                                                      \
+    SPEC auto QUAL resultFromJson(std::string_view jsonStr) -> Result {                                    \
+        Result result{};                                                                                   \
+        /* null_terminated=false: see fromJson() above. */                                                 \
+        static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
+        if (auto const errCode = glz::read<kLenientRead>(result, jsonStr)) {                               \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+        }                                                                                                  \
+        return result;                                                                                     \
+    }
+// clang-format on
+
+/// @brief The four codec functions of `ActionTraits<A>` declared without a
+///        body, for a specialisation whose codecs are defined out of line by
+///        `BRIDGE_DETAIL_ACTION_CODECS`.
+/// @param A Concrete action type.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)                 \
+    static auto toJson(const A& action) -> std::string;            \
+    static auto fromJson(std::string_view jsonStr) -> A;           \
+    static auto resultToJson(const Result& result) -> std::string; \
+    static auto resultFromJson(std::string_view jsonStr) -> Result;
+// clang-format on
+
+/// @brief `ActionTraits<A>`'s specialisation with the given codec members --
+///        the one class body every action macro emits.
+/// @param M            Model type (see each public macro's own doc comment for
 ///                     the completeness requirement `RESULT_ALIAS` differs on).
 /// @param A            Concrete action type.
 /// @param RESULT_ALIAS Expression naming the action's result type -- either
-///                      `RESULT` (named explicitly) or the `decltype(...)`
-///                      deduction from `M::execute(A)`.
+///                     `RESULT` (named explicitly) or the `decltype(...)`
+///                     deduction from `M::execute(A)`.
+/// @param NAME         String literal used as the action type-id.
+/// @param LOGGABLE     A `morph::model::Loggable` value.
+/// @param CODECS       The codec members: `BRIDGE_DETAIL_ACTION_CODECS(static, , A)`
+///                     (inline) or `BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)`.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, RESULT_ALIAS, NAME, LOGGABLE, CODECS)                \
+    template <>                                                                                       \
+    struct morph::model::ActionTraits<A> {                                                            \
+        using Result = RESULT_ALIAS;                                                                  \
+        static constexpr std::string_view typeId() { return NAME; }                                   \
+        static constexpr ::morph::model::Loggable loggable = (LOGGABLE);                              \
+        /* Structural fingerprint of the JSON shape the codecs read and write.        */              \
+        /* Stamped on every journal entry and checked on replay -- see                */              \
+        /* morph::model::payloadFingerprint and docs/spec/journal/journal.md.          */             \
+        static const std::string& payloadSchema() { return ::morph::model::payloadFingerprint<A>(); } \
+        CODECS                                                                                        \
+    };
+// clang-format on
+
+/// @brief `ActionTraits<A>`'s specialisation alone, its codecs defined inline
+///        -- the type-only half `BRIDGE_DETAIL_ACTION_TRAITS_BODY` decomposes
+///        into. Parameterised only on how `Result` is spelled, exactly like
+///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` below.
+/// @param M            Model type (see each public macro's own doc comment for
+///                     the completeness requirement `RESULT_ALIAS` differs on).
+/// @param A            Concrete action type.
+/// @param RESULT_ALIAS Expression naming the action's result type -- either
+///                     `RESULT` (named explicitly) or the `decltype(...)`
+///                     deduction from `M::execute(A)`.
 /// @param NAME         String literal used as the action type-id.
 /// @param LOGGABLE     A `morph::model::Loggable` value.
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
-#define BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, RESULT_ALIAS, NAME, LOGGABLE)                              \
-    template <>                                                                                                \
-    struct morph::model::ActionTraits<A> {                                                                     \
-        using Result = RESULT_ALIAS;                                                                           \
-        static constexpr std::string_view typeId() { return NAME; }                                            \
-        static constexpr ::morph::model::Loggable loggable = (LOGGABLE);                                       \
-        /* Structural fingerprint of the JSON shape the codecs below read and write.  */                       \
-        /* Stamped on every journal entry and checked on replay -- see                */                       \
-        /* morph::model::payloadFingerprint and docs/spec/journal/journal.md.          */                      \
-        static const std::string& payloadSchema() { return ::morph::model::payloadFingerprint<A>(); }          \
-        static std::string toJson(const A& action) {                                                           \
-            std::string out;                                                                                   \
-            /* EscapingWriteOpts, not write_json: a raw control byte in any     */                             \
-            /* caller-supplied string field would otherwise produce a body the  */                             \
-            /* peer's reader rejects, or be silently mangled by glaze's chunked */                             \
-            /* fast path — see its doc comment in registry.hpp.                 */                             \
-            if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(action, out)) {   \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
-            }                                                                                                  \
-            return out;                                                                                        \
-        }                                                                                                      \
-        static A fromJson(std::string_view jsonStr) {                                                          \
-            A action{};                                                                                        \
-            /* null_terminated=false: jsonStr is a caller-supplied view with no      */                        \
-            /* guaranteed trailing '\0' (e.g. an execute envelope's `body`) — see    */                        \
-            /* the identical fix + rationale on morph::wire::decode (wire.hpp).      */                        \
-            static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
-            /* The codec boundary for an action payload: morph::wire carries `body` as                         \
-               an opaque string and never parses it, so this is the first and only                             \
-               place a Rational inside it is decoded. A Rational decode cannot fail --                         \
-               it clamps what it cannot represent -- so {"num":5,"den":0,"dp":2} would                         \
-               otherwise arrive as a plausible 5/1 that no model-level validate() could                        \
-               recognise as altered. Deciding that a silently-altered payload is a                             \
-               protocol violation belongs here, where we know the bytes came off a wire. */                    \
-            ::morph::math::WireClampScope const clampedRationals;                                              \
-            if (auto const errCode = glz::read<kLenientRead>(action, jsonStr)) {                               \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
-            }                                                                                                  \
-            if (clampedRationals.clamped() != 0) {                                                             \
-                throw morph::model::detail::ParseError{                                                        \
-                    "action body contains a Rational that cannot be represented exactly"};                     \
-            }                                                                                                  \
-            return action;                                                                                     \
-        }                                                                                                      \
-        static std::string resultToJson(const Result& result) {                                                \
-            std::string out;                                                                                   \
-            /* EscapingWriteOpts: see toJson() above — a result body carries    */                             \
-            /* caller data back (a paste's content, a fetched record) and needs */                             \
-            /* the identical treatment.                                          */                            \
-            if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(result, out)) {   \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
-            }                                                                                                  \
-            return out;                                                                                        \
-        }                                                                                                      \
-        static Result resultFromJson(std::string_view jsonStr) {                                               \
-            Result result{};                                                                                   \
-            /* null_terminated=false: see the identical fix on fromJson() above. */                            \
-            static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
-            if (auto const errCode = glz::read<kLenientRead>(result, jsonStr)) {                               \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
-            }                                                                                                  \
-            return result;                                                                                     \
-        }                                                                                                      \
-    };
+#define BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, RESULT_ALIAS, NAME, LOGGABLE) \
+    BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, RESULT_ALIAS, NAME, LOGGABLE, BRIDGE_DETAIL_ACTION_CODECS(static, , A))
 // clang-format on
+
+/// @brief Where a `BRIDGE_DECLARE_ACTION`'s codecs are defined.
+///
+/// `BRIDGE_DETAIL_DECLARED_ACTION_CODECS` goes in the trait specialisation in
+/// the header, `BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS` in
+/// `BRIDGE_REGISTER_ACTION_SOURCE`'s `.cpp`. Normally the header only declares
+/// them and the `.cpp` holds the one definition, so a translation unit that
+/// includes the header instantiates no glaze codec for the action. Under
+/// `MORPH_CLIENT_ONLY` the header keeps them inline: a pure client has no
+/// registering `.cpp`, and `BRIDGE_REGISTER_ACTION_SOURCE` emits nothing there.
+/// @param A Concrete action type.
+#ifdef MORPH_CLIENT_ONLY
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A) BRIDGE_DETAIL_ACTION_CODECS(static, , A)
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A)
+#else
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A) BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A) \
+    BRIDGE_DETAIL_ACTION_CODECS(, morph::model::ActionTraits<A>::, A)
+#endif
 
 /// @brief The registrar blocks `BRIDGE_DETAIL_ACTION_TRAITS_BODY` appends
 ///        after `BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY`'s trait
@@ -2252,6 +2389,12 @@ void actionSourceRegistrationRequired() {}
 /// and docs/spec/core/registry.md, "Moving a registrar out of the header", for
 /// the measured cost this exists to move out of the header.
 ///
+/// The specialisation only *declares* `toJson`/`fromJson`/`resultToJson`/
+/// `resultFromJson`; `BRIDGE_REGISTER_ACTION_SOURCE` defines them, so a
+/// translation unit that includes the header instantiates no glaze codec for
+/// @p A. Under `MORPH_CLIENT_ONLY` they are defined inline here instead, since
+/// a pure client has no registering `.cpp`.
+///
 /// @param M    Concrete model type that handles the action.
 /// @param A    Concrete action type.
 /// @param NAME String literal used as the action type-id.
@@ -2272,9 +2415,10 @@ void actionSourceRegistrationRequired() {}
 #define BRIDGE_DECLARE_ACTION_3(M, A, NAME) BRIDGE_DECLARE_ACTION_4(M, A, NAME, ::morph::model::Loggable::Yes)
 
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
-#define BRIDGE_DECLARE_ACTION_4(M, A, NAME, LOGGABLE)                                                      \
-    BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, BRIDGE_DETAIL_DEDUCED_ACTION_RESULT(M, A), NAME, LOGGABLE) \
-    MORPH_DETAIL_REQUIRE_SOURCE_LOCAL(bridge_action_src_req_,                                              \
+#define BRIDGE_DECLARE_ACTION_4(M, A, NAME, LOGGABLE)                                                   \
+    BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, BRIDGE_DETAIL_DEDUCED_ACTION_RESULT(M, A), NAME, LOGGABLE, \
+                                       BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A))                         \
+    MORPH_DETAIL_REQUIRE_SOURCE_LOCAL(bridge_action_src_req_,                                           \
                                       morph::model::detail::actionSourceRegistrationRequired<M, A>())
 // clang-format on
 /// @endcond
@@ -2283,15 +2427,19 @@ void actionSourceRegistrationRequired() {}
 ///        via `BRIDGE_DECLARE_ACTION(M, A, ...)` -- with the process-level
 ///        `ActionDispatcher` and `ActionExecuteRegistry` at static-init time.
 ///
-/// Call exactly once, in the one `.cpp` that owns @p M's registration.
-/// Requires `morph::model::ActionTraits<A>` already visible (from
-/// `BRIDGE_DECLARE_ACTION` or `BRIDGE_REGISTER_ACTION` in an included header)
-/// and, unlike `BRIDGE_DECLARE_ACTION`, requires @p M complete with
-/// `execute(A)` *defined* -- the registered runner calls it. Reads
+/// Call exactly once in the whole program, in the one `.cpp` that owns @p M's
+/// registration: it defines @p A's four codec functions, which
+/// `BRIDGE_DECLARE_ACTION` only declares, so a second call is a duplicate
+/// definition at link time. Requires `morph::model::ActionTraits<A>` already
+/// declared by `BRIDGE_DECLARE_ACTION` in an included header -- an action
+/// specialised by `BRIDGE_REGISTER_ACTION` already holds its codecs and its
+/// registrars -- and, unlike `BRIDGE_DECLARE_ACTION`, requires @p M complete
+/// with `execute(A)` *defined* -- the registered runner calls it. Reads
 /// `ActionTraits<A>::typeId()` rather than taking a `NAME` argument again, so
 /// the two cannot register under a different string than the one @p A's
-/// traits actually report. Suppressed under `MORPH_CLIENT_ONLY`, exactly like
-/// the two registrars `BRIDGE_REGISTER_ACTION` emits directly.
+/// traits actually report. Under `MORPH_CLIENT_ONLY` it emits neither the codec
+/// definitions (the header holds them inline) nor the registrars
+/// `BRIDGE_REGISTER_ACTION` suppresses there.
 ///
 /// HARD REQUIREMENT: this macro's expansion unconditionally calls
 /// `morph::model::detail::registerActionExecutorOnce<M, A>`, exactly as
@@ -2305,6 +2453,7 @@ void actionSourceRegistrationRequired() {}
 /// @param A Concrete action type, already declared via `BRIDGE_DECLARE_ACTION`.
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
 #define BRIDGE_REGISTER_ACTION_SOURCE(M, A)                                                          \
+    BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A)                                               \
     MORPH_DETAIL_DEFINE_SOURCE_LOCAL(morph::model::detail::actionSourceRegistrationRequired<M, A>()) \
     BRIDGE_DETAIL_ACTION_REGISTRARS(M, A)
 // clang-format on

@@ -175,22 +175,6 @@ struct HashedText {
     return found == object.end() ? nullptr : &found->second;
 }
 
-// The reference token in the part of @p pointer from @p from up to @p stop, with `~0` and `~1` unescaped.
-[[nodiscard]] std::string pointerToken(std::string_view pointer, std::size_t from, std::size_t stop) {
-    std::string_view const raw = pointer.substr(from, stop - from);
-    std::string token;
-    for (std::size_t index = 0; index < raw.size(); ++index) {
-        char const chr = raw.at(index);
-        if (chr == '~' && index + 1 < raw.size() && (raw.at(index + 1) == '0' || raw.at(index + 1) == '1')) {
-            token += raw.at(index + 1) == '0' ? '~' : '/';
-            ++index;
-        } else {
-            token += chr;
-        }
-    }
-    return token;
-}
-
 // The child of @p node that the reference token @p token names, or why there is none; @p path is the pointer up to and
 // including the token, for the message.
 [[nodiscard]] std::expected<Json const*, std::string> childNamed(Json const& node, std::string const& token,
@@ -229,7 +213,11 @@ struct HashedText {
     std::size_t start = 1;
     while (start <= pointer.size()) {
         std::size_t const next = std::min(pointer.find('/', start), pointer.size());
-        auto const child = childNamed(*node, pointerToken(pointer, start, next), pointer.substr(0, next));
+        auto const token = pointerUnescape(pointer.substr(start, next - start));
+        if (!token) {
+            return std::unexpected("`" + std::string{pointer.substr(0, next)} + "` has a `~` not followed by 0 or 1");
+        }
+        auto const child = childNamed(*node, *token, pointer.substr(0, next));
         if (!child.has_value()) {
             return std::unexpected(child.error());
         }

@@ -92,7 +92,7 @@ ui::Screen bookmarksScreen() {
         auto const tags = screen.query<ListTags>("tags", tagModel, {});
         auto const bookmarks = screen.query<ListBookmarks>(
             "bookmarks", marks,
-            {{&ListBookmarks::searchText, ui::coalesce({search.value(), std::string{}})},
+            {{&ListBookmarks::searchText, search.value()},
              {&ListBookmarks::tag, tag},
              {&ListBookmarks::archiveFilter,
               ui::AnyHandle::raw(ui::cond(showArchived.checked(), ui::Handle<std::string>{std::string{"Any"}},

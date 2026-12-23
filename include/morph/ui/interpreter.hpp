@@ -95,6 +95,7 @@ class ModelGridSource;
 struct GridColumn;
 struct GridOptions;
 struct ChartRange;
+enum class ChartScale : std::uint8_t;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Dispatch
@@ -436,7 +437,8 @@ struct SessionOptions {
     std::chrono::milliseconds tableAwaitedRefetch{250};
     /// @brief Where every table's persisted state is loaded from and saved to; with none, a table keeps its state
     ///        for as long as it is mounted. `PreferencesTableStateStore` keeps it in the application's preferences
-    ///        store.
+    ///        store. The store may deliver its completions on an executor of its own rather than the runtime's
+    ///        owner; the session's table states and saved views take every answer on the owner.
     std::shared_ptr<table::ITableStateStore> tableState;
     /// @brief How long a table waits for its stored state before its first query; past it the table starts from its
     ///        defaults.
@@ -567,6 +569,9 @@ struct MORPH_API CacheEntry {
     reactive::Signal<bool> hasValue;
     /// @brief The last failure's text; empty when none.
     reactive::Signal<std::string> error;
+    /// @brief The last failure's own text, which `error` words for a person: what a developer reads in the
+    ///        inspector; empty when none. Set and cleared with `error`, and never read by a document.
+    std::string errorDetail;
     /// @brief The last failure's kind; empty when none.
     reactive::Signal<std::string> errorKind;
     /// @brief The last failure's action refusal; `null` when none or when it was not a refusal.
@@ -1275,7 +1280,8 @@ private:
     /// @param marks    Where they go.
     void markInstanceChange(wire::InstanceTopic const& instance, detail::Marks& marks);
 
-    void settleFailure(detail::CacheEntry& entry, std::string text, std::string kind, Value refusal = Value{});
+    void settleFailure(detail::CacheEntry& entry, std::string text, std::string detail, std::string kind,
+                       Value refusal = Value{});
 
     static void detachQuery(detail::QueryRuntime& query);
 
@@ -1990,6 +1996,11 @@ public:
     /// @return It.
     [[nodiscard]] Value error() const { return _error.get(); }
 
+    /// @brief The last applied failure's own text, which `error` words for a person: what a developer reads in the
+    ///        inspector. Set and cleared with `error`; not a tracked read.
+    /// @return It; empty when none.
+    [[nodiscard]] std::string const& errorDetail() const noexcept { return _errorDetail; }
+
     /// @brief The last applied failure's kind, or `null`. A tracked read.
     /// @return It.
     [[nodiscard]] Value errorKind() const { return _errorKind.get(); }
@@ -2048,6 +2059,7 @@ private:
     reactive::Signal<Value> _error;
     reactive::Signal<Value> _errorKind;
     reactive::Signal<Value> _refusal;
+    std::string _errorDetail;
     std::uint64_t _runs = 0;
     std::uint64_t _latest = 0;
     std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>> _queues;
@@ -2214,6 +2226,34 @@ struct ChartRawLine {
     Tone tone = Tone::Neutral;
     /// @brief Its stroke.
     ChartLineStyle style = ChartLineStyle::Solid;
+};
+
+/// @brief One given tick of a chart's axis as the lowering reads it, before the range is known.
+struct ChartRawTick {
+    /// @brief Where it is: in the chart's unit on the value axis, a position on the horizontal axis.
+    math::Rational value;
+    /// @brief Its text: its `label`, or else its value as the axis shows it; empty until that is known.
+    std::optional<std::string> label;
+};
+
+/// @brief One band of a chart as the lowering reads it.
+struct ChartRawBand {
+    /// @brief Where it starts, in the chart's unit; below `to`.
+    math::Rational from;
+    /// @brief Where it ends.
+    math::Rational to;
+    /// @brief Its label; empty for none.
+    std::string label;
+    /// @brief Its colour.
+    Tone tone = Tone::Neutral;
+};
+
+/// @brief What a chart's horizontal axis holds beside its points: its given ticks and its x lines, read as positions.
+struct ChartRawXMarks {
+    /// @brief The given ticks; empty when the document gives none.
+    std::vector<ChartRawTick> ticks;
+    /// @brief The vertical reference lines; a line's `label` is its text, none for empty.
+    std::vector<ChartRawLine> lines;
 };
 
 /// @brief One point of a chart's series as the lowering reads it, before the range is known.
@@ -2673,7 +2713,8 @@ private:
     /// One series' points, read exactly: each value in @p unit, the chart's, which the first value fixes.
     std::vector<detail::ChartRawPoint> chartPoints(DocNode const& series, RtScope const& scope,
                                                    Bindings const* bindings, std::optional<std::string>& unit,
-                                                   detail::ChartAxisKinds& kinds);
+                                                   detail::ChartAxisKinds& kinds, ChartScale xScale,
+                                                   ChartScale yScale);
     /// A chart value as an exact magnitude in @p unit, which the first value read fixes; a value that is not a number
     /// or does not convert is reported at @p path and read as none.
     std::optional<math::Rational> chartMagnitude(Value const& value, std::string const& path,
@@ -2684,19 +2725,37 @@ private:
     /// another value, which is reported at @p path.
     std::optional<math::Rational> chartPosition(Value const& value, std::string const& path,
                                                 detail::ChartAxisKinds& kinds);
-    /// A chart's reference lines, read exactly in @p unit; a line whose value is `null` or not a number is left out.
+    /// A chart's reference lines, read exactly in @p unit; a line whose value is `null` or not a number, or on a
+    /// logarithmic @p scale not above 0, is left out.
     std::vector<detail::ChartRawLine> chartLines(DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                                                 std::optional<std::string>& unit);
-    /// @p range with `yMin` and `yMax` in place of its computed ends; ends that leave it empty are reported, and
-    /// @p range is kept.
+                                                 std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's given value-axis ticks, read exactly in @p unit, in document order; a tick whose value is not a
+    /// number, or on a logarithmic @p scale not above 0, is left out, and a label too long is replaced by none.
+    std::vector<detail::ChartRawTick> chartYTicks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                                  std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's bands, read exactly in @p unit; a band with a `null` end, ends not in order, or on a logarithmic
+    /// @p scale an end not above 0, is left out.
+    std::vector<detail::ChartRawBand> chartBands(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                                 std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's given horizontal-axis ticks and x lines as positions, noting their kind in @p kinds when the series
+    /// have `x`; a value that is no position the axis takes is reported and left out.
+    detail::ChartRawXMarks chartXMarks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                       detail::ChartAxisKinds& kinds, ChartScale scale);
+    /// A given tick's label as text; none, with a report at @p path, when it is longer than a tick's label may be.
+    std::optional<std::string> chartTickLabel(Value const& value, std::string const& path,
+                                              FormatContext const& format);
+    /// @p range with `yMin` and `yMax` in place of its computed ends; ends that leave it empty, or on a logarithmic
+    /// @p scale are not above 0, are reported, and @p range is kept.
     ChartRange chartFixedRange(DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                               std::optional<std::string>& unit, ChartRange const& range);
-    /// The drawn series: each point at its own `x` when @p positioned, else at its index, clipped to @p range. False,
-    /// with nothing drawn, when the positions' range, a bar's half slot beyond the outermost included, overflows.
+                               std::optional<std::string>& unit, ChartRange const& range, ChartScale scale);
+    /// The drawn series, the horizontal axis's range, its ticks and its x lines: each point at its own `x` when
+    /// @p positioned, else at its index, clipped to @p range. False, with nothing drawn, when the positions' range,
+    /// a bar's half slot beyond the outermost included, overflows.
     [[nodiscard]] static bool chartSeries(ChartData& data, DocNode const& node, RtScope const& scope,
                                           Bindings const* bindings,
                                           std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                                          ChartRange const& range);
+                                          ChartRange const& range, ChartScale yScale, ChartScale xScale,
+                                          detail::ChartRawXMarks& marks);
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);

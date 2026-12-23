@@ -5,6 +5,7 @@
 
 #include <QAccessible>
 #include <QAccessibleInterface>
+#include <QAccessibleTableInterface>
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
@@ -20,7 +21,9 @@
 #include <QSizeF>
 #include <QStringList>
 #include <QTest>
+#include <QVariant>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtGlobal>
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
@@ -40,6 +43,7 @@
 #include <morph/ui/grid_sources.hpp>
 #include <morph/ui/locale_table.hpp>
 #include <morph/ui/mount.hpp>
+#include <morph/ui/stretch_columns.hpp>
 #include <morph/ui/theme.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
@@ -53,6 +57,7 @@
 #include <vector>
 
 #include "grid_test_support.hpp"
+#include "qt_quick/column_fit.hpp"
 #include "qt_quick/keys.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick_harness.hpp"
@@ -1561,7 +1566,7 @@ std::vector<qreal> widthsOf(QQuickItem const& table) {
     return out;
 }
 
-// The table's per-column {kind, natural, least, floor, weight}.
+// The table's per-column {kind, natural, least, floor, weight, shrink}.
 QVariantList measureOf(QQuickItem& table) {
     QVariant result;
     REQUIRE(QMetaObject::invokeMethod(&table, "measure", Qt::DirectConnection, Q_RETURN_ARG(QVariant, result)));
@@ -1690,6 +1695,48 @@ TEST_CASE("qt_quick table: no column narrows as the table widens, and the stretc
     CHECK(inFirst > 100);
     CHECK(inSecond > 20);
     CHECK(inThird > 20);
+}
+
+// Mutations: round a measure to the nearest step rather than up (the 100.3 px column is laid out under its natural
+// width), drop the part of a step the last column takes (the widths fall short of a room that is not a whole step), or
+// add it when the columns are at their floors (step 4 grows wider than the floors).
+TEST_CASE("qt_quick table: the column fit solves by ui::stretchWidths in 1/64 px and adds up to the room exactly",
+          "[qt_quick][table]") {
+    detail::ColumnFit const fit;
+    auto const column = [](qreal natural, qreal least, qreal floor, int weight, bool shrink) {
+        return QVariant{QVariantMap{{QStringLiteral("natural"), natural},
+                                    {QStringLiteral("least"), least},
+                                    {QStringLiteral("floor"), floor},
+                                    {QStringLiteral("weight"), weight},
+                                    {QStringLiteral("shrink"), shrink}}};
+    };
+    QVariantList const columns{column(100.3, 60.1, 40, 1, false), column(80, 80, 30.5, 3, true),
+                               column(50.25, 50.25, 50.25, 1, false)};
+    // The same columns in steps, as the fit hands them to the solver: each measure rounded up.
+    std::vector<ui::StretchColumn> const steps{
+        {.natural = 6420, .least = 3847, .floor = 2560, .weight = 1},
+        {.natural = 5120, .least = 5120, .floor = 1952, .weight = 3, .shrink = true},
+        {.natural = 3216, .least = 3216, .floor = 3216, .weight = 1}};
+    // One room in each step: above the naturals, between the least and natural widths, between the floors and the
+    // least widths, and below the floors; none of them a whole number of steps.
+    for (qreal const room : {400.123, 220.007, 150.9, 90.3}) {
+        INFO("room " << room);
+        bool const fills = room >= 120.75;  // the floors' sum
+        QList<qreal> const widths = fit.stretchWidths(columns, room);
+        qreal const whole = std::floor(room * 64) / 64;
+        std::vector<int> const solved = ui::stretchWidths(steps, static_cast<int>(whole * 64));
+        REQUIRE(std::cmp_equal(widths.size(), solved.size()));
+        qreal sum = 0;
+        for (std::size_t i = 0; i < solved.size(); ++i) {
+            // Every column is the solver's; the last of a fit that fills the room also takes what is left of a step.
+            qreal const over = fills && i + 1 == solved.size() ? room - whole : 0;
+            CHECK(widths.at(static_cast<qsizetype>(i)) == Catch::Approx((solved.at(i) / 64.0) + over).margin(1e-9));
+            sum += widths.at(static_cast<qsizetype>(i));
+        }
+        CHECK(sum == Catch::Approx(fills ? room : 120.75).margin(1e-9));
+    }
+    CHECK(fit.stretchWidths({}, 120).isEmpty());
+    CHECK(fit.stretchWidths(columns, -5) == fit.stretchWidths(columns, 0));
 }
 
 namespace {
@@ -2773,6 +2820,59 @@ TEST_CASE("qt_quick table: an unloaded cell is a placeholder and a failed one an
     CHECK(f.call("cellLoadAt", 1, 1).toInt() == 2);
     CHECK(f.call("cellLoadAt", 2, 1).toInt() == 0);
     CHECK(f.call("columnWidth", 1).toInt() == widthBefore);  // a placeholder widens nothing
+}
+
+// Mutations: MorphTableRow.qml leaving an unloaded cell's content exposed (a walk of the table's nodes reads its
+// value); the table's cell node reading the hidden content (its name is the value, not "Loading").
+TEST_CASE("qt_quick table: an unloaded or failed cell reads as its state, and hides the value under it",
+          "[qt_quick]") {
+    QuickWindowFixture f{100, 4, {.levels = {{.column = 1, .level = "recipe"}}}};
+    bool const wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    f.rows->unload(0, "recipe");
+    f.rows->fail(1, "recipe");
+    f.settle();
+    REQUIRE(f.call("cellLoadAt", 0, 1).toInt() == 1);
+    REQUIRE(f.call("cellLoadAt", 1, 1).toInt() == 2);
+
+    QAccessibleInterface* const tableNode = QAccessible::queryAccessibleInterface(f.item());
+    REQUIRE(tableNode != nullptr);
+    QAccessibleTableInterface* const table = tableNode->tableInterface();
+    REQUIRE(table != nullptr);
+    auto const nameAt = [&](int row, int column) {
+        QAccessibleInterface const* const cell = table->cellAt(row, column);
+        return cell != nullptr ? cell->text(QAccessible::Name) : QStringLiteral("<no cell>");
+    };
+    CHECK(nameAt(0, 1) == QStringLiteral("Loading"));
+    CHECK(nameAt(1, 1) == QStringLiteral("Could not be loaded"));
+    CHECK(nameAt(2, 1) == QStringLiteral("r2c1"));
+    CHECK(nameAt(0, 0) == QStringLiteral("r0c0"));  // a column of the base level is loaded
+
+    // Every name the table's nodes expose, its rows and what they hold.
+    QStringList names;
+    std::function<void(QAccessibleInterface*, int)> const walk = [&](QAccessibleInterface* node, int depth) {
+        if (node == nullptr || !node->isValid() || depth > 16) {
+            return;
+        }
+        names.append(node->text(QAccessible::Name));
+        for (int index = 0; index < node->childCount(); ++index) {
+            walk(node->child(index), depth + 1);
+        }
+    };
+    walk(tableNode, 0);
+    CAPTURE(names.join(QStringLiteral(" | ")).toStdString());
+    CHECK_FALSE(names.contains(QStringLiteral("r0c1")));
+    CHECK_FALSE(names.contains(QStringLiteral("r1c1")));
+    CHECK(names.contains(QStringLiteral("r2c1")));
+    CHECK(names.contains(QStringLiteral("Loading")));
+    CHECK(names.contains(QStringLiteral("Could not be loaded")));
+
+    // Once the row arrives, its value is read again and exposed.
+    f.rows->load(0);
+    f.settle();
+    REQUIRE(f.call("cellLoadAt", 0, 1).toInt() == 0);
+    CHECK(nameAt(0, 1) == QStringLiteral("r0c1"));
+    QAccessible::setActive(wasActive);
 }
 
 // Mutations: the tint painted opaque over the row's selection fill (its alpha is 1); the slot under the row's

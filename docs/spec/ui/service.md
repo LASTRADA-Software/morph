@@ -65,7 +65,8 @@ saw before, and an old client reading a new reply ignores the key.
 - A refused hello (`unauthorized`, `missing vocabulary`, a body it cannot read) negotiates nothing.
 - A hello handled with no connection behind it is still answered `events: true` when it offers them, and the
   acceptance is recorded nowhere: there is no connection to send events on.
-- `UiService` therefore overrides both `handle` overloads; the two-parameter one answers with throwaway facts.
+- `UiService` therefore overrides both `handle` overloads; the two-parameter one answers with throwaway facts, as
+  `reply` does.
 - The generic client (`morph::client`'s `clientHello()`, [`../client/client.md`](../client/client.md)) offers events on every `ui-hello` it sends. `UiClient`
   sends the `HelloRequest` it was given, unchanged.
 
@@ -175,6 +176,15 @@ A file's escaped size matters because the reply carries it as a JSON string: a c
 wire, so a 4 MiB file of them would not fit an 8 MiB envelope. The registry refuses such a file, so a reply never
 exceeds what the client's `wire::decode` accepts.
 
+- **The bound holds for every call id.** A file is admitted exactly when its `ok` reply fits `kMaxEnvelopeBytes`
+  with the widest call id a request can carry, so no request's reply to it can overflow; a file at the bound is
+  admitted and one byte more is refused.
+- **The size is counted, not encoded.** `detail::okReplyBytes` measures the reply's frame once with `wire::encode`
+  and counts the body by `wire::encode`'s escaping, so registering a file costs no copy of it. `wire::encode` owns
+  the escaping: the count and `wire::encode(...).size()` must agree on every body, and a test feeds both every byte
+  value and awkward bodies (quotes, backslashes, control bytes, non-ASCII and invalid UTF-8, the empty body, a file
+  at `kMaxFileBytes`).
+
 ## Versions and must-understand keys
 
 Within a vocabulary version, changes are additive: every parser ignores a key it does not know. A key that begins
@@ -241,8 +251,24 @@ server, never a surprise on a client.
 `UiService(bundle)` serves one built bundle and never changes it, so it needs no lock on the server strand.
 
 **Feeding it from authoring.** A screen written with the C++ builders is added by its emitted text: the
-authoring registry's `RegisteredScreen{id, text, document}` goes in as `addScreen(entry, registered.text)`, so
-neither registry depends on the other.
+authoring registry's `RegisteredScreen{id, text, document, record}` goes in as
+`addScreen(entry, registered.text, registered.document, *registered.record)`, or as `addScreen(entry, registered.text)`.
+Neither registry depends on the other: the record is `ui::LoadRecord` from `document.hpp`.
+
+- **A screen already loaded is not loaded again when that load would repeat.** The four-argument `addScreen` takes
+  the document an earlier load of the same text gave and that load's record. When `loadRepeats` holds for the text
+  and the registry's catalog, the document stands for the registry's own load; otherwise the text is loaded. The
+  outcome, a refusal included, is always the two-argument `addScreen`'s.
+- **Which load decides.** The registry's catalog is authoritative: an earlier load is taken only when the record shows
+  the registry's catalog would have given the same answers. A load depends on its text, its expression profile and the
+  catalog's answers, and nothing else: the record holds the text, which lookups the catalog had, and every question
+  asked with its first answer; both registries load with the default profile. A lookup present on one side only
+  refuses the shortcut even when no question was asked of it, because its absence skips rules. `loadRepeats` asks the
+  registry's catalog each recorded question once, so a registration that takes the shortcut asks no more questions
+  than the record holds, and a test counts them. The lookups must answer a question the same way each time.
+- **When the shortcut does not apply.** An authoring registration loads each screen against its own facts and the
+  earlier screens'; a question about a fact a later screen added, or a `view` or `wizard` lookup the registry's
+  catalog has and the screen's facts did not, makes the registry load the screen itself.
 
 ## The client
 
@@ -253,7 +279,10 @@ a wire transport's `IEnvelopeTransport::request` (`SocketBackend`, `QtWebSocketB
 [`../core/backend.md`](../core/backend.md#envelope-requests--ienvelopetransport)): the reply, `ok` or `err`, is the
 exchange's reply, delivered on `cbExec`, and a failure to deliver is the error, as its message. The transport is
 borrowed, so a caller that may destroy it while a reply is still queued guards the exchange itself. A local client
-can answer the exchange in process with `UiService::handle`, which runs the same verification.
+answers the exchange in process with `UiService::reply`, which runs the same verification and hands back the reply
+envelope itself: `handle` is `wire::encode` of `reply`, so the two must agree byte for byte on every kind,
+answered or refused, and a test holds them to it. `LocalSource` uses `reply`, so a document it opens is neither
+escaped into an envelope nor parsed out of one.
 
 `open(session, done)`:
 

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <typeindex>
 #include <unordered_set>
 #include <utility>
@@ -210,12 +211,12 @@ inline void addDerivedChanges(Resolved const& resolved, std::string const& sourc
 /// @brief Adds the change an execute's instance makes, unless it is already there.
 /// @param changes Where to add.
 /// @param ranOn The instance the action ran on.
-inline void addInstanceChange(Changes& changes, InstanceChange const& ranOn) {
+inline void addInstanceChange(Changes& changes, InstanceChange ranOn) {
     auto const same = [&](InstanceChange const& have) {
         return have.modelType == ranOn.modelType && have.instance == ranOn.instance && have.primary == ranOn.primary;
     };
     if (std::ranges::none_of(changes.instances, same)) {
-        changes.instances.push_back(ranOn);
+        changes.instances.push_back(std::move(ranOn));
     }
 }
 
@@ -237,7 +238,7 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
         return;
     }
     std::vector<glz::raw_json> keys;
-    for (auto const& held : resolved.recordsOf(actionId)) {
+    for (auto const& held : resolved.recordsView(actionId)) {
         if (held.record != record) {
             continue;
         }
@@ -251,20 +252,27 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
     addRecordChange(changes, record, std::move(keys));
 }
 
-/// @brief See `morph::effects::deriveChanges`, over given registries.
+/// @brief See `morph::effects::deriveChanges`, over given registries, with the instance built only when a
+///        `changesInstance` effect reports it.
+///
+/// What an execute that declared no effect pays for asking: one lookup, and no allocation.
+/// @tparam RanOn Callable returning the `InstanceChange` the action ran on.
 /// @param resolved The resolved registries.
 /// @param actionId The action's id.
 /// @param resultJson The action's result as JSON.
-/// @param ranOn The instance the action ran on.
+/// @param ranOn Builds the instance the action ran on; called at most once.
 /// @return The changes.
+template <typename RanOn>
+    requires std::is_invocable_r_v<InstanceChange, RanOn&>
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): an id, then a JSON document; swapped, no effects are found.
-[[nodiscard]] inline Changes deriveChangesFrom(Resolved const& resolved, std::string_view actionId,
-                                               std::string_view resultJson, InstanceChange const& ranOn) {
+[[nodiscard]] Changes deriveChangesWith(Resolved const& resolved, std::string_view actionId,
+                                        std::string_view resultJson, RanOn ranOn) {
     Changes changes;
-    auto const declared = resolved.effectsOf(actionId);
-    if (!declared) {
+    auto const* const declared = resolved.effectsView(actionId);
+    if (declared == nullptr) {
         return changes;
     }
+    bool instanceAdded = false;
     // The result is parsed once, and only when an `updates` effect needs its rows.
     std::optional<ResultJson> parsed;
     bool parseTried = false;
@@ -283,7 +291,10 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
             case Kind::None:
                 break;
             case Kind::ChangesInstance:
-                addInstanceChange(changes, ranOn);
+                if (!instanceAdded) {
+                    instanceAdded = true;
+                    addInstanceChange(changes, ranOn());
+                }
                 break;
             case Kind::Changes:
                 addRecordChange(changes, effect.record, std::nullopt);
@@ -298,6 +309,18 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
         }
     }
     return changes;
+}
+
+/// @brief See `morph::effects::deriveChanges`, over given registries.
+/// @param resolved The resolved registries.
+/// @param actionId The action's id.
+/// @param resultJson The action's result as JSON.
+/// @param ranOn The instance the action ran on.
+/// @return The changes.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): an id, then a JSON document; swapped, no effects are found.
+[[nodiscard]] inline Changes deriveChangesFrom(Resolved const& resolved, std::string_view actionId,
+                                               std::string_view resultJson, InstanceChange const& ranOn) {
+    return deriveChangesWith(resolved, actionId, resultJson, [&ranOn] { return ranOn; });
 }
 
 /// @brief The whole-type changes of @p records, and of every record derived from them.

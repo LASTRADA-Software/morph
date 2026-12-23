@@ -426,7 +426,8 @@ turn.
   and a short reference to `ui/1`.
 - **The read tools** answer from the turn's current document, so they see a draft accepted earlier in the turn. Each
   answer is plain text capped at 12 KiB (or `ChatLimits::maxToolResultBytes` when smaller), and a pointer that names
-  nothing is a tool error. `screen_outline(pointer, depth)` is the outline of a part, the deepest levels that fit.
+  nothing is a tool error, as is one with a `~` not followed by `0` or `1` (RFC 6901 §4), whose error names the pointer
+  up to that token. `screen_outline(pointer, depth)` is the outline of a part, the deepest levels that fit.
   `screen_find(text)` lists up to 50 nodes (objects) whose `kind`, `id`, `testId`, `caption`, `ref`, `label` or `text`
   contains the text, ignoring case, with how many matched in all. `screen_node(pointer, depth)` is the JSON at a pointer,
   default depth 2, where every container deeper than `depth` (an array is a level) is the string `"[object, N keys]"` or
@@ -478,7 +479,12 @@ go. No call names a person.
   never registered the model refuses its registration with `unknown model type: morph.customScreens`, the ordinary way
   to say custom screens are not offered, and is not logged. Any other refusal (a server that has the model and refuses
   this client, a wrong `app`) is logged at warn, because it is a misconfiguration someone has to hear about, and custom
-  screens are off for the person all the same. `offRefusal()` keeps the text.
+  screens are off for the person all the same. `offRefusal()` keeps the text. An answer that does not read as a list
+  **never** makes the offer `Offered`: a reply the client cannot read has not shown the model is there, so the offer is
+  `Off`, logged at warn. A reconnect probes again while the offer is `Off` for any cause but the absent model, relists
+  while it is `Offered`, and **never** asks before the first probe, which the frame makes. These rules are owned here;
+  `TourSync` follows them ([tours.md](tours.md#runtime-tours-on-the-client)), and the two syncs' tests feed both the
+  same unreadable reply and the same early reconnect.
 - **The cache.** `CustomDocuments` keeps what `get` answered, loaded against the client's catalog, by id. It is what
   `DocumentScreenHostOptions::documents` answers for a `custom:` id, and that lookup is synchronous, so whatever opens a
   custom screen (a navigator entry, **Open as**, a restored route) fetches it first (`open` answers a kept document

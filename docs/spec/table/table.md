@@ -538,14 +538,23 @@ smallest row changes.
   takes the kind of the first non-null cell, `Decimal` when that is an integer and a decimal is among the cells,
   and a cell not of that kind is invalid: it sorts last and is reported once at the `sort` path. So integers,
   decimals and one text are a `Decimal` column with one invalid cell, and a text followed by numbers is a `Text`
-  column whose numbers are invalid. A change that alters the inferred kind is a `Reset` of that column.
+  column whose numbers are invalid. A change that alters the inferred kind is a `Reset` of that column. A column's
+  inferred kind is held in `columns()` from its first use, and is `Text` there before it; a cell menu opened before
+  anything sorts or filters on the column **must** still read the cell by the inferred kind, which
+  `ValueRowsSource::columnKind` gives without putting the column in use, so "Filter by this value" keeps the same
+  rows whether the column is in use or not.
 - **`Number` only by name.** A document value holds no `double`: a number with a fraction that reaches `rows`
   through the query cache is already an exact decimal. So inference never yields `Number`, and a column is
   `Number` only through a literal `kind: "number"`.
 - **Timestamps to the second.** A timestamp becomes a `DateTime` cell of whole seconds, rounded down (toward
-  negative infinity, so −1 ms is −1 s), as a model's `DateTime` column holds it. Two timestamps within one second
-  tie and keep their source order, so a `rows` table orders them as a model's table does, where the expression
-  language's `sort` orders them to the millisecond.
+  negative infinity, so −1 ms is −1 s), as a model's `DateTime` column holds it; in a column of kind `date` it is
+  the whole day, rounded down the same way. The cell a table shows, the cell its menu filters by and the cell it
+  sorts and filters on **agree**: each is read by one function, `detail::timestampCell`, which owns the rule. A
+  model's table reads its epoch-seconds fields through it too: the `DateTime` cell of such a field and the second
+  its editor opens on **agree**. A filter menu's date and date-time pickers write their operand through it, so a
+  picked instant names the second or day the column's cells hold for it. Two timestamps within one second tie and
+  keep their source order, so a `rows` table orders them as a model's table does, where the expression language's
+  `sort` orders them to the millisecond.
 - **Text order.** The source orders text with a collator whose sort key is the default collator's fold followed
   by the text itself, which is the expression language's order for text: case-folded first, then by its own
   bytes. `null` is an empty cell and sorts last in either direction, as the expression language's `sort` places
@@ -762,6 +771,23 @@ Windowing must not change what a keyboard or a screen reader can reach.
 - **Over rows not fetched.** Moving to a view row the window does not hold moves focus to that index: the
   window fetches it, the placeholder row holds focus and is announced as loading, and the row takes the focus
   when it arrives. With a total that is a lower bound, `Ctrl+End` goes to the last row known.
+- **An unloaded cell is announced as one, never as a value.** Its accessible name is "Loading", and a cell whose
+  level failed is named "Could not be loaded" (or the failure's tooltip, when the status gives one). The cell's
+  content, which a backend keeps bound and hidden while the cell is not loaded, is excluded from the accessibility
+  tree for as long as it is hidden: a typed row holds whatever the server left in the member, and a reader must
+  not announce that default ("0", an empty text) as the cell's value. The cell is reached and focused by the
+  arrow keys as any cell is; the focus is on the cell, not on its mark. When the level arrives, the cell's name
+  becomes its value, and focus stays where it was. An arrival is not announced on its own: a page of 200 rows
+  whose level arrives at once would be 200 announcements. The status line's "40 loading" is how the table says
+  that values are still coming.
+  - **Qt Quick** (desktop and WebAssembly): the table's cell node is named as above, and the mark is a
+    `StaticText` of the same name; the hidden content is `Accessible.ignored` while the cell's load is not
+    `Loaded`, and exposed again when it is.
+  - **Terminal**: a terminal has no accessibility tree. The marks are text, `···` for an unloaded cell and `!`
+    for a failed one, drawn in place of the content, so a terminal reader reads the mark and never the value.
+
+  "Loading" is the word the placeholder row already uses. An arrival on the *focused* cell is not announced
+  either: the cell's name changes in place, and a reader reads it on the next move.
 - **Counts.** The table reports its row count as the view's total when that is exact and as unknown when it is
   a lower bound, and its column count as the visible columns. Every realized row and cell reports its view row
   and its column's place in the layout, so "row 5,012 of 9,093" is read out although fifty rows exist.
@@ -1182,6 +1208,52 @@ struct UnloadedLevels {
 A `PageWindow` keeps each held row's unloaded levels (`unloadedLevels(index)`), and the `undecided()`,
 `awaiting()` and `failed()` of the latest page reply; `reset` clears them. Unloaded cells do not make a page
 incomplete: an unloaded row is a row the server has sent.
+
+### Reading a partial page
+
+`readGenericPage` checks the members that say what is unloaded against the page and the description before
+any window reads them, so a window never trusts a malformed sidecar and every reader after it can look a row's
+levels up by binary search. A page that breaks any of these rules is refused as `InvalidValue`, naming the
+rule:
+
+- `unloadedRows` indices are ascending, without duplicates, and each is a row of the page.
+- An `UnloadedRow`'s `levels` are not empty, sorted, without duplicates, and never hold the base level (the
+  empty string). A base level there would make every base-level column of the row unloaded, which a server
+  refuses as `SourceContract` ([Data levels](#data-levels)); a reader refuses it too, rather than show it.
+- Its `failed` is sorted, without duplicates, and a subset of its `levels`.
+- The page's `awaiting` and `failed` are sorted, without duplicates, never the base level, and share no level:
+  an order level is awaited or failed, not both.
+- Every level named anywhere in these members is the level of some column of the description. The page's
+  `revision` already equals the description's (a page of another revision makes the client fetch the
+  description again first, [Rows on the wire](#rows-on-the-wire)), so a level the description lacks is a
+  server's mistake, not a stale client.
+- A cell at an unloaded position (its column's level is in its row's `levels`) is `null`.
+
+The rules form a closed set with the writer's: `writeGenericPage` writes exactly these shapes, and a page it
+writes reads back with `null` at exactly the positions its sidecar names, which a window shows as unloaded by
+that sidecar, and writes again to the same bytes.
+
+A non-`null` cell at an unloaded position is refused rather than kept: the writer never produces one, and a
+reader that kept it would have to choose between the value and the sidecar.
+
+A typed `Page<Row>` has no description at the point it is decoded, so `PageWindow<Row>::accept` applies every
+rule above but the last against the levels `Row::columnLevels()` declares (none, for a row that declares
+none). A reply that breaks one settles its fetch as a reply whose rows do not match its keys does: the window
+drops what it holds and its `error()` is `InvalidValue`, naming the rule. Ignoring the reply instead would leave
+its page in flight with nothing to settle it.
+
+### Bounds of levels
+
+| Bound | Value | At the edge | One past |
+|---|---|---|---|
+| Levels named in one query's `order` and `display` | At most the levels of the description's columns | — | Cannot arise: `levelsNeeded` reads them from the columns |
+| Columns a query names | `QueryLimits::maxColumns` (512), inclusive | Accepted | `LimitExceeded`, before any cell is read |
+| `UnloadedRow`s in a page | At most one per row of the page | Every row unloaded | Refused by the reader (indices unique and within the rows) |
+| Levels in one table's description | `QueryLimits::maxLevels`, 32, inclusive | Accepted | The served description is refused as `LimitExceeded` by `servedDescription`, which both describing the table and answering a query go through, so no page is ever written for it; a page naming more is refused by the reader |
+| A level's name | `QueryLimits::maxTextLength` (256 bytes), inclusive, as a text key is | Accepted | The served description is refused as `LimitExceeded`, naming the column; a page naming a longer one is refused by the reader |
+
+Without the last two bounds, a level's count and name are bounded only by the envelope's size cap, and every
+page repeats the names of its unloaded levels in `unloadedRows`.
 
 ## Keyed queries
 
@@ -2297,6 +2369,24 @@ empty `expected` cannot say that, because it means "replace whatever is stored".
   no store, a table keeps its state for as long as it is mounted.
 - **Asynchronous.** Every call returns a completion; nothing waits on the thread that paints. A store delivers
   its completions on an executor it owns, as a preferences store does.
+- **Answers are taken on the owner.** A store's executor need not be the session's owner: a
+  `MemoryTableStateStore` delivers on its own strand. The session's table states (`TableStates`) and saved views
+  (`TableViews`) must take every answer on the session's owner, whatever executor delivered it, and both go
+  through one rule, `TableStates::onAnswer`:
+  - an answer delivered on the owner is attached to where it lands: it never costs a task, an allocation or a
+    turn of the owner more than attaching to it directly does;
+  - an answer delivered on another executor is attached to on that executor, by a task posted there, and passed
+    to the owner. Answers a serial executor delivers in one order reach the owner in that order;
+  - a task the store's executor refuses fails that answer with what the post threw, as a throw from the call does;
+  - an answer that arrives after the session's table states are gone runs nothing: no handler of the table states
+    or of a saved views' change runs, and the answer posts no task to the owner. The handlers are gated on the
+    owner, so that holds always; the post is gated on the store's executor, which on another thread is as exact
+    as a `CallbackScope` is across threads ([callback_scope.md](../core/callback_scope.md)). Destroying the table
+    states stops a store call that can be stopped. A saved views' change still in flight then never completes.
+
+  A store is never asked to deliver on the session's owner, and a session never relies on it. The session makes
+  every call to its store on its owner, so a store that requires its calls on one executor, as
+  `PreferencesTableStateStore` does, is built over the session's owner.
 - **A throw is a rejection.** A store that throws from `load`, `save` or `publish`, or returns an empty
   completion, has failed that call exactly as one whose completion rejects has. A failed load must fail every
   load waiting for it, and the next load asks the store again; a failed save must be told as `Refused`, and the
@@ -3338,6 +3428,9 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | A model with several tables | Two tables of one model are authorised, cached and changed apart: a principal allowed one action is refused the other; an action declaring `updatesTable` on one marks only its watchers; an action that changes two tables returns two `ChangedRows`, and each table's watchers get that table's keys; `updatesTable` without its `ChangedRows` in the result is refused when the registries resolve; one table id in two models is refused when the registries resolve. Mutation: one record for the model. | `tests/net/test_push_tables.cpp`; `tests/table/test_table_description.cpp` |
 | Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp` |
 | The generic page | Every kind of cell round-trips: empty, unloaded, a quantity with a factor and with none, a measure; a typed table served through `table::typed` writes the same page as the generic source of the same rows. | `test_table_description.cpp` |
+| Reading a partial page | Each rule of [Reading a partial page](#reading-a-partial-page) is broken alone on an otherwise valid page (indices out of order and repeated, an empty `levels`, unsorted or repeated levels, the base level, `failed` outside `levels`, a level both awaited and failed, a level no column has, a value at an unloaded position), and each is refused as `InvalidValue`; every shape the writer produces reads, writes back to the same bytes, and holds `null` at exactly the sidecar's positions. A typed window refuses a reply breaking a rule against its row's declared levels. Mutation: the reader skipping the base-level check, under which a page naming `""` reads with every base column unloaded. | `test_table_description.cpp` |
+| An unloaded cell is announced | Qt Quick, offscreen: a row whose unloaded cell still holds its value; the cell's accessible name is "Loading" and no node of the table is named with the value; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value. Mutation: the content left in the accessibility tree while hidden, under which the walk finds the value. | `test_qt_quick_table.cpp` |
+| Bounds of levels | A description of 32 levels is accepted and of 33 refused as `LimitExceeded`; a level name of 256 bytes accepted and of 257 refused. Mutation: the bound checked after the description is served. | `test_table_description.cpp` |
 | Column layout | A stored layout with unknown ids, a new column and every column hidden yields the fitted layout; hiding and moving create no cell widgets (gate D8). Mutation: `apply` ignoring `hidden`. | `tests/table/test_table_columns.cpp`; `tests/qt_quick` |
 | Sort chains | `Shift`+click adds a key and flips one in the chain; a plain click replaces; a key past the table's `maxSortKeys` is refused. Mutation: `Shift` ignored. | `tests/test_ui_table_model_*.cpp`; `tests/qt_quick` |
 | `oneOf` | It matches exactly the rows the OR of its `eq` entries matches, in include and exclude, with blanks beside it; an unloaded cell is undecided. Mutation: a `oneOf` that matches nothing. | `test_table_filter.cpp` |

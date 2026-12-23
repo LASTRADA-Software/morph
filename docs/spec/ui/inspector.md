@@ -82,7 +82,13 @@ screen on construction and removes itself on destruction), the screen scope's fi
 | `key` | the cache entry's key: model type, instance, action and canonical body; empty while idle | empty |
 | `state` | `idle` with no entry, or an entry with neither a value nor a request; `pending` while a request is in flight; `error` when the last one failed; `stale` when the entry was invalidated or its value is at least `staleTime` old; `fresh` otherwise | `pending` while a run is in flight or queued; `error` after a failed run; `fresh` after a successful one; `idle` before any |
 | `age` | the session clock's now minus the entry's `fetchedAt` | none |
-| `lastError` | the entry's error text | the last failure's text |
+| `lastError` | the last failure's own text, which the entry keeps beside its `error`; empty when none | the last applied failure's own text, kept beside its `error`; empty when none |
+| `shownError` | the entry's `error`: what a person is shown for that failure | the mutation's `error` |
+
+`lastError` is the raw text a developer needs, and `shownError` the sentence a screen shows, as
+[`refusals.md`](refusals.md) words it: a refusal's `what()` for both, the catalogue's `morph.failure.generic` sentence
+for `shownError` of any other failure. A failure sets both and a success clears both; a request in flight leaves the
+last failure's in place. The `state` is `error` while `shownError` is not empty.
 
 **The command log.** `runList` records each command list it runs: the list's JSON Pointer (the event, lifecycle key or
 step that holds it), each command's key, target and path, and the number of the reactive batch it ran in

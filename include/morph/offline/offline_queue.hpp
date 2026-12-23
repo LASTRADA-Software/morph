@@ -2,6 +2,7 @@
 
 #pragma once
 #include <algorithm>
+#include <array>
 #include <concepts>
 #include <cstdint>
 #include <deque>
@@ -10,6 +11,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include "../core/executor.hpp"
 #include "../core/observability.hpp"
 #include "../core/profiler.hpp"
+#include "../detail/fixed_string.hpp"
 
 namespace morph::offline {
 
@@ -418,6 +421,161 @@ static_assert(!std::is_invocable_v<decltype(&IOfflineQueue::setAttempts), IOffli
 static_assert(std::is_invocable_v<decltype(&IOfflineQueue::setAttempts), IOfflineQueue&, uint64_t, uint32_t>,
               "setAttempts must still accept a plain count in the right order.");
 
+// ── Owned-state base ──────────────────────────────────────────────────────────
+
+namespace detail {
+
+/// @brief `"<Queue>::<verb>"` as a static string: the site an owned queue
+///        names when it reads, writes or asks its state.
+/// @tparam Queue The queue's class name.
+/// @tparam Verb  The verb.
+template <::morph::detail::FixedString Queue, ::morph::detail::FixedString Verb>
+inline constexpr auto kQueueSite = [] {
+    std::array<char, Queue.data.size() + Verb.data.size() + 1> site{};
+    auto out = std::ranges::copy(Queue.view(), site.begin()).out;
+    out = std::ranges::copy(std::string_view{"::"}, out).out;
+    std::ranges::copy(Verb.view(), out);
+    return site;
+}();
+
+}  // namespace detail
+
+/// @brief The `IOfflineQueue` verbs of a queue whose state belongs to one
+///        executor, each forwarded to the state member of the same name.
+///
+/// A queue derives from this with itself as @p Queue and keeps only what
+/// differs: its `State` and its constructor. Every verb reaches the state the
+/// same way: `enqueue`, `drain` and `size` read it on the owner, `markDone`,
+/// `setAttempts` and `setIdempotencyKey` apply a write there (posted when
+/// called off the owner), and the `ask` verbs answer on the caller's executor.
+/// The single-argument `enqueue` is the two-argument one with an empty key.
+///
+/// @p Queue declares this base a friend and provides `_owned`, an
+/// `exec::detail::OwnedState<State>` whose `State` has `enqueue(payload, key)`
+/// (enforcing the queue's depth), `drain()`, `size()`, `markDone(id)`,
+/// `setAttempts(id, attempts)` and `setIdempotencyKey(id, key)`.
+/// @tparam Queue The deriving queue.
+/// @tparam Name  The queue's class name, used for the site of every access.
+template <typename Queue, ::morph::detail::FixedString Name>
+class OwnedOfflineQueue : public IOfflineQueue {
+public:
+    using IOfflineQueue::drain;
+    using IOfflineQueue::enqueue;  // keep the completion overloads visible
+    using IOfflineQueue::size;
+
+    /// @brief Appends @p payload with no idempotency key. On the owner.
+    /// @param payload Serialised action to store.
+    /// @return The new item's id.
+    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
+    [[nodiscard]] uint64_t enqueue(std::string payload) override { return enqueue(std::move(payload), {}); }
+
+    /// @brief Appends @p payload carrying @p idempotencyKey. On the owner.
+    /// @param payload        Serialised action to store.
+    /// @param idempotencyKey Stable dedup token; empty means "no dedup".
+    /// @return The new item's id, or an existing item's id where the queue
+    ///         deduplicates the key.
+    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
+    [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
+        return state(site<"enqueue">()).enqueue(std::move(payload), std::move(idempotencyKey));
+    }
+
+    /// @brief Returns all pending items in enqueue order. On the owner.
+    /// @return Snapshot of all pending items.
+    [[nodiscard]] std::vector<QueueItem> drain() const override { return state(site<"drain">()).drain(); }
+
+    /// @brief Returns the number of pending items. On the owner.
+    /// @return Current pending item count.
+    [[nodiscard]] std::size_t size() const override { return state(site<"size">()).size(); }
+
+    /// @brief Returns the configured maximum depth, or `std::nullopt` if
+    ///        unbounded. Callable anywhere: fixed at construction.
+    /// @return The capacity `enqueue()` enforces, or `std::nullopt` if none.
+    [[nodiscard]] std::optional<std::size_t> maxDepth() const override { return _maxDepth; }
+
+    /// @brief Removes the item with @p itemId, on the owner. No-op if not found.
+    ///
+    /// Called off the owner, the removal is posted there and this returns at
+    /// once; a write that fails there is logged, and the item stays queued.
+    /// @param itemId Id returned by the corresponding `enqueue()` call.
+    void markDone(uint64_t itemId) override {
+        owned().apply(site<"markDone">(), [itemId](auto& state) { state.markDone(itemId); });
+    }
+
+    /// @brief Stores an updated attempt count for @p itemId, on the owner.
+    ///        No-op if not found.
+    /// @param itemId   Id of the item whose count changed.
+    /// @param attempts New cumulative attempt count to store.
+    void setAttempts(uint64_t itemId, Attempts attempts) override {
+        owned().apply(site<"setAttempts">(), [itemId, attempts](auto& state) { state.setAttempts(itemId, attempts); });
+    }
+
+protected:
+    /// @brief Stamps an idempotency key onto an already-enqueued item, on the
+    ///        owner. No-op if @p itemId is not found. Reachable only through
+    ///        the base `IOfflineQueue::enqueue(payload, key)` default: this
+    ///        class's own `enqueue(payload, key)` stores the key with the item.
+    /// @param itemId         Id of the item to stamp.
+    /// @param idempotencyKey Key to store.
+    void setIdempotencyKey(uint64_t itemId, std::string idempotencyKey) override {
+        owned().apply(site<"setIdempotencyKey">(),
+                      [itemId, idempotencyKey = std::move(idempotencyKey)](auto& state) mutable {
+                          state.setIdempotencyKey(itemId, std::move(idempotencyKey));
+                      });
+    }
+
+    /// @brief Enqueues on the owner, answered on @p replyExec.
+    /// @param replyExec      Where the answer is delivered.
+    /// @param payload        Serialised action to store.
+    /// @param idempotencyKey Stable dedup token; may be empty.
+    /// @return The item's id, or the enqueue's error.
+    [[nodiscard]] ::morph::async::Completion<uint64_t> askEnqueue(::morph::exec::IExecutor& replyExec,
+                                                                  std::string payload,
+                                                                  std::string idempotencyKey) override {
+        return owned().template ask<uint64_t>(
+            site<"enqueue">(), replyExec,
+            [payload = std::move(payload), idempotencyKey = std::move(idempotencyKey)](auto& state) mutable {
+                return state.enqueue(std::move(payload), std::move(idempotencyKey));
+            });
+    }
+
+    /// @brief Snapshots on the owner, answered on @p replyExec.
+    /// @param replyExec Where the answer is delivered.
+    /// @return The pending items, or the read's error.
+    [[nodiscard]] ::morph::async::Completion<std::vector<QueueItem>> askDrain(
+        ::morph::exec::IExecutor& replyExec) const override {
+        return owned().template ask<std::vector<QueueItem>>(site<"drain">(), replyExec,
+                                                            [](auto& state) { return state.drain(); });
+    }
+
+    /// @brief Counts on the owner, answered on @p replyExec.
+    /// @param replyExec Where the answer is delivered.
+    /// @return The pending item count, or the read's error.
+    [[nodiscard]] ::morph::async::Completion<std::size_t> askSize(::morph::exec::IExecutor& replyExec) const override {
+        return owned().template ask<std::size_t>(site<"size">(), replyExec, [](auto& state) { return state.size(); });
+    }
+
+private:
+    // Only @p Queue derives from this base.
+    friend Queue;
+
+    /// @brief Fixes the depth `maxDepth()` reports.
+    /// @param maxDepth The capacity the queue's state enforces, or
+    ///        `std::nullopt` if none.
+    explicit OwnedOfflineQueue(std::optional<std::size_t> maxDepth) noexcept : _maxDepth{maxDepth} {}
+
+    // The site of @p Verb: "<Name>::<Verb>".
+    template <::morph::detail::FixedString Verb>
+    [[nodiscard]] static constexpr char const* site() noexcept {
+        return detail::kQueueSite<Name, Verb>.data();
+    }
+
+    [[nodiscard]] auto& owned() noexcept { return static_cast<Queue&>(*this)._owned; }
+    [[nodiscard]] auto const& owned() const noexcept { return static_cast<Queue const&>(*this)._owned; }
+    // Owner-only access to the state, naming @p verbSite.
+    [[nodiscard]] auto& state(char const* verbSite) const noexcept { return owned().read(verbSite); }
+
+    std::optional<std::size_t> _maxDepth;
+};
 // ── In-memory implementation ──────────────────────────────────────────────────
 
 /// @brief In-memory implementation of `IOfflineQueue`, owned by one executor.
@@ -425,12 +583,13 @@ static_assert(std::is_invocable_v<decltype(&IOfflineQueue::setAttempts), IOfflin
 /// Suitable for testing and for applications that do not require persistence
 /// across process restarts. Items are stored in a `std::deque` that belongs to
 /// the executor given at construction (see `IOfflineQueue`, "One owner").
-class InMemoryOfflineQueue : public IOfflineQueue {
+///
+/// The attempt count `setAttempts` stores survives for as long as the instance
+/// does, so a *fresh* `SyncWorker` constructed over the same instance observes
+/// a durable-style cumulative count, which is how tests simulate cross-restart
+/// dead-lettering. A repeated idempotency key is stored, never deduplicated.
+class InMemoryOfflineQueue : public OwnedOfflineQueue<InMemoryOfflineQueue, "InMemoryOfflineQueue"> {
 public:
-    using IOfflineQueue::drain;
-    using IOfflineQueue::enqueue;  // keep the two-arg and completion overloads visible
-    using IOfflineQueue::size;
-
     /// @brief Constructs an in-memory queue belonging to @p owner, optionally bounded.
     /// @param owner The executor every access runs on; must run one task at a
     ///        time. Borrowed: it must outlive this queue and run what it posts.
@@ -439,130 +598,61 @@ public:
     ///        default) means unbounded.
     explicit InMemoryOfflineQueue(::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND,
                                   std::optional<std::size_t> maxDepth = std::nullopt)
-        : _maxDepth{maxDepth}, _owned{owner, std::make_shared<State>()} {}
-
-    /// @brief Appends @p payload and returns a monotonically increasing id. On the owner.
-    /// @param payload Serialised action to store.
-    /// @return Unique id for this item.
-    [[nodiscard]] uint64_t enqueue(std::string payload) override { return enqueue(std::move(payload), {}); }
-
-    /// @brief Appends @p payload carrying @p idempotencyKey and returns a
-    ///        monotonically increasing id. On the owner.
-    /// @param payload        Serialised action to store.
-    /// @param idempotencyKey Stable dedup token; stored verbatim on the item.
-    /// @return Unique id for this item.
-    /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
-    [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
-        return insert(_owned.read("InMemoryOfflineQueue::enqueue"), _maxDepth, std::move(payload),
-                      std::move(idempotencyKey));
-    }
-
-    /// @brief Returns a snapshot of all pending items. On the owner.
-    /// @return Copy of all items in insertion order.
-    [[nodiscard]] std::vector<QueueItem> drain() const override {
-        auto const& items = _owned.read("InMemoryOfflineQueue::drain").items;
-        return std::vector<QueueItem>{items.begin(), items.end()};
-    }
-
-    /// @brief Returns the number of pending items. On the owner.
-    /// @return Current pending item count.
-    [[nodiscard]] std::size_t size() const override { return _owned.read("InMemoryOfflineQueue::size").items.size(); }
-
-    /// @brief Returns the configured maximum depth, or `std::nullopt` if
-    ///        unbounded. Callable anywhere: fixed at construction.
-    /// @return The capacity `enqueue()` enforces, or `std::nullopt` if none.
-    [[nodiscard]] std::optional<std::size_t> maxDepth() const override { return _maxDepth; }
-
-    /// @brief Removes the item with @p itemId from the queue, on the owner.
-    ///
-    /// No-op if @p itemId is not found.
-    /// @param itemId Id of the item to remove.
-    void markDone(uint64_t itemId) override {
-        _owned.apply("InMemoryOfflineQueue::markDone", [itemId](State& state) {
-            auto iter =
-                std::ranges::find_if(state.items, [itemId](const QueueItem& item) { return item.id == itemId; });
-            if (iter != state.items.end()) {
-                state.items.erase(iter);
-            }
-        });
-    }
-
-    /// @brief Updates the persisted attempt count on the in-deque item with
-    ///        @p itemId, on the owner. No-op if @p itemId is not found.
-    ///
-    /// `InMemoryOfflineQueue` does not itself survive a process restart, but
-    /// overriding this hook lets a *fresh* `SyncWorker` constructed over the
-    /// same instance observe a durable-style cumulative attempt count — used
-    /// to simulate cross-restart dead-lettering in tests.
-    /// @param itemId   Id of the item to update.
-    /// @param attempts New attempt count to store.
-    void setAttempts(uint64_t itemId, Attempts attempts) override {
-        _owned.apply("InMemoryOfflineQueue::setAttempts", [itemId, attempts](State& state) {
-            auto iter =
-                std::ranges::find_if(state.items, [itemId](const QueueItem& item) { return item.id == itemId; });
-            if (iter != state.items.end()) {
-                iter->attempts = attempts.value();
-            }
-        });
-    }
-
-protected:
-    /// @brief Enqueues on the owner, answered on @p replyExec.
-    /// @param replyExec      Where the answer is delivered.
-    /// @param payload        Serialised action to store.
-    /// @param idempotencyKey Stable dedup token; may be empty.
-    /// @return The new item's id, or `OfflineQueueFullError`.
-    [[nodiscard]] ::morph::async::Completion<uint64_t> askEnqueue(::morph::exec::IExecutor& replyExec,
-                                                                  std::string payload,
-                                                                  std::string idempotencyKey) override {
-        return _owned.ask<uint64_t>("InMemoryOfflineQueue::enqueue", replyExec,
-                                    [maxDepth = _maxDepth, payload = std::move(payload),
-                                     idempotencyKey = std::move(idempotencyKey)](State& state) mutable {
-                                        return insert(state, maxDepth, std::move(payload), std::move(idempotencyKey));
-                                    });
-    }
-
-    /// @brief Snapshots on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending items.
-    [[nodiscard]] ::morph::async::Completion<std::vector<QueueItem>> askDrain(
-        ::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::vector<QueueItem>>("InMemoryOfflineQueue::drain", replyExec, [](State& state) {
-            return std::vector<QueueItem>{state.items.begin(), state.items.end()};
-        });
-    }
-
-    /// @brief Counts on the owner, answered on @p replyExec.
-    /// @param replyExec Where the answer is delivered.
-    /// @return The pending item count.
-    [[nodiscard]] ::morph::async::Completion<std::size_t> askSize(::morph::exec::IExecutor& replyExec) const override {
-        return _owned.ask<std::size_t>("InMemoryOfflineQueue::size", replyExec,
-                                       [](State& state) { return state.items.size(); });
-    }
+        : OwnedOfflineQueue{maxDepth}, _owned{owner, std::make_shared<State>(maxDepth)} {}
 
 private:
+    friend OwnedOfflineQueue;
+
     /// Everything the queue holds; touched only on the owner.
-    struct State {
-        std::deque<QueueItem> items;
-        uint64_t nextId{0};
+    class State {
+    public:
+        explicit State(std::optional<std::size_t> maxDepth) noexcept : _maxDepth{maxDepth} {}
+
+        /// Appends one item, refusing past the depth.
+        uint64_t enqueue(std::string payload, std::string idempotencyKey) {
+            MORPH_ZONE("InMemoryOfflineQueue::enqueue");
+            if (_maxDepth && _items.size() >= *_maxDepth) {
+                ::morph::observe::detail::emitMetric(::morph::observe::Metric::queueOverflow,
+                                                     static_cast<double>(_items.size()));
+                throw OfflineQueueFullError{*_maxDepth, _items.size()};
+            }
+            uint64_t const itemId = ++_nextId;
+            _items.push_back(
+                QueueItem{.id = itemId, .payload = std::move(payload), .idempotencyKey = std::move(idempotencyKey)});
+            return itemId;
+        }
+
+        [[nodiscard]] std::vector<QueueItem> drain() const { return {_items.begin(), _items.end()}; }
+        [[nodiscard]] std::size_t size() const noexcept { return _items.size(); }
+
+        void markDone(uint64_t itemId) {
+            if (auto iter = find(itemId); iter != _items.end()) {
+                _items.erase(iter);
+            }
+        }
+
+        void setAttempts(uint64_t itemId, Attempts attempts) {
+            if (auto iter = find(itemId); iter != _items.end()) {
+                iter->attempts = attempts.value();
+            }
+        }
+
+        void setIdempotencyKey(uint64_t itemId, std::string idempotencyKey) {
+            if (auto iter = find(itemId); iter != _items.end()) {
+                iter->idempotencyKey = std::move(idempotencyKey);
+            }
+        }
+
+    private:
+        std::deque<QueueItem>::iterator find(uint64_t itemId) {
+            return std::ranges::find_if(_items, [itemId](const QueueItem& item) { return item.id == itemId; });
+        }
+
+        std::optional<std::size_t> _maxDepth;
+        std::deque<QueueItem> _items;
+        uint64_t _nextId{0};
     };
 
-    /// Inserts one item into @p state, refusing past @p maxDepth.
-    static uint64_t insert(State& state, std::optional<std::size_t> maxDepth, std::string payload,
-                           std::string idempotencyKey) {
-        MORPH_ZONE("InMemoryOfflineQueue::enqueue");
-        if (maxDepth && state.items.size() >= *maxDepth) {
-            ::morph::observe::detail::emitMetric(::morph::observe::Metric::queueOverflow,
-                                                 static_cast<double>(state.items.size()));
-            throw OfflineQueueFullError{*maxDepth, state.items.size()};
-        }
-        uint64_t const itemId = ++state.nextId;
-        state.items.push_back(
-            QueueItem{.id = itemId, .payload = std::move(payload), .idempotencyKey = std::move(idempotencyKey)});
-        return itemId;
-    }
-
-    std::optional<std::size_t> _maxDepth;
     ::morph::exec::detail::OwnedState<State> _owned;
 };
 

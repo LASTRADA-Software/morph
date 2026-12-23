@@ -108,7 +108,7 @@ callback executor. So:
 | `ModelStrands::task` | `strand.hpp`, the strands' around-task hook | the pool thread running one strand task | — |
 | `ActionDispatcher::dispatch`, `ActionDispatcher::dispatchAsync` | `registry.hpp` | the model's strand | the installed session's `requestId` |
 | `ActionDispatcher::evaluate`, `ActionDispatcher::evaluateAction` | `registry.hpp`: a dry run of the pre-handler gates, with no `execute` | the caller | — |
-| `ActionDispatcher::prepareAction` | `registry.hpp`: decode and the pre-handler gates | the model's strand | — |
+| `decodeAction` | `registry.hpp`: decode and the pre-handler gates | the model's strand, or the caller of `executeJson` | — |
 | `recordActionSuccess`, `recordActionFailure` | `registry.hpp`, the journal write of an outcome | the model's strand | — |
 | `wire::encode`, `wire::decode` | `wire.hpp` | the encoding or decoding thread | the envelope's `requestId` |
 | `SocketBackend::fileExecute` | `net/socket_backend.hpp` | the I/O loop | the envelope's `requestId` |

@@ -2,6 +2,7 @@
 
 #pragma once
 #include <QMetaObject>
+#include <QMetaProperty>
 #include <QPointer>
 #include <QQuickItem>
 #include <QString>
@@ -119,6 +120,9 @@ public:
     [[nodiscard]] virtual std::string shownText() const { return {}; }
 
 private:
+    /// Writes @p property of the item, which is named @p name, unless it already holds @p value.
+    void store(QMetaProperty const& property, char const* name, QVariant const& value) const;
+
     Context* _context;
     QPointer<QQuickItem> _item;
     Relay* _relay;

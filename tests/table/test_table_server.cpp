@@ -8,6 +8,7 @@
 // Each case names the mutation it was seen to fail on.
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <glaze/glaze.hpp>
@@ -711,6 +712,14 @@ TEST_CASE("window: a view that empties shows no rows and asks no more", "[table]
 
 namespace {
 
+// A typed row whose one column needs the `recipe` level, so its window admits a page awaiting it.
+struct RecipeRow {
+    int value = 1;
+    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept {
+        return {{{.column = "v", .level = "recipe"}}};
+    }
+};
+
 // Pages 0 and 1 held with an awaited order level, invalidated, one event recorded while both refetches fly: the
 // window asks once more and then comes to rest.
 template <typename Window, typename MakePage>
@@ -758,9 +767,10 @@ TEST_CASE("window: an owed invalidation ends", "[table][window]") {
         });
     }
     SECTION("typed without a key function") {
-        PageWindow<int> window{10, 8};
+        PageWindow<RecipeRow> window{10, 8};
         owedInvalidationEnds(window, cols, [](std::int64_t offset) {
-            return Page<int>{.rows = std::vector<int>(10, 1), .total = 20, .offset = offset, .awaiting = {"recipe"}};
+            return Page<RecipeRow>{
+                .rows = std::vector<RecipeRow>(10), .total = 20, .offset = offset, .awaiting = {"recipe"}};
         });
     }
 }

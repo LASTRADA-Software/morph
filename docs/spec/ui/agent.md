@@ -21,7 +21,7 @@ to them, and every GUI watching what they change is told. The design is spec 8 Â
 
 | Type | Role |
 |---|---|
-| `McpOptions` | `session`, the identity every envelope carries; `serverName` and `serverVersion`, answered by `initialize`; `callbacks`, the serial owner `handle` completes on (required); `callTimeout`, the bound on each envelope sent over a transport (30 s by default) |
+| `McpOptions` | `session`, the identity every envelope carries; `serverName` and `serverVersion`, answered by `initialize`; `callbacks`, the serial owner `handle` completes on (required); `callTimeout`, the bound on each envelope sent over a transport (30 s by default); `toolFilter`, which permitted actions the adapter offers as tools (empty: every one) |
 | `McpAdapter(server, options)` | Opens a connection on `server` (`openConnection`). Its destructor closes it, which releases the adapter's private instances |
 | `McpAdapter(transport, options)` | Sends its envelopes over a borrowed `backend::IEnvelopeTransport`, a connection to a server in another process. It opens and closes nothing |
 | `resetter()` | A `std::function<void()>` that forgets what the adapter cached about its server; the transport's disconnect handler |
@@ -35,7 +35,7 @@ revision: it answers the `protocolVersion` the client asked for when the adapter
 client is never told it got a revision the adapter does not speak. Any other request is refused with error
 `-32601` (`kMcpMethodNotFound`). A message that is not JSON is `-32700`; one with no `method` is `-32600`; a
 `tools/call` the adapter cannot use (no tool name, arguments that are not an object, a tool the catalog does not
-know, a keyed tool without its instance) is `-32602`. A notification, which carries no `id`, gets no reply,
+know or the tool filter hides, a keyed tool without its instance) is `-32602`. A notification, which carries no `id`, gets no reply,
 whatever its method.
 
 ## Tools
@@ -51,6 +51,14 @@ adapter's life.
 - **Any other model's tool** runs on one private instance per model type, registered on the adapter's connection at
   its first call.
 - **`evaluate`** takes `{action, body}` and is a dry run through `ui-evaluate`: nothing runs and nothing changes.
+- **The tool filter** (`McpOptions::toolFilter`) narrows the tools to the permitted actions it accepts, by action
+  id. A hidden action is absent from `tools/list` and refused by `tools/call` and `evaluate` exactly as an unknown
+  one: the same `-32602` error, with the same message. The filter never widens what the catalog permits, so the
+  server's authorizer stays the boundary, and a call naming an unpermitted action the filter accepts still reaches
+  the server and is refused there. It is never asked about `evaluate`, the adapter's own tool. It is host code: a
+  filter that throws hides the action it was asked about, so a fault in it can only narrow the agent's tools. It is
+  consulted on every request that resolves a tool, from the thread that delivers the catalog, which may be a server
+  or transport thread and may be concurrent; it must be safe to call from any thread.
 - **A call's result** is `{content: [{type: "text", text}], isError}`. The text is the action's result JSON, or the
   server's `err` message with `isError: true`. A refused call is such a result, not a JSON-RPC error, so the agent
   sees why.
@@ -128,7 +136,7 @@ an agent over this adapter in what it acts on:
 | | An agent over `McpAdapter` | The built-in chat |
 |---|---|---|
 | Where the model runs | In the agent, which brings its own | On the server, behind `chat::IProvider` |
-| Tools | Every action `permitted` lists | What the open screen names |
+| Tools | Every action `permitted` lists that the tool filter accepts | What the open screen names |
 | Identity | The session the adapter was built with | The signed-in user's session |
 | Instances | Its own, on a connection of its own | The screen's own |
 | Journal | Like any other client's entry | An entry marked with the origin `assistant` |
@@ -140,6 +148,11 @@ an agent over this adapter in what it acts on:
 - **A refused call is a tool result, not a protocol error.** An agent reads `isError` and the server's reason and
   can act on it; a JSON-RPC error would tell it only that the call was malformed.
 - **`ping` is answered** because MCP's base protocol requires it of every server.
+- **The tool filter belongs to the adapter, not the authorizer.** The authorizer decides per principal, and an agent
+  that runs under a person's own session is that principal: hiding an action from the agent through the authorizer
+  would refuse it to the person's GUI too. Which permitted actions an agent is offered is a decision about the
+  agent's surface, so the adapter that builds that surface makes it. One resolver applies it to all three paths
+  that name a tool, so they cannot disagree.
 - **Reset on disconnect, guarded by a generation.** The server releases an adapter's instances when its connection
   drops, so resetting at the disconnect makes the next call register fresh ones, and the generation covers replies
   already queued when the connection dropped.

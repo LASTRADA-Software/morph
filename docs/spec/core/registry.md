@@ -629,6 +629,9 @@ class ActionDispatcher {
                        const std::shared_ptr<exec::detail::TaskResumer>& executor,
                        core::async::StopToken token, DispatchDone done);
     bool dispatchesAsync(std::string_view modelId, std::string_view actionId) const;
+    struct Registration { std::type_index model; bool async; };
+    std::optional<Registration> registration(std::string_view modelId,
+                                             std::string_view actionId) const;
     Evaluation evaluate(std::string_view modelId, std::string_view actionId,
                         std::string_view payload) const;
     bool coalesce(std::string_view modelId, std::string_view actionId) const;
@@ -692,6 +695,27 @@ class ActionDispatcher {
   failure — is stamped with `detail::actionPayloadSchema<Action>()` in
   `LogEntry::schema`, and the same value is filed under `(modelId, actionId)`
   for `schemaFor()`.
+- **One preparation, one journaling, for every path.** `detail::prepareAction`
+  owns the gates every execution path applies before the guard — both runners,
+  `Bridge`'s `localOp` and `localTaskOp`, `ActionExecuteRegistry`'s executor
+  and `executeChecked`: clear the derived members, recompute, then the
+  validator, always in that order. `detail::decodeAction` adds the wire gates
+  of a JSON body before it (decode, precision, bounds); an action built in
+  process passes `prepareAction` alone. An ordinary handler's guard, execute
+  and `Failed` entry run in `detail::executeJournaled`, its `Succeeded` entry
+  in `detail::journalSuccess`; a `Task` handler's completion is journaled by
+  `detail::journalTaskOutcome`. `executeJournaled` returns the handler's
+  result without boxing it: the in-process paths box it afterwards, outside
+  the `Failed` path, so a throw from the box is an `ActionRecordingError`. The entry's `payload` **must** be the text the
+  path holds, on every outcome and the guard's refusal alike: the server's
+  runners record the body byte for byte as received, and the in-process paths
+  record `ActionTraits<Action>::toJson` of the prepared action — also for a body
+  `executeJson` decoded. The two differ for a body that is not in `toJson`'s
+  form; replay decodes and prepares either again. Tests: `journal payload: the
+  server records the received body, the in-process path the action's JSON`,
+  `action guard: a refusal records the server's received body and the
+  in-process action's JSON` and `action guard: a Task handler's entry records
+  the server's received body and the in-process action's JSON`.
 - **Action guards.** Both runners — `runHandler` for an ordinary handler and
   `runTaskHandler` for a `Task` handler — run the action's guard (when the
   action declares one, `Action::guard`) after the validator and immediately
@@ -712,6 +736,13 @@ class ActionDispatcher {
   resumer and calls `done` with the result or the failure;
   `dispatchesAsync` says which of the two an action needs (see
   [coroutines.md](coroutines.md#task-handlers)).
+- `registration` answers, in one lookup and without allocating, whether the
+  pair is registered, for which model type (`typeid(Model)` of its
+  `registerAction`), and whether it is a Task handler. The runners accept only
+  a holder of that model type, so a caller admitting a call can refuse a pair
+  that no runner would run before spending anything on it; `RemoteServer`
+  admission does ([backend.md](backend.md)). An unregistered pair is
+  `std::nullopt`.
 - `coalesce` returns the `ActionLogPolicy<Action>::coalesce` value for the pair;
   unknown pairs default to `false`.
 - `schemaFor` returns the payload fingerprint the pair was registered with, or
@@ -1166,12 +1197,13 @@ so its body is compiled there: `registerActionOnce<M, A>`'s call into
 closure, which odr-uses `ActionTraits<A>::toJson`/`fromJson`/`resultToJson`/
 `resultFromJson` (each a glaze codec over `A`) and files a `describe` thunk
 over `buildActionDescription<A>` (`forms::schemaJson<A>`, another glaze
-codec). None of that is triggered by the `ActionTraits<A>` *specialisation*
-by itself -- a class's inline member functions are only compiled when
-odr-used, and nothing odr-uses them until the registrar's initialiser calls
-them. So a model header that many translation units `#include` pays for this
-instantiation-and-optimisation work once per including TU, for codecs the
-overwhelming majority of those TUs never call.
+codec). The `ActionTraits<A>` specialisation adds to that by itself: an
+explicit specialisation of a class template is an ordinary class, so the
+codec functions defined inline in its body are compiled -- and their glaze
+templates instantiated -- in every translation unit that sees it, whether or
+not anything calls them. So a model header that many translation units
+`#include` pays for this instantiation-and-optimisation work once per
+including TU, for codecs the overwhelming majority of those TUs never call.
 
 **Measured** on one rung's model header with 17
 `BRIDGE_REGISTER_MODEL`/`BRIDGE_REGISTER_ACTION` lines (clang 22.1.8,
@@ -1202,6 +1234,7 @@ emit **only** the trait specialisation half of what
 emit the registrar half -- the same `registerModelOnce`/`registerActionOnce`/
 `registerActionExecutorOnce` calls `BRIDGE_REGISTER_MODEL`/
 `BRIDGE_REGISTER_ACTION` emit directly -- for a `.cpp` to call exactly once.
+
 Neither `NAME` is repeated at the `.cpp` call site: both `SOURCE` macros read
 it back off the trait specialisation `DECLARE` already installed
 (`ModelTraits<M>::typeId()` / `ActionTraits<A>::typeId()`), so a `DECLARE`/
@@ -1227,6 +1260,69 @@ expansion, not a replacement for them, and both shapes are
 usable in the same program (see [Failure modes](#failure-modes)'s
 last-write-wins entry if the same type is accidentally registered by both).
 
+#### Where a declared action's codecs are defined
+
+`BRIDGE_DECLARE_ACTION`'s `ActionTraits<A>` only **declares** `toJson`,
+`fromJson`, `resultToJson` and `resultFromJson`;
+`BRIDGE_REGISTER_ACTION_SOURCE(M, A)` **defines** them, out of line, in its
+`.cpp`. The rules:
+
+- A translation unit that includes a header written with
+  `BRIDGE_DECLARE_ACTION`, and calls nothing, **never** instantiates a glaze
+  codec over `A` or over `A`'s result. The fingerprint (`payloadSchema()`)
+  stays inline: it reflects member names and never asks glaze for a codec.
+- The inline form (`BRIDGE_REGISTER_ACTION`) and the out-of-line form
+  **must** write the same bytes for the same values, read the same values from
+  the same bytes, and refuse the same input with the same `ParseError`. Both
+  are generated from one macro body, `BRIDGE_DETAIL_ACTION_CODECS`, which is
+  the single owner of the codec rules (escaping writer, lenient reader,
+  Rational clamp refusal); neither form has a body of its own.
+- `BRIDGE_REGISTER_ACTION_SOURCE(M, A)` **must** be called exactly once in a
+  program: the codec definitions are ordinary external functions, so a second
+  call is a duplicate symbol at link time, and none leaves every caller of a
+  codec with an unresolved symbol, alongside the canary below.
+- `BRIDGE_REGISTER_ACTION_SOURCE(M, A)` **must** follow
+  `BRIDGE_DECLARE_ACTION`, never `BRIDGE_REGISTER_ACTION`: an action specialised
+  by the latter already defines its codecs in the class body, and the pair does
+  not compile (a redefinition).
+- Under `MORPH_CLIENT_ONLY` the declared specialisation defines the codecs
+  inline, as `BRIDGE_REGISTER_ACTION` does, and `BRIDGE_REGISTER_ACTION_SOURCE`
+  emits no codec definitions: a pure client has no registering `.cpp`.
+  Translation units that disagree on the macro therefore hold two different
+  definitions of the same member functions -- inline in one, out of line in the
+  other -- which is one more reason every translation unit of a program
+  **must** agree on it (see
+  [`MORPH_CLIENT_ONLY`](#morph_client_only--suppressing-model-owning-registrars)).
+  MSVC and clang-cl refuse such a link through the `detect_mismatch` record;
+  GCC and Clang do not detect it.
+
+**What would break it:** a consumer that calls `ActionTraits<A>::toJson` for a
+declared action and links without the action's registering `.cpp`, outside
+`MORPH_CLIENT_ONLY`. That program already fails the link canary below, so no
+supported configuration does this.
+
+**Measured** on one header that includes `registry.hpp` and declares one
+model and eight actions (each a string, an `int32_t` and a `vector<string>`,
+with a five-field result), compiled by a `.cpp` that includes it and does
+nothing else: clang-cl 22.1.3 from Visual Studio 18, `/O2 -ftime-trace`,
+Windows, two runs each on a shared machine, counting the `glz::write<` and
+`glz::read<` instantiation events in the trace:
+
+| | `glz::write<` events | `glz::read<` events | compile time |
+|---|---:|---:|---:|
+| codecs inline in the header | 34 | 32 | 8.0 s, 7.1 s |
+| codecs defined by `BRIDGE_REGISTER_ACTION_SOURCE` | 2 | 0 | 7.0 s, 5.6 s |
+| the same header with the eight declarations compiled out | 2 | 0 | 5.9 s, 4.7 s |
+
+The event counts are exact; the times show direction only. The 2 events left
+come from `registry.hpp` itself. Checked at
+configure time by `tests/compile_checks/declare_only_codec_not_instantiated.cpp`:
+its action holds a member whose glaze codec fails a `static_assert`, so it
+compiles only while including the declaration instantiates no codec; the same
+source with `MORPH_PROBE_INSTANTIATE_CODEC` must fail, which shows the poison
+fires. The byte agreement is `tests/test_action_codec_forms.cpp`, which calls a
+declared action's codecs from another translation unit than the one defining
+them.
 #### The link-time canary for a missing registration
 
 Splitting declaration from registration admits a mistake the combined macros
@@ -1581,8 +1677,8 @@ correctly under `MORPH_CLIENT_ONLY`.
 | `BRIDGE_REGISTER_ACTION_FOR_CLIENT` | `(M, A, RESULT, NAME, ...)` | Same as `BRIDGE_REGISTER_ACTION`, except `Result` is the explicitly-named `RESULT` argument — `M` may be forward-declared only. See ["a header seam for `MORPH_CLIENT_ONLY`"](#bridge_register_action_for_client--a-header-seam-for-morph_client_only). |
 | `BRIDGE_DECLARE_MODEL` | `(M, NAME)` | `ModelTraits<M>` specialisation + a link-time canary requiring `BRIDGE_REGISTER_MODEL_SOURCE(M)` somewhere in the link. No registration. See ["Moving a registrar out of the header"](#moving-a-registrar-out-of-the-header). |
 | `BRIDGE_REGISTER_MODEL_SOURCE` | `(M)` | Static-init factory registration for a `M` already declared via `BRIDGE_DECLARE_MODEL`. Reads `NAME` back off `ModelTraits<M>::typeId()`. |
-| `BRIDGE_DECLARE_ACTION` | `(M, A, NAME, ...)` | `ActionTraits<A>` specialisation + a link-time canary requiring `BRIDGE_REGISTER_ACTION_SOURCE(M, A)` somewhere in the link. Optional 4th arg: `Loggable`. No registration. |
-| `BRIDGE_REGISTER_ACTION_SOURCE` | `(M, A)` | Static-init dispatcher, result-slot and executor registration for an `A` already declared via `BRIDGE_DECLARE_ACTION`. Reads `NAME` back off `ActionTraits<A>::typeId()`. |
+| `BRIDGE_DECLARE_ACTION` | `(M, A, NAME, ...)` | `ActionTraits<A>` specialisation with its codecs declared, not defined (inline under `MORPH_CLIENT_ONLY`), + a link-time canary requiring `BRIDGE_REGISTER_ACTION_SOURCE(M, A)` somewhere in the link. Optional 4th arg: `Loggable`. No registration. |
+| `BRIDGE_REGISTER_ACTION_SOURCE` | `(M, A)` | The definitions of `A`'s four codecs, and static-init dispatcher, result-slot and executor registration, for an `A` already declared via `BRIDGE_DECLARE_ACTION`. Once per program. Reads `NAME` back off `ActionTraits<A>::typeId()`. |
 | `BRIDGE_REGISTER_TABLE` | `(M, ID, FN, ...)` | `table::TableTraits<&M::fn>`, the actions `Table.<ID>` and `Table.<ID>.describe` (both `Loggable::No`), the table's record `<model>.<ID>` and the action's opaque holding of it. Options: `table::rowScoped`, `table::derivedFrom<…>`. See [`BRIDGE_REGISTER_TABLE`](#bridge_register_tablem-id-fn-). |
 | `BRIDGE_REGISTER_VALIDATOR` | `(A, FN)` | `ActionValidator<A>` specialisation + custom predicate. |
 
@@ -1952,6 +2048,15 @@ for every action, which records its result holds.
   Resolution refuses, with the other problems, a reporter that is no registered action, one
   that also declares effects (it reads, and the server runs it unprompted), and one naming a
   record that is not registered. `Resolved::changeTimes` lists the reporters and `effects::changeTimesOf()` reads them.
+- **Reclaim actions.** `BRIDGE_REGISTER_RECLAIM(Model, A)` registers action `A` as what an
+  instance of `Model` runs when `RemoteServer` destroys it because its last reference went. The
+  registrar stores `{actionId, modelId, std::type_index of Model}` in
+  `detail::mutableReclaimsRegistry()`, lazily matched like the effects, and compiles out under
+  `MORPH_CLIENT_ONLY`. `A` must be default-constructible and executed by `Model`, checked at
+  compile time. Resolution refuses a reclaim action that is no registered action, one that
+  declares no effects or only `none`, and a model with two different ones; `Resolved::reclaimOf`
+  finds a model's by its type. What the server does with it is in
+  [shared_instances.md](shared_instances.md), "Reclaim actions".
 - **Idempotent per action.** Each action id keeps its distinct declarations;
   one equal to a stored one, in any order, is not added again. Two distinct
   declarations are a conflict, recorded rather than thrown so the registrar

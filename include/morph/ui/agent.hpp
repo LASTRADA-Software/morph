@@ -64,6 +64,15 @@ struct McpOptions {
     ///        and a reply that arrives later is dropped. Zero waits forever. The in-process constructor ignores it,
     ///        since a `RemoteServer` always replies. A negative value is refused by the transport constructor.
     std::chrono::milliseconds callTimeout = std::chrono::seconds{30};
+    /// @brief Which permitted actions the adapter offers as tools; empty offers every one.
+    ///
+    /// Called with an action id. An action it rejects is hidden: absent from `tools/list`, and refused by `tools/call`
+    /// and by `evaluate` exactly as an action the catalog does not know. It only narrows what the catalog permits,
+    /// never widens it, so the server's authorizer stays the boundary. It is not asked about `evaluate`, the adapter's
+    /// own tool. It is consulted afresh by every request that resolves a tool, possibly on a server or transport
+    /// thread and concurrently, so it must be safe to call from any thread. A filter that throws hides the action it
+    /// was asked about.
+    std::function<bool(std::string_view actionId)> toolFilter;
 };
 
 /// @brief The MCP protocol revisions the adapter speaks, newest first. `initialize` answers the revision a client asks
@@ -460,6 +469,24 @@ private:
             return found == catalog.actions->end() ? std::string{} : found->second.modelType;
         }
 
+        // The model type of the action a tool names, or empty when the catalog does not know it or the tool filter
+        // hides it. Every path that resolves a tool name goes through here, so a hidden action and an unknown one are
+        // refused alike.
+        [[nodiscard]] static std::string offeredModel(Shared const& self, CatalogReply const& catalog,
+                                                      std::string_view actionId) {
+            std::string type = modelOf(catalog, actionId);
+            if (type.empty() || !self.options.toolFilter) {
+                return type;
+            }
+            // Host code: a throw hides the action rather than failing the request, so a filter fault can only
+            // narrow what the agent sees.
+            try {
+                return self.options.toolFilter(actionId) ? type : std::string{};
+            } catch (...) {
+                return {};
+            }
+        }
+
         // One tool: the action's schema, with `instance` added for a keyed model.
         static Json tool(std::string const& actionId, Json schema, bool keyedModel) {
             if (!std::holds_alternative<Json::object_t>(schema.data)) {
@@ -498,10 +525,11 @@ private:
         }
 
         // The tool list: one tool per permitted action of a known model, then `evaluate`.
-        static Json toolList(CatalogReply const& catalog, std::map<std::string, Json, std::less<>> const& schemas) {
+        static Json toolList(Shared const& self, CatalogReply const& catalog,
+                             std::map<std::string, Json, std::less<>> const& schemas) {
             Json::array_t tools;
             for (std::string const& action : catalog.permitted) {
-                std::string const type = modelOf(catalog, action);
+                std::string const type = offeredModel(self, catalog, action);
                 if (type.empty()) {
                     continue;
                 }
@@ -530,20 +558,20 @@ private:
             withCatalog(self, [self, done = std::move(done)](CatalogReply const& catalog) {
                 std::set<std::string, std::less<>> types;
                 for (std::string const& action : catalog.permitted) {
-                    if (std::string type = modelOf(catalog, action); !type.empty()) {
+                    if (std::string type = offeredModel(*self, catalog, action); !type.empty()) {
                         types.insert(std::move(type));
                     }
                 }
                 if (types.empty()) {
-                    done(toolList(catalog, {}));
+                    done(toolList(*self, catalog, {}));
                     return;
                 }
                 auto const gather = std::make_shared<Gather>();
                 gather->waiting = types.size();
                 for (std::string const& type : types) {
-                    send(self, wire::makeSchemas(type), [catalog, done, gather](wire::Envelope const& reply) {
+                    send(self, wire::makeSchemas(type), [self, catalog, done, gather](wire::Envelope const& reply) {
                         if (gathered(*gather, reply)) {
-                            done(toolList(catalog, gather->schemas));
+                            done(toolList(*self, catalog, gather->schemas));
                         }
                     });
                 }
@@ -624,7 +652,7 @@ private:
                     evaluate(self, catalog, arguments, std::move(done));
                     return;
                 }
-                std::string const type = modelOf(catalog, tool);
+                std::string const type = offeredModel(*self, catalog, tool);
                 if (type.empty()) {
                     done(std::unexpected("no tool named " + tool));
                     return;
@@ -663,14 +691,15 @@ private:
         static void evaluate(std::shared_ptr<Shared> const& self, CatalogReply const& catalog, Json const& arguments,
                              std::function<void(std::expected<Json, std::string>)> done) {
             std::string const* const action = textMember(arguments, "action");
-            if (action == nullptr || modelOf(catalog, *action).empty()) {
+            std::string const type = action == nullptr ? std::string{} : offeredModel(*self, catalog, *action);
+            if (type.empty()) {
                 done(std::unexpected(std::string{"evaluate names no action the catalog knows"}));
                 return;
             }
             Json const* const body = member(arguments, "body");
             wire::Envelope request;
             request.kind = std::string{kEvaluateKind};
-            request.modelType = modelOf(catalog, *action);
+            request.modelType = type;
             request.actionType = *action;
             request.body = body == nullptr ? std::string{"{}"} : write(*body);
             send(self, std::move(request), [done = std::move(done)](wire::Envelope const& reply) {

@@ -613,6 +613,26 @@ private:
     std::atomic_flag _settled = ATOMIC_FLAG_INIT;
 };
 
+/// @brief Boxes a committed action's result for its `Completion`.
+///
+/// Both in-process paths box the result after the handler has returned, when the model's mutation has committed,
+/// so a failure here -- an allocation, or a result whose move throws -- is a recording failure of a committed action
+/// and is never journaled as `Outcome::Failed`.
+/// @tparam R The action's result type.
+/// @tparam Value The type the handler produced.
+/// @param value The handler's result.
+/// @return The boxed result.
+/// @throws morph::model::ActionRecordingError, with an empty result, when boxing throws a `std::exception`; any
+///         other throw propagates unchanged.
+template <typename R, typename Value>
+std::shared_ptr<R> boxCommittedResult(Value&& value) {
+    try {
+        return std::make_shared<R>(std::forward<Value>(value));
+    } catch (const std::exception& exc) {
+        throw ::morph::model::ActionRecordingError{{}, exc.what()};
+    }
+}
+
 /// @brief `ActionCall::localOpAsync` for an action whose handler returns
 ///        `core::async::Task`: the local-path twin of `localOp`.
 ///
@@ -628,95 +648,45 @@ private:
 /// @param token       The stop token the handler observes.
 /// @param done        Called exactly once, on the strand.
 template <typename Model, typename Action>
-// Validation, the handler call, and the journalling of each outcome, in the
-// order localOp keeps them; splitting it would put that order in two places.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<void> actionOwner,
                  const std::shared_ptr<::morph::exec::detail::TaskResumer>& executor, ::core::async::StopToken token,
                  ::morph::backend::detail::ActionCall::LocalDone done) {
+    namespace md = ::morph::model::detail;
     using R = ::morph::model::ActionTraits<Action>::Result;
-    using Handler = decltype(::morph::model::detail::invokeExecute(std::declval<Model&>(), std::declval<Action&>()));
+    using Handler = decltype(md::invokeExecute(std::declval<Model&>(), std::declval<Action&>()));
     Action& actionRef = *static_cast<Action*>(actionOwner.get());
     Handler task;
     try {
-        ::morph::forms::clearDerived(actionRef);
-        ::morph::forms::recomputeAll(actionRef);
-        if (!::morph::model::ActionValidator<Action>::ready(actionRef)) {
-            throw ::morph::model::ValidationError{::morph::model::ModelTraits<Model>::typeId(),
-                                                  ::morph::model::ActionTraits<Action>::typeId()};
-        }
+        md::prepareAction<Model>(actionRef);
         auto& model = holder.template into<Model>();
-        ::morph::model::detail::runGuardJournaled(holder, model, std::as_const(actionRef), [&] {
-            return ::morph::model::ActionTraits<Action>::toJson(actionRef);
-        });
-        task = ::morph::model::detail::invokeExecute(model, actionRef);
+        md::runGuardJournaled(holder, model, std::as_const(actionRef),
+                              [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); });
+        task = md::invokeExecute(model, actionRef);
     } catch (...) {
         done(nullptr, std::current_exception());
         return;
     }
-    ::morph::model::detail::startTaskHandler<R>(
-        executor, std::move(task), std::move(token),
-        [&holder, actionOwner = std::move(actionOwner), done = std::move(done)](std::optional<R> result,
-                                                                                const std::exception_ptr& error) {
-            // Read only to journal the outcome, which a Loggable::No action
-            // compiles out.
-            static_cast<void>(holder);
-            const Action& action = *static_cast<const Action*>(actionOwner.get());
-            if (error) {
-                // The handler failed, so the action was rejected: recorded
-                // Outcome::Failed, as localOp records a throw from
-                // Model::execute. A journal write that throws here fails the
-                // call with the handler's own exception still.
-                try {
-                    if constexpr (::morph::model::detail::actionLoggable<Action>() == ::morph::model::Loggable::Yes) {
-                        if (holder.hasActionLog()) {
-                            try {
-                                std::rethrow_exception(error);
-                            } catch (const std::exception& exc) {
-                                ::morph::model::detail::recordActionFailure(
-                                    holder, std::string{::morph::model::ModelTraits<Model>::typeId()},
-                                    std::string{::morph::model::ActionTraits<Action>::typeId()},
-                                    ::morph::model::ActionTraits<Action>::toJson(action),
-                                    ::morph::model::detail::actionPayloadSchema<Action>(), exc.what());
-                            } catch (...) {  // NOLINT(bugprone-empty-catch): as localOp, below
-                                // Not a std::exception: recorded nowhere, as localOp's
-                                // rethrow leaves such a throw unrecorded.
-                            }
-                        }
-                    }
-                } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's exception is reported
-                }
-                done(nullptr, error);
-                return;
-            }
-            // The Task completed, so the model's mutation has committed: as in
-            // localOp, failing to serialise the result or to record it is an
-            // ActionRecordingError, never a rejection.
-            std::shared_ptr<void> value;
-            std::string resultJson;
-            try {
-                auto typed = std::make_shared<R>(std::move(*result));
-                if constexpr (::morph::model::detail::actionLoggable<Action>() == ::morph::model::Loggable::Yes) {
-                    if (holder.hasActionLog()) {
-                        resultJson = ::morph::model::ActionTraits<Action>::resultToJson(*typed);
-                        ::morph::model::detail::recordActionSuccess(
-                            holder, std::string{::morph::model::ModelTraits<Model>::typeId()},
-                            std::string{::morph::model::ActionTraits<Action>::typeId()},
-                            ::morph::model::ActionTraits<Action>::toJson(action),
-                            ::morph::model::detail::actionPayloadSchema<Action>(), resultJson);
-                    }
-                }
-                value = std::move(typed);
-            } catch (const std::exception& exc) {
-                done(nullptr,
-                     std::make_exception_ptr(::morph::model::ActionRecordingError{std::move(resultJson), exc.what()}));
-                return;
-            } catch (...) {
-                done(nullptr, std::current_exception());
-                return;
-            }
-            done(std::move(value), nullptr);
-        });
+    md::startTaskHandler<R>(executor, std::move(task), std::move(token),
+                            [&holder, actionOwner = std::move(actionOwner), done = std::move(done)](
+                                R* result, const std::exception_ptr& error) {
+                                const Action& action = *static_cast<const Action*>(actionOwner.get());
+                                // Boxed before the journal is written, so a failure to box leaves no entry. The
+                                // move into the box is the only one the result takes on this path.
+                                std::shared_ptr<R> typed;
+                                if (!error) {
+                                    try {
+                                        typed = boxCommittedResult<R>(std::move(*result));
+                                    } catch (...) {
+                                        done(nullptr, std::current_exception());
+                                        return;
+                                    }
+                                }
+                                std::string resultJson;
+                                auto const failure = md::journalTaskOutcome<Model, Action, false>(
+                                    holder, error, typed.get(),
+                                    [&] { return ::morph::model::ActionTraits<Action>::toJson(action); }, resultJson);
+                                done(failure ? nullptr : std::shared_ptr<void>{std::move(typed)}, failure);
+                            });
 }
 
 /// @brief The action of a call dispatched by id: both ids and the JSON body.
@@ -1474,17 +1444,14 @@ public:
             dispatchNow<Model, Action>(*binding, sink, std::move(action), cbExec, /*held=*/false, _defaultSession);
             return typed;
         }
-        std::weak_ptr<detail::HandlerBinding> const weak{binding};
-        binding->waiting.push_back([this, weak, sink, cbExec, held = std::make_shared<Action>(std::move(action)),
-                                    session = _defaultSession](const std::exception_ptr& failure) {
-            auto strong = weak.lock();
-            if (failure || !strong) {
-                sink->settleException(failure ? failure
-                                              : std::make_exception_ptr(::morph::backend::HandlerDestroyedError{}));
-                return;
-            }
-            dispatchNow<Model, Action>(*strong, sink, std::move(*held), cbExec, /*held=*/true, session);
-        });
+        holdUntilBound(binding, sink,
+                       [this, cbExec, held = std::make_shared<Action>(std::move(action)), session = _defaultSession](
+                           detail::HandlerBinding& strong, const auto& heldSink) {
+                           // Spelled through `this`: clang does not count a member template named
+                           // inside a generic lambda as a use of the captured `this`.
+                           this->template dispatchNow<Model, Action>(strong, heldSink, std::move(*held), cbExec,
+                                                                     /*held=*/true, session);
+                       });
         return typed;
     }
 
@@ -1743,17 +1710,11 @@ public:
             dispatchWith(*binding, sink, makeCall, cbExec, /*held=*/false, _defaultSession);
             return typed;
         }
-        std::weak_ptr<detail::HandlerBinding> const weak{binding};
-        binding->waiting.emplace_back([this, weak, sink, cbExec, makeCall,
-                                       session = _defaultSession](const std::exception_ptr& failure) {
-            auto strong = weak.lock();
-            if (failure || !strong) {
-                sink->settleException(failure ? failure
-                                              : std::make_exception_ptr(::morph::backend::HandlerDestroyedError{}));
-                return;
-            }
-            dispatchWith(*strong, sink, makeCall, cbExec, /*held=*/true, session);
-        });
+        holdUntilBound(
+            binding, sink,
+            [this, cbExec, makeCall, session = _defaultSession](detail::HandlerBinding& strong, const auto& heldSink) {
+                dispatchWith(strong, heldSink, makeCall, cbExec, /*held=*/true, session);
+            });
         return typed;
     }
 
@@ -2043,6 +2004,24 @@ private:
         return false;
     }
 
+    /// @brief Holds a call on @p binding until its bind in flight settles, then runs @p dispatch with the binding
+    ///        and @p sink; a failed bind, or a handler gone by then, rejects @p sink instead (`rejectIfGone`).
+    /// @tparam Sink     The sink's type.
+    /// @tparam Dispatch Callable taking `(detail::HandlerBinding&, const Sink&)`.
+    /// @param binding  The binding, with a bind in flight.
+    /// @param sink     The call's sink.
+    /// @param dispatch Sends the call once the bind has settled.
+    template <typename Sink, typename Dispatch>
+    static void holdUntilBound(const std::shared_ptr<detail::HandlerBinding>& binding, Sink sink, Dispatch dispatch) {
+        binding->waiting.emplace_back([weak = std::weak_ptr<detail::HandlerBinding>{binding}, sink = std::move(sink),
+                                       dispatch = std::move(dispatch)](const std::exception_ptr& failure) {
+            auto const strong = weak.lock();
+            if (!rejectIfGone(sink, strong, failure)) {
+                dispatch(*strong, sink);
+            }
+        });
+    }
+
     /// @brief The bind request that re-creates @p binding's instance on a
     ///        backend: private, or the shared one for its primary.
     /// @param binding The binding.
@@ -2247,8 +2226,9 @@ private:
     }
 
     /// @brief Builds the sink for one call: counts it pending and gives a
-    ///        Task-handler call its stop source. The deadline is armed
-    ///        separately, by `armDeadline`, once the call's `Completion` exists.
+    ///        stoppable call (`isStoppableCall`) its stop source. The deadline
+    ///        is armed separately, by `armDeadline`, once the call's
+    ///        `Completion` exists.
     /// @tparam Model  Model type.
     /// @tparam Action Action type.
     /// @param onResult Optional owner-side observer of the result.
@@ -2256,7 +2236,7 @@ private:
     template <typename Model, typename Action>
     std::shared_ptr<detail::BridgeSink<typename ::morph::model::ActionTraits<Action>::Result>> makeSink(
         std::function<void(const typename ::morph::model::ActionTraits<Action>::Result&)> onResult) {
-        return makeSinkFor(std::move(onResult), isTaskHandlerCall<Model, Action>(), detail::Publish::Typed);
+        return makeSinkFor(std::move(onResult), isStoppableCall<Model, Action>(), detail::Publish::Typed);
     }
 
     /// @brief `makeSink`'s body, for a caller that decides the stop source and
@@ -2317,6 +2297,26 @@ private:
 #else
         // A client-only build never runs a handler locally (see makeActionCall).
         return false;
+#endif
+    }
+
+    /// @brief Whether a call of `Action` on `Model` gets a stop source.
+    ///
+    /// A stop reaches only a Task handler, so a build that runs handlers
+    /// locally gives one to a Task-handler call alone. A client-only build
+    /// gives one to every call: its calls are all remote, the server's handler
+    /// is not visible to it, and the remote backends tell the server about a
+    /// stop only through the call's stop source. A server answers a cancel for
+    /// a handler it cannot stop with the same no-op `ok` as for any other.
+    /// @tparam Model  Model type.
+    /// @tparam Action Action type.
+    /// @return True when the call gets a stop source.
+    template <typename Model, typename Action>
+    static consteval bool isStoppableCall() {
+#ifndef MORPH_CLIENT_ONLY
+        return isTaskHandlerCall<Model, Action>();
+#else
+        return true;
 #endif
     }
 
@@ -2396,7 +2396,8 @@ private:
     /// @tparam Model  Model type.
     /// @tparam Action Action type.
     /// @param action     The action, moved in.
-    /// @param stopSource The call's stop source, for a Task handler; else null.
+    /// @param stopSource The call's stop source, for a stoppable call
+    ///                   (`isStoppableCall`); else null.
     /// @return The call, without its session.
     template <typename Model, typename Action>
     // One block: the lambdas below are the whole of the local path's contract
@@ -2437,37 +2438,10 @@ private:
                 // backend that invokes this keeps that handle alive across the
                 // call (LocalBackend carries it onto the strand with `localOp`).
                 Action& actionRef = *static_cast<Action*>(actionPtr);
-                // Enforce the action's validator on the local execution path too, so
-                // a caller that constructs an Action by hand and calls
-                // BridgeHandler<Model>::execute<Action>() directly is rejected the
-                // same way a hand-built wire envelope is rejected by
-                // ActionDispatcher::registerAction's runner (registry.hpp). No JSON is
-                // involved on this path, so there is no declared-precision
-                // reconciliation step here (that only applies to decoded wire
-                // payloads); the Quantity fields carry whatever precision the caller
-                // constructed them with. ActionValidator<Action>::ready defaults to
-                // `true` for actions with no validator, so this is a no-op for
-                // unvalidated actions (zero behavior change). The thrown exception is
-                // caught by LocalBackend::execute's strand task (backend.hpp) and
-                // resolves this Completion through onError.
-                //
-                // Overwrite any computed fields from their declared inputs before the
-                // validator runs and the model ever sees the action -- the same
-                // authoritative recompute ActionDispatcher::registerAction's runner
-                // performs for remote topologies (registry.hpp), applied here for the
-                // in-process LocalBackend path (every execute<Action>()/executeJson
-                // call). Recompute must run before the validator check so a validator
-                // inspecting a computed field sees the authoritative value, not
-                // whatever the caller constructed the action with. No-op for actions
-                // with no computedFields. See docs/spec/forms/forms.md.
-                // Derived members are cleared first, as on every execution path, so the model and the computed fields
-                // read the same values in-process as over a server.
-                ::morph::forms::clearDerived(actionRef);
-                ::morph::forms::recomputeAll(actionRef);
-                if (!::morph::model::ActionValidator<Action>::ready(actionRef)) {
-                    throw ::morph::model::ValidationError{::morph::model::ModelTraits<Model>::typeId(),
-                                                          ::morph::model::ActionTraits<Action>::typeId()};
-                }
+                // The gates the server's runner applies, less the wire gates: an action built in process carries
+                // whatever Quantity precision its caller gave it. A refusal is caught by LocalBackend::execute's
+                // strand task (backend.hpp) and rejects this Completion.
+                ::morph::model::detail::prepareAction<Model>(actionRef);
 #ifdef MORPH_CLIENT_ONLY
                 // A MORPH_CLIENT_ONLY build never links Model::execute's definition
                 // (see docs/spec/core/registry.md, "MORPH_CLIENT_ONLY") -- this
@@ -2483,77 +2457,27 @@ private:
                     "Bridge::executeVia: localOp invoked in a MORPH_CLIENT_ONLY build -- LocalBackend must not be "
                     "used");
 #else
-                auto& model = holder.template into<Model>();
-                // Local mode has no client/server split, so this is the same execution
-                // site `ActionDispatcher::registerAction`'s runner is for remote modes
-                // (registry.hpp) — see that overload's doc comment for the full story,
-                // including why a rejected/throwing execute must not leave the audit
-                // trail silent, and why `Model::execute` is the only call inside the
-                // try that records Outcome::Failed (the guard ran just above, in its own).
-// MSVC's C4702 fires on the `return` below for any action whose handler never
-// returns -- a test double whose body is a bare `throw`, for instance. The
-// warning is correct for that instantiation and wrong as a verdict on this
-// statement, which every other instantiation reaches. It is suppressed here
-// rather than in each translation unit that instantiates such a handler,
-// because the set of those is open-ended: eleven test files already qualify.
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4702)
-#endif
-                ::morph::model::detail::runGuardJournaled(holder, model, std::as_const(actionRef), [&] {
-                    return ::morph::model::ActionTraits<Action>::toJson(actionRef);
-                });
-                auto result = [&] {
-                    try {
-                        return std::make_shared<R>(::morph::model::detail::invokeExecute(model, actionRef));
-                    } catch (const std::exception& exc [[maybe_unused]]) {
-                        if constexpr (::morph::model::detail::actionLoggable<Action>() ==
-                                      ::morph::model::Loggable::Yes) {
-                            if (holder.hasActionLog()) {
-                                ::morph::model::detail::recordActionFailure(
-                                    holder, std::string{::morph::model::ModelTraits<Model>::typeId()},
-                                    std::string{::morph::model::ActionTraits<Action>::typeId()},
-                                    ::morph::model::ActionTraits<Action>::toJson(actionRef),
-                                    ::morph::model::detail::actionPayloadSchema<Action>(), exc.what());
-                            }
-                        }
-                        throw;
-                    }
-                }();
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-                // Past this point the model's mutation has committed, so neither
-                // serialising the result nor appending the entry may be reported as
-                // an execution failure: both throw (ParseError; a sink that could
-                // not reach its backend), and inside the try above that throw would
-                // reject this call's Completion as if the model had refused the
-                // action and file an Outcome::Failed entry blaming the action for an
-                // infrastructure fault. ActionRecordingError says what is true
-                // instead -- the action ran, the recording of it did not -- and
-                // carries the result JSON the audit trail never received.
-                if constexpr (::morph::model::detail::actionLoggable<Action>() == ::morph::model::Loggable::Yes) {
-                    if (holder.hasActionLog()) {
-                        std::string resultJson;
-                        try {
-                            resultJson = ::morph::model::ActionTraits<Action>::resultToJson(*result);
-                            // entityKey/principal/timestampMs are filled in by recordIfAttached.
-                            ::morph::model::detail::recordActionSuccess(
-                                holder, std::string{::morph::model::ModelTraits<Model>::typeId()},
-                                std::string{::morph::model::ActionTraits<Action>::typeId()},
-                                ::morph::model::ActionTraits<Action>::toJson(actionRef),
-                                ::morph::model::detail::actionPayloadSchema<Action>(), resultJson);
-                        } catch (const std::exception& exc) {
-                            throw ::morph::model::ActionRecordingError{std::move(resultJson), exc.what()};
-                        }
-                    }
-                }
+                // The same execution site ActionDispatcher's runner is for a server; the journal records the
+                // action's own JSON, since there is no received text.
+                auto const payloadOf = [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); };
+                // Boxed outside executeJournaled's `try`, before the journal is written: the mutation has committed,
+                // so a failure to box is a recording failure, and it leaves no entry.
+                auto result = detail::boxCommittedResult<R>(::morph::model::detail::executeJournaled(
+                    holder, holder.template into<Model>(), actionRef, payloadOf));
+                static_cast<void>(
+                    ::morph::model::detail::journalSuccess<Model, Action, false>(holder, *result, payloadOf));
                 return result;
 #endif
             };
         }
         if constexpr (!taskHandler) {
+#ifdef MORPH_CLIENT_ONLY
+            // Every client-only call is remote and stoppable (isStoppableCall):
+            // the backend relays a stop on this source to the server.
+            call.stopSource = std::move(stopSource);
+#else
             static_cast<void>(stopSource);
+#endif
         }
         return call;
     }
@@ -2849,10 +2773,11 @@ public:
     /// to the GUI executor from the thread that requested the stop, and the
     /// call's stop source is asked to stop. A handler returning a `Task`, on a
     /// `LocalBackend`, sees that stop at its next stop-aware `co_await`; a
-    /// synchronous handler runs to its end, and a remote server's handler runs
-    /// on, since no cancel crosses the wire. Either way the call's own outcome,
-    /// later, reaches nobody. A token already stopped rejects the call the same
-    /// way without dispatching it.
+    /// remote backend whose server advertised `"cancel"` sends the server one,
+    /// which stops a `Task` handler there the same way. A synchronous handler
+    /// runs to its end. Either way the call's own outcome, later, reaches
+    /// nobody. A token already stopped rejects the call the same way without
+    /// dispatching it.
     ///
     /// The call stays counted as pending until the backend settles it, as a
     /// call the execute deadline settled does.
@@ -3251,45 +3176,9 @@ inline void ActionExecuteRegistry::registerAction(std::string_view modelId, std:
             // the owner the state already has, and a decode failure settles here.
             ::morph::async::Completion<std::string> completion{resultState, handler->guiExecutor()};
             try {
-                Action action = ::morph::model::ActionTraits<Action>::fromJson(bodyJson);
-                // Round any Quantity fields to their declared precision so the stored
-                // value matches the schema's advertised `x-decimalPlaces`, rather than
-                // silently keeping whatever runtime `dp` the client sent. No-op for
-                // actions with no Quantity members. See docs/spec/forms/forms.md.
-                ::morph::forms::reconcileDeclaredPrecision(action);
-                // Pre-decode wire validation seam: reject a Quantity field whose
-                // engaged value falls outside its unit's declared bounds
-                // (UnitTraits<E>::bounds), before the validator/business-rule
-                // check below. No-op for actions with no Quantity members, or
-                // whose units declare no bounds(). See docs/spec/forms/forms.md,
-                // "Pre-decode wire validation". Thrown as QuantityDecodeError,
-                // caught by the same catch block as every other decode/validation
-                // failure on this path.
-                ::morph::forms::enforceQuantityBounds(action);
-                // Overwrite any computed fields from their declared inputs -- a
-                // computed field is never trusted from the client, on any path.
-                // No-op for actions with no computedFields. See docs/spec/forms/forms.md.
-                // A derived member is the model's to set: what the caller sent for it is cleared first, so neither the
-                // model nor a computed field over it reads a forged value.
-                ::morph::forms::clearDerived(action);
-                ::morph::forms::recomputeAll(action);
-                // Enforce the action's validator on the request/reply dispatch path,
-                // just as the reactive `set<>` path does in
-                // `morph::flows::FlowSession::set<>` (forms/flows.hpp), which fires a
-                // step only once its `ActionValidator` is ready. Without this, a
-                // submitted action that fails its readiness/validity check
-                // (empty required Quantity, out-of-range field, …) would reach the
-                // handler and either produce a silently wrong result or force every
-                // handler to re-check by hand. `ActionValidator<Action>::ready`
-                // auto-detects a `bool validate() const` member and defaults to
-                // `true` for actions with no validator, so this is a no-op for
-                // unvalidated actions and a hard gate for validated ones. An invalid
-                // action resolves the completion through `setException` with the
-                // `ValidationError` every other path raises, never a bad execution.
-                if (!::morph::model::ActionValidator<Action>::ready(action)) {
-                    throw ::morph::model::ValidationError{::morph::model::ModelTraits<Model>::typeId(),
-                                                          ::morph::model::ActionTraits<Action>::typeId()};
-                }
+                // A refusal of the decoded body settles the completion through the catch below, before the
+                // handler is asked to run anything.
+                Action action = ::morph::model::detail::decodeAction<Model, Action>(bodyJson);
                 handler
                     ->template execute<Action>(std::move(action))
                     // NOLINTNEXTLINE(performance-unnecessary-value-param) — lambda captures the result by value

@@ -30,12 +30,10 @@ void mountEvery(std::string_view width) {
 }  // namespace
 
 // The list is written out, so a screen dropped from the bundle fails here rather than shrinking the loops below.
-TEST_CASE("lims stub screens: the ten are listed", "[lims-screens][stub]") {
-    CHECK(lims::screens::stubScreenIds() == std::vector<std::string_view>{"lims.stub.esignature", "lims.stub.receipt",
-                                                                          "lims.stub.instrument", "lims.stub.audit",
-                                                                          "lims.stub.samples", "lims.stub.stability",
-                                                                          "lims.stub.plate", "lims.stub.results",
-                                                                          "lims.stub.review", "lims.stub.console"});
+TEST_CASE("lims stub screens: the five are listed", "[lims-screens][stub]") {
+    CHECK(lims::screens::stubScreenIds() ==
+          std::vector<std::string_view>{"lims.stub.esignature", "lims.stub.instrument", "lims.stub.stability",
+                                        "lims.stub.plate", "lims.stub.console"});
 }
 
 // One case per width: together they take longer than one test's time limit under a sanitizer.
@@ -102,16 +100,13 @@ TEST_CASE("lims theme: the sidebar surface fills the current entry and the base 
     CHECK(baseValues.dimensions.at("tabs.gap") == 20.0);
 }
 
-// Seven stub screens draw their compact window on a white page; samples and console keep the grey one.
+// Three stub screens draw their compact window on a white page; the console keeps the grey one.
 // Mutation: drop a screen's `pageSurface`, or declare the `plainPage` surface nowhere (the page surface is then
 // `page` at compact, and the white-page check fails).
-TEST_CASE("lims stub screens: seven screens draw a white page at compact only", "[lims-screens][stub]") {
+TEST_CASE("lims stub screens: three screens draw a white page at compact only", "[lims-screens][stub]") {
     auto const [screenId, white] = GENERATE(
-        std::pair<std::string_view, bool>{"receipt", true}, std::pair<std::string_view, bool>{"instrument", true},
-        std::pair<std::string_view, bool>{"audit", true}, std::pair<std::string_view, bool>{"stability", true},
-        std::pair<std::string_view, bool>{"plate", true}, std::pair<std::string_view, bool>{"results", true},
-        std::pair<std::string_view, bool>{"review", true}, std::pair<std::string_view, bool>{"samples", false},
-        std::pair<std::string_view, bool>{"console", false});
+        std::pair<std::string_view, bool>{"instrument", true}, std::pair<std::string_view, bool>{"stability", true},
+        std::pair<std::string_view, bool>{"plate", true}, std::pair<std::string_view, bool>{"console", false});
     std::string const screen = "lims.stub." + std::string{screenId};
     INFO(screen);
     {

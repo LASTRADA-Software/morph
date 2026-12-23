@@ -206,8 +206,10 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_async_delay.cpp
     test_bridge_remote.cpp
     test_remote_extra.cpp
+    test_execute_refusal_metrics.cpp
     test_remote_server_strand.cpp
     test_remote_connection_scope.cpp
+    test_remote_reclaim.cpp
     test_remote_cancel.cpp
     test_remote_step_interleaving.cpp
     test_remote_execute_ordering.cpp
@@ -238,6 +240,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_journal_format_versioning.cpp
     test_journal_payload_evolution.cpp
     test_outbox.cpp
+    test_event_router.cpp
     test_reactive_signal.cpp
     test_reactive_links.cpp
     test_reactive_computed.cpp
@@ -261,6 +264,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_cov_c_forms_session.cpp
     test_cov_f_forms_session.cpp
     forms/test_forms_derive.cpp
+    forms/test_forms_definition_values.cpp
     test_forms_boolean_anyof_wire.cpp
     test_forms_dom_access.cpp
     test_forms_exact_bounds.cpp
@@ -363,6 +367,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_interpreter_calculation.cpp
     test_ui_interpreter_permissions.cpp
     test_ui_interpreter_forms.cpp
+    test_ui_definition_forms.cpp
     test_ui_bound_decimals.cpp
     test_ui_interpreter_commands.cpp
     test_ui_document_page.cpp
@@ -933,6 +938,43 @@ if(NOT MORPH_ACTION_GUARD_DEFINED_COMPILES)
         "${MORPH_ACTION_GUARD_DEFINED_OUTPUT}")
 endif()
 
+# ── DefinitionValues is checked, or the action does not compile ─────────────
+# An action carrying DefinitionValues must declare a guard, and must carry it as a top-level member, or its values
+# reach the handler unchecked (docs/spec/forms/definition_values.md, "The check"). Each fixture must fail with its own
+# diagnostic. Each outcome is recorded, not enforced here, and test_forms_definition_values.cpp asserts it: configure
+# has to succeed against a library without the check too, so that its test can be seen failing there.
+#   refused       -- failed with the fixture's own diagnostic
+#   compiled      -- the check is missing
+#   other failure -- failed without the diagnostic; the compiler output is printed as a warning
+foreach(_defval_probe IN ITEMS "unguarded;declares a guard that checks them;UNGUARDED"
+                               "nested;checked only as a top-level member;NESTED")
+    list(GET _defval_probe 0 _defval_name)
+    list(GET _defval_probe 1 _defval_message)
+    list(GET _defval_probe 2 _defval_macro)
+    unset(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES CACHE)
+    try_compile(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/definition_values_${_defval_name}.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _defval_output
+    )
+    string(FIND "${_defval_output}" "${_defval_message}" _defval_found)
+    if(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES)
+        set(_defval_outcome "compiled")
+    elseif(_defval_found EQUAL -1)
+        set(_defval_outcome "other failure")
+        message(WARNING
+            "DefinitionValues probe: compile_checks/definition_values_${_defval_name}.cpp failed without "
+            "\"${_defval_message}\". Compiler output:\n${_defval_output}")
+    else()
+        set(_defval_outcome "refused")
+    endif()
+    message(STATUS "morph: DefinitionValues probe ${_defval_name}: ${_defval_outcome}")
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/forms/test_forms_definition_values.cpp" APPEND PROPERTY
+        COMPILE_DEFINITIONS "MORPH_DEFINITION_VALUES_PROBE_${_defval_macro}=\"${_defval_outcome}\"")
+endforeach()
+unset(_defval_outcome)
+
 # ── Payload shape refuses platform-width scalars ─────────────────────────────
 # A payload holding `long`, `unsigned long`, `wchar_t` or `long double`, nested inside an optional, a vector, a map,
 # a member struct or as an enumeration's underlying type, must not compile -- see docs/spec/journal/journal.md,
@@ -1211,6 +1253,15 @@ target_link_libraries(morph_client_only_schema_ref PRIVATE morph_guard_probe_dep
 morph_suppress_test_dialogs(morph_client_only_schema_ref)
 add_test(NAME morph_client_only_schema_ref COMMAND morph_client_only_schema_ref)
 set_tests_properties(morph_client_only_schema_ref PROPERTIES TIMEOUT 60)
+# A declared action's codecs under MORPH_CLIENT_ONLY: defined inline by the header, since a pure client has no
+# registering .cpp. compile_checks/client_only_declared_codecs.cpp links only while they are, and exits 0 when they
+# round-trip.
+add_executable(morph_client_only_declared_codecs compile_checks/client_only_declared_codecs.cpp)
+target_compile_definitions(morph_client_only_declared_codecs PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_declared_codecs PRIVATE morph_guard_probe_deps_client)
+morph_suppress_test_dialogs(morph_client_only_declared_codecs)
+add_test(NAME morph_client_only_declared_codecs COMMAND morph_client_only_declared_codecs)
+set_tests_properties(morph_client_only_declared_codecs PROPERTIES TIMEOUT 60)
 # ── BRIDGE_DECLARE_MODEL/BRIDGE_DECLARE_ACTION link-time canary ─────────────
 # Configure-time proof that a model/action declared via BRIDGE_DECLARE_MODEL/
 # BRIDGE_DECLARE_ACTION but never registered via BRIDGE_REGISTER_MODEL_SOURCE/
@@ -1261,6 +1312,90 @@ morph_suppress_test_dialogs(morph_declare_source_canary)
 add_test(NAME morph_declare_source_canary COMMAND morph_declare_source_canary)
 set_tests_properties(morph_declare_source_canary PROPERTIES TIMEOUT 60)
 
+# A configure-time guard of library behaviour stops configuration when it fails. The fix checker
+# (scripts/check_fix_tests_fail_without_fix.py) configures these tests over the merge-base's library, where a
+# guard the pull request adds is expected to fail, so it sets MORPH_CONFIGURE_CHECKS_FATAL=OFF and such a guard
+# warns instead.
+if(NOT DEFINED MORPH_CONFIGURE_CHECKS_FATAL)
+    set(MORPH_CONFIGURE_CHECKS_FATAL ON)
+endif()
+if(MORPH_CONFIGURE_CHECKS_FATAL)
+    set(_morph_check_severity FATAL_ERROR)
+else()
+    set(_morph_check_severity WARNING)
+endif()
+
+# A header written with BRIDGE_DECLARE_ACTION leaves the action's codecs to the .cpp that calls
+# BRIDGE_REGISTER_ACTION_SOURCE: compile_checks/declare_only_codec_not_instantiated.cpp includes such a header, and its
+# action holds a member whose glaze codec fails to compile, so it compiles only while the header instantiates no codec.
+# The same source with MORPH_PROBE_INSTANTIATE_CODEC writes the action through glaze and must fail, so the poisoned
+# member is shown to fire. Static libraries, because the declared action's link canary has no registering .cpp here.
+block()
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    unset(MORPH_DECLARE_ACTION_NO_CODEC_COMPILES CACHE)
+    try_compile(MORPH_DECLARE_ACTION_NO_CODEC_COMPILES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/declare_only_codec_not_instantiated.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _morph_declare_codec_output
+    )
+    if(NOT MORPH_DECLARE_ACTION_NO_CODEC_COMPILES)
+        message(${_morph_check_severity}
+            "BRIDGE_DECLARE_ACTION codec check failed: compile_checks/declare_only_codec_not_instantiated.cpp did not "
+            "compile, so a translation unit that only includes a declared action instantiates its codecs. They belong "
+            "to the .cpp that calls BRIDGE_REGISTER_ACTION_SOURCE -- see docs/spec/core/registry.md, \"Moving a "
+            "registrar out of the header\".\n--- compiler output ---\n${_morph_declare_codec_output}")
+    endif()
+    unset(MORPH_DECLARE_ACTION_POISON_FIRES CACHE)
+    try_compile(MORPH_DECLARE_ACTION_POISON_FIRES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/declare_only_codec_not_instantiated.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        COMPILE_DEFINITIONS -DMORPH_PROBE_INSTANTIATE_CODEC
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _morph_declare_codec_output
+    )
+    if(MORPH_DECLARE_ACTION_POISON_FIRES)
+        message(${_morph_check_severity}
+            "BRIDGE_DECLARE_ACTION codec check is vacuous: compile_checks/declare_only_codec_not_instantiated.cpp "
+            "compiled with MORPH_PROBE_INSTANTIATE_CODEC, so its poisoned member does not fail when a codec over it is "
+            "instantiated.\n--- compiler output ---\n${_morph_declare_codec_output}")
+    endif()
+endblock()
+
+# The two places an action's codecs are defined -- inline in its trait specialisation, or in the .cpp that calls
+# BRIDGE_REGISTER_ACTION_SOURCE -- write and read the same bytes. Its own binary, so the declared action's codecs are
+# reached across translation units exactly as a consumer reaches them.
+add_executable(morph_action_codec_forms_tests test_action_codec_forms.cpp action_codec_forms_source.cpp)
+target_link_libraries(morph_action_codec_forms_tests PRIVATE morph::morph morph_test_main)
+apply_warnings(morph_action_codec_forms_tests)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_action_codec_forms_tests ${AF_SANITIZER})
+endif()
+if(AF_COVERAGE)
+    apply_coverage(morph_action_codec_forms_tests)
+endif()
+catch_discover_tests(morph_action_codec_forms_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
+
+# What one remote execute allocates. Its own binary, because counting replaces the global allocation functions
+# (bench/bench_alloc_counter.hpp); not built under a sanitizer, whose runtime replaces them too. Nor with morph as a
+# Windows DLL: a replacement in the executable does not reach the DLL's own allocations, so the copies the library
+# makes go uncounted and every figure reads as the decode alone.
+if(NOT DEFINED AF_SANITIZER AND NOT (WIN32 AND MORPH_BUILD_SHARED))
+    add_executable(morph_remote_alloc_tests test_remote_execute_allocations.cpp)
+    target_link_libraries(morph_remote_alloc_tests PRIVATE morph::morph morph_test_main)
+    target_include_directories(morph_remote_alloc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    apply_warnings(morph_remote_alloc_tests)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        # The replaced operator delete forwards to std::free, which GCC's pairing check reads as a mismatch.
+        target_compile_options(morph_remote_alloc_tests PRIVATE -Wno-mismatched-new-delete)
+    endif()
+    if(AF_COVERAGE)
+        apply_coverage(morph_remote_alloc_tests)
+    endif()
+    catch_discover_tests(morph_remote_alloc_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+endif()
+
+
 # BRIDGE_REGISTER_ACTION_FOR_CLIENT lets a MORPH_CLIENT_ONLY client
 # register an action's ActionTraits (JSON codecs + an explicitly-named Result
 # type) without ever needing the real model's complete class body -- see
@@ -1274,6 +1409,19 @@ target_link_libraries(morph_client_only_facade PRIVATE morph_guard_probe_deps_cl
 morph_suppress_test_dialogs(morph_client_only_facade)
 add_test(NAME morph_client_only_facade COMMAND morph_client_only_facade)
 set_tests_properties(morph_client_only_facade PROPERTIES TIMEOUT 60)
+
+# Catch2 cases for a MORPH_CLIENT_ONLY client's runtime behaviour. Every translation unit of the binary is built with
+# the macro, so it links morph's dependencies through morph_guard_probe_deps_client, not morph::morph and
+# morph_test_main, and takes Catch2's own main.
+add_executable(morph_client_only_tests client_only/test_client_only_cancel.cpp)
+target_compile_definitions(morph_client_only_tests PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_tests PRIVATE morph_guard_probe_deps_client Catch2::Catch2WithMain)
+apply_warnings(morph_client_only_tests)
+morph_suppress_test_dialogs(morph_client_only_tests)
+if(AF_COVERAGE)
+    apply_coverage(morph_client_only_tests)
+endif()
+catch_discover_tests(morph_client_only_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
 # A program whose translation units disagree on MORPH_CLIENT_ONLY must not link: MSVC and clang-cl refuse it through
 # the `detect_mismatch` record in core/detail/client_only_mismatch.hpp. Not part of the build, since it must fail; the
@@ -1302,7 +1450,8 @@ if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
-                                        morph_client_only_schema_ref)
+                                        morph_client_only_schema_ref morph_client_only_declared_codecs
+                                        morph_client_only_tests)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
     endforeach()
     unset(_morph_guard_probe)

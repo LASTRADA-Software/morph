@@ -10,11 +10,28 @@
 #include <morph/ui/document.hpp>
 #include <morph/ui/tour_registry.hpp>
 #include <morph/ui/tour_sync.hpp>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace morph::ui {
+
+namespace {
+
+// The tour list a reply holds; none, logged at warn with what follows from it, when the reply is not one.
+std::optional<ToursListed> readTours(std::string const& reply, std::string_view consequence) {
+    try {
+        return model::ActionTraits<ToursList>::resultFromJson(reply);
+    } catch (std::exception const& error) {
+        ::morph::log::logWarn("runtime tours: the reply to `{}` is not a tour list, {}: {}", kToursList, consequence,
+                              error.what());
+        return std::nullopt;
+    }
+}
+
+}  // namespace
 
 TourSync::TourSync(Dispatcher& dispatcher, Session* session) : _dispatcher{&dispatcher}, _session{session} {}
 
@@ -41,14 +58,7 @@ void TourSync::call(std::function<void(std::string const&)> onReply,
     }
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the continuations the chain registers are owned by the scope.
 
-void TourSync::listed(std::string const& reply) {
-    ToursListed answer;
-    try {
-        answer = model::ActionTraits<ToursList>::resultFromJson(reply);
-    } catch (std::exception const& error) {
-        ::morph::log::logWarn("runtime tours: the reply to `{}` is not a tour list: {}", kToursList, error.what());
-        return;
-    }
+void TourSync::listed(ToursListed const& answer) {
     std::vector<TourDecl> tours;
     for (ListedTour const& listedTour : answer.tours) {
         auto loaded = loadTourText(listedTour.tour);
@@ -70,21 +80,33 @@ void TourSync::list(std::function<void(bool offered)> done) {
     auto const shared = std::make_shared<std::function<void(bool)>>(std::move(done));
     call(
         [this, shared](std::string const& reply) {
+            // A reply that is not a tour list does not show the model is there: the tours stay off, and the next
+            // reconnect asks again.
+            std::optional<ToursListed> const answer =
+                readTours(reply, _offered ? "the last list is kept" : "so none are offered");
+            if (!answer) {
+                _retry = !_offered;
+                if (*shared) {
+                    (*shared)(_offered);
+                }
+                return;
+            }
             if (!_offered) {
                 _offered = true;
-                _absent = false;
+                _retry = false;
                 if (_session != nullptr) {
                     _session->addExtraWatch(std::string{kTourRecord});
                 }
             }
-            listed(reply);
+            listed(*answer);
             if (*shared) {
                 (*shared)(true);
             }
         },
         [this, shared](std::string const& reason, std::string const& /*kind*/) {
-            _absent = reason.contains("unknown model type: " + std::string{kToursModel});
-            if (_absent) {
+            bool const absent = reason.contains("unknown model type: " + std::string{kToursModel});
+            _retry = !absent;
+            if (absent) {
                 // A server without runtime tours is ordinary: the app document's tours are offered alone.
                 if (!_absentLogged) {
                     _absentLogged = true;
@@ -109,7 +131,9 @@ void TourSync::relist(std::function<void()> done) {
     }
     call(
         [this, shared](std::string const& reply) {
-            listed(reply);
+            if (std::optional<ToursListed> const answer = readTours(reply, "the last list is kept")) {
+                listed(*answer);
+            }
             if (*shared) {
                 (*shared)();
             }
@@ -125,7 +149,7 @@ void TourSync::relist(std::function<void()> done) {
 void TourSync::reconnected() {
     if (_offered) {
         relist();
-    } else if (!_absent) {
+    } else if (_retry) {
         list();
     }
 }
@@ -155,7 +179,7 @@ void TourSync::reset() {
     _scope = std::make_unique<async::CallbackScope>();
     _channel.reset();
     _offered = false;
-    _absent = false;
+    _retry = false;
     _tours.clear();
 }
 

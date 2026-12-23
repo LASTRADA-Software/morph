@@ -48,6 +48,7 @@ by `contextKey`; see [Attaching a log to remote instances](#attaching-a-log-to-r
 - [Attaching a log to remote instances](#attaching-a-log-to-remote-instances)
 - [ScopedActionLog](#scopedactionlog)
 - [Transactional outbox (opt-in)](#transactional-outbox-opt-in)
+  - [Delivering events to actions](#delivering-events-to-actions-journaleventrouter)
 - [API reference](#api-reference)
 - [Design decisions](#design-decisions)
 - [Invariants](#invariants)
@@ -70,7 +71,7 @@ follow-on entry that names its `causalParentId`.
 | `modelType` | `std::string` | String type-id of the model (`ModelTraits<M>::typeId()`). |
 | `entityKey` | `std::string` | Stable identity of the model instance (e.g. account id), stamped from `attachActionLog()`. Empty if none was set. |
 | `actionType` | `std::string` | String type-id of the action (`ActionTraits<A>::typeId()`). |
-| `payload` | `std::string` | JSON-encoded request (`ActionTraits<A>::toJson`). Always present, regardless of `outcome`. |
+| `payload` | `std::string` | JSON-encoded request: the body as the server received it on the dispatch path, `ActionTraits<A>::toJson` of the prepared action in process (see [registry.md](../core/registry.md), "One preparation, one journaling, for every path"). Always present, regardless of `outcome`. |
 | `schema` | `std::string` | Structural fingerprint of the payload's JSON shape at the moment `payload` was encoded (`morph::model::payloadFingerprint<A>()`). Stamped automatically at both execution sites. **Empty means unstamped** — written before this field existed, appended directly by application code, or produced by an action whose `ActionTraits` is hand-written. See [Payload schema fingerprint](#payload-schema-fingerprint). |
 | `result` | `std::string` | JSON-encoded result (`ActionTraits<A>::resultToJson`). Populated when `outcome == Outcome::Succeeded`; empty when `Failed`. |
 | `outcome` | `Outcome` | `Succeeded` or `Failed`. Defaults to `Succeeded` so a pre-existing on-disk entry (written before this field existed) decodes unchanged — an absent key is indistinguishable from an explicit `Succeeded`. Serialises as the string `"Succeeded"`/`"Failed"` via a `glz::meta<Outcome>` specialisation (the one exception to "`LogEntry` needs no `glz::meta`" below). |
@@ -1493,6 +1494,56 @@ ever dereferenced, so no row is lost or marked relayed. `sink` being null is
 not itself rejected when there is nothing to relay: an empty outbox is still a
 no-op regardless of `sink`, exactly as it is when `sink` is real.
 
+### Delivering events to actions: `journal::EventRouter`
+
+An outbox row is often a **domain event** whose consumer is a model action in
+another module (an analysis published, a stock consumption to record), not an
+audit log. `EventRouter` (`event_router.hpp`) is the `IActionLog` a relay is
+given for that: it stores nothing, and hands each row to the consumer its event
+type is routed to.
+
+```cpp
+auto router = std::make_shared<morph::journal::EventRouter>();
+router->route<AnalysisPublished>("lab.AnalysisPublished",
+    [&client](AnalysisPublished const& event, morph::journal::LogEntry const& entry) {
+        client.call<InvoiceModel>(RecordBillableLine{.eventId = entry.idempotencyKey, .result = event.result});
+    });
+relay.sink = router;
+```
+
+The rules, each tested in `tests/test_event_router.cpp`:
+
+- **Routes.** `route<Event>(eventType, deliver)` routes one `LogEntry::actionType`.
+  An event type is unique within one router; an empty type, a type already
+  routed, and an empty `deliver` are refused with `std::invalid_argument` when
+  the route is added. Two routers may route the same type, each to its own
+  consumer. Routes are added before the router is handed to a relay and never
+  change afterwards.
+- **An unrouted type is refused, never skipped.** `append` of an entry whose
+  type no route names throws `UnroutedEventError`. `relay()` marks what it
+  delivered, so a skipped row would be marked relayed and lost to the consumer
+  that should have had it.
+- **Decoding.** The payload is read into `Event` with glaze, ignoring members
+  `Event` does not declare, so a producer may add a member before its consumers
+  read it. A payload that does not decode throws `EventDecodeError` naming the
+  entry's `idempotencyKey`; `deliver` is never called with a default event.
+- **Delivery.** `deliver(event, entry)` turns the event into the consumer's
+  action and dispatches it. It must return only once the consumer has answered:
+  the router's `flush()` does nothing, so a delivery that returned early would
+  let the batch be marked before the consumer committed. `entry.idempotencyKey`
+  is the consumer's dedup key.
+- **A refusal propagates.** Whatever `deliver` throws (a `std::exception` or
+  not) propagates out of `append`, and with it out of `relay()`, before
+  `markRelayed`: the whole batch stays in the outbox and the next pass delivers
+  it again from its first row. Rows of the batch delivered before the refusal
+  are delivered again, which is the relay's at-least-once contract; the
+  consumer dedups on `idempotencyKey`.
+- **Nothing is kept.** `entries()` is always empty and `owner()` is null. What
+  an event changed is its consumer's to record (in its own journal and store),
+  so a relay that runs for the life of a server grows nothing here.
+- **Threads.** `append` only reads the routes, so one router may serve several
+  relays at once as long as every `deliver` may be called concurrently.
+
 ### What this does not do
 
 - **No database driver ships.** `drainOutbox`/`markRelayed` are the host's
@@ -1532,6 +1583,7 @@ All symbols live in `namespace morph::journal`.
 | `InMemoryActionLog` | class | `: IActionLog`. `explicit InMemoryActionLog(IExecutor& owner)`. `std::vector`-backed, on its owner. `flush()` no-op. |
 | `FileActionLog` | class | `: IActionLog`. Newline-delimited JSON, fsync on `flush()`. `FileActionLog(IExecutor& owner, std::filesystem::path, morph::core::FileIoOps = {})` — the `FileIoOps` is a test-only fault-injection seam, see above. `void rotate(const std::filesystem::path& sealedPath)` seals the active file and reopens a fresh one, on the owner — see [Rotation and retention](#rotation-and-retention). Copy/move deleted. |
 | `SessionLog` | class | `: IActionLog`. `explicit SessionLog(IExecutor& owner)`. Full-fidelity in-memory log + `undoLast()` + `checkpoint()`, on its owner. |
+| `EventRouter` | class | `: IActionLog`. `route<Event>(eventType, deliver)`, `routes(eventType)`. Delivers each relayed event to the consumer its type is routed to; refuses an unrouted type (`UnroutedEventError`) or an undecodable payload (`EventDecodeError`); keeps no entry. See [Delivering events to actions](#delivering-events-to-actions-journaleventrouter). |
 
 ### Process-wide default
 

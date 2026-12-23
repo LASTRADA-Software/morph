@@ -63,13 +63,22 @@ the bundle served now through a getter, as `CustomScreens` does, so a developmen
 ## Runtime tours on the client
 
 `TourSync` (`tour_sync.hpp`) is the client of `morph.tours`, shaped like `CustomScreenSync`. `list` asks
-`morph.tours.list`; an answer makes the tours offered, loads each listed tour with `loadTourText` (one that does not
+`morph.tours.list`; an answer that reads as a tour list makes the tours offered, loads each listed tour with `loadTourText` (one that does not
 load is logged at warn and left out) with its `revision`, tells `setOnListed`, and adds `morph.tours` to the session's
 extra watches. While offered, a `changes` event naming the record, a `resync` and a reconnect list again; `relist(done)`
 calls back once its own reply was handled, and one private channel carries every call, so replies arrive in order. A
 server that never called `registerTours` answers `unknown model type: morph.tours`: the sync offers no runtime tours and
 logs that once at debug; any other failure is logged at warn and keeps the last list. `reset` forgets the list, stops
 the watch and drops replies in flight.
+
+The offer follows the rules of [custom screens' discovery](custom_screens.md#the-client), which owns them; the two
+syncs' tests feed both the same replies:
+
+- An answer that does not read as a tour list **never** makes the tours offered: it is logged at warn, `list` answers
+  "not offered", no watch is added, and the next reconnect lists again. While the tours are offered, such an answer
+  keeps the last list.
+- A reconnect lists again while offered, and while the last list failed for a cause other than the absent model. A
+  reconnect before the first list **never** asks: the frame asks for the list.
 
 ## The tours of a session
 

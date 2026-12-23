@@ -1159,9 +1159,11 @@ std::optional<math::Rational> ScreenCore::chartPosition(Value const& value, std:
     return std::nullopt;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per way a point is read, refused or clipped.
 std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series, RtScope const& scope,
                                                            Bindings const* bindings, std::optional<std::string>& unit,
-                                                           detail::ChartAxisKinds& kinds) {
+                                                           detail::ChartAxisKinds& kinds, ChartScale xScale,
+                                                           ChartScale yScale) {
     // A chart is a picture of a few hundred values; a larger set is a table's.
     static constexpr std::size_t kMaxPoints = 1000;
     FormatContext const& format = scope.formatting();
@@ -1189,8 +1191,18 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
         ScopeEnv const env{scope, bindings, &list->at(index)};
         detail::ChartRawPoint point{.index = index};
         if (xExpr) {
-            point.x = chartPosition(evaluate(*xExpr, env), xExpr->path, kinds);
+            Value const position = evaluate(*xExpr, env);
+            // A logarithmic axis places numbers above 0 only; a date there is no number to take the logarithm of.
+            if (xScale == ChartScale::Log && !position.isNull() && !numeric(position)) {
+                report(xExpr->path, kChartLogRefusal);
+                continue;
+            }
+            point.x = chartPosition(position, xExpr->path, kinds);
             if (!point.x) {
+                continue;
+            }
+            if (xScale == ChartScale::Log && point.x->numerator <= 0) {
+                report(xExpr->path, kChartLogRefusal);
                 continue;
             }
         }
@@ -1198,6 +1210,10 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
         if (!value.isNull()) {
             point.y = chartMagnitude(value, yExpr->path, unit);
             if (!point.y) {
+                continue;
+            }
+            if (yScale == ChartScale::Log && point.y->numerator <= 0) {
+                report(yExpr->path, kChartLogRefusal);
                 continue;
             }
         }

@@ -692,6 +692,52 @@ TEST_CASE("tui::layout::planColumns keeps the gaps and the columns that do not s
     CHECK(layout::planColumns(items, {.length = 40, .gap = 1}) == std::vector<int>{5, 17, 16});
 }
 
+// Pins the widths of every step, with a remainder where a step has one, and of the minimum clamp and the overflow
+// that run after the stretch solve over every column.
+TEST_CASE("tui::layout::planColumns widths through each step and the overflow after it", "[tui][layout]") {
+    SECTION("step 1: natural plus a weighted share, the remainder to the first column") {
+        std::vector<layout::ColumnItem> const items{stretchColumn(5, 5, 2, false, 1),
+                                                    stretchColumn(5, 5, 2, false, 2)};
+        CHECK(layout::planColumns(items, {.length = 21, .gap = 0}) == std::vector<int>{9, 12});
+    }
+    SECTION("step 2: least plus a proportional share, the remainder to the first column with room between") {
+        std::vector<layout::ColumnItem> const even{stretchColumn(10, 4, 2), stretchColumn(10, 4, 2),
+                                                   stretchColumn(10, 4, 2)};
+        CHECK(layout::planColumns(even, {.length = 16, .gap = 0}) == std::vector<int>{6, 5, 5});
+        std::vector<layout::ColumnItem> const rigidFirst{stretchColumn(6, 6, 2), stretchColumn(10, 4, 2),
+                                                         stretchColumn(10, 4, 2)};
+        CHECK(layout::planColumns(rigidFirst, {.length = 19, .gap = 0}) == std::vector<int>{6, 7, 6});
+    }
+    SECTION("step 3: the deficit from the shrinking columns last first, then from the others") {
+        std::vector<layout::ColumnItem> const items{stretchColumn(12, 12, 4), stretchColumn(12, 10, 4, true),
+                                                    stretchColumn(12, 12, 2, true), stretchColumn(12, 12, 6)};
+        CHECK(layout::planColumns(items, {.length = 30, .gap = 0}) == std::vector<int>{12, 4, 2, 12});
+        CHECK(layout::planColumns(items, {.length = 20, .gap = 0}) == std::vector<int>{8, 4, 2, 6});
+    }
+    SECTION("step 4: every column at its floor, then squeezed from the last down to its minimum") {
+        std::vector<layout::ColumnItem> items{stretchColumn(12, 12, 4), stretchColumn(12, 10, 4, true),
+                                              stretchColumn(12, 12, 2, true), stretchColumn(12, 12, 6)};
+        for (auto& item : items) {
+            item.minimum = 1;
+        }
+        CHECK(layout::planColumns(items, {.length = 10, .gap = 0}) == std::vector<int>{4, 4, 1, 1});
+    }
+    SECTION("fixed and content columns beside the stretch ones, through the minimum clamp and the overflow") {
+        layout::ColumnItem wrapping = stretchColumn(10, 6, 3);
+        wrapping.minimum = 4;
+        layout::ColumnItem shrinking = stretchColumn(8, 8, 4, true, 2);
+        shrinking.minimum = 1;
+        std::vector<layout::ColumnItem> const items{
+            layout::ColumnItem{.sizing = Sizing::fixed(5), .natural = 5, .minimum = 3},
+            layout::ColumnItem{.sizing = Sizing::content(), .natural = 7, .minimum = 2}, wrapping, shrinking};
+        CHECK(layout::planColumns(items, {.length = 40, .gap = 1}) == std::vector<int>{5, 7, 13, 12});
+        CHECK(layout::planColumns(items, {.length = 30, .gap = 1}) == std::vector<int>{5, 7, 7, 8});
+        CHECK(layout::planColumns(items, {.length = 25, .gap = 1}) == std::vector<int>{5, 7, 6, 4});
+        CHECK(layout::planColumns(items, {.length = 18, .gap = 1}) == std::vector<int>{5, 5, 4, 1});
+        CHECK(layout::planColumns(items, {.length = 10, .gap = 1}) == std::vector<int>{3, 2, 4, 1});
+    }
+}
+
 TEST_CASE("tui::layout::planColumns holds its invariants on random input", "[tui][layout]") {
     Draws draws;
     for (int round = 0; round < 3'000; ++round) {

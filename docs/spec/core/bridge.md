@@ -210,11 +210,17 @@ itself — and nothing else — is wrapped in a `try`/`catch (const std::excepti
 on a throw it records `outcome = Outcome::Failed` (`error = exc.what()`,
 `result` empty) for loggable actions and rethrows unchanged, so the exception
 still resolves the `Completion` through `onError` — the journal entry is a side
-effect of the attempt, not a change to error propagation. Serialising the result and recording `outcome = Outcome::Succeeded`
-run after that `try`, because by then the mutation has committed: a sink whose
-`append` throws, or a result that will not serialise, resolves the `Completion`
-through `onError` with `morph::model::ActionRecordingError` rather than being
-reported — and journaled — as the model refusing the action. Mirrors
+effect of the attempt, not a change to error propagation. Boxing the result for
+the `Completion` (`detail::boxCommittedResult`), serialising it and recording
+`outcome = Outcome::Succeeded` run after that `try`, because by then the
+mutation has committed: a box that cannot be allocated or a result whose move
+throws, a sink whose `append` throws, or a result that will not serialise,
+resolves the `Completion` through `onError` with
+`morph::model::ActionRecordingError` rather than being reported — and
+journaled — as the model refusing the action. A failure to box leaves no entry,
+since a `Succeeded` entry carries the result; `localTaskOp` boxes through the
+same function. Test: `an ordinary handler's result that fails to move after the
+commit is a recording failure, not a rejection`. Mirrors
 `ActionDispatcher::registerAction`'s runner (`registry.md`) for remote
 topologies. See [journal.md, "A refused recording is not an execution
 failure"](../journal/journal.md#a-refused-recording-is-not-an-execution-failure)

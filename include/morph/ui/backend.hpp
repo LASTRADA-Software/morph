@@ -1048,6 +1048,14 @@ public:
     ///        backend has not realized.
     virtual void setExistingKeys(std::vector<Key> const& keys) { static_cast<void>(keys); }
 
+    /// @brief Tells the backend which of the keys `setExistingKeys` gave are heading rows, realized or not, so a
+    ///        range and select-all over rows it has not realized leave them out. Called right after every
+    ///        `setExistingKeys` for a table over `rows`, whose row views the mount holds for every key; it replaces
+    ///        the keys told before. A table over a `TableSource` never calls it: a row's kind is known there only once
+    ///        its row is realized, through `setRowHeading` and `setRowSummary`.
+    /// @param keys The heading keys among the existing ones, in any order; empty for none.
+    virtual void setPassiveKeys(std::vector<Key> const& keys) { static_cast<void>(keys); }
+
     /// @brief Sets what a `Multiple` table's `Ctrl+A` calls in place of selecting the rows the backend holds and
     ///        reporting them: the caller selects the whole view, and sets the selection back through `setSelection`.
     ///        A backend that does not take it selects as before.

@@ -49,9 +49,11 @@ struct morph::units::UnitTraits<gallery::Unit> {
             case gallery::Unit::kg:
                 return {"kg", "kg", 3};
             case gallery::Unit::g:
+            default:
+                // `default:` only for -Wswitch-default; every unit is listed, so -Wswitch-enum still names this
+                // switch when one is added.
                 return {"g", "g", 1};
         }
-        return {"?", "?", 1};
     }
 
     /// @brief Grams convert to kilograms, which puts a unit selector on every mass field.

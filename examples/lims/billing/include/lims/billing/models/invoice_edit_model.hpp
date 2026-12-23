@@ -20,16 +20,17 @@ namespace lims {
 /// @brief One clerk's editing of one draft invoice: the lease and the edits it allows.
 ///
 /// One private instance per editor (a screen registers its own). The instance names its lease with a token of its
-/// own, so a second instance of the same principal is another editor. Destroying the instance releases its lease:
-/// that is what happens when its screen unmounts, and when the server reclaims the instance because the connection
-/// that registered it closed. A lease also lapses fifteen minutes after its last edit, with no timer: an expired
-/// lease is free to the next `LeaseInvoice`.
+/// own, so a second instance of the same principal is another editor. When the server reclaims the instance (its
+/// screen unmounts, or the connection that registered it closes), it runs `ReleaseInvoice` on it first, so the lease
+/// is released by an action and a clerk watching it is told. Where no server reclaims it (a local backend),
+/// destroying the instance releases the lease it still holds, and nobody is told. A lease also lapses fifteen minutes
+/// after its last edit, with no timer: an expired lease is free to the next `LeaseInvoice`.
 class InvoiceEditModel {
 public:
     /// @brief Names this editor with a fresh random token.
     InvoiceEditModel();
 
-    /// @brief Deletes this editor's lease. A failure is logged, never thrown.
+    /// @brief Deletes the lease this editor still holds. A failure is logged, never thrown.
     ~InvoiceEditModel();
     InvoiceEditModel(InvoiceEditModel const&) = delete;
     InvoiceEditModel& operator=(InvoiceEditModel const&) = delete;
@@ -93,6 +94,7 @@ BRIDGE_DECLARE_ACTION(lims::InvoiceEditModel, lims::LeaseInvoice, "LeaseInvoice"
 BRIDGE_REGISTER_EFFECTS(lims::LeaseInvoice, ::morph::effects::changes<lims::InvoiceLeaseView>)
 BRIDGE_DECLARE_ACTION(lims::InvoiceEditModel, lims::ReleaseInvoice, "ReleaseInvoice")
 BRIDGE_REGISTER_EFFECTS(lims::ReleaseInvoice, ::morph::effects::changes<lims::InvoiceLeaseView>)
+BRIDGE_REGISTER_RECLAIM(lims::InvoiceEditModel, lims::ReleaseInvoice)
 BRIDGE_DECLARE_ACTION(lims::InvoiceEditModel, lims::RemoveInvoiceLine, "RemoveInvoiceLine")
 BRIDGE_REGISTER_EFFECTS(lims::RemoveInvoiceLine, ::morph::effects::updates<lims::InvoiceView>,
                         ::morph::effects::changes<lims::BillableLineView>)

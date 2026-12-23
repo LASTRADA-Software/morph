@@ -381,31 +381,88 @@ std::vector<bool> stableTargets(std::vector<std::size_t> const& sequence) {
     return stable;
 }
 
-void reorderChildren(ContainerWidget& container, std::vector<Widget*>& current, std::vector<Widget*> const& target) {
-    std::unordered_map<Widget const*, std::size_t> targetOf;
-    for (std::size_t i = 0; i < target.size(); ++i) {
-        targetOf.emplace(target.at(i), i);
+namespace {
+
+// How many of a fixed set of places are taken, with the count before any place in O(log n): a Fenwick tree.
+class TakenPlaces {
+public:
+    // One place per entry of `takenAtStart`, taken where it is true; built in one pass over the places.
+    // `steps` counts the tree nodes visited.
+    TakenPlaces(std::vector<bool> const& takenAtStart, std::size_t& steps)
+        : _tree(takenAtStart.size() + 1, 0), _steps{&steps} {
+        for (std::size_t place = 0; place < takenAtStart.size(); ++place) {
+            _tree.at(place + 1) = takenAtStart.at(place) ? 1 : 0;
+        }
+        for (std::size_t node = 1; node < _tree.size(); ++node) {
+            if (std::size_t const parent = node + (node & (~node + 1)); parent < _tree.size()) {
+                _tree.at(parent) += _tree.at(node);
+            }
+            ++*_steps;
+        }
     }
+
+    void take(std::size_t place) {
+        for (std::size_t node = place + 1; node < _tree.size(); node += node & (~node + 1)) {
+            ++_tree.at(node);
+            ++*_steps;
+        }
+    }
+
+    void release(std::size_t place) {
+        for (std::size_t node = place + 1; node < _tree.size(); node += node & (~node + 1)) {
+            --_tree.at(node);
+            ++*_steps;
+        }
+    }
+
+    // How many places before `place` are taken.
+    [[nodiscard]] std::size_t before(std::size_t place) const {
+        std::size_t count = 0;
+        for (std::size_t node = place; node > 0; node -= node & (~node + 1)) {
+            count += _tree.at(node);
+            ++*_steps;
+        }
+        return count;
+    }
+
+private:
+    std::vector<std::size_t> _tree;
+    std::size_t* _steps;
+};
+
+// Up to this many children, a linear search for each one costs less than the position index, whose dozen
+// allocations are paid however short the list is; a table reorders the few cells of each of its rows.
+constexpr std::size_t kFewChildren = 32;
+
+// `reorderChildren` over at most `kFewChildren` children: each child is found by a linear search, and `current` is
+// kept equal to the container's order after every move. The moves are the position index's: each moved child goes
+// directly before its successor in the target order, from the back.
+void reorderFew(ContainerWidget& container, std::vector<Widget*>& current, std::vector<Widget*> const& target,
+                std::size_t& steps) {
+    std::size_t const count = current.size();
+    auto const indexIn = [&steps, count](std::vector<Widget*> const& list, Widget const* child) {
+        steps += count;
+        auto const found = std::ranges::find(list, child);
+        if (found == list.end()) {
+            throw std::out_of_range{"morph::ui: a reordered child is not among the container's children"};
+        }
+        return static_cast<std::size_t>(found - list.begin());
+    };
     std::vector<std::size_t> sequence;
-    sequence.reserve(current.size());
+    sequence.reserve(count);
     for (Widget const* const child : current) {
-        sequence.push_back(targetOf.at(child));
+        sequence.push_back(indexIn(target, child));
     }
     std::vector<bool> const stable = stableTargets(sequence);
-    auto const indexOf = [&current](Widget const* child) {
-        return static_cast<std::size_t>(std::ranges::find(current, child) - current.begin());
-    };
-    // From the back: each moved child goes directly before its successor in the target order, which is already
-    // in place, so one move per unstable child suffices.
-    for (std::size_t position = target.size(); position-- > 0;) {
+    for (std::size_t position = count; position-- > 0;) {
         if (stable.at(position)) {
             continue;
         }
         Widget* const moving = target.at(position);
-        std::size_t const from = indexOf(moving);
-        std::size_t destination = current.size() - 1;
-        if (position + 1 < target.size()) {
-            std::size_t const before = indexOf(target.at(position + 1));
+        std::size_t const from = indexIn(current, moving);
+        std::size_t destination = count - 1;
+        if (position + 1 < count) {
+            std::size_t const before = indexIn(current, target.at(position + 1));
             destination = from < before ? before - 1 : before;
         }
         if (destination == from) {
@@ -415,6 +472,173 @@ void reorderChildren(ContainerWidget& container, std::vector<Widget*>& current, 
         current.erase(current.begin() + static_cast<std::ptrdiff_t>(from));
         current.insert(current.begin() + static_cast<std::ptrdiff_t>(destination), moving);
     }
+}
+
+// Where the stable children of a reorder sit, and which of them each moved child goes in front of.
+struct PlaceLayout {
+    std::vector<std::size_t> anchorOf;  // anchorOf.at(p): the current index of the anchor of the child wanted at p
+    std::vector<std::size_t> ahead;     // ahead.at(a): the moved children in front of the stable child at a
+    std::vector<std::size_t> first;     // first.at(a): the first target position anchored at a
+    std::vector<std::size_t> start;     // start.at(a): the first place of the group that ends at a
+};
+
+// The layout of `reorderChildren`'s places for the children @p stable marks by target position, @p origin giving
+// each target position's current index. Index `count` stands for the end, past every child.
+PlaceLayout layoutPlaces(std::vector<bool> const& stable, std::vector<std::size_t> const& origin) {
+    std::size_t const count = origin.size();
+    PlaceLayout layout{
+        .anchorOf = std::vector<std::size_t>(count, count),
+        .ahead = std::vector<std::size_t>(count + 1, 0),
+        .first = std::vector<std::size_t>(count + 1, 0),
+        .start = std::vector<std::size_t>(count + 1, 0),
+    };
+    std::size_t groupStart = 0;
+    for (std::size_t position = 0; position < count; ++position) {
+        if (!stable.at(position)) {
+            continue;
+        }
+        std::size_t const anchor = origin.at(position);
+        for (std::size_t moved = groupStart; moved < position; ++moved) {
+            layout.anchorOf.at(moved) = anchor;
+        }
+        layout.ahead.at(anchor) = position - groupStart;
+        layout.first.at(anchor) = groupStart;
+        groupStart = position + 1;
+    }
+    layout.ahead.at(count) = count - groupStart;
+    layout.first.at(count) = groupStart;
+    for (std::size_t index = 0; index < count; ++index) {
+        layout.start.at(index + 1) = layout.start.at(index) + layout.ahead.at(index) + 1;
+    }
+    return layout;
+}
+
+}  // namespace
+
+void reorderChildren(ContainerWidget& container, std::vector<Widget*>& current, std::vector<Widget*> const& target,
+                     ReorderWork* work) {
+    std::size_t unused = 0;
+    std::size_t& steps = work != nullptr ? work->steps : unused;
+    // Children already in order take no move, and finding that out takes no allocation: every container a mount
+    // fills, and every reconcile that keeps the order, ends here.
+    steps += current.size();
+    if (current == target) {
+        return;
+    }
+    if (current.size() <= kFewChildren) {
+        reorderFew(container, current, target, steps);
+        return;
+    }
+    std::unordered_map<Widget const*, std::size_t> targetOf;
+    for (std::size_t i = 0; i < target.size(); ++i) {
+        targetOf.emplace(target.at(i), i);
+    }
+    std::size_t const count = current.size();
+    std::vector<std::size_t> sequence;
+    sequence.reserve(count);
+    for (Widget const* const child : current) {
+        sequence.push_back(targetOf.at(child));
+    }
+    std::vector<bool> const stable = stableTargets(sequence);
+    std::vector<std::size_t> origin(count);  // origin.at(p): the current index of the child wanted at p
+    for (std::size_t i = 0; i < count; ++i) {
+        origin.at(sequence.at(i)) = i;
+    }
+    steps += count;
+
+    // The container's order is kept as places in a fixed order, so a child's index is the number of taken places
+    // before its own. A child that moves goes directly before its successor in the target order, which then never
+    // moves again; so the moved children that end up in front of one stable child (its anchor), or at the end,
+    // are known up front, and get places of their own, in target order, just before the anchor's. The stable
+    // child at current index a sits at place `start[a] + ahead[a]`, the moved child at p at `start[a] + p -
+    // first[a]`, a being its anchor and `first[a]` the first target position anchored there.
+    PlaceLayout const layout = layoutPlaces(stable, origin);
+    std::vector<std::size_t> const& anchorOf = layout.anchorOf;
+    std::vector<std::size_t> const& ahead = layout.ahead;
+    std::vector<std::size_t> const& first = layout.first;
+    std::vector<std::size_t> const& start = layout.start;
+    steps += 2 * count;
+    std::size_t const places = start.at(count) + ahead.at(count);
+    auto const movedPlace = [&](std::size_t position) {
+        std::size_t const anchor = anchorOf.at(position);
+        return start.at(anchor) + position - first.at(anchor);
+    };
+
+    std::vector<std::size_t> placeOf(count);  // placeOf.at(p): the place of the child wanted at p
+    std::vector<bool> takenAtStart(places, false);
+    for (std::size_t position = 0; position < count; ++position) {
+        std::size_t const index = origin.at(position);
+        placeOf.at(position) = start.at(index) + ahead.at(index);
+        takenAtStart.at(placeOf.at(position)) = true;
+    }
+    steps += count;
+    TakenPlaces taken{takenAtStart, steps};
+    // The children in the order of their places, which is the container's order.
+    auto const containerOrder = [&] {
+        std::vector<Widget*> byPlace(places, nullptr);
+        for (std::size_t position = 0; position < count; ++position) {
+            byPlace.at(placeOf.at(position)) = target.at(position);
+        }
+        std::vector<Widget*> order;
+        order.reserve(count);
+        std::ranges::copy_if(byPlace, std::back_inserter(order), [](Widget const* child) { return child != nullptr; });
+        steps += places;
+        return order;
+    };
+
+    // From the back: each moved child goes directly before its successor in the target order, which is already
+    // in place, so one move per unstable child suffices.
+    for (std::size_t position = count; position-- > 0;) {
+        if (stable.at(position)) {
+            continue;
+        }
+        std::size_t const from = taken.before(placeOf.at(position));
+        std::size_t destination = count - 1;
+        if (position + 1 < count) {
+            std::size_t const before = taken.before(placeOf.at(position + 1));
+            destination = from < before ? before - 1 : before;
+        }
+        if (destination != from) {
+            try {
+                container.moveChild(*target.at(position), destination);
+            } catch (...) {
+                current = containerOrder();
+                throw;
+            }
+        }
+        // A child already directly before its successor takes its new place too: no other child lies between.
+        taken.release(placeOf.at(position));
+        placeOf.at(position) = movedPlace(position);
+        taken.take(placeOf.at(position));
+    }
+    current = containerOrder();
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the chain's children, then the order to put first.
+std::vector<Widget*> chainChildrenInOrder(std::vector<Widget*> const& children, std::vector<Widget*> const& order,
+                                          ReorderWork* work) {
+    std::size_t unused = 0;
+    std::size_t& steps = work != nullptr ? work->steps : unused;
+    std::unordered_set<Widget const*> const onChain(children.begin(), children.end());
+    std::unordered_set<Widget const*> placed;
+    placed.reserve(children.size());
+    steps += children.size();
+    std::vector<Widget*> next;
+    next.reserve(children.size());
+    std::ranges::copy_if(order, std::back_inserter(next), [&](Widget const* child) {
+        ++steps;
+        if (!onChain.contains(child)) {
+            return false;
+        }
+        ++steps;
+        return true;
+    });
+    placed.insert(next.begin(), next.end());
+    std::ranges::copy_if(children, std::back_inserter(next), [&](Widget const* child) {
+        ++steps;
+        return !placed.contains(child);
+    });
+    return next;
 }
 
 Widget* Mounter::mount(reactive::Scope& scope, Node const& node, ContainerWidget* parent) {
@@ -726,14 +950,7 @@ void Mounter::reorderChain(Widget const& container, std::vector<Widget*> const& 
     if (found == _chain.end()) {
         return;
     }
-    std::vector<Widget*>& children = found->second.children;
-    std::vector<Widget*> next;
-    next.reserve(children.size());
-    std::ranges::copy_if(order, std::back_inserter(next),
-                         [&children](Widget const* child) { return std::ranges::contains(children, child); });
-    std::ranges::copy_if(children, std::back_inserter(next),
-                         [&next](Widget const* child) { return !std::ranges::contains(next, child); });
-    children = std::move(next);
+    found->second.children = chainChildrenInOrder(found->second.children, order);
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): a container's children are walked in turn.

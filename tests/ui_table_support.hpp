@@ -354,6 +354,19 @@ private:
 struct RowsFixture {
     RowsFixture() { session.setLocale("en"); }
 
+    RowsFixture(RowsFixture const&) = delete;
+    RowsFixture& operator=(RowsFixture const&) = delete;
+    RowsFixture(RowsFixture&&) = delete;
+    RowsFixture& operator=(RowsFixture&&) = delete;
+
+    /// @brief Fails the test when anything it ran attached to, or was delivered, a completion off that completion's
+    ///        owner; not while the test is already leaving with an exception.
+    ~RowsFixture() {
+        if (std::uncaught_exceptions() == 0) {
+            CHECK(offOwner() == 0);
+        }
+    }
+
     morph::testing::StepExecutor owner;
     reactive::Runtime runtime{owner};
     reactive::testing::ManualScheduler scheduler;
@@ -593,19 +606,23 @@ public:
         return **got;
     }
 
-    /// @brief How often the runtime reported a misuse at @p site since the first call, which installs the recorder
-    ///        that counts them in place of a debug build's assertion.
+    /// @brief How often the runtime reported a misuse at @p site since the fixture was built.
     /// @param site One of the `site::` constants.
-    /// @return The count; 0 on the first call.
-    std::size_t reported(std::string_view site) {
-        if (!probe) {
-            probe.emplace(owner.coreExecutor());
-        }
-        return probe->count(site);
+    /// @return The count.
+    [[nodiscard]] std::size_t reported(std::string_view site) const { return probe.count(site); }
+
+    /// @brief How often a completion was attached, linked or delivered off its owner since the fixture was built,
+    ///        which a build with assertions aborts on. Whatever executor a table-state store delivers on, the session
+    ///        takes its answers on the owner, so this stays 0.
+    /// @return The count.
+    [[nodiscard]] std::size_t offOwner() const {
+        return probe.count("Completion::attach") + probe.count("Completion::deliver") +
+               probe.count("Completion::linkStop") + probe.count("Completion::linkCancel");
     }
 
-    /// @brief The recorder `reported` installs; last, so it is uninstalled first.
-    std::optional<morph::testing::OwnerProbeRecorder> probe;
+    /// @brief The recorder that counts the runtime's owner checks in place of a debug build's assertion, for the
+    ///        fixture's whole life; last, so it is uninstalled first.
+    morph::testing::OwnerProbeRecorder probe{owner.coreExecutor()};
 };
 
 /// @brief A preferences store that keeps its entries in memory and lets a test list, read, erase and fail them, which
@@ -1690,13 +1707,20 @@ inline std::string pageJsonRenaming(std::string revision, std::int64_t offset, s
 /// @param columns  The columns the page holds.
 /// @param unloaded The rows with unloaded levels, by index into the page's rows.
 /// @param failed   The levels whose load failed.
+/// @param leveled  The one column of a level, whose cell is `null` in each unloaded row, as a server writes it.
 /// @return The page's JSON.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a page's numbers, in the order a page names them.
 inline std::string pageJsonUnloaded(std::string revision, std::int64_t offset, std::int64_t count, std::int64_t total,
                                     std::vector<std::string> const& columns,
                                     std::vector<table::UnloadedRow> const& unloaded,
-                                    std::vector<std::string> const& failed) {
+                                    std::vector<std::string> const& failed, std::string_view leveled = "c3") {
     table::GenericPage page = pageAt(std::move(revision), offset, count, total, columns);
+    if (auto const found = std::ranges::find(columns, leveled); found != columns.end()) {
+        auto const at = static_cast<std::size_t>(found - columns.begin());
+        for (auto const& row : unloaded) {
+            page.rows.at(static_cast<std::size_t>(row.index)).at(at) = table::Cell{};
+        }
+    }
     page.unloadedRows = unloaded;
     page.failed = failed;
     return glz::write_json(page).value_or("");

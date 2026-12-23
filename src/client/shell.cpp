@@ -702,9 +702,9 @@ private:
                                   _appDocument->shell->principal || _appDocument->shell->help);
         _headInPage = declaredBar || (_appDocument && !_appDocument->tours.empty());
         ++_workspaceNumber;
-        _workspace =
-            std::make_unique<ui::Workspace>(_context->runtime(), *_backend, *_host, std::move(tabs), &_frame->page(),
-                                            _headInPage ? ui::HeadPlacement::InPage : ui::HeadPlacement::External);
+        _workspace = std::make_unique<ui::Workspace>(
+            _context->runtime(), *_backend, *_host, std::move(tabs), &_frame->page(),
+            _headInPage ? ui::HeadPlacement::InPageTitled : ui::HeadPlacement::External);
         if (_customChrome) {
             _customChrome->attach(&_workspace->model());
             probeCustomScreens();
@@ -1300,6 +1300,12 @@ private:
     // changing).
     void showActiveHead() {
         if (_headInPage) {
+            // The head is the page's, but the page area is still the frame's: it is drawn on the surface the active
+            // screen asks for. The read tracks the active tab, so one effect follows every tab change.
+            if (!_pageSurface) {
+                _pageSurface = std::make_unique<reactive::Effect>(
+                    _context->runtime(), [this] { _frame->setPageSurface(_workspace->activePageSurface()); });
+            }
             return;
         }
         std::optional<ui::WorkspaceTabId> const active = _workspace->model().active().peek();
@@ -1344,6 +1350,7 @@ private:
     // The head row's own mount and its comparison key, always reset together: resetting one without the other would
     // leave the guard above comparing against a tab id from a Workspace instance that no longer exists.
     void resetHead() {
+        _pageSurface.reset();
         _pageInset.reset();
         _titleSpans.reset();
         _headShown.reset();
@@ -1861,6 +1868,9 @@ private:
     std::unique_ptr<reactive::Effect> _pageInset;
     // Shows the frame's title as the active tab's runs; goes with `_head`.
     std::unique_ptr<reactive::Effect> _titleSpans;
+    // Draws the frame's page area on the active screen's page surface while the head is in the page; reset with the
+    // head, ahead of the workspace it reads.
+    std::unique_ptr<reactive::Effect> _pageSurface;
     std::optional<ui::WorkspaceTabId> _headTab;
     // Whether a sign-in or sign-out has reloaded the catalog, and whether the session is now signed in.
     bool _changed = false;

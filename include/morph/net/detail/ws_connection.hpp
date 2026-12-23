@@ -293,7 +293,7 @@ inline void closeAfterFlush(std::shared_ptr<LoopConnection> const& conn) {
 /// @p timeout bounds the whole read, from the first byte to the terminator:
 /// a loop timer closes the socket when it runs out, so a peer that dribbles
 /// one byte at a time cannot stretch the handshake past it. The header is
-/// capped at 64 KiB, checked before each read, like `readHttpHeaderBlock`.
+/// capped at 64 KiB, checked before each read.
 /// @param conn    The connection; must have no other read outstanding.
 /// @param timeout Bound on the whole read; zero disables it.
 /// @return The header and any bytes read past it, or `std::nullopt` if the

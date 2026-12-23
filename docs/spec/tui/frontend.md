@@ -116,8 +116,8 @@ width: the terminal does not wrap it, so it has no unbreakable segment to keep w
 | DropZone | a dashed frame around its children | a paste while it has the focus is a drop (see below) |
 
 **A chart in cells.** The plot fills the widget below `yLabel` (its own row, when given) and above the points'
-labels and the legend. A gutter at the left, at most 8 columns, holds the lines' labels when three or more label
-the axis and the ticks' otherwise, right-aligned; with ticks, a line's label is written at the right end of its row,
+labels and the legend. A gutter at the left, at most 8 columns, holds the lines' labels when `yTicks` is empty and
+three or more lines label the axis, and the ticks' otherwise, right-aligned; with ticks, a line's label is written at the right end of its row,
 over the line. A value lands on row `round((yMax − y) / (yMax − yMin) × (rows − 1))` of the plot, a position on
 column `round((x − xMin) / (xMax − xMin) × (columns − 1))`. A line is a row of `─` (solid), `╌` (dashed) or `┄`
 (dotted) in its tone's style, muted for neutral; two lines on one row draw the one of the more severe tone, and its
@@ -126,10 +126,19 @@ default as a true colour, since the terminal theme has no chart colours); a mark
 with its note two cells after it when it fits; a clipped point is `△` on the top row or `▽` on the bottom one. A
 point is drawn over a line in the same cell, and of two points in one cell the marked one, else the later. Points
 are not joined: a cell is about twice as tall as it is wide, and box characters between cells would draw slopes
-that are not there. The points' labels take the row below the plot, each skipped when it would overlap the last one
-drawn and the newest always drawn; the legend row (two or more series) is each glyph beside its label. At the
+that are not there. The horizontal axis's ticks and the points' labels take the row below the plot, each centred on
+its column, skipped when it would overlap the last one drawn and the rightmost always drawn; the legend row (two or more series) is each glyph beside its label. At the
 content height a value is placed to within a fraction of the range, so the summary carries what a reader must not
 miss, and a document that needs the values shows a table too.
+
+**Bands and x lines in cells.** A band fills every cell of its rows, from `rowOf(to)` to `rowOf(from)` both
+included, with `░` in its tone's style (muted for neutral) before anything else is drawn, so a bar, a line, a point
+or a label drawn later replaces the shade in its cell; its label is written at the left of its top row. An x line is
+the column `columnOf(value)` from the plot's top row to its bottom, `│` (solid), `╎` (dashed) or `┆` (dotted) in its
+tone's style, drawn before the horizontal lines, so a cell where the two cross keeps the horizontal line's glyph,
+and, as they do, leaving a bar's cells alone; its label is written on
+the top row after the column, or before it where the plot's right edge leaves no room, and not at all where neither
+fits. Positions on a logarithmic axis arrive as logarithms, so the same linear `rowOf` and `columnOf` place them.
 
 **Bars in cells.** A `Bars` series is a run of block characters per position, drawn before the lines and the points.
 A group of *n* `Bars` series takes `n × w` columns, `w = max(1, ⌊0.8 × barSlot ÷ (xMax − xMin) × (columns − 1) ÷ n⌋)`

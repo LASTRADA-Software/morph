@@ -310,6 +310,9 @@ void TableImpl::setRowHeading(ui::Widget& row) {
         throw std::logic_error{"morph::qt_quick: setRowHeading of a widget that is not this table's row"};
     }
     tableRow->write("heading", true);
+    if (tableRow->key()) {
+        _passiveKeys.insert(*tableRow->key());
+    }
     mark(*tableRow);
 }
 
@@ -320,7 +323,7 @@ void TableImpl::setRowSummary(ui::Widget& row) {
     }
     tableRow->write("summary", true);
     if (tableRow->key()) {
-        _summaryKeys.insert(*tableRow->key());
+        _passiveKeys.insert(*tableRow->key());
     }
     mark(*tableRow);
 }
@@ -493,6 +496,11 @@ void TableImpl::setOnCopy(std::function<void()> onCopy) {
 void TableImpl::setExistingKeys(std::vector<ui::Key> const& keys) {
     _existingKeys = std::unordered_set<ui::Key>{keys.begin(), keys.end()};
     _existingOrder = keys;
+}
+
+void TableImpl::setPassiveKeys(std::vector<ui::Key> const& keys) {
+    // The mount tells every heading of a table over rows, so the keys told replace those realized rows showed.
+    _passiveKeys = std::unordered_set<ui::Key>{keys.begin(), keys.end()};
 }
 
 void TableImpl::setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) {
@@ -924,8 +932,8 @@ std::vector<ui::Key> TableImpl::existingSelection() const {
     }
     std::vector<ui::Key> keys;
     for (ui::Key const& key : _requested) {
-        // Below a virtualized table's threshold (_existingKeys empty: mount.hpp never calls setExistingKeys
-        // there), every key that exists already has a realized row, so the realized-children check alone is
+        // Below a virtualized table's threshold (_existingKeys empty: the mount empties it as the table falls below
+        // it), every key that exists already has a realized row, so the realized-children check alone is
         // exactly right. Above it, a key can exist in the data with no realized row right now -- it is merely
         // dewindowed, not gone -- and must not be dropped from the selection just because its row is off-screen;
         // _existingKeys (the full key set, realized or not) is what tells the two cases apart.
@@ -937,11 +945,12 @@ std::vector<ui::Key> TableImpl::existingSelection() const {
 }
 
 std::vector<ui::Key> TableImpl::rowKeys() const {
-    // Below a virtualized table's threshold every row is realized, in row order. A summary row is never selected.
+    // Below a virtualized table's threshold every row is realized, in row order. A heading or summary row is never
+    // selected, also once its row is released.
     if (!_existingOrder.empty()) {
         std::vector<ui::Key> keys;
         for (ui::Key const& key : _existingOrder) {
-            if (!_summaryKeys.contains(key)) {
+            if (!_passiveKeys.contains(key)) {
                 keys.push_back(key);
             }
         }

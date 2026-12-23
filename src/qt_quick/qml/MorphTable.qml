@@ -578,15 +578,9 @@ MorphWidget {
     // A stretch column starts from its content. It has a natural width `n` (the larger of its header and its widest
     // cell), a least width `l` (`n` in a column that does not wrap; in one that does, the widest word of its cells,
     // never under the header) and a floor `f` (the header, or the 8 units alone with `shrink`, so the column can be
-    // narrower than its header, which then elides). With `L` the width left after the fixed and content columns:
-    //  1. `L >= sum(n)`: each is `n` plus its weighted share of `L - sum(n)`.
-    //  2. `sum(l) <= L < sum(n)`: each is `l` plus the share `(n - l) * (L - sum(l)) / (sum(n) - sum(l))` of the room
-    //     between its widths.
-    //  3. `sum(f) <= L < sum(l)`: each starts at `l`, and the deficit is taken from the columns with `shrink`, last
-    //     first, each down to `f`, then from the others in the same order.
-    //  4. `L < sum(f)`: each is `f`, and the columns scroll sideways.
-    // In steps 1 to 3 the stretch columns add up to `L` exactly, and no column narrows as the table widens. Columns
-    // wider in sum than the table by a pixel or more scroll sideways (`hflick`).
+    // narrower than its header, which then elides). `MorphColumnFit` shares the width left after the fixed and content
+    // columns among them by `ui::stretchWidths`, the rule the mount and the terminal use. Columns wider in sum than the
+    // table by a pixel or more scroll sideways (`hflick`).
     //
     // Each column's widths, read from the caches and the headers, never from the table's own width.
     // The width a column's header asks for, padding included, and never under 8 units. A sortable header keeps room for
@@ -632,7 +626,7 @@ MorphWidget {
                 floor = column.shrink === true ? 8 * Theme.unitWidth : header
             }
             out.push({"kind": column.kind, "natural": natural, "least": least, "floor": floor,
-                      "weight": Math.max(1, column.amount)})
+                      "weight": Math.max(1, column.amount), "shrink": column.shrink === true})
         }
         return out
     }
@@ -642,71 +636,20 @@ MorphWidget {
         const out = []
         const stretch = []
         let used = 0
-        for (let i = 0; i < metrics.length; ++i) {
-            if (metrics[i].kind === 2) {
-                out.push(0)
-                stretch.push(i)
-            } else {
-                out.push(metrics[i].natural)
-                used += metrics[i].natural
-            }
+        for (const metric of metrics) {
+            out.push(metric.kind === 2 ? 0 : metric.natural)
+            if (metric.kind === 2)
+                stretch.push(metric)
+            else
+                used += metric.natural
         }
         if (stretch.length === 0)
             return out
-        const left = Math.max(0, total - used)
-        let natural = 0
-        let least = 0
-        let floor = 0
-        let weights = 0
-        for (const i of stretch) {
-            natural += metrics[i].natural
-            least += metrics[i].least
-            floor += metrics[i].floor
-            weights += metrics[i].weight
-        }
-        // The last column a step changes takes what the others leave, so the stretch columns add up to `left` exactly
-        // rather than to within the rounding of the quotients.
-        let last = -1
-        if (left >= natural) {
-            for (const i of stretch) {
-                out[i] = metrics[i].natural + (left - natural) * metrics[i].weight / weights
-                last = i
-            }
-        } else if (left >= least) {
-            for (const i of stretch) {
-                const m = metrics[i]
-                out[i] = m.least + (m.natural - m.least) * (left - least) / (natural - least)
-                if (m.natural > m.least)
-                    last = i
-            }
-        } else if (left >= floor) {
-            for (const i of stretch)
-                out[i] = metrics[i].least
-            let deficit = least - left
-            for (const gives of [true, false]) {
-                for (let k = stretch.length - 1; k >= 0 && deficit > 0; --k) {
-                    const i = stretch[k]
-                    if ((root.columns[i].shrink === true) !== gives)
-                        continue
-                    const take = Math.min(out[i] - metrics[i].floor, deficit)
-                    if (take > 0) {
-                        out[i] -= take
-                        deficit -= take
-                        last = Math.max(last, i)
-                    }
-                }
-            }
-        } else {
-            for (const i of stretch)
-                out[i] = metrics[i].floor
-        }
-        if (last >= 0) {
-            let others = 0
-            for (const i of stretch) {
-                if (i !== last)
-                    others += out[i]
-            }
-            out[last] = left - others
+        const fitted = MorphColumnFit.stretchWidths(stretch, total - used)
+        let next = 0
+        for (let i = 0; i < metrics.length; ++i) {
+            if (metrics[i].kind === 2)
+                out[i] = fitted[next++]
         }
         return out
     }

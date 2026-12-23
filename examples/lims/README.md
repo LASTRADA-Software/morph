@@ -1047,7 +1047,8 @@ the list's own price.
 publishes, with the event id `lab.AnalysisPublished:<result>:<sample version>`; a unique index refuses a second row
 with the same id. `lims::app::relayLabEvents` runs one `morph::journal::OutboxRelay` pass: `drainOutbox` and
 `markRelayed` are lab's (`drainLabOutbox`, `markLabOutboxRelayed`, which deletes the delivered rows), and the sink is
-`lims::app::BillingEventSink`, which decodes the event and dispatches `RecordBillableLine` through
+the `morph::journal::EventRouter` that `lims::app::labEventRouter` builds, whose route for the event decodes it and
+dispatches `RecordBillableLine` through
 `lims::app::InternalClient`. The client is a `Bridge` over `SimulatedRemoteBackend` into the server's own
 `RemoteServer`, acting as `system:events` with a token the server mints from its own secret, so the line is written
 inside a dispatch: authorized at the edge and by its declared rule (the service role at the site's company, and a
@@ -1058,8 +1059,8 @@ executor of its own, where every call is issued and settled, so `call` may block
 thread that delivers its answer. That owner is an `OwnerStrand` over a one-thread pool, because a `Completion`'s
 owner must be serial and a bare `ThreadPoolExecutor` is not, even with one worker. Billing records each event id in
 `billing_consumed_events` through an `IReplayLedger`, in the line's transaction, so a redelivery answers the line it
-made; two deliveries that race past the lookup are settled by the unique index, whose loser answers the winner's
-line. A result with no price in force (or a client not registered for billing at the company) is billed `Unpriced`
+made; two deliveries that race past the lookup are settled through `morph::offline::applyOnce`: the unique index makes
+the loser's record report `AlreadyRecorded`, so its line rolls back and it answers the winner's line. A result with no price in force (or a client not registered for billing at the company) is billed `Unpriced`
 with no amount rather than refused, because a consumer that refuses an event stops the relay at it. The server relays
 once a second, on a background thread a `QTimer` posts to.
 
@@ -1245,6 +1246,12 @@ and the submission's write are two steps, so a lease taken between them is not r
 submission writes conditionally on the gross it read (a line removed in between is a `Conflict`, not a stale approval
 amount) and the editor's later edits fail their draft check. A lease outlives submission and the holder's role until
 it lapses. Decision 47 is the second instance.
+
+**The release on reclaim is an action.** `BRIDGE_REGISTER_RECLAIM(lims::InvoiceEditModel, lims::ReleaseInvoice)`
+has the server run `ReleaseInvoice` on an editor's instance when it reclaims the instance, on the instance's strand and
+as the principal it was registered for; its destructor's release then finds nothing, and stays for a local backend.
+The lapse on disconnect is therefore told: in `tests/test_invoice_lease.cpp` (hypothesis 3) the second clerk's
+connection hears `Billing_Lease` before it acts. Decision 47's reservation is moved onto the same registration.
 
 ### 38. Posting an invoice: two commits in sequence keep each module's action; one transaction gives the ledger's up (hypothesis 1, first instance)
 
@@ -1560,9 +1567,9 @@ An analysis's reagent use is declared in inventory, per company: a quantity of a
 analysis by its shared id, because lab cannot know items. Lab writes `lab.ResultCaptured` into its outbox in the
 capture's transaction (every capture path writes it: entry, replayed offline capture, a conflict applied anyway), with
 the event id `lab.ResultCaptured:<result>:<sample version>`, so a re-capture is a new event and consumes again. The
-relay's one sink is now `lims::app::LabEventRouter`, which hands each event to the consumer its type is routed to,
-analysis-published to billing and result-captured to inventory, and refuses a type with no route rather than let the
-relay delete it unconsumed. `RecordConsumption`, sent only by the server's own client, takes each recipe line from the
+relay's one sink, the `morph::journal::EventRouter` of `lims::app::labEventRouter`, hands each event to the consumer its
+type is routed to, analysis-published to billing and result-captured to inventory, and refuses a type with no route
+rather than let the relay delete it unconsumed. `RecordConsumption`, sent only by the server's own client, takes each recipe line from the
 lots of the item at the event's site that have not expired (a lot is usable through its expiry instant), first-expiring
 first, each lot's movement conditional on its stock as read; what the lots cannot cover is a shortfall movement (a
 negative quantity naming no lot), not a refusal, because a refused event holds back every event behind it. The cost of
@@ -1623,7 +1630,8 @@ Task 8 must specify both halves of the seam, not the second alone:
   answer the winner's result. It has been needed twice, over two different rows.
 
 That a consumer of another outbox (bookmarks, a CRM) would need both unchanged is inferred from the shape of the two
-copies; it was not measured. Nothing is built for the seam here.
+copies; it was not measured. The once-only half is `morph::offline::applyOnce`, which both consumers and the ledger's
+postings run; the delivery half is not built here.
 
 ### 47. A sample's lots are reserved by the bench that will use them, and the reservation lapses with the bench's instance (hypothesis 3, second instance)
 
@@ -1656,6 +1664,10 @@ from `closeConnection`'s documentation; not measured for either lease), a failur
 released by a crash. And again the lapse is not told: a bench watching `Inventory_Reservation` and `Inventory_Lot` hears
 nothing of a lapse on disconnect over a one-second window, measured on the same connection; a release, which is an
 action, is heard.
+
+The release on reclaim is now an action too: `BRIDGE_REGISTER_RECLAIM(lims::ReservationModel, lims::ReleaseReservation)`,
+as in decision 37, and `tests/test_reservation.cpp` (hypothesis 3) measures the second bench hearing
+`Inventory_Reservation` and `Inventory_Lot` when the holder's connection closes.
 
 The second lease copied the first's mechanism. By a hand count, 42 lines: the token generator (8: `newToken` in
 `inventory/src/models/reservation_model.cpp`), the destructor's release (17: `ReservationModel::~ReservationModel`), the
@@ -1809,16 +1821,30 @@ from the manual), and the ledger reports that as `OutOfRange`.
 The trial balance over 10^7 lines took 3,885 ms with peak memory 41 MB, one run on the same build and machine as
 above; its totals equal the independently accumulated sums exactly.
 
-### 59. Ten screens run on sample data
+### 59. Five screens run on sample data
 
-The files under `screens/stub/` draw an e-signature, sample receipt, an instrument record, the audit trail, the sample
-list, a stability study, a plate layout, result entry, review and approval, and an operations console, each from its
-mockup in `design/mockups/stub/`. They keep their records in their own state and call no model: nothing done on one
-reaches the lab, and the e-signature checks a password written in the screen itself. They are in the bundle so the
-whole application is in one place, and in a navigator group of their own, "Laboratory (sample data)", so nobody
-takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample count and search stay with the
-screens over the models. A screen that gets its model moves to its module's screens and leaves the group. The theme
-(`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+The files under `screens/stub/` draw an e-signature, an instrument record, a stability study, a plate layout and an
+operations console, each from its mockup in `design/mockups/stub/`. They keep their records in their own state and call
+no model: nothing done on one reaches the lab, and the e-signature checks a password written in the screen itself. They
+are in the bundle so the whole application is in one place, and in a navigator group of their own, "Laboratory (sample
+data)", so nobody takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample
+count and search stay with the screens over the models. A screen that gets its model moves to its module's screens and
+leaves the group. The theme (`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+
+### 60. The lab's screens run on `SampleModel`
+
+The sample list, sample receipt, result entry, review and approval, and the audit trail (`screens/lab/`, ids
+`lims.lab.*`) are the lab module's screens. Each lists samples through `ListSamples`, filtered on the server by the
+table query, and works on the chosen sample through its keyed `SampleModel` instance, attached with `OpenSample`, so
+every screen showing a sample shares its instance. Every write is one of the sample's own actions, and the model alone
+decides what is allowed: the screens offer an action only in the state it applies to, and show the model's refusal
+when it is refused anyway. What they do not do yet:
+
+- Receipt records no condition of the container (temperature, seal, storage location): `ReceiveSample` takes none,
+  so the screen asks for none.
+- Review verifies and publishes without an e-signature.
+- The audit trail is the journal `GetAuditTrail` reads, and lims attaches no action log to `SampleModel` in the running
+  application, so there the trail is empty; the screen's test installs a log.
 
 ## Findings raised by this rung
 
@@ -1845,8 +1871,9 @@ screens over the models. A screen that gets its model moves to its module's scre
   repeat of the same request (date, source reference, currency, rate, and every line's account, side and amounts,
   compared by value) answers the first entry and writes nothing, even after the dated rate or the period has
   changed; a repeat with a different body is a `Conflict`, because answering the first entry would tell the poster
-  its changed document was booked. Two simultaneous first calls with one key record one entry: the unique index
-  refuses the second row, that call rolls back and answers as a repeat.
+  its changed document was booked. Two simultaneous first calls with one key record one entry: the second waits for
+  the first's write lock, finds the key recorded and answers as a repeat, and a record that still loses to the
+  unique index reports `AlreadyRecorded`, so that call rolls back and answers the winner's entry.
 
 - **SQLite foreign keys are not enforced on the lims connection.** `PRAGMA foreign_keys` answers 0 there (measured by
   a test), so the foreign keys the ledger migration declares (line to entry, line to account, entry to period) are

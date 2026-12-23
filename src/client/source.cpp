@@ -639,11 +639,12 @@ std::expected<Source::Transport, ui::ConnectError> LocalSource::connect(ui::AppC
     // In process, the files a screen uploads are kept in memory for the run, as a server's store keeps them.
     _service = std::make_shared<ui::UiService>(std::move(*bundle), model::detail::defaultDispatcher(),
                                                std::make_shared<ui::MemoryFileStore>());
-    // The UI service answers in process, synchronously, exactly as the server's strand would.
+    // The UI service answers in process, synchronously, exactly as the server's strand would. Its reply is handed over
+    // as an envelope: encoding it only to decode it at once would escape and parse every document it carries.
     ui::Exchange exchange = [service = _service, authorizer = session::allowAllAuthorizer()](
                                 wire::Envelope const& request, std::function<void(ui::ExchangeReply)> const& done) {
         try {
-            done(wire::decode(service->handle(request, *authorizer)));
+            done(service->reply(request, *authorizer));
         } catch (std::exception const& error) {
             done(std::unexpected(std::string{error.what()}));
         }

@@ -834,6 +834,7 @@ public:
     void setOnGroupFilter(std::function<void(std::size_t)> handler) override;
     void setOnCopy(std::function<void()> onCopy) override;
     void setExistingKeys(std::vector<ui::Key> const& keys) override;
+    void setPassiveKeys(std::vector<ui::Key> const& keys) override;
     void setOnSelectAll(std::function<void()> onSelectAll) override;
     void setSelectionView(std::vector<ui::Key> const& except) override;
     void setOnStatusEntry(std::function<void(std::string entryId)> onStatusEntry) override;
@@ -972,14 +973,15 @@ private:
     std::function<void(std::size_t)> _onFilter;
     std::function<void(std::size_t)> _onGroupFilter;
     std::function<void()> _onCopy;
-    // Every key the table's data has, realized or dewindowed; set only above a virtualized table's threshold
-    // (mount.hpp never calls setExistingKeys below it). Empty below threshold, where existingSelection() falls
+    // Every key the table's data has, realized or dewindowed; set only above a virtualized table's threshold, and
+    // emptied by the mount when the table falls back below it. Empty below threshold, where existingSelection() falls
     // back to realized children alone, which is already exactly every key that exists at that size.
     std::unordered_set<ui::Key> _existingKeys;
     // The same keys, in row order, for a range or Ctrl+A over rows that are not realized.
     std::vector<ui::Key> _existingOrder;
-    // The keys of the summary rows, which no selection, count or Ctrl+A takes in.
-    std::unordered_set<ui::Key> _summaryKeys;
+    // The keys of the heading and summary rows, as setPassiveKeys told them or realized rows showed them, which no
+    // range or Ctrl+A over the rows _existingOrder names takes in.
+    std::unordered_set<ui::Key> _passiveKeys;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onRetry;
     std::function<void(std::string)> _onStatusEntry;

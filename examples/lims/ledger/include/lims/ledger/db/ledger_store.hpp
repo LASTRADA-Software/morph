@@ -16,7 +16,8 @@ namespace lims {
 /// @param mapper The caller's mapper, inside its transaction.
 /// @param request The request.
 /// @return The entry and its date; the first one recorded under the request's key when it is repeated.
-/// @throws ValidationError, NotFound, Conflict as `LedgerModel::record` documents.
+/// @throws ValidationError, NotFound, Conflict as `LedgerModel::record` documents; also Conflict when a concurrent
+///         posting recorded the key after this call's lookup, in which case the caller must roll back.
 [[nodiscard]] PostingResult recordPostingIn(Lightweight::DataMapper& mapper, PostingRequest const& request);
 
 }  // namespace lims

@@ -163,7 +163,9 @@ per-instance data into the dispatch runner, which is item 1 above.
 
 ## In ui/1
 
-A `form` node builds from the catalog's schema for its action, one string per action, which no instance decorates;
+A `form` node without a `schema` builds from the catalog's schema for its action, one string per action, which no
+instance decorates (a form with a `schema` builds from a definition record; see
+[definition_values.md](definition_values.md#in-ui1--a-form-whose-schema-comes-from-data));
 a query's result carrying `x-instanceConstraints` is not read by it. The client half of `x-decimalPlaces` is
 therefore a binding, not a served schema: a screen binds the instance's decimals to a `textInput`'s `decimals`, or
 to a `form` field overlay's `decimals`, from the same record the model's `InstanceConstraints` reads its
@@ -184,19 +186,15 @@ script can submit anything, and the check is the floor.
 
 An instance can change what a key *says*. It cannot add a field, remove one,
 change the `required` array, or add a rule — those all come from the compiled
-type, and `decorate` deliberately touches none of them. A definition wanting a
-different *shape* still cannot be served without recompiling.
+type, and `decorate` deliberately touches none of them. This seam covers the
+case where the fields are known at compile time and only their *parameters*
+are data.
 
-This is the boundary runtime custom fields run into head-on
-(`tests/test_extension_bag_spike.cpp` probes them), and this seam does not
-move it: it covers the case
-where the fields are known at compile time and only their *parameters* are
-data. An open extension bag whose members appear in schemas, validation and the
-journal as first-class fields is a strictly larger problem — it needs a
-runtime-keyed value carrier on the action, not a runtime-valued key on a
-compiled member. What this seam does settle for that work is the *shape of the
-answer*: one declaration that both serves and checks, and a document-level
-stamp naming what came from data.
+A definition whose *fields* are data is served by
+[definition_values.md](definition_values.md): one compiled action carries a
+runtime-keyed `DefinitionValues` member, and the server checks it against the
+definition version it names. It keeps this seam's shape of the answer: one
+schema document both serves the form and checks the values.
 
 ### `Quantity` fields only
 

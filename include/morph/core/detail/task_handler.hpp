@@ -12,7 +12,7 @@
 #include <functional>
 #include <memory>
 #include <morph/export.hpp>
-#include <optional>
+#include <stdexcept>
 #include <thread>
 #include <utility>
 
@@ -216,7 +216,64 @@ struct TaskHandlerDriver {
     std::coroutine_handle<promise_type> handle;
 };
 
+/// @brief What a Task handler's driver is told when the handler completes: the
+///        handler's result in place, or its exception.
+///
+/// `result` points into the handler's Task promise, and is valid only for the
+/// call; it is null exactly when `error` is set.
+/// @tparam R The handler's result type.
+template <typename R>
+using TaskHandlerDone = std::function<void(R* result, const std::exception_ptr& error)>;
+
+/// @brief Awaits a Task handler's completion and yields nothing.
+///
+/// `core::async::Task`'s own awaiter returns the result by value, so a throw from
+/// that move would come out of the same `co_await` as the handler's exception,
+/// after the handler's mutation committed. This awaiter only starts the handler
+/// and resumes the driver when it ends; the driver reads the outcome from the
+/// handler's promise, where the result stays until the call has settled.
+/// It does what `Task`'s awaiter does on suspension for an awaiting coroutine
+/// that carries no chain root, as the driver does not: it links the driver as
+/// the continuation and passes its stop token down.
+/// @tparam R The handler's result type.
+template <typename R>
+class TaskHandlerCompletion {
+public:
+    /// @brief The handler's coroutine handle.
+    using Handle = ::core::async::Task<R>::HandleType;
+
+    /// @param handler The handler's frame, owned elsewhere; may be empty.
+    explicit TaskHandlerCompletion(Handle handler) noexcept : _handler{handler}, _ready{!handler || handler.done()} {}
+
+    /// @return Whether there is nothing to wait for: no frame, or one already finished.
+    [[nodiscard]] bool await_ready() const noexcept { return _ready; }
+
+    /// @brief Makes @p driver the handler's continuation, gives the handler the
+    ///        driver's stop token, and starts the handler.
+    /// @param driver The awaiting driver.
+    /// @return The handler, resumed by symmetric transfer.
+    [[nodiscard]] std::coroutine_handle<> await_suspend(
+        std::coroutine_handle<TaskHandlerDriver::promise_type> driver) const noexcept {
+        auto& promise = _handler.promise();
+        promise.continuation = driver;
+        promise.setStopToken(driver.promise().stopToken());
+        return _handler;
+    }
+
+    /// @brief Yields nothing: the outcome is read from the handler's promise.
+    void await_resume() const noexcept {}
+
+private:
+    Handle _handler;
+    bool _ready;
+};
+
 /// @brief The driver body: awaits @p task and hands its outcome to @p done.
+///
+/// The result is never moved here: @p done receives it in the handler's
+/// promise, so every move of it is the settling code's, after the commit, where
+/// a throw is a recording failure rather than the handler's. The handler's frame
+/// is freed after @p done returns, and before @p done itself is.
 /// @tparam R The handler's result type.
 /// @param executor The handler's resumer. Held in the frame, so it lives until
 ///        the handler has finished whatever holds it besides.
@@ -225,20 +282,18 @@ struct TaskHandlerDriver {
 /// @return The suspended driver.
 template <typename R>
 TaskHandlerDriver driveTaskHandler(std::shared_ptr<::morph::exec::detail::TaskResumer> executor,
-                                   ::core::async::Task<R> task,
-                                   std::function<void(std::optional<R>, std::exception_ptr)> done) {
+                                   ::core::async::Task<R> task, TaskHandlerDone<R> done) {
     static_cast<void>(executor);
-    std::optional<R> result;
-    std::exception_ptr error;
-    try {
-        // The await is its own statement: MSVC cannot tail-call a call that
-        // shares a full-expression with a `co_await` (C4737).
-        R value = co_await std::move(task);
-        result.emplace(std::move(value));
-    } catch (...) {
-        error = std::current_exception();
+    // A local, not the parameter, so the handler's frame is freed when the body
+    // ends: before the parameters, and so before what `done` keeps alive.
+    auto handler = std::move(task);
+    co_await TaskHandlerCompletion<R>{handler.handle()};
+    if (!handler.handle()) {
+        done(nullptr, std::make_exception_ptr(std::logic_error{"a Task handler returned a Task owning no frame"}));
+        co_return;
     }
-    done(std::move(result), error);
+    auto& promise = handler.handle().promise();
+    done(promise.exception ? nullptr : &*promise.result, promise.exception);
 }
 
 /// @brief Starts a Task handler on the model's strand, in the calling strand task.
@@ -250,10 +305,11 @@ TaskHandlerDriver driveTaskHandler(std::shared_ptr<::morph::exec::detail::TaskRe
 /// @param executor The handler's resumer.
 /// @param task     The handler's Task, as the handler call returned it.
 /// @param token    The stop token the handler observes.
-/// @param done     Called once, on the strand, with the result or the exception.
+/// @param done     Called once, on the strand, with the result in place or the
+///                 exception; see `TaskHandlerDone`.
 template <typename R>
 void startTaskHandler(const std::shared_ptr<::morph::exec::detail::TaskResumer>& executor, ::core::async::Task<R> task,
-                      ::core::async::StopToken token, std::function<void(std::optional<R>, std::exception_ptr)> done) {
+                      ::core::async::StopToken token, TaskHandlerDone<R> done) {
     auto driver = driveTaskHandler<R>(executor, std::move(task), std::move(done));
     driver.handle.promise().token = std::move(token);
     executor->resumeHere(driver.handle);

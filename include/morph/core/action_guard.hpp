@@ -33,13 +33,7 @@ template <typename Model, typename Action>
 auto executeChecked(Model& model, Action action) {
     static_assert(!isTaskHandler<decltype(model.execute(action))>,
                   "executeChecked runs ordinary handlers only: a Task would outlive the action it refers to");
-    // A derived member is the model's to set, here as on every dispatch path: what the caller put in it is cleared
-    // before a computed field or the model can read it.
-    ::morph::forms::clearDerived(action);
-    ::morph::forms::recomputeAll(action);
-    if (!ActionValidator<Action>::ready(action)) {
-        throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
-    }
+    detail::prepareAction<Model>(action);
     if constexpr (DeclaresGuard<Action>) {
         try {
             detail::guardAction(std::as_const(model), action);

@@ -219,3 +219,32 @@ TEST_CASE("tour sync: reset forgets the list and stops the watch", "[ui][tours][
     REQUIRE(client.watches.size() == 2);
     CHECK(client.watches.back().starts_with("unwatch "));
 }
+
+// Mutation: mark the tours offered before the reply is read in `list` (the unreadable reply offers them).
+TEST_CASE("tour sync: a first reply that is not a tour list offers none, and a reconnect asks again",
+          "[ui][tours][runtime][sync]") {
+    morph::testing::StepExecutor owner;
+    custom_client::FixedReplyDispatcher dispatcher{owner, "42"};
+    ui::TourSync sync{dispatcher};
+    std::optional<bool> offered;
+    sync.list([&offered](bool answer) { offered = answer; });
+    owner.runAll();
+    REQUIRE(offered.has_value());
+    CHECK_FALSE(*offered);
+    CHECK_FALSE(sync.offered());
+    int const before = dispatcher.calls();
+    sync.reconnected();
+    owner.runAll();
+    CHECK(dispatcher.calls() == before + 1);
+}
+
+// Mutation: list in `reconnected` while nothing was asked yet (the reconnect calls the server).
+TEST_CASE("tour sync: a reconnect before the first list asks nothing", "[ui][tours][runtime][sync]") {
+    morph::testing::StepExecutor owner;
+    custom_client::FixedReplyDispatcher dispatcher{owner, R"({"tours":[]})"};
+    ui::TourSync sync{dispatcher};
+    sync.reconnected();
+    owner.runAll();
+    CHECK(dispatcher.calls() == 0);
+    CHECK_FALSE(sync.offered());
+}

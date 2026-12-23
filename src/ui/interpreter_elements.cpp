@@ -5,6 +5,7 @@
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_grid_detail.hpp"
+#include "table_values.hpp"
 
 namespace morph::ui::detail {
 
@@ -581,20 +582,20 @@ namespace {
 /// @return The value. Tracked.
 [[nodiscard]] Value tablePageValue(ElementState const& element, std::string_view name) {
     if (element.view == nullptr) {
-        return name == "pageCount" ? std::int64_t{1} : std::int64_t{0};
+        return name == tableValue("pageCount") ? std::int64_t{1} : std::int64_t{0};
     }
     TableView const& view = element.view->get();
-    if (name == "viewCount") {
+    if (name == tableValue("viewCount")) {
         return static_cast<std::int64_t>(view.rows.size());
     }
-    if (name == "page") {
+    if (name == tableValue("page")) {
         return view.page;
     }
-    if (name == "pageCount") {
+    if (name == tableValue("pageCount")) {
         return view.pageCount;
     }
     bool const none = view.first == view.last;
-    if (name == "pageFirst") {
+    if (name == tableValue("pageFirst")) {
         return none ? std::int64_t{0} : static_cast<std::int64_t>(view.first + 1);
     }
     return static_cast<std::int64_t>(view.last);
@@ -616,28 +617,28 @@ namespace {
         return Value{std::move(out)};
     };
     TableCountsView const counts = table.rows->counts();
-    if (name == "viewCount") {
+    if (name == tableValue("viewCount")) {
         return counts.view.known ? Value{counts.view.rows} : Value{};
     }
-    if (name == "viewCountKind") {
+    if (name == tableValue("viewCountKind")) {
         if (!counts.view.known) {
             return Value{};
         }
         return Value{std::string{counts.view.kind == table::TotalKind::AtLeast ? "atLeast" : "exact"}};
     }
-    if (name == "undecided") {
+    if (name == tableValue("undecided")) {
         return Value{counts.undecided};
     }
-    if (name == "awaiting") {
+    if (name == tableValue("awaiting")) {
         return strings(counts.awaiting);
     }
-    if (name == "failed") {
+    if (name == tableValue("failed")) {
         return strings(counts.failed);
     }
-    if (name == "pending") {
+    if (name == tableValue("pending")) {
         return Value{counts.pending || (table.describe != nullptr && table.describe->pending())};
     }
-    if (name == "error") {
+    if (name == tableValue("error")) {
         if (auto const& error = table.window->error()) {
             return Value{error->message};
         }
@@ -924,7 +925,8 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
         }
         return Value{};
     }
-    if (kind == "table" && (name == "layout" || name == "visibleColumns" || name == "hiddenCount")) {
+    if (kind == "table" &&
+        (name == tableValue("layout") || name == tableValue("visibleColumns") || name == tableValue("hiddenCount"))) {
         TableConfig const* const config =
             element.rowsTable != nullptr ? &element.rowsTable->config
             // NOLINTBEGIN(readability-avoid-nested-conditional-operator): a flat pick through the element's table kinds in the order they are wired
@@ -934,7 +936,7 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
         // NOLINTEND(readability-avoid-nested-conditional-operator)
         return config == nullptr ? Value{} : layoutElementValue(*config, name);
     }
-    if (kind == "table" && name == "filters") {
+    if (kind == "table" && name == tableValue("filters")) {
         TableConfig const* const config =
             element.rowsTable != nullptr ? &element.rowsTable->config
             // NOLINTBEGIN(readability-avoid-nested-conditional-operator): a flat pick through the element's table kinds in the order they are wired
@@ -947,42 +949,44 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
     if (kind == "table" && element.gridTable != nullptr) {
         FormGrid const& grid = element.gridTable->grid;
         FixedGridSource const* const fixed = element.gridTable->fixed.get();
-        if (name == "modifiedCount") {
+        if (name == tableValue("modifiedCount")) {
             std::size_t const cells = fixed != nullptr ? fixed->modifiedCount() : grid.source->modifiedCount();
             return Value{static_cast<std::int64_t>(cells)};
         }
-        if (name == "modifiedRows") {
+        if (name == tableValue("modifiedRows")) {
             std::size_t const cells = fixed != nullptr ? fixed->modifiedRows() : grid.source->modifiedRows();
             return Value{static_cast<std::int64_t>(cells)};
         }
-        if (name == "errorCount") {
+        if (name == tableValue("errorCount")) {
             std::size_t const cells = fixed != nullptr ? fixed->errorCount() : grid.source->errorCount();
             return Value{static_cast<std::int64_t>(cells)};
         }
-        if (name == "editing") {
+        if (name == tableValue("editing")) {
             std::optional<CellRef> const cell = grid.grid->editing();
             if (!cell) {
                 return Value{};
             }
             return Value{ValueRecord{{"key", valueOfKey(cell->key)}, {"column", Value{cell->column}}}};
         }
-        if (name == "selection") {
+        if (name == tableValue("selection")) {
             return cellRangeValue(grid.grid->selection());
         }
     }
-    if (kind == "table" && (name == "modifiedCount" || name == "modifiedRows" || name == "errorCount")) {
+    if (kind == "table" && (name == tableValue("modifiedCount") || name == tableValue("modifiedRows") ||
+                            name == tableValue("errorCount"))) {
         return Value{std::int64_t{0}};
     }
-    if (kind == "table" && name == "busyCount") {
+    if (kind == "table" && name == tableValue("busyCount")) {
         if (element.modelTable == nullptr || element.modelTable->rows == nullptr) {
             return Value{std::int64_t{0}};
         }
         static_cast<void>(element.modelTable->marksRevision.get());
         return Value{element.modelTable->rows->states().busyCount()};
     }
-    if (kind == "table" && (name == "selectionSet" || name == "selectedCount" || name == "selectedCountKind")) {
+    if (kind == "table" && (name == tableValue("selectionSet") || name == tableValue("selectedCount") ||
+                            name == tableValue("selectedCountKind"))) {
         TableSelection const selection = selectionNow(element);
-        if (name == "selectionSet") {
+        if (name == tableValue("selectionSet")) {
             auto const json = parseJson(selectionJsonOf(selection));
             auto read = json ? valueFromJson(*json) : std::expected<Value, std::string>{Value{}};
             return read ? std::move(*read) : Value{};
@@ -992,7 +996,7 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
             static_cast<void>(element.modelTable->version.get());
             counted = element.modelTable->rows->selectedCount(selection);
         }
-        if (name == "selectedCount") {
+        if (name == tableValue("selectedCount")) {
             return Value{counted.rows};
         }
         return Value{std::string{counted.kind == CountKind::Exact ? "exact" : "approximate"}};
@@ -1003,31 +1007,31 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
         }
     }
     if (kind == "table") {
-        if (name == "selection") {
+        if (name == tableValue("selection")) {
             return tableSelection(element);
         }
-        if (name == "activeKey") {
+        if (name == tableValue("activeKey")) {
             return element.activeKey.get();
         }
-        if (name == "selectedCount") {
+        if (name == tableValue("selectedCount")) {
             return count(tableSelection(element));
         }
-        if (name == "sort") {
+        if (name == tableValue("sort")) {
             return tableSort(element);
         }
-        if (name == "viewCount" || name == "page" || name == "pageCount" || name == "pageFirst" ||
-            name == "pageLast") {
+        if (name == tableValue("viewCount") || name == tableValue("page") || name == tableValue("pageCount") ||
+            name == tableValue("pageFirst") || name == tableValue("pageLast")) {
             return tablePageValue(element, name);
         }
-        if (name == "sourceCount") {
+        if (name == tableValue("sourceCount")) {
             return element.rows == nullptr ? Value{std::int64_t{0}} : count(element.rows->get());
         }
         ExprPtr const rows = node.prop("rows");
-        if ((name == "pending" || name == "error") && rows && rows->kind == ExprKind::Query) {
+        if ((name == tableValue("pending") || name == tableValue("error")) && rows && rows->kind == ExprKind::Query) {
             ScopeEnv const env{scope, nullptr};
-            return env.control(name == "pending" ? ExprKind::Pending : ExprKind::Error, rows->name);
+            return env.control(name == tableValue("pending") ? ExprKind::Pending : ExprKind::Error, rows->name);
         }
-        return name == "pending" ? Value{false} : Value{};
+        return name == tableValue("pending") ? Value{false} : Value{};
     }
     if (kind == "tabs") {
         // The shown tab's id: the bound one, else the user's own pick, else the first tab's.

@@ -117,6 +117,13 @@ case, the rows of a `forEach` or `table` — takes a builder function that recei
 - **Bodies** are the action's own members: `{{&ListResults::sampleId, sampleId}, ...}`, a list of
   member pointer and value pairs (`Body<A>`). The member pointer must be the action's, and the
   value's type must be able to stand for the member's.
+- **A plain `std::string` member never receives `null`.** It cannot decode one, so a handle bound to
+  a `std::string` member is written `coalesce(value, "")`: a text input the user never touched,
+  whose `value` is `null`, sends `""`, and the action's own `validate()` decides whether empty is
+  allowed. A `std::optional<std::string>` or `forms::Blankable<std::string>` member takes the handle
+  as it is, so an untouched input sends `null` (`std::nullopt`, or `Blankable`'s cleared state). An
+  input the user typed into and emptied sends `""` to every member type. A constant is written as
+  it is.
 - **Names are given.** A query or mutation is named by its first argument; the builders invent no
   names.
 
@@ -155,10 +162,10 @@ Every kind of the kind table has a builder whose options struct holds the kind's
 `panel`, `scroll`, `switchOn` with `Case`, `tabs`, `dialog`, `drawer`, `busy`, `forEach`, `table`,
 `dataTable`, `group`, `dateTimeInput`, `slider`, `filePicker`, `colorInput`, `image`, `tree`, `banner`, `badge`, `progress`, `steps`,
 `keyValue`, `emptyState`, `chart`, `splitter`, `collapsible`, `dropZone`, `actionBar`, `customize`, `boundary`, `form`,
-`collection`, `wizard` and `custom`. `chart(ChartOptions{summary, series, lines, yMin, yMax, yPlaces, yLabel})`
+`collection`, `wizard` and `custom`. `chart(ChartOptions{summary, series, lines, yMin, yMax, yPlaces, yLabel, xScale, yScale, xTicks, yTicks, bands, xLines})`
 takes its series as `ChartSeries{label, points, y, x, xLabel, tone, note, joined, style}`, `style` a `SeriesStyle{Line, Bars}` (`Line` by default; a `Bars` series is never joined, and the builder writes `joined` only when it is false, which the loader accepts beside `bars`; `SeriesStyle` pairs with the view's `ChartStyle` as `LineStyle` pairs with `ChartLineStyle`), where each per-point key is a
 `PointExpression`, a function from the point's element (`row()`) to an expression, and its lines as
-`ReferenceLine{value, label, tone, style}` with a `LineStyle`. Children come first, as a `Nodes` list (`{a, b}`, or one node),
+`ReferenceLine{value, label, tone, style}` with a `LineStyle`; `xLines` takes the same `ReferenceLine`s. `xScale` and `yScale` are an `AxisScale{Linear, Log}`, which pairs with the interpreter's `ChartScale` and is written only when `Log`; `xTicks` and `yTicks` take `AxisTick{value, label}`, `bands` takes `ChartBandOptions{from, to, label, tone}`, and each of the three is written only when not empty, so a chart that uses none of them is written without these keys. Children come first, as a `Nodes` list (`{a, b}`, or one node),
 options second. `tabs(tabs, TabsOptions{.selected, .onChoose, .moreLabel, .inset, .pageInset, .stripSurface})` takes `Tab{id, label, children}` pages; `inset` (a spacing step, written as a literal), `pageInset` (the same for the pages, which `inset` pads when it is absent; a page pads its own content inside its scroll, so a bleeding child reaches the node's edges) and `stripSurface` (a surface name) let a tabs node be a page's edge-to-edge root, its strip on that surface across the width.
 `pinned(content, PinnedOptions{.top, .bottom, .surface, .inset})` writes the bar-that-stays-in-view idiom: a `divided`
 column with `pageEdge: true`, sized to stretch both ways, holding the top bar, a vertical `scroll` sized to stretch both
@@ -282,7 +289,8 @@ exception's text.
 3. loads that text with `loadDocumentText` and the registry's catalog (below), so the depth bound
    of 64 and every load-time rule of `document.md` apply to exactly what a client receives;
 4. runs `checkAccessibility` on the loaded document;
-5. keeps the text and the loaded `Document`, and adds the screen's catalog facts to the registry's.
+5. keeps the text, the loaded `Document` and the record of its load (`recordingCatalog`: what the load asked
+   of the catalog and what it was answered), and adds the screen's catalog facts to the registry's.
 
 The first failure is returned and nothing is kept. `enroll(screen)` does the same and keeps the
 refusal in `refusals()`; `MORPH_REGISTER_SCREEN(screen)` enrols into the process's

@@ -17,7 +17,8 @@ morph_add_rung(NAME lims
 # time, so a catalogue edit rebuilds one translation unit and needs no reconfigure.
 if(TARGET ladder_lims_screens)
     file(GLOB _lims_screen_subsources CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/screens/kit/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/screens/scenario/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/screens/kit/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/screens/lab/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/screens/scenario/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/screens/stub/*.cpp")
     target_sources(ladder_lims_screens PRIVATE ${_lims_screen_subsources})
     file(GLOB _lims_catalogues CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/screens/i18n/*/*.json")

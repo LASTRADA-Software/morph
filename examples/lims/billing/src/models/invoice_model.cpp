@@ -2,12 +2,12 @@
 #include "lims/billing/models/invoice_model.hpp"
 
 #include <Lightweight/DataMapper/DataMapper.hpp>
-#include <Lightweight/SqlError.hpp>
 #include <Lightweight/SqlTransaction.hpp>
 #include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <morph/offline/apply_once.hpp>
 #include <morph/offline/replay_ledger.hpp>
 #include <optional>
 #include <string>
@@ -18,55 +18,42 @@
 #include "lims/billing/authorization/billing_authorization.hpp"
 #include "lims/billing/db/billing_entity.hpp"
 #include "lims/billing/db/billing_store.hpp"
+#include "lims/billing/db/consumed_events.hpp"
 #include "lims/billing/models/price_list_model.hpp"
 #include "lims/org/core/calendar.hpp"
 #include "lims/org/core/errors.hpp"
 #include "lims/org/core/model_support.hpp"
+#include "lims/org/db/write_transaction.hpp"
 #include "lims/org/models/org_model.hpp"
 
 namespace lims {
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
+std::optional<std::string> ConsumedEvents::doLookup(std::string_view scope, std::string_view opId) const {
+    auto const rows = _mapper.Query<db::ConsumedEventRecord>()
+                          .Where(::Lightweight::FieldNameOf<&db::ConsumedEventRecord::scope>, "=", std::string{scope})
+                          .Where(::Lightweight::FieldNameOf<&db::ConsumedEventRecord::eventId>, "=", std::string{opId})
+                          .All();
+    if (rows.empty()) {
+        return std::nullopt;
+    }
+    return std::string{rows.front().line.Value().ToStringView()};
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
+::morph::offline::RecordOutcome ConsumedEvents::doRecord(std::string_view scope, std::string_view opId,
+                                                         std::string payload) {
+    auto insert = _mapper.Connection().Query(db::ConsumedEventRecord::TableName).Insert();
+    insert.Set("scope", std::string{scope}).Set("event_id", std::string{opId}).Set("line", payload);
+    return insertUnlessPresent(_mapper.Connection(), insert.ToSql())
+               ? ::morph::offline::RecordOutcome::Recorded
+               : ::morph::offline::RecordOutcome::AlreadyRecorded;
+}
 
 namespace {
 
 /// @brief The scope billing's consumed events are recorded in.
 constexpr std::string_view kLineEvents = "billing.lines";
-
-/// @brief The events billing consumed, as an `IReplayLedger` over `billing_consumed_events`, constructed over the
-///        caller's open mapper so a recorded event id commits in the transaction of the line it made. The payload is
-///        the line's id.
-class ConsumedEvents final : public ::morph::offline::IReplayLedger {
-public:
-    /// @param mapper The caller's mapper. Borrowed: it must outlive this instance.
-    explicit ConsumedEvents(Lightweight::DataMapper& mapper) : _mapper{mapper} {}
-
-protected:
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    [[nodiscard]] std::optional<std::string> doLookup(std::string_view scope, std::string_view opId) const override {
-        auto const rows =
-            _mapper.Query<db::ConsumedEventRecord>()
-                .Where(::Lightweight::FieldNameOf<&db::ConsumedEventRecord::scope>, "=", std::string{scope})
-                .Where(::Lightweight::FieldNameOf<&db::ConsumedEventRecord::eventId>, "=", std::string{opId})
-                .All();
-        if (rows.empty()) {
-            return std::nullopt;
-        }
-        return std::string{rows.front().line.Value().ToStringView()};
-    }
-
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    void doRecord(std::string_view scope, std::string_view opId, std::string payload) override {
-        db::ConsumedEventRecord row;
-        row.scope = Lightweight::SqlAnsiString<32>{std::string{scope}};
-        row.eventId = Lightweight::SqlAnsiString<128>{std::string{opId}};
-        row.line = Lightweight::SqlAnsiString<32>{payload};
-        _mapper.Create(row);
-    }
-
-private:
-    // Borrowed for one call; never reseated.
-    // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    Lightweight::DataMapper& _mapper;
-};
 
 /// @brief Whether the caller can see @p company.
 /// @param company The company.
@@ -106,16 +93,18 @@ private:
     return lineView(mapper, std::stoll(*line));
 }
 
-/// @brief Writes the line of @p action and records its event id, in one transaction.
+/// @brief Writes the line of @p action and records its event id, in @p transaction.
+/// @param transaction The write's transaction, which `applyOnce` commits or rolls back.
 /// @param action The event.
 /// @param company The company that bills it.
-/// @param price The price in force, if any.
-/// @return The line.
-/// @throws Lightweight::SqlException if the write fails, which includes the event id being recorded already.
-[[nodiscard]] BillableLineView writeLine(RecordBillableLine const& action, CompanyId company,
-                                         std::optional<PriceQuoteView> const& price) {
-    Lightweight::DataMapper mapper;
-    Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
+/// @return The line, and whether this call recorded the event or a concurrent delivery had.
+/// @throws Lightweight::SqlException if the write fails.
+[[nodiscard]] ::morph::offline::GuardedWrite<BillableLineView> writeLine(WriteTransaction& transaction,
+                                                                         RecordBillableLine const& action,
+                                                                         CompanyId company) {
+    // Read on a connection of its own before this transaction's first statement, so it waits on no lock of ours.
+    auto const price = PriceListModel::priceOn(company, action.client, action.analysis, action.publishedAt);
+    auto& mapper = transaction.mapper;
     db::BillableLineRecord row;
     row.companyId = *company;
     row.siteId = *action.site;
@@ -135,9 +124,10 @@ private:
     }
     mapper.Create(row);
     ConsumedEvents consumed{mapper};
-    consumed.record(kLineEvents, action.eventId, std::to_string(row.id.Value()));
-    sqlTxn.Commit();
-    return billableLineView(row);
+    return {
+        .outcome = consumed.record(kLineEvents, action.eventId, std::to_string(row.id.Value())),
+        .result = billableLineView(row),
+    };
 }
 
 }  // namespace
@@ -160,24 +150,15 @@ BillableLineView InvoiceModel::execute(const RecordBillableLine& action) {
 
 BillableLineView InvoiceModel::storeLine(RecordBillableLine const& action, CompanyId company,
                                          std::function<void()> const& betweenLookupAndWrite) {
-    if (auto const earlier = lineOfEvent(action.eventId)) {
-        return *earlier;
-    }
-    auto const price = PriceListModel::priceOn(company, action.client, action.analysis, action.publishedAt);
-    if (betweenLookupAndWrite) {
-        betweenLookupAndWrite();
-    }
-    try {
-        return writeLine(action, company, price);
-    } catch (Lightweight::SqlException const&) {
-        // A concurrent delivery of the same event recorded it between this call's lookup and its write, and the
-        // unique index refused this one. The winner's line is there now, so it is the answer. A failure that is not
-        // that race finds no such line and surfaces as it is.
-        if (auto const winner = lineOfEvent(action.eventId)) {
-            return *winner;
-        }
-        throw;
-    }
+    return ::morph::offline::applyOnce(
+        [&] { return lineOfEvent(action.eventId); },
+        [&] {
+            if (betweenLookupAndWrite) {
+                betweenLookupAndWrite();
+            }
+            return WriteTransaction{};
+        },
+        [&](WriteTransaction& transaction) { return writeLine(transaction, action, company); });
 }
 
 // An action handler: the registry calls it on the instance, like every other.

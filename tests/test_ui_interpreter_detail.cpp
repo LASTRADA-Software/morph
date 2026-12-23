@@ -908,6 +908,56 @@ TEST_CASE("interpreter: a key-value item's spans report a dropped run and a run 
     CHECK(reasons("drawn untoned") == 1);
 }
 
+// Mutation: make `stepStateOf` leave its flag unset for an unknown name, or set it for an absent or known one, or drop
+// the report in the `steps` lowering.
+TEST_CASE("interpreter: a computed step state of no known name is reported once and drawn pending",
+          "[ui][interpreter]") {
+    ui::testing::Harness h;
+    auto screen = h.mount(R"({ "vocab": "ui/1", "id": "t",
+        "state": { "states": { "init": { "lit": [
+          { "label": "a", "state": "faild" }, { "label": "b", "state": "Done" }, { "label": "c", "state": "pending" },
+          { "label": "d", "state": "active" }, { "label": "e", "state": "done" }, { "label": "f", "state": "failed" },
+          { "label": "g" }, { "label": "h", "state": null } ] } } },
+        "view": { "kind": "steps", "testId": "route", "items": { "ref": "states" } } })");
+    auto const reports = std::ranges::count_if(h.diagnostics, [](ui::Refusal const& refusal) {
+        return refusal.path == "/view/items" && refusal.reason.contains("a step's state is");
+    });
+    CHECK(reports == 1);
+    CHECK(h.diagnostics.size() == 1);
+    // The two unknown names, the absent state and the null one are pending; the known names keep their states.
+    std::string const dump = h.backend.dump();
+    INFO(dump);
+    CHECK(dump.contains("steps=[a:Pending,b:Pending,c:Pending,d:Active,e:Done,f:Failed,g:Pending,h:Pending]"));
+}
+
+// Mutation: make `axisOf` leave its flag unset for a value that is neither name, or drop the report at any of the
+// three lowerings that read a computed axis.
+TEST_CASE("interpreter: a computed axis of no known name is reported once at its path", "[ui][interpreter]") {
+    auto const reportsOf = [](std::string const& view, std::string const& path) {
+        ui::testing::Harness h;
+        auto screen = h.mount(R"({ "vocab": "ui/1", "id": "t",
+            "state": { "odd": { "init": { "lit": "diagonal" } }, "flat": { "init": { "lit": "horizontal" } } },
+            "view": )" + view +
+                              " }");
+        INFO(view);
+        CHECK(h.diagnostics.size() <= 1);
+        return std::ranges::count_if(h.diagnostics, [&path](ui::Refusal const& refusal) {
+            return refusal.path == path && refusal.reason.contains("an axis is");
+        });
+    };
+    std::string const text = R"({ "kind": "text", "text": "x" })";
+    CHECK(reportsOf(R"({ "kind": "scroll", "axis": { "ref": "odd" }, "children": [)" + text + "] }", "/view/axis") ==
+          1);
+    CHECK(reportsOf(R"({ "kind": "splitter", "orientation": { "ref": "odd" }, "children": [)" + text + "] }",
+                    "/view/orientation") == 1);
+    CHECK(reportsOf(
+              R"({ "kind": "forEach", "rows": { "lit": [1] }, "axis": { "ref": "odd" }, "children": [)" + text + "] }",
+              "/view/axis") == 1);
+    // A known computed name is no report.
+    CHECK(reportsOf(R"({ "kind": "scroll", "axis": { "ref": "flat" }, "children": [)" + text + "] }", "/view/axis") ==
+          0);
+}
+
 namespace {
 
 // A switch whose case, and whose default, hold two texts; `on` picks which of them mounts.

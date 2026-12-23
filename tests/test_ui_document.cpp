@@ -2,13 +2,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
+#include <morph/ui/detail/chord.hpp>
 #include <morph/ui/document.hpp>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ui/chord_cases.hpp"
 #include "ui_corpus.hpp"
 
 using morph::ui::ActionInfo;
@@ -753,5 +756,115 @@ TEST_CASE("ui document: a must-understand key inside a form's field overlay is r
         CAPTURE(fields);
         CHECK(outcome(fields) == std::string{at} + ": the must-understand key `" +
                                      std::string{at.substr(at.rfind('/') + 1)} + "` is not part of ui/1");
+    }
+}
+
+namespace {
+
+using morph::ui::detail::checkDocumentChord;
+using morph::ui::detail::Chord;
+using morph::ui::detail::ChordError;
+using morph::ui::detail::ChordKey;
+using morph::ui::detail::ChordModifier;
+using morph::ui::detail::DocumentChordError;
+using morph::ui::detail::parseChord;
+using morph::ui::testing::DocumentChord;
+
+constexpr auto kCtrl = static_cast<std::uint8_t>(ChordModifier::Ctrl);
+constexpr auto kShift = static_cast<std::uint8_t>(ChordModifier::Shift);
+
+// The parser is constexpr, so a chord a header writes can be checked where it is written.
+static_assert(parseChord("Ctrl++").value() ==
+              Chord{.modifiers = kCtrl, .key = ChordKey::Character, .character = '+', .function = 0});
+
+DocumentChord documentVerdict(std::string_view chord) {
+    auto const checked = checkDocumentChord(chord);
+    if (checked) {
+        return DocumentChord::Accepted;
+    }
+    switch (checked.error()) {
+        case DocumentChordError::Modifier:
+            return DocumentChord::NotAChord;
+        case DocumentChordError::KeyName:
+            return DocumentChord::NoKeyName;
+        case DocumentChordError::Reserved:
+        default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
+            return DocumentChord::Reserved;
+    }
+}
+
+}  // namespace
+
+// Mutation: compare names without regard to case, or drop `Home` from the named keys (a backend then reads a chord
+// another refuses).
+TEST_CASE("ui chords: the shared parser recognises exactly the backend set", "[ui][chord]") {
+    for (morph::ui::testing::ChordCase const& chordCase : morph::ui::testing::kChordCases) {
+        INFO(chordCase.chord);
+        CHECK(parseChord(chordCase.chord).has_value() == chordCase.recognised);
+    }
+}
+
+// Mutation: keep a letter's case, or read `Escape` as another key (two spellings of one chord then differ).
+TEST_CASE("ui chords: one chord, however it is spelled, reads as one modifiers and key", "[ui][chord]") {
+    CHECK(parseChord("Ctrl+s") == parseChord("Ctrl+S"));
+    CHECK(parseChord("Shift+Ctrl+S") == parseChord("Ctrl+Shift+S"));
+    CHECK(parseChord("Escape") == parseChord("Esc"));
+    CHECK(parseChord("Ctrl+Shift+S").value() == Chord{.modifiers = static_cast<std::uint8_t>(kCtrl | kShift),
+                                                      .key = ChordKey::Character,
+                                                      .character = 'S',
+                                                      .function = 0});
+    CHECK(parseChord("F24").value() ==
+          Chord{.modifiers = 0, .key = ChordKey::Function, .character = '\0', .function = 24});
+    CHECK(parseChord("+").value().character == '+');
+    CHECK(parseChord("Ctrl+Home").value().key == ChordKey::Home);
+    CHECK(parseChord("Ctrl+-") != parseChord("Ctrl+="));
+}
+
+// Mutation: report every failure as a bad key name (a document's misspelled modifier is then told its key is wrong).
+TEST_CASE("ui chords: an unknown name is refused, and the refusal says which part", "[ui][chord]") {
+    CHECK(parseChord("ctrl+s").error() == ChordError::Modifier);
+    CHECK(parseChord("Control+S").error() == ChordError::Modifier);
+    CHECK(parseChord("Ctrl+Ctrl+S").error() == ChordError::Modifier);
+    CHECK(parseChord("Ctrl+++").error() == ChordError::Modifier);
+    CHECK(parseChord("Ctrl+Return").error() == ChordError::KeyName);
+    CHECK(parseChord("Ctrl+").error() == ChordError::KeyName);
+    CHECK(parseChord("").error() == ChordError::KeyName);
+    CHECK(parseChord("F25").error() == ChordError::KeyName);
+}
+
+// Mutation: let the loader keep its own key list, or drop a reserved chord from `checkDocumentChord` (the loader and
+// the check then disagree on a case).
+TEST_CASE("ui chords: a document's keys accept exactly the document subset, as checkDocumentChord says",
+          "[ui][chord]") {
+    for (morph::ui::testing::ChordCase const& chordCase : morph::ui::testing::kChordCases) {
+        INFO(chordCase.chord);
+        CHECK(documentVerdict(chordCase.chord) == chordCase.document);
+        std::string const document =
+            R"({"vocab": "ui/1", "id": "chords", "view": {"kind": "text", "text": "x"}, "keys": {")" +
+            std::string{chordCase.chord} + R"(": []}})";
+        auto const loaded = loadDocumentText(document);
+        switch (chordCase.document) {
+            case DocumentChord::Accepted:
+                CHECK(loaded.has_value());
+                break;
+            case DocumentChord::NotAChord:
+                REQUIRE_FALSE(loaded.has_value());
+                CHECK(loaded.error().reason.contains("is not a chord"));
+                break;
+            case DocumentChord::NoKeyName:
+                REQUIRE_FALSE(loaded.has_value());
+                CHECK(loaded.error().reason.contains("does not end in a key name"));
+                break;
+            case DocumentChord::Reserved:
+                REQUIRE_FALSE(loaded.has_value());
+                CHECK(loaded.error().reason.contains("is reserved for the workspace shell"));
+                break;
+            default:
+                // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+                // switch when one is added.
+                break;
+        }
     }
 }

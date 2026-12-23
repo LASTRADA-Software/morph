@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <condition_variable>
 #include <core/async/ExecutorContext.hpp>
@@ -24,11 +26,56 @@
 #include "logger.hpp"
 #include "profiler.hpp"
 
+#ifdef _WIN32
+// The two calls the pool needs, declared with the SDK's own signatures rather than through <Windows.h>, which this
+// header must not pull into everything that includes it. A file that includes both sees one function each.
+extern "C" {
+__declspec(dllimport) void* __stdcall GetCurrentProcess();
+#ifdef _WIN64
+__declspec(dllimport) int __stdcall GetProcessAffinityMask(void* process, unsigned long long* processMask,
+                                                           unsigned long long* systemMask);
+#else
+__declspec(dllimport) int __stdcall GetProcessAffinityMask(void* process, unsigned long* processMask,
+                                                           unsigned long* systemMask);
+#endif
+}
+#elif defined(__linux__)  // NOLINT(readability-use-concise-preprocessor-directives): no C++23 `#elifdef`
+#include <sched.h>
+#endif
+
 namespace morph::exec {
 
 struct IExecutor;
 
 namespace detail {
+
+/// @brief How many processors the threads that the caller starts may run on.
+///
+/// On Windows the count of the process's affinity mask, and on Linux the count of the calling thread's, which the
+/// threads it starts inherit. Elsewhere, or when the system cannot say (a Windows process whose threads span several
+/// processor groups), `std::thread::hardware_concurrency()`, which counts the machine and not the caller's share of
+/// it. A limit that only throttles CPU time, such as a container's CPU quota, is not seen.
+/// @return The number of processors, or 0 when it is unknown.
+[[nodiscard]] inline std::size_t usableProcessors() noexcept {
+#ifdef _WIN32
+#ifdef _WIN64
+    unsigned long long process = 0;
+    unsigned long long system = 0;
+#else
+    unsigned long process = 0;
+    unsigned long system = 0;
+#endif
+    if (GetProcessAffinityMask(GetCurrentProcess(), &process, &system) != 0 && process != 0) {
+        return static_cast<std::size_t>(std::popcount(process));
+    }
+#elif defined(__linux__) && defined(CPU_COUNT)
+    cpu_set_t set{};
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        return static_cast<std::size_t>(CPU_COUNT(&set));
+    }
+#endif
+    return std::thread::hardware_concurrency();
+}
 
 /// @brief A `core::async::IExecutor` over a morph executor: how a core-cpp
 ///        strand's pump, and an `ExecutorScope`, reach a thread pool, a
@@ -160,6 +207,13 @@ inline void detail::CoreExecutorOver::submit(::core::async::ParkedWork work) {
 /// it sleeps on the condition variable. A task posted during the spin is taken
 /// with no system call on either side: the poster does not notify, and the
 /// worker never slept.
+///
+/// A pool never lets as many workers spin as there are processors it may run
+/// on (`detail::usableProcessors()`, read when the pool is constructed): one
+/// processor is always left to the threads that post and to the one that
+/// destroys the pool. On one processor no worker spins at all, since a spinner
+/// would hold the only processor until the scheduler preempts it, and the task
+/// it waits for cannot be posted meanwhile.
 struct PoolOptions {
     /// How long one worker spins after the queue empties, before it sleeps.
     /// Zero disables spinning: a worker sleeps the moment it finds nothing to
@@ -170,7 +224,8 @@ struct PoolOptions {
 
     /// How many workers may spin at once. The others sleep at once, so a pool
     /// of many workers costs one spinning core, not all of them. Zero also
-    /// disables spinning.
+    /// disables spinning. The pool lowers it to one less than the processors
+    /// it may run on.
     std::size_t maxSpinners = 1;
 
     /// Test seam: called on a worker after its spin ends and while it still
@@ -222,7 +277,8 @@ public:
     /// silently dead one.
     /// @param n Number of threads to spawn. Values below 1 are clamped to 1.
     /// @param options How idle workers wait; see `PoolOptions`.
-    explicit ThreadPoolExecutor(std::size_t n, PoolOptions options = {}) : _options{std::move(options)} {
+    explicit ThreadPoolExecutor(std::size_t n, PoolOptions options = {})
+        : _options{std::move(options)}, _maxSpinners{spinnersAllowed(_options, detail::usableProcessors())} {
         std::size_t const workers = n == 0 ? 1 : n;
         for (std::size_t i = 0; i < workers; ++i) {
             _workers.emplace_back([this] { loop(); });
@@ -337,13 +393,24 @@ private:
         _cv.notify_one();
     }
 
+    // How many workers may spin at once on @p processors processors (0: unknown). Fewer than the processors, so that
+    // a thread that posts or destroys the pool always finds one that no spinner holds: a spinner keeps its processor
+    // until the scheduler preempts it, a whole time slice, while the task it waits for cannot be posted.
+    static std::size_t spinnersAllowed(PoolOptions const& options, std::size_t processors) noexcept {
+        if (options.spinBeforeSleep.count() <= 0) {
+            return 0;
+        }
+        // Parenthesised so that <Windows.h>'s min macro, when a consumer includes it first, does not expand here.
+        return processors == 0 ? options.maxSpinners : (std::min)(options.maxSpinners, processors - 1);
+    }
+
     // Counts the caller as spinning, unless enough workers are.
     bool beginSpin() noexcept {
-        if (_options.spinBeforeSleep.count() <= 0) {
+        if (_maxSpinners == 0) {
             return false;
         }
         auto counts = _counts.load(std::memory_order_relaxed);
-        while (spinningIn(counts) < _options.maxSpinners) {
+        while (spinningIn(counts) < _maxSpinners) {
             if (_counts.compare_exchange_weak(counts, counts + kSpinning, std::memory_order_seq_cst)) {
                 return true;
             }
@@ -460,6 +527,8 @@ private:
     }
 
     PoolOptions _options;
+    // `_options.maxSpinners`, lowered for the processors the pool may run on; 0 when it never spins.
+    std::size_t _maxSpinners;
     std::atomic<bool> _stop{false};
     detail::TaskQueue _queue;
     std::atomic<std::uint64_t> _counts{0};

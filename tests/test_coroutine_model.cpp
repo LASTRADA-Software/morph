@@ -4,6 +4,7 @@
 // core::async::Task<R>, driven on its model's strand by LocalBackend and by
 // RemoteServer, one action at a time.
 
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -1657,4 +1658,328 @@ TEST_CASE("dispatchAsync hands a handler's non-std exception to done", "[corouti
     };
     CHECK(thrownBy("Coro_ForeignPlain") == 42);
     CHECK(thrownBy("Coro_ForeignPreTask") == 43);
+}
+
+// ── A result whose move fails after the handler committed ────────────────────
+namespace coro_test {
+
+/// While set, every move of a `FragileResult` throws. A handler sets it once its
+/// mutation is done, so the first move the framework makes of the result fails.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a handler sets it, the result's moves read it.
+inline std::atomic<bool> fragileMovesThrow{false};
+
+/// How many times a `FragileResult` has been move-constructed, a throwing move included.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): each move counts here; the test reads it.
+inline std::atomic<int> fragileMoves{0};
+
+/// A result type whose move constructor throws on demand.
+struct FragileResult {
+    int value = 0;
+
+    FragileResult() = default;
+    // Implicit, so a Task handler's `co_return` builds the result in its promise
+    // rather than moving a temporary there.
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    FragileResult(int committed) : value{committed} {}
+    FragileResult(const FragileResult&) = default;
+    // NOLINTNEXTLINE(performance-noexcept-move-constructor,bugprone-exception-escape,cppcoreguidelines-noexcept-move-operations)
+    FragileResult(FragileResult&& other) : value{other.value} {
+        fragileMoves.fetch_add(1);
+        if (fragileMovesThrow.load()) {
+            throw std::runtime_error{"result move failed"};
+        }
+    }
+    FragileResult& operator=(const FragileResult&) = default;
+    FragileResult& operator=(FragileResult&&) = default;
+    ~FragileResult() = default;
+};
+
+/// `breakMove`: whether the handler's result fails to move once committed.
+struct FragileSync {
+    int amount = 0;
+    bool breakMove = true;
+};
+struct FragileTask {
+    int amount = 0;
+    bool breakMove = true;
+};
+struct FragileRead {
+    int unused = 0;
+};
+
+/// One model with an ordinary handler and a Task handler, each of which commits
+/// its mutation before the framework moves its result.
+struct FragileModel {
+    int committed = 0;
+
+    FragileResult execute(const FragileSync& action) {
+        committed += action.amount;
+        fragileMovesThrow = action.breakMove;
+        return FragileResult{committed};
+    }
+    core::async::Task<FragileResult> execute(FragileTask action) {
+        committed += action.amount;
+        fragileMovesThrow = action.breakMove;
+        co_return committed;
+    }
+    [[nodiscard]] int execute(const FragileRead& /*action*/) const { return committed; }
+};
+
+/// A sink that keeps every entry it is offered, on the thread that offers it.
+class KeepingLog : public morph::journal::IActionLog {
+public:
+    void append(morph::journal::LogEntry entry) override {
+        std::scoped_lock const lock{_mtx};
+        _kept.push_back(std::move(entry));
+    }
+    void flush() override {}
+    [[nodiscard]] std::vector<morph::journal::LogEntry> entries(std::string_view /*entityKey*/ = {}) const override {
+        std::scoped_lock const lock{_mtx};
+        return _kept;
+    }
+
+private:
+    mutable std::mutex _mtx;
+    std::vector<morph::journal::LogEntry> _kept;
+};
+
+/// What one execution of a fragile action left behind.
+struct FragileRun {
+    std::exception_ptr failure;
+    bool delivered = false;
+    int committed = -1;
+    std::vector<morph::journal::LogEntry> entries;
+};
+
+}  // namespace coro_test
+
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): an explicit specialisation cannot come from a template.
+#define CORO_FRAGILE_ACTION(ACTION, NAME)                                                                    \
+    template <>                                                                                              \
+    struct morph::model::ActionTraits<ACTION> {                                                              \
+        using Result = coro_test::FragileResult;                                                             \
+        static constexpr std::string_view typeId() { return NAME; }                                          \
+        static std::string toJson(const ACTION& action) {                                                    \
+            return R"({"amount":)" + std::to_string(action.amount) + "}";                                    \
+        }                                                                                                    \
+        static ACTION fromJson(std::string_view) { return {}; }                                              \
+        static std::string resultToJson(const Result& result) { return std::to_string(result.value); }       \
+        static Result resultFromJson(std::string_view json) { return Result{std::stoi(std::string{json})}; } \
+    };
+CORO_FRAGILE_ACTION(coro_test::FragileSync, "Coro_FragileSync")
+CORO_FRAGILE_ACTION(coro_test::FragileTask, "Coro_FragileTask")
+#undef CORO_FRAGILE_ACTION
+
+template <>
+struct morph::model::ActionTraits<coro_test::FragileRead> {
+    using Result = int;
+    static constexpr ::morph::model::Loggable loggable = ::morph::model::Loggable::No;
+    static constexpr std::string_view typeId() { return "Coro_FragileRead"; }
+    static std::string toJson(const coro_test::FragileRead&) { return "{}"; }
+    static coro_test::FragileRead fromJson(std::string_view) { return {}; }
+    static std::string resultToJson(const int& result) { return std::to_string(result); }
+    static int resultFromJson(std::string_view json) { return std::stoi(std::string{json}); }
+};
+template <>
+struct morph::model::ModelTraits<coro_test::FragileModel> {
+    static constexpr std::string_view typeId() { return "Coro_FragileModel"; }
+};
+
+// The helpers execute the fragile actions, so they follow the actions' traits.
+namespace coro_test {
+namespace {
+
+/// Executes @p action through `Bridge`'s in-process path with a journal attached,
+/// then reads the model back.
+/// @param action The action.
+/// @return What the execution left behind.
+template <typename Action>
+FragileRun runFragile(Action action) {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor exec;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), exec};
+    auto log = std::make_shared<KeepingLog>();
+    auto binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->typeId = "Coro_FragileModel";
+    binding->modelFactory = [log] {
+        auto holder = morph::model::detail::ModelFactory::create<FragileModel>();
+        holder->attachActionLog(log, "fragile");
+        return holder;
+    };
+    morph::bridge::BridgeHandler<FragileModel> handler{bridge, &exec, binding};
+
+    FragileRun run;
+    std::atomic<bool> settled{false};
+    handler.execute(std::move(action))
+        .then([&](const FragileResult&) {
+            run.delivered = true;
+            settled = true;
+        })
+        .onError([&](const std::exception_ptr& error) {
+            run.failure = error;
+            settled = true;
+        });
+    REQUIRE(pumpUntil(exec, [&] { return settled.load(); }));
+    fragileMovesThrow = false;
+
+    handler.execute(FragileRead{})
+        .then([&](int value) { run.committed = value; })
+        .onError([](const std::exception_ptr&) {});
+    REQUIRE(pumpUntil(exec, [&] { return run.committed != -1; }));
+    run.entries = log->entries();
+    return run;
+}
+
+/// @return Whether @p entries holds an `Outcome::Failed` entry.
+[[nodiscard]] bool anyFailed(const std::vector<morph::journal::LogEntry>& entries) {
+    return std::ranges::any_of(entries, [](const morph::journal::LogEntry& entry) {
+        return entry.outcome == morph::journal::Outcome::Failed;
+    });
+}
+
+/// @return The `what()` of the `std::exception` @p error holds, or empty for anything else.
+[[nodiscard]] std::string failureText(const std::exception_ptr& error) {
+    try {
+        std::rethrow_exception(error);
+    } catch (const std::exception& exc) {
+        return exc.what();
+    } catch (...) {
+        return {};
+    }
+}
+
+/// Requires that @p run's caller was told its committed action was not recorded, and that the journal holds
+/// neither a rejection nor a success without its result.
+void requireRecordingFailure(const FragileRun& run) {
+    REQUIRE_FALSE(run.delivered);
+    REQUIRE(run.failure != nullptr);
+    CHECK_FALSE(anyFailed(run.entries));
+    CHECK(run.entries.empty());
+    CHECK(failureText(run.failure) == "action executed but was not recorded: result move failed");
+    auto const seen = recordingError(run.failure);
+    REQUIRE(seen.has_value());
+    REQUIRE(seen->cause() == "result move failed");
+    REQUIRE(seen->result().empty());
+}
+
+}  // namespace
+}  // namespace coro_test
+
+TEST_CASE("an ordinary handler's and a Task handler's movable result are recorded as a success",
+          "[coroutine][model][action_log]") {
+    auto const sync = coro_test::runFragile(coro_test::FragileSync{.amount = 7, .breakMove = false});
+    auto const task = coro_test::runFragile(coro_test::FragileTask{.amount = 5, .breakMove = false});
+
+    for (auto const* run : {&sync, &task}) {
+        REQUIRE(run->delivered);
+        REQUIRE(run->failure == nullptr);
+        REQUIRE(run->entries.size() == 1);
+        REQUIRE(run->entries.front().outcome == morph::journal::Outcome::Succeeded);
+    }
+    REQUIRE(sync.committed == 7);
+    REQUIRE(sync.entries.front().result == "7");
+    REQUIRE(task.committed == 5);
+    REQUIRE(task.entries.front().result == "5");
+}
+
+TEST_CASE("an ordinary handler's result that fails to move after the commit is a recording failure, not a rejection",
+          "[coroutine][model][action_log]") {
+    auto const run = coro_test::runFragile(coro_test::FragileSync{.amount = 7});
+
+    // The handler ran to its end: the model keeps the mutation.
+    REQUIRE(run.committed == 7);
+    coro_test::requireRecordingFailure(run);
+}
+
+TEST_CASE("a Task handler's result that fails to move after the commit is a recording failure, not a rejection",
+          "[coroutine][model][action_log]") {
+    auto const run = coro_test::runFragile(coro_test::FragileTask{.amount = 5});
+
+    // The Task completed: the model keeps the mutation, and the one move the
+    // in-process path makes -- into the Completion's box -- is what failed.
+    REQUIRE(run.committed == 5);
+    coro_test::requireRecordingFailure(run);
+}
+
+TEST_CASE("the server's Task runner records a result that cannot move, because it never moves it",
+          "[coroutine][model][action_log][remote]") {
+    coro_test::SchedulerScope const timers;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+    morph::exec::detail::ModelId const key{11};
+    auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+    morph::model::detail::ActionDispatcher dispatcher;
+    dispatcher.registerAction<coro_test::FragileModel, coro_test::FragileTask>("Coro_FragileModel",
+                                                                               "Coro_FragileTask");
+    auto holder = morph::model::detail::ModelFactory::create<coro_test::FragileModel>();
+    auto log = std::make_shared<coro_test::KeepingLog>();
+    holder->attachActionLog(log, "fragile-remote");
+
+    // The wire payload decodes to a default action: amount 0, and every move of
+    // the result throws once the handler has committed.
+    std::promise<std::pair<std::string, std::exception_ptr>> outcome;
+    auto settled = outcome.get_future();
+    coro_test::fragileMoves = 0;
+    strands->post(key, [&] {
+        dispatcher.dispatchAsync("Coro_FragileModel", "Coro_FragileTask", *holder, "{}", executor,
+                                 core::async::StopToken{},
+                                 [&](const std::string& resultJson, const std::exception_ptr& error) {
+                                     outcome.set_value({resultJson, error});
+                                 });
+    });
+    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    auto const [resultJson, error] = settled.get();
+    auto const moves = coro_test::fragileMoves.load();
+    coro_test::fragileMovesThrow = false;
+    strands->close();
+
+    // The result is serialised where the handler left it: the reply carries it,
+    // and the journal records the committed action as a success, never as Failed.
+    REQUIRE(error == nullptr);
+    REQUIRE(resultJson == "0");
+    REQUIRE(moves == 0);
+    auto const entries = log->entries();
+    REQUIRE_FALSE(coro_test::anyFailed(entries));
+    REQUIRE(entries.size() == 1);
+    REQUIRE(entries.front().outcome == morph::journal::Outcome::Succeeded);
+    REQUIRE(entries.front().result == "0");
+}
+
+TEST_CASE("the Task driver hands its handler's result to done in place, and frees the handler after done",
+          "[coroutine][model]") {
+    coro_test::SchedulerScope const timers;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+    morph::exec::detail::ModelId const key{12};
+    auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+    coro_test::FragileModel model;
+
+    struct Seen {
+        int value = -1;
+        int movesBeforeDone = -1;
+        bool error = true;
+    };
+    std::promise<Seen> outcome;
+    auto settled = outcome.get_future();
+    coro_test::fragileMoves = 0;
+    strands->post(key, [&] {
+        morph::model::detail::startTaskHandler<coro_test::FragileResult>(
+            executor, model.execute(coro_test::FragileTask{.amount = 9}), core::async::StopToken{},
+            [&](coro_test::FragileResult* result, const std::exception_ptr& error) {
+                outcome.set_value(Seen{.value = result != nullptr ? result->value : -1,
+                                       .movesBeforeDone = coro_test::fragileMoves.load(),
+                                       .error = error != nullptr});
+            });
+    });
+    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    auto const seen = settled.get();
+    coro_test::fragileMovesThrow = false;
+    strands->close();
+
+    // Every move of the result would throw; the driver makes none, before done
+    // or after it, so done sees the committed value and nothing terminates.
+    REQUIRE_FALSE(seen.error);
+    REQUIRE(seen.value == 9);
+    REQUIRE(seen.movesBeforeDone == 0);
+    REQUIRE(coro_test::fragileMoves.load() == 0);
 }

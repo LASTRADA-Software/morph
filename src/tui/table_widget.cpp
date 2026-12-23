@@ -1333,13 +1333,14 @@ void TableImpl::paintMarks(::core::tui::Canvas& canvas, std::vector<DrawnColumn>
 }
 
 // Shift with an arrow moves as the arrow does and, in Multiple mode, selects from the anchor to the new cursor row;
-// without an anchor, the range starts at the row the cursor leaves.
+// without an anchor among the keys a range covers, the range starts at the row the cursor leaves. A windowed table's
+// anchor holds by key whether or not its row is realized.
 EventResult TableImpl::modifiedKey(::core::tui::KeyEvent const& key) {
     bool const upward = matchesChord("Shift+Up", key);
     if (upward || matchesChord("Shift+Down", key)) {
         auto const rows = shownChildren();
         auto const place = cursorPlace(rows);
-        if (!rows.empty() && (!_anchor || rowWith(*_anchor) == nullptr)) {
+        if (!rows.empty() && (!_anchor || !std::ranges::contains(selectableKeys(), *_anchor))) {
             _anchor = keyOf(rows.at(place));
         }
         auto const last = rows.empty() ? std::size_t{0} : rows.size() - 1;
@@ -1530,11 +1531,13 @@ void TableImpl::clickWith(::core::tui::Point cell, ::core::tui::Modifier modifie
     } else if (::core::tui::hasModifier(held, ::core::tui::Modifier::Shift)) {
         click = ui::RowClick::Range;
     }
-    // Over a source a Shift-click is a range through the mount, from the anchor; any other click makes the row the
-    // anchor.
+    // Over a source a Shift-click in a `Multiple` table is a range through the mount, from the anchor, and nothing
+    // without a range handler: the table holds only the realized rows, so it never resolves a range itself. Any other
+    // click makes the row the anchor.
     if (auto const index = _viewRows.find(row); _source && index != _viewRows.end()) {
-        if (click == ui::RowClick::Range &&
-            selectRange(_anchorRow.value_or(index->second), index->second, ui::SelectionChange::Replace)) {
+        if (click == ui::RowClick::Range && _mode == ui::SelectionMode::Multiple) {
+            static_cast<void>(
+                selectRange(_anchorRow.value_or(index->second), index->second, ui::SelectionChange::Replace));
             return;
         }
         _anchorRow = index->second;
@@ -1683,10 +1686,13 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
         }
         return true;
     }
-    // A user's change drops a requested key still waiting for its row.
+    // A user's change drops a requested key still waiting for its row, and keeps one whose row a windowed table
+    // released: that key still exists.
+    std::unordered_set<ui::Key> const existing{_existingKeys.begin(), _existingKeys.end()};
     std::vector<ui::Key> next;
     for (auto const& selected : _selection) {
-        if (rowWith(selected) != nullptr && std::ranges::find(next, selected) == next.end()) {
+        if ((existing.contains(selected) || rowWith(selected) != nullptr) &&
+            std::ranges::find(next, selected) == next.end()) {
             next.push_back(selected);
         }
     }
@@ -1700,33 +1706,50 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
 }
 
 std::vector<ui::Key> TableImpl::rangeTo(WidgetBase const& row) const {
-    auto const rows = shownChildren();
-    auto const target = std::ranges::find(rows, &row);
-    if (target == rows.end()) {
+    auto const rowKey = keyOf(&row);
+    if (!rowKey) {
         return {};
     }
-    WidgetBase const* const anchorRow = _anchor ? rowWith(*_anchor) : nullptr;
-    auto from = anchorRow == nullptr ? rows.end() : std::ranges::find(rows, anchorRow);
-    if (from == rows.end()) {
+    std::vector<ui::Key> const keys = selectableKeys();
+    auto const target = std::ranges::find(keys, *rowKey);
+    if (target == keys.end()) {
+        return {};
+    }
+    auto from = _anchor ? std::ranges::find(keys, *_anchor) : keys.end();
+    if (from == keys.end()) {
         from = target;
     }
     auto const [low, high] = std::minmax(from, target);
+    return {low, std::next(high)};
+}
+
+std::vector<ui::Key> TableImpl::selectableKeys() const {
     std::vector<ui::Key> keys;
-    for (auto const* const between : std::ranges::subrange(low, std::next(high))) {
-        if (auto const betweenKey = keyOf(between); betweenKey && between->actionable() && !isPassive(between)) {
-            keys.push_back(*betweenKey);
+    if (!_existingKeys.empty()) {
+        // A heading or summary row realized now is passive even when the mount could not tell it up front.
+        std::unordered_set<ui::Key> realizedPassive;
+        for (auto const* const row : children()) {
+            if (auto const rowKey = keyOf(row); rowKey && isPassive(row)) {
+                realizedPassive.insert(*rowKey);
+            }
+        }
+        for (ui::Key const& key : _existingKeys) {
+            if (!_passiveKeys.contains(key) && !realizedPassive.contains(key)) {
+                keys.push_back(key);
+            }
+        }
+        return keys;
+    }
+    for (auto const* const row : shownChildren()) {
+        if (auto const rowKey = keyOf(row); rowKey && row->actionable() && !isPassive(row)) {
+            keys.push_back(*rowKey);
         }
     }
     return keys;
 }
 
 std::vector<ui::Key> TableImpl::allOrNone() const {
-    std::vector<ui::Key> keys;
-    for (auto const* const row : shownChildren()) {
-        if (auto const rowKey = keyOf(row); rowKey && row->actionable() && !isPassive(row)) {
-            keys.push_back(*rowKey);
-        }
-    }
+    std::vector<ui::Key> const keys = selectableKeys();
     bool const every = std::ranges::all_of(
         keys, [this](ui::Key const& rowKey) { return std::ranges::find(_selection, rowKey) != _selection.end(); });
     return every ? std::vector<ui::Key>{} : keys;
@@ -1771,6 +1794,13 @@ void TableImpl::setRealizedWindow(std::size_t first, std::size_t count, std::siz
     static_cast<void>(count);
     _total = total;
     refresh();
+}
+
+void TableImpl::setExistingKeys(std::vector<ui::Key> const& keys) { _existingKeys = keys; }
+
+void TableImpl::setPassiveKeys(std::vector<ui::Key> const& keys) {
+    // The mount tells every heading of a table over rows, so the keys told replace those told before.
+    _passiveKeys = std::unordered_set<ui::Key>{keys.begin(), keys.end()};
 }
 
 void TableImpl::setOnVisibleRangeChanged(std::function<void(std::size_t, std::size_t)> onVisibleRangeChanged) {

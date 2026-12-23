@@ -24,6 +24,13 @@ using ObserveGuard = morph::observe::ScopedObserveOverride;
 
 // ── morph::observe::setMetricSink / metricsEnabled ────────────────────────────
 
+TEST_CASE("morph::observe::detail::emitRefusal never throws into the refusal path", "[observability]") {
+    // Checked at run time rather than with a static assertion, so a throwing declaration fails this test instead of
+    // the whole binary's build.
+    bool const nothrow = noexcept(morph::observe::detail::emitRefusal(morph::observe::RefusalReason::busy));
+    CHECK(nothrow);
+}
+
 TEST_CASE("morph::observe::metricsEnabled: false with no sink installed", "[observability]") {
     ObserveGuard guard;
     morph::observe::setMetricSink(nullptr);

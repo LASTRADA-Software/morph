@@ -349,10 +349,7 @@ void TextInputImpl::revealCursor() {
     }
 }
 
-void TextInputImpl::setPlaceholder(std::string_view placeholder) {
-    _placeholder = std::string{placeholder};
-    refresh();
-}
+void TextInputImpl::setPlaceholder(std::string_view placeholder) { assign(_placeholder, placeholder); }
 
 void TextInputImpl::setOnChange(std::function<void(std::string)> onChange) { _onChange = std::move(onChange); }
 
@@ -515,10 +512,7 @@ void TextInputImpl::left() {
     }
 }
 
-void DateTimeInputImpl::setPattern(std::string_view pattern) {
-    _pattern = std::string{pattern};
-    refresh();
-}
+void DateTimeInputImpl::setPattern(std::string_view pattern) { assign(_pattern, pattern); }
 
 std::string DateTimeInputImpl::shownOf(morph::time::DateTime instant) const {
     if (_pattern.empty()) {
@@ -702,10 +696,7 @@ void ColorInputImpl::setValue(std::string_view value) {
     refresh();
 }
 
-void ColorInputImpl::setSwatches(std::vector<ui::ColorSwatch> const& swatches) {
-    _swatches = swatches;
-    refresh();
-}
+void ColorInputImpl::setSwatches(std::vector<ui::ColorSwatch> const& swatches) { assign(_swatches, swatches); }
 
 ui::ColorSwatch const* ColorInputImpl::matching() const {
     auto const colour = ui::parseHexColor(_field->text());

@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
-#include <poll.h>
-
 #include <array>
-#include <chrono>
 #include <core/Base64.hpp>
 #include <cstdint>
 #include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
+#include <utility>
 #include <vector>
 
 #include "sha1.hpp"
-#include "tcp_socket.hpp"
 
 namespace morph::net::detail {
 
@@ -106,8 +102,8 @@ inline ParsedWsUrl parseWsUrl(std::string_view url) {
 inline std::string buildClientHandshakeRequest(const ParsedWsUrl& url, std::string_view key) {
     std::string req;
     req += "GET " + url.path + " HTTP/1.1\r\n";
-    // static_cast<unsigned>: see TcpSocket::connect — std::to_string has no
-    // uint16_t overload, and the promotion GCC would pick trips -Wsign-promo.
+    // static_cast<unsigned>: std::to_string has no uint16_t overload, and the
+    // promotion GCC would pick trips -Wsign-promo.
     req += "Host: " + url.host + ":" + std::to_string(static_cast<unsigned>(url.port)) + "\r\n";
     req += "Upgrade: websocket\r\n";
     req += "Connection: Upgrade\r\n";
@@ -196,7 +192,7 @@ struct ClientHandshakeRequest {
 /// @brief Parses a client's HTTP/1.1 Upgrade request (header block only, no
 ///        trailing blank line).
 /// @param headerBlock The request's header lines, joined by `\r\n`, with no
-///                     trailing `\r\n\r\n` (see `readHttpHeaderBlock`).
+///                     trailing `\r\n\r\n` (see `readHeaderBlockAsync`).
 /// @return The extracted key and path.
 /// @throws std::runtime_error if the request line is not a `GET`, the
 ///         `Sec-WebSocket-Key` header is missing, or no `Upgrade` header
@@ -245,7 +241,7 @@ inline ClientHandshakeRequest parseClientHandshakeRequest(std::string_view heade
 /// @brief Verifies the server's HTTP/1.1 101 response against the key the
 ///        client sent.
 /// @param headerBlock The response's header lines, joined by `\r\n`, with no
-///                     trailing `\r\n\r\n` (see `readHttpHeaderBlock`).
+///                     trailing `\r\n\r\n` (see `readHeaderBlockAsync`).
 /// @param clientKey   The `Sec-WebSocket-Key` this client sent in its request.
 /// @throws std::runtime_error if the status line is not `101`, or
 ///         `Sec-WebSocket-Accept` does not match `computeAcceptKey(clientKey)`.
@@ -285,101 +281,5 @@ struct HandshakeReadResult {
     ///        WebSocket frame(s), if the peer pipelined them with the handshake).
     std::string leftover;
 };
-
-/// Blocks until @p socket is readable or @p deadline passes, on the same
-/// single-budget wait `TcpSocket::connect()` uses (`pollUntil`). Split out of
-/// `readHttpHeaderBlock` so that function's own branching stays readable.
-/// @param socket   Socket to wait on.
-/// @param deadline Point after which the handshake counts as timed out.
-/// @throws std::runtime_error once @p deadline passes, or on a `poll()` error
-///         other than `EINTR`.
-inline void waitReadableUntil(const TcpSocket& socket, std::chrono::steady_clock::time_point deadline) {
-    auto const result = pollUntil(socket.nativeHandle(), POLLIN, deadline);
-    if (result.outcome == PollOutcome::kTimedOut) {
-        throw std::runtime_error("readHttpHeaderBlock: handshake timed out");
-    }
-    if (result.outcome == PollOutcome::kFailed) {
-        throw std::runtime_error("readHttpHeaderBlock: poll failed: " + std::system_category().message(result.error));
-    }
-    // kReady: readable (or hung up) -- the caller's recvSome will not block.
-}
-
-/// @brief Reads bytes from @p socket until the `\r\n\r\n` header terminator.
-/// @param socket  Connected socket to read from.
-/// @param timeout Bound on the *whole* read, from the first byte to the
-///                terminator; zero disables it (block indefinitely). Enforced
-///                by polling for readiness with the remaining budget before
-///                each `recvSome` -- deliberately not `SO_RCVTIMEO`, which
-///                restarts on every `recv` and so only bounds each individual
-///                read: a peer trickling one byte per interval could then
-///                stretch the whole handshake to roughly @p timeout times the
-///                64 KiB header cap below. A single deadline across the loop
-///                keeps @p timeout an honest bound on the total.
-/// @return The header text and any leftover bytes read past the terminator.
-/// @throws std::runtime_error if the peer closes before completing the header,
-///         if the header exceeds a ~64 KiB safety cap (the check runs before
-///         each `recvSome`, so the true bound is 64 KiB rounded up to the next
-///         read chunk -- tests/net/test_handshake_over_socket.cpp says the
-///         same), or if @p timeout elapses before the terminator arrives.
-inline HandshakeReadResult readHttpHeaderBlock(TcpSocket& socket,
-                                               std::chrono::milliseconds timeout = std::chrono::milliseconds{0}) {
-    std::string buf;
-    char chunk[4096];
-    bool const bounded = timeout.count() > 0;
-    auto const deadline = std::chrono::steady_clock::now() + timeout;
-    for (;;) {
-        auto pos = buf.find("\r\n\r\n");
-        if (pos != std::string::npos) {
-            HandshakeReadResult result;
-            result.header = buf.substr(0, pos);
-            result.leftover = buf.substr(pos + 4);
-            return result;
-        }
-        if (buf.size() > 64u * 1024u) {
-            throw std::runtime_error("readHttpHeaderBlock: header exceeds maximum size (64 KiB)");
-        }
-        if (bounded) {
-            waitReadableUntil(socket, deadline);
-        }
-        std::size_t got = socket.recvSome(chunk, sizeof(chunk));
-        if (got == 0) {
-            throw std::runtime_error("readHttpHeaderBlock: peer closed connection during handshake");
-        }
-        buf.append(chunk, got);
-    }
-}
-
-/// @brief Performs the client side of the WebSocket handshake over @p socket.
-/// @param socket Already-connected socket.
-/// @param url    Parsed target URL (host/port/path) to send in the request.
-/// @return Leftover bytes read past the response header — feed these into a
-///         `WsFrameReader` before reading further from the socket.
-/// @throws std::runtime_error if the server's response is not a valid 101
-///         Switching Protocols with a matching `Sec-WebSocket-Accept`.
-inline std::string performClientHandshake(TcpSocket& socket, const ParsedWsUrl& url) {
-    std::string key = generateClientKey();
-    std::string request = buildClientHandshakeRequest(url, key);
-    socket.sendAll(request.data(), request.size());
-    HandshakeReadResult const result = readHttpHeaderBlock(socket);
-    verifyServerHandshakeResponse(result.header, key);
-    return result.leftover;
-}
-
-/// @brief Performs the server side of the WebSocket handshake over @p socket.
-/// @param socket           Freshly accepted socket.
-/// @param handshakeTimeout Bound on the whole handshake read; see
-///                         `readHttpHeaderBlock`. Zero disables it.
-/// @return Leftover bytes read past the request header — feed these into a
-///         `WsFrameReader` before reading further from the socket.
-/// @throws std::runtime_error if the client's request is malformed or missing
-///         the required headers, or if @p handshakeTimeout elapses first.
-inline std::string performServerHandshake(TcpSocket& socket,
-                                          std::chrono::milliseconds handshakeTimeout = std::chrono::milliseconds{0}) {
-    HandshakeReadResult const result = readHttpHeaderBlock(socket, handshakeTimeout);
-    ClientHandshakeRequest req = parseClientHandshakeRequest(result.header);
-    std::string response = buildServerHandshakeResponse(req.key);
-    socket.sendAll(response.data(), response.size());
-    return result.leftover;
-}
 
 }  // namespace morph::net::detail

@@ -70,6 +70,8 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphFooter.qml
         qml/MorphSlot.qml
         qml/MorphTabs.qml
+        qml/MorphOverlay.qml
+        qml/MorphOverlayBody.qml
         qml/MorphDialog.qml
         qml/MorphDrawer.qml
         qml/MorphShadow.qml
@@ -106,12 +108,16 @@ qt_add_qml_module(morph_qt_quick_qml
     # The types QML checks objects against are C++ types: a type declared in a
     # .qml file is resolved to one engine's compiled copy in the whole process,
     # so a check fails for an object of any other engine (module_types.hpp).
+    # MorphColumnFit is a singleton a table calls to fit its stretch columns.
     SOURCES
         module_types.hpp
         module_types.cpp
+        column_fit.hpp
+        column_fit.cpp
     OUTPUT_TARGETS morph_qt_quick_qml_output_targets
 )
-target_include_directories(morph_qt_quick_qml PRIVATE ${PROJECT_SOURCE_DIR}/src)
+# column_fit.cpp solves with morph/ui/stretch_columns.hpp, which is header-only.
+target_include_directories(morph_qt_quick_qml PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/include)
 set(MORPH_QT_QUICK_QML_OUTPUT_TARGETS ${morph_qt_quick_qml_output_targets} PARENT_SCOPE)
 target_link_libraries(morph_qt_quick_qml PUBLIC Qt6::Quick Qt6::Qml)
 set(MORPH_QT_QUICK_QML_DIR "${CMAKE_CURRENT_SOURCE_DIR}/qml" PARENT_SCOPE)

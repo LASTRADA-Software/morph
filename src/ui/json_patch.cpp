@@ -125,23 +125,6 @@ static_assert(kPatchOps.at(static_cast<std::size_t>(glz::patch_op_type::add)).se
     return static_cast<std::int64_t>(::morph::json::write(value).value_or(std::string{}).size());
 }
 
-// The reference token @p token of a JSON Pointer as the name it stands for: `~1` is `/` and `~0` is `~`.
-[[nodiscard]] std::string unescapedToken(std::string_view token) {
-    std::string out;
-    out.reserve(token.size());
-    for (std::size_t at = 0; at < token.size(); ++at) {
-        char const letter = token.at(at);
-        char const next = at + 1 < token.size() ? token.at(at + 1) : '\0';
-        if (letter == '~' && (next == '0' || next == '1')) {
-            out += next == '0' ? '~' : '/';
-            ++at;
-        } else {
-            out += letter;
-        }
-    }
-    return out;
-}
-
 // Where a path leads: the container that holds its last token, and the value already there, if any.
 struct Place {
     Json const* parent = nullptr;
@@ -164,8 +147,9 @@ struct Place {
     if (parent == nullptr) {
         return std::nullopt;
     }
-    return Place{
-        .parent = parent, .key = unescapedToken(path.substr(slash + 1)), .current = glz::navigate_to(&document, path)};
+    return Place{.parent = parent,
+                 .key = pointerUnescape(path.substr(slash + 1)).value_or(std::string{}),
+                 .current = glz::navigate_to(&document, path)};
 }
 
 // The bytes a member or element takes in its container besides its value: a member's quoted name and colon, and the
@@ -349,22 +333,6 @@ template <class Integer>
     return {};
 }
 
-// A reference token as it is written in a JSON Pointer: `~` first, so the `~` of `~1` is not escaped again.
-[[nodiscard]] std::string escapedToken(std::string_view token) {
-    std::string out;
-    out.reserve(token.size());
-    for (char const letter : token) {
-        if (letter == '~') {
-            out += "~0";
-        } else if (letter == '/') {
-            out += "~1";
-        } else {
-            out += letter;
-        }
-    }
-    return out;
-}
-
 [[nodiscard]] Json operation(std::string_view name, std::string const& path, Json const* value) {
     Object fields{{"op", Json(std::string{name})}, {"path", Json(path)}};
     if (value != nullptr) {
@@ -417,7 +385,7 @@ void diffInto(Array& out, std::string const& path, Json const& before, Json cons
 
 void diffObjects(Array& out, std::string const& path, Object const& before, Object const& after) {
     for (auto const& [key, old] : before) {
-        std::string const child = path + "/" + escapedToken(key);
+        std::string const child = pointerAppend(path, key);
         if (Json const* const now = memberOf(after, key); now != nullptr) {
             diffInto(out, child, old, *now);
         } else {
@@ -426,7 +394,7 @@ void diffObjects(Array& out, std::string const& path, Object const& before, Obje
     }
     for (auto const& [key, now] : after) {
         if (memberOf(before, key) == nullptr) {
-            out.push_back(operation("add", path + "/" + escapedToken(key), &now));
+            out.push_back(operation("add", pointerAppend(path, key), &now));
         }
     }
 }
@@ -493,6 +461,12 @@ std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch
     std::int64_t size = maxBytes ? writtenSize(document) : 0;
     index = 0;
     for (Operation const& op : ops) {
+        // Checked here rather than left to glaze, whose walk keeps a `~` that ends a token as a literal `~`.
+        bool const badPath = !pointerTokens(op.path);
+        if (badPath || (op.from && !pointerTokens(*op.from))) {
+            return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " + op.path +
+                                   "): " + (badPath ? "the path" : "`from`") + " is not a valid JSON Pointer");
+        }
         if (maxBytes) {
             if (auto const growth = growthOf(document, op)) {
                 size = std::max<std::int64_t>(0, size + *growth);

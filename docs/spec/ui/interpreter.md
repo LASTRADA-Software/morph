@@ -129,7 +129,10 @@ A name resolves through the names bound at the place first (`event`, a step's `a
   whose instances are interchangeable, and what it shares with other screens is the query cache.
 - **Element values** (spec 5 §6) are read through the element's state: `draft` (what the user is
   editing), `committed`, `edited` (`dirty`), `touched`, `open`, `submitted`, a table's `selection` and
-  `activeKey`, and `inner`, the dialog content's scope while it is mounted.
+  `activeKey`, and `inner`, the dialog content's scope while it is mounted. The names a document may
+  read below a table's id are one list, and it is authoritative: the loader refuses a reference to
+  any other name, and the interpreter can answer only names in it (one outside it does not
+  compile). A table value the interpreter answers therefore always loads.
 
 ## Queries and the cache
 
@@ -562,7 +565,12 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   every field of every row for a unit the screen does not list, and above the virtualization threshold the mount
   gives the backend every key (`setExistingKeys`). A `multiple` table's `Ctrl+A` (`Table::onSelectAll`) selects
   the engine's whole view, every page, through `table::Selection::selectAll`, or clears the selection when every row
-  of the view is selected already; a backend that does not take the handler selects the rows it holds. On a user's change of the selection, an `Extend` report keeps
+  of the view is selected already; a backend that does not take the handler selects the rows it holds. A
+  `multiple` table's range (`Table::onSelectRange`, two view rows of the page, the backend's Shift+click and Shift
+  with an arrow) selects the data rows of the page between them, both included, in view order: it must pass over
+  every heading and summary row, realized or not, since the page holds every entry. A `Replace` range is the whole
+  new selection; an `Extend` range keeps the selection and adds the keys it lacks after it; a range with no data
+  row changes nothing. Either runs `onSelectionChange`, as select-all does. On a user's change of the selection, an `Extend` report keeps
   the selected keys of the rows on other pages, in their order, before the reported keys; a `Replace` report is the
   whole new selection, so a plain click or a range clears the other pages' keys as it clears the rest of its own,
   and every `Single` change is one. A key whose row `rows` no longer has drops on any user change. `empty` shows
@@ -614,7 +622,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   loaded, met as a `Conflict` and read again, is replaced too; done, the state's
   `view` is that name and the status line says "Saved view {name}". A rename onto a taken name is refused in the
   status line, "A view named {name} exists", and changes nothing. "Remove view" clears the state's `view`. Every
-  refusal or failure of a views change goes to the status line, and a change answering after the table is gone
+  refusal or failure of a views change goes to the status line, a store failure that is not an `ActionRefusal`
+  worded as [`refusals.md`](refusals.md) says, and a change answering after the table is gone
   reaches nothing. Every menu choice clears the status line's message first.
   **Shared views.** While the store's `shared` part holds views, `Views` adds the heading "Shared views" and each
   shared view, applied as an own view is; while the state's `view` is a shared view so applied, "Save as my view"
@@ -644,7 +653,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   table's own, `viewCount` the rows the table orders (every page), and `page`, `pageCount`, `pageFirst` and
   `pageLast` the page, and `filters` the filters its user set from the header, which the table holds (and keeps in
   its persisted state) and does not take from the document: the loader refuses `filters` and `highlightKey` on a
-  table over `rows`. `hoveredKey` is not lowered. Its `groups` parts are the groups its source declares to the
+  table over `rows`. Every table value the loader takes is one the interpreter answers: the loader's list owns
+  the names, and a test compares it with the names the interpreter answers. Its `groups` parts are the groups its source declares to the
   engine, by which a group filter and a pooled values list name them. With `empty`,
   the table lowers to a `Column` holding the table and the lowered `empty` content, in the table's own scope:
   while `rows` evaluates to an empty list the table is hidden and the content shown; while it is a non-empty
@@ -685,7 +695,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   literal `filters` object (`columns` and `groups` only) is likewise the default, an expression binds them. The
   headers of the columns the rows' filter names are marked filtered (`Table::filtered`). **Persisted state.** With a session store and `persist` not `false`,
   the state's key is `{application, model type, table, persist's name or the screen's id, "state"}`; its load
-  starts when the element is wired, and the rows wait for it at most `tableStateTimeout`. A state that comes in
+  starts when the element is wired. The store may deliver its answers on an executor of its own; the session's
+  table states and saved views take them on the session's owner ([table.md, "Persisted state"](../table/table.md#persisted-state)). The rows wait for it at most `tableStateTimeout`. A state that comes in
   time is read (`readState`), fitted to the description held, and its sort, filters and layout applied where the
   document binds none of them, before the first query; one that comes later is applied the same way, one more query,
   unless the user scrolled, selected or sorted the table meanwhile. A state that does not read is reported once
@@ -965,7 +976,9 @@ covers cells only while the mount draws it, as a grid of a form's does ([view_tr
   not decode: <reason>`).
 - **`form`** is the forms engine's (`docs/spec/forms/engine.md`). Its element is declared like an
   input's, with or without an `id`, and builds a `forms::FormSession` when the scope is declared, so
-  its values can be read before it is drawn: the schema comes from `Catalog::schema(action)`; the
+  its values can be read before it is drawn: the schema comes from `Catalog::schema(action)`, or, for a form with
+  `schema`, from the definition record that expression gives then, which the form keeps while mounted, submitting its
+  body as the `DefinitionValues` member `into` names (`docs/spec/forms/definition_values.md`, "In ui/1"); the
   `fields` overlay is evaluated once and applied before the model is read; `submit` (`explicit`,
   `auto`) chooses over `x-submitMode`; every submission and options fetch goes through the `model`
   alias's channel, bound for its instance when the call is made (a Choice whose options action belongs to
@@ -1044,7 +1057,7 @@ position.
   that leave the axis empty are reported (``yMin` is not below `yMax``) and the computed range is kept. A value
   beyond a fixed end is drawn at that end as clipped (`ChartClip`), not as the end's value, and is reported nowhere:
   a document that fixed the axis chose that, and the summary carries the value.
-- **Ticks.** With three or more lines, the lines label the axis (they are the scale a control chart is read
+- **Ticks.** On a linear value axis without a given `yTicks`: with three or more lines, the lines label the axis (they are the scale a control chart is read
   against) and `yTicks` is empty. With fewer, the ticks are the multiples, inside the range, of the largest step of
   1, 2 or 5 × 10ᵏ that puts three or more there (three to six, or seven or eight where a step of 5 × 10ᵏ would put
   two), each shown at the wider of the places and the step's own places, in the active locale. Two specification
@@ -1064,6 +1077,62 @@ position.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
   The rule holds on both axes: the value axis, and the horizontal axis over the points' positions, a bar's half slot
   beyond the outermost position included.
+
+**Axes and annotations.** The scale, the ends, the ticks and every position are computed once, by `chart_scale.hpp`
+and this lowering; a backend maps `ChartData`'s positions linearly onto its plot and never applies a scale itself.
+
+- **What each axis holds.** The value axis spans the drawn values, the lines, the bands' `from` and `to` and the
+  values of `yTicks`; the horizontal axis spans the points' positions and the values of `xLines` and `xTicks`. A
+  band, a line or a tick the document gives therefore always lies inside the axis, unless `yMin` or `yMax` fixed it.
+- **A logarithmic axis.** On an axis whose scale is `log`, every position `ChartData` carries for it (the axis
+  ends, the points', the lines', the bands' ends and the ticks') is the decimal logarithm of the value, so a
+  backend's linear map draws a logarithmic axis. A power of ten is placed at its exponent exactly (`0.01` at `-2`,
+  `1000` at `3`), computed from the exact value and not through `log10`, so the positions of powers of ten agree
+  on every platform; any other value is placed at `log10` of its numerator less `log10` of its denominator, after
+  both are divided by their factors of ten, so its position may differ between platforms in the last binary
+  place, and no label is ever derived from it.
+- **A logarithmic axis's ends.** The lower end is the largest 1, 2 or 5 × 10ᵏ strictly below the least value it
+  holds, the upper end the least 1, 2 or 5 × 10ᵏ strictly above the greatest, so the outermost value lies inside
+  the plot as on a linear axis (`0.063` to `63` spans `0.05` to `100`); an axis that holds nothing spans 1 to 10.
+  An end beyond 10⁻¹⁸ or 5 × 10¹⁸ is an overflow (above). `yMin` and `yMax` replace the ends on a log value axis
+  as on a linear one.
+- **Values a logarithmic axis cannot hold.** A value at or below 0 that a `log` axis would read is reported (`a
+  logarithmic axis holds numbers above 0; this one is left out`) at its path, once, and left out: a point is
+  dropped, not drawn as a gap; a line, a band, an x line or a tick is not drawn. A date or an instant on a `log`
+  horizontal axis is reported the same way and left out. A computed `yMin` or `yMax` at or below 0 on a `log`
+  value axis is reported (``yMin` and `yMax` on a logarithmic axis are above 0``) and the computed ends are kept.
+- **Computed ticks on a logarithmic axis.** Without given ticks, a `log` value axis is labelled, as a linear one
+  is, by its lines when there are three or more, else by ticks; a `log` horizontal axis is labelled by ticks.
+  The ticks are the powers of ten inside the axis, ends included; where more than 10 lie there, only those whose
+  exponent is a multiple of the least stride that leaves 10 or fewer. Where fewer than three powers lie there, the
+  ticks are every 1, 2 and 5 × 10ᵏ inside it; where those are fewer than three too, the linear axis's ticks of the
+  same range. Each is shown at the wider of the chart's places and its own (`0.05` at two, `20` at none). A linear
+  horizontal axis has no computed ticks: its points' `xLabel`s label it.
+- **Given ticks.** `yTicks` and `xTicks`, when given, are the axis's ticks and its only ones: a given `yTicks`
+  labels the value axis even beside three or more lines, and a given `xTicks` empties every point's `xLabel` in
+  `ChartData`, so an axis is never labelled twice. A tick's text is its `label`, else its value: on the value axis
+  at the wider of the chart's places and the value's own; on the horizontal axis as `textOf` shows the value (a date as a date). The
+  ticks are sorted by value. A tick whose computed value equals an earlier one's is reported (`a chart's ticks
+  list each value once; this one is left out`) and left out. A computed `label` longer than 32 code points is
+  reported (`a tick's label is at most 32 characters; it shows its value`) and the tick shows its value. A tick
+  outside a fixed `yMin`..`yMax` is not drawn and is reported nowhere, as a clipped point is not.
+- **The horizontal axis's kind.** On a chart whose series have `x`, the values of `xTicks` and `xLines` are read as
+  a point's `x` is, and count towards the numbers-or-dates rule (above): where points, ticks and x lines mix
+  numbers with dates the points sit at their index and every x tick and x line is left out. On a chart whose series
+  have no `x`, an x tick's or an x line's value is an index, a number; any other value is reported (`without `x`,
+  a chart's x ticks and x lines are numbers, the points' indexes`) and left out.
+- **Bands.** A band is drawn from `from` to `to` in its tone (`neutral` when `null` or absent; a name outside the
+  five is reported as a point's is). A band whose computed `from` is not below its `to` is reported (`a band's
+  `from` is below its `to`; this one is not drawn`) and not drawn; one whose `from` or `to` is `null` is not drawn
+  and not reported, as a line whose `value` is `null`. A band reaching beyond a fixed end is cut at that end, and
+  one entirely beyond it is not drawn. A band's label shows as `textOf` shows its value; it has no default.
+- **X lines.** An x line is a vertical `ChartLine` at its position, in its tone and stroke; one whose `value` is
+  `null` is not drawn. Its label is its `label`, else empty.
+- **Drawing order.** `view_tree.md`, Chart data, fixes it for every backend: the bands under everything, then the
+  bars, then the lines and x lines, then the `Line` series, then the clipped and marked points.
+- **The text alternative.** The chart's `summary` is the document's text alone: bands, x lines and ticks add
+  nothing to it, as lines and points add nothing. A band or a line that carries a finding a reader needs (a run
+  in the action zone) is named in the `summary` by the document, which knows what it means.
 
 ### Trees
 

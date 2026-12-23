@@ -43,56 +43,65 @@ namespace morph::qt_quick {
 
 namespace {
 
-/// The `Theme` property each colour token of the set sets.
-constexpr auto kColorProperties = std::to_array<std::pair<std::string_view, char const*>>({
-    {"color.text", "text"},
-    {"color.muted", "muted"},
-    {"color.err", "error"},
-    {"color.ok", "success"},
-    {"color.info", "info"},
-    {"color.warn", "warn"},
-    {"color.neutral", "neutral"},
-    {"color.neutral.bg", "neutralBg"},
-    {"color.neutral.border", "neutralBorder"},
-    {"color.neutral.dot", "neutralDot"},
-    {"color.hover", "hover"},
-    {"color.track", "track"},
-    {"color.controlSurface", "controlSurface"},
-    {"color.controlBorder", "controlBorder"},
-    {"color.divider", "divider"},
-    {"color.surface", "surface"},
-    {"color.border", "border"},
-    {"color.selection", "selection"},
-    {"color.accent", "accent"},
-    {"color.focus", "focus"},
-    {"color.ok.bg", "successBg"},
-    {"color.ok.border", "successBorder"},
-    {"color.ok.dot", "successDot"},
-    {"color.warn.bg", "warnBg"},
-    {"color.warn.border", "warnBorder"},
-    {"color.warn.dot", "warnDot"},
-    {"color.err.bg", "errorBg"},
-    {"color.err.border", "errorBorder"},
-    {"color.err.dot", "errorDot"},
-    {"color.info.bg", "infoBg"},
-    {"color.info.border", "infoBorder"},
-    {"color.info.dot", "infoDot"},
-    {"color.table.header", "tableHeader"},
-    {"color.table.headerRule", "tableHeaderRule"},
-    {"color.table.busy", "tableBusy"},
-    {"color.table.locked", "tableLocked"},
-    {"color.table.summary", "tableSummary"},
-    {"color.chart.1", "chart1"},
-    {"color.chart.2", "chart2"},
-    {"color.chart.3", "chart3"},
-    {"color.chart.4", "chart4"},
-    {"color.selectionText", "selectionText"},
-    {"color.scrim", "scrim"},
-    {"color.dialogRule", "dialogRule"},
-    {"color.placeholder", "placeholder"},
-    {"color.disabled.text", "disabledText"},
-    {"color.disabled.bg", "disabledFill"},
-    {"color.disabled.border", "disabledBorder"},
+/// What a colour token of the set reaches: the `Theme` property it sets, whether a surface's scheme has the same
+/// role, and for a token with no default the flag that tells whether the theme sets it.
+struct ColorRole {
+    std::string_view token;         ///< The token's path.
+    char const* property;           ///< The `Theme` property, and the scheme role when `scheme`.
+    bool scheme = true;             ///< Whether a surface's scheme has the role.
+    char const* setFlag = nullptr;  ///< The flag telling whether the theme sets a token with no default.
+};
+
+/// Every colour token but `color.background`, which `applyTheme` sets on its own.
+constexpr auto kColorRoles = std::to_array<ColorRole>({
+    {.token = "color.text", .property = "text"},
+    {.token = "color.muted", .property = "muted"},
+    {.token = "color.err", .property = "error"},
+    {.token = "color.ok", .property = "success"},
+    {.token = "color.info", .property = "info"},
+    {.token = "color.warn", .property = "warn"},
+    {.token = "color.neutral", .property = "neutral"},
+    {.token = "color.neutral.bg", .property = "neutralBg"},
+    {.token = "color.neutral.border", .property = "neutralBorder"},
+    {.token = "color.neutral.dot", .property = "neutralDot"},
+    {.token = "color.hover", .property = "hover"},
+    {.token = "color.track", .property = "track"},
+    {.token = "color.controlSurface", .property = "controlSurface"},
+    {.token = "color.controlBorder", .property = "controlBorder"},
+    {.token = "color.divider", .property = "divider"},
+    {.token = "color.surface", .property = "surface"},
+    {.token = "color.border", .property = "border"},
+    {.token = "color.selection", .property = "selection"},
+    {.token = "color.accent", .property = "accent"},
+    {.token = "color.focus", .property = "focus"},
+    {.token = "color.ok.bg", .property = "successBg"},
+    {.token = "color.ok.border", .property = "successBorder"},
+    {.token = "color.ok.dot", .property = "successDot"},
+    {.token = "color.warn.bg", .property = "warnBg"},
+    {.token = "color.warn.border", .property = "warnBorder"},
+    {.token = "color.warn.dot", .property = "warnDot"},
+    {.token = "color.err.bg", .property = "errorBg"},
+    {.token = "color.err.border", .property = "errorBorder"},
+    {.token = "color.err.dot", .property = "errorDot"},
+    {.token = "color.info.bg", .property = "infoBg"},
+    {.token = "color.info.border", .property = "infoBorder"},
+    {.token = "color.info.dot", .property = "infoDot"},
+    {.token = "color.table.header", .property = "tableHeader"},
+    {.token = "color.table.headerRule", .property = "tableHeaderRule"},
+    {.token = "color.table.busy", .property = "tableBusy", .scheme = false},
+    {.token = "color.table.locked", .property = "tableLocked", .scheme = false},
+    {.token = "color.table.summary", .property = "tableSummary", .scheme = false},
+    {.token = "color.chart.1", .property = "chart1"},
+    {.token = "color.chart.2", .property = "chart2"},
+    {.token = "color.chart.3", .property = "chart3"},
+    {.token = "color.chart.4", .property = "chart4"},
+    {.token = "color.selectionText", .property = "selectionText", .setFlag = "hasSelectionText"},
+    {.token = "color.scrim", .property = "scrim", .scheme = false},
+    {.token = "color.dialogRule", .property = "dialogRule", .scheme = false, .setFlag = "hasDialogRule"},
+    {.token = "color.placeholder", .property = "placeholder", .setFlag = "hasPlaceholder"},
+    {.token = "color.disabled.text", .property = "disabledText", .scheme = false},
+    {.token = "color.disabled.bg", .property = "disabledFill", .scheme = false},
+    {.token = "color.disabled.border", .property = "disabledBorder", .scheme = false},
 });
 
 /// How many colour tokens the theme defines.
@@ -106,64 +115,13 @@ constexpr auto kColorProperties = std::to_array<std::pair<std::string_view, char
 }
 
 // Every colour token reaches a `Theme` property: all but `color.background`, which `applyTheme` sets on its own.
-static_assert(kColorProperties.size() + 1 == colorTokenCount(),
-              "a colour token is missing from kColorProperties, or one is listed that the theme does not define");
-
-/// The colour tokens that have no default, with the `Theme` flag that tells whether the theme sets each.
-constexpr std::array<std::pair<std::string_view, char const*>, 3> kOptionalColors = {{
-    {"color.selectionText", "hasSelectionText"},
-    {"color.dialogRule", "hasDialogRule"},
-    {"color.placeholder", "hasPlaceholder"},
-}};
+static_assert(kColorRoles.size() + 1 == colorTokenCount(),
+              "a colour token is missing from kColorRoles, or one is listed that the theme does not define");
 
 /// The `Theme` property each opacity token sets.
 constexpr std::array<std::pair<std::string_view, char const*>, 2> kOpacityProperties = {{
     {"opacity.stale", "staleOpacity"},
     {"opacity.muted", "mutedOpacity"},
-}};
-
-/// The scheme property each colour token of a surface sets.
-constexpr std::array<std::pair<std::string_view, char const*>, 40> kSchemeProperties = {{
-    {"color.surface", "surface"},
-    {"color.text", "text"},
-    {"color.muted", "muted"},
-    {"color.accent", "accent"},
-    {"color.focus", "focus"},
-    {"color.selection", "selection"},
-    {"color.border", "border"},
-    {"color.neutral", "neutral"},
-    {"color.neutral.bg", "neutralBg"},
-    {"color.neutral.border", "neutralBorder"},
-    {"color.neutral.dot", "neutralDot"},
-    {"color.hover", "hover"},
-    {"color.track", "track"},
-    {"color.controlSurface", "controlSurface"},
-    {"color.controlBorder", "controlBorder"},
-    {"color.divider", "divider"},
-    {"color.err", "error"},
-    {"color.ok", "success"},
-    {"color.info", "info"},
-    {"color.warn", "warn"},
-    {"color.ok.bg", "successBg"},
-    {"color.ok.border", "successBorder"},
-    {"color.ok.dot", "successDot"},
-    {"color.warn.bg", "warnBg"},
-    {"color.warn.border", "warnBorder"},
-    {"color.warn.dot", "warnDot"},
-    {"color.err.bg", "errorBg"},
-    {"color.err.border", "errorBorder"},
-    {"color.err.dot", "errorDot"},
-    {"color.info.bg", "infoBg"},
-    {"color.info.border", "infoBorder"},
-    {"color.info.dot", "infoDot"},
-    {"color.table.header", "tableHeader"},
-    {"color.table.headerRule", "tableHeaderRule"},
-    {"color.chart.1", "chart1"},
-    {"color.chart.2", "chart2"},
-    {"color.chart.3", "chart3"},
-    {"color.chart.4", "chart4"},
-    {"color.selectionText", "selectionText"},
-    {"color.placeholder", "placeholder"},
 }};
 
 /// The `Theme` property each dimension token of the set sets, besides the spacing scale.
@@ -212,19 +170,20 @@ using Properties = std::map<std::string, QVariant, std::less<>>;
 // opacities.
 Properties lookOf(ui::ThemeValues const& values) {
     Properties look;
-    for (auto const& [path, property] : kColorProperties) {
-        if (auto const found = values.colors.find(path); found != values.colors.end()) {
+    for (ColorRole const& role : kColorRoles) {
+        if (auto const found = values.colors.find(role.token); found != values.colors.end()) {
             ui::Rgba const& color = found->second;
-            look.insert_or_assign(property, QColor{color.r, color.g, color.b, color.a});
+            look.insert_or_assign(role.property, QColor{color.r, color.g, color.b, color.a});
+        }
+        if (role.setFlag != nullptr) {
+            look.insert_or_assign(role.setFlag, values.colors.contains(role.token));
         }
     }
     if (auto const background = values.colors.find("color.background"); background != values.colors.end()) {
         ui::Rgba const& color = background->second;
         look.insert_or_assign("background", QColor{color.r, color.g, color.b, color.a});
     }
-    for (auto const& [path, flag] : kOptionalColors) {
-        look.insert_or_assign(flag, values.colors.contains(path));
-    }
+
     for (auto const& [path, property] : kOpacityProperties) {
         if (auto const found = values.numbers.find(path); found != values.numbers.end()) {
             look.insert_or_assign(property, found->second);
@@ -365,14 +324,18 @@ void setSurfaces(QObject& theme, std::map<std::string, ui::ThemeValues, std::les
             unset.push_back(name);
             continue;
         }
-        for (auto const& [path, property] : kSchemeProperties) {
-            auto const found = surface.colors.find(path);
-            if (found == surface.colors.end()) {
+        for (ColorRole const& role : kColorRoles) {
+            if (!role.scheme) {
                 continue;
             }
-            ui::Rgba const& color = found->second;
-            if (!scheme->setProperty(property, QColor{color.r, color.g, color.b, color.a})) {
-                unset.push_back(name + "." + property);
+            if (auto const found = surface.colors.find(role.token); found != surface.colors.end()) {
+                ui::Rgba const& color = found->second;
+                if (!scheme->setProperty(role.property, QColor{color.r, color.g, color.b, color.a})) {
+                    unset.push_back(name + "." + role.property);
+                }
+            }
+            if (role.setFlag != nullptr && !scheme->setProperty(role.setFlag, surface.colors.contains(role.token))) {
+                unset.push_back(name + "." + role.setFlag);
             }
         }
         if (!scheme->setProperty("borderDashed", dashed(surface))) {
@@ -380,12 +343,6 @@ void setSurfaces(QObject& theme, std::map<std::string, ui::ThemeValues, std::les
         }
         if (!scheme->setProperty("listSelectionFill", keywordIs(surface, "list.selection", "fill"))) {
             unset.push_back(name + ".listSelectionFill");
-        }
-        if (!scheme->setProperty("hasSelectionText", surface.colors.contains("color.selectionText"))) {
-            unset.push_back(name + ".hasSelectionText");
-        }
-        if (!scheme->setProperty("hasPlaceholder", surface.colors.contains("color.placeholder"))) {
-            unset.push_back(name + ".hasPlaceholder");
         }
     }
 }

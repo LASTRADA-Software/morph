@@ -30,15 +30,22 @@ namespace morph::ui {
 /// again, applies its operation to that one and saves once more, so neither window's view is lost. A table that is
 /// mounted does not follow saves made elsewhere until its next conflict or mount.
 ///
-/// Every member is called on the session's owner, where every completion it returns is delivered. The object may go
-/// before a change it started completes; the change still completes.
+/// A load, save or publish whose store call fails with an exception ends its words with the failure as
+/// `TableStates::worded` words it, which in a session is a refusal's own text or a sentence a person may read; over
+/// table states with no wording, with the exception's `what()`.
+///
+/// Every member is called on the session's owner, where every completion it returns is delivered. The store may
+/// deliver its answers on an executor of its own; they are taken on the owner through `TableStates::onAnswer`. The
+/// object may go before a change it started completes; the change still completes, unless the table states go too,
+/// and then it never completes and touches nothing.
 class MORPH_API TableViews {
 public:
     /// @brief What a load or a change answers: nothing, or the words a status line shows.
     using Result = std::expected<void, std::string>;
 
     /// @brief The views of the table @p key names.
-    /// @param states The session's table states; must outlive the object and every change it starts.
+    /// @param states The session's table states; must outlive the object. A change in flight when they go never
+    ///               completes.
     /// @param key    The table's state key; its `part` is ignored.
     /// @param owner  The session's owner, where completions are delivered. Borrowed: it must outlive them.
     TableViews(TableStates& states, table::TableStateKey const& key, exec::IExecutor& owner)
@@ -116,9 +123,6 @@ private:
     // What a failure to change @p part says: a publish's failure is said as one, whatever stopped it.
     [[nodiscard]] static std::string failed(table::ViewsPart part, std::string const& reason);
 
-    // The words of an exception a store's completion failed with.
-    [[nodiscard]] static std::string reasonOf(std::exception_ptr const& error);
-
     // One part's key, the document read or saved last, and its revision; nothing when nothing is stored.
     struct Part {
         table::TableStateKey key;
@@ -133,6 +137,10 @@ private:
         Part own;
         Part shared;
     };
+
+    // The words of an exception a store's completion failed with: as the table states word it for a person, or, when
+    // they set no wording, its `what()`, empty for a failure that is not a `std::exception`.
+    [[nodiscard]] static std::string reasonOf(Held const& held, std::exception_ptr const& error);
 
     // A load waiting for its parts.
     struct Settle {

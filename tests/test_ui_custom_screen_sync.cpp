@@ -450,6 +450,38 @@ TEST_CASE("custom screen sync: a reconnect does not ask a server that lacks the 
                                           morph::testing::WaitBudget{std::chrono::milliseconds{100}}));
 }
 
+// Mutation: mark the offer `Offered` before the reply is read in `probe` (the unreadable reply offers them).
+TEST_CASE("custom screen sync: a first reply that is not a list is off, logged at warn, and a reconnect asks again",
+          "[ui][custom-screens][sync]") {
+    Warnings warnings;
+    morph::testing::StepExecutor owner;
+    custom_client::FixedReplyDispatcher dispatcher{owner, "42"};
+    morph::ui::CustomScreenSync sync{dispatcher, "lims", {}};
+    std::optional<bool> offered;
+    sync.probe([&offered](bool answer) { offered = answer; });
+    owner.runAll();
+    REQUIRE(offered.has_value());
+    CHECK_FALSE(*offered);
+    CHECK(sync.offer() == CustomScreensOffer::Off);
+    CHECK_FALSE(sync.offRefusal().empty());
+    CHECK(std::ranges::any_of(warnings.seen, [](std::string const& line) { return line.contains("not a custom"); }));
+    int const before = dispatcher.calls();
+    sync.reconnected();
+    owner.runAll();
+    CHECK(dispatcher.calls() == before + 1);
+}
+
+// Mutation: probe in `reconnected` while the offer is `Unknown` (the reconnect calls the server).
+TEST_CASE("custom screen sync: a reconnect before the first probe asks nothing", "[ui][custom-screens][sync]") {
+    morph::testing::StepExecutor owner;
+    custom_client::FixedReplyDispatcher dispatcher{owner, R"({"screens":[]})"};
+    morph::ui::CustomScreenSync sync{dispatcher, "lims", {}};
+    sync.reconnected();
+    owner.runAll();
+    CHECK(dispatcher.calls() == 0);
+    CHECK(sync.offer() == CustomScreensOffer::Unknown);
+}
+
 namespace {
 
 morph::ui::CustomScreenFound foundNamed(std::string const& id, std::string const& hash,

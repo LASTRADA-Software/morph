@@ -167,6 +167,10 @@ public:
     /// The accessible description of a column's header: its sort key's (`ui::sortDescription`), or empty.
     [[nodiscard]] std::string headerDescription(std::size_t index) const;
     void setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) override;
+    /// Keeps every key of a windowed table's data, in row order, for a range and Ctrl+A over rows not realized.
+    void setExistingKeys(std::vector<ui::Key> const& keys) override;
+    /// Keeps the heading keys among the existing ones, which a range and Ctrl+A leave out, realized or not.
+    void setPassiveKeys(std::vector<ui::Key> const& keys) override;
     void setOnVisibleRangeChanged(std::function<void(std::size_t, std::size_t)> onVisibleRangeChanged) override;
     /// Throws std::logic_error when @p row is not one of this table's rows.
     void setRowIndex(ui::Widget& row, std::size_t viewRow) override;
@@ -369,10 +373,13 @@ private:
     /// What a click on @p row selects, as the user did, and reports a change; whether this table is still there
     /// afterwards.
     [[nodiscard]] bool choose(WidgetBase const& row, ui::RowClick click);
-    /// The keys of the shown rows from the anchor to @p row, in row order; @p row alone without an anchor.
+    /// The keys from the anchor to @p row, in row order, among the selectable keys; @p row alone without an anchor.
     [[nodiscard]] std::vector<ui::Key> rangeTo(WidgetBase const& row) const;
-    /// Every shown row's key, or none when every one is selected already.
+    /// Every selectable key, or none when every one is selected already.
     [[nodiscard]] std::vector<ui::Key> allOrNone() const;
+    /// The keys a range and Ctrl+A run over, in row order: while the table is windowed, every existing key but the
+    /// passive ones, realized or not; otherwise the keys of the shown rows a user can reach, but the passive ones.
+    [[nodiscard]] std::vector<ui::Key> selectableKeys() const;
     /// Makes @p next the selection and reports it as @p change, unless it is the selection already; whether this
     /// table is still there afterwards.
     [[nodiscard]] bool change(std::vector<ui::Key> next, ui::SelectionChange change);
@@ -442,6 +449,10 @@ private:
     std::vector<SpanPlace> _plan;                                            ///< The spanning cells, as last planned.
     std::unordered_map<WidgetBase const*, int> _extraLines;  ///< The lines a spanning cell adds to its last row.
     std::vector<ui::Key> _selection;  ///< The keys requested or selected by the user, in that order.
+    /// Every key of a windowed table's data, in row order, as `setExistingKeys` told it; empty below its threshold.
+    std::vector<ui::Key> _existingKeys;
+    /// The heading keys among them, as `setPassiveKeys` told them.
+    std::unordered_set<ui::Key> _passiveKeys;
     /// Engaged while the selection is of the view: every row but these keys is marked, until the next `setSelection`.
     std::optional<std::vector<ui::Key>> _viewExcept;
     WidgetBase* _cursor = nullptr;   ///< The cursor row; null for the first shown row.

@@ -31,6 +31,7 @@ All types live in `morph::offline`.
 - [NetworkMonitor callback constraint](#networkmonitor-callback-constraint)
 - [Offline queue](#offline-queue)
   - [`IReplayLedger`: the replay-consumer half](#ireplayledger-the-replay-consumer-half)
+  - [`applyOnce`: a write guarded by the ledger](#applyonce-a-write-guarded-by-the-ledger)
   - [One owner](#one-owner)
 - [Ownership: who enqueues](#ownership-who-enqueues)
 - [SyncWorker](#syncworker)
@@ -223,24 +224,113 @@ op-id-keyed table answering "has this already been applied?" (`bookmarks`'
 import path is the ladder's consumer):
 
 ```cpp
+enum class RecordOutcome : std::uint8_t { Recorded, AlreadyRecorded, NotKeyed };
+
 struct IReplayLedger {
     std::optional<std::string> lookup(std::string_view scope, std::string_view opId) const;
-    void record(std::string_view scope, std::string_view opId, std::string payload);
-    // For a caller off the ledger's owner: looks up there, answers on replyExec.
+    [[nodiscard]] RecordOutcome record(std::string_view scope, std::string_view opId, std::string payload);
+    // For a caller off the ledger's owner: runs there, answers on replyExec.
     Completion<std::optional<std::string>> lookup(IExecutor& replyExec, std::string_view scope,
                                                   std::string_view opId) const;
+    Completion<RecordOutcome> record(IExecutor& replyExec, std::string_view scope, std::string_view opId,
+                                     std::string payload);
 protected:
     virtual std::optional<std::string> doLookup(std::string_view scope, std::string_view opId) const = 0;
-    virtual void doRecord(std::string_view scope, std::string_view opId, std::string payload) = 0;
+    virtual RecordOutcome doRecord(std::string_view scope, std::string_view opId, std::string payload) = 0;
     virtual Completion<std::optional<std::string>> askLookup(IExecutor&, std::string scope,
                                                              std::string opId) const;  // default: answers here
+    virtual Completion<RecordOutcome> askRecord(IExecutor&, std::string scope, std::string opId,
+                                                std::string payload);  // default: records here
 };
 ```
 
 The public verbs are non-virtual and refuse an empty `opId` before reaching the
 protected hooks, so an implementation cannot get that rule wrong.
 `InMemoryReplayLedger(IExecutor& owner)` is the framework's own implementation,
-owned like the queues ([One owner](#one-owner)).
+owned like the queues ([One owner](#one-owner)): its synchronous `lookup()` and
+`record()` run only on the owner, and a caller elsewhere uses the `replyExec`
+forms.
+
+**Rules every implementation must keep.** Each is checked by
+`tests/replay_ledger_conformance.hpp`, which runs against
+`InMemoryReplayLedger` (`tests/test_replay_ledger.cpp`) and against a SQL
+ledger, billing's `ConsumedEvents` in `examples/lims`
+(`examples/lims/tests/test_replay_ledgers.cpp`), so a rule an in-memory map
+keeps for free is also checked where a unique index decides it.
+
+- `record()` of an id not yet recorded must store the payload and return
+  `RecordOutcome::Recorded`; `lookup()` then returns that payload.
+- `record()` of an id already recorded within the same scope must keep the
+  existing payload, must not throw, and must return
+  `RecordOutcome::AlreadyRecorded` (first-write-wins). A SQL implementation
+  therefore inserts in a form that skips a row repeating its unique key
+  (`INSERT ... ON CONFLICT DO NOTHING`) and reads the outcome from the rows it
+  changed; an insert that fails on the key would also abort the caller's
+  transaction on some servers, before the caller could react.
+- `record()` with an empty `opId` must store nothing and return
+  `RecordOutcome::NotKeyed`; `lookup()` with an empty `opId` always returns
+  `std::nullopt`.
+- The same `opId` under two scopes is two entries; the empty scope is an
+  ordinary scope.
+- An empty payload is a hit, not a miss.
+
+`RecordOutcome` is a closed set: a caller dispatches on it with a `switch`
+naming all three values, and no implementation returns anything else.
+
+**Key scope.** An entry is unique within `(scope, opId)` of one ledger. Two
+ledger instances share nothing unless they are views of one table, as every
+`ConsumedEvents` constructed over the same database is.
+
+**Lifetime.** An entry lives as long as the store behind the ledger: the
+process for `InMemoryReplayLedger`, the table for a SQL ledger. No verb removes
+one.
+
+### `applyOnce`: a write guarded by the ledger
+
+`morph::offline::applyOnce(lookup, begin, write)`
+(`include/morph/offline/apply_once.hpp`) is the sequence every consumer of a
+ledger runs, in one place:
+
+1. `lookup()`. An engaged answer is returned and nothing else runs.
+2. `begin()` opens the host's transaction; `write(transaction)` makes the write
+   and records its id inside it, returning a `GuardedWrite<Result>` that
+   carries the guard's `RecordOutcome` and the write's result.
+3. `Recorded` or `NotKeyed`: the transaction is committed and the result
+   returned. An unkeyed write has no identity to deduplicate on, so it is
+   applied every time.
+4. `AlreadyRecorded`: another call recorded the id after step 1. The
+   transaction is destroyed uncommitted — the host's write is rolled back —
+   and `lookup()` runs again; the winner's result is returned.
+
+The transaction is the host's type: `commit()` commits, and destruction
+without `commit()` rolls back (`GuardTransaction`). The framework has no SQL
+dependency, so it cannot open the transaction itself; it owns only the
+decision of when to commit and when to roll back, which is the part each
+consumer would otherwise get wrong on its own.
+
+`lookup()` is the host's too, not necessarily an `IReplayLedger::lookup()`. A
+consumer whose dedup record is its own row — inventory's consumed-event row,
+with a unique event id — passes the read of that row, inserts the row as the
+write's first statement in the same skipping form, and reports the outcome of
+that insert as the guard's. The first lookup runs before the transaction is
+opened, the second after it is rolled back, so neither holds a read lock across
+the write.
+
+**Failure.** A throw from `begin()`, `write()` or `commit()` propagates
+unchanged; once the transaction exists, the throw destroys it uncommitted, so
+nothing the call wrote is kept and the id stays free for the next delivery. A
+throw from either `lookup()` propagates unchanged. When the guard reports
+`AlreadyRecorded` and the second lookup finds nothing, or a write that won
+returns no result, the host's lookup and guard disagree and there is no answer
+to give: `applyOnce` throws `GuardedWriteError`, after the rollback.
+
+**State and operation.** The outcome is the one field that changes what
+`applyOnce` does, and `tests/test_replay_ledger.cpp` crosses each value with
+the step it decides: an id already recorded (no write), a race lost between
+lookup and write (rollback, winner answered, one row kept), a host write that
+throws inside the transaction (rollback, id still free), an unkeyed write
+(applied twice). `examples/lims` runs the same race against SQLite for its two
+event consumers and its ledger's postings.
 
 `lookup()` engaged means "already decided"; the string is whatever `record()`
 stored, empty for a skip-only caller that only cares about the hit. Both an
@@ -276,10 +366,10 @@ response-replay (a retried transfer that must return the original stored
 result on a hit) and skip-only (bookmarks's import path, which returns only
 "already applied, nothing to replay") — are not a fork in the interface. They are the same
 `lookup()` read by two different callers: what a hit *means* is the model's
-decision, not the ledger's. `morph::journal::IActionLog` already ships this
-exact contract for its own idempotency-key dedup (opaque key, non-empty keys
-only, a repeat is a silent no-op) — this is that decision made once, not
-re-litigated per rung.
+decision, not the ledger's. A repeated `record()` is
+a no-op on the stored entry, as `morph::journal::IActionLog`'s idempotency-key
+dedup is (opaque key, non-empty keys only); the ledger also reports it, because
+its caller has a write of its own to roll back.
 
 **`InMemoryReplayLedger` materialises its key on every lookup, on purpose.**
 Its `doLookup` builds two `std::string`s from its `string_view` parameters only
@@ -311,7 +401,7 @@ while offline; `SyncWorker` drains and replays them on reconnect.
 | `setAttempts` | `void setAttempts(uint64_t itemId, Attempts attempts)` | Persists an updated attempt count for an item. **Public** (unlike `setIdempotencyKey`) because `SyncWorker` calls it from outside the queue after every failed replay. Default no-op; `InMemoryOfflineQueue` overrides it to update the in-deque item. A queue that overrides it to store the count durably makes `SyncWorker`'s retry budget survive a process restart. The count is an `Attempts`, not a bare `uint32_t` — see "`Attempts`: why the count has its own type" below. |
 | `size` | `std::size_t size() const` | Number of pending items, without removing them. Default calls `drain().size()` — correct but O(n) and allocates a full snapshot to answer a size query; every shipped implementation overrides it with a direct count. |
 | `maxDepth` | `std::optional<std::size_t> maxDepth() const` | The capacity `enqueue()` enforces, or `std::nullopt` if unbounded. Default: `std::nullopt`, so an implementation that does not override it is unbounded. |
-| `setIdempotencyKey` (protected) | `void setIdempotencyKey(uint64_t itemId, std::string key)` | Hook the default two-arg `enqueue` uses to stamp the key onto an already-enqueued item. Default no-op; `InMemoryOfflineQueue` records the key directly instead. **A conflicting non-empty key is skipped, never raised** — an implementation that deduplicates leaves the item unkeyed rather than failing, because the default `enqueue` has already inserted by the time it stamps, so the row exists either way and an exception could not undo it. That path therefore yields an extra *unkeyed* item, not a dedup hit; a caller wanting dedup uses the virtual two-arg `enqueue` (see below). |
+| `setIdempotencyKey` (protected) | `void setIdempotencyKey(uint64_t itemId, std::string key)` | Hook the default two-arg `enqueue` uses to stamp the key onto an already-enqueued item. Default no-op. Every shipped queue stores a key per item and so overrides it: a queue that stores keys **must** store the key the default `enqueue` stamps (conformance: "the base default stamps a key nothing else holds"). `InMemoryOfflineQueue`, which never deduplicates, stamps whatever it is given. **A conflicting non-empty key is skipped, never raised** — an implementation that deduplicates leaves the item unkeyed rather than failing, because the default `enqueue` has already inserted by the time it stamps, so the row exists either way and an exception could not undo it. That path therefore yields an extra *unkeyed* item, not a dedup hit; a caller wanting dedup uses the virtual two-arg `enqueue` (see below). |
 
 `drain()` is `const` — it takes a snapshot and mutates nothing, so `size()`'s
 default can call it (and so can an application) without needing a non-`const`
@@ -353,6 +443,16 @@ task — the GUI thread that built the queue.
 
 `enqueue` stays synchronous on the owner because it answers with the item's id
 and throws `OfflineQueueFullError`, which a posted call could not return.
+
+The three queues route every verb in this table through one base,
+`OwnedOfflineQueue<Queue, Name>` (`offline_queue.hpp`), so the table holds for
+all of them by construction. The queue keeps only its `State` and its
+constructor: the base forwards each verb to the `State` member of the same
+name, and names the access `"<Name>::<verb>"` (`"FileOfflineQueue::markDone"`),
+the site the owner check and a failed posted write report. The single-argument
+`enqueue` is the two-argument one with an empty key. The queue's `State`
+enforces `maxDepth`; the base keeps a copy for `maxDepth()`, which is read
+anywhere.
 
 **The queue's owner is its `SyncWorker`'s.** The drain calls `drain()`,
 `markDone()` and `setAttempts()` synchronously, so the queue belongs to the

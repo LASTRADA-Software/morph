@@ -8,9 +8,45 @@
 #include "lims_screens.hpp"
 
 /// @file
-/// The lab module's screens, registered by `lims::screens::bundle()`.
+/// The lab module's screens, registered by `lims::screens::bundle()`. Each reads through the lab's queries and writes
+/// through `SampleModel`'s actions; none keeps records of its own.
 
 namespace lims::screens {
+
+/// @brief Every sample the caller can see, in a table the engine sorts, filters and pages on the server.
+inline constexpr std::string_view kLabSamples = "lims.lab.samples";
+
+/// @brief Sample receipt at the bench: scan a reference, then receive or reject that sample.
+inline constexpr std::string_view kLabReceipt = "lims.lab.receipt";
+
+/// @brief Result entry: the samples in progress beside the chosen one's capture form and results.
+inline constexpr std::string_view kLabResultEntry = "lims.lab.resultEntry";
+
+/// @brief Review and approval: the samples awaiting verification beside the chosen one's results.
+inline constexpr std::string_view kLabReview = "lims.lab.review";
+
+/// @brief The audit trail: a sample's history, reconstructed from the journal.
+inline constexpr std::string_view kLabAudit = "lims.lab.audit";
+
+/// @brief The sample list.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labSamplesScreen();
+
+/// @brief Sample receipt.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labReceiptScreen();
+
+/// @brief Result entry.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labResultEntryScreen();
+
+/// @brief Review and approval.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labReviewScreen();
+
+/// @brief The audit trail.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labAuditScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

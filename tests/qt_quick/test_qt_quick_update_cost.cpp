@@ -956,3 +956,61 @@ TEST_CASE("qt_quick cost: a scrolled table realizes every row its viewport shows
         CHECK(expected - table.property("realizedFirst").toInt() == table.property("realizedCount").toInt());
     }
 }
+
+namespace {
+
+/// An item that counts the calls to its meta-object: Qt finds a property by name through `metaObject()` each time,
+/// in `indexOfProperty`, `property` and `setProperty` alike, so the count is the number of searches by name.
+class LookupCountingItem final : public QQuickItem {
+public:
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-virtual-functions,modernize-use-override): Q_OBJECT declares it
+    [[nodiscard]] QMetaObject const* metaObject() const override {
+        ++lookups;
+        return QQuickItem::metaObject();
+    }
+
+    mutable int lookups = 0;
+};
+
+}  // namespace
+
+// Mutation: read or write the property by its name in `ItemBase::write` (each is a second search).
+TEST_CASE("qt_quick cost: a property write finds the property by name once", "[qt_quick][cost]") {
+    Scene scene;
+    auto const anchor = scene.backend().createText(nullptr);
+    detail::Context& context = detail::baseOf(*anchor)->context();
+    auto* const item = new LookupCountingItem;  // NOLINT(cppcoreguidelines-owning-memory): the widget deletes it
+    detail::ItemBase const widget{context, {.item = item, .relay = new detail::Relay{item}}, nullptr};
+    std::size_t const writesBefore = context.counts().writes;
+
+    item->lookups = 0;
+    widget.write("z", 3.0);
+    CHECK(item->z() == 3.0);
+    CHECK(item->lookups == 1);
+    CHECK(context.counts().writes == writesBefore + 1);
+
+    // A value the item already holds is read and not written.
+    item->lookups = 0;
+    widget.write("z", 3.0);
+    CHECK(item->lookups == 1);
+    CHECK(context.counts().writes == writesBefore + 1);
+
+    item->lookups = 0;
+    widget.offer("z", 5.0);
+    CHECK(item->z() == 5.0);
+    CHECK(item->lookups == 1);
+    CHECK(context.counts().writes == writesBefore + 2);
+
+    // A name the item does not declare costs the one search, is not written, and is not made a dynamic property.
+    item->lookups = 0;
+    widget.offer("fillsWidth", true);
+    CHECK(item->lookups == 1);
+    CHECK(item->dynamicPropertyNames().isEmpty());
+    CHECK(context.counts().writes == writesBefore + 2);
+
+    // A property the item declares read-only keeps its value, and is not made a dynamic property either.
+    QRectF const shape = item->childrenRect();
+    widget.write("childrenRect", QRectF{1, 2, 3, 4});
+    CHECK(item->childrenRect() == shape);
+    CHECK(item->dynamicPropertyNames().isEmpty());
+}

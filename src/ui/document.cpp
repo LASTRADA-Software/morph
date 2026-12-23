@@ -18,8 +18,10 @@
 #include <morph/table/bands.hpp>
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
+#include <morph/ui/chart_scale.hpp>
 #include <morph/ui/control_shape.hpp>
 #include <morph/ui/date_pattern.hpp>
+#include <morph/ui/detail/chord.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/expression.hpp>
 #include <morph/ui/hex_color.hpp>
@@ -36,6 +38,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "table_values.hpp"
 
 namespace morph::ui {
 
@@ -110,12 +114,6 @@ constexpr std::array<std::string_view, 1> kCheckboxValues = {"checked"};
 constexpr std::array<std::string_view, 2> kSelectValues = {"selected", "selectedOption"};
 /// @brief The element values of a tabs node: the id of the tab shown.
 constexpr std::array<std::string_view, 1> kTabsValues = {"selected"};
-/// @brief The element values of a table.
-constexpr std::array<std::string_view, 24> kTableValues = {
-    "selection",         "activeKey", "sort",          "filters",        "viewCount",   "sourceCount",
-    "selectedCount",     "pending",   "error",         "hoveredKey",     "page",        "pageCount",
-    "pageFirst",         "pageLast",  "layout",        "visibleColumns", "hiddenCount", "selectionSet",
-    "selectedCountKind", "busyCount", "modifiedCount", "modifiedRows",   "errorCount",  "editing"};
 /// @brief The element values of a dialog or drawer.
 constexpr std::array<std::string_view, 3> kDialogValues = {"open", "ready", "submitted"};
 /// @brief The element values of a form, beside its fields.
@@ -539,13 +537,19 @@ constexpr std::array<KeySpec, 3> kKeyValueKeys = {
 constexpr std::array<KeySpec, 4> kEmptyStateKeys = {
     {{"title", Shape::Expr}, {"text", Shape::Expr}, {"icon", Shape::Expr}, {"action", Shape::Part, "action"}}};
 /// @brief The keys of `chart`.
-constexpr std::array<KeySpec, 7> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
-                                                {"series", Shape::Parts, "series", kRequired},
-                                                {"lines", Shape::Parts, "line"},
-                                                {"yMin", Shape::Expr},
-                                                {"yMax", Shape::Expr},
-                                                {"yPlaces", Shape::Expr},
-                                                {"yLabel", Shape::Expr}}};
+constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
+                                                 {"series", Shape::Parts, "series", kRequired},
+                                                 {"lines", Shape::Parts, "line"},
+                                                 {"xLines", Shape::Parts, "line"},
+                                                 {"bands", Shape::Parts, "chartBand"},
+                                                 {"xTicks", Shape::Parts, "chartTick"},
+                                                 {"yTicks", Shape::Parts, "chartTick"},
+                                                 {"xScale", Shape::Text},
+                                                 {"yScale", Shape::Text},
+                                                 {"yMin", Shape::Expr},
+                                                 {"yMax", Shape::Expr},
+                                                 {"yPlaces", Shape::Expr},
+                                                 {"yLabel", Shape::Expr}}};
 /// @brief The keys of a chart's `series` part. The keys read per point are evaluated in the part's row scope, with
 ///        `row` the point's element.
 constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
@@ -560,6 +564,13 @@ constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRe
 /// @brief The keys of a chart's reference `line` part.
 constexpr std::array<KeySpec, 4> kLineKeys = {
     {{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}, {"tone", Shape::Expr}, {"style", Shape::Text}}};
+/// @brief The keys of a chart's `chartBand` part, one of its `bands`.
+constexpr std::array<KeySpec, 4> kChartBandKeys = {{{"from", Shape::Expr, {}, kRequired},
+                                                    {"to", Shape::Expr, {}, kRequired},
+                                                    {"label", Shape::Expr},
+                                                    {"tone", Shape::Expr}}};
+/// @brief The keys of a chart's `chartTick` part, one of its `xTicks` or `yTicks`.
+constexpr std::array<KeySpec, 2> kChartTickKeys = {{{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}}};
 /// @brief The keys of `splitter`.
 constexpr std::array<KeySpec, 3> kSplitterKeys = {
     {{"orientation", Shape::Expr}, {"sizes", Shape::Expr}, {"children", Shape::Nodes}}};
@@ -600,8 +611,11 @@ constexpr std::array<KeySpec, 1> kCustomizeKeys = {{{"point", Shape::Name, {}, k
 constexpr std::array<KeySpec, 3> kBoundaryKeys = {
     {{"loading", Shape::Nodes}, {"error", Shape::Nodes, {}, kBoundaryError}, {"children", Shape::Nodes}}};
 /// @brief The keys of `form`.
-constexpr std::array<KeySpec, 18> kFormKeys = {{{"model", Shape::Name, {}, kRequired},
+constexpr std::array<KeySpec, 21> kFormKeys = {{{"model", Shape::Name, {}, kRequired},
                                                 {"action", Shape::Text, {}, kRequired},
+                                                {"schema", Shape::Expr},
+                                                {"into", Shape::Text},
+                                                {"with", Shape::Expr},
                                                 {"prefill", Shape::Expr},
                                                 {"key", Shape::Expr},
                                                 {"submit", Shape::Text},
@@ -712,6 +726,8 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"fields", {}, kPart},
     {"series", kSeriesKeys, kPart | kRowScope},
     {"line", kLineKeys, kPart},
+    {"chartBand", kChartBandKeys, kPart},
+    {"chartTick", kChartTickKeys, kPart},
 });
 // NOLINTEND(modernize-use-designated-initializers,readability-trailing-comma)
 
@@ -739,47 +755,26 @@ void refuseMustUnderstand(Json::object_t const& object, std::string const& path)
     }
 }
 
-/// @brief Parses a key chord, and refuses one the workspace shell reserves.
+/// @brief Refuses a chord a document may not declare: one outside the document subset of the chord grammar, or one
+///        the workspace shell reserves (docs/spec/ui/chords.md).
 /// @param chord The chord, such as `Ctrl+Shift+K`.
 /// @param path  Its JSON Pointer.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a chord's grammar, modifiers then one key name.
 void checkChord(std::string const& chord, std::string const& path) {
-    static constexpr std::array<std::string_view, 4> kModifiers = {"Ctrl", "Shift", "Alt", "Meta"};
-    static constexpr std::array<std::string_view, 9> kNamedKeys = {
-        "Enter", "Esc", "Tab", "Up", "Down", "Left", "Right", "Space", "Delete",
-    };
-    std::vector<std::string_view> parts;
-    std::size_t start = 0;
-    for (std::size_t plus = chord.find('+'); plus != std::string::npos; plus = chord.find('+', start)) {
-        parts.push_back(std::string_view{chord}.substr(start, plus - start));
-        start = plus + 1;
+    std::expected<detail::Chord, detail::DocumentChordError> const checked = detail::checkDocumentChord(chord);
+    if (checked) {
+        return;
     }
-    std::string_view const key = std::string_view{chord}.substr(start);
-    std::set<std::string_view> modifiers;
-    for (std::string_view const modifier : parts) {
-        if (!listed(kModifiers, modifier) || !modifiers.insert(modifier).second) {
-            refuse(path, "`" + chord + "` is not a chord: modifiers are Ctrl, Shift, Alt and Meta, once each");
-        }
-    }
-    bool const letterOrDigit =
-        key.size() == 1 && ((key.front() >= 'A' && key.front() <= 'Z') || (key.front() >= 'a' && key.front() <= 'z') ||
-                            (key.front() >= '0' && key.front() <= '9'));
-    bool function = key.size() >= 2 && key.size() <= 3 && key.front() == 'F';
-    int number = 0;
-    for (char const chr : key.substr(function ? 1 : key.size())) {
-        function = function && chr >= '0' && chr <= '9';
-        number = (number * 10) + (chr - '0');
-    }
-    function = function && number >= 1 && number <= 24;
-    if (!letterOrDigit && !function && !listed(kNamedKeys, key)) {
-        refuse(path, "`" + chord + "` does not end in a key name");
-    }
-    bool const ctrlOnly = modifiers.size() == 1 && modifiers.contains("Ctrl");
-    bool const ctrlShift = modifiers.size() == 2 && modifiers.contains("Ctrl") && modifiers.contains("Shift");
-    bool const reserved = (key == "Tab" && (ctrlOnly || ctrlShift)) ||
-                          (ctrlOnly && (key == "W" || key == "w" || key == "K" || key == "k"));
-    if (reserved) {
-        refuse(path, "`" + chord + "` is reserved for the workspace shell");
+    switch (checked.error()) {
+        case detail::DocumentChordError::Modifier:
+            refuse(path,
+                   std::format("`{}` is not a chord: modifiers are Ctrl, Shift, Alt and Meta, once each", chord));
+        case detail::DocumentChordError::KeyName:
+            refuse(path, std::format("`{}` does not end in a key name", chord));
+        case detail::DocumentChordError::Reserved:
+        default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
+            refuse(path, std::format("`{}` is reserved for the workspace shell", chord));
     }
 }
 
@@ -3527,13 +3522,12 @@ private:
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per chart key, in the order the keys are read.
     static void checkChart(DocNode const& node) {
         static constexpr std::size_t kMaxSeries = 4;
-        static constexpr std::size_t kMaxLines = 16;
         std::span<DocNodePtr const> const series = node.partList("series");
         std::string const seriesPath = pointerAppend(node.path, "series");
         if (series.empty() || series.size() > kMaxSeries) {
             refuse(seriesPath, "a chart draws 1 to 4 series");
         }
-        if (node.partList("lines").size() > kMaxLines) {
+        if (node.partList("lines").size() > kChartMaxLines) {
             refuse(pointerAppend(node.path, "lines"), "a chart draws at most 16 reference lines");
         }
         bool const positioned = series.front()->prop("x") != nullptr;
@@ -3574,6 +3568,118 @@ private:
             std::optional<Number> const highNumber = numeric(high->literal);
             if (lowNumber && highNumber && highNumber->value < lowNumber->value) {
                 refuse(low->path, "`yMin` is above `yMax`");
+            }
+        }
+        checkChartAxes(node);
+    }
+
+    // A literal number of a chart's that is not above 0, which a logarithmic axis cannot hold.
+    static bool notAboveZero(ExprPtr const& expr) {
+        if (!expr || expr->kind != ExprKind::Literal) {
+            return false;
+        }
+        std::optional<Number> const number = numeric(expr->literal);
+        return number && number->value.numerator <= 0;
+    }
+
+    // A chart's scales, given ticks, bands and x lines.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per key, in the order the keys are read.
+    static void checkChartAxes(DocNode const& node) {
+        std::string const logRefusal = "a logarithmic axis holds values above 0";
+        bool logX = false;
+        bool logY = false;
+        for (auto const& [key, onLog] : {std::pair{"xScale", &logX}, std::pair{"yScale", &logY}}) {
+            std::string_view const scale = node.name(key);
+            if (!scale.empty() && scale != "linear" && scale != "log") {
+                refuse(pointerAppend(node.path, key), std::string{"`"} + key + "` is `linear` or `log`");
+            }
+            *onLog = scale == "log";
+        }
+        std::span<DocNodePtr const> const series = node.partList("series");
+        if (logX && !series.empty() && series.front()->prop("x") == nullptr) {
+            refuse(pointerAppend(node.path, "xScale"), "a logarithmic horizontal axis places points by `x`");
+        }
+        for (DocNodePtr const& part : series) {
+            if ((logX || logY) && part->name("style") == "bars") {
+                refuse(pointerAppend(part->path, "style"),
+                       "a `bars` series grows from 0, which a logarithmic axis does not hold");
+            }
+            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}}) {
+                if (ExprPtr const value = part->prop(key); onLog && notAboveZero(value)) {
+                    refuse(value->path, logRefusal);
+                }
+            }
+        }
+        for (auto const& [key, onLog] : {std::pair{"lines", logY}, std::pair{"xLines", logX}}) {
+            std::span<DocNodePtr const> const lines = node.partList(key);
+            bool const vertical = std::string_view{key} == "xLines";
+            if (vertical && lines.size() > kChartMaxLines) {
+                refuse(pointerAppend(node.path, key), "a chart draws at most 16 x lines");
+            }
+            for (DocNodePtr const& line : lines) {
+                if (onLog && notAboveZero(line->prop("value"))) {
+                    refuse(line->prop("value")->path, logRefusal);
+                }
+                if (vertical) {
+                    checkChartTone(*line);
+                    std::string_view const style = line->name("style");
+                    if (!style.empty() && style != "solid" && style != "dashed" && style != "dotted") {
+                        refuse(pointerAppend(line->path, "style"), "`style` is `solid`, `dashed` or `dotted`");
+                    }
+                }
+            }
+        }
+        for (char const* const key : {"yMin", "yMax"}) {
+            if (ExprPtr const end = node.prop(key); logY && notAboveZero(end)) {
+                refuse(end->path, logRefusal);
+            }
+        }
+        std::span<DocNodePtr const> const bands = node.partList("bands");
+        if (bands.size() > kChartMaxBands) {
+            refuse(pointerAppend(node.path, "bands"), "a chart draws at most 8 bands");
+        }
+        for (DocNodePtr const& band : bands) {
+            checkChartTone(*band);
+            ExprPtr const lowEnd = band->prop("from");
+            ExprPtr const highEnd = band->prop("to");
+            for (ExprPtr const& end : {lowEnd, highEnd}) {
+                if (logY && notAboveZero(end)) {
+                    refuse(end->path, logRefusal);
+                }
+            }
+            if (lowEnd->kind == ExprKind::Literal && highEnd->kind == ExprKind::Literal) {
+                std::optional<Number> const low = numeric(lowEnd->literal);
+                std::optional<Number> const high = numeric(highEnd->literal);
+                if (low && high && !(low->value < high->value)) {
+                    refuse(lowEnd->path, "a band's `from` is below its `to`");
+                }
+            }
+        }
+        for (auto const& [key, onLog] : {std::pair{"xTicks", logX}, std::pair{"yTicks", logY}}) {
+            std::span<DocNodePtr const> const ticks = node.partList(key);
+            if (ticks.size() > kChartMaxTicks) {
+                refuse(pointerAppend(node.path, key), std::string{"`"} + key + "` lists at most 24 ticks");
+            }
+            std::vector<math::Rational> seen;
+            for (DocNodePtr const& tick : ticks) {
+                ExprPtr const value = tick->prop("value");
+                if (onLog && notAboveZero(value)) {
+                    refuse(value->path, logRefusal);
+                }
+                if (ExprPtr const label = tick->prop("label"); label && label->kind == ExprKind::Literal) {
+                    std::string const* const text = label->literal.asString();
+                    if (text != nullptr && chartCodePoints(*text) > kChartMaxTickLabel) {
+                        refuse(label->path, "a tick's label is at most 32 characters");
+                    }
+                }
+                std::optional<Number> const number =
+                    value->kind == ExprKind::Literal ? numeric(value->literal) : std::nullopt;
+                if (number && std::ranges::find(seen, number->value) != seen.end()) {
+                    refuse(value->path, std::string{"`"} + key + "` lists each value once");
+                }
+                if (number) {
+                    seen.push_back(number->value);
+                }
             }
         }
     }
@@ -3655,6 +3761,7 @@ private:
             checkModelAction(context, std::string{model}, std::string{node.name("action")}, node.path);
             if (node.kind == "form") {
                 checkFormDerive(context, node);
+                checkFormSchema(node);
             }
         } else if (fixedGrid) {
             checkFixedGrid(node);
@@ -3681,6 +3788,56 @@ private:
             if (!model.empty() && table.empty()) {
                 checkActionTable(node);
             }
+        }
+    }
+
+    // A form with a `schema` builds from a definition record read at run time, and names the action member its values
+    // go `into`: a member of the action's schema when the catalog has it. Its fields are known only at run time, so
+    // nothing here checks a name of one. `with` gives the action's other members, and belongs to such a form alone. A
+    // runtime schema's calculated fields are never evaluated, so such a form takes no `derive`.
+    void checkFormSchema(DocNode const& node) const {
+        bool const fromData = node.prop("schema") != nullptr;
+        std::string_view const into = node.name("into");
+        if (fromData && into.empty()) {
+            refuse(node.path, "a form with a `schema` names the action member its values go `into`");
+        }
+        if (!fromData && !into.empty()) {
+            refuse(pointerAppend(node.path, "into"),
+                   "`into` names where a `schema` form's values go; give the `schema`");
+        }
+        if (!fromData && node.prop("with") != nullptr) {
+            refuse(pointerAppend(node.path, "with"),
+                   "`with` gives a `schema` form's other members; give the `schema`");
+        }
+        if (fromData && !node.name("derive").empty()) {
+            refuse(pointerAppend(node.path, "derive"), "a form with a `schema` takes no `derive`");
+        }
+        if (!fromData || into.empty() || !_options->catalog.schema) {
+            return;
+        }
+        std::string const action{node.name("action")};
+        std::optional<std::string> const schema = _options->catalog.schema(action);
+        if (!schema) {
+            return;
+        }
+        auto const model = forms::FormModel::fromSchema(action, *schema);
+        if (!model) {
+            return;
+        }
+        forms::FieldSpec const* const member = model->find(into);
+        if (member == nullptr) {
+            refuse(pointerAppend(node.path, "into"),
+                   "`" + std::string{into} + "` is not a member of `" + action + "`");
+        }
+        // A DefinitionValues member's schema is an object of `definition`, `version` and `fields`.
+        auto const has = [member](std::string_view name) {
+            return std::ranges::any_of(member->children,
+                                       [name](forms::FieldSpec const& child) { return child.name == name; });
+        };
+        if (member->kind != forms::FieldKind::Object || !has("definition") || !has("version") || !has("fields")) {
+            refuse(pointerAppend(node.path, "into"), "`" + std::string{into} + "` of `" + action +
+                                                         "` is not a DefinitionValues: an object of `definition`, "
+                                                         "`version` and `fields`");
         }
     }
 
@@ -3847,7 +4004,7 @@ private:
 
     // The form model a fixed grid's cells are checked against: its form action's schema, when the catalog has it.
     [[nodiscard]] std::optional<forms::FormModel> fixedGridModel(DocNode const& form) const {
-        if (!_options->catalog.schema) {
+        if (!_options->catalog.schema || form.prop("schema") != nullptr) {
             return std::nullopt;
         }
         std::string const action{form.name("action")};
@@ -3973,7 +4130,7 @@ private:
                          pointerAppend(column->path, "unit"));
             }
         }
-        if (!_options->catalog.schema) {
+        if (!_options->catalog.schema || form.prop("schema") != nullptr) {
             return;
         }
         std::string const action{form.name("action")};
@@ -6603,6 +6760,61 @@ std::expected<Document, Refusal> loadDocumentText(std::string_view text, LoadOpt
         return std::unexpected(Refusal{.document = {}, .path = "", .reason = std::move(json.error())});
     }
     return loadDocument(*json, options);
+}
+
+namespace {
+
+// A lookup that answers as @p inner does and keeps the first answer to each question in @p answers.
+template <typename Answer>
+std::function<std::optional<Answer>(std::string_view)> recording(
+    std::function<std::optional<Answer>(std::string_view)> inner, std::shared_ptr<LoadRecord> const& record,
+    std::map<std::string, std::optional<Answer>, std::less<>> LoadRecord::* answers) {
+    if (!inner) {
+        return {};
+    }
+    return [inner = std::move(inner), record, answers](std::string_view key) -> std::optional<Answer> {
+        std::optional<Answer> answer = inner(key);
+        ((*record).*answers).try_emplace(std::string{key}, answer);
+        return answer;
+    };
+}
+
+// Whether @p lookup answers every question in @p answers as recorded.
+template <typename Answer>
+bool answersAgree(std::function<std::optional<Answer>(std::string_view)> const& lookup,
+                  std::map<std::string, std::optional<Answer>, std::less<>> const& answers) {
+    return std::ranges::all_of(answers, [&lookup](auto const& entry) { return lookup(entry.first) == entry.second; });
+}
+
+}  // namespace
+
+Catalog recordingCatalog(Catalog catalog, std::shared_ptr<LoadRecord> const& record) {
+    record->hasModel = static_cast<bool>(catalog.model);
+    record->hasAction = static_cast<bool>(catalog.action);
+    record->hasSchema = static_cast<bool>(catalog.schema);
+    record->hasView = static_cast<bool>(catalog.view);
+    record->hasWizard = static_cast<bool>(catalog.wizard);
+    return Catalog{
+        .model = recording(std::move(catalog.model), record, &LoadRecord::models),
+        .action = recording(std::move(catalog.action), record, &LoadRecord::actions),
+        .schema = recording(std::move(catalog.schema), record, &LoadRecord::schemas),
+        .view = recording(std::move(catalog.view), record, &LoadRecord::views),
+        .wizard = recording(std::move(catalog.wizard), record, &LoadRecord::wizards),
+    };
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): each function object owns the callable it heap-allocates.
+
+bool loadRepeats(LoadRecord const& record, std::string_view text, Catalog const& catalog) {
+    // A lookup the catalog lacks skips the rules that need it, so a lookup present on one side only can change the
+    // outcome even where no question was recorded.
+    if (record.text != text || record.hasModel != static_cast<bool>(catalog.model) ||
+        record.hasAction != static_cast<bool>(catalog.action) ||
+        record.hasSchema != static_cast<bool>(catalog.schema) || record.hasView != static_cast<bool>(catalog.view) ||
+        record.hasWizard != static_cast<bool>(catalog.wizard)) {
+        return false;
+    }
+    return answersAgree(catalog.model, record.models) && answersAgree(catalog.action, record.actions) &&
+           answersAgree(catalog.schema, record.schemas) && answersAgree(catalog.view, record.views) &&
+           answersAgree(catalog.wizard, record.wizards);
 }
 
 std::expected<TourDecl, Refusal> loadTourText(std::string_view text) {

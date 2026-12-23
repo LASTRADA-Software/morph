@@ -354,6 +354,80 @@ std::vector<std::string> sortedLevels(std::vector<std::string_view> levels) {
     return {levels.begin(), levels.end()};
 }
 
+// A run of independent rules, one `if` each, in the order they are reported; splitting scatters that order. The three
+// level lists are named at the one call site that passes them.
+// NOLINTBEGIN(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters)
+std::optional<std::string> partialPageProblem(std::span<UnloadedRow const> unloadedRows, std::size_t rows,
+                                              std::span<std::string const> awaiting,
+                                              std::span<std::string const> failed,
+                                              std::span<std::string const> knownLevels, QueryLimits const& limits) {
+    // NOLINTEND(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters)
+    if (knownLevels.size() > limits.maxLevels) {
+        return "the table names " + std::to_string(knownLevels.size()) + " levels, more than " +
+               std::to_string(limits.maxLevels);
+    }
+    for (auto const& level : knownLevels) {
+        if (level.size() > limits.maxTextLength) {
+            return "a level name of " + std::to_string(level.size()) + " bytes, longer than " +
+                   std::to_string(limits.maxTextLength);
+        }
+    }
+    auto const known = [knownLevels](std::string const& level) {
+        return std::ranges::find(knownLevels, level) != knownLevels.end();
+    };
+    // Sorted without duplicates, never the base level, each one the table names.
+    auto const levelList = [&known](std::span<std::string const> levels,
+                                    std::string_view what) -> std::optional<std::string> {
+        for (std::size_t at = 0; at < levels.size(); ++at) {
+            if (levels[at].empty()) {
+                return std::string{what} + " names the base level";
+            }
+            if (at > 0 && levels[at - 1] >= levels[at]) {
+                return std::string{what} + " is not sorted, or repeats " + levels[at];
+            }
+            if (!known(levels[at])) {
+                return std::string{what} + " names " + levels[at] + ", a level no column has";
+            }
+        }
+        return std::nullopt;
+    };
+    std::int64_t previous = -1;
+    for (auto const& unloaded : unloadedRows) {
+        if (unloaded.index <= previous || std::cmp_greater_equal(unloaded.index, rows)) {
+            return "an unloaded row at " + std::to_string(unloaded.index) + " in a page of " + std::to_string(rows) +
+                   " rows, or out of order";
+        }
+        previous = unloaded.index;
+        if (unloaded.levels.empty()) {
+            return "the unloaded row at " + std::to_string(unloaded.index) + " names no level";
+        }
+        if (auto problem = levelList(unloaded.levels, "an unloaded row's levels")) {
+            return problem;
+        }
+        if (auto problem = levelList(unloaded.failed, "an unloaded row's failed levels")) {
+            return problem;
+        }
+        for (auto const& level : unloaded.failed) {
+            if (!std::ranges::binary_search(unloaded.levels, level)) {
+                return "the unloaded row at " + std::to_string(unloaded.index) + " failed " + level +
+                       ", which is not among its levels";
+            }
+        }
+    }
+    if (auto problem = levelList(awaiting, "the page's awaiting levels")) {
+        return problem;
+    }
+    if (auto problem = levelList(failed, "the page's failed levels")) {
+        return problem;
+    }
+    for (auto const& level : failed) {
+        if (std::ranges::binary_search(awaiting, level)) {
+            return "the page both awaits and failed " + level;
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace morph::table::detail
 
 namespace morph::table {

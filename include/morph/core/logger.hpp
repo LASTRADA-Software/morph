@@ -2,6 +2,7 @@
 
 #pragma once
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -27,6 +28,44 @@ enum class LogLevel : std::uint8_t {
     off = 4,
 };
 
+/// @brief What a log site knows about a record beyond its text.
+///
+/// Holds views: what they name must outlive the logging call. Every field is
+/// empty by default.
+struct LogFields {
+    /// @brief The subsystem writing the record, such as `remote.error`.
+    std::string_view category;
+    /// @brief The call's `Context::requestId`; empty when the record is not about a call.
+    std::string_view requestId;
+    /// @brief The call's model type; empty when the record is not about a call.
+    std::string_view modelType;
+    /// @brief The call's action type; empty when the record is not about a call.
+    std::string_view actionType;
+};
+
+/// @brief One log record, as a sink installed with `setRecordSink` receives it.
+///
+/// Every view is valid only for the duration of the sink call.
+struct LogRecord {
+    /// @brief The record's level.
+    LogLevel level{LogLevel::debug};
+    /// @brief When the record passed the level filter, read before the sink lock is taken.
+    std::chrono::system_clock::time_point time;
+    /// @brief The subsystem that wrote it; empty for a record written without `LogFields`.
+    std::string_view category;
+    /// @brief The text: exactly what a `setLogger` sink receives.
+    std::string_view message;
+    /// @brief The call's `Context::requestId`; empty when the record is not about a call or the call has none.
+    std::string_view requestId;
+    /// @brief The call's model type; empty when the record is not about a call or its envelope names none.
+    std::string_view modelType;
+    /// @brief The call's action type; empty when the record is not about a call or its envelope names none.
+    std::string_view actionType;
+};
+
+/// @brief Sink type for structured records. Installed with `setRecordSink`.
+using RecordSink = std::function<void(const LogRecord&)>;
+
 namespace detail {
 
 /// @brief Returns the human-readable name for a log level.
@@ -47,7 +86,7 @@ constexpr std::string_view levelName(LogLevel level) noexcept {
     }
 }
 
-/// @brief Sink function type used internally for log output.
+/// @brief Text sink function type, what `setLogger` takes.
 using Logger = std::function<void(LogLevel, std::string_view)>;
 
 /// @brief Escapes newline and control characters so a message cannot forge log
@@ -105,9 +144,20 @@ inline std::string sanitizeLogLine(std::string_view msg) {
     return out;
 }
 
+/// @brief The record sink that hands a text sink the level and the message.
+/// @param logger A text sink; null gives a null record sink.
+/// @return A record sink calling @p logger, or null.
+inline RecordSink textSink(Logger logger) {
+    if (!logger) {
+        return nullptr;
+    }
+    return [logger = std::move(logger)](const LogRecord& record) { logger(record.level, record.message); };
+}
+
 struct LogState {
-    Logger sink = [](LogLevel lvl, std::string_view msg) {
-        std::println(stderr, "[{}] {}", levelName(lvl), sanitizeLogLine(msg));
+    // One sink for both kinds: a text sink is held wrapped by `textSink`.
+    RecordSink sink = [](const LogRecord& record) {
+        std::println(stderr, "[{}] {}", levelName(record.level), sanitizeLogLine(record.message));
     };
     // Atomic so the level check is a lock-free fast path: `logFormat` and `log`
     // can reject a suppressed message without touching `mtx` or formatting it.
@@ -137,7 +187,10 @@ MORPH_API LogState& logState();
 /// must therefore not call back into `morph::log` (log, `setLogger`, or
 /// construct a `ScopedLoggerOverride`) — `std::mutex` is non-recursive and that
 /// would self-deadlock — and should not block for long.
-inline void log(LogLevel level, std::string_view msg) noexcept {
+/// @param level  The record's level.
+/// @param fields The record's category and call fields.
+/// @param msg    The text.
+inline void log(LogLevel level, const LogFields& fields, std::string_view msg) noexcept {
     auto& state = logState();
     if (level < state.minLevel.load(std::memory_order_relaxed)) {
         return;  // lock-free reject of suppressed messages
@@ -149,14 +202,27 @@ inline void log(LogLevel level, std::string_view msg) noexcept {
     // any allocation the sink performs (the default one builds a sanitised
     // copy). All three are the logging layer's problem, not the caller's.
     try {
+        // Read before the lock, so waiting for it does not move the record's time.
+        LogRecord const record{.level = level,
+                               .time = std::chrono::system_clock::now(),
+                               .category = fields.category,
+                               .message = msg,
+                               .requestId = fields.requestId,
+                               .modelType = fields.modelType,
+                               .actionType = fields.actionType};
         std::scoped_lock const lock{state.mtx};
         if (state.sink) {
-            state.sink(level, msg);
+            state.sink(record);
         }
     } catch (...) {
         state.dropped.fetch_add(1, std::memory_order_relaxed);
     }
 }
+
+/// @brief `log` for a record written without fields.
+/// @param level The record's level.
+/// @param msg   The text.
+inline void log(LogLevel level, std::string_view msg) noexcept { log(level, LogFields{}, msg); }
 
 }  // namespace detail
 
@@ -168,8 +234,20 @@ inline void log(LogLevel level, std::string_view msg) noexcept {
 /// current minimum. Pass a no-op lambda to silence all output.
 /// @param logger New sink function.
 inline void setLogger(std::function<void(LogLevel, std::string_view)> logger) {
+    // Wrapped outside the lock: it allocates.
+    auto sink = detail::textSink(std::move(logger));
     std::scoped_lock const lock{detail::logState().mtx};
-    detail::logState().sink = std::move(logger);
+    detail::logState().sink = std::move(sink);
+}
+
+/// @brief Replaces the global log sink with one that receives structured records.
+///
+/// Thread-safe. Replaces a sink installed with `setLogger` too: there is one
+/// sink. It is called as a `setLogger` sink is, under the same lock.
+/// @param sink New sink, or null to silence all output.
+inline void setRecordSink(RecordSink sink) {
+    std::scoped_lock const lock{detail::logState().mtx};
+    detail::logState().sink = std::move(sink);
 }
 
 /// @brief Sets the minimum log level.
@@ -207,8 +285,13 @@ namespace detail {
 ///
 /// The level is checked *before* formatting, so a suppressed call pays no
 /// `std::format` / allocation cost.
+/// @tparam Args The format arguments' types.
+/// @param level  The record's level.
+/// @param fields The record's category and call fields.
+/// @param fmt    The format string.
+/// @param args   The format arguments.
 template <typename... Args>
-void logFormat(LogLevel level, std::format_string<Args...> fmt, Args&&... args) noexcept {
+void logFormat(LogLevel level, const LogFields& fields, std::format_string<Args...> fmt, Args&&... args) noexcept {
     if (level < logState().minLevel.load(std::memory_order_relaxed)) {
         return;
     }
@@ -216,10 +299,20 @@ void logFormat(LogLevel level, std::format_string<Args...> fmt, Args&&... args) 
     // type's `formatter` may throw anything at all. `log()` guards its own
     // body but cannot guard its argument, so the call is wrapped here.
     try {
-        log(level, std::format(fmt, std::forward<Args>(args)...));
+        log(level, fields, std::format(fmt, std::forward<Args>(args)...));
     } catch (...) {
         logState().dropped.fetch_add(1, std::memory_order_relaxed);
     }
+}
+
+/// @brief `logFormat` for a record written without fields.
+/// @tparam Args The format arguments' types.
+/// @param level The record's level.
+/// @param fmt   The format string.
+/// @param args  The format arguments.
+template <typename... Args>
+void logFormat(LogLevel level, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    logFormat(level, LogFields{}, fmt, std::forward<Args>(args)...);
 }
 
 }  // namespace detail
@@ -252,6 +345,43 @@ void logWarn(std::format_string<Args...> fmt, Args&&... args) noexcept {
 template <typename... Args>
 void logError(std::format_string<Args...> fmt, Args&&... args) noexcept {
     detail::logFormat(LogLevel::error, fmt, std::forward<Args>(args)...);
+}
+
+/// @brief Logs a formatted message at `LogLevel::debug`, with the record's fields.
+/// @tparam Args The format arguments' types.
+/// @param fields The record's category and call fields.
+/// @param fmt    The format string.
+/// @param args   The format arguments.
+template <typename... Args>
+void logDebug(const LogFields& fields, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    detail::logFormat(LogLevel::debug, fields, fmt, std::forward<Args>(args)...);
+}
+/// @brief Logs a formatted message at `LogLevel::info`, with the record's fields.
+/// @tparam Args The format arguments' types.
+/// @param fields The record's category and call fields.
+/// @param fmt    The format string.
+/// @param args   The format arguments.
+template <typename... Args>
+void logInfo(const LogFields& fields, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    detail::logFormat(LogLevel::info, fields, fmt, std::forward<Args>(args)...);
+}
+/// @brief Logs a formatted message at `LogLevel::warn`, with the record's fields.
+/// @tparam Args The format arguments' types.
+/// @param fields The record's category and call fields.
+/// @param fmt    The format string.
+/// @param args   The format arguments.
+template <typename... Args>
+void logWarn(const LogFields& fields, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    detail::logFormat(LogLevel::warn, fields, fmt, std::forward<Args>(args)...);
+}
+/// @brief Logs a formatted message at `LogLevel::error`, with the record's fields.
+/// @tparam Args The format arguments' types.
+/// @param fields The record's category and call fields.
+/// @param fmt    The format string.
+/// @param args   The format arguments.
+template <typename... Args>
+void logError(const LogFields& fields, std::format_string<Args...> fmt, Args&&... args) noexcept {
+    detail::logFormat(LogLevel::error, fields, fmt, std::forward<Args>(args)...);
 }
 
 // ── Scoped override (test fixture) ────────────────────────────────────────────
@@ -303,10 +433,11 @@ public:
         // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer) — snapshot and
         // install happen under one lock; a member-initializer list would read the
         // previous state outside the mutex, racing a concurrent setLogger.
+        auto wrapped = detail::textSink(std::move(sink));
         std::scoped_lock const lock{detail::logState().mtx};
         _savedSink = std::move(detail::logState().sink);
         _savedLevel = detail::logState().minLevel;
-        detail::logState().sink = std::move(sink);
+        detail::logState().sink = std::move(wrapped);
         detail::logState().minLevel = level;
         // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
     }
@@ -324,7 +455,7 @@ public:
     ScopedLoggerOverride& operator=(ScopedLoggerOverride&&) = delete;
 
 private:
-    std::function<void(LogLevel, std::string_view)> _savedSink;
+    RecordSink _savedSink;
     LogLevel _savedLevel{LogLevel::debug};
 };
 

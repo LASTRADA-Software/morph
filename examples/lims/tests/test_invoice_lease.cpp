@@ -12,10 +12,12 @@
 #include <chrono>
 #include <glaze/glaze.hpp>
 #include <morph/core/action_guard.hpp>
+#include <morph/core/effects.hpp>
 #include <morph/session/session_auth.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <typeinfo>
 
 #include "billing_test_support.hpp"
 #include "clock.hpp"
@@ -326,7 +328,7 @@ TEST_CASE("invoice lease: a release reaches a second clerk's connection", "[lims
     CHECK(holderOf(invoice.id).empty());
 }
 
-// Hypothesis 3. Mutation: remove the release from ~InvoiceEditModel (bob's lease is refused until the timeout).
+// Mutation: remove the release from ~InvoiceEditModel (on a local backend the lease stays until the timeout).
 TEST_CASE("invoice lease: an editor that goes away releases its lease", "[lims][billing][lease]") {
     lims::test::LabFixture const fixture;
     auto const invoice = draft();
@@ -339,7 +341,16 @@ TEST_CASE("invoice lease: an editor that goes away releases its lease", "[lims][
     CHECK(holderOf(invoice.id).empty());
 }
 
-// Hypothesis 3. Mutation: remove the release from ~InvoiceEditModel (bob's lease is refused until the timeout).
+// Hypothesis 3. Mutation: drop BRIDGE_REGISTER_RECLAIM from the model's header (the server destroys an editor without
+// releasing its lease by an action).
+TEST_CASE("invoice lease: an editor the server reclaims runs ReleaseInvoice", "[lims][billing][lease]") {
+    auto const* reclaim = morph::effects::detail::resolved().reclaimOf(typeid(lims::InvoiceEditModel));
+    REQUIRE(reclaim != nullptr);
+    CHECK(reclaim->action == "ReleaseInvoice");
+}
+
+// Hypothesis 3. Mutation: drop BRIDGE_REGISTER_RECLAIM from the model's header (bob hears nothing, and his lease is
+// refused until the timeout).
 TEST_CASE("Hypothesis 3: the lease lapses when the holder's connection closes", "[lims][billing][lease][h3]") {
     lims::test::LabFixture const fixture;
     auto const invoice = draft();
@@ -358,11 +369,11 @@ TEST_CASE("Hypothesis 3: the lease lapses when the holder's connection closes", 
     auto const heardBefore = bob->changes().size();
 
     alice->close();
-    // What bob's connection is told of the lapse itself, before bob acts: the lapse runs no action, so the expected
-    // outcome is nothing. If this CHECK_FALSE fails, the lapse was told: record what carried it in decision 37.
-    bool const toldOfLapse = ServerConnection::eventually([&] { return bob->changes().size() > heardBefore; },
-                                                          std::chrono::milliseconds{1000});
-    CHECK_FALSE(toldOfLapse);
+    // The server reclaims alice's editor by running ReleaseInvoice on it, whose effect bob's connection hears before
+    // bob acts.
+    bool const toldOfLapse = ServerConnection::eventually(
+        [&] { return bob->changes().size() > heardBefore && bob->heardOf("Billing_Lease"); });
+    CHECK(toldOfLapse);
 
     bool const lapsed = ServerConnection::eventually(
         [&] { return bob->execute(bobEditor, "InvoiceEditModel", "LeaseInvoice", lease, as("bob")).kind == "ok"; });

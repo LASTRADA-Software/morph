@@ -819,49 +819,6 @@ transport above is not a matter of degree:
   (without a Close status code — see
   [backend.md](core/backend.md#limitations)). This is the one area where the
   two transports are comparable; it is also the only one.
-- **Socket errors are rendered with a thread-safe formatter.** Every throw
-  site in `net/detail/tcp_socket.hpp` builds its message on whichever thread
-  hit the error. This transport's sockets run on an `exec::IoLoop`'s thread
-  (a `Caller` loop's driving thread), but an application may run several
-  loops, and the socket helpers can be called from the caller's own thread, so
-  more than one thread can be rendering an `errno` at the same moment. They go
-  through `std::system_category().message()`, which returns an owned
-  `std::string` and carries the library's ordinary "shall not introduce a data
-  race" guarantee, rather than `std::strerror`, which is permitted to hand
-  every caller a pointer to one shared static buffer. Stated precisely, because the
-  distinction matters: what this avoids is the data race the specification of
-  `std::strerror` permits, inferred from that specification rather than
-  observed. No interleaved or corrupted message has been seen, and on the
-  glibc/Linux configuration this project tests, the two spellings render an
-  `errno` to identical bytes. The property gained is that the guarantee holds
-  by specification rather than by the implementation happening to be safe.
-  `TcpSocket::connect`'s `::gai_strerror` is deliberately left as it is, for
-  two reasons that are worth keeping apart. The first is that no
-  substitution exists: it renders `EAI_*` resolver codes, which are not `errno`
-  values, so `std::system_category().message()` would describe them
-  confidently and wrongly. The second is that it does not have
-  `std::strerror`'s defect in the first place — **measured**, not assumed. On
-  glibc 2.44 it returns a pointer to a string literal in libc's own read-only
-  mapping, distinct per code and stable across calls:
-
-  ```
-  EAI_AGAIN ptr=0x7fa71e9b62f2 "Temporary failure in name resolution"
-  EAI_FAIL  ptr=0x7fa71e9b632e "Non-recoverable failure in name resolution"
-  dladdr -> /usr/lib/libc.so.6, anonymous (a literal in a data section)
-  7fa71e99f000-7fa71ea15000 r--p ... /usr/lib/libc.so.6
-  ```
-
-  The `r--p` is the load-bearing part: a shared scratch buffer of the kind
-  `std::strerror` is permitted to return would have to be writable. Even an
-  unrecognised code yields a constant ("Unknown error") rather than a formatted
-  one, so there is no per-call buffer on any path. The musl implementation the
-  WASM build links is a `static const char msgs[]` table by inspection, with
-  the same property, and `TcpSocket` is POSIX-only, so Winsock's
-  documented-unsafe `gai_strerrorA` is never compiled. What is **not**
-  established: no other libc was checked, and POSIX itself is not read as
-  requiring this — so the entry is a measurement on the configurations morph
-  builds, not a portability guarantee. Re-check if a platform with a different
-  libc joins CI.
 
 ## Residual limitations & hardening checklist
 

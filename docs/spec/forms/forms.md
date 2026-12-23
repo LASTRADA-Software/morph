@@ -3315,6 +3315,7 @@ wrong or un-merged schema rather than fail loudly.
 |---|---|
 | [choice.md](choice.md) | Full `Choice` API and design (this spec cross-refs rather than duplicates it). |
 | [instance_constraints.md](instance_constraints.md) | `InstanceConstraints` — serving and checking the framework-meaningful keys whose values live in data rather than in the compiled type. |
+| [definition_values.md](definition_values.md) | `DefinitionValues` — fields defined at run time, carried by one compiled action and checked on the server against the definition version they name. |
 | [workflows_navigation.md](workflows_navigation.md) | The wizard/app-shell layer built on this schema — one wizard step or one `kind: "form"` app screen still renders as an ordinary action form. |
 | [views.md](views.md) | The view-schema layer (`morph::views`) that composes query+edit+delete action *sets* into list/table and master-detail screens; reuses `schemaJson<Row>()` unmodified to derive each column's `ExtUnits`/`x-decimalPlaces`. |
 | [widget_hints.md](widget_hints.md) | Full `Multiline`/`Ranged` API and design (this spec cross-refs rather than duplicates it). |

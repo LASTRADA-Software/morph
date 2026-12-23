@@ -5,6 +5,7 @@
 #include <QAccessible>
 #include <QLoggingCategory>
 #include <QMetaObject>
+#include <QMetaProperty>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlProperty>
@@ -133,20 +134,38 @@ void ItemBase::write(char const* name, QVariant const& value) const {
     if (_item == nullptr) {
         return;
     }
+    QMetaObject const* const meta = _item->metaObject();
+    int const index = meta->indexOfProperty(name);
     // A name the item does not declare would become a dynamic property no binding reads: refused and reported.
-    if (_item->metaObject()->indexOfProperty(name) < 0) {
+    if (index < 0) {
         _context->undeclared(*_item, name);
         return;
     }
-    if (_item->property(name) != value) {
-        ++_context->counts().writes;
-        _item->setProperty(name, value);
-    }
+    store(meta->property(index), name, value);
 }
 
 void ItemBase::offer(char const* name, QVariant const& value) const {
-    if (_item != nullptr && _item->metaObject()->indexOfProperty(name) >= 0) {
-        write(name, value);
+    if (_item == nullptr) {
+        return;
+    }
+    QMetaObject const* const meta = _item->metaObject();
+    if (int const index = meta->indexOfProperty(name); index >= 0) {
+        store(meta->property(index), name, value);
+    }
+}
+
+void ItemBase::store(QMetaProperty const& property, char const* name, QVariant const& value) const {
+    // Read and written through the property found, not by name: each search by name walks the item's meta-object
+    // chain, which a MorphUi item extends by dozens of properties.
+    if (property.read(_item) == value) {
+        return;
+    }
+    ++_context->counts().writes;
+    if (property.isWritable()) {
+        property.write(_item, value);
+    } else {
+        // By name, for the warning Qt gives a write to a property that cannot be written.
+        _item->setProperty(name, value);
     }
 }
 

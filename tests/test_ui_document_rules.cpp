@@ -86,6 +86,100 @@ TEST_CASE("ui document rules: a literal tone on a chart's series or line names o
           "/view/lines/0/tone: `tone` is `neutral`, `info`, `ok`, `warn` or `err`");
 }
 
+namespace {
+
+// @p count parts made by @p part, as a JSON list; @p part takes the part's index.
+template <typename Part>
+std::string partsOf(int count, Part part) {
+    std::string list = "[";
+    for (int index = 0; index < count; ++index) {
+        list += (index == 0 ? "" : ",") + part(index);
+    }
+    return list + "]";
+}
+
+std::string tickAt(int index) { return R"({"value": )" + std::to_string(index + 1) + "}"; }
+
+}  // namespace
+
+// Mutation: read an unknown scale as linear (`logarithmic` loads).
+TEST_CASE("ui document rules: a chart's scale is linear or log, and nothing else", "[ui][document][chart]") {
+    CHECK(refusal(chart(R"(, "yScale": "log")")) == "loads");
+    CHECK(refusal(chart(R"(, "yScale": "linear")")) == "loads");
+    CHECK(refusal(chart(R"(, "yScale": "logarithmic")")) == "/view/yScale: `yScale` is `linear` or `log`");
+    CHECK(refusal(chart(R"(, "xScale": "Log")", R"(, "x": {"row": "s"})")) ==
+          "/view/xScale: `xScale` is `linear` or `log`");
+    CHECK(refusal(chart(R"(, "xScale": "log")", R"(, "x": {"row": "s"})")) == "loads");
+    CHECK(refusal(chart(R"(, "xScale": "log")")) ==
+          "/view/xScale: a logarithmic horizontal axis places points by `x`");
+}
+
+// Mutation: drop the bars check on a log axis (a bars series on `yScale: log` loads).
+TEST_CASE("ui document rules: a log axis refuses bars and literal values at or below 0", "[ui][document][chart]") {
+    CHECK(refusal(chart(R"(, "yScale": "log")", R"(, "style": "bars")")) ==
+          "/view/series/0/style: a `bars` series grows from 0, which a logarithmic axis does not hold");
+    CHECK(refusal(chart(R"(, "xScale": "log")", R"(, "x": {"row": "s"}, "style": "bars")")) ==
+          "/view/series/0/style: a `bars` series grows from 0, which a logarithmic axis does not hold");
+    CHECK(refusal(chart(R"(, "yScale": "log", "yMin": 0)")) == "/view/yMin: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "yScale": "log", "yMax": -1)")) == "/view/yMax: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "yScale": "log", "yMin": {"lit": {"num": 1, "den": 100, "dp": 2}})")) == "loads");
+    CHECK(refusal(chart(R"(, "yScale": "log")", "", R"([{"value": 0}])")) ==
+          "/view/lines/0/value: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "yScale": "log", "bands": [{"from": -1, "to": 2}])")) ==
+          "/view/bands/0/from: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "yScale": "log", "yTicks": [{"value": 0}])")) ==
+          "/view/yTicks/0/value: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "xScale": "log", "xTicks": [{"value": 0}])", R"(, "x": {"row": "s"})")) ==
+          "/view/xTicks/0/value: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "xScale": "log", "xLines": [{"value": -2}])", R"(, "x": {"row": "s"})")) ==
+          "/view/xLines/0/value: a logarithmic axis holds values above 0");
+    CHECK(refusal(chart(R"(, "xScale": "log")", R"(, "x": 0)")) ==
+          "/view/series/0/x: a logarithmic axis holds values above 0");
+    // The same values on a linear axis load.
+    CHECK(refusal(chart(R"(, "yMin": 0, "yTicks": [{"value": 0}], "bands": [{"from": -1, "to": 2}])")) == "loads");
+}
+
+// Mutation: compare the tick count with `>=` (exactly 24 ticks are refused).
+TEST_CASE("ui document rules: a chart's ticks, bands and x lines, at their limits and one past",
+          "[ui][document][chart]") {
+    CHECK(refusal(chart(", \"yTicks\": " + partsOf(24, tickAt))) == "loads");
+    CHECK(refusal(chart(", \"yTicks\": " + partsOf(25, tickAt))) == "/view/yTicks: `yTicks` lists at most 24 ticks");
+    CHECK(refusal(chart(", \"xTicks\": " + partsOf(25, tickAt))) == "/view/xTicks: `xTicks` lists at most 24 ticks");
+    auto const band = [](int index) {
+        return R"({"from": )" + std::to_string(index) + R"(, "to": )" + std::to_string(index + 1) + "}";
+    };
+    CHECK(refusal(chart(", \"bands\": " + partsOf(8, band))) == "loads");
+    CHECK(refusal(chart(", \"bands\": " + partsOf(9, band))) == "/view/bands: a chart draws at most 8 bands");
+    CHECK(refusal(chart(", \"xLines\": " + partsOf(16, tickAt))) == "loads");
+    CHECK(refusal(chart(", \"xLines\": " + partsOf(17, tickAt))) == "/view/xLines: a chart draws at most 16 x lines");
+    // 32 code points load, 33 do not; `µ` is two bytes and one code point.
+    std::string label32;
+    for (int index = 0; index < 32; ++index) {
+        label32 += "\xC2\xB5";
+    }
+    CHECK(refusal(chart(R"(, "yTicks": [{"value": 1, "label": ")" + label32 + R"("}])")) == "loads");
+    CHECK(refusal(chart(R"(, "yTicks": [{"value": 1, "label": ")" + label32 + R"(m"}])")) ==
+          "/view/yTicks/0/label: a tick's label is at most 32 characters");
+}
+
+// Mutation: drop the duplicate check (two ticks at 1 load).
+TEST_CASE("ui document rules: a chart's literal ticks list each value once, and a band runs upward",
+          "[ui][document][chart]") {
+    CHECK(refusal(chart(
+              R"(, "yTicks": [{"value": 1}, {"value": 2}, {"value": {"lit": {"num": 10, "den": 10, "dp": 1}}}])")) ==
+          "/view/yTicks/2/value: `yTicks` lists each value once");
+    CHECK(refusal(chart(R"(, "xTicks": [{"value": 2}, {"value": 1}])")) == "loads");
+    CHECK(refusal(chart(R"(, "bands": [{"from": 2, "to": 2}])")) ==
+          "/view/bands/0/from: a band's `from` is below its `to`");
+    CHECK(refusal(chart(R"(, "bands": [{"from": 3, "to": 2}])")) ==
+          "/view/bands/0/from: a band's `from` is below its `to`");
+    CHECK(refusal(chart(R"(, "bands": [{"from": 1, "to": 2, "tone": "loud"}])")) ==
+          "/view/bands/0/tone: `tone` is `neutral`, `info`, `ok`, `warn` or `err`");
+    CHECK(refusal(chart(R"(, "xLines": [{"value": 1, "style": "wavy"}])")) ==
+          "/view/xLines/0/style: `style` is `solid`, `dashed` or `dotted`");
+    CHECK(refusal(chart(R"(, "bands": [{"from": 1}])")) != "loads");
+}
+
 // Mutation: skip checkLiteralSort (each malformed sort loads).
 TEST_CASE("ui document rules: a literal sort names sortable columns, each once, with a direction",
           "[ui][document][table]") {

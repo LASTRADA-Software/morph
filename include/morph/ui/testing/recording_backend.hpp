@@ -282,13 +282,45 @@ template <typename T, typename F>
 /// @brief A button style's name.
 /// @param style The style.
 /// @return The enumerator's name.
-[[nodiscard]] inline std::string enumName(ButtonStyle style) { return style == ButtonStyle::Item ? "Item" : "Push"; }
+[[nodiscard]] inline std::string enumName(ButtonStyle style) {
+    switch (style) {
+        case ButtonStyle::Push:
+            return "Push";
+        case ButtonStyle::Item:
+            return "Item";
+        default:
+            return "unknown";
+    }
+}
 
 /// @brief A menu trigger's marker name.
 /// @param caret The marker.
 /// @return The enumerator's name.
 [[nodiscard]] inline std::string enumName(MenuCaret caret) {
-    return caret == MenuCaret::Down ? "Down" : caret == MenuCaret::UpDown ? "UpDown" : "None";
+    switch (caret) {
+        case MenuCaret::None:
+            return "None";
+        case MenuCaret::Down:
+            return "Down";
+        case MenuCaret::UpDown:
+            return "UpDown";
+        default:
+            return "unknown";
+    }
+}
+
+/// @brief A sort direction's name.
+/// @param direction The direction.
+/// @return The enumerator's name.
+[[nodiscard]] inline std::string enumName(SortDirection direction) {
+    switch (direction) {
+        case SortDirection::Ascending:
+            return "Ascending";
+        case SortDirection::Descending:
+            return "Descending";
+        default:
+            return "unknown";
+    }
 }
 
 /// @brief A table's sort chain as the dump shows it: each key's column index and direction, most significant first,
@@ -301,8 +333,7 @@ template <typename T, typename F>
     }
     std::string text;
     for (TableSort const& key : chain) {
-        text += (text.empty() ? "" : ",") + std::to_string(key.column) +
-                (key.direction == SortDirection::Ascending ? ":Ascending" : ":Descending");
+        text += (text.empty() ? "" : ",") + std::to_string(key.column) + ":" + enumName(key.direction);
     }
     return text;
 }
@@ -1914,9 +1945,10 @@ public:
     return text + "]";
 }
 
-/// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks`
-///        (`[text@value,…]`), `barSlot` (a number), `lines` (`[label@value;tone;style,…]`), `series` (as
-///        `formatChartSeries` gives it) and `summary`, each set only when it changed. Numbers are written
+/// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks` and `xTicks`
+///        (`[text@value,…]`), `barSlot` (a number), `lines` and `xLines` (`[label@value;tone;style,…]`), `bands`
+///        (`[label@from..to;tone,…]`), `series` (as `formatChartSeries` gives it) and `summary`, each set only when
+///        it changed, and `xTicks`, `xLines` and `bands` not until they are first not empty. Numbers are written
 ///        shortest-round-trip, so a log is the same on every platform.
 class FakeChart final : public FakeLeaf<ChartWidget> {
 public:
@@ -1929,15 +1961,33 @@ public:
         update("yTicks", formatList(data.yTicks, [](ChartTick const& tick) {
                    return formatChartText(tick.text) + "@" + std::format("{}", tick.value);
                }));
-        update("lines", formatList(data.lines, [](ChartLine const& line) {
-                   return formatChartText(line.label) + "@" + std::format("{}", line.value) + ";" +
-                          chartToneName(line.tone) + ";" + chartStyleName(line.style);
-               }));
+        auto const lineText = [](ChartLine const& line) {
+            return formatChartText(line.label) + "@" + std::format("{}", line.value) + ";" + chartToneName(line.tone) +
+                   ";" + chartStyleName(line.style);
+        };
+        update("lines", formatList(data.lines, lineText));
+        updateOnceShown("xTicks", formatList(data.xTicks, [](ChartTick const& tick) {
+                            return formatChartText(tick.text) + "@" + std::format("{}", tick.value);
+                        }));
+        updateOnceShown("xLines", formatList(data.xLines, lineText));
+        updateOnceShown("bands", formatList(data.bands, [](ChartBand const& band) {
+                            return formatChartText(band.label) + "@" + std::format("{}..{}", band.from, band.to) +
+                                   ";" + chartToneName(band.tone);
+                        }));
         update("series", formatChartSeries(data.series));
         update("summary", formatText(data.summary));
     }
 
 private:
+    // As `update`, but an empty list is not logged until the property has been set, so a chart that draws none of
+    // these parts logs what it did before they existed.
+    void updateOnceShown(std::string_view name, std::string value) {
+        if (value == "[]" && !store().at(id()).props.contains(name)) {
+            return;
+        }
+        update(name, std::move(value));
+    }
+
     // Logs a property only when its text differs from what is recorded, so a test sees which parts changed.
     void update(std::string_view name, std::string value) {
         auto const& props = store().at(id()).props;
@@ -2464,7 +2514,7 @@ public:
         this->store().at(id()).onChildDestroyed = [this](int childId) {
             _rowKeys.erase(childId);
             _viewRows.erase(childId);
-            _headings.erase(childId);
+            _passiveRows.erase(childId);
             std::erase_if(_loads, [childId](auto const& entry) { return entry.first.first == childId; });
             remark();
         };
@@ -2559,16 +2609,17 @@ public:
             throw std::logic_error{"RecordingBackend: setRowHeading of a widget that is not this table's row"};
         }
         store().set(rowId, "heading", "true");
-        _headings.insert(rowId);
+        _passiveRows.insert(rowId);
         remark();
     }
 
-    /// @brief Whether the current row with @p key is a heading.
+    /// @brief Whether the current row with @p key is passive: a heading or a summary row, which is never marked,
+    ///        selected or activated.
     /// @param key The key.
     /// @return False when no current row has it, or the row is a data row.
-    [[nodiscard]] bool headingKey(Key const& key) const {
+    [[nodiscard]] bool passiveKey(Key const& key) const {
         std::optional<int> const row = rowOf(key);
-        return row.has_value() && _headings.contains(*row);
+        return row.has_value() && _passiveRows.contains(*row);
     }
 
     /// @brief Records the row's property `rowSpans`: `column:rows` pairs joined by commas, a span across columns as
@@ -2600,6 +2651,8 @@ public:
             throw std::logic_error{"RecordingBackend: setRowSummary of a widget that is not this table's row"};
         }
         store().set(rowId, "summary", "true");
+        _passiveRows.insert(rowId);
+        remark();
     }
 
     /// @brief Records the row's property `tone` (`none` for no tone).
@@ -2679,7 +2732,22 @@ public:
     /// @param keys Every key currently in the data.
     void setExistingKeys(std::vector<Key> const& keys) override {
         _existing = std::unordered_set<Key>{keys.begin(), keys.end()};
+        _existingOrder = keys;
         remark();
+    }
+
+    /// @brief Remembers the heading keys among the existing ones, which a range and Ctrl+A leave out, and records
+    ///        property `passiveKeys`: the keys told, sorted and joined by commas.
+    /// @param keys The heading keys among the existing ones.
+    void setPassiveKeys(std::vector<Key> const& keys) override {
+        _passive = std::unordered_set<Key>{keys.begin(), keys.end()};
+        std::vector<Key> sorted = keys;
+        std::ranges::sort(sorted);
+        std::string text;
+        for (Key const& key : sorted) {
+            text += (text.empty() ? "" : ",") + formatKey(key);
+        }
+        set("passiveKeys", text);
     }
 
     /// @brief Marks every row but those of @p except until the next `setSelection`, and records property
@@ -2970,11 +3038,13 @@ public:
     /// @return False for an index past the last column.
     [[nodiscard]] bool sortable(std::size_t column) const { return column < _sortable.size() && _sortable.at(column); }
 
-    /// @brief Records property `realizedWindow` as `<first>+<count>/<total>`.
+    /// @brief Records property `realizedWindow` as `<first>+<count>/<total>`, and keeps @p total, the view's row
+    ///        count, which Ctrl+A over a source covers.
     /// @param first The view index of the first realized row.
     /// @param count How many rows are realized, starting at `first`.
     /// @param total How many rows the table's data has, realized or not.
     void setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) override {
+        _total = total;
         set("realizedWindow", std::to_string(first) + "+" + std::to_string(count) + "/" + std::to_string(total));
     }
 
@@ -3067,9 +3137,18 @@ public:
         set("pinnedShown", std::to_string(pinned));
     }
 
-    /// @brief Stores the handler `RecordingBackend::scrollTableColumns` calls.
+    /// @brief Stores the handler `RecordingBackend::scrollTableColumns` calls. Only a table over a `TableSource` is
+    ///        given one, so it also marks the table as one over a source, whose range and select-all gestures go to
+    ///        `setOnSelectRange`'s handler.
     /// @param handler The handler.
-    void setOnHorizontalRange(std::function<void(int, int)> handler) override { _onHorizontal = std::move(handler); }
+    void setOnHorizontalRange(std::function<void(int, int)> handler) override {
+        _onHorizontal = std::move(handler);
+        _source = true;
+    }
+
+    /// @brief Whether the table is over a `TableSource`: `setOnHorizontalRange` was called.
+    /// @return True for a table over a source.
+    [[nodiscard]] bool sourced() const noexcept { return _source; }
 
     /// @brief Records property `horizontalOffset`, which `RecordingBackend::horizontalOffset` reads.
     /// @param scrollX The offset.
@@ -3078,7 +3157,7 @@ public:
         set("horizontalOffset", std::to_string(scrollX));
     }
 
-    /// @brief Stores the handler `RecordingBackend::selectTableRange` calls.
+    /// @brief Stores the handler a range and Ctrl+A over a source call, and `RecordingBackend::selectTableRange`.
     /// @param handler The handler.
     void setOnSelectRange(std::function<void(std::size_t, std::size_t, SelectionChange)> handler) override {
         _onSelectRange = std::move(handler);
@@ -3293,8 +3372,64 @@ public:
     /// @param change Whether the range replaces the selection or is added to it.
     void selectRange(std::size_t anchor, std::size_t focus, SelectionChange change = SelectionChange::Replace) {
         if (_onSelectRange) {
-            _onSelectRange(anchor, focus, change);
+            // A copy: the handler may destroy this table.
+            auto const handler = _onSelectRange;
+            handler(anchor, focus, change);
         }
+    }
+
+    /// @brief A Shift-click on the row with @p key over a source in a `Multiple` table: `setOnSelectRange`'s handler
+    ///        gets the view rows from the anchor (the view row last clicked or toggled, else this one) to this one,
+    ///        as `Replace`. Nothing is selected here; without a handler nothing is selected at all.
+    /// @param key A current row's key.
+    void rangeOverSource(Key const& key) {
+        std::optional<std::size_t> const viewRow = viewRowOf(key);
+        if (!viewRow) {
+            return;
+        }
+        _current = key;
+        selectRange(_anchorRow.value_or(*viewRow), *viewRow, SelectionChange::Replace);
+    }
+
+    /// @brief Ctrl+A over a source in a `Multiple` table without a select-all handler: the view's rows, `0` to the
+    ///        last, go to `setOnSelectRange`'s handler as `Extend`, and row 0 becomes the anchor. Nothing is
+    ///        selected here, and nothing at all while the view is empty or no handler is stored.
+    void selectAllOverSource() {
+        if (_total > 0) {
+            _anchorRow = 0;
+            selectRange(0, _total - 1, SelectionChange::Extend);
+        }
+    }
+
+    /// @brief Shift+Up or Shift+Down over a source: the anchor starts at the focused row when there is none (row 0
+    ///        without a focus), the focus moves through `setOnFocusMove`'s handler, and in a `Multiple` table the
+    ///        rows from the anchor to the newly focused row go to `setOnSelectRange`'s handler as `Replace`.
+    /// @param down Down rather than up.
+    /// @return False when the table has no focus-move handler, and the key is not taken.
+    bool shiftArrowOverSource(bool down) {
+        if (!_onFocusMove) {
+            return false;
+        }
+        if (!_anchorRow) {
+            _anchorRow = _focusSet ? _focusCell.first : 0;
+        }
+        moveFocus(down ? FocusMove::Down : FocusMove::Up);
+        if (_mode == SelectionMode::Multiple && _focusSet) {
+            selectRange(_anchorRow.value_or(0), _focusCell.first, SelectionChange::Replace);
+        }
+        return true;
+    }
+
+    /// @brief The view row of the current row with @p key, as `setRowIndex` told it.
+    /// @param key The key.
+    /// @return It; none when no current row has @p key or its row was given no view row.
+    [[nodiscard]] std::optional<std::size_t> viewRowOf(Key const& key) const {
+        std::optional<int> const row = rowOf(key);
+        if (!row) {
+            return std::nullopt;
+        }
+        auto const found = _viewRows.find(*row);
+        return found == _viewRows.end() ? std::nullopt : std::optional{found->second};
     }
 
     /// @brief Calls the handler `setOnColumnMeasured` stored, as a cell's layout would.
@@ -3426,11 +3561,18 @@ public:
     }
 
     /// @brief What a click on the row with @p key selects, as every backend's selection model has it, and makes
-    ///        the clicked row the anchor unless the click was a range.
+    ///        the clicked row the anchor unless the click was a range; over a source, its view row is then the anchor
+    ///        of a range that goes to `setOnSelectRange`'s handler.
     /// @param key   A current row's key.
     /// @param click How the click was modified.
     /// @return The keys then selected, in row order for a range, and the kind of change.
     [[nodiscard]] std::pair<std::vector<Key>, SelectionChange> clicked(Key const& key, RowClick click) {
+        _current = key;
+        if (_source && click != RowClick::Range) {
+            if (std::optional<std::size_t> const viewRow = viewRowOf(key)) {
+                _anchorRow = viewRow;
+            }
+        }
         if (_mode != SelectionMode::Multiple || click == RowClick::Only) {
             _anchor = key;
             return {{key}, SelectionChange::Replace};
@@ -3445,31 +3587,83 @@ public:
             }
             return {next, SelectionChange::Extend};
         }
-        std::vector<Key> const rows = rowKeys();
-        Key const from = _anchor.has_value() && rowOf(*_anchor).has_value() ? *_anchor : key;
+        std::vector<Key> const rows = selectableKeys();
+        Key const from = _anchor.has_value() && std::ranges::contains(rows, *_anchor) ? *_anchor : key;
         auto const first = std::ranges::find(rows, from);
         auto const last = std::ranges::find(rows, key);
         auto const [low, high] = std::minmax(first, last);
         return {std::vector<Key>{low, std::next(high)}, SelectionChange::Replace};
     }
 
+    /// @brief The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with
+    ///        an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released.
+    /// @return The key; none before any click or arrow.
+    [[nodiscard]] std::optional<Key> const& current() const noexcept { return _current; }
+
+    /// @brief Moves the current row to the next data row down or up, as Down and Up do, in row order, passing over
+    ///        every heading row; while the table is windowed, over every key `setExistingKeys` told, realized or not,
+    ///        and a key `setPassiveKeys` told is a heading's. With no data row that way, the current row stays.
+    ///        Without a current row in the table, the first data row becomes current.
+    /// @param down Down rather than up.
+    /// @return The new current row's key; none for a table without data rows.
+    std::optional<Key> step(bool down) {
+        std::vector<Key> order = _existingOrder;
+        if (order.empty()) {
+            for (int const child : store().at(id()).children) {
+                if (auto const found = _rowKeys.find(child); found != _rowKeys.end()) {
+                    order.push_back(found->second);
+                }
+            }
+        }
+        std::erase_if(order, [this](Key const& key) { return _passive.contains(key) || passiveKey(key); });
+        if (order.empty()) {
+            return std::nullopt;
+        }
+        auto const pos = _current ? std::ranges::find(order, *_current) : order.end();
+        if (pos == order.end()) {
+            _current = order.front();
+        } else if (down && std::next(pos) != order.end()) {
+            _current = *std::next(pos);
+        } else if (!down && pos != order.begin()) {
+            _current = *std::prev(pos);
+        }
+        return _current;
+    }
+
     /// @brief What Ctrl+A selects in a `Multiple` table: every row, or none when every row is selected already.
     /// @return The keys, in row order.
     [[nodiscard]] std::vector<Key> allOrNone() const {
-        std::vector<Key> const rows = rowKeys();
+        std::vector<Key> const rows = selectableKeys();
         std::vector<Key> const marked = markedKeys();
         bool const every =
             std::ranges::all_of(rows, [&marked](Key const& key) { return std::ranges::contains(marked, key); });
         return every ? std::vector<Key>{} : rows;
     }
 
-    /// @brief The keys of the current data rows, in row order: a heading row is not one.
+    /// @brief The keys of the current data rows, in row order: a heading or a summary row is not one.
     /// @return The keys.
     [[nodiscard]] std::vector<Key> rowKeys() const {
         std::vector<Key> keys;
         for (int const child : store().at(id()).children) {
-            if (auto const found = _rowKeys.find(child); found != _rowKeys.end() && !_headings.contains(child)) {
+            if (auto const found = _rowKeys.find(child); found != _rowKeys.end() && !_passiveRows.contains(child)) {
                 keys.push_back(found->second);
+            }
+        }
+        return keys;
+    }
+
+    /// @brief The keys a range and Ctrl+A run over, in row order: while the table is windowed, every key
+    ///        `setExistingKeys` told but the passive ones (`setPassiveKeys`, or a realized heading row); otherwise the
+    ///        current data rows' keys.
+    /// @return The keys.
+    [[nodiscard]] std::vector<Key> selectableKeys() const {
+        if (_existingOrder.empty()) {
+            return rowKeys();
+        }
+        std::vector<Key> keys;
+        for (Key const& key : _existingOrder) {
+            if (!_passive.contains(key) && !passiveKey(key)) {
+                keys.push_back(key);
             }
         }
         return keys;
@@ -3489,7 +3683,7 @@ public:
             return keys;
         }
         for (Key const& key : _requested.value_or(std::vector<Key>{})) {
-            if ((rowOf(key).has_value() || _existing.contains(key)) && !headingKey(key)) {
+            if ((rowOf(key).has_value() || _existing.contains(key)) && !passiveKey(key)) {
                 keys.push_back(key);
             }
         }
@@ -3509,10 +3703,14 @@ private:
 
     SelectionMode _mode = SelectionMode::None;
     std::vector<bool> _sortable;  // per column, as setColumns gave them
-    std::set<int> _headings;      // the heading rows' ids
+    std::set<int> _passiveRows;   // the heading and summary rows' ids
     std::map<int, Key> _rowKeys;  // row id -> key, as setRowKey told it
     // Every key in the data, realized or not; empty below a windowed table's threshold.
     std::unordered_set<Key> _existing;
+    // The same keys, in row order, which a range and Ctrl+A run over.
+    std::vector<Key> _existingOrder;
+    // The heading keys among them, as `setPassiveKeys` told them.
+    std::unordered_set<Key> _passive;
     // Engaged once `setSelection` ran or the user selected.
     std::optional<std::vector<Key>> _requested;
     // Engaged while the selection is of the view: every row but these keys is marked.
@@ -3523,6 +3721,12 @@ private:
     std::function<void(std::string)> _onStatusEntry;
     // The row a Shift-click's range starts from: the last row clicked without Shift.
     std::optional<Key> _anchor;
+    // The row Space and Shift with an arrow act on.
+    std::optional<Key> _current;
+    // Over a source: the view row a range sent to `_onSelectRange` starts from.
+    std::optional<std::size_t> _anchorRow;
+    bool _source = false;    // whether setOnHorizontalRange ran: the table is over a `TableSource`
+    std::size_t _total = 0;  // the view's row count, as setRealizedWindow last told it
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onSelectAll;
     std::vector<TableSort> _chain;
@@ -3927,7 +4131,12 @@ public:
     /// `Space` toggles it; a segmented `Select`'s `Left` and `Right` choose the previous or the next option, stopping
     /// at the ends; a `Table`'s `Enter` activates its first marked row, and stops whether or not one is marked; a
     /// `Multiple` table's `Ctrl+A` calls its select-all handler when it has one (`setOnSelectAll`), and otherwise
-    /// selects every row, or clears them when every row is selected, as `Extend`. Then
+    /// selects every row, or clears them when every row is selected, as `Extend`; in a selecting table `Up` and
+    /// `Down` move the current row (the row last clicked), `Space` selects it as a Ctrl-click would, and `Shift+Up`
+    /// and `Shift+Down` move it and, in a `Multiple` table, select as a Shift-click on it would. Over a
+    /// `TableSource` a range and `Ctrl+A` select nothing themselves: `Ctrl+A` without a select-all handler hands
+    /// the view's rows to the handler `setOnSelectRange` stored as `Extend`, and `Shift+Up` and `Shift+Down` move
+    /// the focused cell through the mount and hand the view rows from the anchor to it as `Replace`. Then
     /// the chords of its ancestors, innermost first. A handler that destroys the focused widget stops the key there.
     /// Like every helper it acts only when a user could reach @p widgetId.
     /// @param widgetId The widget focus is on.
@@ -4266,7 +4475,7 @@ public:
         }
         std::unordered_set<Key> seen;
         for (Key const& key : keys) {
-            if (!table->rowOf(key).has_value() || table->headingKey(key) || !seen.insert(key).second) {
+            if (!table->rowOf(key).has_value() || table->passiveKey(key) || !seen.insert(key).second) {
                 throw std::logic_error{"RecordingBackend: selectRows of " + detail::formatKey(key) + where +
                                        ", which has no such row or selects it twice"};
             }
@@ -4279,8 +4488,10 @@ public:
 
     /// @brief Clicks a row of a table as the user would with the click's modifiers: the table marks what the click
     ///        selects (`TableWidget`'s selection model), then `onSelectionChange` gets the keys and the kind of
-    ///        change, `Replace` for a plain click or a range and `Extend` for a toggle. A click on a heading row
-    ///        does nothing, as a user's does.
+    ///        change, `Replace` for a plain click or a range and `Extend` for a toggle. A click on a heading or a
+    ///        summary row does nothing, as a user's does. Over a `TableSource`, a Shift-click in a `Multiple` table
+    ///        selects nothing itself: the handler `setOnSelectRange` stored gets the view rows from the anchor to
+    ///        the clicked row, as `Replace`.
     /// @param widgetId The table.
     /// @param key The row's key.
     /// @param click How the click is modified.
@@ -4298,7 +4509,12 @@ public:
                                    ", which has no such row"};
         }
         // A click on a heading row selects nothing, as a user's does.
-        if (!reachable(record) || !reachable(_store->at(*rowId)) || table->headingKey(key)) {
+        if (!reachable(record) || !reachable(_store->at(*rowId)) || table->passiveKey(key)) {
+            return;
+        }
+        // Over a source the backend does not hold every row, so a range goes to the host as view rows.
+        if (table->sourced() && click == RowClick::Range && table->mode() == SelectionMode::Multiple) {
+            table->rangeOverSource(key);
             return;
         }
         auto [keys, change] = table->clicked(key, click);
@@ -4431,7 +4647,7 @@ public:
         if (!reachable(record) || !reachable(_store->at(*rowId))) {
             return {};
         }
-        if (table->mode() != SelectionMode::None && !table->headingKey(key) &&
+        if (table->mode() != SelectionMode::None && !table->passiveKey(key) &&
             !std::ranges::contains(table->markedKeys(), key)) {
             table->selectByUser({key});
             invoke(record.callbacks.selection, std::vector<Key>{key}, SelectionChange::Replace);
@@ -4889,7 +5105,7 @@ public:
         detail::Record const& record = expectKind(widgetId, "activateRow", {"Table"});
         auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
         std::optional<int> const rowId = table == nullptr ? std::nullopt : table->rowOf(key);
-        if (!rowId.has_value() || table->headingKey(key)) {
+        if (!rowId.has_value() || table->passiveKey(key)) {
             throw std::logic_error{"RecordingBackend: activateRow of " + detail::formatKey(key) + ", which Table#" +
                                    std::to_string(widgetId) + " has no data row for"};
         }
@@ -5247,6 +5463,11 @@ private:
                 selectAll();
                 return true;
             }
+            // Over a source the backend does not hold every row, so the view goes to the host as view rows.
+            if (table->sourced()) {
+                table->selectAllOverSource();
+                return true;
+            }
             std::vector<Key> keys = table->allOrNone();
             table->select(keys);
             invoke(record.callbacks.selection, std::move(keys), SelectionChange::Extend);
@@ -5261,9 +5482,35 @@ private:
             return true;
         }
         if (record.kind == "Table") {
-            return cellKey(record, chord);
+            return selectionKey(record, chord) || cellKey(record, chord);
         }
         return false;
+    }
+
+    // Up and Down move a selecting table's current row; Space selects it as a Ctrl-click would; Shift with an arrow
+    // moves it and, in a `Multiple` table, selects as a Shift-click on the new current row would. The current row
+    // passes over a heading row, so a range never ends on one. Any other chord, or a table that selects nothing, is
+    // not taken.
+    static bool selectionKey(detail::Record const& record, std::string const& chord) {
+        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
+        bool const shifted = chord == "Shift+Up" || chord == "Shift+Down";
+        bool const arrow = shifted || chord == "Up" || chord == "Down";
+        if (table == nullptr || table->mode() == SelectionMode::None || (!arrow && chord != "Space")) {
+            return false;
+        }
+        // Over a source the focus moves through the mount, and a range goes to the host as view rows.
+        if (shifted && table->sourced()) {
+            return table->shiftArrowOverSource(chord == "Shift+Down");
+        }
+        std::optional<Key> const target = arrow ? table->step(chord.ends_with("Down")) : table->current();
+        bool const selects = chord == "Space" || (shifted && table->mode() == SelectionMode::Multiple);
+        if (!selects || !target || table->passiveKey(*target)) {
+            return true;
+        }
+        auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
+        table->select(keys);
+        invoke(record.callbacks.selection, std::move(keys), change);
+        return true;
     }
 
     // A chord of the table's cell menu keys runs the focused cell's menu entry that declares it: the first enabled one

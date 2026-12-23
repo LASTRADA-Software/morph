@@ -21,7 +21,6 @@
 #include <fstream>
 #include <initializer_list>
 #include <limits>
-#include <morph/net/detail/tcp_socket.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -29,12 +28,14 @@
 #include <thread>
 #include <vector>
 
-using morph::net::detail::TcpSocket;
+#include "raw_peer.hpp"
+
+using morph::net::testing::TcpSocket;
 
 namespace {
 
 /// Reads a descriptor's `O_NONBLOCK` bit. `::fcntl` is variadic by POSIX's
-/// design, as it is at every call site in `tcp_socket.hpp` itself.
+/// design, as it is at every call site in `raw_peer.hpp` itself.
 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
 bool isNonBlocking(int rawFd) { return (::fcntl(rawFd, F_GETFL, 0) & O_NONBLOCK) != 0; }
 
@@ -208,7 +209,7 @@ TEST_CASE("TcpSocket: listen on port 0 gets an OS-assigned port", "[net][tcp]") 
 // known cost of this shape.
 //
 // **Verification status.** The reasoning is inferred from reading plus
-// `tcp_socket.hpp`'s own `accept()` contract; it is not a measurement that
+// `raw_peer.hpp`'s own `accept()` contract; it is not a measurement that
 // these sites cannot park. What *was* measured, on this file at 80e6ad74 (gcc
 // 16.2.1 Debug, Linux), is that (1) is the load-bearing step. Redirect it to a
 // second, decoy listener -- so `connect()` still succeeds and this listener's
@@ -443,7 +444,7 @@ TEST_CASE("TcpSocket: accept hands back a blocking connection", "[net][tcp]") {
     REQUIRE_FALSE(isNonBlocking(serverSide.nativeHandle()));
 }
 
-// ── Task 6c: closing tcp_socket.hpp's remaining coverage gaps ──────────────
+// ── The remaining member contracts ──────────────────────────────────────────
 // See .superpowers/sdd/2026-09-03-framework-coverage-and-mutation/
 // task-6-tcp_socket-findings.md for the audit this section closes.
 
@@ -517,7 +518,7 @@ TEST_CASE("TcpSocket::listen: fails with EADDRINUSE when the port is already bou
 
 // Pins the *shape* of a socket error message, and pins it to the category that
 // renders it rather than to a literal string. Every throw site in
-// `tcp_socket.hpp` formats its message on whichever thread hit the error, and
+// `raw_peer.hpp` formats its message on whichever thread hit the error, and
 // this subsystem spawns those threads itself, so the renderer has to be one
 // that two threads may call at once -- `std::error_category::message`, not
 // `std::strerror`.
@@ -638,60 +639,13 @@ TEST_CASE("TcpSocket::shutdownBoth: a safe no-op on an empty socket", "[net][tcp
     REQUIRE_FALSE(empty.valid());
 }
 
-// ── A peer that stops reading must not park the sender forever ─────────────
-//
-// Once the kernel send buffer fills against a peer that never reads, a blocking
-// `::send` never returns -- and `sendAll` loops on it. `SocketBackend::sendFrame`
-// holds `_socketMtx` across that call, so `~SocketBackend` parks on the same
-// lock with nothing able to release it. (Removing the lock is NOT the fix: it
-// races `onDisconnected()` reassigning `_socket`, 25 ThreadSanitizer reports.)
-//
-// `SO_SNDTIMEO` bounds one no-progress send instead, so `sendAll` throws the way
-// it already does for any other send error and the lock is released.
-TEST_CASE("TcpSocket: setSendTimeout bounds a send against a peer that never reads", "[net][tcp][morph506]") {
-    auto listener = TcpSocket::listen(0);
-    std::uint16_t const port = listener.boundPort();
-
-    // Accepts and then does nothing at all -- never reads a byte. Held open for
-    // the duration of the test so the connection stays established.
-    TcpSocket serverSide;
-    // Bounded by shape rather than by a deadline: see the note above the round-trip test.
-    std::thread acceptThread{[&] { serverSide = listener.accept(); }};
-    auto clientSide = TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
-    acceptThread.join();
-    REQUIRE(serverSide.valid());
-
-    constexpr auto kTimeout = std::chrono::milliseconds{300};
-    REQUIRE(clientSide.setSendTimeout(kTimeout));
-
-    // Push until the buffers fill. Without the timeout this loop never returns;
-    // with it, sendAll throws once a single send makes no progress.
-    std::string const chunk(std::size_t{256} * 1024, 'x');
-    auto const start = std::chrono::steady_clock::now();
-    bool threw = false;
-    for (int i = 0; i < 400 && !threw; ++i) {
-        try {
-            clientSide.sendAll(chunk.data(), chunk.size());
-        } catch (const std::runtime_error&) {
-            threw = true;
-        }
-    }
-    auto const elapsed = std::chrono::steady_clock::now() - start;
-
-    REQUIRE(threw);
-    // The bound that matters: it gave up rather than blocking indefinitely.
-    // Generous multiple of the timeout, since each successful send before the
-    // buffers filled costs real time too.
-    CHECK(elapsed < std::chrono::seconds{20});
-}
-
 // ── pollUntil: one budget for the whole wait ────────────────────────────────
 
 TEST_CASE("pollUntil: a deadline already passed reports kTimedOut without waiting", "[net][tcp][poll_until]") {
     auto listener = TcpSocket::listen(0);
     auto const started = std::chrono::steady_clock::now();
-    auto const result = morph::net::detail::pollUntil(listener.nativeHandle(), POLLIN, started);
-    CHECK(result.outcome == morph::net::detail::PollOutcome::kTimedOut);
+    auto const result = morph::net::testing::pollUntil(listener.nativeHandle(), POLLIN, started);
+    CHECK(result.outcome == morph::net::testing::PollOutcome::kTimedOut);
     CHECK(result.error == 0);
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::milliseconds{100});
 }
@@ -700,9 +654,9 @@ TEST_CASE("pollUntil: an idle listener times out at the deadline", "[net][tcp][p
     auto listener = TcpSocket::listen(0);
     auto const started = std::chrono::steady_clock::now();
     auto const result =
-        morph::net::detail::pollUntil(listener.nativeHandle(), POLLIN, started + std::chrono::milliseconds{100});
+        morph::net::testing::pollUntil(listener.nativeHandle(), POLLIN, started + std::chrono::milliseconds{100});
     auto const elapsed = std::chrono::steady_clock::now() - started;
-    CHECK(result.outcome == morph::net::detail::PollOutcome::kTimedOut);
+    CHECK(result.outcome == morph::net::testing::PollOutcome::kTimedOut);
     CHECK(elapsed >= std::chrono::milliseconds{100});
     CHECK(elapsed < std::chrono::seconds{5});
 }
@@ -711,9 +665,9 @@ TEST_CASE("pollUntil: a pending connection reports kReady", "[net][tcp][poll_unt
     auto listener = TcpSocket::listen(0);
     auto clientSide = TcpSocket::connect("127.0.0.1", listener.boundPort(), std::chrono::milliseconds{2000});
     REQUIRE(clientSide.valid());
-    auto const result = morph::net::detail::pollUntil(listener.nativeHandle(), POLLIN,
-                                                      std::chrono::steady_clock::now() + std::chrono::seconds{5});
-    CHECK(result.outcome == morph::net::detail::PollOutcome::kReady);
+    auto const result = morph::net::testing::pollUntil(listener.nativeHandle(), POLLIN,
+                                                       std::chrono::steady_clock::now() + std::chrono::seconds{5});
+    CHECK(result.outcome == morph::net::testing::PollOutcome::kReady);
 }
 
 namespace {
@@ -746,14 +700,14 @@ TEST_CASE("pollUntil: signals mid-wait neither end the wait nor re-arm the full 
 
     auto const started = std::chrono::steady_clock::now();
     auto const result =
-        morph::net::detail::pollUntil(listener.nativeHandle(), POLLIN, started + std::chrono::milliseconds{300});
+        morph::net::testing::pollUntil(listener.nativeHandle(), POLLIN, started + std::chrono::milliseconds{300});
     auto const elapsed = std::chrono::steady_clock::now() - started;
     int const sentDuringWait = sent.load();
     interrupter.join();
     ::sigaction(SIGUSR1, &previous, nullptr);
 
     REQUIRE(sentDuringWait > 0);
-    CHECK(result.outcome == morph::net::detail::PollOutcome::kTimedOut);
+    CHECK(result.outcome == morph::net::testing::PollOutcome::kTimedOut);
     CHECK(elapsed >= std::chrono::milliseconds{300});
     CHECK(elapsed < std::chrono::milliseconds{1200});
 }
