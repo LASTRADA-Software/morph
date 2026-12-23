@@ -1595,6 +1595,65 @@ TEST_CASE("SocketServer: connections are accepted and closed on the loop", "[net
     CHECK(morph::testing::awaitAnswer([&](auto& owner) { return server->health(owner); }).liveModels == 0U);
 }
 
+// Mutation: close() ending the listed clients only (the connection whose peer sent Close writes its reply to the end,
+// all 16 MiB of it, after close() returned).
+TEST_CASE("SocketServer::close() closes a connection that is still writing its last replies", "[net][socket_server]") {
+    // Shared with the server and outliving it, so nothing but close() ends the connection.
+    morph::exec::IoLoop loop;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool);
+    morph::net::SocketServer::Config cfg;
+    cfg.sendTimeout = std::chrono::milliseconds{0};  // no bound: a stalled write waits for its peer
+    morph::net::SocketServer wsServer{loop, *server, 0, cfg};
+    REQUIRE(wsServer.listen());
+
+    std::uint16_t const port = wsServer.port();
+    auto socket = morph::net::testing::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
+    REQUIRE(socket.setRecvTimeout(std::chrono::seconds{10}));
+    morph::net::detail::ParsedWsUrl const url{.host = "127.0.0.1", .port = port, .path = "/"};
+    morph::net::detail::WsFrameReader reader{/*expectMasked=*/false};
+    reader.feed(morph::net::testing::performClientHandshake(socket, url));
+    std::array<char, 4096> buf{};
+    auto const send = [&socket](morph::net::detail::WsOpcode opcode, std::string const& payload) {
+        std::string const frame = morph::net::detail::encodeWsFrame(opcode, payload, /*mask=*/true);
+        socket.sendAll(frame.data(), frame.size());
+    };
+    send(morph::net::detail::WsOpcode::kText, morph::wire::encode(morph::wire::makeRegister("NetEchoModel")));
+    auto registered = reader.tryExtractFrame();
+    while (!registered) {
+        std::size_t const got = socket.recvSome(buf.data(), buf.size());
+        REQUIRE(got > 0U);
+        reader.feed(std::string_view{buf.data(), got});
+        registered = reader.tryExtractFrame();
+    }
+
+    // One reply far past what the kernel buffers between the two ends, read no further than its first bytes.
+    constexpr std::size_t kReplyBytes = std::size_t{16} * 1024 * 1024;
+    morph::wire::Envelope request;
+    request.kind = "execute";
+    request.callId = 1;
+    request.modelId = morph::wire::decode(registered->payload).modelId;
+    request.modelType = "NetEchoModel";
+    request.actionType = "NetEchoBig";
+    request.body = R"({"size":)" + std::to_string(kReplyBytes) + "}";
+    send(morph::net::detail::WsOpcode::kText, morph::wire::encode(request));
+    std::size_t total = socket.recvSome(buf.data(), buf.size());
+    REQUIRE(total > 0U);
+
+    // The peer's Close finishes the client, which leaves the list while its reply is still being written.
+    send(morph::net::detail::WsOpcode::kClose, {});
+    REQUIRE(morph::testing::waitUntil([&] {
+        return morph::testing::awaitAnswer([&](auto& owner) { return server->health(owner); }).liveModels == 0U;
+    }));
+    wsServer.close();
+
+    // The end of the stream, orderly or by a reset; a socket left open times the read out, which throws.
+    for (std::size_t got = 1; got > 0; total += got) {
+        got = socket.recvSome(buf.data(), buf.size());
+    }
+    CHECK(total < kReplyBytes);
+}
+
 TEST_CASE("SocketServer: close() from two threads at once runs twice on the loop, one after the other",
           "[net][socket_server][owner]") {
     morph::exec::IoLoop loop;

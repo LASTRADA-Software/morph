@@ -247,10 +247,16 @@ private:
             for (auto const& client : std::exchange(clients, {})) {
                 finish(*client, /*flush=*/false);
             }
+            // A finished client is no longer listed, but its socket stays open until its last replies are written.
+            for (auto const& entry : std::exchange(flushing, {})) {
+                if (auto const conn = entry.lock()) {
+                    ::morph::net::detail::closeConnection(*conn);
+                }
+            }
         }
 
         /// Reclaims @p client's models and closes its socket. Idempotent.
-        void finish(Client& client, bool flush) const {
+        void finish(Client& client, bool flush) {
             MORPH_ZONE("SocketServer::finish");
             if (client.done) {
                 return;
@@ -261,6 +267,13 @@ private:
             }
             if (flush) {
                 ::morph::net::detail::closeAfterFlush(client.conn);
+                if (!client.conn->closed) {
+                    std::erase_if(flushing, [](std::weak_ptr<::morph::net::detail::LoopConnection> const& entry) {
+                        auto const conn = entry.lock();
+                        return !conn || conn->closed;
+                    });
+                    flushing.push_back(client.conn);
+                }
             } else {
                 ::morph::net::detail::closeConnection(*client.conn);
             }
@@ -507,6 +520,8 @@ private:
         Config cfg;
         std::unique_ptr<::core::net::IListener> listener;
         std::vector<std::shared_ptr<Client>> clients;
+        /// Connections of finished clients that still write their last replies, for `close()`.
+        std::vector<std::weak_ptr<::morph::net::detail::LoopConnection>> flushing;
         /// Moves on with every `listen()` and `close()`, so an accept flow can
         /// tell that the listener it was started with is gone.
         std::uint64_t generation{0};

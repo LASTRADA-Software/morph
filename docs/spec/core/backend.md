@@ -2184,7 +2184,7 @@ itself.
 | Component | Cross-thread surface | Everything else |
 |---|---|---|
 | `SocketBackend` | `execute`, `bindModel`, `promoteModel`, `deregisterModel`, `cancelPending` post; `waitForConnected` posts a waiter and blocks the caller; the synchronous control verbs post their frame and wait on a future for the reply; `setSession`, `setReconnectHandler`, `setConnectHandler`, `setDisconnectHandler` post; `setEventHandler` stores the handler under a mutex | socket, both pending tables, call-id counter, session, reconnect, connect and disconnect handlers, reconnect delay and backoff timer, connect waiters: loop only |
-| `SocketServer` | `listen()`, `close()` run on the loop and wait; `port()` is atomic; a `RemoteServer` reply is posted from the replying thread, an event from the server strand, each counted on the connection's atomic backlog first | listener, connections, writers: loop only |
+| `SocketServer` | `listen()`, `close()` run on the loop and wait; `close()` must leave no accepted socket open, one that still writes its last replies after its peer's Close included; `port()` is atomic; a `RemoteServer` reply is posted from the replying thread, an event from the server strand, each counted on the connection's atomic backlog first | listener, connections, writers: loop only |
 
 The flows are `core::async::Task`s spawned on the loop. `SocketBackend` runs
 one attempt flow per connection attempt — dial through `core::net::connect`
