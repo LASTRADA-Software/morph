@@ -323,6 +323,23 @@ TEST_CASE("tui fields: a date-time field steps with the arrow keys and commits o
     CHECK_FALSE(changes.back().has_value());
 }
 
+// Mutation: Enter committing whatever the text reads as (no comparison with what was set): the untouched field reports
+// 13:05:00, the set value cut to the minute.
+TEST_CASE("tui fields: Enter in an untouched date-time field reports nothing", "[tui][fields]") {
+    Harness harness{20, 1};
+    auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::DateTime, 0);
+    std::vector<std::optional<Timestamp>> changes;
+    field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
+    field->setValue(Timestamp{DateTime{std::chrono::year{2026}, std::chrono::month{10}, std::chrono::day{4},
+                                       std::chrono::hours{13}, std::chrono::minutes{5}, std::chrono::seconds{30}}});
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(changes.empty());
+    static_cast<void>(harness.key(KeyCode::Up));  // an edit still reports
+    REQUIRE(changes.size() == 1);
+    CHECK(changes.back()->value == at(2026, 10, 4, 13, 6));
+}
+
 TEST_CASE("tui fields: an unparsable date-time is not committed and is marked", "[tui][fields]") {
     Harness harness{20, 1};
     auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::Date, 0);
@@ -478,7 +495,8 @@ TEST_CASE("tui fields: a date-time field reports the minute it shows", "[tui][fi
     auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::DateTime, 0);
     std::vector<std::optional<Timestamp>> changes;
     field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
-    field->setValue(Timestamp{at(2026, 10, 4, 13, 5) + std::chrono::seconds{30}});
+    field->setValue(Timestamp{DateTime{std::chrono::year{2026}, std::chrono::month{10}, std::chrono::day{4},
+                                       std::chrono::hours{13}, std::chrono::minutes{5}, std::chrono::seconds{30}}});
     harness.focus(*field);
     static_cast<void>(harness.key(KeyCode::Up));
     REQUIRE(changes.size() == 1);
@@ -980,8 +998,10 @@ TEST_CASE("tui fields: local date-time text round-trips past year 9999, before y
     field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
     field->setValue(Timestamp{late});
     harness.focus(*field);
-    static_cast<void>(harness.key(KeyCode::Enter));
-    REQUIRE(changes.size() == 1);
+    // An untouched field reports nothing on Enter; a step there and back reads the shown text in again.
+    static_cast<void>(harness.key(KeyCode::Up));
+    static_cast<void>(harness.key(KeyCode::Down));
+    REQUIRE(changes.size() == 2);
     REQUIRE(changes.back().has_value());
     CHECK(changes.back()->value == at(10000, 1, 2, 0, 0));
 }

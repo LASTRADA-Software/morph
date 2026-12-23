@@ -608,6 +608,13 @@ void DateTimeInputImpl::commitTyped() {
         return;
     }
     if (auto const parsed = instantOf(_field->text()); parsed.has_value()) {
+        // The shown text is cut to the minute: text that reads back as what was set is no edit, and reporting it
+        // would cut the set value's seconds.
+        if (parsed == _committed) {
+            _invalid = false;
+            refresh();
+            return;
+        }
         commit(parsed);
         return;
     }
