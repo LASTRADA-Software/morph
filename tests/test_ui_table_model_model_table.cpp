@@ -896,23 +896,25 @@ table::TableDescription detailDescription() {
     return table::describe(std::move(described));
 }
 
-// The reply to the `Table.samples` call at @p index: of @p rows, those it asks for, each with the columns it names; a
-// keyed call's rows each with their place, row `k` at view row `k - 1`.
-std::string detailReply(TableHarness const& h, std::size_t index, std::vector<CompanionRow> const& rows) {
+// The reply to the `Table.samples` call at @p index: of @p rows, the view's rows in order, those it asks for, each
+// with the columns it names; a keyed call's rows each with their place in @p rows. The view holds @p total rows.
+std::string detailReply(TableHarness const& h, std::size_t index, std::vector<CompanionRow> const& rows,
+                        std::int64_t total = 2) {
     table::TableQuery const query = queryOf(h, index);
     table::GenericPage page;
     page.revision = detailDescription().revision;
     page.columns = query.columns.value_or(std::vector<std::string>{});
-    page.total = 2;
+    page.total = total;
     page.totalKind = table::TotalKind::Exact;
-    for (CompanionRow const& row : rows) {
+    for (std::size_t at = 0; at < rows.size(); ++at) {
+        CompanionRow const& row = rows.at(at);
         auto const key = std::get<std::int64_t>(row.at("id"));
         if (query.keys && !std::ranges::contains(*query.keys, table::RowId{key})) {
             continue;
         }
         page.keys.emplace_back(key);
         if (query.keys) {
-            page.indices.push_back(key - 1);
+            page.indices.push_back(static_cast<std::int64_t>(at));
         }
         table::GenericRow cells;
         for (std::string const& column : page.columns) {
@@ -1055,6 +1057,112 @@ TEST_CASE("table detail: a fetch asked under a record the row no longer holds is
     CHECK(cellAccent(h, 1, "mass").tooltip.empty());
     h.reply(fresh, detailReply(h, fresh, {renamed}));
     CHECK(cellAccent(h, 1, "mass").tooltip == "Over the new limit");
+}
+
+// Mutation: a detail not forgotten when its row leaves the realized rows (back in view, row 1 shows the failure
+// instead of offering its detail again).
+TEST_CASE("table detail: a fetch for a row that left settles into nothing", "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(kTable));
+    replyDescribe(h, describeJson(detailDescription()));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    h.reply(first, detailReply(h, first, {companionRow(1), companionRow(2)}));
+    int const table = h.byTestId("Table", "t");
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, columnIndex(h, "mass"));
+    h.settle();
+    std::size_t const stale = h.dispatcher.last("Table.samples");
+
+    // Row 1 is deleted while its detail is in flight: the view holds row 2 alone.
+    change(h, {});
+    for (int round = 0; round < 16 && openCalls(h, "Table.samples") > 1; ++round) {
+        std::size_t open = oldestOpen(h, "Table.samples");
+        if (open == stale) {
+            open = h.dispatcher.last("Table.samples");
+        }
+        h.reply(open, detailReply(h, open, {companionRow(2)}, 1));
+    }
+    REQUIRE_FALSE(h.backend.tableRow(table, Key{std::int64_t{1}}).has_value());
+    REQUIRE(cellAccent(h, 2, "mass").detail);
+
+    h.backend.clearLog();
+    h.fail(stale);
+    for (std::string const& line : h.backend.log()) {
+        CHECK_FALSE(line.contains("could not be loaded"));
+    }
+    CHECK(cellAccent(h, 2, "mass").detail);
+    CHECK(cellAccent(h, 2, "mass").tooltip.empty());
+
+    // Row 1 comes back with the record it had: its detail was forgotten, so it is offered again.
+    change(h, {});
+    for (int round = 0; round < 16 && openCalls(h, "Table.samples") > 0; ++round) {
+        std::size_t const open = oldestOpen(h, "Table.samples");
+        h.reply(open, detailReply(h, open, {companionRow(1), companionRow(2)}));
+    }
+    REQUIRE(h.backend.tableRow(table, Key{std::int64_t{1}}).has_value());
+    CHECK(cellAccent(h, 1, "mass").detail);
+    CHECK(cellAccent(h, 1, "mass").tooltip.empty());
+}
+
+// Mutation: the settle not checking that the mount is alive (it calls into the destroyed table, if the fetch settles).
+// Lifetime: the mount is gone before its detail's fetch settles; nothing calls into it, and nothing is drawn.
+TEST_CASE("table detail: a fetch in flight when the table unmounts settles into nothing", "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto screen = h.mount(doc(kTable));
+    replyDescribe(h, describeJson(detailDescription()));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    h.reply(first, detailReply(h, first, {companionRow(1), companionRow(2)}));
+    h.backend.askCellDetail(h.byTestId("Table", "t"), Key{std::int64_t{1}}, columnIndex(h, "mass"));
+    h.settle();
+    std::size_t const stale = h.dispatcher.last("Table.samples");
+    screen.reset();
+    h.settle();
+    h.backend.clearLog();
+    h.reply(stale, detailReply(h, stale, {companionRow(1)}));
+    h.settle();
+    CHECK(h.backend.log().empty());
+}
+
+// Key scope: two mounts of one table each ask for, hold and draw only their own cell's detail.
+TEST_CASE("table detail: two mounts of one table each fetch and draw their own", "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(R"({"kind":"column","children":[
+        {"kind":"table","id":"a","testId":"a","model":"sample","table":"samples"},
+        {"kind":"table","id":"b","testId":"b","model":"sample","table":"samples"}]})"));
+    for (int round = 0; round < 4 && openCalls(h, "Table.samples.describe") > 0; ++round) {
+        replyDescribe(h, describeJson(detailDescription()));
+    }
+    for (int round = 0; round < 8 && openCalls(h, "Table.samples") > 0; ++round) {
+        std::size_t const open = oldestOpen(h, "Table.samples");
+        h.reply(open, detailReply(h, open, {companionRow(1), companionRow(2)}));
+    }
+    int const a = h.byTestId("Table", "a");
+    int const b = h.byTestId("Table", "b");
+    auto const massOf = [&h](int table) {
+        std::vector<morph::ui::TableColumn> const columns = h.backend.tableColumns(table);
+        return static_cast<std::size_t>(std::ranges::find(columns, "mass", &morph::ui::TableColumn::id) -
+                                        columns.begin());
+    };
+    Key const one{std::int64_t{1}};
+    REQUIRE(h.backend.cellAccent(a, one, massOf(a)).detail);
+    REQUIRE(h.backend.cellAccent(b, one, massOf(b)).detail);
+
+    std::size_t const before = samplesCalls(h);
+    h.backend.askCellDetail(a, one, massOf(a));
+    h.settle();
+    REQUIRE(samplesCalls(h) == before + 1);
+    std::size_t const asked = h.dispatcher.last("Table.samples");
+    h.reply(asked, detailReply(h, asked, {companionRow(1)}));
+    CHECK(h.backend.cellAccent(a, one, massOf(a)).tooltip == "Above limit");
+    CHECK(h.backend.cellAccent(b, one, massOf(b)).detail);
+    CHECK(h.backend.cellAccent(b, one, massOf(b)).tooltip.empty());
+
+    // The other mount's cell still asks, and fetches for itself.
+    h.backend.askCellDetail(b, one, massOf(b));
+    h.settle();
+    CHECK(samplesCalls(h) == before + 2);
 }
 
 // Mutation: the description's detail used for a column whose document part gives its own tooltip (row 2, whose own
