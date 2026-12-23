@@ -407,7 +407,10 @@ caller's thread never pays for a blocking control call.
   left alone.
 - **The synchronous verbs wait for the strand** (`registerModel`,
   `registerModelWithContext`, `assignPrimary`, `listInstances`), so they must
-  not be called from the executor's only thread.
+  not be called from the executor's only thread. `instances`, the
+  asynchronous form of `listInstances` that `Bridge` asks, must never wait: it
+  queues the wrapped backend's `instances` on the strand and returns at once,
+  its answer delivered on the caller's executor.
 - **Ordering and teardown.** Every verb is queued on the one strand, in the
   order issued. `~SynchronousBackendAdapter` waits for every queued and
   in-flight call (`ModelStrands::drain`), so the executor must still be running
