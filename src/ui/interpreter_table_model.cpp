@@ -592,6 +592,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     options.onSelectionChange = [this, &element, &model, select](std::vector<Key> const& keys,
                                                                  SelectionChange change) {
         tableGesture(element);
+        ++model.selectionGestures;
         std::optional<TableSelection> const viewing = model.viewSelection.peek();
         if (viewing && change == SelectionChange::Extend) {
             std::unordered_set<Key> const inReport(keys.begin(), keys.end());
@@ -625,6 +626,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     if (options.selectionMode == SelectionMode::Multiple) {
         options.onSelectAll = [this, ctx, &element, &model] {
             tableGesture(element);
+            ++model.selectionGestures;
             auto view = model.rows->selectView();
             if (!view) {
                 tableMessage(element, selectAllRefusalText(view.error(), ctx.scope->formatting()));
@@ -648,6 +650,9 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     options.onSelectRange = [this, ctx, &element, &model, select](std::size_t anchor, std::size_t focus,
                                                                   SelectionChange change) {
         tableGesture(element);
+        // The keys of a range may arrive after the user selected again; a reply that is not of the latest gesture
+        // is dropped, so it never undoes what came after it.
+        std::uint64_t const gesture = ++model.selectionGestures;
         std::size_t const first = std::min(anchor, focus);
         std::size_t const count = std::max(anchor, focus) - first + 1;
         std::size_t const bound = session.options().maxRangeRows;
@@ -659,13 +664,16 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             return;
         }
         // In a selection of the view a range changes `except`: from an anchor left out it leaves the range out,
-        // from a selected anchor it selects the range again.
-        if (std::optional<TableSelection> const viewing = model.viewSelection.peek()) {
-            std::optional<TableRowRef> const anchorRow = model.rows->row(static_cast<std::int64_t>(anchor));
-            bool const leaving = anchorRow && std::ranges::contains(viewing->except, anchorRow->key);
+        // from a selected anchor it selects the range again. The anchor is read from the keys fetched for the range,
+        // not from the window: its page may no longer be held, and a row the window lacks is not a selected one.
+        if (model.viewSelection.peek()) {
+            std::size_t const anchorAt = anchor - first;
             model.rows->keysOf(static_cast<std::int64_t>(first), static_cast<std::int64_t>(count))
-                .then(model.scope, [this, &element, &model, leaving](
+                .then(model.scope, [this, &element, &model, anchorAt, gesture](
                                        std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+                    if (gesture != model.selectionGestures) {
+                        return;
+                    }
                     if (!found) {
                         tableMessage(element, "The range could not be selected: " + found.error().message);
                         return;
@@ -674,6 +682,8 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                     if (!next) {
                         return;
                     }
+                    bool const leaving =
+                        anchorAt < found->size() && std::ranges::contains(next->except, (*found)[anchorAt]);
                     for (table::RowId const& key : *found) {
                         if (!leaving) {
                             std::erase(next->except, key);
@@ -686,8 +696,11 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             return;
         }
         model.rows->keysOf(static_cast<std::int64_t>(first), static_cast<std::int64_t>(count))
-            .then(model.scope, [this, &element, select = std::weak_ptr{select},
-                                change](std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+            .then(model.scope, [this, &element, &model, select = std::weak_ptr{select}, change,
+                                gesture](std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+                if (gesture != model.selectionGestures) {
+                    return;
+                }
                 if (!found) {
                     tableMessage(element, "The range could not be selected: " + found.error().message);
                     return;

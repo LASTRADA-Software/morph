@@ -422,6 +422,8 @@ struct ModelTable {
     reactive::TimerHandle messageTimer;
     /// The selection while it is of the view (`view` engaged): the element's `selection` is then empty.
     reactive::Signal<std::optional<TableSelection>> viewSelection;
+    /// The selection gestures made so far: a range whose keys arrive after a later gesture is dropped.
+    std::uint64_t selectionGestures = 0;
     /// Read first by every row's marks: the rows' retained and unmatched state is not reactive, so this is bumped
     /// after every change of it, and a row that becomes unmatched is drawn again.
     reactive::Signal<std::uint64_t> marksRevision;

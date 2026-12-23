@@ -157,9 +157,9 @@ std::string const kHighlight =
     R"("empty":[{"kind":"text","text":"No samples"}]}]}})";
 
 // Answers every open `Table.samples` call that names no columns with a page of keys alone, at the offset and limit
-// its query names, of a view of 100,000 rows; settles after each.
+// its query names, of a view of 100,000 rows at @p viewRevision; settles after each.
 
-void replyKeyPages(TableHarness& h) {
+void replyKeyPages(TableHarness& h, std::string const& viewRevision = {}) {
     for (int round = 0; round < 64 && openCalls(h, "Table.samples") > 0; ++round) {
         std::optional<std::size_t> found;
         for (std::size_t index = 0; index < h.dispatcher.calls.size() && !found; ++index) {
@@ -173,7 +173,10 @@ void replyKeyPages(TableHarness& h) {
             return;
         }
         table::TableQuery const query = queryOf(h, *found);
-        h.reply(*found, morph::ui::testing::pageJson(query.page.offset, query.page.limit, 100'000, {}));
+        table::GenericPage page =
+            morph::ui::testing::pageAt(h.described.revision, query.page.offset, query.page.limit, 100'000, {});
+        page.viewRevision = viewRevision;
+        h.reply(*found, glz::write_json(page).value_or(""));
     }
 }
 
@@ -191,7 +194,93 @@ void replyKeyed(TableHarness& h, std::vector<std::pair<std::int64_t, std::int64_
     FAIL("no open keyed call");
 }
 
+// Answers every open page fetch of a view of 100,000 rows with a page that names the view's revision, which a
+// selection of the view needs: without one select-all is refused.
+void answerViewPages(TableHarness& h) {
+    for (int round = 0; round < 16 && openCalls(h, "Table.samples") > 0; ++round) {
+        std::size_t const index = oldestOpen(h, "Table.samples");
+        table::GenericPage page =
+            morph::ui::testing::pageAt(h.described.revision, queryOf(h, index).page.offset, 200, 100'000, h.columns);
+        page.viewRevision = "v1";
+        h.reply(index, glz::write_json(page).value_or(""));
+    }
+    REQUIRE(openCalls(h, "Table.samples") == 0);
+}
+
+// Mounts `selectTable` over a view of 100,000 rows that can be selected whole; rows 0 to 399 are held.
+auto mountView(TableHarness& h) {
+    auto screen = h.mount(selectTable());
+    replyDescribe(h);
+    answerViewPages(h);
+    return screen;
+}
+
+// Scrolls the table a page at a time over view rows [from, to), answering each page fetch: the window keeps at most
+// eight pages, so the pages scrolled away from are dropped. A page beside none that is held is fetched only once the
+// scroll has settled, so each step waits for that.
+void scrollAway(TableHarness& h, std::size_t from, std::size_t to) {
+    for (std::size_t first = from; first < to; first += 200) {
+        h.backend.scrollTable(tableOf(h), first, 30);
+        h.advance(200ms);
+        REQUIRE(openCalls(h, "Table.samples") > 0);
+        answerViewPages(h);
+    }
+}
+
 }  // namespace
+
+// Mutation: the range's direction read from the window's row at the anchor (`model.rows->row(anchor)`): its page is
+// dropped, the anchor reads as selected, and the range selects 5 to 7 again instead of leaving them out.
+TEST_CASE("model table: a Shift range in a view selection from an anchor whose page is gone leaves the range out",
+          "[ui][table][selection]") {
+    TableHarness h;
+    auto const screen = mountView(h);
+    int const table = tableOf(h);
+    h.backend.selectAll(table);
+    h.settle();
+    h.backend.ctrlClickRow(table, std::int64_t{5});  // anchor 5, left out
+    h.settle();
+    REQUIRE(elementValue(*screen, "list", "selectedCount") == "99999");
+    scrollAway(h, 2000, 4000);  // ten pages on: the anchor's page is dropped
+    h.backend.selectTableRange(table, 5, 7);
+    h.settle();
+    replyKeyPages(h, "v1");
+    // The keys left out, not the count: a count is approximate while the page of a row left out is not held.
+    Value const selected = elementValue(h, "list", "selectionSet");
+    REQUIRE(selected.field("except") != nullptr);
+    CHECK(*selected.field("except") == Value{morph::ui::ValueList{Value{5}, Value{6}, Value{7}}});
+}
+
+// A range whose keys arrive after a later click, crossed with a selection of rows and of the view: the click stands.
+// Mutation: the range's reply applied whatever came after it (1,000 rows selected, or the view's range left out).
+TEST_CASE("model table: a Shift range whose keys arrive after a later click leaves the click's selection",
+          "[ui][table][selection]") {
+    for (bool const ofView : {false, true}) {
+        CAPTURE(ofView);
+        TableHarness h;
+        auto const screen = mountView(h);
+        int const table = tableOf(h);
+        if (ofView) {
+            h.backend.selectAll(table);
+            h.settle();
+            h.backend.ctrlClickRow(table, std::int64_t{5});
+            h.settle();
+            REQUIRE(elementValue(*screen, "list", "selectedCount") == "99999");
+            h.backend.selectTableRange(table, 5, 1'499);  // from a left-out anchor: leaves the range out
+        } else {
+            h.backend.selectTableRange(table, 500, 1'499);
+        }
+        h.settle();
+        if (ofView) {
+            h.backend.ctrlClickRow(table, std::int64_t{3});  // the view less rows 5 and 3
+        } else {
+            h.backend.selectRows(table, {Key{std::int64_t{3}}});
+        }
+        h.settle();
+        replyKeyPages(h, "v1");
+        CHECK(elementValue(*screen, "list", "selectedCount") == (ofView ? "99998" : "1"));
+    }
+}
 
 // Mutation: `keysOf` fetching the visible columns (a call's body lacks `"columns":[]`).
 
