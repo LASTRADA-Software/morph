@@ -669,3 +669,24 @@ TEST_CASE("forms: an unsatisfiable conjunct is found past nodes that do not name
     CHECK(offender->first == "mutuallyExclusive");
     CHECK(offender->second == "a, b");
 }
+
+TEST_CASE("engine edges: a slider's canonical draft encodes the same in a comma-decimal locale",
+          "[forms-engine][edges]") {
+    ValueContext const german{
+        .locale = {.decimalSeparator = ",", .groupSeparator = "."}, .displayOffsetMinutes = 0, .translations = {}};
+    FieldSpec slider = specOf(FieldKind::Slider);
+    slider.jsonType = "number";
+    auto const loaded = morph::forms::decodeScalar(slider, json("1.125"), german);
+    CHECK(loaded == "1.125");
+    for (std::string_view const draft : {"1.125", "1.5"}) {
+        auto const result = morph::forms::encodeScalar(slider, draft, 0, german);
+        REQUIRE(result.has_value());
+        REQUIRE(result->has_value());
+        CHECK((*result)->json == draft);
+    }
+    FieldSpec const integral = specOf(FieldKind::Slider);
+    auto const whole = morph::forms::encodeScalar(integral, "1000", 0, german);
+    REQUIRE(whole.has_value());
+    REQUIRE(whole->has_value());
+    CHECK((*whole)->json == "1000");
+}

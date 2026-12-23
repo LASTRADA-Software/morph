@@ -354,7 +354,9 @@ before it.
   label like every other, and its value text is the exact value, shown beside the track and announced: the value at the
   position, or the draft's own number where it lies between positions or off the track (`1.3` drawn at `1.5` reads
   `1.3`), so the text always agrees with what the form submits; a blank or non-number draft reads as the value at
-  position 0, where it is drawn.
+  position 0, where it is drawn. A slider's draft, integral or fractional, is always in canonical spelling (`.` as the
+  decimal point, no grouping): the control writes it so and a loaded value decodes to it, so the encoder reads it so in
+  every locale, and `1.125` is never read as a grouped `1125` where `.` groups.
 - **A cell** is the label (a `ui::TextRole::Label` text, so the theme's `field.caption.case` shapes it) and the control (which marks a required field, live, and describes itself with the help),
   visible while the field is. The cell owns the caption, and the control owns the required mark and the unit: the mark is the
   control's alone, so a required field shows it once on every backend, and the control is told the field's label

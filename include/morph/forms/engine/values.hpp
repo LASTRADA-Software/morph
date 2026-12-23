@@ -548,8 +548,14 @@ struct DraftItem {
         }
         case FieldKind::Integer:
             return encodeInteger(spec, text, context);
-        case FieldKind::Slider:
-            return spec.jsonType == "number" ? encodeNumber(spec, text, context) : encodeInteger(spec, text, context);
+        case FieldKind::Slider: {
+            // A slider's control writes and loads its draft in canonical spelling, whatever the locale: read it so,
+            // or `1.125` reads as a group in a comma-decimal locale.
+            ValueContext canonical = context;
+            canonical.locale = render::NumericLocale{};
+            return spec.jsonType == "number" ? encodeNumber(spec, text, canonical)
+                                             : encodeInteger(spec, text, canonical);
+        }
         case FieldKind::Number:
             return encodeNumber(spec, text, context, places);
         case FieldKind::Decimal:
