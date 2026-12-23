@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <morph/client/shell.hpp>
+#include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/reactive/scheduler.hpp>
 #include <morph/reactive/signal.hpp>
@@ -111,12 +112,54 @@ ui::Tone roleToTone(std::string const& role) {
     return ui::Tone::Info;
 }
 
+// A document's names are UTF-8, and a `std::filesystem::path` built from a `std::string`, or read back with
+// `string()`, uses the ANSI code page on Windows: names cross between the two only through `std::u8string`.
+std::filesystem::path pathFromUtf8(std::string_view utf8) {
+    return std::filesystem::path{std::u8string{utf8.begin(), utf8.end()}};
+}
+
+std::string utf8Of(std::filesystem::path const& path) {
+    std::u8string const text = path.u8string();
+    return std::string{text.begin(), text.end()};
+}
+
+// @p text with each byte that starts no valid UTF-8 sequence replaced by U+FFFD: a file name from an old archive or
+// share may hold one, and a request carrying it is not valid UTF-8, which the wire refuses.
+std::string validUtf8(std::string_view text) {
+    if (morph::wire::detail::isValidUtf8(text)) {
+        return std::string{text};
+    }
+    std::string out;
+    out.reserve(text.size());
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        auto const lead = static_cast<unsigned char>(text.at(offset));
+        std::size_t length = 1;
+        if (lead >= 0xF0U) {
+            length = 4;
+        } else if (lead >= 0xE0U) {
+            length = 3;
+        } else if (lead >= 0xC0U) {
+            length = 2;
+        }
+        std::string_view const sequence = text.substr(offset, length);
+        if (sequence.size() == length && morph::wire::detail::isValidUtf8(sequence)) {
+            out.append(sequence);
+            offset += length;
+        } else {
+            out.append("\xEF\xBF\xBD");
+            ++offset;
+        }
+    }
+    return out;
+}
+
 /// The path a picked file is: the path itself, or the first of a pick of several.
 std::optional<std::filesystem::path> pickedPath(ui::Value const& file) {
     ui::ValueList const* const list = file.asList();
     ui::Value const& first = list != nullptr && !list->empty() ? list->front() : file;
     if (std::string const* const path = first.asString(); path != nullptr && !path->empty()) {
-        return std::filesystem::path{*path};
+        return pathFromUtf8(*path);
     }
     return std::nullopt;
 }
@@ -126,14 +169,35 @@ std::optional<std::filesystem::path> pickedPath(ui::Value const& file) {
 std::expected<ui::Value, std::string> save(std::filesystem::path const& directory, std::string const& suggested,
                                            // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): names, then bytes.
                                            std::string const& own, std::string const& bytes) {
-    auto const leaf = std::filesystem::path{suggested.empty() ? own : suggested}.filename();
+    auto const leaf = pathFromUtf8(suggested.empty() ? own : suggested).filename();
     auto const target = directory / (leaf.empty() ? std::filesystem::path{"download"} : leaf);
     std::ofstream out{target, std::ios::binary};
     out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    // The last bytes reach the file only when the stream is flushed: a full disk or a lost share fails there.
+    out.close();
     if (!out) {
-        return std::unexpected("cannot write " + target.string());
+        return std::unexpected("cannot write " + utf8Of(target));
     }
-    return ui::Value{target.string()};
+    return ui::Value{utf8Of(target)};
+}
+
+/// Reads the regular file at @p path whole; a folder, a device or a read that ends early is refused.
+std::expected<std::string, std::string> readWhole(std::filesystem::path const& path) {
+    std::string const refused = "cannot read " + utf8Of(path);
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) {
+        return std::unexpected(refused);
+    }
+    std::uintmax_t const size = std::filesystem::file_size(path, error);
+    std::ifstream input{path, std::ios::binary};
+    if (error || !input) {
+        return std::unexpected(refused);
+    }
+    std::string bytes{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+    if (bytes.size() != size || input.bad()) {
+        return std::unexpected(refused);
+    }
+    return bytes;
 }
 
 /// The platform the client was built for, as `{"env": "platform"}` reads it.
@@ -1995,16 +2059,16 @@ bool ApplicationHost::uploadFor(ui::UploadRequest const& request, std::function<
         if (!path) {
             return false;
         }
-        std::ifstream input{*path, std::ios::binary};
-        if (!input) {
-            done(std::unexpected("cannot read " + path->string()));
+        auto read = readWhole(*path);
+        if (!read) {
+            done(std::unexpected(std::move(read.error())));
             return true;
         }
-        name = path->filename().string();
-        bytes.assign(std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{});
+        name = utf8Of(path->filename());
+        bytes = std::move(*read);
     }
     files->upload(
-        ui::FileInfo{.name = std::move(name), .type = "application/octet-stream", .size = 0}, std::move(bytes),
+        ui::FileInfo{.name = validUtf8(name), .type = "application/octet-stream", .size = 0}, std::move(bytes),
         request.modelType, request.action,
         [progress = std::move(progress)](double fraction) {
             if (progress) {
@@ -2078,21 +2142,20 @@ bool ApplicationHost::readFile(ui::Value const& file, std::size_t maxBytes,
     std::error_code error;
     std::uintmax_t const size = std::filesystem::file_size(*path, error);
     if (error) {
-        done(std::unexpected("cannot read " + path->string()));
+        done(std::unexpected("cannot read " + utf8Of(*path)));
         return true;
     }
     if (size > maxBytes) {
-        done(std::unexpected(path->filename().string() + " is " + std::to_string(size) + " bytes, over the " +
+        done(std::unexpected(utf8Of(path->filename()) + " is " + std::to_string(size) + " bytes, over the " +
                              std::to_string(maxBytes) + "-byte inline cap"));
         return true;
     }
-    std::ifstream input{*path, std::ios::binary};
-    if (!input) {
-        done(std::unexpected("cannot read " + path->string()));
+    auto read = readWhole(*path);
+    if (!read) {
+        done(std::unexpected(std::move(read.error())));
         return true;
     }
-    std::string bytes{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-    done(ui::InlineFile{.name = path->filename().string(), .mediaType = {}, .bytes = std::move(bytes)});
+    done(ui::InlineFile{.name = validUtf8(utf8Of(path->filename())), .mediaType = {}, .bytes = std::move(*read)});
     return true;
 }
 

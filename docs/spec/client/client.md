@@ -231,6 +231,14 @@ there itself. An empty mapper is `std::invalid_argument`.
   the name's last component so a file never lands outside the directory.
 - `readFile` reads a picked file a document moves inline: its size first, refusing one over the cap without
   reading it. `saveFile` saves inline bytes in the downloads directory, as `download` saves a fetched file.
+- **Paths and names are UTF-8.** A picked path and a suggested name are converted to a `std::filesystem::path`, and
+  a path or file name back to a document's text, through `std::u8string`, never through the narrow `std::string`
+  conversion, which uses the ANSI code page on Windows. A file name that is not valid UTF-8 (possible on Linux) is
+  sent with each stray byte replaced by U+FFFD, since a request that is not valid UTF-8 is refused by the wire.
+- **Only a whole regular file is read.** A folder, a device, or a file whose bytes read differ from its size is
+  refused as `cannot read <path>`, never sent as an empty or cut file.
+- **A save is reported only once its bytes are written.** The stream is closed before it is checked, so a write that
+  fails at the flush (a full disk, a lost share) is `cannot write <path>`, not a saved path.
 - A preview, by reference or inline, is not supported: the shell has no viewer.
 - `setNotifySink(sink)` sets what `notify(text, role)` calls; empty falls through to `InterpreterHost::notify`'s
   base, safe no-op. The generic shell wires the sink to its `ShellFrame::showToast`
