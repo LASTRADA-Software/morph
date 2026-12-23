@@ -1258,11 +1258,13 @@ public:
     static constexpr std::string_view kBusyText = "This row is being saved";
 
 private:
-    // An editable column's form: its session, the row it is loaded with, and its field's text for that row's value.
+    // An editable column's form: its session, the row it is loaded with, its field's text for that row's value, and
+    // the body that text was read from.
     struct Session {
         std::unique_ptr<forms::FormSession> form;
         std::optional<Key> loadedFor;
         std::string base;
+        std::string loadedBody;
     };
 
     // A held row: its view index and its record, valid until the rows' next change.
@@ -1376,6 +1378,9 @@ private:
     // The column's session loaded with the cell: with the row's value, and then the draft held, unless it holds the
     // cell already. Null for a column with no edit.
     Session* loaded(Key const& key, std::string_view column);
+
+    // The body a column's session is prefilled with for the row's present value.
+    [[nodiscard]] std::string prefillBody(Key const& key, std::string_view column) const;
 
     // Holds the field's text as the cell's draft, with the field's error; the row's own value again is no draft.
     void hold(Key const& key, std::string_view column);

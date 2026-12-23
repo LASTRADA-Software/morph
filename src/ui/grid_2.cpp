@@ -251,7 +251,8 @@ ModelGridSource::ModelGridSource(std::shared_ptr<TableRows> rows, table::CellEdi
                     return async::Completion<std::string>::makeSettleable(owner).first;
                 },
                 _context.choices, _context.session);
-            _sessions.insert_or_assign(column.id, Session{.form = std::move(session), .loadedFor = {}, .base = {}});
+            _sessions.insert_or_assign(
+                column.id, Session{.form = std::move(session), .loadedFor = {}, .base = {}, .loadedBody = {}});
         }
     }
     _view = std::make_unique<Rows>(*this);
@@ -768,12 +769,7 @@ ModelGridSource::Session* ModelGridSource::loaded(Key const& key, std::string_vi
         return &session;
     }
     _rt->untracked([&] {
-        std::optional<Located> const row = locate(key);
-        Value const* const value = row ? row->record.field(column) : nullptr;
-        std::string const json = value == nullptr ? std::string{"null"} : wireOf(*value, fieldOf(column)->spec());
-        std::string const body = described->edit->member.empty()
-                                     ? R"({"value":)" + json + "}"
-                                     : R"({"values":{")" + described->edit->member + R"(":)" + json + "}}";
+        std::string body = prefillBody(key, column);
         _rt->batch([&] {
             session.form->prefill(body);
             forms::FieldState& field = *fieldOf(column);
@@ -782,18 +778,42 @@ ModelGridSource::Session* ModelGridSource::loaded(Key const& key, std::string_vi
                 field.text().set(std::move(*held));
             }
         });
+        session.loadedBody = std::move(body);
     });
     session.loadedFor = key;
     return &session;
 }
 
+std::string ModelGridSource::prefillBody(Key const& key, std::string_view column) const {
+    ModelColumn const* const described = columnOf(column);
+    std::optional<Located> const row = locate(key);
+    Value const* const value = row ? row->record.field(column) : nullptr;
+    std::string const json = value == nullptr ? std::string{"null"} : wireOf(*value, fieldOf(column)->spec());
+    return described->edit->member.empty() ? R"({"value":)" + json + "}"
+                                           : R"({"values":{")" + described->edit->member + R"(":)" + json + "}}";
+}
+
 void ModelGridSource::hold(Key const& key, std::string_view column) {
-    Session const* const session = sessionOf(column);
-    forms::FieldState const* const field = fieldOf(column);
-    if (session == nullptr || field == nullptr) {
+    auto const found = _sessions.find(column);
+    forms::FieldState* const field = fieldOf(column);
+    if (found == _sessions.end() || field == nullptr) {
         return;
     }
+    Session* const session = &found->second;
     _rt->untracked([&] {
+        // "No change" is against the row's present value: a refetch while a draft was held may have changed it
+        // since the session was loaded, and the text read for it is read again.
+        if (session->loadedFor == key) {
+            if (std::string present = prefillBody(key, column); present != session->loadedBody) {
+                std::string const typed = field->text().peek();
+                _rt->batch([&] {
+                    session->form->prefill(present);
+                    session->base = field->draft();
+                    field->text().set(typed);
+                });
+                session->loadedBody = std::move(present);
+            }
+        }
         std::string const text = field->draft();
         if (text == session->base && !_edits->stale(key, column) && !_edits->modified(key, column)) {
             _edits->clearDraft(key, column);
