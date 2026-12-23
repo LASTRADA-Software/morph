@@ -119,6 +119,8 @@ running its command:
 - `as: dialog` and `as: drawer` show a document screen over the tabs (`Workspace::openOverlay`,
   [workspace.md](../ui/workspace.md#overlays)); a refused one is reported and shows nothing. Anything else opens it
   as a tab, or focuses the tab that shows it.
+- A refused tab (`Cannot open <id>: <reason>`) is reported through the problem callback. While a tab is open it is
+  shown as an error toast and every open tab stays; only a frame with no tab shows it in place of the page.
 - A host screen asked for as a dialog or drawer opens as a tab, and the substitution is reported once per screen.
   `as: window` opens a tab, since the client has one window, and is reported once per session.
 - A screen that closes itself by `return` or `close: self` loses its tab or overlay: the shell's host forwards

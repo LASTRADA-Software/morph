@@ -1705,6 +1705,21 @@ TEST_CASE("a_server_document_cannot_navigate_to_the_chat_panel_as_a_tab", "[clie
     CHECK(panels(rig) == before);
 }
 
+// Mutation: replace the page on every refusal (the open tab is closed).
+TEST_CASE("a_refused_navigation_keeps_the_open_tabs", "[client][shell]") {
+    ChatRig rig{true,
+                [] {
+                    return forgedBundle("lims.x",
+                                        R"({"vocab":"ui/1","id":"lims.x","view":{"kind":"button",)"
+                                        R"("testId":"go","label":"go","onClick":{"navigate":"lims.none"}}})");
+                },
+                "lims.x"};
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] { return rig.backend.find("Button", "testId", "go").has_value(); }));
+    rig.backend.click(rig.backend.find("Button", "testId", "go").value_or(-1));
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] { return reportedProblem(rig, "Cannot open lims.none"); }));
+    CHECK(rig.backend.find("Button", "testId", "go").has_value());
+}
+
 namespace {
 
 /// Opens @p source over @p context and returns once its bundle is loaded.

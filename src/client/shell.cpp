@@ -1614,7 +1614,14 @@ private:
     bool mount(std::string const& screenId, ui::ParamMap const& params) {
         auto const opened = tryMount(screenId, params);
         if (!opened) {
-            show("Cannot open " + screenId + ": " + opened.error());
+            std::string const text = "Cannot open " + screenId + ": " + opened.error();
+            // The open tabs stay: a refusal replaces the page only when it shows no screen anyway.
+            if (_workspace && _frame != nullptr && !_workspace->tabs().empty()) {
+                problem(text);
+                _frame->showToast(text, ui::Tone::Err);
+            } else {
+                show(text);
+            }
             return false;
         }
         return *opened;
