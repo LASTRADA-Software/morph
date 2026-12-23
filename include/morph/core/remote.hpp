@@ -3164,7 +3164,18 @@ private:
                         ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
                     return;
                 }
-                acquireSharedInstance(env, reply, cid, ::morph::exec::detail::ModelId{env.modelId});
+                // Unscoped, the instance an attach gives up is released as a deregister releases it, so it passes
+                // the same per-instance check first: knowing another principal's id must not be enough to end its
+                // instance. A scoped connection gives up only a reference it holds.
+                ::morph::exec::detail::ModelId const givenUp{env.modelId};
+                if (const auto* inst = _instances.find(givenUp);
+                    cid == 0 && inst != nullptr &&
+                    !_authorizer->authorizeInstance(env.session, {}, {}, givenUp.v, inst->owner)) {
+                    reply(::morph::wire::encode(
+                        ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
+                    return;
+                }
+                acquireSharedInstance(env, reply, cid, givenUp);
             } else if (env.kind == "assign") {
                 if (env.typeId.empty()) {
                     throw ::morph::model::detail::RequestError("assign requires a typeId");

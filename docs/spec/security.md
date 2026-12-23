@@ -556,6 +556,13 @@ method:
   and the instance is left intact. The stamp is what makes the ownership
   comparison sound: without it, a caller could write the owner's name into
   `principal` and release the owner's instance with any token, or none.
+- **On an unscoped `attach` naming an instance to give up** — after
+  `authorizeRegister`, `RemoteServer` consults `authorizeInstance(session, {},
+  {}, modelId, ownerPrincipal)` for the instance named, as `deregister` does,
+  since without a connection scope the attach releases that instance outright.
+  A `false` return replies `err "unauthorized"`: nothing is attached and the
+  named instance is left intact. A scoped connection gives up only a reference
+  it holds, which needs no check.
 - **On `assign`** — after `authorizeRegister` for the key's model type,
   `RemoteServer` consults `authorizeInstance(session, typeId, {}, modelId,
   ownerPrincipal)` for the instance being filed. A `false` return replies
