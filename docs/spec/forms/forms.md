@@ -3197,6 +3197,13 @@ means the submitted precision beyond the declared amount is **discarded, not
 hidden**, and the reconciled value is by construction the value the form was
 already displaying.
 
+**A value that a declared unit states is kept.** A form accepts an amount at the places of the unit it is entered in,
+so 1234.5 g is a valid entry of a field of three places in kg whose `x-unitAlternatives` offer g at one. A value that
+one of these units writes exactly at its own places must be stored unchanged, tagged with the fewest places, from the
+declared ones up, that write it exactly in the canonical unit (1.2345 kg at `dp = 4`), so the tag hides nothing. When
+no number of places does (10 min in hours) the tag is the declared one. Every other value is rounded to the declared
+places. `recomputeOne` always rounds: no person entered its values.
+
 The operation normalises rather than rejecting an over-precise submission. Two
 reasons. A wire `dp` finer than the declared one is not by itself a protocol
 violation — `{"num":6,"den":5,"dp":5}` is exactly `1.2`, perfectly representable
@@ -3207,7 +3214,7 @@ applies to **server-derived** values (see [Computed fields](#computed-fields)),
 which routinely carry more decimals than the destination field declares — a
 product of two 2-decimal operands is exact to 4. A reject-shaped contract would
 have the server reject its own arithmetic. Normalising is the only rule both call
-sites can share.
+sites can share; they differ only in what a declared unit states, above.
 
 **The in-process path is deliberately not reconciled.** `Bridge::executeVia`'s
 `localOp` decodes no JSON — it dispatches an already-typed `Action` a caller

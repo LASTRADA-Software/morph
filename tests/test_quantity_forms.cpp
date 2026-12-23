@@ -1150,6 +1150,25 @@ TEST_CASE("Forms::ReconcileDeclaredPrecision::ExactAndEmptyValuesSurvive", "[for
     CHECK(morph::units::toDecimalString(tie.moisture) == "1.3");
 }
 
+struct QFWeighed {
+    Q<QFUnit::kg> mass;  // three places; entered in g too, at one
+};
+
+// Mutation: every value rounded to the declared places (1234.5 g is stored as 1.235 kg).
+TEST_CASE("Forms::ReconcileDeclaredPrecision::KeepsWhatADeclaredUnitStates", "[forms][quantity]") {
+    auto const stored = [](std::int64_t num, std::int64_t den) {
+        QFWeighed action{.mass = Q<QFUnit::kg>{Rational{Numerator{num}, Denominator{den}, DecimalPlaces{3}}}};
+        morph::forms::reconcileDeclaredPrecision(action);
+        return *action.mass;
+    };
+    // 1234.5 g, as the form sends it: kept, at the four places that write it in kg.
+    CHECK(stored(12345, 10000) == Rational{Numerator{12345}, Denominator{10000}, DecimalPlaces{4}});
+    CHECK(stored(12345, 10000).getDecimalPlaces() == DecimalPlaces{4});
+    // 1234.56 g is more than one place in g states: rounded in kg, as any other value.
+    CHECK(stored(123456, 100000) == Rational{Numerator{1235}, Denominator{1000}, dp3});
+    CHECK(stored(123456, 100000).getDecimalPlaces() == dp3);
+}
+
 // Under a partial `glz::meta` the retag walks the meta's members, so a listed
 // Quantity past the hidden member is reconciled.
 struct QFMetaPrecision {
