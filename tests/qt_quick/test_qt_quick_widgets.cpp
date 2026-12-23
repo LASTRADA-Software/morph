@@ -4511,3 +4511,33 @@ TEST_CASE("qt_quick widgets: Enter with a modifier on a focused button runs the 
     scene.key(Qt::Key_Return);
     CHECK(clicks == 1);
 }
+
+// Mutation (QML): leave the banner's and the empty state's action buttons to Qt's Button (Space only: Enter does
+// nothing).
+TEST_CASE("qt_quick widgets: Enter presses the action of a banner and of an empty state", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto banner = scene.backend().createBanner(column.get());
+    banner->setText("Could not load");
+    banner->setActionLabel("Retry");
+    banner->setActionStyle(ui::BannerActionStyle::Button, false);
+    int retries = 0;
+    banner->setOnAction([&retries] { ++retries; });
+    auto empty = scene.backend().createEmptyState(column.get());
+    empty->setTitle("Nothing");
+    empty->setActionLabel("Create");
+    int creates = 0;
+    empty->setOnAction([&creates] { ++creates; });
+    scene.settle();
+
+    auto* const retry = Scene::itemOf(*banner).findChild<QQuickItem*>(QStringLiteral("action"));
+    auto* const create = Scene::itemOf(*empty).findChild<QQuickItem*>(QStringLiteral("action"));
+    REQUIRE(retry != nullptr);
+    REQUIRE(create != nullptr);
+    retry->forceActiveFocus();
+    scene.key(Qt::Key_Return);
+    CHECK(retries == 1);
+    create->forceActiveFocus();
+    scene.key(Qt::Key_Enter, Qt::KeypadModifier);
+    CHECK(creates == 1);
+}

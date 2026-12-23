@@ -14,6 +14,14 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Fires @p name for a plain Return or Enter; leaves one with modifiers unaccepted.
+    function pressOn(event: var, name: string) {
+        if (root.plainKey(event))
+            root.fire(name, undefined)
+        else
+            event.accepted = false
+    }
+
     property int tone: 0
     // The characters shown: the message, or its runs joined.
     property string text: ""
@@ -76,8 +84,8 @@ MorphWidget {
         Accessible.name: root.actionLabel
         Accessible.focusable: true
         Accessible.onPressAction: root.fire("action", undefined)
-        Keys.onReturnPressed: root.fire("action", undefined)
-        Keys.onEnterPressed: root.fire("action", undefined)
+        Keys.onReturnPressed: event => root.pressOn(event, "action")
+        Keys.onEnterPressed: event => root.pressOn(event, "action")
         Keys.onSpacePressed: root.fire("action", undefined)
         Binding {
             target: root
@@ -153,6 +161,9 @@ MorphWidget {
                 focused: action.visualFocus
             }
             onClicked: root.fire("action", undefined)
+            // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
+            Keys.onReturnPressed: event => root.pressOn(event, "action")
+            Keys.onEnterPressed: event => root.pressOn(event, "action")
         }
 
         ToolButton {
@@ -165,6 +176,9 @@ MorphWidget {
             Layout.row: 0
             Layout.column: 3
             onClicked: root.fire("dismiss", undefined)
+            // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
+            Keys.onReturnPressed: event => root.pressOn(event, "dismiss")
+            Keys.onEnterPressed: event => root.pressOn(event, "dismiss")
         }
     }
 }
