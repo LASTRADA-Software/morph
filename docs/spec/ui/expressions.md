@@ -90,7 +90,9 @@ an operand whose type is known to be neither a record nor a list is refused at l
 one JSON expression: a literal, however large its value, is one node. The parser counts as it
 descends. The text underneath is bounded first: `parseJson` refuses JSON nested deeper than 64
 objects and arrays (`kMaxJsonDepth`) before the JSON parser runs, because that parser and every pass
-over the tree recurse, and a few hundred levels exhaust a 1 MB thread stack.
+over the tree recurse, and a few hundred levels exhaust a 1 MB thread stack. `parseJson` also
+refuses text that is more than one JSON value: only whitespace may follow the value, so a document
+with a stray closing brace is refused rather than loaded without what follows it.
 
 ## Semantics
 
