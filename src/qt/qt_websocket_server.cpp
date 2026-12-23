@@ -49,7 +49,6 @@ QtWebSocketServer::QtWebSocketServer(::morph::backend::RemoteServer& server, qui
     connect(&_wsServer, &QWebSocketServer::newConnection, this, &QtWebSocketServer::onNewConnection);
     if (_cfg.idleTimeout.count() > 0) {
         connect(&_housekeepingTimer, &QTimer::timeout, this, &QtWebSocketServer::onHousekeepingTick);
-        _housekeepingTimer.start(1000);  // 1s sweep granularity — see ClientState::lastActivity doc comment
     }
 }
 
@@ -70,7 +69,14 @@ bool QtWebSocketServer::listen() {
             "QtWebSocketServerConfig::allowPlaintextExposure = true to deliberately serve plaintext off-host.");
         return false;
     }
-    return _wsServer.listen(_cfg.bindAddress, _requestedPort);
+    if (!_wsServer.listen(_cfg.bindAddress, _requestedPort)) {
+        return false;
+    }
+    // Here, not in the constructor: close() stops the sweep, and a server that listens again needs it again.
+    if (_cfg.idleTimeout.count() > 0) {
+        _housekeepingTimer.start(1000);  // 1s sweep granularity — see ClientState::lastActivity doc comment
+    }
+    return true;
 }
 
 quint16 QtWebSocketServer::port() const { return _wsServer.serverPort(); }
