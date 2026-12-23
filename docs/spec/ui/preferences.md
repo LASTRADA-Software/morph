@@ -130,7 +130,9 @@ owner, where their replies arrive.
 - **`changed(screen, point, value)`** from `preferenceChanged`: a `set` of the value's JSON.
 - **`reset(screen, point)`** from `resetPrefs`: a `remove` of the point, or of every point of a screen the sync has
   loaded for `all`.
-- A failed write is told to `onError` with its reason; the screen keeps the choice the user made.
+- A failed write is told to `onError` with its reason; the screen keeps the choice the user made. A `set` the store
+  answers with `stored: false`, or with a reply that is not a `PrefStored`, is a refusal and is told to `onError` as
+  "the preference `<point>` of `<screen>` was not stored".
 
 ## Design decisions
 

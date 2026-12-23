@@ -289,3 +289,25 @@ TEST_CASE("preferences: a screen with no points loads at once; writes report the
     h.fail(h.dispatcher.last("set"));
     CHECK(failures.size() == 2);
 }
+
+// Mutation: drop the reply of `set` in PreferenceSync::changed (a store that kept nothing is never reported).
+TEST_CASE("preferences: a choice the store did not keep is told to onError", "[ui][preferences]") {
+    morph::ui::testing::Harness h;
+    std::vector<std::string> failures;
+    morph::ui::PreferenceSync sync{h.dispatcher, "lims",
+                                   [&failures](std::string const& why) { failures.push_back(why); }};
+    sync.changed("scripted", "density", morph::ui::Value{"compact"});
+    h.reply(h.dispatcher.last("set"), R"({"stored":true})");
+    h.settle();
+    CHECK(failures.empty());
+    sync.changed("scripted", "density", morph::ui::Value{"comfortable"});
+    h.reply(h.dispatcher.last("set"), R"({"stored":false})");
+    h.settle();
+    CHECK(failures == std::vector<std::string>{"the preference `density` of `scripted` was not stored"});
+    // A reply that is not one is a refusal too.
+    sync.changed("scripted", "density", morph::ui::Value{"compact"});
+    h.reply(h.dispatcher.last("set"), "[1]");
+    h.settle();
+    CHECK(failures.size() == 2);
+}
+

@@ -94,7 +94,8 @@ public:
             });
     }
 
-    /// @brief Stores the user's choice at a point.
+    /// @brief Stores the user's choice at a point. A store that answers it did not keep the choice (`stored` false)
+    ///        is a refusal, told to `onError` as a failed write is.
     /// @param screen The screen's id.
     /// @param point  The point.
     /// @param value  The choice.
@@ -103,7 +104,24 @@ public:
                               .scope = screen,
                               .point = point,
                               .value = ::morph::json::write(valueToJson(value)).value_or("null")};
-        report(channel()->execute("set", model::ActionTraits<PrefSet>::toJson(request), CallOptions{}));
+        channel()
+            ->execute("set", model::ActionTraits<PrefSet>::toJson(request), CallOptions{})
+            .thenDetached([onError = _onError, screen, point](std::string const& reply) {
+                bool stored = false;
+                try {
+                    stored = model::ActionTraits<PrefSet>::resultFromJson(reply).stored;
+                } catch (std::exception const&) {
+                    stored = false;
+                }
+                if (!stored && onError) {
+                    onError("the preference `" + point + "` of `" + screen + "` was not stored");
+                }
+            })
+            .onErrorDetached([onError = _onError](std::exception_ptr const& error) {
+                if (onError) {
+                    onError(detail::failureText(error));
+                }
+            });
     }
 
     /// @brief Forgets the stored choice at a point, or at every point of a screen this sync has loaded.
