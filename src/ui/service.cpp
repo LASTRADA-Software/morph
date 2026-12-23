@@ -378,13 +378,12 @@ std::expected<void, Refusal> UiRegistry::addFileImpl(BundleFile file) {
     if (auto reason = detail::checkName(file.id, "a file id")) {
         return refuse(file.id, std::move(*reason));
     }
-    if (file.kind == kAppFile && _appSynthesised) {
-        // The app document `setShellParts` made stands in until the application adds its own.
-        std::erase_if(_files, [](BundleFile const& held) { return held.kind == kAppFile; });
-        _appSynthesised = false;
-    }
-    if (std::ranges::any_of(
-            _files, [&file](BundleFile const& added) { return added.kind == file.kind && added.id == file.id; })) {
+    // The app document `setShellParts` made stands in until the application adds its own, and is replaced only by
+    // one that passes every check: a refused one leaves the stand-in served.
+    bool const replacesStandIn = file.kind == kAppFile && _appSynthesised;
+    if (std::ranges::any_of(_files, [&file, replacesStandIn](BundleFile const& added) {
+            return added.kind == file.kind && added.id == file.id && !(replacesStandIn && added.kind == kAppFile);
+        })) {
         return refuse(file.id, "the " + file.kind + " `" + file.id + "` is already added");
     }
     if (auto reason = checkServable(file.bytes)) {
@@ -399,6 +398,10 @@ std::expected<void, Refusal> UiRegistry::addFileImpl(BundleFile file) {
     }
     if (auto added = addKind(file); !added) {
         return added;
+    }
+    if (replacesStandIn) {
+        std::erase_if(_files, [](BundleFile const& held) { return held.kind == kAppFile; });
+        _appSynthesised = false;
     }
     _files.push_back(std::move(file));
     return {};

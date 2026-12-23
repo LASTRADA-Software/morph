@@ -1453,3 +1453,30 @@ TEST_CASE("shell parts: a control byte in a part leaves the bundle's app documen
     }
     CHECK(checked);
 }
+
+// Mutation: erase the stand-in app document in UiRegistry::addFileImpl before the new one is checked (the bundle is
+// built without an app document).
+TEST_CASE("shell parts: a refused app document leaves the one the parts made", "[ui][shell][parts]") {
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}};
+    addScreens(served);
+    REQUIRE(served.setShellParts(fullParts()).has_value());
+    auto const broken = served.addFile(
+        ui::BundleFile{.kind = "app", .id = "app", .bytes = R"({"vocab":"ui/1","id":"notapp"})", .isPublic = true});
+    REQUIRE_FALSE(broken.has_value());
+    auto const built = served.build();
+    REQUIRE(built.has_value());
+    bool carried = false;
+    for (auto const& [hash, file] : (*built)->files) {
+        static_cast<void>(hash);
+        if (std::ranges::any_of(file.holders, [](auto const& holder) { return holder.kind == "app"; })) {
+            carried = true;
+            CHECK(file.bytes.contains(R"("shell":{)"));
+        }
+    }
+    CHECK(carried);
+    // A valid one still replaces it.
+    CHECK(served
+              .addFile(ui::BundleFile{
+                  .kind = "app", .id = "app", .bytes = R"({"vocab":"ui/1","id":"app"})", .isPublic = true})
+              .has_value());
+}
