@@ -1493,6 +1493,31 @@ TEST_CASE("tui fields: a tree's keys report what the user did and nothing change
     CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
 }
 
+// Mutation: a focus move that leaves the scrolls alone (no `revealRow` in `TreeImpl::apply`): the scroll follows the
+// tree as one widget, so End leaves row 0 to row 3 drawn and the focused row 11 out of view.
+TEST_CASE("tui fields: a tree taller than its scroll brings the focused row into view", "[tui][fields][tree]") {
+    Harness harness{20, 4};
+    auto const scroll = harness.make<morph::tui::detail::ScrollImpl>(nullptr, ui::Axis::Vertical);
+    auto const tree = harness.make<TreeImpl>(scroll.get());
+    std::vector<std::unique_ptr<TextImpl>> labels;
+    std::vector<ui::TreeRow> rows;
+    for (std::int64_t at = 0; at < 12; ++at) {
+        labels.push_back(harness.make<TextImpl>(tree.get()));
+        labels.back()->setText("row" + std::to_string(at));
+        rows.push_back({.key = ui::Key{at}, .depth = 0, .hasChildren = false, .expanded = false});
+    }
+    tree->setRows(rows);
+    harness.focus(*tree);
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::End));
+    auto const drawn = harness.draw();
+    CHECK(std::ranges::any_of(drawn, [](std::string const& line) { return line.contains("row11"); }));
+    static_cast<void>(harness.key(KeyCode::Home));
+    auto const back = harness.draw();
+    CHECK(std::ranges::any_of(back, [](std::string const& line) { return line.contains("row0"); }));
+    labels.clear();
+}
+
 TEST_CASE("tui fields: a press on a row's content selects it when rows carry drag keys, and a drag moves it",
           "[tui][fields][tree]") {
     Harness harness{30, 6};

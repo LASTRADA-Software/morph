@@ -659,6 +659,9 @@ private:
     [[nodiscard]] std::optional<std::size_t> focusedIndex() const;
     /// Carries out what a key does, handlers last: any of them may destroy the tree.
     void apply(ui::TreeStep const& step);
+    /// Asks each scroll around the tree to bring row @p index into view: a scroll follows the tree as one widget,
+    /// whichever of its rows has the focus.
+    void revealRow(std::size_t index);
 
     std::vector<ui::TreeRow> _rows;
     std::optional<ui::Key> _selected;
