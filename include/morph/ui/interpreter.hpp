@@ -1251,10 +1251,13 @@ private:
     ///        watcher.
     void flushWatches();
 
-    /// @brief Sends one watch request, ignoring its reply: a refused topic simply sends no events.
-    /// @param kind The kind, `watch` or `unwatch`.
-    /// @param body The body.
-    void sendWatch(std::string_view kind, wire::WatchBody const& body) const;
+    /// @brief Sends one watch request, ignoring its reply: a refused topic simply sends no events. A topic past the
+    ///        server's bounds is left out of it.
+    /// @param kind  The kind, `watch` or `unwatch`.
+    /// @param asked The body.
+    void sendWatch(std::string_view kind, wire::WatchBody const& asked) const;
+    /// Whether a topic left out of a watch for its bounds was logged: once per session.
+    mutable bool _watchBoundLogged = false;
 
     /// @brief Whether a fetch failed because the channel it went through closed with its screen.
     /// @param error The failure.

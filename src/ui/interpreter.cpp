@@ -2025,7 +2025,44 @@ void Session::countRecord(std::string const& record, int delta) {
     }
 }
 
-void Session::sendWatch(std::string_view kind, wire::WatchBody const& body) const {
+void Session::sendWatch(std::string_view kind, wire::WatchBody const& asked) const {
+    // The server refuses a whole body that holds one topic past its bounds, which would stop every topic's events;
+    // such a topic is left out, and the first one is logged. A `watch` that was all such topics is not sent, while a
+    // replacing set always is.
+    wire::WatchBody body = asked;
+    std::optional<std::string> dropped;
+    std::erase_if(body.records, [&dropped](std::string const& record) {
+        auto reason = wire::detail::checkTopicName(record, "a record name");
+        bool const refused = reason.has_value();
+        if (refused && !dropped) {
+            dropped = std::move(reason);
+        }
+        return refused;
+    });
+    std::erase_if(body.instances, [&dropped](wire::InstanceTopic const& topic) {
+        auto reason = wire::detail::checkTopicName(topic.modelType, "a model type");
+        if (!reason) {
+            reason = wire::detail::checkTopicName(topic.primary, "a primary key");
+        }
+        bool const refused = reason.has_value();
+        if (refused && !dropped) {
+            dropped = std::move(reason);
+        }
+        return refused;
+    });
+    if (body.records.size() > wire::kMaxWatchTopics || body.instances.size() > wire::kMaxWatchTopics) {
+        dropped = dropped.value_or("a watch lists more than " + std::to_string(wire::kMaxWatchTopics) + " topics");
+        body.records.resize(std::min(body.records.size(), wire::kMaxWatchTopics));
+        body.instances.resize(std::min(body.instances.size(), wire::kMaxWatchTopics));
+    }
+    if (dropped && !_watchBoundLogged) {
+        _watchBoundLogged = true;
+        ::morph::log::logWarn("a watched topic is past the server's bounds and is not watched: {}", *dropped);
+    }
+    if (body.records.empty() && body.instances.empty() && !body.replace &&
+        (!asked.records.empty() || !asked.instances.empty())) {
+        return;
+    }
     // The cache's own topics need no answer: a refused one simply sends no events. An extra watch belongs to a
     // client that cannot work without it, so a refusal of one is reported.
     std::vector<std::string> extras;

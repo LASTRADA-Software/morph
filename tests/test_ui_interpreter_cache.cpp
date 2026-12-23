@@ -449,3 +449,26 @@ TEST_CASE("a_shared_fetch_whose_channel_closed_fetches_again_through_a_mounted_q
     CHECK(ui::testing::readJson(*second, R"({"query": "rows"})") == "[1]");
 }
 
+// Mutation: send the whole set as it is in Session::sendWatch (the server's reader refuses it for one long name).
+TEST_CASE("a_topic_past_the_servers_bounds_is_left_out_of_the_watch_set", "[ui][interpreter][cache]") {
+    Harness h{true};
+    std::string const tooLong(morph::wire::kMaxTopicNameBytes + 1, 'r');
+    h.session.addExtraWatch("T_Row");
+    // Alone, the long topic is not sent at all.
+    std::size_t const before = h.watches.size();
+    h.session.addExtraWatch(tooLong);
+    CHECK(h.watches.size() == before);
+    h.session.reconnected();
+    h.settle();
+    REQUIRE_FALSE(h.watches.empty());
+    auto const read = morph::wire::readWatchBody(h.watches.back().body);
+    REQUIRE(read.has_value());
+    CHECK(read->replace);
+    CHECK(read->records == std::vector<std::string>{"T_Row"});
+    // The limit itself is sent.
+    std::string const atLimit(morph::wire::kMaxTopicNameBytes, 's');
+    h.session.addExtraWatch(atLimit);
+    REQUIRE(morph::wire::readWatchBody(h.watches.back().body).has_value());
+    CHECK(morph::wire::readWatchBody(h.watches.back().body)->records == std::vector<std::string>{atLimit});
+}
+

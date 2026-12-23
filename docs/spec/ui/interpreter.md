@@ -209,6 +209,11 @@ canonical body is the body's JSON with record fields in name order.
       wanted (counted, or an extra watch) goes back into the queue, and the next flush — the next fetch —
       sends it. A topic the server refused in its answer is not asked for again. A failed `unwatch` is
       not repeated.
+    - **A topic past the server's bounds is never sent.** The server refuses a whole `watch` body that
+      holds one topic past `readWatchBody`'s bounds (a name over `kMaxTopicNameBytes`, inclusive limit, or
+      more than `kMaxWatchTopics` of a kind), which would stop every topic's events. Each request leaves
+      such a topic out, and the first one a session leaves out is logged at warn; a `watch` that held only
+      such topics is not sent, while a `replace: true` set always is.
     - **`Session::reconnected()`**, and every `resync`, sends the whole set with `replace: true`, which
       supersedes anything queued, then marks every entry but an `evaluate` one stale. A mounted entry
       refetches, and an entry whose fetch is in flight fetches once more when it settles: that fetch
