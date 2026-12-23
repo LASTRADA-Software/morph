@@ -139,6 +139,34 @@ bool GridSource::resends(Key const& key, std::string_view column) const {
     return false;
 }
 
+bool GridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+    std::string first = draft(from, column);
+    if (draft(to, column) == first) {
+        return false;
+    }
+    write(to, column, std::move(first));
+    return true;
+}
+
+namespace {
+
+// Copies one field's draft into another, in the unit the first is entered in: a draft is text in its own unit.
+bool copyField(forms::FieldState const& from, forms::FieldState& to) {
+    bool changed = false;
+    std::size_t const unit = from.unit().peek();
+    if (to.unit().peek() != unit && unit < to.spec().units.size()) {
+        to.switchUnit(unit);
+        changed = true;
+    }
+    if (std::string const& text = from.draft(); to.draft() != text) {
+        to.text().set(text);
+        changed = true;
+    }
+    return changed;
+}
+
+}  // namespace
+
 GridRows::GridRows(std::shared_ptr<FormRowsSource> source) : _source{checked(std::move(source))} {
     // Subscribed before the engine, so a row added while the view is ordered is known to be added when the
     // engine's change for it arrives.
@@ -909,8 +937,30 @@ void FormGridSource::committed() {
 
 void FormGridSource::editorOpened(Key const& key, std::string_view column) {
     if (forms::FieldState* const state = field(key, column)) {
+        _openedUnit = state->unit().peek();
         state->openOptions();
     }
+}
+
+void FormGridSource::editorCancelled(Key const& key, std::string_view column, std::string kept) {
+    forms::FieldState* const state = field(key, column);
+    if (state == nullptr) {
+        return;
+    }
+    // The unit first: the draft is text in the unit it was entered in.
+    if (state->unit().peek() != _openedUnit && _openedUnit < state->spec().units.size()) {
+        state->switchUnit(_openedUnit);
+    }
+    state->text().set(std::move(kept));
+}
+
+bool FormGridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+    forms::FieldState const* const source = field(from, column);
+    forms::FieldState* const target = field(to, column);
+    if (source == nullptr || target == nullptr) {
+        return false;
+    }
+    return _form->runtime().untracked([&] { return copyField(*source, *target); });
 }
 
 std::pair<std::size_t, std::optional<std::size_t>> FormGridSource::bounds() const {
@@ -1358,8 +1408,30 @@ void FixedGridSource::committed() {
 
 void FixedGridSource::editorOpened(Key const& key, std::string_view column) {
     if (forms::FieldState* const state = field(key, column)) {
+        _openedUnit = state->unit().peek();
         state->openOptions();
     }
+}
+
+void FixedGridSource::editorCancelled(Key const& key, std::string_view column, std::string kept) {
+    forms::FieldState* const state = field(key, column);
+    if (state == nullptr) {
+        return;
+    }
+    // The unit first: the draft is text in the unit it was entered in.
+    if (state->unit().peek() != _openedUnit && _openedUnit < state->spec().units.size()) {
+        state->switchUnit(_openedUnit);
+    }
+    state->text().set(std::move(kept));
+}
+
+bool FixedGridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+    forms::FieldState const* const source = field(from, column);
+    forms::FieldState* const target = field(to, column);
+    if (source == nullptr || target == nullptr) {
+        return false;
+    }
+    return _rt->untracked([&] { return copyField(*source, *target); });
 }
 
 void FixedGridSource::recalculate() {

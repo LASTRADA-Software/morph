@@ -295,7 +295,7 @@ smaller frame.
 | `Enter` in the editor | Commits and moves by `enterMoves` ([Walking](#walking)) |
 | `Tab`, `Shift+Tab` in the editor | Commits and walks forward or back |
 | Arrow keys in the editor | Move the caret; `Alt+Down` opens a dropdown |
-| `Escape` in the editor | Closes it and restores the draft the cell had when it opened |
+| `Escape` in the editor | Closes it and restores the draft the cell had when it opened, with the unit it was entered in then |
 | Focus leaving the table | Commits |
 
 A cell that is read-only opens no editor; typing on it says so in the status line.
@@ -374,7 +374,7 @@ is deferred work.
   kept. A value that lands on a read-only or covered cell is dropped, and the status line says how many were.
   Rows the block runs past are added when `appendRows` allows, up to the field's `maxItems`, and dropped
   otherwise, said in the status line.
-- **Fill down** (`Ctrl+D`) copies the first row of the rectangle into its other rows, editable cells only.
+- **Fill down** (`Ctrl+D`) copies the first row of the rectangle into its other rows, editable cells only. A cell entered in a unit of its own takes the amount in the unit the first row is entered in: it is switched to that unit, and equal text in another unit is never taken for an equal value.
 - **Clear** (`Delete`) blanks the rectangle's editable cells.
 - A paste, a fill or a clear in a grid of a form is one change of the form: the round of derived values it
   causes is one.

@@ -412,6 +412,22 @@ public:
     /// @param column The column's id.
     void editorOpened(Key const& key, std::string_view column) override;
 
+    /// @brief A cell's editor closed without a commit: its field goes back to the unit it was entered in when the
+    ///        editor opened, then to the draft it had then, so a unit switched in the editor does not reread the
+    ///        draft.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param kept   The draft the cell had when its editor opened.
+    void editorCancelled(Key const& key, std::string_view column, std::string kept) override;
+
+    /// @brief Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is
+    ///        entered in, the target switched to that unit first.
+    /// @param from   The row whose cell is copied.
+    /// @param to     The row whose cell takes it.
+    /// @param column The column's id.
+    /// @return `true` when the cell's unit or draft changed.
+    bool copyCell(Key const& from, Key const& to, std::string_view column) override;
+
     /// @brief Whether the form's derived values are the last ones loaded before a failure. Tracked.
     /// @return `forms::FormSession::deriveFailing`: from a failed round until a round succeeds, a retry in flight
     ///         included.
@@ -584,6 +600,8 @@ private:
     mutable std::optional<Coverage> _coverage;
     FormatContext _format;
     reactive::Signal<std::uint64_t> _formatVersion;
+    // The unit the open editor's field was entered in when the editor opened.
+    std::size_t _openedUnit = 0;
     // Moves with each change of `_layout`, which a drawn span's columns follow.
     reactive::Signal<std::uint64_t> _layoutVersion;
     std::vector<std::string> _layout;
@@ -794,6 +812,22 @@ public:
     /// @param column The column's id.
     void editorOpened(Key const& key, std::string_view column) override;
 
+    /// @brief A cell's editor closed without a commit: its field goes back to the unit it was entered in when the
+    ///        editor opened, then to the draft it had then, so a unit switched in the editor does not reread the
+    ///        draft.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param kept   The draft the cell had when its editor opened.
+    void editorCancelled(Key const& key, std::string_view column, std::string kept) override;
+
+    /// @brief Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is
+    ///        entered in, the target switched to that unit first.
+    /// @param from   The row whose cell is copied.
+    /// @param to     The row whose cell takes it.
+    /// @param column The column's id.
+    /// @return `true` when the cell's unit or draft changed.
+    bool copyCell(Key const& from, Key const& to, std::string_view column) override;
+
     /// @brief Whether the form's derived values are the last ones loaded before a failure. Tracked.
     /// @return `forms::FormSession::deriveFailing`; `false` with no form.
     [[nodiscard]] bool deriveFailed() const override { return _form != nullptr && _form->deriveFailing(); }
@@ -934,6 +968,8 @@ private:
     std::vector<GridColumn> _columns;
     FormatContext _format;
     reactive::Signal<std::uint64_t> _formatVersion;
+    // The unit the open editor's field was entered in when the editor opened.
+    std::size_t _openedUnit = 0;
     // Moves with each change of `_layout`, which a drawn span's columns follow.
     reactive::Signal<std::uint64_t> _layoutVersion;
     std::vector<std::string> _layout;

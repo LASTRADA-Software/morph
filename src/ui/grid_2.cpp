@@ -1434,11 +1434,9 @@ void GridController::fillDown() {
     bool changed = false;
     _rt->batch([&] {
         for (std::string const& column : cells->columns) {
-            std::string const first = _source->draft(cells->keys.front(), column);
             for (std::size_t row = 1; row < cells->keys.size(); ++row) {
                 CellRef const cell{.key = cells->keys.at(row), .column = column};
-                if (editable(cell) && _source->draft(cell.key, column) != first) {
-                    _source->write(cell.key, column, first);
+                if (editable(cell) && _source->copyCell(cells->keys.front(), cell.key, column)) {
                     changed = true;
                 }
             }
