@@ -74,6 +74,10 @@ handler on its model's strand, after every `co_await` of an awaitable that
 follows the rule. This holds even when what it awaited completed on some other
 executor, such as another model's completion delivered on the worker pool.
 
+A `co_await` on a `Completion<T>` always resumes once it is settled: when
+copying the settled value into the await throws (`std::bad_alloc` for a large
+value), the coroutine resumes with that exception, never stays suspended.
+
 The same holds for a coroutine that nothing spawned but that is running inside a
 task of a `ThreadPoolExecutor`, `MainThreadExecutor` or `QtExecutor` -- one
 resumed by hand from a posted callable, say: it is inside that executor's scope,

@@ -81,6 +81,53 @@ TEST_CASE("co_await on a Completion yields the settled value", "[coroutine][clie
     REQUIRE(seen->error.empty());
 }
 
+namespace {
+
+/// A value whose copy throws while `throws` is set; moving it never does.
+struct ThrowOnCopy {
+    int value = 0;
+    bool throws = false;
+    ThrowOnCopy(int held, bool throwing) : value{held}, throws{throwing} {}
+    ThrowOnCopy(ThrowOnCopy const& other) : value{other.value}, throws{other.throws} {
+        if (throws) {
+            throw std::runtime_error{"copy failed"};
+        }
+    }
+    ThrowOnCopy(ThrowOnCopy&&) noexcept = default;
+    ThrowOnCopy& operator=(ThrowOnCopy const&) = default;
+    ThrowOnCopy& operator=(ThrowOnCopy&&) noexcept = default;
+    ~ThrowOnCopy() = default;
+};
+
+core::async::Task<void> awaitCopy(Completion<ThrowOnCopy> completion, std::shared_ptr<Observed> seen) {
+    try {
+        seen->reachedAwait = true;
+        ThrowOnCopy const held = co_await std::move(completion);
+        seen->value = held.value;
+    } catch (const std::exception& exc) {
+        seen->error = exc.what();
+    }
+    seen->finished = true;
+}
+
+}  // namespace
+
+// Mutation: copy the settled value without a catch -> the copy's throw is only logged and the coroutine never
+// resumes.
+TEST_CASE("co_await on a Completion whose value throws while being copied resumes with that exception",
+          "[coroutine][client]") {
+    morph::exec::MainThreadExecutor exec;
+    auto [completion, promise] = Completion<ThrowOnCopy>::makeSettleable(&exec);
+    auto seen = std::make_shared<Observed>();
+
+    morph::async::spawn(exec, awaitCopy(std::move(completion), seen));
+    promise.resolve(ThrowOnCopy{1, true});
+
+    REQUIRE(pumpUntil(exec, [&] { return seen->finished.load(); }));
+    CHECK_FALSE(seen->value.has_value());
+    CHECK(seen->error == "copy failed");
+}
+
 TEST_CASE("co_await on a rejected Completion rethrows its exception", "[coroutine][client]") {
     morph::exec::MainThreadExecutor exec;
     auto [completion, promise] = Completion<int>::makeSettleable(&exec);

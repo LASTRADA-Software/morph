@@ -255,7 +255,13 @@ private:
         state.linkStop(token.stopToken());
         state.attachThen([token, shared](const T& settled) {
             if (token.active() && shared->decide(Outcome::Settled)) {
-                shared->value.emplace(settled);
+                // The await is decided, so this is the one resume: a copy that throws (out of memory for a
+                // large value) is what the coroutine sees, never a resume skipped.
+                try {
+                    shared->value.emplace(settled);
+                } catch (...) {
+                    shared->error = std::current_exception();
+                }
                 shared->resumeSettled();
             }
         });
