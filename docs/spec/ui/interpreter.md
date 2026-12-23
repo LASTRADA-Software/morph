@@ -165,8 +165,9 @@ canonical body is the body's JSON with record fields in name order.
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
       on the way is looked through, and so is a map, which adds no member to the path: a record on the
       way has its next member followed when it has one, and always each of its values with that member
-      still to follow, because a map's key can spell the member; at the end of the path a map's values
-      are rows or lists of rows), and a reply row replaces the cached row whole: a result is written
+      still to follow, because a map's key can spell the member; at the end of the path an object is a
+      row only when its key member holds a scalar, and otherwise a map whose values are rows or lists
+      of rows, since a map's key can spell the key field too), and a reply row replaces the cached row whole: a result is written
       without its null members, so a member the reply lacks was cleared. This walk must agree with the
       one core uses to report the changed keys (`effects::detail::collectKeysAtPath`), which owns the
       rule: fed the same result, both reach the same keys. There is no fetch. An entry whose fetch is in flight is also

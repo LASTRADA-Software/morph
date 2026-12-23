@@ -47,7 +47,7 @@ inline void collectKey(ResultJson const& value, std::string_view keyField, std::
 
 /// @brief Appends the keys of the records held at a value that the path has reached.
 ///
-/// An object is one record when it has the key member, and otherwise a map, whose values hold records
+/// An object is one record when it has the key member holding a scalar, and otherwise a map, whose values hold records
 /// the same ways: one, a list of them, or a further map.
 /// @param value The value at the end of a path.
 /// @param keyField The record's key member.
@@ -60,7 +60,10 @@ inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField
         }
     } else if (value.is_object()) {
         auto const& members = value.get_object();
-        if (members.find(keyField) != members.end()) {
+        // A key is a scalar and a row an object or a list of them: an object whose member of the key's name holds
+        // one of those is a map with an entry of that name, not a record.
+        if (auto const key = members.find(keyField);
+            key != members.end() && !key->second.is_object() && !key->second.is_array()) {
             collectKey(value, keyField, out);
         } else {
             for (auto const& [name, entry] : members) {
