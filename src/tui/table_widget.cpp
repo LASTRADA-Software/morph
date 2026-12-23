@@ -1850,6 +1850,11 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
     } else {
         _accents[&base].insert_or_assign(column, accent);
     }
+    // A cell that no longer offers a detail was answered: when it offers one again, for its row's next record, the
+    // focus on it asks again.
+    if (!accent.detail && _detailAsked && _detailAsked->second == column && keyOf(&base) == _detailAsked->first) {
+        _detailAsked.reset();
+    }
     // The cell's own tone wins over its row's: the nearest tone is the one drawn.
     if (auto const* const stack = dynamic_cast<StackImpl*>(&base)) {
         for (auto* const cell : stack->children()) {
