@@ -516,6 +516,9 @@ void DateTimeImpl::setValue(std::optional<morph::time::Timestamp> const& value) 
     }
     _shown = text;
     show(text);
+    // The text is the application's now, not an edit: leaving the field must not report it back as one, cut to the
+    // field's precision.
+    write("edited", false);
 }
 
 void DateTimeImpl::setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) {

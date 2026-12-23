@@ -4608,3 +4608,26 @@ TEST_CASE("qt_quick widgets: a date-time input's change handler may destroy the 
     CHECK(input == nullptr);
     CHECK_FALSE(handlerFreedWhileRunning);
 }
+
+// Mutation: leave the field's `edited` flag set in setValue (leaving the field reports the value cut to the minute).
+TEST_CASE("qt_quick widgets: a value set over a half-typed date-time edit is not reported back as an edit",
+          "[qt_quick]") {
+    using morph::time::DateTime;
+    using namespace std::chrono;
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createDateTimeInput(column.get(), ui::DateMode::DateTime, 0);
+    auto after = scene.backend().createButton(column.get());
+    after->setLabel("next");
+    std::vector<std::optional<morph::time::Timestamp>> changes;
+    input->setOnChange([&changes](std::optional<morph::time::Timestamp> value) { changes.push_back(value); });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("2026-1"));
+    input->setValue(
+        morph::time::Timestamp{DateTime{year{2026}, month{10}, day{4}, hours{13}, minutes{5}, seconds{30}}});
+    scene.settle();
+    scene.key(Qt::Key_Tab);
+    scene.settle();
+    CHECK(changes.empty());
+}
