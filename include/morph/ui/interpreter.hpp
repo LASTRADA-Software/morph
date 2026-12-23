@@ -2234,6 +2234,8 @@ struct ChartAxisKinds {
     bool numbers = false;
     /// @brief A position was a date or an instant.
     bool instants = false;
+    /// @brief The unit the numbers are positioned in: the first position's, empty for a plain number; nothing before.
+    std::optional<std::string> unit;
 };
 
 /// @brief One reference line of a chart as the lowering reads it, before its default label is known.

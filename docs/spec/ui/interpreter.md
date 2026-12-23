@@ -1075,7 +1075,8 @@ position.
   shows a value, so an `int` needs no `format` call; `null` marks nothing, and a `tone` outside the five names marks
   nothing and is reported once for its path.
 - **The horizontal axis.** Without `x`, point *i* of every series sits at *i*, its element's index, so series of
-  equal length line up run by run. With `x`, a number is its value and a date or an instant its milliseconds since
+  equal length line up run by run. With `x`, a number is its value, a quantity its value in the unit of the chart's
+  first `x`, as `y` is read (one that does not convert to it is reported and left out), and a date or an instant its milliseconds since
   the epoch (a `yyyy-MM-dd` date is midnight of it in the display zone, as a date input reads it); a point whose `x`
   is `null` is left out, and one that is neither is reported and left out. Numbers mixed with dates and instants
   are reported once, and every point then sits at its index. The axis spans every position, widened by 5 % of the

@@ -1188,9 +1188,10 @@ std::optional<math::Rational> ScreenCore::chartPosition(Value const& value, std:
     if (value.isNull()) {
         return std::nullopt;
     }
-    if (std::optional<Number> const number = numeric(value)) {
-        kinds.numbers = true;
-        return number->value;
+    if (numeric(value)) {
+        std::optional<math::Rational> const position = chartMagnitude(value, path, kinds.unit);
+        kinds.numbers = kinds.numbers || position.has_value();
+        return position;
     }
     if (std::optional<time::DateTime> const instant =
             dateInstantOf(value, session.formatting().utcOffsetMinutes).instant) {
