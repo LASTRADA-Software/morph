@@ -1073,8 +1073,10 @@ std::vector<::core::tui::Rect> OverlayCore::childAreas(::core::tui::Size size) c
         .height = std::max(0, size.height - 2 - head - footerNoteRows()),
     };
     std::span<WidgetBase* const> const children = _self->children();
-    // A sheet's footer stands at the bottom of the box, under content that takes the rest of its height.
-    bool const footerLast = _sheet && !children.empty() && children.back() == _footer && _footer->shown();
+    // The footer stands at the bottom of the box, under content that takes the rest of its height: in a plain stack
+    // the last child gives up rows first, so content taller than the box would leave the footer, and its actions,
+    // no row at all.
+    bool const footerLast = !children.empty() && children.back() == _footer && _footer->shown();
     if (!footerLast) {
         return stackAreas(children, inner, StackSpec{.axis = ui::Axis::Vertical});
     }
