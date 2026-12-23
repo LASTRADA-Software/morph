@@ -140,7 +140,8 @@ inline constexpr std::array<std::string_view, 7> kClassRefusalCodes{
     "lims.refusal.validation", "lims.refusal.notFound",          "lims.refusal.forbidden",     "lims.refusal.conflict",
     "lims.refusal.outOfRange", "lims.refusal.illegalTransition", "lims.refusal.emptyPrincipal"};
 
-/// @brief The specific codes org throws; none yet, org's refusals are worded by their class.
-inline constexpr std::array<std::string_view, 0> kOrgRefusalCodes{};
+/// @brief The specific codes org throws: the signing model's. Org's other refusals are worded by their class.
+inline constexpr std::array<std::string_view, 3> kOrgRefusalCodes{"lims.sign.wrongPassword", "lims.sign.locked",
+                                                                  "lims.sign.noPassword"};
 
 }  // namespace lims

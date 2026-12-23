@@ -4,5 +4,8 @@
   "lims.org.companies": "Companies",
   "lims.org.companies.title": "Companies and sites",
   "lims.org.sites": "Sites",
-  "lims.org.users": "Users"
+  "lims.org.users": "Users",
+  "lims.sign.locked": "Signing is locked after too many wrong passwords. Ask a supervisor to reset it.",
+  "lims.sign.noPassword": "You have not set a signing password yet. Set one before you sign.",
+  "lims.sign.wrongPassword": "Password incorrect. {$attemptsLeft} attempts left before signing locks."
 }

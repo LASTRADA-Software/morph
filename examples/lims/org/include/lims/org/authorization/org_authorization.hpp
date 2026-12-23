@@ -7,6 +7,7 @@
 #include "lims/org/dto/company_dto.hpp"
 #include "lims/org/dto/limit_dto.hpp"
 #include "lims/org/dto/role_dto.hpp"
+#include "lims/org/dto/signature_dto.hpp"
 
 /// @file
 /// The org module's declared authorization: administering the organisation is a supervisor's.
@@ -88,6 +89,27 @@ struct Authorization<SetValueLimit> : CompanyRule<SetValueLimit, LimsRole::Super
     /// @param action The action.
     /// @return Its principal.
     [[nodiscard]] static std::string subjectOf(SetValueLimit const& action) { return action.principal; }
+};
+
+/// @brief Signing approves a record: a verifier's, anywhere.
+template <>
+struct Authorization<SignRecord> {
+    /// @brief The role.
+    static constexpr LimsRole role = LimsRole::Verifier;
+};
+
+/// @brief A supervisor resets someone else's signing password; nobody resets their own, which would undo a lock.
+template <>
+struct Authorization<ResetSigningPassword> {
+    /// @brief The role.
+    static constexpr LimsRole role = LimsRole::Supervisor;
+    /// @brief A supervisor does not reset their own password.
+    static constexpr bool notOnSelf = true;
+
+    /// @brief The principal whose password it is.
+    /// @param action The action.
+    /// @return Its principal.
+    [[nodiscard]] static std::string subjectOf(ResetSigningPassword const& action) { return action.principal; }
 };
 
 }  // namespace lims

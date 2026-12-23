@@ -26,7 +26,8 @@ namespace lims::app {
 /// for the same reason: it deletes only the rows of the reserving instance itself, and only `ReserveForSample`, which
 /// declares a role, creates them. `SetDisplayName` is open because its
 /// rule, the person or a supervisor of a company they hold a role in, relates two principals, which a role and a
-/// scope cannot state; the org model checks it.
+/// scope cannot state; the org model checks it. `SetSigningPassword` is open because it sets only the caller's own
+/// password, and the current one it must name is the check.
 ///
 /// Listing an action here is a decision that it is open, made in one place. An action that changes data is either in
 /// `declaredRequirements()` or here; the declared-authorization suite fails for an action of a listed model that is

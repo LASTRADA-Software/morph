@@ -24,11 +24,12 @@
 #include "lims/ledger/models/ledger_report_model.hpp"
 #include "lims/org/authorization/org_authorization.hpp"
 #include "lims/org/models/org_model.hpp"
+#include "lims/org/models/signing_model.hpp"
 
 namespace lims::app {
 
 std::span<std::string_view const> openMutatingActions() {
-    static constexpr std::array<std::string_view, 19> open{
+    static constexpr std::array<std::string_view, 20> open{
         "DefineAnalysis",
         "ReviseAnalysis",
         "RegisterClient",
@@ -48,13 +49,16 @@ std::span<std::string_view const> openMutatingActions() {
         "ReleaseInvoice",
         "ReleaseReservation",
         "SetDisplayName",
+        "SetSigningPassword",
     };
     return open;
 }
 
 std::span<RoleRequirement const> declaredRequirements() {
-    static constexpr std::array<RoleRequirement, 54> requirements{
+    static constexpr std::array<RoleRequirement, 56> requirements{
         requirementOf<VerifyResult>(),
+        requirementOf<SignRecord>(),
+        requirementOf<ResetSigningPassword>(),
         requirementOf<CreateCompany>(),
         requirementOf<CreateSite>(),
         requirementOf<AssignRole>(),

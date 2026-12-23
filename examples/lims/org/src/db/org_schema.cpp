@@ -82,4 +82,23 @@ LIGHTWEIGHT_SQL_MIGRATION(20261120000003, "A value limit belongs to a role") {
     plan.CreateUniqueIndex("idx_org_value_limits_principal_company_role", "org_value_limits",
                            {"principal", "company_id", "role"});
 }
+LIGHTWEIGHT_SQL_MIGRATION(20261223000001, "Create org_signing_credentials and org_signatures") {
+    plan.CreateTableIfNotExists("org_signing_credentials")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredColumn("principal", Varchar(64))
+        .RequiredColumn("salt", Varchar(64))
+        .RequiredColumn("digest", Varchar(64))
+        .RequiredColumn("failures", Bigint())
+        .RequiredColumn("iterations", Bigint());
+    // One password per person: the index settles two first settings of one principal.
+    plan.CreateUniqueIndex("idx_org_signing_credentials_principal", "org_signing_credentials", {"principal"});
+    plan.CreateTableIfNotExists("org_signatures")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredColumn("record", Varchar(64))
+        .RequiredColumn("meaning", Integer())
+        .RequiredColumn("reason", Varchar(512))
+        .RequiredColumn("signer", Varchar(64))
+        .RequiredColumn("signed_at", Bigint());
+    plan.CreateIndex("idx_org_signatures_record", "org_signatures", {"record"});
+}
 // NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp,misc-use-internal-linkage,misc-use-anonymous-namespace,cppcoreguidelines-avoid-non-const-global-variables)

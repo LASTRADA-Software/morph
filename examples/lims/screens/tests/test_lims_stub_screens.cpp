@@ -30,10 +30,10 @@ void mountEvery(std::string_view width) {
 }  // namespace
 
 // The list is written out, so a screen dropped from the bundle fails here rather than shrinking the loops below.
-TEST_CASE("lims stub screens: the five are listed", "[lims-screens][stub]") {
-    CHECK(lims::screens::stubScreenIds() ==
-          std::vector<std::string_view>{"lims.stub.esignature", "lims.stub.instrument", "lims.stub.stability",
-                                        "lims.stub.plate", "lims.stub.console"});
+TEST_CASE("lims stub screens: the four are listed", "[lims-screens][stub]") {
+    CHECK(lims::screens::stubScreenIds() == std::vector<std::string_view>{"lims.stub.instrument",
+                                                                          "lims.stub.stability", "lims.stub.plate",
+                                                                          "lims.stub.console"});
 }
 
 // One case per width: together they take longer than one test's time limit under a sanitizer.
