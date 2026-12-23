@@ -2188,7 +2188,10 @@ assistive technology ("Name, filtered"). It opens a menu with three parts.
    | `Bool` | the values list alone |
    | `Custom` | is empty, is not empty |
 
-   Two conditions may be joined by "and" or "or" (`combine`).
+   Two conditions may be joined by "and" or "or" (`combine`). A stored filter reopens in the menu as it was
+   applied, for a column and a column group alike: a number's or a measure's operand is written in the session's
+   locale, which is how the field is read back, and "match case" is on when an entry is case-sensitive, so an
+   Apply that changes nothing never changes the filter.
 3. **Clear filter.** The table's menu has "Clear all filters".
 
 A column is filterable when it has an `id` and the document does not say `filterable: false`. `filters` is served
