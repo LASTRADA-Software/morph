@@ -421,3 +421,47 @@ TEST_CASE("WizardSession: a reply that refuses a field saved nothing, however th
     CHECK(wizard.current() == 1);
     CHECK(wizard.resolved("WizStepOne.label") == std::optional<std::string>{R"("free")"});
 }
+
+// Mutation: call the submitter directly in relay instead of through callHost -> an empty Completion leaves the step
+// pending for ever, and a throw leaves Next armed so a later Submit moves the wizard on.
+TEST_CASE("WizardSession: a submitter that throws or returns an empty Completion refuses the step",
+          "[forms-engine][wizard]") {
+    bool const empty = GENERATE(true, false);
+    CAPTURE(empty);
+    Harness harness;
+    harness.server.replyWith(wizardServer);
+    auto const explicitFirst = [](std::string_view action) -> std::optional<std::string> {
+        if (action == "WizStepOne") {
+            return R"({"properties":{"label":{"type":"string","x-order":0}},"required":["label"],)"
+                   R"("x-submitMode":"explicit"})";
+        }
+        return R"({"properties":{"refId":{"type":"integer","x-order":0}},"required":["refId"]})";
+    };
+    int faults = 1;
+    morph::forms::Submitter const inner = harness.server.submitter();
+    morph::forms::Submitter const submitter =
+        [&faults, empty, inner](std::string_view action, std::string body) -> morph::async::Completion<std::string> {
+        if (faults > 0) {
+            --faults;
+            if (empty) {
+                return {};
+            }
+            throw std::runtime_error{"channel closed"};
+        }
+        return inner(action, std::move(body));
+    };
+    WizardSession wizard{harness.rt, wizardModel(), morph::forms::SchemaLookup{explicitFirst}, submitter,
+                         harness.server.fetcher()};
+    harness.settle();
+    harness.type(wizard.step(0), "label", "x");
+    wizard.next();
+    harness.settle();
+    CHECK_FALSE(wizard.step(0).pending());
+    CHECK_FALSE(wizard.stepDone(0));
+    CHECK(wizard.current() == 0);
+    // Next was disarmed by the failure: a plain Submit that saves does not move the wizard on.
+    wizard.step(0).submit();
+    harness.settle();
+    CHECK(wizard.stepDone(0));
+    CHECK(wizard.current() == 0);
+}

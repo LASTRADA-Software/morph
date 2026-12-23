@@ -26,6 +26,7 @@
 #include "../../attributes.hpp"
 #include "../../core/callback_scope.hpp"
 #include "../../core/completion.hpp"
+#include "../../core/host_call.hpp"
 #include "../../reactive/runtime.hpp"
 #include "../../reactive/signal.hpp"
 #include "../../render/i18n.hpp"
@@ -323,7 +324,9 @@ private:
         auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
         std::string submitted = body;
         std::string type{action};
-        _submit(action, std::move(body))
+        // Through `callHost`: a submitter that throws or returns an empty Completion reaches `onError` below, so the
+        // step is refused and settles instead of staying pending, and a Next waiting on it is disarmed.
+        async::callHost(_rt->owner(), [&] { return _submit(action, std::move(body)); })
             .then(_callbacks,
                   [this, index, settle, submitted = std::move(submitted),
                    type = std::move(type)](std::string const& reply) {
