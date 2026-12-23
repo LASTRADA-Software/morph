@@ -340,6 +340,10 @@ session. It runs on the owner, and takes the source's exchange, the current sess
   other answer means it does not, which is not a fault to report.
 - **State beats events.** It reads `TurnState` when a turn starts, when an event says one ended, and on `resync`. What it
   reads replaces what events built, and `TurnState::seq` says which events it already covers.
+- **An announced end always ends the turn.** The server announces a turn's end once, so the read that follows is the only
+  way the turn ends. A failed read of it (an error reply, a transport failure, a state that does not parse) is read
+  again, and the third failure in a row ends the turn with `the end of this turn could not be read: <reason>`, so the
+  turn never stays running. Before the end is announced, a failed read is left to the next event or `resync`.
 - **A turn is kept as its parts.** An `Entry` of a tool call carries the call's `arguments` and `ok`, and each round's text
   is its own `assistant` entry, in the order the turn made them. Events build the same parts: a `text` piece joins the
   text before it unless a tool call came between or the event says `newRound`.

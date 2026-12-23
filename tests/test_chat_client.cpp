@@ -797,3 +797,39 @@ TEST_CASE("chat_client_dictation_a_failed_state_read_ends_the_call_with_its_reas
     REQUIRE(garbled.has_value());
     CHECK_FALSE(garbled->has_value());
 }
+
+// Mutation: ignore a failed state read in ChatClient::stateRead (the ended turn runs on, and no read follows).
+TEST_CASE("an_ended_turn_whose_state_read_fails_reads_again_and_then_ends_with_the_reason", "[chat][client]") {
+    Rig rig;
+    rig.started();
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Running, "partial", 1));
+    rig.client.deliverEvent(eventOf({.turnId = 7, .seq = 2, .kind = "done", .text = ""}));
+    std::size_t const before = rig.fakeExchange.count(chat::kStateKind);
+    // One failure reads again, and a good answer then ends the turn as usual.
+    rig.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    REQUIRE(rig.fakeExchange.count(chat::kStateKind) == before + 1);
+    CHECK(rig.client.running());
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Done, "the whole reply", 2));
+    CHECK_FALSE(rig.client.running());
+    CHECK(rig.shown() == Shown{"user:hello", "assistant:the whole reply"});
+
+    // Every read failing: the turn ends after the third, with the reason, and a new message can be sent.
+    Rig failing;
+    failing.started();
+    failing.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Running, "partial", 1));
+    failing.client.deliverEvent(eventOf({.turnId = 7, .seq = 2, .kind = "done", .text = ""}));
+    failing.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    failing.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    CHECK(failing.client.running());
+    failing.fakeExchange.answer(chat::kStateKind, std::unexpected(std::string{"the connection dropped"}));
+    CHECK_FALSE(failing.client.running());
+    CHECK(failing.shown() == Shown{"user:hello", "assistant:partial",
+                                   "error:the end of this turn could not be read: the connection dropped"});
+
+    // Before the end is announced, a failed read is left to the next event.
+    Rig early;
+    early.started();
+    early.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    CHECK(early.client.running());
+    CHECK(early.fakeExchange.count(chat::kStateKind) == 1);
+}
