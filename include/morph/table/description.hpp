@@ -295,8 +295,8 @@ struct TableDescription {
 ///
 /// `decimals` or `unit` on a `Measure` column is refused, naming that column: a measure shows in its own unit, to
 /// that unit's decimals. A `tone`, `tooltip`, `detail`, `rowTone` or `rowLock` that names no column, or a column that
-/// is not `Text`, is refused, naming the id it gives; so is a column that names both a `tooltip` and a `detail`,
-/// naming that column.
+/// is not `Text`, is refused, naming the id it gives; so is a `rowTone` or `rowLock` that names a column with a level,
+/// and a column that names both a `tooltip` and a `detail`, naming that column.
 /// @param description The description.
 /// @return Nothing, or `SourceContract` naming the offending column.
 [[nodiscard]] MORPH_API std::expected<void, TableError> validateDisplay(TableDescription const& description);
