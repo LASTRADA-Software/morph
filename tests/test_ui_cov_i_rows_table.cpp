@@ -282,3 +282,29 @@ TEST_CASE("covi rows table: a table in a template over names its own rows and ke
     CHECK(rowKeys(h, table) == std::vector<std::string>{"b", "a"});
     CHECK(store->saves() == 0);
 }
+
+// The heading of the only group reads its first row, which the filter hides: the engine's view shows the second row
+// alone, and an edit of the first is no change of it. Mutation: headings told as a change of their run's first row
+// alone (the heading stays at 5).
+TEST_CASE("covi rows table: a heading follows a row the filter hides", "[covi][ui][interpreter][table]") {
+    TableHarness h;
+    auto const screen = h.mount(R"({"vocab":"ui/1","id":"headings",
+      "state":{"items":{"init":{"lit":[{"id":1,"g":"A","name":"a","qty":5},{"id":2,"g":"A","name":"b","qty":7}]}}},
+      "view":{"kind":"column","children":[
+        {"kind":"button","testId":"set","label":"Set","onClick":[{"set":"items","value":{"lit":[
+          {"id":1,"g":"A","name":"a","qty":6},{"id":2,"g":"A","name":"b","qty":7}]}}]},
+        {"kind":"table","testId":"t","rows":{"ref":"items"},"key":{"row":"id"},
+         "group":{"by":{"row":"g"},"heading":{"kind":"text","testId":"head","text":{"fn":"format","args":["{0}",
+           {"row":"first.qty"}]}}},
+         "columns":[{"id":"name","label":"Name","filterable":true},{"id":"qty","label":"Qty"}]}]}})");
+    h.settle();
+    int const table = h.byTestId("Table", "t");
+    REQUIRE(rowKeys(h, table).size() == 3);  // the heading and both rows
+    h.backend.chooseCellMenu(table, Key{std::int64_t{2}}, 0, {"Filter by this value"});
+    h.settle();
+    REQUIRE(rowKeys(h, table).size() == 2);  // the heading and row 2
+    REQUIRE(h.text("head") == "5");
+    h.backend.click(h.byTestId("Button", "set"));
+    h.settle();
+    CHECK(h.text("head") == "6");
+}

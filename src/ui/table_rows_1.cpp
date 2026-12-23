@@ -1032,6 +1032,7 @@ void ValueRowsSource::assign(ValueList rows) {
         }
     }
     bool runsMoved = false;
+    bool headingsChanged = false;
     if (_group) {
         std::vector<Value> groupKeys(count);
         for (std::size_t at = 0; at < count; ++at) {
@@ -1046,6 +1047,7 @@ void ValueRowsSource::assign(ValueList rows) {
             for (std::size_t run = 0; run < _runRecords.size(); ++run) {
                 if (!(_runRecords[run] == recordsBefore[run])) {
                     updated[_runFirst[run]] = true;
+                    headingsChanged = true;
                 }
             }
         }
@@ -1092,6 +1094,10 @@ void ValueRowsSource::assign(ValueList rows) {
     }
     if (!changed.empty()) {
         notify(table::RowChange{.kind = table::ChangeKind::Updated, .rows = std::move(changed)});
+    }
+    if (headingsChanged && _onHeadings) {
+        auto const handler = _onHeadings;
+        handler();
     }
     // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 }

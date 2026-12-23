@@ -723,7 +723,8 @@ smallest row changes.
   the interpreter's `group` and `runs` compare them: numbers by value (`1`, `1.0` and `1.00` are one run, a
   quantity equals one of another unit that converts to it), lists and records element by element, `null` only
   `null`. A run's key is its first row's `by`. A run whose heading record changed while the runs kept their places
-  is an `Updated` of its first source row, so its heading is read again.
+  is an `Updated` of its first source row, and `onHeadings` is told after it: a view whose filter hides every row
+  that changed says nothing, and its heading is read again all the same.
 
 ## The client table model
 

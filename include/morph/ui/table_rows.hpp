@@ -1058,6 +1058,12 @@ public:
     /// @return The records; none when the table is not grouped.
     [[nodiscard]] std::span<Value const> runRecords() const noexcept { return _runRecords; }
 
+    /// @brief Sets what is called at the end of an `assign` that changed a run's heading record and moved no run. The
+    ///        source's own change names rows, and a view that shows none of them says nothing of it, though it shows
+    ///        the heading.
+    /// @param handler The handler, called on the owner after the listeners; empty: none.
+    void onHeadings(std::function<void()> handler) { _onHeadings = std::move(handler); }
+
     /// @brief A sort, a filter or a values list began to read @p column: its cells are derived when this is its
     ///        first use, and a `Reset` is notified so the engine reads them.
     /// @param column The column's id; one the source does not have is ignored.
@@ -1190,6 +1196,7 @@ private:
     std::vector<std::size_t> _runs;
     std::vector<std::size_t> _runFirst;
     std::vector<Value> _runRecords;
+    std::function<void()> _onHeadings;
     std::shared_ptr<std::vector<table::Cell>> _runCells;
     Pending _pending;
     bool _posted = false;

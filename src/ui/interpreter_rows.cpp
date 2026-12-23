@@ -961,6 +961,7 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     table::FilterSpec const filter = table.engine != nullptr ? table.engine->engine().filter() : table::FilterSpec{};
     if (table.engine != nullptr) {
         table.engine->onChange({});
+        table.source->onHeadings({});
         for (std::string const& column : table.used) {
             table.source->unuse(column);
         }
@@ -983,6 +984,8 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
         table.element->tableRows = engine;
     }
     engine->onChange(table.heard);
+    // A heading may change by a row the filter hides, of which the engine's view says nothing.
+    table.source->onHeadings([&table] { table.heard(table::ViewChange{}); });
     SortChain ordered;
     if (table.byOf) {
         ordered.push_back(
