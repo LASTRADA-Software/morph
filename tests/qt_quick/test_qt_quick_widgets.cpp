@@ -4648,3 +4648,19 @@ TEST_CASE("qt_quick widgets: a single-line input keeps a value past 32767 charac
     REQUIRE_FALSE(lengths.empty());
     CHECK(lengths.back() == 39999);
 }
+
+// Mutation: report the area's `text` (its no-break space comes back as a plain one).
+TEST_CASE("qt_quick widgets: an edit of a multi-line input keeps the no-break spaces it did not touch", "[qt_quick]") {
+    Scene scene;
+    auto area = scene.backend().createTextInput(nullptr, ui::TextInputMode::Multiline);
+    std::vector<std::string> changes;
+    area->setOnChange([&changes](std::string const& text) { changes.push_back(text); });
+    area->setText("a\u00a0b");
+    scene.settle();
+    scene.click(Scene::controlOf(*area));
+    scene.key(Qt::Key_End, Qt::ControlModifier);
+    scene.type(QStringLiteral("x"));
+    scene.settle();
+    REQUIRE_FALSE(changes.empty());
+    CHECK(changes.back() == "a\u00a0bx");
+}

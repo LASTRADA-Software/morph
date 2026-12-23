@@ -5,8 +5,10 @@
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickTextDocument>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QTextDocument>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -204,8 +206,33 @@ void TextInputImpl::setIcon(std::string_view icon) {
     write("icon", toQString(icon));
 }
 
+QString TextInputImpl::reportedText(QVariant const& payload) const {
+    QObject const* const control = _multiline ? part("control") : nullptr;
+    auto* const document =
+        control != nullptr ? control->property("textDocument").value<QQuickTextDocument*>() : nullptr;
+    if (document == nullptr || document->textDocument() == nullptr) {
+        return payload.toString();
+    }
+    // The raw text separates blocks and lines with Unicode's separators, where the plain text has line feeds.
+    QString raw = document->textDocument()->toRawText();
+    raw.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+    raw.replace(QChar::LineSeparator, QLatin1Char('\n'));
+    return raw;
+}
+
+std::function<void(QVariant const&)> TextInputImpl::areaHandler(std::function<void(std::string)> handler) const {
+    if (!_multiline) {
+        return textHandler(std::move(handler));
+    }
+    return [this, handler = std::move(handler)](QVariant const& payload) {
+        if (handler) {
+            handler(toUtf8(reportedText(payload)));
+        }
+    };
+}
+
 void TextInputImpl::setOnChange(std::function<void(std::string)> onChange) {
-    relay().on(QStringLiteral("change"), textHandler(std::move(onChange)));
+    relay().on(QStringLiteral("change"), areaHandler(std::move(onChange)));
 }
 
 // The field reads `submits` to decide whether Enter stops at it; a multiline input, which never submits, declares no
@@ -218,7 +245,7 @@ void TextInputImpl::setOnSubmit(std::function<void(std::string)> onSubmit) {
 }
 
 void TextInputImpl::setOnCommit(std::function<void(std::string)> onCommit) {
-    relay().on(QStringLiteral("commit"), textHandler(std::move(onCommit)));
+    relay().on(QStringLiteral("commit"), areaHandler(std::move(onCommit)));
 }
 
 std::string TextInputImpl::shownText() const {

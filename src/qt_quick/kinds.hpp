@@ -81,6 +81,12 @@ public:
     void moveCursor(std::size_t position) const;
 
 private:
+    /// The text a change or a commit reports: @p payload, or for a multiline area its document's raw text, whose
+    /// no-break spaces `TextArea.text` gives back as plain ones.
+    [[nodiscard]] QString reportedText(QVariant const& payload) const;
+    /// A handler of the area's text that reports what `reportedText` reads.
+    [[nodiscard]] std::function<void(QVariant const&)> areaHandler(std::function<void(std::string)> handler) const;
+
     bool _multiline;
 };
 
