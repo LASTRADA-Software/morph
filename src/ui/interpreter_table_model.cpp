@@ -39,6 +39,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
         if (model.statusShown) {
             status.message = model.message.get();
             status.entries = model.entries.get();
+            // A refused edit says why while its cell has focus, as a cell of any other grid does.
+            if (status.message.empty() && model.focusedError) {
+                status.message = model.focusedError();
+            }
         }
         // The standing states, in the order saving, failed, unmatched, joined by ". ".
         static_cast<void>(model.marksRevision.get());
@@ -378,8 +382,19 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     source.rows = model.rows;
     // The cells' drafts, once an editable table's grid is made below: a plain cell shows its draft while one is held.
     auto const drafts = std::make_shared<std::weak_ptr<ModelGridSource>>();
+    // A cell whose edit was refused says why as its tooltip, over any other the cell has.
+    auto const editError = [&model, drafts, shown](std::size_t column, Value const& record, CellAccent& accent) {
+        std::shared_ptr<ModelGridSource> const grid = drafts->lock();
+        Value const* const rowKey = grid != nullptr ? record.field(model.keyColumn) : nullptr;
+        if (rowKey == nullptr) {
+            return;
+        }
+        if (std::optional<std::string> error = grid->error(keyOf(*rowKey), shown->at(column).info.id)) {
+            accent.tooltip = std::move(*error);
+        }
+    };
     source.cellView = [this, ctx, &node, &model, parts, roles, textOfCell, accentOf, cellExprs, exprScope, drafts,
-                       shown](std::size_t column, reactive::Signal<Value> const& row) -> Node {
+                       shown, editError](std::size_t column, reactive::Signal<Value> const& row) -> Node {
         DocNode const* const part = column < parts.size() ? parts.at(column) : nullptr;
         std::span<DocNodePtr const> const cell = part != nullptr ? part->nodes("cell") : std::span<DocNodePtr const>{};
         if (!cell.empty()) {
@@ -403,8 +418,11 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             // The cell owns its scope for as long as its node lives.
             auto const owner =
                 std::make_shared<std::pair<Node, std::shared_ptr<RtScope>> const>(lowerAll(cell, rowCtx), scope);
-            return accentedCell(Node{owner, owner->first.get()}, slotProp<CellAccent>([&row, column, accentOf, scope] {
-                                    return accentOf(column, row.get(), scope.get());
+            return accentedCell(Node{owner, owner->first.get()},
+                                slotProp<CellAccent>([&row, column, accentOf, scope, editError] {
+                                    CellAccent accent = accentOf(column, row.get(), scope.get());
+                                    editError(column, row.get(), accent);
+                                    return accent;
                                 }));
         }
         CellExprs const& exprs = cellExprs->at(column);
@@ -424,8 +442,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             }),
             .role = roles.at(column),
         });
-        return accentedCell(std::move(text), slotProp<CellAccent>([&row, column, accentOf, cellScope] {
-                                return accentOf(column, row.get(), cellScope.get());
+        return accentedCell(std::move(text), slotProp<CellAccent>([&row, column, accentOf, cellScope, editError] {
+                                CellAccent accent = accentOf(column, row.get(), cellScope.get());
+                                editError(column, row.get(), accent);
+                                return accent;
                             }));
     };
     ExprPtr const toneExpr = node.prop("rowTone");
@@ -1062,6 +1082,13 @@ std::shared_ptr<GridController> ScreenCore::editableModelTable(
             cells->setFormat(std::move(format));
         });
     }));
+    model.focusedError = [weak, weakCells = std::weak_ptr<ModelGridSource>{grid}] {
+        std::shared_ptr<GridController> const live = weak.lock();
+        std::shared_ptr<ModelGridSource> const edited = weakCells.lock();
+        std::optional<CellRef> const focused =
+            live != nullptr && edited != nullptr ? live->focus() : std::optional<CellRef>{};
+        return focused ? edited->error(focused->key, focused->column).value_or(std::string{}) : std::string{};
+    };
     controller->keepAlive(held);
     source.rows = std::shared_ptr<TableRows>(grid, &grid->view());
     // Every cell is the column's own, so each draws its marks: no default cell is shared across columns.

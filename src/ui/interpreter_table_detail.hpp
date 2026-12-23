@@ -474,6 +474,9 @@ struct ModelTable {
     std::unique_ptr<table::CellEdits> edits;
     /// The mounted table's cells as a grid, while an editable table is mounted.
     std::weak_ptr<ModelGridSource> editGrid;
+    /// The focused cell's error while an editable table is mounted, which the status line shows when it has no
+    /// message of its own. Tracked.
+    std::function<std::string()> focusedError;
     /// Last, so it is the first to go: no load, timer or post reaches a half-destroyed table.
     async::CallbackScope scope;
 };
