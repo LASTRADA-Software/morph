@@ -1163,15 +1163,38 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
             })
             .onError([this, weak, generation](std::exception_ptr const& error) {
                 auto const held = weak.lock();
-                if (held && held->generation == generation) {
-                    settleFailure(*held, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
-                                  classify(error), detail::refusalValue(error));
+                if (!held || held->generation != generation) {
+                    return;
                 }
+                // Queries with one key share one fetch, sent through the channel of the query that asked first. That
+                // channel closing with its screen says nothing about the read: the entry fetches again through a
+                // query still mounted on it, or when one mounts.
+                if (channelClosed(error)) {
+                    _runtime->batch([&] {
+                        held->pending.set(false);
+                        held->stale = true;
+                        held->refetchAfter = false;
+                        refetchMounted(*held);
+                    });
+                    return;
+                }
+                settleFailure(*held, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
+                              classify(error), detail::refusalValue(error));
             });
     } catch (...) {
         std::exception_ptr const error = std::current_exception();
         settleFailure(*entry, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
                       classify(error), detail::refusalValue(error));
+    }
+}
+
+bool Session::channelClosed(std::exception_ptr const& error) {
+    try {
+        std::rethrow_exception(error);
+    } catch (::morph::backend::HandlerDestroyedError const&) {
+        return true;
+    } catch (...) {
+        return false;
     }
 }
 

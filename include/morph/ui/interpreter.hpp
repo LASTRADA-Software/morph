@@ -1252,6 +1252,11 @@ private:
     /// @param body The body.
     void sendWatch(std::string_view kind, wire::WatchBody const& body) const;
 
+    /// @brief Whether a fetch failed because the channel it went through closed with its screen.
+    /// @param error The failure.
+    /// @return Whether it did.
+    [[nodiscard]] static bool channelClosed(std::exception_ptr const& error);
+
     /// @brief Queues again each topic of a failed `watch` that is still wanted, for the next flush to send.
     /// @param body The failed request's body.
     void requeueWatch(wire::WatchBody const& body);

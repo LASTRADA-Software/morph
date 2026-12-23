@@ -258,6 +258,10 @@ canonical body is the body's JSON with record fields in name order.
   with `refetchAfter` set fetches once more as a successful one does, since the change or the reconnect
   that marked it may be what cures the failure. An entry no query uses when its fetch settles stays
   stale, and fetches when a query mounts on it.
+- **A shared fetch outlives the screen that sent it.** Queries with one key share one entry and one fetch, sent
+  through the channel of the query that asked first. When that channel closes with its screen and fails the call
+  with `HandlerDestroyedError`, the failure is not the read's: the entry is never put in error, and fetches again
+  through a query still mounted on it, or when one mounts.
 - **Eviction.** An entry no mounted query uses is dropped `keepUnused` after its last user left. Without
   a scheduler, entries are kept.
 - **Secrets.** An action's `secretFields` are removed from what its entry keeps.

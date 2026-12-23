@@ -19,6 +19,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/core/backend.hpp>
 #include <morph/core/detail/result_walker.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/table/description.hpp>
@@ -419,5 +420,32 @@ TEST_CASE("clear_sends_its_unwatches_so_the_next_read_watches_again", "[ui][inte
     REQUIRE(h.watches.size() >= 2);
     CHECK(h.watches.back().kind == "watch");
     CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+}
+
+namespace {
+
+// One query over a shared instance of a stateless model, so two screens share its entry and its fetch.
+constexpr char const* kSharedRead = R"({
+  "vocab": "ui/1", "id": "shared",
+  "models": { "c": { "type": "Lims_ClientModel", "instance": "shared" } },
+  "queries": { "rows": { "model": "c", "action": "Lims_ClientList" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "query": "rows" } ] } },
+    { "kind": "text", "testId": "failure", "text": { "fn": "coalesce", "args": [ { "error": "rows" }, "-" ] } } ] } })";
+
+}  // namespace
+
+// Mutation: settle a closed channel's failure as the read's (the other screen shows the error and nothing fetches).
+TEST_CASE("a_shared_fetch_whose_channel_closed_fetches_again_through_a_mounted_query", "[ui][interpreter][cache]") {
+    Harness h;
+    auto first = h.mount(kSharedRead);
+    auto second = h.mount(kSharedRead);
+    REQUIRE(h.dispatcher.count("Lims_ClientList") == 1);
+    first.reset();
+    h.failWith(0, std::make_exception_ptr(morph::backend::HandlerDestroyedError{}));
+    REQUIRE(h.dispatcher.count("Lims_ClientList") == 2);
+    h.reply(1, "[1]");
+    CHECK(ui::testing::readJson(*second, R"({"error": "rows"})") == "null");
+    CHECK(ui::testing::readJson(*second, R"({"query": "rows"})") == "[1]");
 }
 
