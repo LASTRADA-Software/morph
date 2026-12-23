@@ -1350,11 +1350,11 @@ TEST_CASE("compareSchemas: additionalProperties opening, closing and holding a s
                   {{Kind::Widened, "/a", "additional properties now allowed", false}});
     expectChanges(make("false"), make("true"), Direction::Output,
                   {{Kind::Widened, "/a", "additional properties now allowed", true}});
-    // A schema in place of a flag cannot be classified, unless both sides say the same.
+    // A schema in place of a flag cannot be classified; two schemas are walked as `items` are.
     auto const schema = make(R"({"type":"string"})");
     expectNone(schema, schema);
     expectChanges(schema, make(R"({"type":"integer"})"), Direction::Input,
-                  {{Kind::Unclassified, "/a", R"(keyword "additionalProperties" changed)", true}});
+                  {{Kind::Retyped, "/a/additionalProperties", "type string -> integer", true}});
     expectChanges(make(""), schema, Direction::Input,
                   {{Kind::Unclassified, "/a", R"(keyword "additionalProperties" changed)", true}});
     expectChanges(schema, make(""), Direction::Input,
@@ -1547,4 +1547,35 @@ TEST_CASE("compareSchemas: two sides recursive at alternating depths terminate",
         R"("C":{"type":"object","properties":{"n":{"type":"object","properties":{"n":{"$ref":"#/$defs/C"}}}}})");
     expectNone(everySecond, offByOne);
     expectNone(offByOne, everySecond);
+}
+
+TEST_CASE("compareSchemas: a property's own bound over a definition's exact bound is compared, not the definition's",
+          "[forms][schema-compare]") {
+    // A 64-bit member: its definition carries the exact range, the property its own bound.
+    std::string const defs =
+        R"("$defs":{"int64_t":{"type":"integer","minimum":-9223372036854775808,"x-exactMinimum":"-9223372036854775808",)"
+        R"("maximum":9223372036854775807,"x-exactMaximum":"9223372036854775807"}})";
+    auto const make = [&defs](std::string const& own) {
+        return R"({"type":"object","properties":{"a":{"$ref":"#/$defs/int64_t")" + own + R"(}},"required":[],)" +
+               defs + "}";
+    };
+    expectOne(make(R"(,"minimum":0)"), make(R"(,"minimum":10)"), SchemaChangeKind::Narrowed, true, false);
+    expectOne(make(R"(,"maximum":10)"), make(R"(,"maximum":20)"), SchemaChangeKind::Widened, false, true);
+    expectOne(make(""), make(R"(,"minimum":0)"), SchemaChangeKind::Narrowed, true, false);
+    CHECK(changes(make(R"(,"minimum":0)"), make(R"(,"minimum":0)"), SchemaDirection::Input).empty());
+}
+
+TEST_CASE("compareSchemas: a map's value schema behind a reference is walked, not compared as text",
+          "[forms][schema-compare]") {
+    auto const make = [](std::string_view type) {
+        return R"({"type":"object","properties":{"a":{"type":"object","additionalProperties":{"$ref":"#/$defs/Row"}}},)"
+               R"("required":[],"$defs":{"Row":{"type":"object","properties":{"m":{"type":")" +
+               std::string{type} + R"("}},"required":[]}}})";
+    };
+    auto const input = changes(make("integer"), make("string"), SchemaDirection::Input);
+    REQUIRE(input.size() == 1);
+    CHECK(input.front().kind == SchemaChangeKind::Retyped);
+    CHECK(input.front().pointer == "/a/additionalProperties/m");
+    CHECK(input.front().breaking);
+    CHECK(changes(make("integer"), make("integer"), SchemaDirection::Input).empty());
 }

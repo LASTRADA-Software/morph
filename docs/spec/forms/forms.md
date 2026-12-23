@@ -2717,6 +2717,10 @@ among the `type` names for an optional, `oneOf` of `const` for an enum, and `$re
   its target. A `$ref`'s text and the `$defs` keys never count, because glaze inlines a type used once and moves it to
   `$defs` when it is used twice; a type that moved reports nothing. The same holds wherever a schema is compared: the
   values of a keyword in no table are compared with every `$ref` followed, never as text.
+  A `$ref`'s own `minimum` or `maximum` replaces the target's whole bound on that side, its exact companion included,
+  as the form engine reads it, so a 64-bit member's own bound is compared and never the type's range beneath it. A
+  map's value schemas (`additionalProperties` as an object) are walked as `items` are, under
+  `/<property>/additionalProperties`.
 - **Each `$ref` is followed once per path**: a reference already followed on the way down stands for a recursive type
   and is not entered again, so a recursive type terminates. When both sides of a pair reach such a reference, the pair
   is not compared further. When only one side does, that side is read through its definition once more and compared
