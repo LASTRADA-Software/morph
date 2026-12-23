@@ -372,9 +372,9 @@ MorphWidget {
             return
         }
         if (root.heading) {
-            let across = root.table ? root.table.lead : 0
-            for (const w of root.widths)
-                across += w
+            // Across the select column and every column: the table's own sum, since a table whose mount arranges
+            // the columns holds no `widths`.
+            const across = root.table ? root.table.columnsWidth : 0
             let tall = 0
             for (let i = 0; i < cells.children.length; ++i) {
                 const cell = cells.children[i]
@@ -385,6 +385,11 @@ MorphWidget {
             cells.implicitWidth = across
             cells.implicitHeight = tall + 2 * insetY
             const headingHeight = Math.max(tall + 2 * insetY, root.backgroundItem ? root.backgroundItem.implicitHeight : 0)
+            // Over a source the table sizes each row from what it measured, a heading's as any other.
+            if (root.table && root.table.sourceRows) {
+                root.measuredEpoch = root.table.arranged ? root.table.windowEpoch : -1
+                root.measuredHeight = headingHeight
+            }
             for (let i = 0; i < cells.children.length; ++i) {
                 const cell = cells.children[i]
                 cell.height = Math.min(cell.implicitHeight, tall)
@@ -593,7 +598,8 @@ MorphWidget {
     }
     function placeBackdrop() {
         const table = root.table
-        const shown = table && table.arranged && table.pinnedShown > 0 && table.pinnedEdge > 0
+        // A heading row's one cell goes across every column, so it pins nothing and has nothing to cover.
+        const shown = !root.heading && table && table.arranged && table.pinnedShown > 0 && table.pinnedEdge > 0
         if (shown && !root.pinnedBackdrop)
             root.pinnedBackdrop = pinnedBackdropComponent.createObject(cells)
         if (!root.pinnedBackdrop)
@@ -611,6 +617,10 @@ MorphWidget {
         const table = root.table
         if (!table || !table.arranged || table.pinnedShown === 0)
             return
+        if (root.heading) {
+            root.placeBackdrop()
+            return
+        }
         for (let i = 0; i < cells.children.length; ++i) {
             const cell = cells.children[i]
             const place = cell.measuredIndex >= 0 ? table.windowPlaces[cell.measuredIndex] : undefined
