@@ -1451,7 +1451,9 @@ through `dispatchExecute`.
     once, without waiting for the window, when `keyCount()` reaches
     `detail::kCoalesceKeyLimit` (256: one per key, one per whole-type record,
     one per instance topic), and before a `resync` a fan-out owes the
-    connection. A window of zero sends each fan-out at once.
+    connection. A window of zero sends each fan-out at once. When the timer
+    cannot be made (a process out of threads or descriptors), no window opens
+    and the queue must be sent at once; the next change tries a timer again.
   - *Size.* The key count is bounded and the keys' size is not, so a merged
     event can exceed `wire::kMaxEnvelopeBytes`. It is then sent with every
     record as a whole-type change, which names what changed in a few bytes per

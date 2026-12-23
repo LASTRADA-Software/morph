@@ -1922,11 +1922,21 @@ private:
             return;
         }
         std::uint64_t const window = ++_nextWindow;
+        try {
+            outbox.windowTimer =
+                strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
+                    postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
+                });
+        } catch (std::exception const& error) {
+            // The first timer makes a thread and its loop, which a process out of either cannot. A window no timer
+            // closes would hold this change and every later one back.
+            ::morph::log::logWarn("[remote] no timer for a connection's changes, so they are sent at once: {}",
+                                  error.what());
+            flushChanges(cid);
+            return;
+        }
+        // The timer's callback only posts to this strand, so it reads the number after it is set.
         outbox.window = window;
-        outbox.windowTimer =
-            strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
-                postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
-            });
     }
 
     /// @brief Sends connection @p cid's queue when its window @p window

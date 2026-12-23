@@ -37,6 +37,10 @@
 #include <utility>
 #include <vector>
 
+#if defined(__linux__)
+#include <sys/resource.h>
+#endif
+
 #include "test_support.hpp"
 
 // Glaze reflects member names through an external-linkage object, so these types cannot sit in an
@@ -1773,6 +1777,41 @@ TEST_CASE("burst_of_100_is_one_event", "[push][watch]") {
     REQUIRE(bodies.front().records.size() == 1U);
     CHECK(keysOf(bodies.front().records.front()) == numbered(100));
 }
+
+#if defined(__linux__)
+// Mutation: open the window before the timer is made (the change waits for a timer that does not exist).
+TEST_CASE("a_change_is_sent_at_once_when_its_timer_cannot_be_made", "[push][watch]") {
+    FanRig rig{std::chrono::milliseconds{0}, nullptr, ::morph::backend::ServerConfig{}.coalesceWindow};
+    auto const cid = rig.connect();
+    rig.watch(cid, records({"T_FanRow"}));
+    // The timer's loop takes descriptors: with a limit of zero no new one can be opened, and the open ones stay.
+    struct NoDescriptors {
+        NoDescriptors() {
+            REQUIRE(::getrlimit(RLIMIT_NOFILE, &before) == 0);
+            rlimit none = before;
+            none.rlim_cur = 0;
+            REQUIRE(::setrlimit(RLIMIT_NOFILE, &none) == 0);
+        }
+        ~NoDescriptors() { restore(); }
+        NoDescriptors(NoDescriptors const&) = delete;
+        NoDescriptors& operator=(NoDescriptors const&) = delete;
+        NoDescriptors(NoDescriptors&&) = delete;
+        NoDescriptors& operator=(NoDescriptors&&) = delete;
+        void restore() const { ::setrlimit(RLIMIT_NOFILE, &before); }
+        rlimit before{};
+    };
+    {
+        NoDescriptors const limited;
+        rig.fanOut(rowBurst(1), cid);
+        rig.flush();
+        limited.restore();
+        CHECK(rig.wire(cid).changes().size() == 1U);
+    }
+    // With descriptors again, changes are merged as before.
+    rig.fanOut(rowBurst(100), cid);
+    REQUIRE(::morph::testing::waitUntil([&] { return rig.wire(cid).changes().size() == 2U; }));
+}
+#endif
 
 TEST_CASE("changes_absorbs_updates_keys", "[push][watch]") {
     ChangeCoalescer queue;
