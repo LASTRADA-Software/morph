@@ -693,15 +693,19 @@ MorphWidget {
     Accessible.role: Accessible.Row
     Accessible.selected: selected
 
-    // A chord the table declares comes before the row's activation.
-    Keys.onReturnPressed: event => {
-        if (!root.heading && !root.summary && !(root.table && root.table.takeOwnChord(event)))
-            root.fire("activate", undefined)
+    // A chord the table declares comes before the row's activation; only a plain Return or Enter activates, and one
+    // with modifiers goes on to the ancestors' chords.
+    function activateKey(event: var) {
+        if (root.heading || root.summary || (root.table && root.table.takeOwnChord(event)))
+            return
+        if (!root.plainKey(event)) {
+            event.accepted = false
+            return
+        }
+        root.fire("activate", undefined)
     }
-    Keys.onEnterPressed: event => {
-        if (!root.heading && !root.summary && !(root.table && root.table.takeOwnChord(event)))
-            root.fire("activate", undefined)
-    }
+    Keys.onReturnPressed: event => root.activateKey(event)
+    Keys.onEnterPressed: event => root.activateKey(event)
 
     Loader {
         id: backgroundLoader

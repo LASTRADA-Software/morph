@@ -4490,3 +4490,24 @@ TEST_CASE("qt_quick widgets: a date input's picker button stays inside the field
     CHECK(button->width() == Catch::Approx(button->height()));
     CHECK(button->mapToItem(parent, QPointF{button->width(), 0}).x() <= parent->width() - 1 + 0.5);
 }
+
+// Mutation (QML): click the button on Return whatever the modifiers (the column's Ctrl+Enter never runs).
+TEST_CASE("qt_quick widgets: Enter with a modifier on a focused button runs the ancestor's chord, not the button",
+          "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    std::vector<std::string> chords;
+    column->setKeys({"Ctrl+Enter"}, [&chords](std::string const& chord) { chords.push_back(chord); });
+    auto button = scene.backend().createButton(column.get());
+    button->setLabel("Cancel");
+    int clicks = 0;
+    button->setOnClick([&clicks] { ++clicks; });
+    scene.settle();
+    button->focus();
+    scene.key(Qt::Key_Return, Qt::ControlModifier);
+    scene.settle();
+    CHECK(clicks == 0);
+    CHECK(chords == std::vector<std::string>{"Ctrl+Enter"});
+    scene.key(Qt::Key_Return);
+    CHECK(clicks == 1);
+}
