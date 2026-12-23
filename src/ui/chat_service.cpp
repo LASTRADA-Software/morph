@@ -436,12 +436,14 @@ struct ChatService::Shared {
         std::shared_ptr<IProviderCall> call;
         std::function<void()> pending;
         std::optional<::morph::async::detail::TimeoutScheduler::Handle> handle;
+        std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
             if (turn->state.status != TurnStatus::Running) {
                 return;
             }
             keepStoppedRound(*self, *turn);
+            seq = ++turn->seq;
             turn->state.status = status;
             turn->state.error = std::move(error);
             call = std::move(turn->call);
@@ -459,7 +461,7 @@ struct ChatService::Shared {
         if (call != nullptr) {
             call->cancel();
         }
-        announce(*self, *turn, status == TurnStatus::Failed ? "error" : "done",
+        announce(*self, *turn, seq, status == TurnStatus::Failed ? "error" : "done",
                  status == TurnStatus::Failed ? turn->state.error : std::string{});
     }
 
@@ -481,25 +483,22 @@ struct ChatService::Shared {
         }
     }
 
-    // A hint to the turn's connection. Lost events are expected, so nothing depends on this arriving.
+    // A hint to the turn's connection. Lost events are expected, so nothing depends on this arriving. Its number is
+    // taken under the lock the change it tells of is made under, so a state read at any moment holds exactly the
+    // changes up to the number it carries.
     struct EventExtras {
         std::string arguments;
         bool ok = false;
         bool newRound = false;
     };
 
-    static void announce(Shared& self, Turn& turn, std::string_view kind, std::string text) {
-        announce(self, turn, kind, std::move(text), EventExtras{.arguments = {}, .ok = false, .newRound = false});
+    static void announce(Shared& self, Turn const& turn, std::uint64_t seq, std::string_view kind, std::string text) {
+        announce(self, turn, seq, kind, std::move(text), EventExtras{.arguments = {}, .ok = false, .newRound = false});
     }
 
-    static void announce(Shared& self, Turn& turn, std::string_view kind, std::string text, EventExtras extras) {
-        std::shared_ptr<backend::RemoteServer> server;
-        std::uint64_t seq = 0;
-        {
-            std::scoped_lock const lock{self.mutex};
-            server = self.server.lock();
-            seq = ++turn.seq;
-        }
+    static void announce(Shared& self, Turn const& turn, std::uint64_t seq, std::string_view kind, std::string text,
+                         EventExtras extras) {
+        auto const server = serverOf(self);
         if (server == nullptr) {
             return;
         }
@@ -1176,14 +1175,17 @@ struct ChatService::Shared {
                 return;
             }
             bool newRound = false;
+            std::uint64_t seq = 0;
             {
                 std::scoped_lock const lock{self->mutex};
                 if (turn->state.status != TurnStatus::Running) {
                     return;
                 }
                 newRound = addText(*turn, piece);
+                seq = ++turn->seq;
             }
-            announce(*self, *turn, "text", piece, EventExtras{.arguments = {}, .ok = false, .newRound = newRound});
+            announce(*self, *turn, seq, "text", piece,
+                     EventExtras{.arguments = {}, .ok = false, .newRound = newRound});
         };
         sink.done = [self, turn](std::expected<Response, std::string> outcome) {
             auto const held = std::make_shared<std::expected<Response, std::string>>(std::move(outcome));
@@ -1216,15 +1218,17 @@ struct ChatService::Shared {
         }
         bool announceText = false;
         bool newRound = false;
+        std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
             if (!turn->roundStreamed && !outcome->text.empty()) {
                 newRound = addText(*turn, outcome->text);
+                seq = ++turn->seq;
                 announceText = true;
             }
         }
         if (announceText) {
-            announce(*self, *turn, "text", outcome->text,
+            announce(*self, *turn, seq, "text", outcome->text,
                      EventExtras{.arguments = {}, .ok = false, .newRound = newRound});
         }
         turn->messages.push_back(Message{.role = "assistant",
@@ -1341,6 +1345,7 @@ struct ChatService::Shared {
         // A failed call accepted nothing, whatever it carries. A turn that stopped meanwhile records nothing, as
         // `remember` does: the status is read under the lock the draft is set under.
         bool const accepted = outcome.draft && !outcome.isError;
+        std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
             if (turn->state.status != TurnStatus::Running) {
@@ -1348,10 +1353,11 @@ struct ChatService::Shared {
             }
             if (accepted) {
                 turn->state.draft = *outcome.draft;
+                seq = ++turn->seq;
             }
         }
         if (accepted) {
-            announce(*self, *turn, "draft", *outcome.draft);
+            announce(*self, *turn, seq, "draft", *outcome.draft);
         }
         report(self, turn, call, !outcome.isError, outcome.text, std::move(outcome.stop));
     }
@@ -1403,8 +1409,10 @@ struct ChatService::Shared {
     // NOLINTNEXTLINE(misc-no-recursion): each pass takes one pending call, and maxToolCallsPerTurn bounds them.
     static void report(std::shared_ptr<Shared> const& self, TurnPtr const& turn, ToolCall const& call, bool succeeded,
                        std::string const& text, std::optional<std::string> stop = std::nullopt) {
+        std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
+            seq = ++turn->seq;
             ToolStep step{.name = call.name,
                           .ok = succeeded,
                           .message = bounded(text, kStepMessageBytes),
@@ -1419,7 +1427,7 @@ struct ChatService::Shared {
                                .isError = !succeeded});
             }
         }
-        announce(*self, *turn, "tool", call.name,
+        announce(*self, *turn, seq, "tool", call.name,
                  EventExtras{
                      .arguments = bounded(call.argumentsJson, kStepMessageBytes), .ok = succeeded, .newRound = false});
         if (stop) {

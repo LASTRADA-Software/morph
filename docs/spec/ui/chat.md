@@ -344,7 +344,9 @@ session. It runs on the owner, and takes the source's exchange, the current sess
 - **The probe.** `probe()` sends `ui-chat-state` with no turn. An `ok` means this server offers this principal a chat; any
   other answer means it does not, which is not a fault to report.
 - **State beats events.** It reads `TurnState` when a turn starts, when an event says one ended, and on `resync`. What it
-  reads replaces what events built, and `TurnState::seq` says which events it already covers.
+  reads replaces what events built, and `TurnState::seq` says which events it already covers: the server must take an
+  event's number in the same step as it makes the change the event tells of, so a state holds exactly the changes up to
+  its `seq`.
 - **An announced end always ends the turn.** The server announces a turn's end once, so the read that follows is the only
   way the turn ends. A failed read of it (an error reply, a transport failure, a state that does not parse) is read
   again, and the third failure in a row ends the turn with `the end of this turn could not be read: <reason>`, so the

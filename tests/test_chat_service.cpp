@@ -2030,3 +2030,67 @@ TEST_CASE("chat: visitors of a server that does not authenticate do not share a 
     static_cast<void>(rig.finished(rig.start(Rig::turnOn(firstId, "more"), first, ""), first, ""));
     CHECK(rig.fake->requests().back().messages.size() == 3);
 }
+
+namespace {
+
+// Streams its answer in pieces of one letter before it returns.
+class LetterProvider final : public chat::IProvider {
+public:
+    static constexpr std::size_t kLetters = 20'000;
+    struct Call final : chat::IProviderCall {
+        void cancel() override {}
+    };
+    [[nodiscard]] std::shared_ptr<chat::IProviderCall> stream(chat::Request /*request*/,
+                                                              chat::ProviderSink sink) override {
+        for (std::size_t sent = 0; sent < kLetters; ++sent) {
+            sink.text("a");
+        }
+        sink.done(chat::Response{.text = std::string(kLetters, 'a'), .calls = {}, .opaque = {}});
+        return std::make_shared<Call>();
+    }
+};
+
+}  // namespace
+
+// Mutation: the event's number taken in a lock of its own, after the piece was added (a state holds a letter more than
+// its number says).
+TEST_CASE("chat: a state read while an answer streams holds exactly the pieces its number covers", "[ui][chat]") {
+    Rig rig{{}, true, std::make_shared<LetterProvider>()};
+    auto const cid = rig.gui();
+    std::uint64_t const turn = rig.start(Rig::turnOn(rig.instance(cid), "Spell it"), cid);
+    // The moment between a piece and its number is short. Several readers that ask the service without a pause are
+    // waiting for its lock at nearly every one, so a read lands there.
+    std::atomic<std::size_t> apart{0};
+    std::atomic<std::size_t> streaming{0};
+    std::atomic<std::size_t> unread{0};
+    {
+        std::vector<std::jthread> readers;
+        for (int reader = 0; reader < 3; ++reader) {
+            readers.emplace_back([&] {
+                Authorizer const authorizer;
+                wire::Envelope env;
+                env.kind = std::string{chat::kStateKind};
+                env.body = chat::writeMessage(chat::StateRequest{.turnId = turn});
+                env.session.token = "alice";
+                env.session.principal = "alice";
+                while (true) {
+                    auto const state =
+                        chat::readTurnState(wire::decode(rig.chatService->handle(env, authorizer)).body);
+                    if (!state) {
+                        ++unread;
+                        return;
+                    }
+                    if (state->status != chat::TurnStatus::Running) {
+                        return;
+                    }
+                    ++streaming;
+                    apart += state->text.size() == state->seq ? 0U : 1U;
+                }
+            });
+        }
+    }
+    CAPTURE(streaming.load());
+    CHECK(unread == 0);
+    CHECK(streaming > 0);
+    CHECK(apart == 0);
+}
