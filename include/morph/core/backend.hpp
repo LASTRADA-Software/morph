@@ -563,7 +563,7 @@ struct IBackend {
     ///                `nullptr` to clear.
     virtual void setConnectHandler(const std::function<void()>& handler) { (void)handler; }
 
-    /// @brief Installs a callback invoked whenever the transport drops.
+    /// @brief Installs a callback invoked when an established connection drops.
     ///
     /// Fires before any reconnect is scheduled, so an observer sees the
     /// disconnected state even when a retry follows immediately — a status
@@ -977,7 +977,7 @@ public:
     }
 
     /// @brief Queues the installation on the wrapped backend.
-    /// @param handler Callable invoked whenever the transport drops; `nullptr` clears.
+    /// @param handler Callable invoked when an established connection drops; `nullptr` clears.
     void setDisconnectHandler(const std::function<void()>& handler) override {
         post([handler](detail::IBackend& inner) { inner.setDisconnectHandler(handler); });
     }
