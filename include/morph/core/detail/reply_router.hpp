@@ -5,10 +5,16 @@
 #include <cstdint>
 #include <functional>
 #include <glaze/glaze.hpp>
+#include <memory>
 #include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
+#include "../backend.hpp"
+#include "../completion.hpp"
 #include "../wire.hpp"
 
 /// @file
@@ -81,6 +87,41 @@ enum class ExecuteReplyKind : std::uint8_t {
         return ExecuteReplyKind::Timeout;
     }
     return ExecuteReplyKind::Error;
+}
+
+/// @brief Settles one matched `execute` reply: the deserialised value, a
+///        `TimeoutError`, or the reply's failure.
+///
+/// The one copy of this step for every client backend. A null @p deserialize
+/// is a broken `ActionCall`, reported as a `std::runtime_error` naming it; a
+/// deserialiser that throws settles with what it threw.
+///
+/// @param state        The call's completion state.
+/// @param deserialize  Reads an `ok` reply's body; may be null.
+/// @param reply        The decoded reply, already matched to the call.
+/// @param emptyMessage The text of a plain failure whose message is empty.
+inline void settleExecuteReply(::morph::async::detail::CompletionState<std::shared_ptr<void>>& state,
+                               std::shared_ptr<void> (*deserialize)(std::string_view),
+                               const ::morph::wire::Envelope& reply, std::string emptyMessage = {}) {
+    switch (classifyExecuteReply(reply)) {
+        case ExecuteReplyKind::Value:
+            try {
+                if (deserialize == nullptr) {
+                    throw std::runtime_error{"ActionCall::deserializeResult is null"};
+                }
+                state.setValue(deserialize(reply.body));
+            } catch (...) {
+                state.setException(std::current_exception());
+            }
+            return;
+        case ExecuteReplyKind::Timeout:
+            state.setException(std::make_exception_ptr(TimeoutError{}));
+            return;
+        case ExecuteReplyKind::Error:
+        default:  // only for -Wswitch-default: every enumerator is named
+            break;
+    }
+    state.setException(::morph::wire::executeFailure(reply, std::move(emptyMessage)));
 }
 
 /// @brief Routes a decoded incoming envelope that is a server-initiated

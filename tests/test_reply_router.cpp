@@ -27,6 +27,7 @@
 #include <memory>
 #include <morph/core/detail/reply_router.hpp>
 #include <morph/core/wire.hpp>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -287,4 +288,33 @@ TEST_CASE("PendingCallTable: ids allocated after a drain still do not collide wi
 
     auto const after = table.nextCallId();
     CHECK(after > before);
+}
+
+TEST_CASE("settleExecuteReply: an ok reply with a null deserializer settles with an error naming it",
+          "[reply_router][settle]") {
+    auto state = std::make_shared<::morph::async::detail::CompletionState<std::shared_ptr<void>>>();
+    ::morph::backend::detail::settleExecuteReply(*state, nullptr, ::morph::wire::makeOk(1, "{}"));
+    REQUIRE(state->error);
+    REQUIRE_FALSE(state->value.has_value());
+    try {
+        std::rethrow_exception(state->error);
+    } catch (const std::runtime_error& exc) {
+        CHECK(std::string{exc.what()} == "ActionCall::deserializeResult is null");
+    }
+}
+
+TEST_CASE("settleExecuteReply: a timeout reply is a TimeoutError, and an empty failure takes the backend's text",
+          "[reply_router][settle]") {
+    auto timedOut = std::make_shared<::morph::async::detail::CompletionState<std::shared_ptr<void>>>();
+    ::morph::backend::detail::settleExecuteReply(
+        *timedOut, nullptr, ::morph::wire::makeErr(std::string{::morph::wire::kExecuteTimeoutMessage}));
+    CHECK_THROWS_AS(std::rethrow_exception(timedOut->error), ::morph::backend::TimeoutError);
+
+    auto empty = std::make_shared<::morph::async::detail::CompletionState<std::shared_ptr<void>>>();
+    ::morph::backend::detail::settleExecuteReply(*empty, nullptr, ::morph::wire::makeErr(""), "malformed reply");
+    try {
+        std::rethrow_exception(empty->error);
+    } catch (const std::runtime_error& exc) {
+        CHECK(std::string{exc.what()} == "malformed reply");
+    }
 }

@@ -4243,25 +4243,9 @@ public:
             ::morph::wire::encode(env),
             [state, deser = std::move(deser)](const std::string& replyJson) mutable {
                 try {
-                    auto reply = ::morph::wire::decode(replyJson);
-                    // Triage shared with net::SocketBackend and
-                    // QtWebSocketBackend (detail/reply_router.hpp), so the
-                    // three cannot drift apart. The error text stays
-                    // backend-specific: this one substitutes "malformed reply"
-                    // for an empty message, which the socket backends do not.
-                    switch (detail::classifyExecuteReply(reply)) {
-                        case detail::ExecuteReplyKind::Value:
-                            state->setValue(deser(reply.body));
-                            break;
-                        case detail::ExecuteReplyKind::Timeout:
-                            throw TimeoutError{};
-                        case detail::ExecuteReplyKind::Error:
-                        default:
-                            // `default:` only because the project builds with
-                            // -Wswitch-default; every enumerator of the closed
-                            // ExecuteReplyKind is handled explicitly above.
-                            std::rethrow_exception(::morph::wire::executeFailure(reply, "malformed reply"));
-                    }
+                    // The step every client backend shares; this one names an
+                    // empty failure message "malformed reply".
+                    detail::settleExecuteReply(*state, deser, ::morph::wire::decode(replyJson), "malformed reply");
                 } catch (...) {
                     state->setException(std::current_exception());
                 }
