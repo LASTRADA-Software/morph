@@ -120,6 +120,16 @@ std::expected<void, TableError> validateDisplay(TableDescription const& descript
             return refuse(*named,
                           "the table names `" + *named + "` as a row's companion; a companion is a `Text` column");
         }
+        // A row's tone or lock never waits on a level: a row would recolour or unlock under the user's hands when
+        // the level loads.
+        auto const found = std::ranges::find(description.columns, *named,
+                                             [](TableColumn const& column) -> auto const& { return column.info.id; });
+        if (!named->empty() && found != description.columns.end() && !found->info.level.empty()) {
+            return refuse(*named, "the table names `" + *named +
+                                      "` as a row's companion; a row's companion is a "
+                                      "base-level column, and `" +
+                                      *named + "` is at level `" + found->info.level + "`");
+        }
     }
     return {};
 }
