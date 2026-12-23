@@ -913,9 +913,10 @@ private:
         std::string draft;
     };
 
-    // The field errors a reply names in its `errors` member, by the field's path: the first message of each entry. An
-    // entry that names no field of the form is left out. A failure's exception names none: a refusal's arguments are
-    // its sentence's.
+    // The field errors a reply names in its `errors` member, by the field's path: the first message of each entry. A
+    // row is resolved by its key when sent, so an entry for a row removed since is kept (under the reply's own path,
+    // which no field has) and the reply still refuses; an entry that names no field the body held is left out. A
+    // failure's exception names none: a refusal's arguments are its sentence's.
     [[nodiscard]] std::map<std::string, Refused, std::less<>> fieldErrorsOf(
         std::optional<std::string> const& reply) const;
 
@@ -1088,6 +1089,9 @@ private:
     std::vector<std::string> _loaded;
     /// @brief Each top-level field's snapshot when the explicit submission in flight was sent.
     std::vector<std::string> _sent;
+    /// @brief Each collection's row keys when the submission in flight was sent: a reply's `rows[i]` names the row
+    ///        that was i-th then, wherever it is now.
+    DeriveRound _sentRows;
     std::uint64_t _acceptedSuccesses = 0;
     /// @brief What each scalar held when the form was last loaded, by its path, and each row of a collection then.
     std::map<std::string, LoadedCell, std::less<>> _loadedCells;

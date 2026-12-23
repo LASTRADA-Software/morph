@@ -1167,6 +1167,10 @@ void FormSession::rememberSent() {
         for (auto const& field : _fields) {
             _sent.push_back(field->snapshot());
         }
+        _sentRows.rowKeys.clear();
+        for (auto const& field : _fields) {
+            collectRowKeys(*field, _sentRows.rowKeys);
+        }
     });
 }
 
@@ -1241,6 +1245,17 @@ std::map<std::string, FormSession::Refused, std::less<>> FormSession::fieldError
             message = entry.get_array().front().get_string();
         }
         if (message.empty()) {
+            continue;
+        }
+        if (path.contains('[')) {
+            // A row is named by its place in the body sent: resolve it through the keys the rows had then.
+            Resolved const sent = resolve(_sentRows, path);
+            if (sent.kind == Resolved::Kind::Found) {
+                out.insert_or_assign(sent.field->path(),
+                                     Refused{.message = std::move(message), .draft = sent.field->draft()});
+            } else if (sent.kind == Resolved::Kind::Dropped) {
+                out.insert_or_assign(path, Refused{.message = std::move(message), .draft = {}});
+            }
             continue;
         }
         try {

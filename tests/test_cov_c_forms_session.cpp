@@ -398,3 +398,39 @@ TEST_CASE("a member below the nesting depth travels as the JSON it was given", "
     CHECK(deepList.draft().contains("\"y\":3"));
     CHECK(deepList.edit(*morph::forms::detail::engine::parseJson("5")).has_value());
 }
+
+TEST_CASE("a reply's row error names the row that was sent, wherever it is when the reply arrives",
+          "[covc][forms][session]") {
+    constexpr std::string_view kSentRows = R"({"properties":{"rows":{"type":"array","x-order":0,
+      "items":{"type":"object","properties":{"mass":{"type":"integer"}},"required":["mass"]}}},
+      "required":["rows"],"x-submitMode":"explicit"})";
+    for (bool const removeFirst : {true, false}) {
+        CAPTURE(removeFirst);
+        Harness harness;
+        harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+        auto const form = harness.session("TestAction", kSentRows);
+        form->prefill(R"({"rows":[{"mass":1},{"mass":2}]})");
+        harness.settle();
+        auto& rows = form->field("rows");
+        REQUIRE(rows.rows().size() == 2);
+        auto const firstKey = rows.rows().front()->key();
+        auto const secondKey = rows.rows().back()->key();
+        form->submit();
+        harness.settle();
+        // While the call is in flight a row is removed: the reply's `rows[1]` is still the second row sent.
+        rows.removeRow(removeFirst ? firstKey : secondKey);
+        harness.settle();
+        std::string const reply = R"({"errors":{"rows[1].mass":"too heavy"}})";
+        harness.server.resolveSubmit(0, reply);
+        harness.settle();
+        CHECK_FALSE(form->saves(reply));
+        if (removeFirst) {
+            // The second row sent is the first now, and keeps its message.
+            CHECK(form->field("rows[0].mass").path() == "rows#" + std::to_string(secondKey) + ".mass");
+            CHECK(form->refusal("rows[0].mass") == std::optional<std::string>{"too heavy"});
+        } else {
+            // The row the error names is gone: no field shows it, and the remaining one is not blamed.
+            CHECK_FALSE(form->refusal("rows[0].mass"));
+        }
+    }
+}

@@ -433,7 +433,9 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
 - **A refused submission's fields.** A reply's `errors` member names them: an object from a field's path
   (`specimens[1].mass`, read as `field(path)` reads it) to a message, or to a list of messages of which the first is
   shown. Each is that field's refusal: `refusal(path)` (tracked) gives it while the field keeps the draft it had then;
-  a path the form has no field for is not shown. Such a reply did not save the record, so what it sent stays an
+  a path the form has no field for is not shown. A row index names the row that held that place in the body sent,
+  by its key, wherever it is when the reply arrives; an error for a row removed since is shown at no field, and the
+  reply still refuses (`saves` is `false`). Such a reply did not save the record, so what it sent stays an
   edit. The next reply replaces them, and a failure clears them. A failure names no field: a
   `model::ActionRefusal`'s arguments fill its sentence, and an argument whose name happens to be a field's path is
   not that field's error. A reply member named `errors` is reserved for field errors: an action whose reply carries
