@@ -292,3 +292,13 @@ TEST_CASE("cov rows: a date column filters a timestamp by its day, rounded down"
         CHECK(shownKeys(h, 4) == std::vector<std::int64_t>{3});
     }
 }
+
+// Mutation: the shown text of the kind the value has (a timestamp shows as a date-time) rather than the kind the
+// column declares: the day 1970-01-02 shows as "1970-01-02 00:00".
+TEST_CASE("cov rows: a date column shows a timestamp as the day it filters by", "[ui][interpreter][table][cov]") {
+    morph::ui::testing::TableHarness h;
+    auto const screen = h.mount(stampsDocument(2, R"("kind":"date")"));
+    setStamps(h, {86'400'000, -1});
+    CHECK(morph::ui::testing::cellText(h, 1, "at") == "1970-01-02");
+    CHECK(morph::ui::testing::cellText(h, 2, "at") == "1969-12-31");
+}
