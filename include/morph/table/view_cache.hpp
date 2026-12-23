@@ -161,7 +161,8 @@ public:
 
     /// @brief The entry of @p key valid for @p snapshot and @p levels, computing it when there is none.
     ///
-    /// An entry whose snapshot has the identity of @p snapshot and whose every level generation equals
+    /// An entry whose snapshot has the identity and the cell rules of @p snapshot and whose every level generation
+    /// equals
     /// @p levels' is a hit. Any other entry of the key is dropped, unless the request is not at least as new as it
     /// in every part (its @p newness and each order level's generation): such a request computes its view without
     /// displacing the entry. A miss
@@ -195,6 +196,7 @@ private:
     struct Running {
         ViewKey key;
         void const* identity = nullptr;
+        UnitRegistry const* rules = nullptr;
         std::vector<std::pair<std::string, std::uint64_t>> levels;
         std::shared_ptr<RowSnapshot const> snapshot;
         std::uint64_t newness = 0;

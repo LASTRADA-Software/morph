@@ -1270,6 +1270,10 @@ public:
         return _loaded ? static_cast<void const*>(this) : static_cast<void const*>(_rows.get());
     }
 
+    /// @brief The unit registry the measure members resolve through.
+    /// @return Its address; null without one.
+    [[nodiscard]] UnitRegistry const* cellRules() const override { return _units.get(); }
+
     /// @brief A row's key.
     /// @param row Row index.
     /// @return The key.

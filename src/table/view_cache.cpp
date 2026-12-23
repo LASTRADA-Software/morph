@@ -88,6 +88,7 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
                                  std::uint64_t newness) {
     std::vector<std::pair<std::string, std::uint64_t>> const wanted(levels.begin(), levels.end());
     auto const* const identity = snapshot->identity();
+    auto const* const rules = snapshot->cellRules();
     std::shared_ptr<Running> running;
     // Entries leaving the cache: released after the mutex, since the last of one may free a whole snapshot.
     std::vector<std::shared_ptr<ViewEntry const>> released;
@@ -95,7 +96,8 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         std::unique_lock lock{_mutex};
         if (auto const found = _entries.find(key); found != _entries.end()) {
             auto const& slot = found->second;
-            if (slot.entry->snapshot->identity() == identity && slot.entry->levels == wanted) {
+            if (slot.entry->snapshot->identity() == identity && slot.entry->snapshot->cellRules() == rules &&
+                slot.entry->levels == wanted) {
                 _hits.fetch_add(1);
                 _recency.splice(_recency.begin(), _recency, slot.recency);
                 auto entry = slot.entry;
@@ -112,7 +114,7 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         }
         _misses.fetch_add(1);
         for (auto const& other : _running) {
-            if (other->key == key && other->identity == identity && other->levels == wanted) {
+            if (other->key == key && other->identity == identity && other->rules == rules && other->levels == wanted) {
                 _waits.fetch_add(1);
                 auto const done = other->done;
                 lock.unlock();
@@ -122,6 +124,7 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         running = std::make_shared<Running>();
         running->key = key;
         running->identity = identity;
+        running->rules = rules;
         running->levels = wanted;
         running->snapshot = snapshot;
         running->newness = newness;
