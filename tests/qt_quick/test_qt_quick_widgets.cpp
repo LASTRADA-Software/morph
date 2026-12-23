@@ -4631,3 +4631,20 @@ TEST_CASE("qt_quick widgets: a value set over a half-typed date-time edit is not
     scene.settle();
     CHECK(changes.empty());
 }
+
+// Mutation (QML): leave the field's maximumLength at Qt's default (the value is cut at 32767 characters).
+TEST_CASE("qt_quick widgets: a single-line input keeps a value past 32767 characters", "[qt_quick]") {
+    Scene scene;
+    auto input = scene.backend().createTextInput(nullptr, ui::TextInputMode::SingleLine);
+    std::vector<std::size_t> lengths;
+    input->setOnChange([&lengths](std::string const& text) { lengths.push_back(text.size()); });
+    input->setText(std::string(40000, 'a'));
+    scene.settle();
+    CHECK(Scene::controlOf(*input).property("text").toString().size() == 40000);
+    scene.click(Scene::controlOf(*input));
+    scene.key(Qt::Key_End);
+    scene.key(Qt::Key_Backspace);
+    scene.settle();
+    REQUIRE_FALSE(lengths.empty());
+    CHECK(lengths.back() == 39999);
+}
