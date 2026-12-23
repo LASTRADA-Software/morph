@@ -1066,6 +1066,9 @@ void Session::clear() {
             detachQuery(*query);
         }
     });
+    // The unwatches go now: left queued, the next read of the same topic would cancel one instead of sending a
+    // watch, and the session after a sign-in would rely on a watch the server may never have held.
+    flushWatches();
 }
 
 void Session::prefetch(std::shared_ptr<ModelChannel> const& channel, std::string const& token,

@@ -194,7 +194,10 @@ canonical body is the body's JSON with record fields in name order.
   it: a record name for every record an entry's action returns, and `(model type, primary key)` for an
   entry read through a keyed shared alias whose action returns no record. A private instance needs no
   watch, because the server knows its owner. A count that leaves zero queues a `watch`, and one that
-  returns to zero (the entry evicted, or the cache cleared) queues an `unwatch`.
+  returns to zero (the entry evicted, or the cache cleared) queues an `unwatch`. `Session::clear()`
+  sends its `unwatch`es at once: left queued, the next read of the same topic would cancel one instead
+  of sending a `watch`, and the session after a sign-in must never rely on a watch the server was not
+  asked for under it.
     - **Watch before fetch.** `fetch` sends the queued changes first, on the same connection, so the
       server holds the watch before the read. A change committed before the read is in its value, and
       one committed after arrives as an event, which a mark during the fetch keeps.

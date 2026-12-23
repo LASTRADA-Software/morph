@@ -405,3 +405,19 @@ TEST_CASE("failed_watch_is_asked_for_again_at_the_next_read", "[ui][interpreter]
     CHECK(h.watches.back().callsBefore == 1);
 }
 
+// Mutation: leave the unwatches of `clear` queued (the next mount cancels one and sends no watch).
+TEST_CASE("clear_sends_its_unwatches_so_the_next_read_watches_again", "[ui][interpreter][cache]") {
+    Harness h{true};
+    {
+        auto screen = h.mount(kWatchedRows);
+        h.reply(0, kWatchedTwoRows);
+        REQUIRE(h.watches.size() == 1);
+        h.session.clear();
+        h.settle();
+    }
+    auto again = h.mount(kWatchedRows);
+    REQUIRE(h.watches.size() >= 2);
+    CHECK(h.watches.back().kind == "watch");
+    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+}
+
