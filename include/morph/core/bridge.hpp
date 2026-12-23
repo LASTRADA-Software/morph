@@ -679,14 +679,25 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
     using Handler = decltype(md::invokeExecute(std::declval<Model&>(), std::declval<Action&>()));
     Action& actionRef = *static_cast<Action*>(actionOwner.get());
     Handler task;
+    Model* model = nullptr;
     try {
         md::prepareAction<Model>(actionRef);
-        auto& model = holder.template into<Model>();
-        md::runGuardJournaled(holder, model, std::as_const(actionRef),
+        model = &holder.template into<Model>();
+        md::runGuardJournaled(holder, *model, std::as_const(actionRef),
                               [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); });
-        task = md::invokeExecute(model, actionRef);
     } catch (...) {
         done(nullptr, std::current_exception());
+        return;
+    }
+    // A handler that throws before it returns its Task (one that is not itself a coroutine) has failed as one whose
+    // Task throws has, and is journaled the same.
+    try {
+        task = md::invokeExecute(*model, actionRef);
+    } catch (...) {
+        auto const failure = std::current_exception();
+        md::journalFailure<Model, Action>(holder, failure,
+                                          [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); });
+        done(nullptr, failure);
         return;
     }
     md::startTaskHandler<R>(executor, std::move(task), std::move(token),

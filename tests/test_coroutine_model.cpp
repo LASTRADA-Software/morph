@@ -129,6 +129,10 @@ struct CoroValidated {
 struct CoroQuick {
     int x = 0;
 };
+/// A Task handler that is not itself a coroutine: it refuses a non-positive `x` before it makes its Task.
+struct CoroEarly {
+    int x = 0;
+};
 
 }  // namespace coro_test
 
@@ -136,6 +140,7 @@ using coro_test::CoroAwaitOther;
 using coro_test::CoroAway;
 using coro_test::CoroDetach;
 using coro_test::CoroDouble;
+using coro_test::CoroEarly;
 using coro_test::CoroForeign;
 using coro_test::CoroHold;
 using coro_test::CoroLog;
@@ -180,6 +185,7 @@ CORO_INT_ACTION(CoroAway, "Coro_Away")
 CORO_INT_ACTION(CoroDetach, "Coro_Detach")
 CORO_INT_ACTION(CoroValidated, "Coro_Validated")
 CORO_INT_ACTION(CoroQuick, "Coro_Quick")
+CORO_INT_ACTION(CoroEarly, "Coro_Early")
 #undef CORO_INT_ACTION
 
 template <>
@@ -431,6 +437,15 @@ struct CoroModel {
         }
         co_return ticks;
     }
+
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static): a handler is a member, as the bridge calls it.
+    core::async::Task<int> execute(CoroEarly action) {
+        if (action.x <= 0) {
+            throw std::invalid_argument{"refused before the task"};
+        }
+        return valueTask(action.x);
+    }
+    static core::async::Task<int> valueTask(int value) { co_return value; }
 
     core::async::Task<int> execute(CoroThrow action) {
         co_await morph::async::delay(scheduler(), 1ms);
@@ -1304,6 +1319,58 @@ TEST_CASE("dispatchAsync reports a Task handler's refused journal append as Acti
     REQUIRE(offered.size() == 1);
     REQUIRE(offered.front().outcome == morph::journal::Outcome::Succeeded);
     strands->close();
+}
+
+// Mutation: let the call that makes the Task share the guard's try, which journals nothing -> no entry on either path.
+TEST_CASE("a Task handler that refuses before it makes its Task is journaled as failed, as one whose Task throws is",
+          "[coroutine][model][action_log]") {
+    coro_test::SchedulerScope const timers;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto log = std::make_shared<coro_test::SuccessRefusingLog>();
+
+    SECTION("on a bridge's local backend") {
+        morph::exec::MainThreadExecutor exec;
+        morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), exec};
+        auto binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+        binding->typeId = "Coro_Model";
+        binding->modelFactory = [log] {
+            auto holder = morph::model::detail::ModelFactory::create<CoroModel>();
+            holder->attachActionLog(log, "coro-early");
+            return holder;
+        };
+        morph::bridge::BridgeHandler<CoroModel> handler{bridge, &exec, binding};
+        std::exception_ptr failure;
+        handler.execute(CoroEarly{}).then([](int) {}).onError([&](const std::exception_ptr& error) {
+            failure = error;
+        });
+        REQUIRE(pumpUntil(exec, [&] { return failure != nullptr; }));
+        CHECK(holds<std::invalid_argument>(failure));
+    }
+
+    SECTION("through dispatchAsync, as a server runs it") {
+        auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+        morph::exec::detail::ModelId const key{9};
+        auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+        morph::model::detail::ActionDispatcher dispatcher;
+        dispatcher.registerAction<CoroModel, CoroEarly>("Coro_Model", "Coro_Early");
+        auto holder = morph::model::detail::ModelFactory::create<CoroModel>();
+        holder->attachActionLog(log, "coro-early-remote");
+        std::promise<std::exception_ptr> outcome;
+        auto settled = outcome.get_future();
+        strands->post(key, [&] {
+            dispatcher.dispatchAsync(
+                "Coro_Model", "Coro_Early", *holder, "{}", executor, core::async::StopToken{},
+                [&](const std::string&, const std::exception_ptr& error) { outcome.set_value(error); });
+        });
+        REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+        CHECK(holds<std::invalid_argument>(settled.get()));
+        strands->close();
+    }
+
+    auto const offered = log->offered();
+    REQUIRE(offered.size() == 1);
+    CHECK(offered.front().outcome == morph::journal::Outcome::Failed);
+    CHECK(offered.front().actionType == "Coro_Early");
 }
 
 TEST_CASE("ActionGate queues an action that arrives during its drain behind the ones already waiting",

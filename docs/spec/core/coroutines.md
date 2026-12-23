@@ -389,7 +389,9 @@ unwinds and leaves the action gate as above.
 
 A Task handler is journalled when it completes: `Outcome::Succeeded` with the
 serialised `R`, or `Outcome::Failed` with the exception's `what()` when the
-handler threw. As for an ordinary handler, `Failed` means the model rejected the
+handler threw. A handler that is not itself a coroutine and throws before it
+returns its Task is journalled `Failed` the same, on the local path and through
+`dispatchAsync` alike. As for an ordinary handler, `Failed` means the model rejected the
 action and nothing else: once the Task has completed, the model's mutation has
 committed, and a failure to serialise `R` or to append the entry reaches the
 caller as `ActionRecordingError` and is not journalled as `Failed`. The
