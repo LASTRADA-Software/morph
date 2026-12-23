@@ -4122,8 +4122,9 @@ public:
     /// @throws std::runtime_error if the server replies with an error.
     std::vector<std::string> listInstances(const std::string& typeId) override {
         note("SimulatedRemoteBackend::listInstances");
-        auto reply = ::morph::wire::decode(
-            _server.handleInline(::morph::wire::encode(::morph::wire::makeInstances(typeId)), _cid));
+        auto env = ::morph::wire::makeInstances(typeId);
+        env.session = _session;
+        auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
         if (reply.kind != "ok") {
             std::rethrow_exception(::morph::wire::controlFailure("instances", reply.message));
         }

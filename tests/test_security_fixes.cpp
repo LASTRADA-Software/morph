@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "test_support.hpp"
 
@@ -444,4 +445,22 @@ TEST_CASE("RemoteServer::dispatchExecute: authorize() reads the verified princip
         CHECK(executeAs(signing, "admin", "").contains("err"));
         CHECK(executeAs(plain, "admin", "").contains("err"));
     }
+}
+
+TEST_CASE("SimulatedRemoteBackend::listInstances carries the session, so a verifying authorizer admits it",
+          "[remote][auth][security]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    const std::string secret = "sec-fix-key";
+    auto authz = std::make_shared<morph::session::SigningAuthorizer>(secret);
+    auto registry = makeEchoRegistry();
+    auto dispatcher = makeEchoDispatcher();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, authz, dispatcher, registry);
+    morph::backend::SimulatedRemoteBackend backend{*server};
+    morph::session::Context session;
+    session.token = morph::session::TokenIssuer{secret}.issue(
+        morph::session::SessionToken{.principal = "verified-user", .expiresAtMs = 9'999'999'999'999, .roles = {}});
+    backend.setSession(session);
+    std::vector<std::string> keys{"stale"};
+    REQUIRE_NOTHROW(keys = backend.listInstances("SEC_EchoModel"));
+    CHECK(keys.empty());
 }

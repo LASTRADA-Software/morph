@@ -204,7 +204,8 @@ them on the socket's thread, `SocketBackend` on its I/O loop.
 passed to `execute()` (see [bridge.md](bridge.md)), so `execute` envelopes
 always carry the current session. Control messages — `register`,
 `registerShared` and `attach` (`bindModel` with a key), `assign`
-(`assignPrimary`), and `deregister` (`deregisterModel`) — are different: each
+(`assignPrimary`), `deregister` (`deregisterModel`), `schemas` (`fetchActionSchemas`) and `instances`
+(`listInstances`) — are different: each
 is built directly inside the concrete backend, which has no other route to
 the `Bridge`'s session except `IBackend::setSession`. Every wire-backed
 implementation stamps the session `setSession` last installed onto these
