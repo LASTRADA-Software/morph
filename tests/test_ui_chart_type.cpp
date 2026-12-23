@@ -394,10 +394,10 @@ TEST_CASE("chart type: a composed position or band end at or below 0 on a logari
     for (Case const& one : {Case{.style = "test.origin", .scale = R"(, "xScale": "log")"},
                             Case{.style = "test.floor", .scale = R"(, "yScale": "log")"}}) {
         INFO(one.style);
-        std::string const series =
-            std::format(R"({{ "points": {{ "lit": [ {{"x": 1, "v": 2}}, {{"x": 2, "v": 3}} ] }},
+        std::string const style = std::format(R"(, "style": "{}")", one.style);
+        std::string const series = std::format(R"({{ "points": {{ "lit": [ {{"x": 1, "v": 2}}, {{"x": 2, "v": 3}} ] }},
             "x": {{ "row": "x" }}, "y": {{ "row": "v" }} {} }})",
-                        std::format(R"(, "style": "{}")", one.style));
+                                               style);
         std::string const plain = R"({ "points": { "lit": [ {"x": 1, "v": 2}, {"x": 2, "v": 3} ] },
             "x": { "row": "x" }, "y": { "row": "v" }, "joined": false })";
         Harness reference;
