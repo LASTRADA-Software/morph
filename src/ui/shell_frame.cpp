@@ -1045,7 +1045,8 @@ void ShellFrame::clearSearch() {
 }
 
 void ShellFrame::openHighlighted() {
-    if (!_highlight) {
+    // Hits the user cannot see are not opened: Escape hid the panel and kept them for when it opens again.
+    if (!_highlight || !hitsShown()) {
         return;
     }
     if (auto const place = hitAt(*_highlight)) {
@@ -1065,7 +1066,7 @@ void ShellFrame::searchChord(std::string const& chord) {
             showSearch();
         }
     } else if (chord == "Shift+Enter" || chord == "Alt+Enter") {
-        if (total != 0 && _handlers.onSearchOpenAll) {
+        if (total != 0 && hitsShown() && _handlers.onSearchOpenAll) {
             _handlers.onSearchOpenAll();
             clearSearch();
         }
@@ -1082,6 +1083,10 @@ void ShellFrame::searchChord(std::string const& chord) {
             _content->focus();
         }
     }
+}
+
+bool ShellFrame::hitsShown() const {
+    return _popoverOpen || (_compact && _parts.search.shown && !_searchText.empty());
 }
 
 void ShellFrame::showSearch() {

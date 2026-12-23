@@ -319,6 +319,8 @@ caption ends with the count.
   `kSearchOpenAllLimit` (10); the first one opened is the active tab (the client opens the first again last), and sources still in flight are not waited for. A
   terminal that sends Shift Enter as Enter uses **Alt Enter**. **Escape** closes the panel, leaving the text; Escape
   again clears the text; Escape on an empty field returns focus to the page; in the compact search overlay it closes the overlay.
+  While the panel is hidden, Enter and Shift Enter (or Alt Enter) open nothing: hits the user cannot see are never
+  opened, and typing shows the panel again.
 - The switcher and the principal's menu are menus: their keys are the renderer's.
 
 ## Loading, empty and error states
