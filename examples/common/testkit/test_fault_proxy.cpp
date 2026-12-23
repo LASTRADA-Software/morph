@@ -294,7 +294,7 @@ TEST_CASE("FaultProxy: an undecodable client frame is forwarded unreported, not 
         [&](std::uint64_t, ::morph::ladder::testkit::FaultProxy&) { observerCalled = true; });
 
     // A raw socket, not a QtWebSocketBackend: the backend only ever emits
-    // well-formed wire::Envelopes, so reaching onClientTextMessage's
+    // well-formed wire::Envelopes, so reaching onClientFrame's
     // undecodable-frame branch needs a client that can send genuine garbage.
     QWebSocket raw;
     QString reply;
@@ -308,7 +308,7 @@ TEST_CASE("FaultProxy: an undecodable client frame is forwarded unreported, not 
 
     raw.sendTextMessage(QStringLiteral("not-json-and-not-a-wire-envelope"));
 
-    // The garbage frame is still forwarded upstream (onClientTextMessage's
+    // The garbage frame is still forwarded upstream (onClientFrame's
     // undecodable branch only skips reporting it to the observer, per its own
     // comment) — the real server replies with its own protocol-level error,
     // proving the frame reached it rather than being silently swallowed here.
@@ -381,7 +381,7 @@ TEST_CASE("isValidIncomingConnection rejects null, accepts non-null", "[ladder][
 }
 
 // A real trusted upstream server never emits an undecodable reply, so
-// onUpstreamTextMessage's catch branch is otherwise unreachable from an
+// onUpstreamFrame's catch branch is otherwise unreachable from an
 // integration test — decodeCallIdOrZero is what's tested directly instead.
 // See its doc comment in fault_proxy.hpp.
 TEST_CASE("decodeCallIdOrZero round-trips a valid envelope's callId, and is 0 for garbage",
