@@ -1039,9 +1039,11 @@ MorphWidget {
             next = Math.min(rows.length - 1, at + page)
         if (next < 0 || (mods !== Qt.NoModifier && mods !== Qt.ShiftModifier))
             return false
-        const extend = mods === Qt.ShiftModifier
-        if (extend && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)
+        const shifted = mods === Qt.ShiftModifier
+        if (shifted && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)
             return false
+        // Shift extends a selection only where it can hold several rows; in `Single` it moves the current row alone.
+        const extend = shifted && root.multiple
         if (extend && at >= 0)
             rows[at].fire("anchor", undefined)
         root.focusRow(rows[next])

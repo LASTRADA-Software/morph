@@ -3698,3 +3698,28 @@ TEST_CASE("qt_quick table: a summary row is drawn on the summary surface", "[qt_
     CHECK(fill(*table.rows.at(1))->isVisible());
     CHECK_FALSE(fill(*table.rows.at(0))->isVisible());
 }
+
+// Mutation: extend with Shift whatever the selection mode (the Single table reports a selection).
+TEST_CASE("qt_quick table: Shift with an arrow in a Single table moves the current row and selects nothing",
+          "[qt_quick]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{1}, ui::Key{2}, ui::Key{3}}, ui::SelectionMode::Single);
+    table.table->setSelection({ui::Key{1}});
+    std::vector<std::vector<ui::Key>> reported;
+    table.table->setOnSelectionChange([&reported](std::vector<ui::Key> keys, ui::SelectionChange /*change*/) {
+        reported.push_back(std::move(keys));
+    });
+    scene.settle();
+    Scene::itemOf(*table.rows.at(0)).forceActiveFocus();
+    scene.key(Qt::Key_Down, Qt::ShiftModifier);
+    scene.settle();
+    CHECK(reported.empty());
+
+    // The control: the same keys extend a Multiple table's selection.
+    table.table->setSelectionMode(ui::SelectionMode::Multiple);
+    scene.settle();
+    Scene::itemOf(*table.rows.at(0)).forceActiveFocus();
+    scene.key(Qt::Key_Down, Qt::ShiftModifier);
+    scene.settle();
+    CHECK_FALSE(reported.empty());
+}
