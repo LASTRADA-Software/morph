@@ -43,10 +43,12 @@ std::string compactFilterJson(FilterSpec const& filters) {
     if (glz::read_json(dom, written)) {
         return written;
     }
-    std::function<void(glz::generic_u64&)> prune = [&prune](glz::generic_u64& node) {
+    // Inside a filter entry (an item of `include` or `exclude`) an empty text or list is an operand, not a default:
+    // `{"contains":""}` pruned to `{}` would set no operator, which the reader refuses. Only nulls go there.
+    std::function<void(glz::generic_u64&, bool)> prune = [&prune](glz::generic_u64& node, bool entry) {
         if (node.is_array()) {
             for (auto& item : node.get_array()) {
-                prune(item);
+                prune(item, entry);
             }
             return;
         }
@@ -57,14 +59,16 @@ std::string compactFilterJson(FilterSpec const& filters) {
         // NOLINTNEXTLINE(readability-qualified-auto): the iterator is a pointer in some standard libraries and a class in others.
         for (auto at = members.begin(); at != members.end();) {
             auto& value = at->second;
-            prune(value);
-            bool const empty = value.is_null() || (value.is_array() && value.get_array().empty()) ||
-                               (value.is_string() && value.get_string().empty()) ||
-                               (at->first == "combine" && value.is_string() && value.get_string() == "any");
+            prune(value, !entry && (at->first == "include" || at->first == "exclude"));
+            bool const empty =
+                value.is_null() ||
+                (!entry && ((value.is_array() && value.get_array().empty()) ||
+                            (value.is_string() && value.get_string().empty()) ||
+                            (at->first == "combine" && value.is_string() && value.get_string() == "any")));
             at = empty && at->first != "columns" ? members.erase(at) : std::next(at);
         }
     };
-    prune(dom);
+    prune(dom, false);
     return morph::json::write(dom).value_or(written);
 }
 
