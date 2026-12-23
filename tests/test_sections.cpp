@@ -431,3 +431,21 @@ TEST_CASE("SectionSet: destroying it with a dispatch in flight delivers nothing"
               morph::testing::WaitBudget{std::chrono::milliseconds{500}}) == false);
     CHECK(errors.load() == 0);
 }
+
+TEST_CASE("SectionSet: what is recorded is the draft that was sent, not the one held when the reply lands",
+          "[sections]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::testing::StepExecutor cbExec;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    morph::bridge::BridgeHandler<SecModel> handler{bridge, &cbExec};
+    morph::forms::SectionSet<SecModel, ProfileSection, PrefsSection> sections{handler};
+
+    recorder().clear();
+    sections.set<&SecProfile::name>("ada");
+    // Reset while the dispatch is in flight: its reply is delivered only by the drain below.
+    sections.reset<SecProfile>();
+    REQUIRE(sections.draft<SecProfile>().name.empty());
+    drain(cbExec);
+    CHECK(sections.resolved("SectionsTest_Profile.name") == std::string{R"("ada")"});
+    CHECK(sections.resolved("SectionsTest_Profile.id") == std::string{"3"});
+}

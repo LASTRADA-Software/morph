@@ -165,6 +165,9 @@ Capture happens on success only, in the dispatch's completion:
 - the submitted draft's fields are recorded first, then the result's fields,
   so a result field wins on a name collision — the result is what the model
   actually settled on, and is therefore what a dependent field should show;
+- the draft recorded is always the one that dispatch sent, kept with the call,
+  never the section's draft when the reply lands: a `reset<A>()` or a further
+  `set<>` while the call is in flight must not be recorded as accepted;
 - keys are `"<ActionTypeId>.<field>"`, the same vocabulary `Bind::path()` uses;
 - values are JSON-encoded, so `resolved("UpdateProfile.name")` yields
   `"\"ada\""` and `resolved("UpdateProfile.id")` yields `"3"`.
