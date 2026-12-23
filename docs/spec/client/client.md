@@ -54,7 +54,10 @@ dispatcher over its bridge (behind the offline queue), the catalog facts, the sc
 file side channel, the watcher, and the schemas of every model the catalog names.
 
 - `RemoteSource(url, timeout)` fetches the bundle from a server over the transport the frontend calls for; it sends
-  `ui-hello` again on each reconnect and calls its `onConnected` listeners.
+  `ui-hello` again on each reconnect and calls its `onConnected` listeners. A `ui-hello` the server refuses on a
+  reconnect must be sent again while that connection lasts, first after 1 s, then after twice as long each time up to
+  60 s, since a connection without it gets no events; the refusal is logged once for the connection. Once one is
+  accepted the `onConnected` listeners are called again, so what they watch and hold is current.
 - `LocalSource(LocalApp, LocalSetup)` runs a linked application in-process: its models over a `LocalBackend`, its
   bundle answered by a `UiService` in the same process and verified by the same client as a remote one.
 - **An in-process application's models are scoped to its `LocalApp`.** `LocalApp::dispatcher` and `LocalApp::registry`,

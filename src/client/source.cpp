@@ -10,6 +10,7 @@
 #include <memory>
 #include <morph/client/source.hpp>
 #include <morph/client/transport.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
@@ -35,6 +36,9 @@ namespace {
 
 // How often the offline queue is retried while it holds a call.
 constexpr std::chrono::seconds kReplayEvery{2};
+// How long a refused `ui-hello` waits before it is sent again: the first wait, and the longest it doubles to.
+constexpr std::chrono::milliseconds kHelloAgainFirst{1000};
+constexpr std::chrono::milliseconds kHelloAgainLongest{60000};
 
 // The locale a session starts in (`FormatContext::locale`), which the texts are asked in while the session names none.
 constexpr std::string_view kStartLocale = "en";
@@ -353,6 +357,7 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
         }
     });
     _exchange = guarded;
+    _scheduler = &context.scheduler();
     _store = std::make_shared<ui::MemoryBundleStore>();
 
     // Shared by the reload's answer and the timeout: whichever comes first is delivered, once.
@@ -530,15 +535,13 @@ void Source::signIn(std::string principal, std::string token, std::function<void
 void Source::signOut(std::function<void(bool)> done) { signIn(signedOutPrincipal(), {}, std::move(done)); }
 
 void Source::connected() {
+    ++_connects;
+    _helloAgain = {};
     // The first connect's `ui-hello` is the one `open` filed, and its answer loads the first bundle; every later
     // connect is a new connection, which negotiates events again. Only the handshake: the documents did not change
     // because the connection dropped.
     if (_loaded && _exchange) {
-        wire::Envelope hello;
-        hello.kind = std::string{ui::kHelloKind};
-        hello.session = _session;
-        hello.body = ui::detail::writeMessage(clientHello());
-        _exchange(std::move(hello), [](ui::ExchangeReply const&) {});
+        sayHello(kHelloAgainFirst, false);
         // Texts whose request did not arrive are asked for again on the new connection.
         if (_alive && _textsLocale.empty()) {
             reloadTexts();
@@ -547,6 +550,44 @@ void Source::connected() {
     // The listeners re-watch and refetch. Posted, not run here: a transport posts the bridge's reconnect handler to
     // this same owner right after the connect hook, so it runs first, clears the old connection's model ids and starts
     // rebinding, and a refetch then waits for its new binding. The `ui-hello` above still goes out before any watch.
+    tellConnected();
+}
+
+void Source::sayHello(std::chrono::milliseconds wait, bool again) {
+    wire::Envelope hello;
+    hello.kind = std::string{ui::kHelloKind};
+    hello.session = _session;
+    hello.body = ui::detail::writeMessage(clientHello());
+    _exchange(std::move(hello), [this, alive = std::weak_ptr<bool>{_alive}, connect = _connects, wait,
+                                 again](ui::ExchangeReply const& reply) {
+        if (auto const live = alive.lock(); !live || !*live || connect != _connects) {
+            return;
+        }
+        // An unanswered one is the connection's end: the next connect sends its own.
+        if (!reply) {
+            return;
+        }
+        if (reply->kind == "ok") {
+            if (again) {
+                tellConnected();
+            }
+            return;
+        }
+        if (!again) {
+            log::logWarn("[client] the server refused the handshake of a new connection, so it sends no changes: {}",
+                         reply->message);
+        }
+        if (_scheduler != nullptr) {
+            _helloAgain = _scheduler->after(wait, [this, alive, connect, wait] {
+                if (auto const live = alive.lock(); live && *live && connect == _connects && _exchange) {
+                    sayHello(std::min(wait * 2, kHelloAgainLongest), true);
+                }
+            });
+        }
+    });
+}
+
+void Source::tellConnected() {
     if (_bridge == nullptr) {
         return;
     }
@@ -600,6 +641,7 @@ void Source::close() {
     // A reply to a poll in flight is dropped with the session, so the next poll must not wait for it.
     _polling = false;
     _timeout = {};
+    _helloAgain = {};
     // The dispatcher and the bridge before what the concrete source made: the bridge's backend may run on it.
     _replay.reset();
     _queue.reset();

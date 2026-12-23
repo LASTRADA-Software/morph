@@ -326,6 +326,17 @@ private:
     void setOnline(bool online);
     // A connect, on the owner: `ui-hello` again once the first bundle loaded, then the listeners.
     void connected();
+    // Sends this connection's `ui-hello`. A refusal is reported once a connection and sent again after @p wait, then
+    // after longer; the answer of a hello sent again calls the connect listeners, whose watches brought no event while
+    // the connection had none negotiated.
+    void sayHello(std::chrono::milliseconds wait, bool again);
+    // Posts the connect listeners.
+    void tellConnected();
+    // Counts the connects, so an answer or a wait of an earlier connection does nothing.
+    std::uint64_t _connects = 0;
+    // The wait before a refused `ui-hello` is sent again.
+    reactive::TimerHandle _helloAgain;
+    reactive::Scheduler* _scheduler = nullptr;
     // Fetches the schemas of every model type the catalog names, then calls @p done; nothing after `close`.
     void loadSchemas(std::shared_ptr<bool> const& alive, std::function<void()> done);
     // The model types the loaded catalog names: its models, and the model of each action it has facts for.

@@ -808,6 +808,7 @@ public:
     std::vector<std::string> watchBodies;
     std::shared_ptr<std::function<void()>> connectHook;
     ConnectingBackend* backend = nullptr;
+    bool refuseHello = false;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     ReconnectingSource() = default;
@@ -840,6 +841,10 @@ protected:
                         answer.kind = "ok";
                         answer.body = "{}";
                         done(answer);
+                        return;
+                    }
+                    if (refuseHello && request.kind == "ui-hello") {
+                        done(morph::wire::makeErr("unauthorized", request.callId));
                         return;
                     }
                     done(morph::wire::decode(_service->handle(request, *morph::session::allowAllAuthorizer())));
@@ -886,6 +891,43 @@ TEST_CASE("remote_source_rehellos_then_rewatches_on_reconnect", "[client][source
         REQUIRE(pumpUntil(context.owner(), [&] { return !source.kinds.empty(); }));
         CHECK(source.kinds == std::vector<std::string>{"watch"});
         CHECK(log.problems.empty());
+    }
+    source.close();
+}
+
+// Mutations: the handshake's answer ignored (no second `ui-hello`); the listeners not called once it is accepted (no
+// watch follows it); an earlier connection's wait kept (two `ui-hello`s after the second connect's one second).
+TEST_CASE("remote_source_asks_again_when_a_reconnects_hello_is_refused", "[client][source][push]") {
+    FakeAppContext context;
+    morph::ui::testing::RecordingBackend screens;
+    ReconnectingSource source;
+    ShellLog log;
+    {
+        auto shell = morph::client::mountShell(context, screens, openAndWait(context, source), source, log.options());
+        REQUIRE(source.connectHook != nullptr);
+        auto const hellos = [&] { return std::ranges::count(source.kinds, std::string{"ui-hello"}); };
+        source.refuseHello = true;
+        source.kinds.clear();
+        (*source.connectHook)();
+        REQUIRE(pumpUntil(context.owner(), [&] { return hellos() == 1; }));
+        context.clock().advance(std::chrono::milliseconds{1000});
+        REQUIRE(pumpUntil(context.owner(), [&] { return hellos() == 2; }));
+        context.clock().advance(std::chrono::milliseconds{1000});  // the second wait is two seconds
+        CHECK(hellos() == 2);
+        // Another connection starts over.
+        (*source.connectHook)();
+        REQUIRE(pumpUntil(context.owner(), [&] { return hellos() == 3; }));
+        // Both connections told the listeners: a wait left here would count toward the answered handshake below.
+        REQUIRE(
+            pumpUntil(context.owner(), [&] { return std::ranges::count(source.kinds, std::string{"watch"}) == 2; }));
+        source.refuseHello = false;
+        source.kinds.clear();
+        context.clock().advance(std::chrono::milliseconds{1000});
+        REQUIRE(pumpUntil(context.owner(), [&] { return std::ranges::contains(source.kinds, std::string{"watch"}); }));
+        CHECK(hellos() == 1);
+        CHECK(source.kinds.front() == "ui-hello");
+        context.clock().advance(std::chrono::milliseconds{60000});
+        CHECK(hellos() == 1);
     }
     source.close();
 }
