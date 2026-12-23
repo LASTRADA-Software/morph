@@ -1588,6 +1588,21 @@ TEST_CASE("MORPH_REGISTER_SCREEN enrols at static initialisation and keeps refus
     CHECK(registry.refusals().front().path == "/view");
 }
 
+// Mutation: make the screen at once in enrollScreen (it is made before the registry is read).
+TEST_CASE("enrollScreen makes the screen at the registry's first read, not at registration",
+          "[ui][author][registration]") {
+    static int made = 0;
+    CHECK(ui::enrollScreen([] {
+        ++made;
+        return ui::screen("author.deferred", [](ui::Scope&) { return ui::spacer(); });
+    }));
+    CHECK(made == 0);
+    CHECK(ui::screenRegistry().find("author.deferred") != nullptr);
+    CHECK(made == 1);
+    CHECK(ui::screenRegistry().find("author.deferred") != nullptr);
+    CHECK(made == 1);
+}
+
 // Mutation: let fieldOf throw below a value that is not a named read, as it once did; every `get` case fails.
 TEST_CASE("a field of a computed value is read with get", "[ui][author]") {
     auto const xs = ui::ref("xs");

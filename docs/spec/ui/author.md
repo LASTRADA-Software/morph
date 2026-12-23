@@ -294,12 +294,18 @@ exception's text.
 
 The first failure is returned and nothing is kept. `enroll(screen)` does the same and keeps the
 refusal in `refusals()`; `MORPH_REGISTER_SCREEN(screen)` enrols into the process's
-`screenRegistry()` at static initialisation, where nothing could report a refusal, so a server's
-test asserts that `refusals()` is empty and `lost()` is zero. An exception at static
-initialisation cannot be caught, so `enroll` never throws: the macro's argument is an expression
-that `enroll` evaluates inside its own `try`, through a lambda, so making the screen is covered
-too, and anything thrown outside the builder (an allocation failure) is counted by `lost()`. The
-registry is filled during static initialisation and read afterwards; it is not synchronised.
+`screenRegistry()`, where nothing could report a refusal, so a server's test asserts that
+`refusals()` is empty and `lost()` is zero. At static initialisation the macro only keeps the
+screen's factory (`defer`); the screen is made, and enrolled, at the registry's first read — `find`,
+`size`, `refusals`, `lost`, `catalog` or `add` — in the order the factories were kept. Making a
+screen that names an action resolves the process's effects registry, which must not happen before
+every model, action and effect of every translation unit has registered; the order of static
+initialisers across translation units is unspecified, so the registry must never make a screen
+during it. An exception at static initialisation cannot be caught, so `defer` and `enroll` never
+throw: the macro's argument is an expression that `enroll` evaluates inside its own `try`, through a
+lambda, so making the screen is covered too, and anything thrown outside the builder (an allocation
+failure) is counted by `lost()`. The registry is filled during static initialisation and read
+afterwards; it is not synchronised, so its first read happens before a second thread reads it.
 `catalog()` answers `ui::Catalog` from every registered screen's facts, for a local-mode client.
 
 ## The catalog

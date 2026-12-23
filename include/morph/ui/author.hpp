@@ -6568,7 +6568,8 @@ public:
     /// @return The registered screen, or the first refusal: the builder's, the load-time validation's, an
     ///         accessibility rule's, or a duplicate id.
     std::expected<RegisteredScreen const*, Refusal> add(Screen const& screen) {
-        if (find(screen.id()) != nullptr) {
+        settle();
+        if (findSettled(screen.id()) != nullptr) {
             return std::unexpected(
                 Refusal{.document = screen.id(), .path = "/id", .reason = "a screen with this id is registered"});
         }
@@ -6626,14 +6627,71 @@ public:
         enroll([&screen] { return screen; });
     }
 
+    /// @brief Keeps a screen's factory, which `enroll` runs at the first read of the registry rather than now: what
+    ///        `MORPH_REGISTER_SCREEN` runs at static initialisation, where making a screen that names an action would
+    ///        resolve the process's registries before every model and action has registered.
+    ///
+    /// Never throws; a factory that cannot be kept is counted by `lost()`.
+    /// @tparam Make A callable that returns the `Screen`.
+    /// @param make Makes the screen, at the first read.
+    template <std::invocable Make>
+    void defer(Make make) noexcept {
+        try {
+            _pending.emplace_back(std::move(make));
+        } catch (...) {
+            ++_lost;
+        }
+    }
+
     /// @brief How many enrolments failed without a refusal to keep, because something threw outside the builder.
     /// @return The count.
-    [[nodiscard]] std::size_t lost() const noexcept { return _lost; }
+    [[nodiscard]] std::size_t lost() const noexcept {
+        settle();
+        return _lost;
+    }
 
     /// @brief A registered screen by id.
     /// @param screenId The id.
     /// @return The screen, or `nullptr`.
     [[nodiscard]] RegisteredScreen const* find(std::string_view screenId) const {
+        settle();
+        return findSettled(screenId);
+    }
+
+    /// @brief How many screens are registered.
+    /// @return The count.
+    [[nodiscard]] std::size_t size() const noexcept {
+        settle();
+        return _screens.size();
+    }
+
+    /// @brief The refusals `enroll` kept.
+    /// @return The refusals, in order.
+    [[nodiscard]] std::vector<Refusal> const& refusals() const noexcept {
+        settle();
+        return _refusals;
+    }
+
+    /// @brief The catalog of every model and action the registered screens name, for a local-mode client.
+    /// @return The catalog.
+    [[nodiscard]] Catalog catalog() const {
+        settle();
+        return _facts.catalog();
+    }
+
+private:
+    // Makes the screens `defer` kept, in the order they were kept. A read is what completes a deferred
+    // registration, so the readers are const while the registry they read is filled here.
+    void settle() const noexcept {
+        while (!_pending.empty()) {
+            std::function<Screen()> const make = std::move(_pending.front());
+            _pending.erase(_pending.begin());
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the registry itself is never a const object.
+            const_cast<ScreenRegistry*>(this)->enroll(make);
+        }
+    }
+
+    [[nodiscard]] RegisteredScreen const* findSettled(std::string_view screenId) const {
         for (auto const& registered : _screens) {
             if (registered->id == screenId) {
                 return registered.get();
@@ -6642,36 +6700,25 @@ public:
         return nullptr;
     }
 
-    /// @brief How many screens are registered.
-    /// @return The count.
-    [[nodiscard]] std::size_t size() const noexcept { return _screens.size(); }
-
-    /// @brief The refusals `enroll` kept.
-    /// @return The refusals, in order.
-    [[nodiscard]] std::vector<Refusal> const& refusals() const noexcept { return _refusals; }
-
-    /// @brief The catalog of every model and action the registered screens name, for a local-mode client.
-    /// @return The catalog.
-    [[nodiscard]] Catalog catalog() const { return _facts.catalog(); }
-
-private:
     std::vector<std::unique_ptr<RegisteredScreen>> _screens;
     std::vector<Refusal> _refusals;
     std::size_t _lost = 0;
     CatalogFacts _facts;
+    mutable std::vector<std::function<Screen()>> _pending;
 };
 
 /// @brief The process's screen registry, which `MORPH_REGISTER_SCREEN` enrols into.
 /// @return The registry.
 [[nodiscard]] MORPH_API ScreenRegistry& screenRegistry() noexcept;
 
-/// @brief Enrols a screen into the process's registry; what `MORPH_REGISTER_SCREEN` runs.
+/// @brief Enrols a screen into the process's registry; what `MORPH_REGISTER_SCREEN` runs. The screen is made at the
+///        registry's first read, after static initialisation, so every model and action is registered by then.
 /// @tparam Make A callable that returns the `Screen`.
 /// @param make Makes the screen, inside the registration.
 /// @return `true`, for the static initialiser that runs it.
 template <std::invocable Make>
 bool enrollScreen(Make const& make) noexcept {
-    screenRegistry().enroll(make);
+    screenRegistry().defer(make);
     return true;
 }
 
