@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+#include "elapsed.hpp"
+
 /// @file
 /// @brief What records a dictated clip, and the pure functions that make one: 16 kHz mono 16-bit PCM in a WAV
 ///        container, whatever the device offers, stopped at the server's bounds. Specified in `docs/spec/ui/chat.md`.
@@ -232,7 +234,7 @@ public:
         std::size_t const room = _capacity - _samples.size();
         std::size_t const taken = std::min(room, samples.size());
         _samples.insert(_samples.end(), samples.begin(), samples.begin() + static_cast<std::ptrdiff_t>(taken));
-        _full = _samples.size() >= _capacity || now - _start >= _limits.maxSeconds;
+        _full = _samples.size() >= _capacity || reachedLimit(now - _start, _limits.maxSeconds);
         return _full ? ClipState::Full : ClipState::Recording;
     }
 

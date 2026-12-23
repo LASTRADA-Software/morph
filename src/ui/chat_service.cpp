@@ -520,9 +520,10 @@ struct ChatService::Shared {
 
     // Drops finished transcriptions past their retention. The caller holds `mutex`.
     void forgetExpired() {
-        auto const cutoff = now() - options.limits.transcriptionRetention;
-        std::erase_if(transcriptions, [cutoff](auto const& held) {
-            return held.second->status != TranscriptionStatus::Running && held.second->finishedAt <= cutoff;
+        auto const current = now();
+        std::erase_if(transcriptions, [this, current](auto const& held) {
+            return held.second->status != TranscriptionStatus::Running &&
+                   reachedLimit(current - held.second->finishedAt, options.limits.transcriptionRetention);
         });
     }
 

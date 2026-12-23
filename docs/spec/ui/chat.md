@@ -245,6 +245,9 @@ record" means to a document, so a different record starts a fresh conversation a
 screen with no record has one conversation per principal.
 
 `ChatLimits` bounds them. `idleRetention` ends a conversation left untouched, and reading one counts as touching it. The
+time limits (`idleRetention`, `transcriptionRetention`, a clip's `maxSeconds`) are compared without converting the limit
+into the steady clock's unit when it does not fit there (`chat::reachedLimit`, `chat::pastLimit`): a limit past the
+clock's range is never reached, never an overflow that ends everything at once. The
 least recently used goes past `maxConversationsPerPrincipal`. Past `maxMessagesPerConversation` or `maxConversationBytes`
 the oldest messages go,
 along with whatever would leave the history starting with anything but something a person said, since a provider refuses
