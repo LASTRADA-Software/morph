@@ -1284,6 +1284,23 @@ TEST_CASE("tui fields: a colour field reads a typed colour on Enter and reports 
     CHECK(harness.draw().front().starts_with("#ff8800"));
 }
 
+// Mutation: the refused text as its own flag (an empty `std::string` for none): a cleared field is refused with no
+// mark and no message.
+TEST_CASE("tui fields: a colour field cleared and entered is marked and says why", "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    int events = 0;
+    field->setOnChange([&](std::string const&) { ++events; });
+    field->setValue("#ff0000");
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.send(chord('u', Modifier::Ctrl)));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == 0);
+    CHECK(field->accessibleDescription().contains("not a colour"));
+    CHECK(harness.draw().front().back() == '!');
+}
+
 TEST_CASE("tui fields: a colour field marks text that is not a colour and reports nothing", "[tui][fields][color]") {
     Harness harness{30, 1};
     auto const field = harness.make<ColorInputImpl>(nullptr);

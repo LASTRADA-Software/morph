@@ -720,7 +720,7 @@ void ColorInputImpl::setValue(std::string_view value) {
         _field->clearUndoHistory();
     }
     _committed = std::string{value};
-    _refused.clear();
+    _refused.reset();
     refresh();
 }
 
@@ -737,8 +737,8 @@ ui::ColorSwatch const* ColorInputImpl::matching() const {
 
 std::string ColorInputImpl::accessibleDescription() const {
     std::string text = TuiField::accessibleDescription();
-    if (!_refused.empty()) {
-        std::string const message = ui::notAColorMessage(_refused);
+    if (_refused) {
+        std::string const message = ui::notAColorMessage(*_refused);
         text = text.empty() ? message : message + "\n" + text;
     }
     return text;
@@ -769,12 +769,12 @@ void ColorInputImpl::paintControl(::core::tui::Canvas& canvas) {
 }
 
 void ColorInputImpl::edited() {
-    _refused.clear();
+    _refused.reset();
     refresh();
 }
 
 void ColorInputImpl::left() {
-    if (!_refused.empty() || _field->text() != _committed) {
+    if (_refused || _field->text() != _committed) {
         commitTyped();
     }
 }
@@ -795,7 +795,7 @@ void ColorInputImpl::commitTyped() {
 void ColorInputImpl::commit(std::string colour) {
     _field->setText(colour);
     _committed = colour;
-    _refused.clear();
+    _refused.reset();
     refresh();
     auto const change = _onChange;
     auto const commit = _onCommit;
