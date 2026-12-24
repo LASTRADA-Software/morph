@@ -1351,6 +1351,21 @@ TEST_CASE("signing_out_sends_end_of_chat_first", "[client][chat]") {
     CHECK(pumpUntil(rig.context.owner(), [&] { return rig.source.kinds.size() > 1; }));
 }
 
+// Mutation: end the chat only when the last probe found one (nothing is sent).
+TEST_CASE("signing_out_ends_the_chat_even_when_the_last_probe_was_refused", "[client][chat]") {
+    ChatRig rig{false};
+    auto const button = rig.backend.find("Button", "testId", "shell_signOut");
+    REQUIRE(button.has_value());
+    rig.source.kinds.clear();
+    rig.backend.click(*button);
+    static_cast<void>(pumpUntil(rig.context.owner(), [] { return false; }, std::chrono::milliseconds{20}));
+    REQUIRE_FALSE(rig.source.kinds.empty());
+    CHECK(rig.source.kinds.front() == ui::chat::kEndKind);
+    REQUIRE(rig.source.pendingEnd);
+    rig.source.pendingEnd(morph::wire::makeOk(0));
+    CHECK(pumpUntil(rig.context.owner(), [&] { return rig.source.kinds.size() > 1; }));
+}
+
 // Mutation: wait for an answer only when the exchange succeeds.
 TEST_CASE("signing_out_does_not_hang_on_a_lost_connection", "[client][chat]") {
     ChatRig rig;
@@ -1703,6 +1718,21 @@ TEST_CASE("a_server_document_cannot_navigate_to_the_chat_panel_as_a_tab", "[clie
     rig.backend.click(*rig.backend.find("Button", "testId", "go"));
     CHECK(pumpUntil(rig.context.owner(), [&rig] { return reportedProblem(rig, "Cannot open morph.chat"); }));
     CHECK(panels(rig) == before);
+}
+
+// Mutation: replace the page on every refusal (the open tab is closed).
+TEST_CASE("a_refused_navigation_keeps_the_open_tabs", "[client][shell]") {
+    ChatRig rig{true,
+                [] {
+                    return forgedBundle("lims.x",
+                                        R"({"vocab":"ui/1","id":"lims.x","view":{"kind":"button",)"
+                                        R"("testId":"go","label":"go","onClick":{"navigate":"lims.none"}}})");
+                },
+                "lims.x"};
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] { return rig.backend.find("Button", "testId", "go").has_value(); }));
+    rig.backend.click(rig.backend.find("Button", "testId", "go").value_or(-1));
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] { return reportedProblem(rig, "Cannot open lims.none"); }));
+    CHECK(rig.backend.find("Button", "testId", "go").has_value());
 }
 
 namespace {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <compare>
 #include <cstddef>
@@ -123,6 +124,37 @@ static_assert(kPatchOps.at(static_cast<std::size_t>(glz::patch_op_type::add)).se
 // The length of @p value written as compact JSON.
 [[nodiscard]] std::int64_t writtenSize(Json const& value) {
     return static_cast<std::int64_t>(::morph::json::write(value).value_or(std::string{}).size());
+}
+
+// Whether every token of @p tokens that indexes an array of @p document is written as RFC 6901 writes an index: `0`,
+// or digits without a leading zero. glaze reads `01` as an index in some operations and refuses it in others, so the
+// rule is checked here, the same for every operation. A token that leaves the document is left to the operation.
+[[nodiscard]] bool indexesWritten(Json const& document, std::vector<std::string> const& tokens) {
+    Json const* node = &document;
+    for (std::string const& token : tokens) {
+        if (auto const* const items = std::get_if<Array>(&node->data)) {
+            if (token.size() > 1 && token.front() == '0') {
+                return false;
+            }
+            std::size_t index = 0;
+            std::string_view const digits{token};
+            auto const [end, ec] =
+                std::from_chars(std::to_address(digits.begin()), std::to_address(digits.end()), index);
+            if (ec != std::errc{} || end != std::to_address(digits.end()) || index >= items->size()) {
+                return true;
+            }
+            node = &items->at(index);
+        } else if (auto const* const fields = std::get_if<Object>(&node->data)) {
+            Object::const_iterator const found = fields->find(token);
+            if (found == fields->end()) {
+                return true;
+            }
+            node = &found->second;
+        } else {
+            return true;
+        }
+    }
+    return true;
 }
 
 // Where a path leads: the container that holds its last token, and the value already there, if any.
@@ -462,10 +494,18 @@ std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch
     index = 0;
     for (Operation const& op : ops) {
         // Checked here rather than left to glaze, whose walk keeps a `~` that ends a token as a literal `~`.
-        bool const badPath = !pointerTokens(op.path);
-        if (badPath || (op.from && !pointerTokens(*op.from))) {
+        auto const pathTokens = pointerTokens(op.path);
+        auto const fromTokens = op.from ? pointerTokens(*op.from) : std::optional<std::vector<std::string>>{};
+        bool const badPath = !pathTokens;
+        if (badPath || (op.from && !fromTokens)) {
             return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " + op.path +
                                    "): " + (badPath ? "the path" : "`from`") + " is not a valid JSON Pointer");
+        }
+        bool const badIndex = !indexesWritten(document, *pathTokens);
+        if (badIndex || (fromTokens && !indexesWritten(document, *fromTokens))) {
+            return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " + op.path +
+                                   "): " + (badIndex ? "the path" : "`from`") +
+                                   " writes an array index with a leading zero");
         }
         if (maxBytes) {
             if (auto const growth = growthOf(document, op)) {

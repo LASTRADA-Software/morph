@@ -196,6 +196,30 @@ TEST_CASE("model table: Escape leaves no edit behind, whatever the cell held whe
     }
 }
 
+// An invalid draft held over a refetch that changed the row: typing the value the cell first held is a change from
+// the row's present value, and is sent. Mutation: compare the typed text with the text read when the cell's session
+// was first loaded (the old value reads as no change: nothing is sent and the cell shows 9).
+TEST_CASE("model table: typing a cell's old value back after a refetch changed it is sent", "[ui][table][edit]") {
+    ModelGridFixture f{{1, 2}};
+    std::string const old = f.source->text(key(1), "count");
+    f.grid->focusCell(at(1, "count"));
+    f.grid->type("x");
+    f.grid->press("Enter");
+    f.grid->focusCell(at(2, "count"));
+    f.h.settle();
+    REQUIRE(f.commits.sent.empty());
+    REQUIRE(f.edits.draft(row(1), "count") == std::optional<std::string>{"x"});
+    f.rows->refetch(row(1), specimenRecord(1, 9));
+    f.h.settle();
+    f.grid->focusCell(at(1, "count"));
+    f.grid->type(old);
+    f.grid->press("Enter");
+    f.h.settle();
+    REQUIRE(f.commits.sent.size() == 1);
+    REQUIRE(f.commits.sent.back().cells.size() == 1);
+    CHECK(f.commits.sent.back().cells.front().json == old);
+}
+
 // A row's key changes while an editor is open on it, crossed with whether the editor was typed into before the change
 // or after it: either way the commit is sent under the new key and no error is left under the old one.
 // Mutation: ModelGridSource::moveKey leaving the open and written cells under the old key (nothing is sent, and a

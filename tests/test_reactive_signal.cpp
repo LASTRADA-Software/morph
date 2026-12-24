@@ -242,6 +242,27 @@ TEST_CASE("reactive::Signal: mutate always notifies", "[reactive]") {
     CHECK(lastSize == 1);
 }
 
+// Mutation: notify only after the callable returned -> a throw after the change leaves readers on the old value,
+// and a later set of the new value is taken for no change.
+TEST_CASE("reactive::Signal: mutate notifies also when its callable changes the value and then throws", "[reactive]") {
+    Owner owner;
+    Runtime runtime{owner};
+    Signal<int> value{runtime, 0};
+    Computed<int> const twice{runtime, [&] { return value.get() * 2; }};
+    int seen = -1;
+    Effect const watch{runtime, [&] { seen = twice.get(); }};
+    CHECK(seen == 0);
+    CHECK_THROWS_AS(value.mutate([](int& held) {
+        held = 5;
+        throw std::runtime_error{"partway"};
+    }),
+                    std::runtime_error);
+    owner.runAll();
+    CHECK(value.peek() == 5);
+    CHECK(twice.peek() == 10);
+    CHECK(seen == 10);
+}
+
 // Mutation: constrain Effect's constructor on std::copy_constructible<F>: it no longer compiles.
 TEST_CASE("reactive::Effect: accepts a move-only body", "[reactive]") {
     Owner owner;

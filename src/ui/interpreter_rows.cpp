@@ -387,21 +387,34 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         }
         return look;
     };
-    // A field's text as a column's default cell shows it: by the column's display parts, of the kind the value has,
-    // or the value's own text. A copy writes it for every column, one with its own `cell` too.
-    auto const plainText = [](Value const* value, std::optional<table::ColumnDisplay> const& display,
-                              FormatContext const& formatting) {
-        if (display) {
+    // The kind a column part declares; none infers it from the cells.
+    std::vector<std::optional<table::ColumnKind>> declared;
+    declared.reserve(cells.size());
+    for (DocNode const* const column : cells) {
+        declared.push_back(column != nullptr ? columnKindNamed(column->name("kind")) : std::nullopt);
+    }
+    // A field's text as a column's default cell shows it: by the column's display parts, of the kind the column
+    // declares or else the kind the value has, or the value's own text. The declared kind is the one its menu and
+    // filter read, so the three agree. A copy writes it for every column, one with its own `cell` too.
+    auto const plainText = [displays, declared](Value const* value, std::size_t column,
+                                                FormatContext const& formatting) {
+        std::optional<table::ColumnDisplay> const& display = displays.at(column);
+        std::optional<table::ColumnKind> const kindDeclared = declared.at(column);
+        if (display || kindDeclared) {
             Value const shown = value == nullptr ? Value{} : *value;
-            table::TableColumn const kind = columnFor(shown, *display);
+            table::TableColumn kind = columnFor(shown, display.value_or(table::ColumnDisplay{}));
+            if (kindDeclared) {
+                kind.info.kind = *kindDeclared;
+            }
             table::Cell const cell = cellOfRecord(value, kind, nullptr);
             std::string text = formatCell(cell, kind, formatting);
             // A quantity keeps its unit after its formatted amount, as its own text writes it; a label's text stands
             // for the value whole and takes none.
             std::optional<std::string> const operand = operandOf(cell, kind);
-            bool const labelled = operand && std::ranges::any_of(display->labels, [&](table::ValueLabel const& label) {
-                                      return detail::cells::sameOperand(label.operand, *operand, kind.info.kind);
-                                  });
+            bool const labelled =
+                operand && display && std::ranges::any_of(display->labels, [&](table::ValueLabel const& label) {
+                    return detail::cells::sameOperand(label.operand, *operand, kind.info.kind);
+                });
             if (Quantity const* const quantity = shown.asQuantity();
                 quantity != nullptr && !text.empty() && !labelled) {
                 auto const unit = formatting.units.find(quantity->unit);
@@ -412,16 +425,15 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         }
         return value == nullptr ? std::string{} : textOf(*value, formatting);
     };
-    source.cellView = [this, ctx, &node, cells, fields, roles, keyText, registry, displays, plainText](
+    source.cellView = [this, ctx, &node, cells, fields, roles, keyText, registry, plainText](
                           std::size_t column, reactive::Signal<Value> const& row) -> Node {
         DocNode const* const part = column < cells.size() ? cells.at(column) : nullptr;
         auto const nodes = part == nullptr ? std::span<DocNodePtr const>{} : part->nodes("cell");
         if (nodes.empty()) {
             return ui::text(Text{
-                .text = slotProp<std::string>(
-                    [scope = ctx.scope, &row, field = fields.at(column), display = displays.at(column), plainText] {
-                        return plainText(row.get().field(field), display, scope->formatting());
-                    }),
+                .text = slotProp<std::string>([scope = ctx.scope, &row, field = fields.at(column), column, plainText] {
+                    return plainText(row.get().field(field), column, scope->formatting());
+                }),
                 .role = roles.at(column),
             });
         }
@@ -459,7 +471,7 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         }
         source.rows = table->summaries;
         source.rowScopedCells.assign(fields.size(), true);
-        source.cellView = [this, ctx, &node, table, fields, displays, plainText, inner = source.cellView](
+        source.cellView = [this, ctx, &node, table, fields, plainText, inner = source.cellView](
                               std::size_t column, reactive::Signal<Value> const& row) -> Node {
             Value const& record = row.peek();
             if (record.field(kSummaryField) == nullptr) {
@@ -468,13 +480,12 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
             std::string const columnId = column < fields.size() ? fields.at(column) : std::string{};
             Text text;
             text.common.testId = summaryTestId(record, columnId);
-            text.text = slotProp<std::string>(
-                [this, &node, ctx, table, record = &row, columnId, display = displays.at(column), plainText] {
-                    Value const& now = record->get();
-                    std::optional<Value> const value =
-                        summaryValue(node, now, columnId, ctx, rowsSummaryScope(*table, now));
-                    return value ? plainText(&*value, display, ctx.scope->formatting()) : std::string{};
-                });
+            text.text = slotProp<std::string>([this, &node, ctx, table, record = &row, columnId, column, plainText] {
+                Value const& now = record->get();
+                std::optional<Value> const value =
+                    summaryValue(node, now, columnId, ctx, rowsSummaryScope(*table, now));
+                return value ? plainText(&*value, column, ctx.scope->formatting()) : std::string{};
+            });
             return ui::text(std::move(text));
         };
         source.rowView = [this, ctx, &node,
@@ -694,7 +705,7 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         return std::nullopt;
     };
     // The engine's view holds every row, its record the row as `rows` gave it.
-    table->config.gather = [table, fields, displays, plainText, headers, scope = ctx.scope](
+    table->config.gather = [table, fields, plainText, headers, scope = ctx.scope](
                                std::vector<Key> keys, std::vector<std::string> const& ids, CopyDone const& done) {
         std::vector<std::size_t> places;
         CopyGathered gathered;
@@ -718,7 +729,7 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
             }
             CopyRow copied{.viewRow = at, .cells = {}};
             for (std::size_t const place : places) {
-                copied.cells.emplace_back(plainText(ref->row.field(fields.at(place)), displays.at(place), formatting));
+                copied.cells.emplace_back(plainText(ref->row.field(fields.at(place)), place, formatting));
             }
             gathered.rows.push_back(std::move(copied));
         }
@@ -950,6 +961,7 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     table::FilterSpec const filter = table.engine != nullptr ? table.engine->engine().filter() : table::FilterSpec{};
     if (table.engine != nullptr) {
         table.engine->onChange({});
+        table.source->onHeadings({});
         for (std::string const& column : table.used) {
             table.source->unuse(column);
         }
@@ -972,6 +984,8 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
         table.element->tableRows = engine;
     }
     engine->onChange(table.heard);
+    // A heading may change by a row the filter hides, of which the engine's view says nothing.
+    table.source->onHeadings([&table] { table.heard(table::ViewChange{}); });
     SortChain ordered;
     if (table.byOf) {
         ordered.push_back(

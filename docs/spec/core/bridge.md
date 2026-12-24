@@ -343,6 +343,10 @@ Otherwise the switch commits:
   moves to the new backend and is cleared on the old one, and the old backend's
   pending calls are cancelled with `BackendChangedError` — a Task handler still
   running there is asked to stop (its `StopSource`), not only settled;
+- every instance a rebound binding held on the old backend is released there
+  (`deregisterModel`), after the cancel, so a caller-owned backend that outlives
+  the switch keeps no orphan and a shared instance's attach count drops; a
+  release that throws is ignored, since the switch has committed;
 - finally the calls each binding held are drained.
 
 Every backend in the tree settles a bind before returning except a
@@ -583,6 +587,13 @@ with no replay, and a failed action notifies nobody: an error reaches the
 caller through the `Completion` its `execute()` returned, not through the
 subscription.
 
+A result that settled before a `switchBackend` and is delivered on the owner
+after it was produced on an instance the switch released, and instance ids
+restart on each backend, so its id may now be another handler's. Such a result
+is published to the subscribers of the handler that made the call, never by its
+id, and promotes nothing: a result-keyed call's key is not assigned to the
+instance the binding holds now, which never ran the action.
+
 **`guiExecutor()`** returns the executor passed at construction.
 
 ## Model-free dispatch — `RawHandler`
@@ -713,7 +724,10 @@ inside a running action, on a pool thread that is not the owner (a model that
 registers a sub-model). The handler cannot touch the bridge from there, so it
 posts its registration to the owner and returns; whatever is made through it
 meanwhile is held. That case is the reason the bind is a `Completion` rather
-than a blocking call, not a cost of it.
+than a blocking call, not a cost of it. When the posted registration runs, a
+handler destroyed since adopts nothing, so no instance is bound that no one
+owns; and when the bridge is gone by then, the calls held for the registration
+are rejected with `BridgeDestroyedError`, since `~Bridge` never tracked them.
 
 **`isBound()`** remains the synchronous, point-in-time answer: an atomic read of
 `currentId != 0`, safe from any thread. Nothing needs to wait on it, because a

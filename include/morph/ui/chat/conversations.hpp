@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../../core/wire.hpp"
+#include "elapsed.hpp"
 #include "provider.hpp"
 
 /// @file
@@ -122,7 +123,7 @@ public:
         if (found == _conversations.end()) {
             return {};
         }
-        if (now - found->second.touched > _limits.idleRetention) {
+        if (pastLimit(now - found->second.touched, _limits.idleRetention)) {
             _conversations.erase(found);
             return {};
         }
@@ -136,7 +137,7 @@ public:
     /// @param now     The current time.
     void append(ConversationKey const& key, Message message, std::chrono::steady_clock::time_point now) {
         std::erase_if(_conversations,
-                      [&](auto const& held) { return now - held.second.touched > _limits.idleRetention; });
+                      [&](auto const& held) { return pastLimit(now - held.second.touched, _limits.idleRetention); });
         Conversation& conversation = _conversations[key];
         conversation.touched = now;
         conversation.messages.push_back(std::move(message));

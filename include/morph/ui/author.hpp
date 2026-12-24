@@ -12,6 +12,7 @@
 #include <glaze/glaze.hpp>
 #include <initializer_list>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
@@ -492,10 +493,24 @@ concept HandleOperands = Operand<L> && Operand<R> && (IsHandle<L>::value || IsHa
 template <typename L, typename R>
 using ArithmeticT = std::conditional_t<IsHandle<L>::value, typename ValueOf<L>::type, typename ValueOf<R>::type>;
 
+/// @brief A C++ integer as a document integer, which is 64-bit signed.
+/// @tparam I The integer's type.
+/// @param integer The integer.
+/// @return The integer.
+/// @throws AuthoringError when @p integer is outside `std::int64_t`.
+template <std::integral I>
+[[nodiscard]] std::int64_t documentInteger(I integer) {
+    if (!std::in_range<std::int64_t>(integer)) {
+        throw AuthoringError{"the integer " + std::to_string(integer) + " is outside a document's 64-bit range"};
+    }
+    return static_cast<std::int64_t>(integer);
+}
+
 /// @brief A C++ scalar as a document value.
 /// @tparam L The scalar's type.
 /// @param literal The scalar.
 /// @return The value.
+/// @throws AuthoringError when @p literal is an integer outside `std::int64_t`.
 template <typename L>
 [[nodiscard]] Value scalarValue(L const& literal) {
     if constexpr (std::same_as<L, bool> || std::same_as<L, Decimal> || std::same_as<L, Quantity> ||
@@ -504,7 +519,7 @@ template <typename L>
     } else if constexpr (std::same_as<L, math::Rational>) {
         return Value{Decimal{literal}};
     } else if constexpr (std::integral<L>) {
-        return Value{static_cast<std::int64_t>(literal)};
+        return Value{documentInteger(literal)};
     } else {
         return Value{std::string{std::string_view{literal}}};
     }
@@ -554,11 +569,21 @@ inline void putSection(Json& object, std::string_view key, Json const& section) 
 [[nodiscard]] inline std::size_t members(Json const& object) { return std::get<Json::object_t>(object.data).size(); }
 
 /// @brief A document value as a constant expression: a scalar as itself, a list, record, decimal or quantity
-///        wrapped in `{"lit": v}`.
+///        wrapped in `{"lit": v}`, and a timestamp or a list of them, whose JSON is text, with the type it is read
+///        `as`.
 /// @param value The value.
 /// @return The expression's JSON.
 [[nodiscard]] inline Json constant(Value const& value) {
     Json json = valueToJson(value);
+    ValueList const* const items = value.asList();
+    bool const instants = items != nullptr && !items->empty() &&
+                          std::ranges::all_of(*items, [](Value const& item) { return item.asTimestamp() != nullptr; });
+    if (instants || value.asTimestamp() != nullptr) {
+        Json typed = Json::object_t{};
+        detail::put(typed, "lit", std::move(json));
+        detail::put(typed, "as", std::string{instants ? "list<timestamp>" : "timestamp"});
+        return typed;
+    }
     if (std::holds_alternative<Json::object_t>(json.data) || std::holds_alternative<Json::array_t>(json.data)) {
         Json wrapped = Json::object_t{};
         detail::put(wrapped, "lit", std::move(json));
@@ -3207,14 +3232,16 @@ public:
     /// @brief A `value` point: one typed setting.
     /// @tparam T The setting's type.
     /// @param name     The point's name.
-    /// @param fallback The default.
+    /// @param fallback The default; null writes none.
     /// @return The point.
     template <typename T>
     Point valuePoint(std::string const& name, Value const& fallback = {}) {
         Json decl = Json::object_t{};
         detail::put(decl, "kind", std::string{"value"});
         detail::put(decl, "type", detail::typeName<T>());
-        detail::put(decl, "default", valueToJson(fallback));
+        if (!fallback.isNull()) {
+            detail::put(decl, "default", valueToJson(fallback));
+        }
         return addPoint(name, std::move(decl));
     }
 
@@ -4319,9 +4346,15 @@ struct RegionOptions {
 
 /// @brief A `grid` node.
 /// @param children The children.
-/// @param options  The gap, columns or tracks, and alignment; a `justify` is written, and the loader refuses it.
+/// @param options  The gap, columns or tracks, and alignment; a `justify` or `selected` is written, and the loader
+///                 refuses it.
 /// @return The node.
+/// @throws AuthoringError when @p options sets `padding`, `wrap`, `divided`, `pageEdge` or `headJoined`, which only a
+///         row or column has: the loader ignores a key a node does not have, so written they would be lost silently.
 [[nodiscard]] inline Node grid(Nodes const& children, ContainerOptions const& options = {}) {
+    if (options.padding.present() || options.wrap || options.divided || options.pageEdge || options.headJoined) {
+        throw AuthoringError{"a grid has no padding, wrap, divided, pageEdge or headJoined: only a row or column has"};
+    }
     detail::NodeWriter node{"grid"};
     node.put("children", children)
         .put("gap", options.gap)
@@ -4348,6 +4381,7 @@ struct RegionOptions {
     if (options.justify) {
         node.text("justify", detail::justifyName(*options.justify));
     }
+    node.put("selected", options.selected);
     return node.done();
 }
 
@@ -5041,10 +5075,13 @@ namespace detail {
         node.raw("valign", detail::alignName(*options.valign));
     }
     if (options.virtualizeThreshold != 2000) {
-        node.raw("virtualizeThreshold", static_cast<std::int64_t>(options.virtualizeThreshold));
+        // The largest count, for never, is written as the largest document integer, which is as far out of reach.
+        node.raw("virtualizeThreshold", static_cast<std::int64_t>(std::min<std::size_t>(
+                                            options.virtualizeThreshold, std::numeric_limits<std::int64_t>::max())));
     }
     if (options.virtualizeOverscan != 10) {
-        node.raw("virtualizeOverscan", static_cast<std::int64_t>(options.virtualizeOverscan));
+        node.raw("virtualizeOverscan", static_cast<std::int64_t>(std::min<std::size_t>(
+                                           options.virtualizeOverscan, std::numeric_limits<std::int64_t>::max())));
     }
     return node.put("sort", options.sort)
         .put("onSortChange", options.onSortChange)
@@ -6568,7 +6605,8 @@ public:
     /// @return The registered screen, or the first refusal: the builder's, the load-time validation's, an
     ///         accessibility rule's, or a duplicate id.
     std::expected<RegisteredScreen const*, Refusal> add(Screen const& screen) {
-        if (find(screen.id()) != nullptr) {
+        settle();
+        if (findSettled(screen.id()) != nullptr) {
             return std::unexpected(
                 Refusal{.document = screen.id(), .path = "/id", .reason = "a screen with this id is registered"});
         }
@@ -6626,14 +6664,71 @@ public:
         enroll([&screen] { return screen; });
     }
 
+    /// @brief Keeps a screen's factory, which `enroll` runs at the first read of the registry rather than now: what
+    ///        `MORPH_REGISTER_SCREEN` runs at static initialisation, where making a screen that names an action would
+    ///        resolve the process's registries before every model and action has registered.
+    ///
+    /// Never throws; a factory that cannot be kept is counted by `lost()`.
+    /// @tparam Make A callable that returns the `Screen`.
+    /// @param make Makes the screen, at the first read.
+    template <std::invocable Make>
+    void defer(Make make) noexcept {
+        try {
+            _pending.emplace_back(std::move(make));
+        } catch (...) {
+            ++_lost;
+        }
+    }
+
     /// @brief How many enrolments failed without a refusal to keep, because something threw outside the builder.
     /// @return The count.
-    [[nodiscard]] std::size_t lost() const noexcept { return _lost; }
+    [[nodiscard]] std::size_t lost() const noexcept {
+        settle();
+        return _lost;
+    }
 
     /// @brief A registered screen by id.
     /// @param screenId The id.
     /// @return The screen, or `nullptr`.
     [[nodiscard]] RegisteredScreen const* find(std::string_view screenId) const {
+        settle();
+        return findSettled(screenId);
+    }
+
+    /// @brief How many screens are registered.
+    /// @return The count.
+    [[nodiscard]] std::size_t size() const noexcept {
+        settle();
+        return _screens.size();
+    }
+
+    /// @brief The refusals `enroll` kept.
+    /// @return The refusals, in order.
+    [[nodiscard]] std::vector<Refusal> const& refusals() const noexcept {
+        settle();
+        return _refusals;
+    }
+
+    /// @brief The catalog of every model and action the registered screens name, for a local-mode client.
+    /// @return The catalog.
+    [[nodiscard]] Catalog catalog() const {
+        settle();
+        return _facts.catalog();
+    }
+
+private:
+    // Makes the screens `defer` kept, in the order they were kept. A read is what completes a deferred
+    // registration, so the readers are const while the registry they read is filled here.
+    void settle() const noexcept {
+        while (!_pending.empty()) {
+            std::function<Screen()> const make = std::move(_pending.front());
+            _pending.erase(_pending.begin());
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the registry itself is never a const object.
+            const_cast<ScreenRegistry*>(this)->enroll(make);
+        }
+    }
+
+    [[nodiscard]] RegisteredScreen const* findSettled(std::string_view screenId) const {
         for (auto const& registered : _screens) {
             if (registered->id == screenId) {
                 return registered.get();
@@ -6642,36 +6737,25 @@ public:
         return nullptr;
     }
 
-    /// @brief How many screens are registered.
-    /// @return The count.
-    [[nodiscard]] std::size_t size() const noexcept { return _screens.size(); }
-
-    /// @brief The refusals `enroll` kept.
-    /// @return The refusals, in order.
-    [[nodiscard]] std::vector<Refusal> const& refusals() const noexcept { return _refusals; }
-
-    /// @brief The catalog of every model and action the registered screens name, for a local-mode client.
-    /// @return The catalog.
-    [[nodiscard]] Catalog catalog() const { return _facts.catalog(); }
-
-private:
     std::vector<std::unique_ptr<RegisteredScreen>> _screens;
     std::vector<Refusal> _refusals;
     std::size_t _lost = 0;
     CatalogFacts _facts;
+    mutable std::vector<std::function<Screen()>> _pending;
 };
 
 /// @brief The process's screen registry, which `MORPH_REGISTER_SCREEN` enrols into.
 /// @return The registry.
 [[nodiscard]] MORPH_API ScreenRegistry& screenRegistry() noexcept;
 
-/// @brief Enrols a screen into the process's registry; what `MORPH_REGISTER_SCREEN` runs.
+/// @brief Enrols a screen into the process's registry; what `MORPH_REGISTER_SCREEN` runs. The screen is made at the
+///        registry's first read, after static initialisation, so every model and action is registered by then.
 /// @tparam Make A callable that returns the `Screen`.
 /// @param make Makes the screen, inside the registration.
 /// @return `true`, for the static initialiser that runs it.
 template <std::invocable Make>
 bool enrollScreen(Make const& make) noexcept {
-    screenRegistry().enroll(make);
+    screenRegistry().defer(make);
     return true;
 }
 

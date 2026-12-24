@@ -54,7 +54,10 @@ dispatcher over its bridge (behind the offline queue), the catalog facts, the sc
 file side channel, the watcher, and the schemas of every model the catalog names.
 
 - `RemoteSource(url, timeout)` fetches the bundle from a server over the transport the frontend calls for; it sends
-  `ui-hello` again on each reconnect and calls its `onConnected` listeners.
+  `ui-hello` again on each reconnect and calls its `onConnected` listeners. A `ui-hello` the server refuses on a
+  reconnect must be sent again while that connection lasts, first after 1 s, then after twice as long each time up to
+  60 s, since a connection without it gets no events; the refusal is logged once for the connection. Once one is
+  accepted the `onConnected` listeners are called again, so what they watch and hold is current.
 - `LocalSource(LocalApp, LocalSetup)` runs a linked application in-process: its models over a `LocalBackend`, its
   bundle answered by a `UiService` in the same process and verified by the same client as a remote one.
 - **An in-process application's models are scoped to its `LocalApp`.** `LocalApp::dispatcher` and `LocalApp::registry`,
@@ -119,6 +122,8 @@ running its command:
 - `as: dialog` and `as: drawer` show a document screen over the tabs (`Workspace::openOverlay`,
   [workspace.md](../ui/workspace.md#overlays)); a refused one is reported and shows nothing. Anything else opens it
   as a tab, or focuses the tab that shows it.
+- A refused tab (`Cannot open <id>: <reason>`) is reported through the problem callback. While a tab is open it is
+  shown as an error toast and every open tab stays; only a frame with no tab shows it in place of the page.
 - A host screen asked for as a dialog or drawer opens as a tab, and the substitution is reported once per screen.
   `as: window` opens a tab, since the client has one window, and is reported once per session.
 - A screen that closes itself by `return` or `close: self` loses its tab or overlay: the shell's host forwards
@@ -231,6 +236,14 @@ there itself. An empty mapper is `std::invalid_argument`.
   the name's last component so a file never lands outside the directory.
 - `readFile` reads a picked file a document moves inline: its size first, refusing one over the cap without
   reading it. `saveFile` saves inline bytes in the downloads directory, as `download` saves a fetched file.
+- **Paths and names are UTF-8.** A picked path and a suggested name are converted to a `std::filesystem::path`, and
+  a path or file name back to a document's text, through `std::u8string`, never through the narrow `std::string`
+  conversion, which uses the ANSI code page on Windows. A file name that is not valid UTF-8 (possible on Linux) is
+  sent with each stray byte replaced by U+FFFD, since a request that is not valid UTF-8 is refused by the wire.
+- **Only a whole regular file is read.** A folder, a device, or a file whose bytes read differ from its size is
+  refused as `cannot read <path>`, never sent as an empty or cut file.
+- **A save is reported only once its bytes are written.** The stream is closed before it is checked, so a write that
+  fails at the flush (a full disk, a lost share) is `cannot write <path>`, not a saved path.
 - A preview, by reference or inline, is not supported: the shell has no viewer.
 - `setNotifySink(sink)` sets what `notify(text, role)` calls; empty falls through to `InterpreterHost::notify`'s
   base, safe no-op. The generic shell wires the sink to its `ShellFrame::showToast`
@@ -415,8 +428,9 @@ shell calls once when it builds the chat; the generic Qt Quick client passes a `
 `MORPH_ENABLE_DICTATION` is on, and a client without one shows no Dictate button. The binding reads whether the panel is
 in view from `ShellFrame::chatVisible()` (a chat, signed in, not compact), and the shell refreshes it when the frame turns
 compact, when the sign-in state changes and when the frame is rebuilt, so a recording never runs without the panel in
-view. Signing out sends `ui-chat-end` first, which answers a waiting transcription with an error and forgets the offer
-until the next probe.
+view. Signing out sends `ui-chat-end` first, whatever the last probe answered, which answers a waiting transcription
+with an error and forgets the offer until the next probe. A sign-in forgets the chat's conversations before the source
+signs in: they are filed by screen and record, not by person, and belong to the session being replaced.
 
 ## Custom screens
 

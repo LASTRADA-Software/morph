@@ -52,7 +52,7 @@ by name.
 
 | Builder | Writes |
 |---|---|
-| A C++ `bool`, integer, string, `math::Rational`, `ui::Decimal`, `ui::Quantity`, `time::DateTime`, `nullptr`, `ui::Value` or `std::vector` of scalars | The constant: a scalar as itself, anything else as `{"lit": v}` |
+| A C++ `bool`, integer, string, `math::Rational`, `ui::Decimal`, `ui::Quantity`, `time::DateTime`, `nullptr`, `ui::Value` or `std::vector` of scalars | The constant: a scalar as itself, a `time::DateTime` as `{"lit": "…", "as": "timestamp"}` and a list of them as `list<timestamp>`, anything else as `{"lit": v}`. A document integer is 64-bit signed: an integer outside `std::int64_t` (an unsigned one past its maximum) throws `AuthoringError` (`documentInteger`) rather than being written wrapped |
 | `a + b`, `a - b`, `a * b`, `a / b`, `-a` | `add`, `sub`, `mul`, `div`, `neg` |
 | `a < b`, `a <= b`, `a > b`, `a >= b`, `eq(a, b)`, `ne(a, b)` | `lt`, `le`, `gt`, `ge`, `eq`, `ne` |
 | `a && b`, `a \|\| b`, `!a` | `and`, `or`, `not` (both operands are written: a document has no short circuit) |
@@ -109,7 +109,7 @@ case, the rows of a `forEach` or `table` — takes a builder function that recei
 | `leadPlacement(expr)`, `titleRole(expr)`, `headSurface(expr)`, `pageSurface(expr)` | Where the head's lead sits (`"below"`, `"inline"` or `"end"`; a literal is checked at load), the text role of the head's title (`"heading"`, or `"headline"`; a literal is checked at load), the surface the shell draws its top bar on while the screen is shown (a surface name, `null` for none), and the surface it draws the page area on (a surface name, `null` for `page`) |
 | `subtitle(expr)`, `status(HeadBadgeOptions)`, `action(ActionButtonOptions)`, `menu(MenuItem)`, `menuLabel(expr)`, `tool(HeadSearchOptions)`, `tool(HeadSelectOptions)` | The screen's head: its subtitle, and a status badge, an action, an entry of its own menu or a tool appended in order; the menu trigger's accessible name. `ActionButtonOptions{id, label, icon, iconOnly, emphasis, enabled, visible, onClick}` draws `icon` alone while its `iconOnly` condition holds (it needs an `icon`), `HeadSearchOptions{id, label, value, placeholder, onChange, onSubmit, width, visible, enabled}` and `HeadSelectOptions{id, label, options, selected, onChoose, width, visible, enabled}` write a `headTool` of their kind; a `width` of 0 writes none |
 | `component(name, {.qml \| .host + .version, .props, .events, .fallback})` | `components.name`, returning the `ComponentRef` `custom` names |
-| `columnsPoint`, `arrangePoint`, `choicePoint`, `valuePoint<T>`, `point(name, "layout" \| "saved")` | `customize.name`, returning the `Point` `customize`, `resetPrefs` and `pref` name |
+| `columnsPoint`, `arrangePoint`, `choicePoint`, `valuePoint<T>`, `point(name, "layout" \| "saved")` | `customize.name`, returning the `Point` `customize`, `resetPrefs` and `pref` name; a `valuePoint` with a null fallback writes no `default` |
 
 - **Actions are types.** A query, evaluation, mutation, `form`, `dataTable`, `collection` or
   `wizard` names its action as a template argument and its model through a `ModelHandle<M>`; the
@@ -234,7 +234,10 @@ expression of one),
   commitOn, onChange, onCommit, onSubmit}`; `prefix` is an expression, and `mono`, `wrap` (`false` writes `wrap: false`)
   and `align` (`Align::Start`, `Center`, `End`; absent writes no key) are written only when given.
 - **`column`, `row` and `grid`** take their children and `ContainerOptions{gap, padding (a column or row; a step, or `padding(vertical, horizontal)`), pageEdge (a column or row), selected (a column or row: a condition), columns, tracks, minColumnWidth (a grid: a literal number of units, the least width of a column), align, justify, wrap, divided}`; an
-  absent `align` or `justify` is left out, and a present one is written by name (`"center"`). `columns` and `tracks`
+  absent `align` or `justify` is left out, and a present one is written by name (`"center"`). A `grid` given an option
+  only a row or column has (`padding`, `wrap`, `divided`, `pageEdge`, `headJoined`) throws `AuthoringError`: the loader
+  ignores a key a node does not have, so written it would be lost silently. Its `justify` and `selected` are written,
+  and the loader refuses them. `columns` and `tracks`
   (`GridTrack{width, align}`, each key written only when given) are the grid's, and
   a grid's `justify` is written so the loader refuses it rather than dropped. `wrap` is a row's: the children
   continue on the next line when they do not fit; written on a column or a grid, the loader refuses it. `divided` draws a rule between the children of a column, or of a row that does not wrap; the loader refuses it on a wrapping row. `forEach`
@@ -294,12 +297,18 @@ exception's text.
 
 The first failure is returned and nothing is kept. `enroll(screen)` does the same and keeps the
 refusal in `refusals()`; `MORPH_REGISTER_SCREEN(screen)` enrols into the process's
-`screenRegistry()` at static initialisation, where nothing could report a refusal, so a server's
-test asserts that `refusals()` is empty and `lost()` is zero. An exception at static
-initialisation cannot be caught, so `enroll` never throws: the macro's argument is an expression
-that `enroll` evaluates inside its own `try`, through a lambda, so making the screen is covered
-too, and anything thrown outside the builder (an allocation failure) is counted by `lost()`. The
-registry is filled during static initialisation and read afterwards; it is not synchronised.
+`screenRegistry()`, where nothing could report a refusal, so a server's test asserts that
+`refusals()` is empty and `lost()` is zero. At static initialisation the macro only keeps the
+screen's factory (`defer`); the screen is made, and enrolled, at the registry's first read — `find`,
+`size`, `refusals`, `lost`, `catalog` or `add` — in the order the factories were kept. Making a
+screen that names an action resolves the process's effects registry, which must not happen before
+every model, action and effect of every translation unit has registered; the order of static
+initialisers across translation units is unspecified, so the registry must never make a screen
+during it. An exception at static initialisation cannot be caught, so `defer` and `enroll` never
+throw: the macro's argument is an expression that `enroll` evaluates inside its own `try`, through a
+lambda, so making the screen is covered too, and anything thrown outside the builder (an allocation
+failure) is counted by `lost()`. The registry is filled during static initialisation and read
+afterwards; it is not synchronised, so its first read happens before a second thread reads it.
 `catalog()` answers `ui::Catalog` from every registered screen's facts, for a local-mode client.
 
 ## The catalog

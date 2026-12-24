@@ -48,6 +48,22 @@ constexpr bool isDroppedCharacter(char32_t codepoint) noexcept {
 /// in as a one-character paste. A typed character has its codepoint as its KeyCode, which can equal a special key's
 /// (U+10001 is Tab's), so this comes before anything looks at the KeyCode.
 ::core::tui::InputEvent asFieldInput(::core::tui::InputEvent const& event) {
+    // A terminal commonly sends a line break inside a paste as CR: as CR LF or a lone CR it is one line feed, which a
+    // multi-line field keeps and a single-line field turns into a space.
+    if (auto const* const paste = std::get_if<::core::tui::PasteEvent>(&event);
+        paste != nullptr && paste->text.contains('\r')) {
+        std::string text;
+        text.reserve(paste->text.size());
+        for (std::size_t at = 0; at < paste->text.size(); ++at) {
+            char const character = paste->text.at(at);
+            if (character != '\r') {
+                text.push_back(character);
+            } else if (at + 1 == paste->text.size() || paste->text.at(at + 1) != '\n') {
+                text.push_back('\n');
+            }
+        }
+        return ::core::tui::PasteEvent{.text = std::move(text)};
+    }
     auto const* const key = std::get_if<::core::tui::KeyEvent>(&event);
     if (key == nullptr || !isDroppedCharacter(key->codepoint) || static_cast<char32_t>(key->key) != key->codepoint) {
         return event;
@@ -324,7 +340,9 @@ std::optional<morph::time::DateTime> parseLocal(std::string_view text, ui::DateM
 // not replace the buffer, which would move the cursor to the end.
 void TextInputImpl::setText(std::string_view text) {
     if (text != _field->text()) {
+        // The application replaced the text: Ctrl+Z must not bring back what was typed over another value.
         _field->setText(text);
+        _field->clearUndoHistory();
         refresh();
     }
     _reported = std::string{_field->text()};
@@ -532,6 +550,7 @@ void DateTimeInputImpl::setValue(std::optional<morph::time::Timestamp> const& va
     auto const text = value && value->hasValue() ? shownOf(**value) : std::string{};
     if (text != _field->text()) {
         _field->setText(text);
+        _field->clearUndoHistory();
     }
     _committed = instantOf(text);
     _invalid = false;
@@ -589,6 +608,13 @@ void DateTimeInputImpl::commitTyped() {
         return;
     }
     if (auto const parsed = instantOf(_field->text()); parsed.has_value()) {
+        // The shown text is cut to the minute: text that reads back as what was set is no edit, and reporting it
+        // would cut the set value's seconds.
+        if (parsed == _committed) {
+            _invalid = false;
+            refresh();
+            return;
+        }
         commit(parsed);
         return;
     }
@@ -649,6 +675,7 @@ void DateTimeInputImpl::commit(std::optional<morph::time::DateTime> value) {
 void FilePickerImpl::setPath(std::string_view path) {
     if (path != _field->text()) {
         _field->setText(path);
+        _field->clearUndoHistory();
         refresh();
     }
     _committed = std::string{_field->text()};
@@ -690,9 +717,10 @@ void FilePickerImpl::pick() {
 void ColorInputImpl::setValue(std::string_view value) {
     if (value != _field->text()) {
         _field->setText(value);
+        _field->clearUndoHistory();
     }
     _committed = std::string{value};
-    _refused.clear();
+    _refused.reset();
     refresh();
 }
 
@@ -709,8 +737,8 @@ ui::ColorSwatch const* ColorInputImpl::matching() const {
 
 std::string ColorInputImpl::accessibleDescription() const {
     std::string text = TuiField::accessibleDescription();
-    if (!_refused.empty()) {
-        std::string const message = ui::notAColorMessage(_refused);
+    if (_refused) {
+        std::string const message = ui::notAColorMessage(*_refused);
         text = text.empty() ? message : message + "\n" + text;
     }
     return text;
@@ -741,12 +769,12 @@ void ColorInputImpl::paintControl(::core::tui::Canvas& canvas) {
 }
 
 void ColorInputImpl::edited() {
-    _refused.clear();
+    _refused.reset();
     refresh();
 }
 
 void ColorInputImpl::left() {
-    if (!_refused.empty() || _field->text() != _committed) {
+    if (_refused || _field->text() != _committed) {
         commitTyped();
     }
 }
@@ -767,7 +795,7 @@ void ColorInputImpl::commitTyped() {
 void ColorInputImpl::commit(std::string colour) {
     _field->setText(colour);
     _committed = colour;
-    _refused.clear();
+    _refused.reset();
     refresh();
     auto const change = _onChange;
     auto const commit = _onCommit;

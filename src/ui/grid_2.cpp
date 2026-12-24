@@ -154,6 +154,7 @@ void FixedGridSource::applyOverlays() {
         _unitGeneration = generation;
     }
     std::vector<std::pair<forms::FieldState*, std::size_t>> asLoaded;
+    std::vector<std::pair<forms::FieldState*, std::optional<std::uint32_t>>> placed;
     for (Expanded const& row : _expanded) {
         for (auto const& [column, state] : row.fields) {
             auto const found = row.row->cells.find(column);
@@ -167,7 +168,7 @@ void FixedGridSource::applyOverlays() {
             std::string placeholder = cell.placeholder ? cell.placeholder(row.specimen) : std::string{};
             _rt->untracked([&] {
                 if (cell.decimals && state->places().peek() != places) {
-                    state->places().set(places);
+                    placed.emplace_back(state, places);
                 }
                 if (cell.unit) {
                     detail::applyUnitOverlay(_unitApplied, *state, unit, asLoaded);
@@ -181,8 +182,12 @@ void FixedGridSource::applyOverlays() {
             });
         }
     }
-    if (!asLoaded.empty()) {
-        _rt->untracked([&] { _form->switchUnitsAsLoaded(asLoaded); });
+    // The places first: a unit is switched from the draft at the places it has.
+    if (!asLoaded.empty() || !placed.empty()) {
+        _rt->untracked([&] {
+            _form->showAtPlacesAsLoaded(placed);
+            _form->switchUnitsAsLoaded(asLoaded);
+        });
     }
 }
 
@@ -251,7 +256,8 @@ ModelGridSource::ModelGridSource(std::shared_ptr<TableRows> rows, table::CellEdi
                     return async::Completion<std::string>::makeSettleable(owner).first;
                 },
                 _context.choices, _context.session);
-            _sessions.insert_or_assign(column.id, Session{.form = std::move(session), .loadedFor = {}, .base = {}});
+            _sessions.insert_or_assign(
+                column.id, Session{.form = std::move(session), .loadedFor = {}, .base = {}, .loadedBody = {}});
         }
     }
     _view = std::make_unique<Rows>(*this);
@@ -294,6 +300,16 @@ void ModelGridSource::rowsAbsent(std::span<table::RowId const> keys) {
         _held.erase(key);
         std::erase_if(_resend, [&key](CellRef const& cell) { return cell.key == key; });
     }
+    bump();
+}
+
+void ModelGridSource::forgetRows() {
+    _edits->forgetRows();
+    _held.clear();
+    _resend.clear();
+    _dirty.clear();
+    _opened.reset();
+    _open.set(std::nullopt);
     bump();
 }
 
@@ -480,16 +496,24 @@ void ModelGridSource::committed() {
     }
     for (CellRef const& cell : cells) {
         std::optional<table::EditCell> const made = encode(cell.key, cell.column);
-        if (!made) {
-            continue;
-        }
         if (_mode == EditMode::Cell) {
-            _edits->commitRow(table::RowEditRequest{.row = cell.key, .cells = {*made}});
+            if (made) {
+                _edits->commitRow(table::RowEditRequest{.row = cell.key, .cells = {*made}});
+            }
             continue;
         }
-        std::vector<table::EditCell>& held = _held[cell.key];
-        std::erase_if(held, [&](table::EditCell const& other) { return other.column == made->column; });
-        held.push_back(*made);
+        // The cell's earlier commit goes first: a draft taken back to the loaded value, or one that does not encode,
+        // leaves nothing of this column to send when the focus leaves the row.
+        auto found = _held.find(cell.key);
+        if (found != _held.end()) {
+            std::erase_if(found->second, [&](table::EditCell const& other) { return other.column == cell.column; });
+            if (found->second.empty() && !made) {
+                _held.erase(found);
+            }
+        }
+        if (made) {
+            _held[cell.key].push_back(*made);
+        }
     }
     _open.set(std::nullopt);
     _opened.reset();
@@ -524,6 +548,20 @@ void ModelGridSource::editorCancelled(Key const& key, std::string_view column, s
     bump();
 }
 
+void ModelGridSource::editorClosed(Key const& key, std::string_view column) {
+    CellRef const cell{.key = key, .column = std::string{column}};
+    if (_opened && _opened->cell == cell) {
+        if (!_opened->dirty) {
+            std::erase(_dirty, cell);
+        }
+        _edits->restoreDraft(key, column, std::move(_opened->held));
+        _opened.reset();
+    }
+    if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
+        _open.set(std::nullopt);
+    }
+    bump();
+}
 CellMarks ModelGridSource::marks(Key const& key, std::string_view column) const {
     static_cast<void>(_version.get());
     return CellMarks{.readOnly = readOnly(key, column),
@@ -746,12 +784,7 @@ ModelGridSource::Session* ModelGridSource::loaded(Key const& key, std::string_vi
         return &session;
     }
     _rt->untracked([&] {
-        std::optional<Located> const row = locate(key);
-        Value const* const value = row ? row->record.field(column) : nullptr;
-        std::string const json = value == nullptr ? std::string{"null"} : wireOf(*value, fieldOf(column)->spec());
-        std::string const body = described->edit->member.empty()
-                                     ? R"({"value":)" + json + "}"
-                                     : R"({"values":{")" + described->edit->member + R"(":)" + json + "}}";
+        std::string body = prefillBody(key, column);
         _rt->batch([&] {
             session.form->prefill(body);
             forms::FieldState& field = *fieldOf(column);
@@ -760,18 +793,42 @@ ModelGridSource::Session* ModelGridSource::loaded(Key const& key, std::string_vi
                 field.text().set(std::move(*held));
             }
         });
+        session.loadedBody = std::move(body);
     });
     session.loadedFor = key;
     return &session;
 }
 
+std::string ModelGridSource::prefillBody(Key const& key, std::string_view column) const {
+    ModelColumn const* const described = columnOf(column);
+    std::optional<Located> const row = locate(key);
+    Value const* const value = row ? row->record.field(column) : nullptr;
+    std::string const json = value == nullptr ? std::string{"null"} : wireOf(*value, fieldOf(column)->spec());
+    std::string const member = described != nullptr && described->edit ? described->edit->member : std::string{};
+    return member.empty() ? R"({"value":)" + json + "}" : R"({"values":{")" + member + R"(":)" + json + "}}";
+}
+
 void ModelGridSource::hold(Key const& key, std::string_view column) {
-    Session const* const session = sessionOf(column);
-    forms::FieldState const* const field = fieldOf(column);
-    if (session == nullptr || field == nullptr) {
+    auto const found = _sessions.find(column);
+    forms::FieldState* const field = fieldOf(column);
+    if (found == _sessions.end() || field == nullptr) {
         return;
     }
+    Session* const session = &found->second;
     _rt->untracked([&] {
+        // "No change" is against the row's present value: a refetch while a draft was held may have changed it
+        // since the session was loaded, and the text read for it is read again.
+        if (session->loadedFor == key) {
+            if (std::string present = prefillBody(key, column); present != session->loadedBody) {
+                std::string const typed = field->text().peek();
+                _rt->batch([&] {
+                    session->form->prefill(present);
+                    session->base = field->draft();
+                    field->text().set(typed);
+                });
+                session->loadedBody = std::move(present);
+            }
+        }
         std::string const text = field->draft();
         if (text == session->base && !_edits->stale(key, column) && !_edits->modified(key, column)) {
             _edits->clearDraft(key, column);
@@ -1303,7 +1360,7 @@ std::string GridController::copy() const {
                         }
                     } else if (_source->positionOf(ref->key)) {
                         for (std::string const& column : cells->columns) {
-                            line.emplace_back(_source->text(ref->key, column));
+                            line.emplace_back(_source->copied(ref->key, column));
                         }
                     } else {
                         continue;
@@ -1316,7 +1373,7 @@ std::string GridController::copy() const {
         for (Key const& key : cells->keys) {
             std::vector<std::optional<std::string>> line;
             for (std::string const& column : cells->columns) {
-                line.emplace_back(_source->text(key, column));
+                line.emplace_back(_source->copied(key, column));
             }
             rows.push_back(std::move(line));
         }
@@ -1400,7 +1457,7 @@ PasteResult GridController::paste(std::string_view text) {
                     ++result.readOnly;
                     continue;
                 }
-                _source->write(cell.key, cell.column, cells.at(at));
+                _source->pasted(cell.key, cell.column, cells.at(at));
                 ++result.written;
             }
         }
@@ -1426,11 +1483,9 @@ void GridController::fillDown() {
     bool changed = false;
     _rt->batch([&] {
         for (std::string const& column : cells->columns) {
-            std::string const first = _source->draft(cells->keys.front(), column);
             for (std::size_t row = 1; row < cells->keys.size(); ++row) {
                 CellRef const cell{.key = cells->keys.at(row), .column = column};
-                if (editable(cell) && _source->draft(cell.key, column) != first) {
-                    _source->write(cell.key, column, first);
+                if (editable(cell) && _source->copyCell(cells->keys.front(), cell.key, column)) {
                     changed = true;
                 }
             }

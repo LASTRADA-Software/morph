@@ -634,7 +634,10 @@ What it does not do:
   ahead of the metric sink and ahead of the reply or `Completion` callback, each
   of which is host code free to attach to that key. It is one atomic cell moved
   by one compare-exchange, so a reader can never land between "the first action
-  has settled" and "…and it failed". The
+  has settled" and "…and it failed". Only an action that reaches the
+  instance counts: a call refused before it, such as one naming an action no
+  handler is registered for, never settles the first action's outcome, on
+  `LocalBackend` as on a server, which refuses it at admission. The
   instance itself is not destroyed; it stays alive (and still counts against
   `LimitPolicy::maxLiveModels`) until whoever created it releases it
   normally, the same as any other instance. The handler that hit the failure

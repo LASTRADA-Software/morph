@@ -124,13 +124,17 @@ owner, where their replies arrive.
 - **`load(screen, scope, done)`** after a mount: one `load` call for every point of `screen.document()`. Each
   stored value is parsed (as the point's type for `choice` and `value`, structurally for the other kinds) and given
   to `Screen::setPreference`. A value that does not parse, or that the point refuses, is ignored: the point keeps
-  the document's default, so a new document version never breaks on an old choice. `done` gets the counts
+  the document's default, so a new document version never breaks on an old choice. A point the user changed or reset
+  through the sync while the load was in flight is ignored too, so the user's newer choice is never replaced by the
+  stored one. `done` gets the counts
   (`PreferencesLoaded{applied, ignored}`) or the call's failure. `scope` gates the delivery: a screen destroyed
   before the reply is never touched.
 - **`changed(screen, point, value)`** from `preferenceChanged`: a `set` of the value's JSON.
 - **`reset(screen, point)`** from `resetPrefs`: a `remove` of the point, or of every point of a screen the sync has
   loaded for `all`.
-- A failed write is told to `onError` with its reason; the screen keeps the choice the user made.
+- A failed write is told to `onError` with its reason; the screen keeps the choice the user made. A `set` the store
+  answers with `stored: false`, or with a reply that is not a `PrefStored`, is a refusal and is told to `onError` as
+  "the preference `<point>` of `<screen>` was not stored".
 
 ## Design decisions
 

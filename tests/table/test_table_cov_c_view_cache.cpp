@@ -29,7 +29,41 @@ ViewComputation viewOf(std::vector<std::uint32_t> rows) {
 
 ViewKey keyOf(std::string query) { return ViewKey{.record = "T.rows", .scope = "", .query = std::move(query)}; }
 
+// One shared rows vector read under a unit registry of its own, as a source rebuilt with a successor registry is.
+class RulesSnapshot final : public RowSnapshot {
+public:
+    RulesSnapshot(void const* rows, UnitRegistry const* rules) : _rows{rows}, _rules{rules} {}
+    [[nodiscard]] std::size_t rowCount() const override { return 1; }
+    [[nodiscard]] RowId rowId(std::size_t row) const override { return RowId{static_cast<std::int64_t>(row)}; }
+    [[nodiscard]] Cell cell(std::size_t /*row*/, std::size_t /*column*/) const override { return Cell{}; }
+    [[nodiscard]] void const* identity() const override { return _rows; }
+    [[nodiscard]] UnitRegistry const* cellRules() const override { return _rules; }
+
+private:
+    void const* _rows;
+    UnitRegistry const* _rules;
+};
+
 }  // namespace
+
+// Mutation: a hit decided by the rows' identity alone (no `cellRules` in `ViewCache::find`): the second find returns
+// the view computed under the first registry.
+TEST_CASE("a cached view is not served under a successor unit registry", "[covc][table][viewcache]") {
+    int const rows = 0;
+    auto const first = UnitRegistryBuilder{}.build();
+    auto const successor = UnitRegistryBuilder{first}.build();
+    ViewCache cache;
+    int computed = 0;
+    auto const compute = [&computed]() -> std::expected<ViewComputation, TableError> {
+        ++computed;
+        return viewOf({0});
+    };
+    REQUIRE(cache.find(keyOf("a"), std::make_shared<RulesSnapshot const>(&rows, first.get()), {}, compute));
+    REQUIRE(cache.find(keyOf("a"), std::make_shared<RulesSnapshot const>(&rows, first.get()), {}, compute));
+    CHECK(computed == 1);
+    REQUIRE(cache.find(keyOf("a"), std::make_shared<RulesSnapshot const>(&rows, successor.get()), {}, compute));
+    CHECK(computed == 2);
+}
 
 TEST_CASE("a view is computed once per snapshot and read again from the cache", "[covc][table][viewcache]") {
     auto const source = tabletest::column(ColumnKind::Integer,

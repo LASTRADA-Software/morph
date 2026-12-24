@@ -243,8 +243,10 @@ private:
         std::optional<Mounted> view;
     };
 
-    // The save dialog.
+    // The save dialog. `generation` tells this dialog from one opened after it: an answer that arrives once the dialog
+    // it was asked for is gone goes no further.
     struct SaveAs {
+        std::uint64_t generation = 0;
         WorkspaceTabId tab;
         bool fromSource = false;
         std::unique_ptr<reactive::Signal<std::string>> title;
@@ -296,6 +298,7 @@ private:
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     CustomScreenController _controller;
     std::uint64_t _lastRemove = 0;
+    std::uint64_t _lastSaveAs = 0;
     // The overlays, last: their bindings read everything above.
     std::unique_ptr<Source> _source;
     std::unique_ptr<SaveAs> _saveAs;

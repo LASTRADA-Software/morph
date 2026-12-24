@@ -206,8 +206,8 @@ namespace detail {
 ///
 /// The reply's frame is measured once by encoding a reply; the body is counted by the escaping `wire::encode`
 /// applies to a string: a quote, a backslash, backspace, form feed, newline, carriage return and tab take two bytes,
-/// every other byte below 0x20 six, and every other byte, non-ASCII and invalid UTF-8 included, one. An empty body is
-/// not written at all.
+/// every other byte below 0x20 six, a byte that does not start a valid UTF-8 sequence three (it is written as U+FFFD),
+/// and every other byte one. An empty body is not written at all.
 /// @param body The reply's body.
 /// @return The reply's size in bytes.
 [[nodiscard]] MORPH_API std::size_t okReplyBytes(std::string_view body);

@@ -896,18 +896,30 @@ void Mounter::assignRow(SourceTable& table, SourceTable::Realized& slot, std::in
         bind(lookScope, *look.tone, [&table, widget = slot.widget](std::optional<Tone> const& tone) {
             table.widget->setRowTone(*widget, tone);
         });
+        slot.toned = true;
+    } else if (std::exchange(slot.toned, false)) {
+        table.widget->setRowTone(*slot.widget, std::nullopt);
     }
     if (look.label) {
         bind(lookScope, *look.label,
              [&table, widget = slot.widget](std::string const& label) { table.widget->setRowLabel(*widget, label); });
+        slot.labelled = true;
+    } else if (std::exchange(slot.labelled, false)) {
+        table.widget->setRowLabel(*slot.widget, {});
     }
     if (look.marks) {
         bind(lookScope, *look.marks,
              [&table, widget = slot.widget](RowMarks const& marks) { table.widget->setRowMarks(*widget, marks); });
+        slot.marked = true;
+    } else if (std::exchange(slot.marked, false)) {
+        table.widget->setRowMarks(*slot.widget, RowMarks{});
     }
     if (look.modified) {
         bind(lookScope, *look.modified,
              [&table, widget = slot.widget](bool modified) { table.widget->setRowModified(*widget, modified); });
+        slot.modifiable = true;
+    } else if (std::exchange(slot.modifiable, false)) {
+        table.widget->setRowModified(*slot.widget, false);
     }
     for (auto& [column, placed] : slot.cells) {
         placed.fresh = false;

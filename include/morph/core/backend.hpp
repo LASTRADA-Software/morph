@@ -147,6 +147,13 @@ struct ActionCall {
     /// thread-local before invoking `localOp`; remote backends serialise it into the wire envelope.
     SharedSession session;
 
+    /// @brief A refusal known before the call reaches an instance, such as an action id nothing is registered
+    ///        under; null for none.
+    ///
+    /// `LocalBackend` settles the call with it at once, so it never counts as an action of the instance, its first
+    /// included. A remote backend sends the call as usual, and the server refuses it at admission.
+    std::exception_ptr refused;
+
     /// @brief Invokes `serializeAction` on the action this call owns.
     ///
     /// The one place the borrow in `serializeAction`'s signature is closed, so
@@ -729,7 +736,8 @@ struct ClientTimeoutError : std::runtime_error {
 /// `promoteModel` and `cancelPending` keep the list of pending binds there,
 /// without a lock. The synchronous verbs (`registerModel`,
 /// `registerModelWithContext`, `assignPrimary`, `listInstances`) wait for the
-/// strand, so they must not be called from the executor's only thread.
+/// strand, so they must not be called from the executor's only thread;
+/// `instances`, the asynchronous form of `listInstances`, never waits.
 class SynchronousBackendAdapter : public detail::IBackend {
 public:
     /// @brief Wraps @p inner, running every one of its verbs on @p blockingExec.
@@ -874,6 +882,33 @@ public:
     /// @return The wrapped backend's snapshot of live shared instance keys.
     std::vector<std::string> listInstances(const std::string& typeId) override {
         return runAndWait([typeId](detail::IBackend& inner) { return inner.listInstances(typeId); });
+    }
+
+    /// @brief Asks the wrapped backend's `instances` on the strand and returns at once.
+    ///
+    /// The wrapped backend's answer is delivered on @p cbExec and attached to there, as `bindModel`'s is. A throw
+    /// from the wrapped backend rejects the returned `Completion`.
+    /// @param typeId String type-id to enumerate.
+    /// @param cbExec Executor the answer is delivered on. Borrowed: it must outlive the returned `Completion`.
+    /// @return A `Completion` resolved with the wrapped backend's snapshot of live shared instance keys, or rejected
+    ///         with its failure.
+    ::morph::async::Completion<std::vector<std::string>> instances(const std::string& typeId,
+                                                                   ::morph::exec::IExecutor& cbExec) override {
+        using Keys = ::morph::async::Completion<std::vector<std::string>>;
+        auto [completion, promise] = Keys::makeSettleable(&cbExec);
+        auto settle = std::make_shared<Keys::Promise>(std::move(promise));
+        post([typeId, settle, replyExec = &cbExec](detail::IBackend& inner) {
+            try {
+                auto answer = std::make_shared<Keys>(inner.instances(typeId, *replyExec));
+                replyExec->post([settle, answer] {
+                    answer->then([settle](std::vector<std::string> keys) { settle->resolve(std::move(keys)); })
+                        .onError([settle](const std::exception_ptr& failure) { settle->reject(failure); });
+                });
+            } catch (...) {
+                settle->reject(std::current_exception());
+            }
+        });
+        return std::move(completion);
     }
 
     /// @brief Queues the wrapped backend's `deregisterModel`.
@@ -1672,6 +1707,12 @@ public:
             ::morph::observe::detail::emitRefusal(::morph::observe::RefusalReason::modelNotFound);
             sink->settleException(
                 std::make_exception_ptr(std::runtime_error("model not found: id=" + std::to_string(mid.v))));
+            return;
+        }
+        // Refused before the instance's strand, as a server refuses it at admission: a call that never reaches
+        // the instance must not settle its first-action outcome and leave a working instance taken for poisoned.
+        if (call.refused) {
+            sink->settleException(call.refused);
             return;
         }
         auto const admittedEpoch = trackPending(sink);

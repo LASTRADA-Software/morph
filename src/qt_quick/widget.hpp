@@ -100,12 +100,15 @@ public:
     void takeHover(std::function<void()> onHover) const;
     void takeFocus() const;
 
-    /// Hides the widget's item while its table keeps it out of view (@p covered): a spanning cell above covers it, or
-    /// the table pools it; or shows it again as its own visibility says. The flag is kept apart from `setVisible`, so
+    /// Hides the widget's item while its table keeps it out of view (@p covered): the table pools it, or an editor is
+    /// open over it; or shows it again as its own visibility says. The flag is kept apart from `setVisible`, so
     /// uncovering never shows a cell the document hid.
     void cover(bool covered);
-    /// Whether a spanning cell covers the widget.
-    [[nodiscard]] bool covered() const noexcept { return _covered; }
+    /// Hides the widget's item while a spanning cell covers it (@p covered). Kept apart from `cover`, so a span that
+    /// goes shows no cell the table pools or edits in.
+    void coverBySpan(bool covered);
+    /// Whether the table keeps the widget out of view: covered by a spanning cell, pooled or edited in.
+    [[nodiscard]] bool covered() const noexcept { return _covered || _spanCovered; }
     /// The widget's own visibility flag, as its last `setVisible` left it.
     [[nodiscard]] bool ownVisible() const noexcept { return _visible; }
     /// The widget's own enablement flag, as its last `setEnabled` left it.
@@ -129,6 +132,7 @@ private:
     ContainerCore* _container = nullptr;
     bool _visible = true;
     bool _covered = false;
+    bool _spanCovered = false;
     bool _enabled = true;
 };
 

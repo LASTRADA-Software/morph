@@ -717,6 +717,56 @@ TEST_CASE("grid: a unit the user picks stays under the unit overlay", "[ui][grid
     CHECK(f.json("rows[0].mass") == R"({"num":2000,"den":1000,"dp":3})");  // 2 kg
 }
 
+// Mutation: Escape writing back only the text the cell had (no `FormGridSource::editorCancelled`): 2.000 is read in
+// g, and the row holds 2 g.
+TEST_CASE("grid: Escape after a unit switch restores the unit with the text", "[ui][grid]") {
+    std::vector<ui::GridColumn> columns;
+    columns.push_back(ui::GridColumn{.id = "mass", .label = "Mass", .field = "mass", .value = {}});
+    columns.push_back(ui::GridColumn{.id = "note", .label = "Note", .field = "note", .value = {}});
+    GridFixture f{morph::test::grid::GridSpec{.schema = std::string{kMassUnits},
+                                              .body = R"({"rows":[{"mass":{"num":2,"den":1,"dp":3}}]})",
+                                              .array = "rows",
+                                              .columns = std::move(columns),
+                                              .options = {}}};
+    f.h.settle();
+    forms::FieldState& mass = f.form->field("rows[0].mass");
+    REQUIRE(mass.unit().peek() == 0);
+    std::string const before = f.json("rows[0].mass");
+    std::string const draft = mass.draft();
+    f.grid->focusCell(at(1, "mass"));
+    f.grid->press("F2");
+    mass.switchUnit(1);  // the editor's unit select: g
+    f.grid->press("Escape");
+    f.h.settle();
+    CHECK(mass.unit().peek() == 0);
+    CHECK(mass.draft() == draft);
+    CHECK(f.json("rows[0].mass") == before);
+}
+
+// Mutation: fill down writing the first cell's text into the others as it is (`GridSource::copyCell`'s default for
+// the form's grid): the second row reads 2000 in kg.
+TEST_CASE("grid: fill down copies the amount with its unit", "[ui][grid]") {
+    std::vector<ui::GridColumn> columns;
+    columns.push_back(ui::GridColumn{.id = "mass", .label = "Mass", .field = "mass", .value = {}});
+    columns.push_back(ui::GridColumn{.id = "note", .label = "Note", .field = "note", .value = {}});
+    GridFixture f{morph::test::grid::GridSpec{
+        .schema = std::string{kMassUnits},
+        .body = R"({"rows":[{"mass":{"num":2,"den":1,"dp":3}},{"mass":{"num":1,"den":1,"dp":3}}]})",
+        .array = "rows",
+        .columns = std::move(columns),
+        .options = {}}};
+    f.h.settle();
+    forms::FieldState& first = f.form->field("rows[0].mass");
+    first.switchUnit(1);  // 2000 g
+    f.h.settle();
+    REQUIRE(f.form->field("rows[1].mass").unit().peek() == 0);
+    f.grid->select(ui::CellRange{.anchor = at(1, "mass"), .focus = at(2, "mass")});
+    f.grid->fillDown();
+    f.h.settle();
+    CHECK(f.json("rows[1].mass") == f.json("rows[0].mass"));
+    CHECK(f.form->field("rows[1].mass").unit().peek() == 1);
+}
+
 // Mutation: the overlay applied after the loaded value (`state.switchUnit(index)` in place of
 // `FormSession::changeAsLoaded` on the first apply): the loaded row shows modified, and a revert returns to kg.
 TEST_CASE("grid: a unit overlay's first unit is part of the loaded row", "[ui][grid][derive]") {
@@ -1571,6 +1621,33 @@ TEST_CASE("grid: a document's grid selects cells, copies and pastes them, and ad
     h.backend.chooseMenu(table, std::nullopt, {"Delete row"});
     h.settle();
     CHECK(form.field("specimens").rows().size() == 2);
+}
+
+// Mutation: the lowering leaving a column's display keys out of `GridColumn::display`.
+TEST_CASE("grid: a document's grid column shows its cells by its display keys", "[ui][grid][interpreter]") {
+    ui::testing::TableHarness h;
+    ui::testing::addAction(h, "Lims_RecordSpecimens", std::string{morph::test::grid::kSpecimens},
+                           ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    std::string document{kCellsGridDocument};
+    std::string_view const column = R"({"id":"mass","field":"mass"})";
+    document.replace(document.find(column), column.size(),
+                     R"({"id":"mass","field":"mass","grouping":true,"empty":"-"})");
+    auto const screen = h.mount(document);
+    ui::testing::elementOf(*screen, "rec")
+        .form->prefill(R"({"sampleId":4,"specimens":[{"mass":{"num":2469,"den":2,"dp":2}},{"note":"b"}]})");
+    h.settle();
+    std::vector<std::string> shown;
+    int const table = h.byTestId("Table", "grid");
+    for (std::int64_t const key : {1, 2}) {
+        std::optional<int> const row = h.backend.tableRow(table, ui::Key{key});
+        REQUIRE(row.has_value());
+        for (int const cell : h.backend.children(*row)) {
+            if (h.backend.prop(cell, "column") == "0") {
+                shown.push_back(h.backend.prop(cell, "text"));
+            }
+        }
+    }
+    CHECK(shown == std::vector<std::string>{"1,234.50", "-"});
 }
 
 // Mutation: the loader taking `appendRows` on a table over rows (it loads).

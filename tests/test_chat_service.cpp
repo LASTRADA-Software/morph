@@ -2005,3 +2005,93 @@ TEST_CASE("a_turn_with_a_huge_title_and_params_is_refused_under_the_default_boun
     CHECK(rig.startRaw(request, cid).kind == "err");
     CHECK(rig.fake->calls() == 0);
 }
+
+// Mutation: `ownerOf` answering the empty principal itself (the other visitor reads the turn, the provider is sent the
+// first visitor's words with the second's, and ending one chat ends both).
+TEST_CASE("chat: visitors of a server that does not authenticate do not share a chat", "[chat][service]") {
+    Rig rig;
+    auto const first = rig.gui("");
+    auto const second = rig.gui("");
+    auto const firstId = rig.instance(first, "");
+    auto const secondId = rig.instance(second, "");
+    rig.fake->script(chat::Response{.text = "private reply", .calls = {}, .opaque = {}});
+    auto const turn = rig.start(Rig::turnOn(firstId, "my secret"), first, "");
+    CHECK(rig.finished(turn, first, "").status == chat::TurnStatus::Done);
+    CHECK(rig.state(turn, first, "").text == "private reply");
+    CHECK(rig.state(turn, second, "").text.empty());
+    rig.fake->script(chat::Response{.text = "hello", .calls = {}, .opaque = {}});
+    CHECK(rig.finished(rig.start(Rig::turnOn(secondId, "hi"), second, ""), second, "").text == "hello");
+    CHECK(rig.fake->requests().back().messages.size() == 1);  // the second visitor's words alone
+    // The first visitor's conversation goes on after the second ended theirs.
+    wire::Envelope end;
+    end.kind = std::string{chat::kEndKind};
+    CHECK(rig.call(std::move(end), second, "").kind == "ok");
+    rig.fake->script(chat::Response{.text = "again", .calls = {}, .opaque = {}});
+    static_cast<void>(rig.finished(rig.start(Rig::turnOn(firstId, "more"), first, ""), first, ""));
+    CHECK(rig.fake->requests().back().messages.size() == 3);
+}
+
+namespace {
+
+// Streams its answer in pieces of one letter before it returns.
+class LetterProvider final : public chat::IProvider {
+public:
+    static constexpr std::size_t kLetters = 20'000;
+    struct Call final : chat::IProviderCall {
+        void cancel() override {}
+    };
+    [[nodiscard]] std::shared_ptr<chat::IProviderCall> stream(chat::Request /*request*/,
+                                                              chat::ProviderSink sink) override {
+        for (std::size_t sent = 0; sent < kLetters; ++sent) {
+            sink.text("a");
+        }
+        sink.done(chat::Response{.text = std::string(kLetters, 'a'), .calls = {}, .opaque = {}});
+        return std::make_shared<Call>();
+    }
+};
+
+}  // namespace
+
+// Mutation: the event's number taken in a lock of its own, after the piece was added (a state holds a letter more than
+// its number says).
+TEST_CASE("chat: a state read while an answer streams holds exactly the pieces its number covers", "[ui][chat]") {
+    Rig rig{{}, true, std::make_shared<LetterProvider>()};
+    auto const cid = rig.gui();
+    std::uint64_t const turn = rig.start(Rig::turnOn(rig.instance(cid), "Spell it"), cid);
+    // The moment between a piece and its number is short. Several readers that ask the service without a pause are
+    // waiting for its lock at nearly every one, so a read lands there.
+    std::atomic<std::size_t> apart{0};
+    std::atomic<std::size_t> streaming{0};
+    std::atomic<std::size_t> unread{0};
+    {
+        std::vector<std::jthread> readers;
+        readers.reserve(3);
+        for (int reader = 0; reader < 3; ++reader) {
+            readers.emplace_back([&] {
+                Authorizer const authorizer;
+                wire::Envelope env;
+                env.kind = std::string{chat::kStateKind};
+                env.body = chat::writeMessage(chat::StateRequest{.turnId = turn});
+                env.session.token = "alice";
+                env.session.principal = "alice";
+                while (true) {
+                    auto const state =
+                        chat::readTurnState(wire::decode(rig.chatService->handle(env, authorizer)).body);
+                    if (!state) {
+                        ++unread;
+                        return;
+                    }
+                    if (state->status != chat::TurnStatus::Running) {
+                        return;
+                    }
+                    ++streaming;
+                    apart += state->text.size() == state->seq ? 0U : 1U;
+                }
+            });
+        }
+    }
+    CAPTURE(streaming.load());
+    CHECK(unread == 0);
+    CHECK(streaming > 0);
+    CHECK(apart == 0);
+}

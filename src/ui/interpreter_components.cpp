@@ -167,9 +167,14 @@ void ScreenCore::runTransfer(Command const& command, CommandCtx const& ctx, Done
 void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Value const& file, Done done) {
     Value const name = evalIn(*ctx.scope, ctx.bindings.get(), command.extra);
     auto const hold = std::make_shared<TransferHold>(*this, _alive);
-    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target,
-                          preview = command.option == "preview", done,
-                          hold](std::expected<Value, std::string> const& reply) {
+    bool const preview = command.option == "preview";
+    std::uint64_t serial = 0;
+    if (NameRef const* const found = preview ? ctx.scope->find(command.target) : nullptr;
+        found != nullptr && found->category == NameCategory::State) {
+        serial = ++found->state->previews;
+    }
+    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target, preview, serial,
+                          done, hold](std::expected<Value, std::string> const& reply) {
         auto const held = weak.lock();
         if (!held) {
             hold->release();
@@ -178,7 +183,8 @@ void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Valu
         runtime().batch([&] {
             bool const succeeded = reply.has_value();
             NameRef const* const found = succeeded && preview ? held->find(target) : nullptr;
-            if (found != nullptr && found->category == NameCategory::State) {
+            // A preview overtaken by a later one into the same state is not written: the later one is shown.
+            if (found != nullptr && found->category == NameCategory::State && found->state->previews == serial) {
                 initState(*found->state->scope, *found->state);
                 session.noteWrite();
                 found->state->value->set(*reply);
@@ -276,6 +282,20 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
             // The mutation's body cannot name the reference (a body is checked where the mutation is declared),
             // so the reference is added to it under `as`, `file` by default.
             MutationRuntime& mutation = *found->mutation;
+            // An exclusive mutation still running would refuse the run, leaving the file uploaded with nothing
+            // referring to it: that is reported, not dropped.
+            if (mutation.decl().concurrency == Concurrency::Exclusive && mutation.pending()) {
+                std::string const why = "upload: `" + command->target +
+                                        "` is still running, so the uploaded file "
+                                        "is not attached";
+                report(command->path, why);
+                if (transfer != nullptr) {
+                    transfer->error.set(Value{why});
+                }
+                done(false);
+                hold->release();
+                return;
+            }
             Value const base = mutation.declaredBody(*kept.bindings);
             ValueRecord fields = base.asRecord() == nullptr ? ValueRecord{} : *base.asRecord();
             for (auto& [member, value] : *reply) {
@@ -289,6 +309,12 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
     };
     if (host == nullptr) {
         unsupported(command, "`upload`");
+        done(false);
+        return;
+    }
+    // One transfer state follows one upload: a second one into it would share its `pending` and its outcome.
+    if (transfer != nullptr && transfer->pending.peek()) {
+        report(command.path, "upload: `" + command.transfer + "` is still uploading");
         done(false);
         return;
     }

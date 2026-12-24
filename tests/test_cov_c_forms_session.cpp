@@ -10,6 +10,7 @@
 #include <memory>
 #include <morph/core/completion.hpp>
 #include <morph/forms/derive.hpp>
+#include <morph/forms/engine/field_control.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
 #include <stdexcept>
@@ -397,4 +398,164 @@ TEST_CASE("a member below the nesting depth travels as the JSON it was given", "
     harness.settle();
     CHECK(deepList.draft().contains("\"y\":3"));
     CHECK(deepList.edit(*morph::forms::detail::engine::parseJson("5")).has_value());
+}
+
+TEST_CASE("a reply's row error names the row that was sent, wherever it is when the reply arrives",
+          "[covc][forms][session]") {
+    constexpr std::string_view kSentRows = R"({"properties":{"rows":{"type":"array","x-order":0,
+      "items":{"type":"object","properties":{"mass":{"type":"integer"}},"required":["mass"]}}},
+      "required":["rows"],"x-submitMode":"explicit"})";
+    for (bool const removeFirst : {true, false}) {
+        CAPTURE(removeFirst);
+        Harness harness;
+        harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+        auto const form = harness.session("TestAction", kSentRows);
+        form->prefill(R"({"rows":[{"mass":1},{"mass":2}]})");
+        harness.settle();
+        auto& rows = form->field("rows");
+        REQUIRE(rows.rows().size() == 2);
+        auto const firstKey = rows.rows().front()->key();
+        auto const secondKey = rows.rows().back()->key();
+        form->submit();
+        harness.settle();
+        // While the call is in flight a row is removed: the reply's `rows[1]` is still the second row sent.
+        rows.removeRow(removeFirst ? firstKey : secondKey);
+        harness.settle();
+        std::string const reply = R"({"errors":{"rows[1].mass":"too heavy"}})";
+        harness.server.resolveSubmit(0, reply);
+        harness.settle();
+        CHECK_FALSE(form->saves(reply));
+        if (removeFirst) {
+            // The second row sent is the first now, and keeps its message.
+            CHECK(form->field("rows[0].mass").path() == "rows#" + std::to_string(secondKey) + ".mass");
+            CHECK(form->refusal("rows[0].mass") == std::optional<std::string>{"too heavy"});
+        } else {
+            // The row the error names is gone: no field shows it, and the remaining one is not blamed.
+            CHECK_FALSE(form->refusal("rows[0].mass"));
+        }
+    }
+}
+
+// Mutation: call the host's evaluate/derive directly instead of through callHost, or tell `refused` before the round
+// settles -> the round stays Running and no later round is sent.
+TEST_CASE("a derive call that throws, returns an empty Completion or whose refused callback throws ends its round",
+          "[covc][forms][session]") {
+    enum class Fault : std::uint8_t { Throws, Empty, RefusedThrows };
+    Fault const fault = GENERATE(Fault::Throws, Fault::Empty, Fault::RefusedThrows);
+    bool const viaEvaluation = GENERATE(true, false);
+    // The refused callback is a derive call's alone.
+    bool const evaluation = fault != Fault::RefusedThrows && viaEvaluation;
+    CAPTURE(static_cast<int>(fault), evaluation);
+    Harness harness;
+    auto const form = harness.session("Derived", kDerived);
+    int calls = 0;
+    auto const call = [&](std::string const&) -> morph::async::Completion<std::string> {
+        ++calls;
+        switch (fault) {
+            case Fault::Throws:
+                throw std::runtime_error{"channel closed"};
+            case Fault::Empty:
+                return {};
+            case Fault::RefusedThrows:
+            default:
+                break;
+        }
+        auto [completion, promise] = morph::async::Completion<std::string>::makeSettleable(&harness.owner);
+        // `name` is no derived member, so the round refuses it.
+        promise.resolve(R"({"values":[{"path":"name","value":"x"}]})");
+        return std::move(completion);
+    };
+    morph::forms::DeriveOptions options;
+    if (evaluation) {
+        options.evaluate = call;
+    } else {
+        options.derive = call;
+    }
+    options.refused = [](std::vector<std::string> const&) { throw std::runtime_error{"host callback"}; };
+    form->deriveWith(std::move(options));
+    form->noteCommit();
+    harness.settle();
+    CHECK(calls == 1);
+    CHECK(form->deriveState() ==
+          (fault == Fault::RefusedThrows ? morph::forms::DeriveState::Current : morph::forms::DeriveState::Failed));
+    form->noteCommit();
+    harness.settle();
+    CHECK(calls == 2);
+}
+
+namespace {
+
+constexpr std::string_view kOneField =
+    R"({"properties":{"a":{"type":"integer","x-order":0}},"x-submitMode":"explicit"})";
+
+}  // namespace
+
+// Mutation: leave the outcome's record unchecked when accepting what was sent -> the reply for A marks B's equal
+// edit as saved, and the refill overwrites it.
+TEST_CASE("a save's reply that lands after another record was loaded marks nothing of that record saved",
+          "[covc][forms][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session("TestAction", kOneField);
+    form->prefill(R"({"a":1})");
+    harness.settle();
+    harness.type(*form, "a", "5");
+    form->submit();
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 1);
+
+    form->prefill(R"({"a":2})");
+    harness.settle();
+    harness.type(*form, "a", "5");
+    harness.server.resolveSubmit(0, "{}");
+    harness.settle();
+    CHECK(form->modified("a"));
+    CHECK_FALSE(form->outcomeCurrent());
+    form->refill(R"({"a":2})");
+    harness.settle();
+    CHECK(form->field("a").text().peek() == "5");
+}
+
+// Mutation: show the mutation's last outcome whatever was loaded since -> row 2's refusal shows on row 1.
+TEST_CASE("a save's outcome is not shown as the outcome of the next record loaded", "[covc][forms][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session("TestAction", kOneField);
+    form->prefill(R"({"a":2})");
+    harness.settle();
+    harness.type(*form, "a", "7");
+    form->submit();
+    harness.settle();
+    harness.server.rejectSubmit(0, "refused");
+    harness.settle();
+    REQUIRE(form->lastError() != nullptr);
+    CHECK(form->outcomeCurrent());
+    CHECK(morph::forms::detail::engine::resultText(*form).starts_with("error: "));
+
+    form->prefill(R"({"a":1})");
+    harness.settle();
+    CHECK_FALSE(form->outcomeCurrent());
+    CHECK(morph::forms::detail::engine::resultText(*form).empty());
+
+    // A field error in a reply that lands after the next load names nothing of the record loaded.
+    harness.type(*form, "a", "8");
+    form->submit();
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 2);
+    form->prefill(R"({"a":3})");
+    harness.settle();
+    harness.type(*form, "a", "8");
+    harness.server.resolveSubmit(1, R"({"errors":{"a":"too big"}})");
+    harness.settle();
+    CHECK_FALSE(form->refusal("a").has_value());
+    CHECK(morph::forms::detail::engine::resultText(*form).empty());
+
+    // The record's own submission is current again.
+    form->submit();
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 3);
+    harness.server.resolveSubmit(2, "{}");
+    harness.settle();
+    CHECK(form->outcomeCurrent());
+    CHECK(morph::forms::detail::engine::resultText(*form) == "ok: {}");
 }

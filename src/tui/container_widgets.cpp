@@ -1073,8 +1073,10 @@ std::vector<::core::tui::Rect> OverlayCore::childAreas(::core::tui::Size size) c
         .height = std::max(0, size.height - 2 - head - footerNoteRows()),
     };
     std::span<WidgetBase* const> const children = _self->children();
-    // A sheet's footer stands at the bottom of the box, under content that takes the rest of its height.
-    bool const footerLast = _sheet && !children.empty() && children.back() == _footer && _footer->shown();
+    // The footer stands at the bottom of the box, under content that takes the rest of its height: in a plain stack
+    // the last child gives up rows first, so content taller than the box would leave the footer, and its actions,
+    // no row at all.
+    bool const footerLast = !children.empty() && children.back() == _footer && _footer->shown();
     if (!footerLast) {
         return stackAreas(children, inner, StackSpec{.axis = ui::Axis::Vertical});
     }
@@ -1513,6 +1515,7 @@ void TreeImpl::apply(ui::TreeStep const& step) {
     if (step.focus && *step.focus < _rows.size()) {
         _focused = _rows.at(*step.focus).key;
         refresh();
+        revealRow(*step.focus);
     }
     auto const onToggle = _onToggle;
     auto const onSelect = _onSelect;
@@ -1527,6 +1530,20 @@ void TreeImpl::apply(ui::TreeStep const& step) {
     }
     if (step.move && onMove && ui::treeMoveAllowed(_rows, step.move->key, step.move->target)) {
         onMove(step.move->key, step.move->target, step.move->position);
+    }
+}
+
+// The row's place is its children's natural heights above it, not the drawn bounds, which a scroll may clip.
+void TreeImpl::revealRow(std::size_t index) {
+    auto const rows = children();
+    if (index >= rows.size()) {
+        return;
+    }
+    int const top = stackNaturalSize(rows.first(index), ui::Axis::Vertical, 0).height;
+    int const bottom = top + std::max(1, stackNaturalSize(rows.subspan(index, 1), ui::Axis::Vertical, 0).height) - 1;
+    for (ContainerBase* scroll = container(); scroll != nullptr; scroll = scroll->container()) {
+        scroll->revealFocusedRow(bottom);
+        scroll->revealFocusedRow(top);
     }
 }
 

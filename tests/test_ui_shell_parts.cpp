@@ -1453,3 +1453,63 @@ TEST_CASE("shell parts: a control byte in a part leaves the bundle's app documen
     }
     CHECK(checked);
 }
+
+// Mutation: erase the stand-in app document in UiRegistry::addFileImpl before the new one is checked (the bundle is
+// built without an app document).
+TEST_CASE("shell parts: a refused app document leaves the one the parts made", "[ui][shell][parts]") {
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}};
+    addScreens(served);
+    REQUIRE(served.setShellParts(fullParts()).has_value());
+    auto const broken = served.addFile(
+        ui::BundleFile{.kind = "app", .id = "app", .bytes = R"({"vocab":"ui/1","id":"notapp"})", .isPublic = true});
+    REQUIRE_FALSE(broken.has_value());
+    auto const built = served.build();
+    REQUIRE(built.has_value());
+    bool carried = false;
+    for (auto const& [hash, file] : (*built)->files) {
+        static_cast<void>(hash);
+        if (std::ranges::any_of(file.holders, [](auto const& holder) { return holder.kind == "app"; })) {
+            carried = true;
+            CHECK(file.bytes.contains(R"("shell":{)"));
+        }
+    }
+    CHECK(carried);
+    // A valid one still replaces it.
+    CHECK(served
+              .addFile(ui::BundleFile{
+                  .kind = "app", .id = "app", .bytes = R"({"vocab":"ui/1","id":"app"})", .isPublic = true})
+              .has_value());
+}
+
+// Mutation: let ShellFrame::openHighlighted and Shift Enter act while the panel is hidden (Enter after Escape opens
+// the hit that was highlighted in it).
+TEST_CASE("shell parts: after Escape hid the panel, Enter and Shift Enter open nothing", "[ui][shell][parts]") {
+    Rig r{fullParts()};
+    r.reply("Lims_ClientScopes", kScopes);
+    int const search = r.id("TextInput", "shell_search");
+    r.h.backend.edit(search, "x");
+    r.h.settle();
+    r.h.advance(std::chrono::milliseconds{ui::kSearchPause});
+    r.reply("Lims_ClientSearchLab", R"({"hits":[{"screen":"a","title":"A"},{"screen":"b","title":"B"}]})");
+    r.reply("Lims_ClientSearchBilling", R"({"hits":[]})");
+    REQUIRE(r.prop("Popover", "shell_search_popover", "open") == "true");
+    CHECK(r.h.backend.press(search, "Escape"));
+    r.h.settle();
+    REQUIRE(r.prop("Popover", "shell_search_popover", "open") == "false");
+    r.h.backend.submit(search, "x");
+    r.h.backend.press(search, "Shift+Enter");
+    r.h.settle();
+    CHECK(r.opened.empty());
+    CHECK(r.openedAll.empty());
+    // Typing again shows the panel, and Enter then opens the highlighted hit.
+    r.h.backend.edit(search, "xy");
+    r.h.settle();
+    r.h.advance(std::chrono::milliseconds{ui::kSearchPause});
+    r.reply("Lims_ClientSearchLab", R"({"hits":[{"screen":"a","title":"A"}]})");
+    r.reply("Lims_ClientSearchBilling", R"({"hits":[]})");
+    REQUIRE(r.prop("Popover", "shell_search_popover", "open") == "true");
+    r.h.backend.submit(search, "xy");
+    r.h.settle();
+    REQUIRE(r.opened.size() == 1);
+    CHECK(r.opened.front().screen == "a");
+}

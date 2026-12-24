@@ -424,6 +424,9 @@ private:
 
     void openHighlighted();
 
+    // Whether the search's hits are on screen: the panel is open, or the compact overlay shows them.
+    [[nodiscard]] bool hitsShown() const;
+
     void searchChord(std::string const& chord);
 
     // The panel and the overlay's body from the view.

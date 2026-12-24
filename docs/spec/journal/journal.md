@@ -258,12 +258,13 @@ format wrote a persisted entry.
   misreading it. This check runs *after* leniency's unknown-key tolerance, so
   the two rules compose: an unrelated new key is ignored, but a `v` bump is
   always fatal to an older reader.
-- **The existing torn-line rule is unchanged.** `FileActionLog::entries()`
-  still tolerates a decode failure — of any cause, including a too-new `v` —
-  only on the file's last line, skipping it with a warning; the same failure
-  mid-file is re-thrown. See [FileActionLog](#fileactionlog). Note that
+- **The torn-line rule applies as to any other line.** `FileActionLog::entries()`
+  tolerates a decode failure only on a last line without its `\n`, a torn
+  write, skipping it with a warning. A complete line with a too-new `v` is not
+  a torn write: it is re-thrown wherever it is, the last line included. See
+  [FileActionLog](#fileactionlog). Note that
   `FileActionLog`'s constructor itself scans `entries()` to rebuild its
-  `idempotencyKey` dedup set, so a too-new `v` on an interior line surfaces as
+  `idempotencyKey` dedup set, so a too-new `v` on a complete line surfaces as
   a thrown `SerializationError` from **construction**, not only from a later
   explicit `entries()` call — the same behavior any other interior corruption
   already has (see [Sink-side dedup](#sink-side-dedup)).
@@ -765,7 +766,12 @@ is currently on disk, including anything written but not yet `flush()`ed if the
 platform's stdio buffering has already handed it to the OS. `flush()` first for
 a guaranteed-durable view. Strictly-empty lines are skipped before decoding
 (the check is `line.empty()`; a whitespace-only line is *not* treated as blank
-and is handed to `fromJson`).
+and is handed to `fromJson`). The file is read in binary, so no byte ends the
+read early on any platform, and the `\r` a text-mode write leaves before each
+`\n` is dropped. A read must reach the end of the file: a stream error, or
+fewer bytes read than the file held when the read began, throws
+`std::runtime_error` and is never taken for the whole journal, since the open
+rebuilds its idempotency-key set from what `entries()` returns.
 
 **Torn-write repair (on open).** A crash between `append()`'s `fwrite` and the
 next `flush()` can leave a truncated final line (bytes written, never
@@ -1389,8 +1395,9 @@ the existing on-disk entries every time the file is opened (an O(n) scan of the
 current contents, paid once per open, not per append), so the dedup survives a
 process restart, not just repeated calls within one run — and, as a consequence,
 opening an existing file whose *interior* is corrupted throws
-`SerializationError` from the constructor itself (a malformed *trailing* line is
-still tolerated, matching `entries()`).
+`SerializationError` from the constructor itself, and so does a complete last
+line that does not decode (only a last line without its `\n`, a torn write, is
+tolerated, matching `entries()`).
 
 **The dedup horizon of `FileActionLog`.** A key does not stay deduplicated
 forever: its horizon is counted in `rotate()` calls, and is
@@ -1622,7 +1629,7 @@ and `ServerConfig::logProvider`, declared in `remote.hpp`. See
 | `SessionLog::undoLast` uses `replay()` | **No inverse operations on actions** | Replays the shorter prefix against a fresh model — no per-action undo logic needed. Undo rewinds only in-memory history and never moves the watermark; reversing a checkpointed action durably needs a compensating action. |
 | `FileActionLog::seq` is process-local | **Fresh per process, not resumed from disk** | `seq` is a monotonic order key within one process instance, not a cross-restart durable identifier. On-disk order is append order; `entries()` returns in that order regardless of `seq` gaps. |
 | `FileActionLog` uses C stdio + `fsync` | **`fopen`/`fwrite`/`fflush`/`fsync`** | `fwrite` is buffered; `flush()` calls `fflush` then `fsync` (or `_commit` on Windows) for real durability. POSIX `write`/`fsync` would bypass stdio buffering entirely; C stdio gives buffering by default with explicit flush control. |
-| `FileActionLog::entries` tolerates a torn trailing line | **Skip + warn on the last line only; re-throw mid-file** | A crash between `append`'s `fwrite` and the next flush can truncate the final line. Skipping it keeps the log readable after a crash; re-throwing on interior damage refuses to silently hide real corruption. |
+| `FileActionLog::entries` tolerates a torn trailing line | **Skip + warn on a last line without its `\n` only; re-throw for any complete line that does not decode** | A crash between `append`'s `fwrite` and the next flush can truncate the final line, which then lacks its newline. Skipping it keeps the log readable after a crash; re-throwing on any other damage refuses to silently hide real corruption. A complete undecodable last line is not a torn write: skipped, it would let the log open and take an append that pushes it inside, after which no read or open succeeds. |
 | An **unreadable** journal is not an empty or torn one | **`repairTornTail()` leaves the file untouched; `entries()` throws** | Both scan with an `ifstream`. When that open fails — or a read errors mid-scan — nothing was read, so `repairTornTail()`'s safety argument ("whatever follows the final newline is by construction an incomplete record") does not hold, and truncating to the scan's `intactEnd` would discard the whole journal while logging it as a successful repair. `entries()` distinguishes *absent* (legitimately empty, which the constructor's dedup rebuild depends on) from *present but unreadable*: returning `{}` for the second would silently empty the `idempotencyKey` dedup set `OutboxRelay` relies on. |
 | `InMemoryActionLog`/`FileActionLog` dedup on `idempotencyKey` | **Non-empty key only; `SessionLog` excluded** | Makes both safe default choices for `OutboxRelay::sink` without changing behavior for callers that never set the key (empty key never dedups). `SessionLog` is excluded because its contract is full fidelity — nothing coalesced or dropped. |
 | Payload evolution is **detected**, not prevented | **Fingerprint stamped per entry; `replay()` refuses a mismatch** | The additive-only [data-at-rest contract](#data-at-rest-contract) is a published rule that nothing else enforces. Strict decode would reject the additive change the contract permits; a lint sees one commit while a journal outlives the deployment that wrote it. A derived fingerprint cannot be forgotten the way a hand-maintained version number can. |

@@ -167,21 +167,28 @@ public:
         send(std::string{kCancelKind}, "{}", [this](ExchangeReply const& /*reply*/) { readState(); });
     }
 
-    /// @brief Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this
-    ///        client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is
-    ///        asking.
-    /// @param done Called once the server answered or the exchange failed, so a sign-out never waits on a dead
-    ///             connection.
-    void end(std::function<void()> done) {
+    /// @brief Forgets what this client was showing, without asking the server: its conversations, its running turn
+    ///        and its dictation. Its conversations are filed by screen and record, not by person, so a change of
+    ///        session forgets them whatever the server offers.
+    void forget() {
         _active.reset();
         // Answered before the conversations are cleared: what answers it may add a note, which must not outlive the
-        // sign-out.
+        // session.
         if (_transcribing) {
             transcribed(std::unexpected(std::string{"the chat ended, so the dictation stopped"}));
         }
         _conversations.clear();
         _dictation.reset();
         notify();
+    }
+
+    /// @brief Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this
+    ///        client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is
+    ///        asking.
+    /// @param done Called once the server answered or the exchange failed, so a sign-out never waits on a dead
+    ///             connection.
+    void end(std::function<void()> done) {
+        forget();
         send(std::string{kEndKind}, "{}", [done = std::move(done)](ExchangeReply const& /*reply*/) {
             if (done) {
                 done();
@@ -244,6 +251,7 @@ public:
             hand(*_active, read->text);
             return;
         } else {
+            _active->ended = true;
             readState();
             return;
         }
@@ -296,7 +304,14 @@ private:
         // Which `send` started it. A start still unanswered when its turn was let go - on a reconnect or on `end` -
         // can be answered after the next turn started, and that answer is not this turn's.
         std::uint64_t start = 0;
+        // Whether the server announced the turn's end, which it does once: the read that follows is then the only
+        // way the turn ends, and failed reads of it are counted.
+        bool ended = false;
+        int failedEndReads = 0;
     };
+
+    // How many reads of an ended turn's state may fail before the turn ends with the last one's reason.
+    static constexpr int kEndReads = 3;
 
     // The transcription waiting for its text. `seq` tells this one's accept from an earlier one's; `id` is 0 until
     // the server accepted it.
@@ -445,11 +460,16 @@ private:
     }
 
     void stateRead(std::uint64_t turnId, ExchangeReply const& reply) {
-        if (!_active || _active->turnId != turnId || !reply || reply->kind != "ok") {
+        if (!_active || _active->turnId != turnId) {
+            return;
+        }
+        if (!reply || reply->kind != "ok") {
+            endReadFailed(reply ? reply->message : reply.error());
             return;
         }
         auto const state = readTurnState(reply->body);
         if (!state) {
+            endReadFailed(state.error());
             return;
         }
         _active->seq = state->seq;
@@ -473,6 +493,23 @@ private:
             _active.reset();
             notify();
         }
+    }
+
+    // A read of the running turn's state failed. While the server has not announced the end, the next event reads
+    // again; after the end no event comes, so the read is repeated, and past `kEndReads` failures the turn ends with
+    // the reason, rather than running on with its last text missing.
+    void endReadFailed(std::string reason) {
+        if (!_active->ended) {
+            return;
+        }
+        if (++_active->failedEndReads < kEndReads) {
+            readState();
+            return;
+        }
+        _active->error = "the end of this turn could not be read: " + reason;
+        show(*_active);
+        _active.reset();
+        notify();
     }
 
     // Redraws the running turn's entries. Notes added since the turn began are the client's own lines: they are kept,

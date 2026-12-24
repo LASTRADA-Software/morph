@@ -394,7 +394,8 @@ public:
     void setHeadNote(std::string_view note);
     void setFooterNote(std::string_view note);
     void setCloseButton(bool shown);
-    /// The footer, which a sheet lays out at the bottom of its box.
+    /// The footer, laid out on the box's bottom rows: content too tall for the box gives up its rows, never the
+    /// footer's.
     void setFooter(WidgetBase const* footer) noexcept { _footer = footer; }
     /// Places the box beside a rectangle rather than centred: under it, or over it when there is no room below,
     /// clamped inside the screen. The anchor is read at every frame; a null one, or one that answers nothing, centres.
@@ -550,7 +551,11 @@ public:
     void setHeadNote(std::string_view note) override { _overlay.setHeadNote(note); }
     void setFooterNote(std::string_view note) override { _overlay.setFooterNote(note); }
     void setCloseButton(bool shown) override { _overlay.setCloseButton(shown); }
-    [[nodiscard]] ui::ContainerWidget& footer() override { return _footer.of(*this); }
+    [[nodiscard]] ui::ContainerWidget& footer() override {
+        ui::ContainerWidget& footer = _footer.of(*this);
+        _overlay.setFooter(dynamic_cast<WidgetBase const*>(&footer));
+        return footer;
+    }
     [[nodiscard]] std::string probeText() const override { return _overlay.title(); }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
@@ -654,6 +659,9 @@ private:
     [[nodiscard]] std::optional<std::size_t> focusedIndex() const;
     /// Carries out what a key does, handlers last: any of them may destroy the tree.
     void apply(ui::TreeStep const& step);
+    /// Asks each scroll around the tree to bring row @p index into view: a scroll follows the tree as one widget,
+    /// whichever of its rows has the focus.
+    void revealRow(std::size_t index);
 
     std::vector<ui::TreeRow> _rows;
     std::optional<ui::Key> _selected;

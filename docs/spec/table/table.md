@@ -723,7 +723,8 @@ smallest row changes.
   the interpreter's `group` and `runs` compare them: numbers by value (`1`, `1.0` and `1.00` are one run, a
   quantity equals one of another unit that converts to it), lists and records element by element, `null` only
   `null`. A run's key is its first row's `by`. A run whose heading record changed while the runs kept their places
-  is an `Updated` of its first source row, so its heading is read again.
+  is an `Updated` of its first source row, and `onHeadings` is told after it: a view whose filter hides every row
+  that changed says nothing, and its heading is read again all the same.
 
 ## The client table model
 
@@ -1546,6 +1547,14 @@ The window has no clock and sends nothing: it returns what to fetch, and `Window
   past it is dropped (a page wholly past it goes, the page it falls in is cut and is complete), and a fetch in
   flight for a page wholly past it is forgotten, so its late reply is ignored. Otherwise such a page is never
   fetched again, and its first key would be a probe no reply answers.
+- **The first page is asked again after an invalidation, whatever the total.** An exact total stops `visible`
+  at the pages past it only while it is not older than the window's revision; the first page is fetched once
+  the window is invalidated, so a view read empty learns of a row a change, a resync, a reconnect or Retry
+  brought it.
+- **A stale page outside the covered rows is dropped.** `invalidate`, and a reply whose totals differ, drop each
+  stale page outside the range the latest `visible` covered. Such a page is fetched again only when the view
+  scrolls back to it, and until then its first key would be a probe at a place its row has left: each keyed
+  reply would find it elsewhere and invalidate the window again, for as long as changes arrive.
 - `superseded()` returns the fetches in flight for pages that are no longer within one page of the visible
   rows. The client cancels them through their stop tokens and tells the window with `cancelled`.
 
@@ -1556,7 +1565,10 @@ The window has no clock and sends nothing: it returns what to fetch, and `Window
 - Otherwise `Rows`, asking for **every key of the event**, held or not, and for one **probe** per run of held
   rows: the key of the run's first row. A held row with no unloaded level is asked for too: the event may be an
   edit.
-- `Nothing` when the window holds no row.
+- `Pages` too when the window holds no row but a reply has told it a total: a view read and found empty has no
+  held row whose place could show the change left it so, and the change may bring its first row.
+- `Nothing` when the window holds no row and no reply has told it a total: nothing has been shown yet, and the
+  first `visible` asks for every page it needs.
 - While any page fetch is in flight, it also records the event's keys.
 
 An event's keys are asked for whether or not the window holds them because an edit can bring a row the window
@@ -1796,7 +1808,9 @@ Rules:
       its `retry` to `unwant`, which then ends those leases and never takes a holder off a set another query
       accepted for the same key vector. The set's protection is taken off its keys, a chunk at a time under the lock, only with its
       last holder or when its lease has run out. A repeat that arrives while the set's fitting `want` runs waits
-      for it, and is then a repeat, or fitted itself when that want was refused. A key is kept from eviction
+      for it, and is then a repeat, or fitted itself when that want was refused. A set is never accepted when the
+      bound ended every set while its fitting `want` ran (its own loads, run inline, may overrun it): its
+      protection is taken back, and its repeat is fitted again and refused. A key is kept from eviction
       while its own lease runs or a set protects it. A level no query has ordered by for `orderLease` is
       evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled:
       every order use, a plain or retried `want` as much as a `wantSet`, first ends the sets whose lease has run
@@ -1807,7 +1821,10 @@ Rules:
       The second of two order uses that do not fit together is the one refused, while the first's lease lives.
     - Sizes are not known before a load. When leased values come to exceed `maxBytes` while they load, the cache
       stops loading for order, drops the leases, ends every set, and announces the table's record without keys;
-      the next query meets the estimate, which is now measured, and is refused.
+      the next query meets the estimate, which is now measured, and is refused. The mean measured is that of the
+      leased values before any is evicted, and the fit uses it, or the mean of the values held when that is larger,
+      until a value of the level is invalidated: an eviction that takes the large values never lets the same order
+      in again.
     - A `Display` load that finds nothing evictable is stored over the bound and is the first evicted. The
       overshoot is at most one batch for each page being answered.
 11. **A failed load is remembered.** A key the loader returned no value for is `Failed` in every snapshot until
@@ -1882,7 +1899,9 @@ so a straggler never undoes a newer view.
 - **Where it runs.** Finding, computing and reading an entry, and encoding the reply, run on
   `ServerConfig::tableWork`, over immutable snapshots. Neither the model's strand nor the server strand
   waits for a sort.
-- **Bound.** Over `maxBytes` the least recently used entries go. An entry is also dropped when it is found
+- **Bound.** Over `maxBytes` the least recently used entries go. An entry counts its rows, its order keys, its
+  lookup, its key, which is held twice, and a fixed cost, so a view without rows never counts as nothing: queries
+  that match no row are bounded as any others are. An entry is also dropped when it is found
   invalid.
 - **What it does not hold.** Cells: a reply reads them from the source and the level snapshots. Distinct
   values: a values list runs the filter again without the column's own entry, and its reply is kept by the
@@ -2170,7 +2189,10 @@ assistive technology ("Name, filtered"). It opens a menu with three parts.
    | `Bool` | the values list alone |
    | `Custom` | is empty, is not empty |
 
-   Two conditions may be joined by "and" or "or" (`combine`).
+   Two conditions may be joined by "and" or "or" (`combine`). A stored filter reopens in the menu as it was
+   applied, for a column and a column group alike: a number's or a measure's operand is written in the session's
+   locale, which is how the field is read back, and "match case" is on when an entry is case-sensitive, so an
+   Apply that changes nothing never changes the filter.
 3. **Clear filter.** The table's menu has "Clear all filters".
 
 A column is filterable when it has an `id` and the document does not say `filterable: false`. `filters` is served
@@ -2885,7 +2907,8 @@ their own:
   shows it on one.
 - **"Filter by this value"** sets the column's filter to a `oneOf` of the cell's operand in `include`, replacing
   that column's entries; "Exclude this value" adds the operand to the column's `exclude`. On an empty cell they
-  use `isEmpty`; on an unloaded or invalid cell they are disabled. On a column of a declared group the entry
+  use `isEmpty`; on an unloaded or invalid cell they are disabled. On a `Date` column the filter menu shows such a
+  day as the range of that day, ticked, so its Apply keeps it. On a column of a declared group the entry
   "Filter by this value in any <group label>" sets the group's filter instead.
 - An entry's `keys` work while the table has focus. The columns its expressions read are fetched for every row,
   as `rowTone`'s are.
@@ -3034,7 +3057,10 @@ struct Measure {
   with the previous registry are dropped with the snapshot they belong to, and the view cache's entries with
   them. A level cache holds amounts and unit numbers, not base amounts, and remembers the lineage they are
   of: under a successor its values stay, and under a registry of another lineage, built from nothing, the
-  cache invalidates the level when it is next read, because its numbers mean nothing there. A stored display
+  cache invalidates the level when it is next read, because its numbers mean nothing there. A load issued under
+  the old lineage is dropped when it returns, and a key wanted again since is never taken for in flight by it:
+  the key is queued and loads under the new lineage. A view cache entry is served only to a snapshot of the same
+  rows read through the same registry (`RowSnapshot::cellRules`). A stored display
   unit or filter operand names a unit by its string id, and one naming a removed unit is dropped when it is
   applied.
 - Amounts and factors are `Rational`s. A value's key is its amount times its unit's factor, with checked

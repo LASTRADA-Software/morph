@@ -2270,6 +2270,31 @@ TEST_CASE("morph::qt::QtWebSocketServer: idleTimeout closes a connection that go
     REQUIRE(sock.state() == QAbstractSocket::UnconnectedState);
 }
 
+// Mutation: start the sweep in the constructor alone (close() stops it, and the silent client stays connected).
+TEST_CASE("morph::qt::QtWebSocketServer: idleTimeout holds after close and a second listen", "[qt][ws][limits]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServerConfig cfg;
+    cfg.idleTimeout = std::chrono::milliseconds{150};
+    morph::qt::QtWebSocketServer wsServer{*server, 0, std::nullopt, cfg};
+    REQUIRE(wsServer.listen());
+    wsServer.close();
+    REQUIRE(wsServer.listen());
+
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+    QWebSocket sock;
+    sock.open(url);
+    pumpUntil([&] { return sock.state() == QAbstractSocket::ConnectedState; }, 100);
+    REQUIRE(sock.state() == QAbstractSocket::ConnectedState);
+    auto const reply = morph::wire::decode(sendRawAndAwaitReply(
+        sock, QString::fromStdString(morph::wire::encode(morph::wire::makeRegister("WsEchoModel")))));
+    REQUIRE(reply.kind == "ok");
+
+    pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 250);
+    CHECK(sock.state() == QAbstractSocket::UnconnectedState);
+}
+
 // Mutation: refresh the connection's activity only on a text message (a peer sending binary frames is closed as
 // idle).
 TEST_CASE("morph::qt::QtWebSocketServer: idleTimeout counts every data frame from the peer and not a ping",

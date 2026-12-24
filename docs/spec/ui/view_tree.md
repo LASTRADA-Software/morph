@@ -133,7 +133,7 @@ lowers them to the kinds below.
 | `KeyValue` | `keyValue` | `items` (`KeyValueItem{label, value, spans, tone}`: `spans` not empty is shown in place of `value`; `tone` `Neutral` is none), `captions` (`CaptionPlacement{Beside, Above}`, set once), `captionWidth` (`optional<int>`, units 1 to 64, set once; the mount throws `std::invalid_argument` for a value below 1 or one given with `Above`) |
 | `EmptyState` | `emptyState` | `title`, `text`, `icon` (set once), `action` |
 | `Drawer` | `drawer` | A `Dialog`'s fields and rules, plus `side` (`Side{Start, End}`, set once) |
-| `ActionBar` | `actionBar` | `children` (a null child is skipped), `align` and `justify` (as a Row's), `wrap` (a `bool`, set once; as a Row's: actions that do not fit on one line continue on the next, and a part with no width takes no gap; a wrapping bar registers no `ShareParent`). It holds the actions of what holds it and mounts as a horizontal stack, spacing step 2, marked with `StackWidget::setActionRow` once before its first child: in the footer of the Dialog or Drawer whose content holds it, at any depth, including content a Switch, Tabs or row mounts later; anywhere else in place, in its parent. The footer is asked for only when an `ActionBar` mounts. A horizontal `ForEach` that is a direct child of the bar is part of its row: the mount marks its stack with `setActionRow` and gives it spacing step 2, whatever `ForEach::gap` says (a C++ `ForEach`'s `gap` is not read there; a document that sets one is refused). Only a direct child counts: a `ForEach` inside a Row inside the bar keeps its gap. A wrapping bar whose content is in a Dialog's or Drawer's content is refused at mount ("an overlay's footer is one row of actions; `wrap` is for an action bar in place"): the footer sizes its row to its one-line width, so it would never wrap |
+| `ActionBar` | `actionBar` | `children` (a null child is skipped), `align` and `justify` (as a Row's), `wrap` (a `bool`, set once; as a Row's: actions that do not fit on one line continue on the next, and a part with no width takes no gap; a wrapping bar registers no `ShareParent`). It holds the actions of what holds it and mounts as a horizontal stack, spacing step 2, marked with `StackWidget::setActionRow` once before its first child: in the footer of the Dialog or Drawer whose content holds it, at any depth, including content a Switch, Tabs, row or stack hidden until then mounts later; anywhere else in place, in its parent. The footer is asked for only when an `ActionBar` mounts. A horizontal `ForEach` that is a direct child of the bar is part of its row: the mount marks its stack with `setActionRow` and gives it spacing step 2, whatever `ForEach::gap` says (a C++ `ForEach`'s `gap` is not read there; a document that sets one is refused). Only a direct child counts: a `ForEach` inside a Row inside the bar keeps its gap. A wrapping bar whose content is in a Dialog's or Drawer's content is refused at mount ("an overlay's footer is one row of actions; `wrap` is for an action bar in place"): the footer sizes its row to its one-line width, so it would never wrap |
 | `Splitter` | `splitter` | `children` (a null child is skipped), `orientation` (`Axis`, set once), `sizes` (`std::vector<int>`; empty, or of a length other than the pane count, places each pane of a horizontal splitter by its own width sizing: fixed in units, percent as a share of the splitter's width, stretch by weight, content as a stretch of weight 1, so equal panes share equally; a vertical splitter shares its height equally; every pane's `minWidth`/`maxWidth` (`minHeight`/`maxHeight` for a vertical splitter) bound it, a user's drag included; matching `sizes` place the panes and the bounds still apply), `onResize` (every pane's size after the user dragged a handle) |
 | `Collapsible` | `collapsible` | `title`, `open`, `onToggle` (the state the user asked for), `header` (shown beside the title, usable while closed), `child` (mounted once, hidden while closed) |
 | `DropZone` | `dropZone` | `accept` (extensions such as `".csv"`, without regard to case; empty takes every file), `multiple` (both set once), `onDrop` (the paths of a drop it took; a drop with a refused file, or several files when not `multiple`, is refused whole), `child` |
@@ -466,6 +466,9 @@ each on `Table` and `TableOptions` alike:
   `widget.focus()`; when `editing` changes, the row is given another key, or the row goes, it calls
   `setCellEditor(row, column, nullptr)` and unmounts the editor. A focused cell's row stays realized, so an open
   editor's row is never pooled.
+- **A row's look is its own.** A row's widget may pass to another row of the table. The mount then gives the backend
+  the new row's tone, label, marks and modified mark, and resets each the new row does not have: a group's heading
+  never shows the tone or the name of the row whose widget it took.
 - **Marks are a cell's.** `markedCell(content, marks)` gives `MarkedCell{content, marks}` (`CellMarks{readOnly,
   modified, error, stale, muted}`), a node a `TableSource::cellView` returns, whose content may be an `accentedCell`.
   The mount mounts the content as the cell and binds the marks in the cell's own scope, as an accent is: it calls
@@ -645,7 +648,10 @@ span is a property of the row, not of the cell.
 
 The resolve walks the rows top to bottom, one column at a time, and diffs the result against what was last sent:
 `TableWidget::setRowSpans` is called for each row whose effective spans changed, the last call for a row with an empty
-list, and never for a row that has never had one. A row that was removed needs no call. It resolves after the rows
+list, and never for a row that has never had one. A row that was removed needs no call. A row given the widget of a
+removed row is told its own spans, an empty list included when the removed row had any, since a backend keeps a span
+by widget; and a row whose widget went, as one outside a table's window, is told its spans again on its next widget. It
+resolves after the rows
 Effect's reconcile and after a change of one row's `spans`, so a backend can see an inconsistent span, for the
 duration of one change (the last covered row removed, the rows moved under an unchanged span). Hence the backends'
 tolerance below. A requested span is refused, and its cell draws in its own row alone, when:
@@ -678,8 +684,13 @@ where a row's widget may be released while the rows it covers are still shown, s
 
 A span's `columns` (`RowSpan::columns`) covers that many visible columns from its own, its own included, in every row
 it covers; the giver has already cut it at a column the user moved or hid (`cutColumns`), and the mount passes it on.
-A span whose own column is hidden covers nothing and is not sent. Both backends draw a span across columns over the
-columns from its own by index, clipped at the last, and hide the cells it covers in its own row and the rows below.
+A span whose own column is hidden covers nothing and is not sent. Both backends must find a span's cell, and the cells
+it covers, by their columns and never by their places in the row: the span covers its own column and the ones drawn
+after it, in the order the arrangement gives, clipped at the last one shown, and the cells it covers in its own row
+and the rows below are hidden. The block is drawn over those columns where they are drawn now, so it follows a
+resize, a pin and a sideways scroll; the part that scrolls under the pinned columns is cut off. This holds for a
+table over a source as for one over `rows`, whose rows are taken in the order of their view rows. A click anywhere on
+the block is a click on the spanning cell.
 A grid of a form gives its spans through `FormGridSource::setSpans`, and a fixed grid through its cells' `rows` and
 `columns` (`FixedCell`): `covered` is true for every cell another row's span covers, only while the grid is unsorted
 and its rows are not windowed, which is exactly while the mount draws the spans, and the walk, a paste and a click

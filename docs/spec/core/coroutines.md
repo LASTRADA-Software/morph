@@ -74,6 +74,10 @@ handler on its model's strand, after every `co_await` of an awaitable that
 follows the rule. This holds even when what it awaited completed on some other
 executor, such as another model's completion delivered on the worker pool.
 
+A `co_await` on a `Completion<T>` always resumes once it is settled: when
+copying the settled value into the await throws (`std::bad_alloc` for a large
+value), the coroutine resumes with that exception, never stays suspended.
+
 The same holds for a coroutine that nothing spawned but that is running inside a
 task of a `ThreadPoolExecutor`, `MainThreadExecutor` or `QtExecutor` -- one
 resumed by hand from a posted callable, say: it is inside that executor's scope,
@@ -385,7 +389,9 @@ unwinds and leaves the action gate as above.
 
 A Task handler is journalled when it completes: `Outcome::Succeeded` with the
 serialised `R`, or `Outcome::Failed` with the exception's `what()` when the
-handler threw. As for an ordinary handler, `Failed` means the model rejected the
+handler threw. A handler that is not itself a coroutine and throws before it
+returns its Task is journalled `Failed` the same, on the local path and through
+`dispatchAsync` alike. As for an ordinary handler, `Failed` means the model rejected the
 action and nothing else: once the Task has completed, the model's mutation has
 committed, and a failure to serialise `R` or to append the entry reaches the
 caller as `ActionRecordingError` and is not journalled as `Failed`. The

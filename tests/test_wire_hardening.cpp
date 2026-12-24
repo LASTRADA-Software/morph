@@ -483,3 +483,21 @@ TEST_CASE("ActionTraits survives a control byte alongside an escaped character",
         CHECK(morph::model::ActionTraits<WireCtlAction>::fromJson(json).text == payload);
     }
 }
+
+TEST_CASE(
+    "wire::encode: a string field holding bytes that are not UTF-8 is written as valid UTF-8, each bad byte as U+FFFD",
+    "[wire][hardening]") {
+    // A parse error quoting a body cut inside a two-byte letter ends on its lead byte.
+    std::string message = "expected a number near \"\xD0\x96\xD0\x96";
+    message.push_back('\xD0');
+    message += "\" and \xFF";
+    const auto env = makeErr(message, 9);
+    const std::string json = encode(env);
+    CHECK(morph::wire::detail::isValidUtf8(json));
+    morph::wire::Envelope decoded;
+    REQUIRE_NOTHROW(decoded = decode(json));
+    CHECK(decoded.message == "expected a number near \"\xD0\x96\xD0\x96\xEF\xBF\xBD\" and \xEF\xBF\xBD");
+    // Valid text is written unchanged.
+    const std::string valid = "\xD0\x96 \xE2\x82\xAC \xF0\x9F\x98\x80";
+    CHECK(decode(encode(makeErr(valid, 10))).message == valid);
+}

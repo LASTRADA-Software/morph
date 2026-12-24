@@ -1058,3 +1058,42 @@ TEST_CASE("morph::bridge::Bridge::switchBackend rolls back on a rejected bind, n
     REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return res.load() != -1; }));
     REQUIRE(res.load() == 5);
 }
+
+// ── switchBackend releases what the outgoing backend held ─────────────────────
+
+struct SwitchLiveModel {
+    // Every live instance holds one reference to the anchor, so the instances alive are its count less one.
+    static std::shared_ptr<int> const& anchor() {
+        static auto const shared = std::make_shared<int>(0);
+        return shared;
+    }
+    static long live() { return anchor().use_count() - 1; }
+    std::shared_ptr<int> held = anchor();
+};
+
+template <>
+struct morph::model::ModelTraits<SwitchLiveModel> {
+    static constexpr std::string_view typeId() { return "SW_LiveModel"; }
+};
+
+// Mutation: drop the deregisterModel of the outgoing backend's ids -> every switch leaves one instance behind on the
+// caller-owned backend.
+TEST_CASE("morph::bridge::Bridge::switchBackend releases the instance each binding held on the outgoing backend",
+          "[bridge][switch][shared_ptr]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor cbExec;
+    auto first = std::make_shared<morph::backend::LocalBackend>(pool);
+    auto second = std::make_shared<morph::backend::LocalBackend>(pool);
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    REQUIRE(SwitchLiveModel::live() == 0);
+    {
+        morph::bridge::BridgeHandler<SwitchLiveModel> const handler{bridge, &cbExec};
+        for (int round = 0; round < 3; ++round) {
+            bridge.switchBackend(first);
+            bridge.switchBackend(second);
+        }
+        // Only the instance on the backend now active is held.
+        CHECK(morph::testing::waitUntil([] { return SwitchLiveModel::live() == 1; }));
+    }
+    CHECK(morph::testing::waitUntil([] { return SwitchLiveModel::live() == 0; }));
+}

@@ -204,7 +204,8 @@ them on the socket's thread, `SocketBackend` on its I/O loop.
 passed to `execute()` (see [bridge.md](bridge.md)), so `execute` envelopes
 always carry the current session. Control messages — `register`,
 `registerShared` and `attach` (`bindModel` with a key), `assign`
-(`assignPrimary`), and `deregister` (`deregisterModel`) — are different: each
+(`assignPrimary`), `deregister` (`deregisterModel`), `schemas` (`fetchActionSchemas`) and `instances`
+(`listInstances`) — are different: each
 is built directly inside the concrete backend, which has no other route to
 the `Bridge`'s session except `IBackend::setSession`. Every wire-backed
 implementation stamps the session `setSession` last installed onto these
@@ -226,6 +227,13 @@ carries the current session. A wire-backed backend that overrides
 `session` field it subsequently builds. `LocalBackend` does not override
 `setSession`: the local path never serialises a `Context` onto a wire
 envelope, so there is nothing to stamp.
+
+Every wire-backed implementation reads the reply to each control envelope it
+sends and waits for, and never reports a refused one as done:
+`SimulatedRemoteBackend::assignPrimary` throws the `wire::controlFailure` of
+an `err` reply, so the default `promoteModel` rejects, as the socket
+backends' `promoteModel` does. The no-op cases of `assign` are answered `ok`
+and do not throw.
 
 ## Envelope requests — `IEnvelopeTransport`
 
@@ -399,7 +407,10 @@ caller's thread never pays for a blocking control call.
   left alone.
 - **The synchronous verbs wait for the strand** (`registerModel`,
   `registerModelWithContext`, `assignPrimary`, `listInstances`), so they must
-  not be called from the executor's only thread.
+  not be called from the executor's only thread. `instances`, the
+  asynchronous form of `listInstances` that `Bridge` asks, must never wait: it
+  queues the wrapped backend's `instances` on the strand and returns at once,
+  its answer delivered on the caller's executor.
 - **Ordering and teardown.** Every verb is queued on the one strand, in the
   order issued. `~SynchronousBackendAdapter` waits for every queued and
   in-flight call (`ModelStrands::drain`), so the executor must still be running
@@ -1249,7 +1260,8 @@ execute path reads it. The UI layer sends them; nothing on the server outside
     token**: two tokens of one principal, such as a scoped agent token and a
     full one, may carry different claims. Each `(principal, token)` counts the
     topics watched with it, and its answers are forgotten when the count
-    returns to zero. A caller with no verified principal is judged afresh each
+    returns to zero, or, at zero, when the `watch` that cached them ends on
+    any exit, an authorizer that throws included. A caller with no verified principal is judged afresh each
     time, since an authorizer that does not authenticate may still tell such
     callers apart by their token. A name no record has, and a model type not
     registered, are refused without caching, so a peer cannot grow the cache
@@ -1393,6 +1405,10 @@ through `dispatchExecute`.
      watch. The action that wrote the change is not consulted, so a principal
      that may list a record but not write it still receives its changes.
 
+  An authorizer that throws in either step is a failed check for that
+  recipient's watch alone: the watch is dropped as for a refusal, and the
+  fan-out goes on to every later recipient, which must still get the change.
+
   A dropped watch's topic leaves the body, and the connection is sent one
   `resync` after its event, however many watches the fan-out dropped
   (`sendResync`; see [Resync for dropped watches](#resync-for-dropped-watches)).
@@ -1435,7 +1451,9 @@ through `dispatchExecute`.
     once, without waiting for the window, when `keyCount()` reaches
     `detail::kCoalesceKeyLimit` (256: one per key, one per whole-type record,
     one per instance topic), and before a `resync` a fan-out owes the
-    connection. A window of zero sends each fan-out at once.
+    connection. A window of zero sends each fan-out at once. When the timer
+    cannot be made (a process out of threads or descriptors), no window opens
+    and the queue must be sent at once; the next change tries a timer again.
   - *Size.* The key count is bounded and the keys' size is not, so a merged
     event can exceed `wire::kMaxEnvelopeBytes`. It is then sent with every
     record as a whole-type change, which names what changed in a few bytes per
@@ -2033,7 +2051,7 @@ reason as `QtWebSocketBackendConfig`) bounds per-connection resource usage:
 | `maxMessageBytes` | `wire::kMaxEnvelopeBytes` | Checked against the UTF-8 byte length of every incoming frame before it reaches `RemoteServer::handle()`; an oversized frame gets an immediate `err` reply and is never dispatched. The reply carries the rejected call's `callId`, recovered by `wire::detail::peekCallId`'s bounded prefix scan since the frame is deliberately never decoded. A zeroed `callId` matches no pending call: the client would drop the reply and the request would stay pending until the connection ends. That check runs on a message Qt has already reassembled, so each socket is also given Qt incoming message and frame limits of twice the cap: a larger message closes the connection with close code 1009 (too much data) while it arrives, and is never buffered whole or answered. Twice and not once, so a message only somewhat over the cap still gets the `err` reply. |
 | `messagesPerSecond` | `0` (unbounded) | A per-connection token bucket (capacity = `messagesPerSecond`, refilled continuously). A frame that finds an empty bucket is refused — it never reaches `RemoteServer` — and answered with an `err "rate limited"` addressed to that frame's own `callId`. Not queued, and the connection is not closed. |
 | `handshakeTimeout` | `0` (disabled) | A one-shot timer per connection; if no frame arrives before it fires, the socket is closed. Cancelled on the first frame. Because `QWebSocketServer::newConnection()` only fires after the WS (and TLS, in `SecureMode`) opening handshake completes, this in practice bounds time-to-first-frame after that point, not the handshake itself. |
-| `idleTimeout` | `0` (disabled) | A shared ~1-second housekeeping sweep closes any connection whose last data frame, text or binary, is older than `idleTimeout`; a ping or pong from the peer does not count, because `QWebSocket` answers a ping itself and reports none it receives; the actual close can lag the configured value by up to the sweep interval. |
+| `idleTimeout` | `0` (disabled) | A shared ~1-second housekeeping sweep closes any connection whose last data frame, text or binary, is older than `idleTimeout`; a ping or pong from the peer does not count, because `QWebSocket` answers a ping itself and reports none it receives; the actual close can lag the configured value by up to the sweep interval. The sweep runs from `listen()` to `close()`, so it must hold after every `listen()`, not only the first. |
 | `sendTimeout` | `30000` ms, as `morph::net` | A per-connection one-shot timer aborts a connection whose oldest frame handed to the socket is still unwritten after `sendTimeout` (see "Server-initiated events" above). `0` disables it. |
 | `bindAddress` | `QHostAddress::LocalHost` | The address `listen()` binds to (see "Flow" above). |
 | `allowPlaintextExposure` | `false` | Deliberate opt-out of the exposure guard: set `true` only to knowingly serve plaintext on a non-loopback `bindAddress` (see "Flow" above). |
@@ -2168,7 +2186,7 @@ itself.
 | Component | Cross-thread surface | Everything else |
 |---|---|---|
 | `SocketBackend` | `execute`, `bindModel`, `promoteModel`, `deregisterModel`, `cancelPending` post; `waitForConnected` posts a waiter and blocks the caller; the synchronous control verbs post their frame and wait on a future for the reply; `setSession`, `setReconnectHandler`, `setConnectHandler`, `setDisconnectHandler` post; `setEventHandler` stores the handler under a mutex | socket, both pending tables, call-id counter, session, reconnect, connect and disconnect handlers, reconnect delay and backoff timer, connect waiters: loop only |
-| `SocketServer` | `listen()`, `close()` run on the loop and wait; `port()` is atomic; a `RemoteServer` reply is posted from the replying thread, an event from the server strand, each counted on the connection's atomic backlog first | listener, connections, writers: loop only |
+| `SocketServer` | `listen()`, `close()` run on the loop and wait; `close()` must leave no accepted socket open, one that still writes its last replies after its peer's Close included; `port()` is atomic; a `RemoteServer` reply is posted from the replying thread, an event from the server strand, each counted on the connection's atomic backlog first | listener, connections, writers: loop only |
 
 The flows are `core::async::Task`s spawned on the loop. `SocketBackend` runs
 one attempt flow per connection attempt — dial through `core::net::connect`

@@ -467,3 +467,64 @@ TEST_CASE("QueueingDispatcher fails a replay whose connection drops after it was
     rig.replay();
     CHECK(rig.inner.sent == std::vector<std::string>{"MoveTaskPosition", "MoveTaskPosition", "AddComment"});
 }
+
+// A change of the principal, crossed with where the call is: held, its first send under way, its replay under way.
+// Mutation: keep the held calls (the next replay sends them for the new principal).
+TEST_CASE("QueueingDispatcher never sends a held call for another principal than the one who made it",
+          "[ui][offline]") {
+    constexpr std::string_view kNotSent = "This change was made offline by another user, and was not sent.";
+    SECTION("held: every call is refused in order, and nothing is replayed") {
+        Rig rig;
+        std::vector<std::size_t> counts;
+        rig.queueing.setOnHeld([&counts](std::size_t held) { counts.push_back(held); });
+        auto const first = rig.send("MoveTaskPosition");
+        rig.unreachable(0);
+        auto const second = rig.send("AddComment");
+        rig.queueing.principalChanged();
+        rig.owner.runAll();
+        CHECK(first->failure == kNotSent);
+        CHECK(second->failure == kNotSent);
+        CHECK(counts == std::vector<std::size_t>{1, 2, 0});
+        rig.replay();
+        CHECK(rig.scripted.calls.size() == 1);
+        // The new principal's own calls are held as before.
+        auto const later = rig.send("AddComment");
+        rig.unreachable(1);
+        CHECK_FALSE(later->failure.has_value());
+        CHECK(rig.queueing.held() == 1);
+    }
+    SECTION("the first send is under way and does not reach the server: it is refused, not held") {
+        Rig rig;
+        auto const moved = rig.send("MoveTaskPosition");
+        rig.queueing.principalChanged();
+        rig.unreachable(0);
+        CHECK(moved->failure == kNotSent);
+        CHECK(rig.queueing.held() == 0);
+    }
+    SECTION("the replay is under way: its reply settles it, and the call behind it is refused") {
+        Rig rig;
+        auto const first = rig.send("MoveTaskPosition");
+        rig.unreachable(0);
+        auto const second = rig.send("AddComment");
+        rig.replay();
+        rig.queueing.principalChanged();
+        rig.owner.runAll();
+        CHECK(second->failure == kNotSent);
+        CHECK_FALSE(first->failure.has_value());
+        rig.reply(1, "1");
+        CHECK(first->reply == "1");
+        CHECK(rig.scripted.calls.size() == 2);
+    }
+    SECTION("the replay is under way and does not reach the server: it is refused") {
+        Rig rig;
+        auto const moved = rig.send("MoveTaskPosition");
+        rig.unreachable(0);
+        rig.replay();
+        rig.queueing.principalChanged();
+        rig.unreachable(1);
+        CHECK(moved->failure == kNotSent);
+        CHECK(rig.queueing.held() == 0);
+        rig.replay();
+        CHECK(rig.scripted.calls.size() == 2);
+    }
+}

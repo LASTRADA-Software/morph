@@ -229,7 +229,7 @@ public:
 private:
     // NOLINTBEGIN(modernize-use-designated-initializers,readability-trailing-comma): one row per form reads as a table. A trailing comma would put every row member on a line of its own.
     static constexpr std::array<FormKeys, 24> kForms = {{
-        {"lit", ExprKind::Literal, {}},
+        {"lit", ExprKind::Literal, {"as", ""}},
         {"ref", ExprKind::Ref, {}},
         {"row", ExprKind::Row, {}},
         {"query", ExprKind::Query, {}},
@@ -299,6 +299,7 @@ private:
         return made;
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): finds the one form, then one case per form
     [[nodiscard]] std::optional<Refusal> form(Expr& made, Json::object_t const& object, std::string const& path) {
         FormKeys const* chosen = nullptr;
         for (auto const& [key, value] : object) {
@@ -336,7 +337,24 @@ private:
         made.kind = chosen->kind;
         switch (chosen->kind) {
             case ExprKind::Literal: {
-                auto value = valueFromJson(primary);
+                Json const* const typeName = member(object, "as");
+                if (typeName == nullptr) {
+                    auto value = valueFromJson(primary);
+                    if (!value) {
+                        return refuse(primaryPath, value.error()).error();
+                    }
+                    made.literal = std::move(*value);
+                    return std::nullopt;
+                }
+                std::string const typePath = pointerAppend(path, "as");
+                if (text(*typeName) == nullptr) {
+                    return refuse(typePath, "`as` is a type's name").error();
+                }
+                auto const type = parseType(*text(*typeName));
+                if (!type) {
+                    return refuse(typePath, type.error()).error();
+                }
+                auto value = valueFromJson(primary, *type);
                 if (!value) {
                     return refuse(primaryPath, value.error()).error();
                 }
@@ -973,8 +991,8 @@ private:
 /// @param currency The currency code.
 /// @return 0, 2 or 3.
 [[nodiscard]] std::uint32_t currencyDigits(std::string_view currency) {
-    static constexpr std::array<std::string_view, 9> kNone = {
-        "JPY", "KRW", "VND", "CLP", "ISK", "UGX", "XAF", "XOF", "PYG",
+    static constexpr std::array<std::string_view, 16> kNone = {
+        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
     };
     static constexpr std::array<std::string_view, 7> kThree = {"BHD", "KWD", "OMR", "JOD", "TND", "IQD", "LYD"};
     if (oneOf(kNone, currency)) {
@@ -1649,6 +1667,8 @@ private:
                 continue;
             }
             if (!value.isNull()) {
+                // Counted as a mismatch is: the operand failed, and a form that tells a failure from `null` sees it.
+                ++_mismatches;
                 _env->report(arg->path, "a logical operand is not a bool");
             }
             sawNull = true;
@@ -1763,6 +1783,11 @@ private:
         }
         // One pattern for every style, so a screen never mixes two forms of a date; the style chooses a form only
         // while no pattern is set.
+        // A pattern and the ISO form both write a year of four digits: a day the display zone moves past year 9999
+        // has no text here, rather than a cut one.
+        if (!inIsoRange(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(local.value)})) {
+            return std::nullopt;
+        }
         if (std::string const& pattern = withTime ? context.dateTimePattern : context.datePattern; !pattern.empty()) {
             return formatDate(pattern, local, context.utcOffsetMinutes);
         }
@@ -2330,7 +2355,15 @@ private:
                     text = dateText(reading.instant, shownStyle, withTime);
                 }
                 if (!text) {
-                    return mismatch(expr, "the date functions take a date, a timestamp or ISO text, and a style");
+                    // An instant the display zone moves past year 9999 is readable, and still has no text.
+                    bool const pastRange =
+                        reading.form == DateForm::Timestamp || reading.form == DateForm::InstantText
+                            ? !inIsoRange(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(
+                                  reading.instant.value + std::chrono::minutes{_env->formatting().utcOffsetMinutes})})
+                            : false;
+                    return mismatch(
+                        expr, pastRange ? "the date is out of range"
+                                        : "the date functions take a date, a timestamp or ISO text, and a style");
                 }
                 return std::move(*text);
             }

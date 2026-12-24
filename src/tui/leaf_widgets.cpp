@@ -87,15 +87,27 @@ void TextImpl::setText(std::string_view text) {
 
 namespace {
 
-// @p runs laid end to end on one line of @p width cells: a line break reads as a space, and the run the width ends in
-// is cut with an ellipsis, so the runs after it are dropped.
+// The part of @p text that fits @p room cells, then an ellipsis in one more cell. The text is wider than @p room, so
+// with the mark after it, it is always cut.
+std::string cutWithMark(std::string_view text, int room) { return elidedLine(std::string{text} + "…", room + 1); }
+
+// @p runs laid end to end on one line of @p width cells: a line break reads as a space. When the runs together are
+// wider, the run the cut falls in ends in an ellipsis in the last cell, and the runs after it are dropped; a run
+// that just fits before the cut leaves the mark to the next one.
 std::vector<ui::TextSpan> elidedRuns(std::vector<ui::TextSpan> runs, int width) {
-    int room = width;
+    int total = 0;
+    for (ui::TextSpan& run : runs) {
+        std::ranges::replace(run.text, '\n', ' ');
+        total += displayWidth(run.text);
+    }
+    if (total <= width) {
+        return runs;
+    }
+    int room = width - 1;
     for (std::size_t index = 0; index < runs.size(); ++index) {
-        std::ranges::replace(runs.at(index).text, '\n', ' ');
         int const advance = displayWidth(runs.at(index).text);
         if (advance > room) {
-            runs.at(index).text = elidedLine(runs.at(index).text, room);
+            runs.at(index).text = cutWithMark(runs.at(index).text, room);
             runs.resize(index + 1);
             break;
         }
@@ -105,9 +117,23 @@ std::vector<ui::TextSpan> elidedRuns(std::vector<ui::TextSpan> runs, int width) 
 }
 
 // @p runs laid out on lines of @p width cells, a line break starting the next line: each line that is wider than
-// @p width ends in an ellipsis in its last cell, and the runs after the cut on that line are dropped.
+// @p width, its runs taken together, ends in an ellipsis in its last cell, and the runs after the cut on that line
+// are dropped.
 std::vector<ui::TextSpan> elidedRunLines(std::vector<ui::TextSpan> runs, int width) {
-    int room = width;
+    // The width of each line, across the runs it is made of.
+    std::vector<int> lineWidths{0};
+    for (ui::TextSpan const& run : runs) {
+        bool first = true;
+        for (auto const line : splitLines(run.text)) {
+            if (!first) {
+                lineWidths.push_back(0);
+            }
+            first = false;
+            lineWidths.back() += displayWidth(line);
+        }
+    }
+    std::size_t lineAt = 0;
+    int room = lineWidths.front() > width ? width - 1 : width;
     bool cut = false;
     for (ui::TextSpan& run : runs) {
         std::string kept;
@@ -115,7 +141,8 @@ std::vector<ui::TextSpan> elidedRunLines(std::vector<ui::TextSpan> runs, int wid
         for (auto const line : splitLines(run.text)) {
             if (!first) {
                 kept += '\n';
-                room = width;
+                ++lineAt;
+                room = lineWidths.at(lineAt) > width ? width - 1 : width;
                 cut = false;
             }
             first = false;
@@ -124,7 +151,7 @@ std::vector<ui::TextSpan> elidedRunLines(std::vector<ui::TextSpan> runs, int wid
             }
             int const advance = displayWidth(line);
             if (advance > room) {
-                kept += elidedLine(line, room);
+                kept += cutWithMark(line, room);
                 cut = true;
             } else {
                 kept += line;

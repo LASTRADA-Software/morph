@@ -4,11 +4,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <glaze/glaze.hpp>
 #include <memory>
 #include <morph/table/description.hpp>
 #include <morph/table/filter.hpp>
 #include <morph/table/row_selection.hpp>
 #include <morph/table/view_cache.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,7 +38,23 @@ TEST_CASE("a filter's compact text leaves out what is empty and what is the defa
     CHECK_FALSE(text.contains("\"combine\":\"any\""));
     CHECK_FALSE(text.contains("\"exclude\""));
     CHECK_FALSE(text.contains("\"group\""));
-    CHECK_FALSE(text.contains("\"eq\":\"\""));
+    CHECK(text.contains("\"eq\":\"\""));  // an entry's operand, not a default
+}
+
+// Mutation: empty texts and lists pruned inside filter entries too (`{"contains":""}` written as `{}`, an entry with
+// no operator, which the server refuses).
+TEST_CASE("a filter's compact text keeps an empty operand inside a filter entry", "[covc][table][selection]") {
+    FilterSpec filters;
+    filters.columns["t"].include = {FilterEntry{.contains = ""}};
+    filters.columns["u"].exclude = {FilterEntry{.oneOf = std::vector<std::string>{}}};
+    auto const text = detail::compactFilterJson(filters);
+    FilterSpec read;
+    REQUIRE_FALSE(glz::read_json(read, text));
+    REQUIRE(read.columns["t"].include.size() == 1);
+    CHECK(read.columns["t"].include.front().contains == std::optional<std::string>{""});
+    REQUIRE(read.columns["u"].exclude.size() == 1);
+    CHECK(read.columns["u"].exclude.front().oneOf ==
+          std::optional<std::vector<std::string>>{std::vector<std::string>{}});
 }
 
 namespace {

@@ -39,6 +39,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
         if (model.statusShown) {
             status.message = model.message.get();
             status.entries = model.entries.get();
+            // A refused edit says why while its cell has focus, as a cell of any other grid does.
+            if (status.message.empty() && model.focusedError) {
+                status.message = model.focusedError();
+            }
         }
         // The standing states, in the order saving, failed, unmatched, joined by ". ".
         static_cast<void>(model.marksRevision.get());
@@ -378,8 +382,19 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     source.rows = model.rows;
     // The cells' drafts, once an editable table's grid is made below: a plain cell shows its draft while one is held.
     auto const drafts = std::make_shared<std::weak_ptr<ModelGridSource>>();
+    // A cell whose edit was refused says why as its tooltip, over any other the cell has.
+    auto const editError = [&model, drafts, shown](std::size_t column, Value const& record, CellAccent& accent) {
+        std::shared_ptr<ModelGridSource> const grid = drafts->lock();
+        Value const* const rowKey = grid != nullptr ? record.field(model.keyColumn) : nullptr;
+        if (rowKey == nullptr) {
+            return;
+        }
+        if (std::optional<std::string> error = grid->error(keyOf(*rowKey), shown->at(column).info.id)) {
+            accent.tooltip = std::move(*error);
+        }
+    };
     source.cellView = [this, ctx, &node, &model, parts, roles, textOfCell, accentOf, cellExprs, exprScope, drafts,
-                       shown](std::size_t column, reactive::Signal<Value> const& row) -> Node {
+                       shown, editError](std::size_t column, reactive::Signal<Value> const& row) -> Node {
         DocNode const* const part = column < parts.size() ? parts.at(column) : nullptr;
         std::span<DocNodePtr const> const cell = part != nullptr ? part->nodes("cell") : std::span<DocNodePtr const>{};
         if (!cell.empty()) {
@@ -403,8 +418,11 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             // The cell owns its scope for as long as its node lives.
             auto const owner =
                 std::make_shared<std::pair<Node, std::shared_ptr<RtScope>> const>(lowerAll(cell, rowCtx), scope);
-            return accentedCell(Node{owner, owner->first.get()}, slotProp<CellAccent>([&row, column, accentOf, scope] {
-                                    return accentOf(column, row.get(), scope.get());
+            return accentedCell(Node{owner, owner->first.get()},
+                                slotProp<CellAccent>([&row, column, accentOf, scope, editError] {
+                                    CellAccent accent = accentOf(column, row.get(), scope.get());
+                                    editError(column, row.get(), accent);
+                                    return accent;
                                 }));
         }
         CellExprs const& exprs = cellExprs->at(column);
@@ -424,8 +442,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             }),
             .role = roles.at(column),
         });
-        return accentedCell(std::move(text), slotProp<CellAccent>([&row, column, accentOf, cellScope] {
-                                return accentOf(column, row.get(), cellScope.get());
+        return accentedCell(std::move(text), slotProp<CellAccent>([&row, column, accentOf, cellScope, editError] {
+                                CellAccent accent = accentOf(column, row.get(), cellScope.get());
+                                editError(column, row.get(), accent);
+                                return accent;
                             }));
     };
     ExprPtr const toneExpr = node.prop("rowTone");
@@ -572,6 +592,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     options.onSelectionChange = [this, &element, &model, select](std::vector<Key> const& keys,
                                                                  SelectionChange change) {
         tableGesture(element);
+        ++model.selectionGestures;
         std::optional<TableSelection> const viewing = model.viewSelection.peek();
         if (viewing && change == SelectionChange::Extend) {
             std::unordered_set<Key> const inReport(keys.begin(), keys.end());
@@ -605,6 +626,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     if (options.selectionMode == SelectionMode::Multiple) {
         options.onSelectAll = [this, ctx, &element, &model] {
             tableGesture(element);
+            ++model.selectionGestures;
             auto view = model.rows->selectView();
             if (!view) {
                 tableMessage(element, selectAllRefusalText(view.error(), ctx.scope->formatting()));
@@ -628,6 +650,9 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     options.onSelectRange = [this, ctx, &element, &model, select](std::size_t anchor, std::size_t focus,
                                                                   SelectionChange change) {
         tableGesture(element);
+        // The keys of a range may arrive after the user selected again; a reply that is not of the latest gesture
+        // is dropped, so it never undoes what came after it.
+        std::uint64_t const gesture = ++model.selectionGestures;
         std::size_t const first = std::min(anchor, focus);
         std::size_t const count = std::max(anchor, focus) - first + 1;
         std::size_t const bound = session.options().maxRangeRows;
@@ -639,13 +664,16 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             return;
         }
         // In a selection of the view a range changes `except`: from an anchor left out it leaves the range out,
-        // from a selected anchor it selects the range again.
-        if (std::optional<TableSelection> const viewing = model.viewSelection.peek()) {
-            std::optional<TableRowRef> const anchorRow = model.rows->row(static_cast<std::int64_t>(anchor));
-            bool const leaving = anchorRow && std::ranges::contains(viewing->except, anchorRow->key);
+        // from a selected anchor it selects the range again. The anchor is read from the keys fetched for the range,
+        // not from the window: its page may no longer be held, and a row the window lacks is not a selected one.
+        if (model.viewSelection.peek()) {
+            std::size_t const anchorAt = anchor - first;
             model.rows->keysOf(static_cast<std::int64_t>(first), static_cast<std::int64_t>(count))
-                .then(model.scope, [this, &element, &model, leaving](
+                .then(model.scope, [this, &element, &model, anchorAt, gesture](
                                        std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+                    if (gesture != model.selectionGestures) {
+                        return;
+                    }
                     if (!found) {
                         tableMessage(element, "The range could not be selected: " + found.error().message);
                         return;
@@ -654,6 +682,8 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                     if (!next) {
                         return;
                     }
+                    bool const leaving =
+                        anchorAt < found->size() && std::ranges::contains(next->except, found->at(anchorAt));
                     for (table::RowId const& key : *found) {
                         if (!leaving) {
                             std::erase(next->except, key);
@@ -666,8 +696,11 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             return;
         }
         model.rows->keysOf(static_cast<std::int64_t>(first), static_cast<std::int64_t>(count))
-            .then(model.scope, [this, &element, select = std::weak_ptr{select},
-                                change](std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+            .then(model.scope, [this, &element, &model, select = std::weak_ptr{select}, change,
+                                gesture](std::expected<std::vector<table::RowId>, table::TableError> const& found) {
+                if (gesture != model.selectionGestures) {
+                    return;
+                }
                 if (!found) {
                     tableMessage(element, "The range could not be selected: " + found.error().message);
                     return;
@@ -1062,6 +1095,13 @@ std::shared_ptr<GridController> ScreenCore::editableModelTable(
             cells->setFormat(std::move(format));
         });
     }));
+    model.focusedError = [weak, weakCells = std::weak_ptr<ModelGridSource>{grid}] {
+        std::shared_ptr<GridController> const live = weak.lock();
+        std::shared_ptr<ModelGridSource> const edited = weakCells.lock();
+        std::optional<CellRef> const focused =
+            live != nullptr && edited != nullptr ? live->focus() : std::optional<CellRef>{};
+        return focused ? edited->error(focused->key, focused->column).value_or(std::string{}) : std::string{};
+    };
     controller->keepAlive(held);
     source.rows = std::shared_ptr<TableRows>(grid, &grid->view());
     // Every cell is the column's own, so each draws its marks: no default cell is shared across columns.
@@ -1148,9 +1188,10 @@ std::optional<math::Rational> ScreenCore::chartPosition(Value const& value, std:
     if (value.isNull()) {
         return std::nullopt;
     }
-    if (std::optional<Number> const number = numeric(value)) {
-        kinds.numbers = true;
-        return number->value;
+    if (numeric(value)) {
+        std::optional<math::Rational> const position = chartMagnitude(value, path, kinds.unit);
+        kinds.numbers = kinds.numbers || position.has_value();
+        return position;
     }
     if (std::optional<time::DateTime> const instant =
             dateInstantOf(value, session.formatting().utcOffsetMinutes).instant) {

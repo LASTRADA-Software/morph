@@ -162,7 +162,13 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   unreduced `{num: digits·10^(d−places)·n, den: 10^d·m, dp: canonical places}` — the bytes the body corpus pins.
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
-- A date-time is the wall clock typed in the display zone, sent as UTC.
+- A date-time is the wall clock typed in the display zone, sent as UTC. What is sent always lies in the years 0000 to
+  9999 in UTC, both inclusive: a wall clock that is outside them in UTC is refused (`below-minimum`,
+  `above-maximum`), never sent as year 10000 or -1 (an epoch count has no such spelling, so an `EpochDateTime` keeps
+  the display zone's range below). A loaded instant outside
+  them is blank. One inside them whose wall clock in the display zone is not (`9999-12-31T23:59:59Z` one hour east)
+  loads as the UTC instant itself, `9999-12-31T23:59:59Z`, and a draft ending in `Z` is read as UTC, so the load
+  followed by a save sends the same instant.
 - An `EpochDate` or `EpochDateTime` holds what its input edits: the years 0000 to 9999, for a date-time in the display
   zone. That is days -719528 (0000-01-01) to 2932896 (9999-12-31), and at offset 0 seconds -62167219200 to
   253402300799, both inclusive; a display zone east of UTC moves the second range earlier by its offset, one west of
@@ -224,8 +230,15 @@ it. A view mounted on it is destroyed first.
   body was not ready) does not, because that body still carries the edit: automatic submission sends it as it would
   have sent the edit alone. `prefill` and `reset` replace every field, so no edit survives them and they always
   record their body. "Not yet sent" is judged against the top-level fields' snapshots when the body was last sent or
-  recorded. `submit()` while a submission is in flight is refused and records nothing, so the body typed during the
-  save is sent once it settles.
+  recorded. `submit()` while a submission is in flight is refused, and takes the body in flight as the one last
+  sent, so the body it was asked to send is sent once that one settles, even when a load or `assign` had recorded it
+  as seen (a wizard's automatic step entered again while its earlier save runs).
+- **A submission's outcome belongs to the record it was sent for.** `prefill` and `reset` load another record:
+  a reply that lands after one, and an outcome that settled before it, are about the record before. Such a reply
+  must never end an edit of the loaded record, even where a field holds the value that was sent, and its field
+  errors are not shown; the refusals held are cleared at the load. `outcomeCurrent()` is `false` while
+  `lastReply()`/`lastError()` are about an earlier record, and a form view then shows neither. `refill` and
+  `assign` are the same record and leave the outcome current.
 - **Edits since the last load.** The session keeps each top-level field's snapshot (its draft, unit and
   engagement, and its members' and rows') as `prefill`, `reset` or `assign` last left it, and as it was built.
   `refill(bodyJson)` loads like `prefill`, except that a top-level field whose snapshot differs (the user changed
@@ -354,7 +367,9 @@ before it.
   label like every other, and its value text is the exact value, shown beside the track and announced: the value at the
   position, or the draft's own number where it lies between positions or off the track (`1.3` drawn at `1.5` reads
   `1.3`), so the text always agrees with what the form submits; a blank or non-number draft reads as the value at
-  position 0, where it is drawn.
+  position 0, where it is drawn. A slider's draft, integral or fractional, is always in canonical spelling (`.` as the
+  decimal point, no grouping): the control writes it so and a loaded value decodes to it, so the encoder reads it so in
+  every locale, and `1.125` is never read as a grouped `1125` where `.` groups.
 - **A cell** is the label (a `ui::TextRole::Label` text, so the theme's `field.caption.case` shapes it) and the control (which marks a required field, live, and describes itself with the help),
   visible while the field is. The cell owns the caption, and the control owns the required mark and the unit: the mark is the
   control's alone, so a required field shows it once on every backend, and the control is told the field's label
@@ -431,7 +446,9 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
 - **A refused submission's fields.** A reply's `errors` member names them: an object from a field's path
   (`specimens[1].mass`, read as `field(path)` reads it) to a message, or to a list of messages of which the first is
   shown. Each is that field's refusal: `refusal(path)` (tracked) gives it while the field keeps the draft it had then;
-  a path the form has no field for is not shown. Such a reply did not save the record, so what it sent stays an
+  a path the form has no field for is not shown. A row index names the row that held that place in the body sent,
+  by its key, wherever it is when the reply arrives; an error for a row removed since is shown at no field, and the
+  reply still refuses (`saves` is `false`). Such a reply did not save the record, so what it sent stays an
   edit. The next reply replaces them, and a failure clears them. A failure names no field: a
   `model::ActionRefusal`'s arguments fill its sentence, and an argument whose name happens to be a field's path is
   not that field's error. A reply member named `errors` is reserved for field errors: an action whose reply carries
@@ -456,7 +473,10 @@ edit, so a round never replaces a draft the user typed.
   a round starts at once.
 - **A round** captures itself (`captureRound()`: the next sequence, `partialBody()`, and the row keys of every
   collection by `FieldState::path()`), sets `deriveState()` to `Running`, and sends the evaluation and the derive call,
-  each when set, with that body. At most one round is in flight.
+  each when set, with that body. At most one round is in flight. Both host calls are made through `async::callHost`:
+  one that throws or returns an empty `Completion` fails the round (`Failed`), never leaves it `Running`. The round
+  settles before `DeriveOptions::refused` is told what a derive reply refused, so a callback that throws cannot hold
+  off the next round.
 - **`partialBody()`** is the body as far as it encodes: every top-level field that encodes; an Object or a collection
   member by member, a blank member or one that does not encode left out; every row written, in order, `{}` for a row
   with nothing. A left-out member decodes to its default on the server.
@@ -473,7 +493,12 @@ edit, so a round never replaces a draft the user typed.
   `refill` still reaches the collection. A computed or derived member is never `modified`.
 - **`switchUnitsAsLoaded(switches)`** switches units the same way, converting each draft: what the first unit a grid's
   per-row `unit` overlay gives each loaded row is, so the cell is not modified by it and a revert returns to it. It
-  takes unit switches only, so nothing beyond the cells it names is recorded as loaded.
+  takes unit switches only, so nothing beyond the cells it names is recorded as loaded. `showAtPlacesAsLoaded(changes)`
+  gives fields their places the same way: what a grid's per-row `decimals` overlay does.
+- **A loaded number is shown from its exact value.** A `Number`, `Decimal` or `Quantity` keeps the value it was loaded
+  with. While its draft still shows that value, a switch of units and `FieldState::showAtPlaces` must read the draft
+  from the value again, in the new unit or at the new places, never from the text already rounded: 1234 g loaded into
+  a field of one place in kg reads 1234 when switched to g. A draft the user changed is converted, or kept, as text.
 - **Order.** Each kind of reply keeps the sequence it last loaded; a reply of an older round loads nothing, so derived
   values never go back to an older result. A load drops the rounds sent before it: after `prefill` (another record)
   or `reset`, no reply of a round sent earlier loads, so values computed for one record never land on another; after a
@@ -512,9 +537,11 @@ edit, so a round never replaces a draft the user typed.
   `confirm()` runs it or `cancelConfirm()` drops it. A success refetches the list.
 - **The editor** is a `FormSession` over the row action's schema (from `schemas`; none when it is unknown).
   `open(rowKey)` prefills it from the row's bound values; a prefill replaces every field, so nothing typed for
-  another row carries over, and it submits nothing. Each success of the editor (its `successCount`) closes it and
-  refetches; a failure keeps it open, and so does a reply that refuses a field (`FormSession::saves` is false),
-  which saved nothing: the editor stays on the refusal and the list is not refetched.
+  another row carries over, and it submits nothing. Each success of the editor (its `successCount`) refetches, and
+  closes the editor when the save was of the row open now (`outcomeCurrent()`); a save of a row opened before never
+  closes the editor of the row open now. A failure keeps it open, and so does a reply that refuses a field
+  (`FormSession::saves` is false), which saved nothing: the editor stays on the refusal and the list is not
+  refetched.
 
 ## Wizards
 
@@ -527,13 +554,19 @@ wizard's lifetime, and throws `std::invalid_argument` when a step's schema is un
 - **Done.** A step is done while its current body is the one whose submission last succeeded; an edit makes it not
   done until the new body succeeds, and a failed submission leaves it not done. A reply that names a field error
   (`FormSession::saves` is false) did not save the record, so it counts as a failed submission: the step is not
-  done, nothing of it is resolved, and a Next waiting on it stays on the step, where the refusal shows.
+  done, nothing of it is resolved, and a Next waiting on it stays on the step, where the refusal shows. The `submit`
+  callable is called through `async::callHost`, so one that throws or returns an empty `Completion` is a failed
+  submission too: the step settles (not `pending()`), and a Next waiting on it is dropped.
 - **Next** moves on at once from a done step; from a step that is ready and not in flight it submits and moves on
   when that submission succeeds. `canNext()` says which. **Back** always returns, every step keeping its values.
 - **Resolved values.** Each success records its body's members, then its reply's, as JSON under
-  `"<Action>.<member>"`, so the reply wins on a name collision. Entering a step assigns its prefill from them as
-  JSON values, programmatically; a step the prefill leaves ready and not done submits once in automatic mode, and
-  returning to a done step submits nothing.
+  `"<Action>.<member>"`, so the reply wins on a name collision. A later success of the same action replaces the
+  earlier one's members whole: a member the new body and reply leave out (an optional field cleared after Back) is
+  no longer resolved. Entering a step assigns its prefill from them as JSON values, programmatically; a prefill
+  path of an action that has succeeded but no longer resolves assigns `null`, so the step never shows or sends the
+  earlier value. A path of an action that has not succeeded assigns nothing. A step the prefill leaves ready and not
+  done submits once in automatic mode, also while its earlier submission is still in flight (the new body is sent
+  when that one settles), and returning to a done step submits nothing.
 - `title()` and `stepTitle(i)` resolve `<id>.title` and `<id>.step.<i>.title` through the translations, tracked;
   `setTranslations` forwards to every step.
 

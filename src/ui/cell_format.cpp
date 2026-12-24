@@ -368,7 +368,8 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
                 }
                 return std::to_string(value);
             } else if constexpr (std::is_same_v<T, math::Rational>) {
-                return units::detail::formatRationalDecimal(value);
+                // Every place the value has: the filter compares exactly, and a quotient's own places can be fewer.
+                return table::detail::exactDecimal(value);
             } else if constexpr (std::is_same_v<T, double>) {
                 return detail::cells::doubleText(value);
             } else if constexpr (std::is_same_v<T, bool>) {
@@ -377,7 +378,7 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
                 return value;
             } else if constexpr (std::is_same_v<T, table::QuantityCell>) {
                 auto const canonical = math::checkedMul(value.amount, value.toCanonical);
-                return canonical ? std::optional{units::detail::formatRationalDecimal(*canonical)} : std::nullopt;
+                return canonical ? std::optional{table::detail::exactDecimal(*canonical)} : std::nullopt;
             } else {
                 static_assert(std::is_same_v<T, table::Measure>);
                 return units::detail::formatRationalDecimal(value.amount) + " " + units.units->info(value.unit).id;
@@ -386,6 +387,31 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
         read);
 }
 
+namespace {
+
+// The operand of a whole-number kind. A date's is the ISO text `operandOf` writes; the day or second count is read
+// too.
+table::Cell wholeOperand(std::string const& text, table::ColumnKind kind) {
+    std::int64_t value = 0;
+    auto const read = std::from_chars(text.data(), std::to_address(text.end()), value);
+    if (read.ec == std::errc{} && read.ptr == std::to_address(text.end()) && !text.empty()) {
+        return table::Cell{value};
+    }
+    table::IsoDateParser const iso;
+    if (kind == table::ColumnKind::Date) {
+        if (auto const day = iso.parseDate(text, {})) {
+            return table::Cell{*day};
+        }
+    } else if (kind == table::ColumnKind::DateTime) {
+        if (auto const second = iso.parseDateTime(text, {})) {
+            return table::Cell{*second};
+        }
+    }
+    return table::Cell{text};
+}
+
+}  // namespace
+
 table::Cell cellOfOperand(std::string_view operand, table::TableColumn const& column, DisplayUnits const& units) {
     using table::ColumnKind;
     std::string const text{operand};
@@ -393,14 +419,8 @@ table::Cell cellOfOperand(std::string_view operand, table::TableColumn const& co
         case ColumnKind::Integer:
         case ColumnKind::Key:
         case ColumnKind::Date:
-        case ColumnKind::DateTime: {
-            std::int64_t value = 0;
-            auto const read = std::from_chars(text.data(), std::to_address(text.end()), value);
-            if (read.ec == std::errc{} && read.ptr == std::to_address(text.end()) && !text.empty()) {
-                return table::Cell{value};
-            }
-            return table::Cell{text};
-        }
+        case ColumnKind::DateTime:
+            return wholeOperand(text, column.info.kind);
         case ColumnKind::Decimal:
         case ColumnKind::Quantity:
             if (auto parsed = table::parseDecimal(text)) {

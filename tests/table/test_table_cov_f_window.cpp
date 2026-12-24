@@ -4,6 +4,7 @@
 // change of its record, which replies it ignores, and what it drops when the total shrinks or too many pages are
 // held.
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -359,6 +360,54 @@ TEMPLATE_TEST_CASE("a reply of an older revision leaves the totals of a newer on
     CHECK(window.total() == 1000);
     REQUIRE(window.accept(old[0], TestType::page(0, 4, 5)));
     CHECK(window.total() == 1000);
+}
+
+// Mutation: the first page skipped past an exact total however old the total is, and `Nothing` for a change while no
+// row is held, which leave a view read empty empty for good: the invalidation and the change ask for nothing.
+TEMPLATE_TEST_CASE("a view read empty is asked again after an invalidation, and a change to it refetches",
+                   "[table][window]", IntRows, CellRows) {
+    auto window = TestType::make(4, 3);
+    auto const fetches = TestType::visible(window, 0, 4);
+    REQUIRE(fetches.size() == 2);
+    REQUIRE(window.accept(fetches[0], TestType::page(0, 0, 0)));
+    CHECK(TestType::visible(window, 0, 4).empty());  // the total bounds the view: nothing more is asked
+
+    window.invalidate();  // a resync, a reconnect or Retry
+    auto const again = TestType::visible(window, 0, 4);
+    REQUIRE(again.size() == 1);
+    CHECK(again[0].request.offset == 0);
+    REQUIRE(window.accept(again[0], TestType::page(0, 0, 0)));
+    CHECK(TestType::visible(window, 0, 4).empty());  // answered: asked once, not again
+
+    // A change that may bring the view its first row.
+    CHECK(window.refresh({{key(1)}}).kind == Refresh::Pages);
+    auto const changed = TestType::visible(window, 0, 4);
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0].request.offset == 0);
+}
+
+// Mutation: keep a stale page outside the covered range, whose first key stays a probe at the place its row left, so
+// every keyed reply after a change above it invalidates the window again.
+TEMPLATE_TEST_CASE("an invalidation drops the stale pages the view scrolled away from, so they give no probe",
+                   "[table][window]", IntRows, CellRows) {
+    auto window = TestType::make(4, 8);
+    for (auto const& fetch : TestType::visible(window, 0, 4)) {
+        REQUIRE(window.accept(fetch, TestType::page(fetch.request.offset, 4, 40)));
+    }
+    for (auto const& fetch : TestType::visible(window, 20, 4)) {
+        REQUIRE(window.accept(fetch, TestType::page(fetch.request.offset, 4, 40)));
+    }
+    REQUIRE(window.pagesHeld() == 5);  // pages 0 and 1, scrolled away from; 4 to 6 around the visible rows
+    // A row inserted at the top: every held key is now one row lower, which the probes show.
+    auto const fetch = rowsPlan(window, {key(100)});
+    CHECK(std::ranges::contains(fetch.keys, key(0)));
+    auto const moved = window.patch(fetch, TestType::keyed({{100, false, 0}, {0, false, 1}, {16, false, 17}}, 41));
+    CHECK(moved.empty());
+    CHECK(window.pagesHeld() == 3);
+    // The next change probes only the pages the view will fetch again.
+    auto const next = rowsPlan(window, {key(101)});
+    CHECK_FALSE(std::ranges::contains(next.keys, key(0)));
+    CHECK(std::ranges::contains(next.keys, key(16)));
 }
 
 TEMPLATE_TEST_CASE("a fetch that was cancelled or superseded is forgotten, and a failure of an old query is ignored",

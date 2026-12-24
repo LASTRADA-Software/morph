@@ -147,7 +147,8 @@ private:
 /// same key, snapshot identity and order-level generations while it is computed wait for that computation. The
 /// mutex is held for bookkeeping alone: an entry that leaves the cache is released after it.
 ///
-/// `ViewCacheOptions::maxBytes` bounds what the entries themselves hold (`ViewEntry::bytes`), not the snapshots
+/// `ViewCacheOptions::maxBytes` bounds what the entries themselves hold (`ViewEntry::bytes`) and what keeping each
+/// costs (`ViewCache::overheadBytes`), so that views without rows are bounded too. It does not bound the snapshots
 /// they keep alive: an entry over an old snapshot holds that snapshot's rows until the entry is evicted or found
 /// invalid.
 class MORPH_API ViewCache {
@@ -161,7 +162,8 @@ public:
 
     /// @brief The entry of @p key valid for @p snapshot and @p levels, computing it when there is none.
     ///
-    /// An entry whose snapshot has the identity of @p snapshot and whose every level generation equals
+    /// An entry whose snapshot has the identity and the cell rules of @p snapshot and whose every level generation
+    /// equals
     /// @p levels' is a hit. Any other entry of the key is dropped, unless the request is not at least as new as it
     /// in every part (its @p newness and each order level's generation): such a request computes its view without
     /// displacing the entry. A miss
@@ -179,6 +181,14 @@ public:
                              std::function<std::expected<ViewComputation, TableError>()> const& compute,
                              std::uint64_t newness = 0);
 
+    /// @brief What an entry under @p key counts besides its view: the entry itself and the key, which is held twice.
+    /// @param key The view's key.
+    /// @return The bytes.
+    [[nodiscard]] static std::size_t overheadBytes(ViewKey const& key) noexcept {
+        return sizeof(ViewEntry) + sizeof(Slot) +
+               (2 * (sizeof(ViewKey) + key.record.size() + key.scope.size() + key.query.size()));
+    }
+
     /// @brief The counters.
     /// @return What the cache has done, and the bytes it holds.
     [[nodiscard]] ViewCacheStats stats() const {
@@ -195,6 +205,7 @@ private:
     struct Running {
         ViewKey key;
         void const* identity = nullptr;
+        UnitRegistry const* rules = nullptr;
         std::vector<std::pair<std::string, std::uint64_t>> levels;
         std::shared_ptr<RowSnapshot const> snapshot;
         std::uint64_t newness = 0;

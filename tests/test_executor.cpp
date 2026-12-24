@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <morph/core/executor.hpp>
 #include <thread>
 
@@ -262,6 +263,23 @@ TEST_CASE("morph::exec::MainThreadExecutor drains tasks via runFor", "[executor]
     }
     exec.runFor(std::chrono::milliseconds(200));
     REQUIRE(count.load() == 5);
+}
+
+// Mutation: add the timeout to now() unguarded -> the deadline wraps into the past and runFor returns at once,
+// running nothing.
+TEST_CASE("morph::exec::MainThreadExecutor::runFor with a timeout past the clock's range runs what is posted",
+          "[executor]") {
+    // runFor waits without end for such a timeout, so it runs on a thread of its own, which the test leaves behind
+    // with its executor.
+    auto* exec = new morph::exec::MainThreadExecutor;  // NOLINT(cppcoreguidelines-owning-memory)
+    auto ran = std::make_shared<std::atomic<bool>>(false);
+    exec->post([ran] { *ran = true; });
+    std::thread{[exec] { exec->runFor(std::chrono::milliseconds::max()); }}.detach();
+    auto const giveUp = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+    while (!ran->load() && std::chrono::steady_clock::now() < giveUp) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    }
+    CHECK(ran->load());
 }
 
 TEST_CASE("morph::exec::MainThreadExecutor times out when queue is empty", "[executor]") {

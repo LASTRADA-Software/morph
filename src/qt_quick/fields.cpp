@@ -5,8 +5,10 @@
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickTextDocument>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QTextDocument>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -204,8 +206,33 @@ void TextInputImpl::setIcon(std::string_view icon) {
     write("icon", toQString(icon));
 }
 
+QString TextInputImpl::reportedText(QVariant const& payload) const {
+    QObject const* const control = _multiline ? part("control") : nullptr;
+    auto* const document =
+        control != nullptr ? control->property("textDocument").value<QQuickTextDocument*>() : nullptr;
+    if (document == nullptr || document->textDocument() == nullptr) {
+        return payload.toString();
+    }
+    // The raw text separates blocks and lines with Unicode's separators, where the plain text has line feeds.
+    QString raw = document->textDocument()->toRawText();
+    raw.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+    raw.replace(QChar::LineSeparator, QLatin1Char('\n'));
+    return raw;
+}
+
+std::function<void(QVariant const&)> TextInputImpl::areaHandler(std::function<void(std::string)> handler) const {
+    if (!_multiline) {
+        return textHandler(std::move(handler));
+    }
+    return [this, handler = std::move(handler)](QVariant const& payload) {
+        if (handler) {
+            handler(toUtf8(reportedText(payload)));
+        }
+    };
+}
+
 void TextInputImpl::setOnChange(std::function<void(std::string)> onChange) {
-    relay().on(QStringLiteral("change"), textHandler(std::move(onChange)));
+    relay().on(QStringLiteral("change"), areaHandler(std::move(onChange)));
 }
 
 // The field reads `submits` to decide whether Enter stops at it; a multiline input, which never submits, declares no
@@ -218,7 +245,7 @@ void TextInputImpl::setOnSubmit(std::function<void(std::string)> onSubmit) {
 }
 
 void TextInputImpl::setOnCommit(std::function<void(std::string)> onCommit) {
-    relay().on(QStringLiteral("commit"), textHandler(std::move(onCommit)));
+    relay().on(QStringLiteral("commit"), areaHandler(std::move(onCommit)));
 }
 
 std::string TextInputImpl::shownText() const {
@@ -424,10 +451,11 @@ DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::Da
       _offsetMinutes{offsetMinutes} {
     relay().on(QStringLiteral("edit"), [this](QVariant const& payload) {
         QString const text = payload.toString().trimmed();
+        // The handlers are called through a copy: one may destroy this widget, and with it the stored handler.
         if (text.isEmpty()) {
             _shown.clear();
-            if (_onChange) {
-                _onChange(std::nullopt);
+            if (auto const onChange = _onChange) {
+                onChange(std::nullopt);
             }
             return;
         }
@@ -442,8 +470,8 @@ DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::Da
         // stay ISO beside a field that shows its value in the pattern.
         _shown = _pattern.empty() ? text : formatDateTime(*parsed, _mode, _offsetMinutes, _pattern);
         show(_shown);
-        if (_onChange) {
-            _onChange(morph::time::Timestamp{*parsed});
+        if (auto const onChange = _onChange) {
+            onChange(morph::time::Timestamp{*parsed});
         }
     });
     relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { picked(payload); });
@@ -485,8 +513,8 @@ void DateTimeImpl::picked(QVariant const& day) {
     QString const text = formatDateTime(instant, _mode, _offsetMinutes, _pattern);
     _shown = text;
     show(text, true);
-    if (_onChange) {
-        _onChange(morph::time::Timestamp{instant});
+    if (auto const onChange = _onChange) {
+        onChange(morph::time::Timestamp{instant});
     }
 }
 
@@ -515,6 +543,9 @@ void DateTimeImpl::setValue(std::optional<morph::time::Timestamp> const& value) 
     }
     _shown = text;
     show(text);
+    // The text is the application's now, not an edit: leaving the field must not report it back as one, cut to the
+    // field's precision.
+    write("edited", false);
 }
 
 void DateTimeImpl::setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) {

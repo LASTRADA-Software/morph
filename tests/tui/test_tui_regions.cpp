@@ -169,6 +169,15 @@ TEST_CASE("tui drop zone: pasted paths, quoted, escaped or as file URIs", "[tui]
     CHECK(parsePastedPaths("  \n ").empty());
 }
 
+// Mutation: every backslash outside quotes taken as an escape (the `escapes` check in `parsePastedPaths`): the
+// unquoted Windows path loses its separators, "C:Usersmedata.csv".
+TEST_CASE("tui drop zone: a pasted Windows path keeps its backslashes", "[tui][regions]") {
+    CHECK(parsePastedPaths("C:\\Users\\me\\data.csv") == Paths{"C:\\Users\\me\\data.csv"});
+    CHECK(parsePastedPaths("\\\\server\\share\\a.csv d:\\b.csv") == Paths{"\\\\server\\share\\a.csv", "d:\\b.csv"});
+    CHECK(parsePastedPaths("/a/b\\c.csv") == Paths{"/a/b\\c.csv"});  // a backslash escaping nothing is kept
+    CHECK(parsePastedPaths("/a/my\\\\b.csv") == Paths{"/a/my\\b.csv"});
+}
+
 // Mutation: compare the extension with case (RUN.CSV is then refused).
 TEST_CASE("tui drop zone: a paste while it has the focus is a drop it takes whole or refuses whole",
           "[tui][regions]") {

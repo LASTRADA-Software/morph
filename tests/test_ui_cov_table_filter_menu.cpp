@@ -669,6 +669,42 @@ TEST_CASE("cov filter menu: a text condition can match case and clearing removes
     CHECK_FALSE(m.state().open);
 }
 
+// Mutation: a stored operand put into the field as it is stored (no `shownOperand`): in `de` the field holds "1.234",
+// which Apply reads as 1234.
+TEST_CASE("cov filter menu: a stored number condition reopened in a comma-decimal locale is kept by Apply",
+          "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.host.format = morph::ui::testing::formatFor("de");
+    m.menu.setHost(m.host);
+    m.rows.answer = pagesOf(letters(3));
+    table::FilterEntry greater;
+    greater.gt = "1.234";
+    m.spec.columns["d"] = table::ColumnFilter{.combine = table::Combine::Any, .include = {greater}, .exclude = {}};
+    m.open("d", ColumnKind::Decimal);
+    CHECK(m.state().conditions.at(0).operand == "1,234");
+    m.menu.apply();
+    m.settle();
+    CHECK(m.spec.columns.at("d").include.front().gt == "1.234");
+}
+
+// Mutation: a group's conditions read without their case flag (`readGroup` not setting `matchCase`): the group
+// reopens with "match case" off, and Apply drops it.
+TEST_CASE("cov filter menu: a group's case-sensitive condition reopens with match case on",
+          "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.rows.answer = pagesOf(letters(3));
+    table::FilterEntry entry;
+    entry.contains = "x";
+    entry.caseSensitive = true;
+    m.spec.groups.push_back({.group = "g1", .include = {entry}});
+    m.openGroup("g1", {"a", "b"});
+    CHECK(m.state().matchCase);
+    m.menu.apply();
+    m.settle();
+    REQUIRE(m.spec.groups.size() == 1);
+    CHECK(m.spec.groups.front().include.front().caseSensitive == true);
+}
+
 TEST_CASE("cov filter menu: a date column lists years, opens a year into months and applies ranges",
           "[ui][table][filter_menu][cov]") {
     Menu m;
@@ -765,6 +801,28 @@ TEST_CASE("cov filter menu: a stored date filter opens with its ranges ticked", 
     CHECK(m.state().dates == std::vector<std::string>{"2024-01-01..2024-12-31"});
     CHECK(m.state().ticks.blanks == true);
     CHECK(m.menu.rows().front().checked);
+}
+
+// Mutation: a date's `oneOf` not read into the tree (the `oneOf` branch in `FilterMenu::open`): nothing is ticked, and
+// Apply erases the day the cell menu filtered by.
+TEST_CASE("cov filter menu: a day filtered by from a cell opens ticked, and Apply keeps it",
+          "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.rows.answer = [](table::DistinctRequest const&) -> DistinctReply {
+        table::DistinctValues out;
+        out.values = {valueOf("2026", "2026-01-01..2026-12-31")};
+        out.distinct = 1;
+        return out;
+    };
+    table::FilterEntry day;
+    day.oneOf = std::vector<std::string>{"2026-01-02"};
+    m.spec.columns["d"] = table::ColumnFilter{.combine = table::Combine::Any, .include = {day}, .exclude = {}};
+    m.open("d", ColumnKind::Date);
+    CHECK(m.state().dates == std::vector<std::string>{"2026-01-02..2026-01-02"});
+    m.menu.apply();
+    m.settle();
+    REQUIRE_FALSE(m.applied.empty());
+    CHECK(m.applied.back().columns.contains("d"));
 }
 
 TEST_CASE("cov filter menu: a group's values filter is written with its match", "[ui][table][filter_menu][cov]") {

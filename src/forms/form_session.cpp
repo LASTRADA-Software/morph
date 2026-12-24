@@ -14,6 +14,7 @@
 #include <morph/attributes.hpp>
 #include <morph/core/callback_scope.hpp>
 #include <morph/core/completion.hpp>
+#include <morph/core/host_call.hpp>
 #include <morph/forms/derive.hpp>
 #include <morph/forms/engine/detail/text.hpp>
 #include <morph/forms/engine/field_model.hpp>
@@ -285,13 +286,56 @@ void FieldState::switchUnit(std::size_t index) {
     if (index == 0 && _places.peek().has_value()) {
         target.decimals = std::min(*_places.peek(), math::kMaxDecimalPlaces);
     }
-    auto converted = convertDraft(_text.peek(), _spec->units.at(current), target, _core->values().locale);
+    std::string draft = _text.peek();
+    UnitOption from = _spec->units.at(current);
+    if (showsLoaded()) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): `showsLoaded` is false without a loaded value.
+        draft = decodeScalar(*_spec, *_wire, _core->values(), _places.peek(), index);
+        from = target;
+    }
+    auto converted = convertDraft(draft, from, target, _core->values().locale);
     _core->runtime().batch([&] {
         _unit.set(index);
         if (!detail::engine::trim(_text.peek()).empty()) {
             _text.set(converted.value_or(std::string{}));
         }
     });
+}
+
+bool FieldState::showsLoaded() const {
+    if (!_wire.has_value()) {
+        return false;
+    }
+    std::size_t const unit = _unit.peek();
+    std::string const shown = decodeScalar(*_spec, *_wire, _core->values(), _places.peek(), unit);
+    if (shown.empty() || _text.peek() == shown) {
+        return !shown.empty();
+    }
+    // A unit switch writes the draft grouped.
+    return unit < _spec->units.size() &&
+           convertDraft(shown, _spec->units.at(unit), _spec->units.at(unit), _core->values().locale) == _text.peek();
+}
+
+void FieldState::showAtPlaces(std::optional<std::uint32_t> places) {
+    // Places are the canonical unit's: a draft in another unit is not written at them.
+    bool const again = _unit.peek() == 0 && showsLoaded();
+    _core->runtime().batch([&] {
+        _places.set(places);
+        if (again) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): `showsLoaded` is false without a loaded value.
+            _text.set(decodeScalar(*_spec, *_wire, _core->values(), places, 0));
+        }
+    });
+}
+
+void FieldState::keepWire(detail::engine::Json const* value) {
+    bool const exact =
+        _spec->kind == FieldKind::Number || _spec->kind == FieldKind::Decimal || _spec->kind == FieldKind::Quantity;
+    if (exact && value != nullptr && !value->is_null()) {
+        _wire = *value;
+    } else {
+        _wire.reset();
+    }
 }
 
 FieldState* FieldState::member(std::string_view name) const noexcept {
@@ -432,6 +476,7 @@ void FieldState::load(detail::engine::Json const* value) {
         _engaged.set(present && value->is_array());
         return;
     }
+    keepWire(value);
     // The wire value is in the canonical unit; the draft is shown in the entry unit.
     std::size_t const unit = _spec->entryUnit;
     std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
@@ -443,6 +488,7 @@ void FieldState::load(detail::engine::Json const* value) {
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
 void FieldState::clear() {
+    _wire.reset();
     _text.set(std::string{});
     _unit.set(_spec->entryUnit);
     _engaged.set(false);
@@ -680,10 +726,12 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
                  return !accepts || accepts(*assembled);
              }},
       _body{runtime, [this] { return _ready.get() ? _assembled.get() : std::optional<std::string>{}; }},
-      _mutation{runtime, [this](std::string body) { return _submit(_core->model().actionType(), std::move(body)); }},
+      _mutation{runtime, [this](std::string body) { return send(std::move(body)); }},
       _attempts{runtime, std::uint64_t{0}},
       _loadGeneration{runtime, std::uint64_t{0}},
       _loads{runtime, std::uint64_t{0}},
+      _record{runtime, std::uint64_t{0}},
+      _outcomeRecord{runtime, std::uint64_t{0}},
       _refusals{runtime, std::map<std::string, Refused, std::less<>>{}},
       _deriveState{runtime, DeriveState::Current},
       _deriveFailing{runtime, false} {
@@ -815,16 +863,45 @@ void FormSession::submit() {
         return;
     }
     rememberSent();
-    // While a submission is in flight the Exclusive mutation refuses the run: what was last sent stays the body
-    // automatic submission compares with, so a body typed during the save is still sent once it settles.
-    auto lastSubmitted = std::exchange(_lastSubmitted, body);
+    // While a submission is in flight the Exclusive mutation refuses the run: the body in flight becomes the one
+    // automatic submission compares with, so the body asked for here is still sent once it settles, even when a
+    // load or a programmatic change had marked it as seen.
+    // Set before the run, which may settle before it returns.
+    _lastSubmitted = body;
     auto seenSnapshots = std::exchange(_seenSnapshots, snapshots());
+    auto inFlight = std::exchange(_runBody, body);
     if (_mutation.run(*body)) {
         _attempts.set(_attempts.peek() + 1);
     } else {
-        _lastSubmitted = std::move(lastSubmitted);
+        _lastSubmitted = inFlight;
         _seenSnapshots = std::move(seenSnapshots);
+        _runBody = std::move(inFlight);
     }
+}
+
+void FormSession::newRecord() {
+    _record.set(_record.peek() + 1);
+    // A refusal is about the record that was sent; the record loaded now was not.
+    _refusals.set({});
+}
+
+async::Completion<std::string> FormSession::send(std::string body) {
+    std::uint64_t const record = _record.peek();
+    auto [completion, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
+    auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
+    // The record is noted as the call settles, before the mutation applies its outcome: every Effect the outcome
+    // wakes then reads which record it is about, in whatever order they run.
+    async::callHost(runtime().owner(), [&] { return _submit(_core->model().actionType(), std::move(body)); })
+        .then(_submitScope,
+              [this, record, settle](std::string const& reply) {
+                  _outcomeRecord.set(record);
+                  settle->resolve(reply);
+              })
+        .onError(_submitScope, [this, record, settle](std::exception_ptr const& error) {
+            _outcomeRecord.set(record);
+            settle->reject(error);
+        });
+    return std::move(completion);
 }
 
 void FormSession::prefill(std::string_view bodyJson) {
@@ -841,6 +918,7 @@ void FormSession::prefill(std::string_view bodyJson) {
     });
     dropRoundsSent();
     markLoaded();
+    newRecord();
 }
 
 void FormSession::refill(std::string_view bodyJson) {
@@ -861,6 +939,7 @@ void FormSession::refill(std::string_view bodyJson) {
             // person typed: the record's form of the same value (`1.000` for `1`) is left out, so a refill
             // never rewrites text the person may still be typing.
             if (submitMode() == SubmitMode::Automatic && field.encodesLike(incoming)) {
+                field.keepWire(incoming);
                 continue;
             }
             field.load(incoming);
@@ -914,6 +993,7 @@ void FormSession::reset() {
     });
     dropRoundsSent();
     markLoaded();
+    newRecord();
 }
 
 std::size_t FormSession::addBeforeSubmit(std::function<void()> hook) {
@@ -1146,6 +1226,21 @@ void FormSession::switchUnitsAsLoaded(std::span<std::pair<FieldState*, std::size
     });
 }
 
+void FormSession::showAtPlacesAsLoaded(std::span<std::pair<FieldState*, std::optional<std::uint32_t>> const> changes) {
+    if (changes.empty()) {
+        return;
+    }
+    std::vector<FieldState*> targets;
+    for (auto const& entry : changes) {
+        targets.push_back(entry.first);
+    }
+    writeKeepingLoaded(targets, [&] {
+        for (auto const& [field, places] : changes) {
+            field->showAtPlaces(places);
+        }
+    });
+}
+
 std::string FormSession::groupTitle(std::size_t group) const {
     FieldGroupSpec const& spec = detail::engine::elementAt(_core->model().groups(), group);
     if (spec.implicit) {
@@ -1166,6 +1261,10 @@ void FormSession::rememberSent() {
         _sent.clear();
         for (auto const& field : _fields) {
             _sent.push_back(field->snapshot());
+        }
+        _sentRows.rowKeys.clear();
+        for (auto const& field : _fields) {
+            collectRowKeys(*field, _sentRows.rowKeys);
         }
     });
 }
@@ -1198,8 +1297,10 @@ void FormSession::acceptSent() {
         return;
     }
     _acceptedSuccesses = successes;
-    // A reply that names field errors did not save the record: what was sent stays an edit.
-    if (std::optional<std::string> const& reply = _mutation.lastResult(); reply.has_value() && !saves(*reply)) {
+    // A reply that names field errors did not save the record: what was sent stays an edit. A reply about a record
+    // loaded before the one held saved nothing of it, even where a field holds the value that was sent.
+    if (std::optional<std::string> const& reply = _mutation.lastResult();
+        _outcomeRecord.peek() != _record.peek() || (reply.has_value() && !saves(*reply))) {
         _sent.clear();
         return;
     }
@@ -1243,6 +1344,17 @@ std::map<std::string, FormSession::Refused, std::less<>> FormSession::fieldError
         if (message.empty()) {
             continue;
         }
+        if (path.contains('[')) {
+            // A row is named by its place in the body sent: resolve it through the keys the rows had then.
+            Resolved const sent = resolve(_sentRows, path);
+            if (sent.kind == Resolved::Kind::Found) {
+                out.insert_or_assign(sent.field->path(),
+                                     Refused{.message = std::move(message), .draft = sent.field->draft()});
+            } else if (sent.kind == Resolved::Kind::Dropped) {
+                out.insert_or_assign(path, Refused{.message = std::move(message), .draft = {}});
+            }
+            continue;
+        }
         try {
             FieldState const& state = field(path);
             out.insert_or_assign(state.path(), Refused{.message = std::move(message), .draft = state.draft()});
@@ -1260,7 +1372,9 @@ void FormSession::takeFieldErrors(std::uint64_t successes, std::exception_ptr co
     bool const succeeded = successes != _errorsSeenSuccesses;
     _errorsSeenSuccesses = successes;
     _refusalSeen = error;
-    _refusals.set(succeeded ? fieldErrorsOf(_mutation.lastResult()) : std::map<std::string, Refused, std::less<>>{});
+    bool const current = _outcomeRecord.peek() == _record.peek();
+    _refusals.set(succeeded && current ? fieldErrorsOf(_mutation.lastResult())
+                                       : std::map<std::string, Refused, std::less<>>{});
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
@@ -1418,6 +1532,7 @@ void FormSession::autoSubmit() {
     _seenSnapshots = snapshots();
     rememberSent();
     std::string const toSend = *body;
+    _runBody = toSend;
     runtime().untracked([&] {
         if (_mutation.run(toSend)) {
             _attempts.set(_attempts.peek() + 1);
@@ -1592,7 +1707,9 @@ void FormSession::startRound() {
     std::uint64_t const sequence = _round->round.sequence;
     std::string const body = _round->round.body;
     if (_derive.evaluate) {
-        _derive.evaluate(body)
+        // Through `callHost`: a host call that throws or returns an empty Completion settles the round as failed
+        // instead of leaving it running, which would hold off every later round.
+        async::callHost(runtime().owner(), [&] { return _derive.evaluate(body); })
             .then(_deriveScope.token(),
                   [this, sequence](std::string const& reply) {
                       if (_round && _round->round.sequence == sequence) {
@@ -1604,22 +1721,25 @@ void FormSession::startRound() {
                      [this, sequence](std::exception_ptr const&) { settled(sequence, true, true); });
     }
     if (_derive.derive) {
-        _derive.derive(R"({"body":)" + body + "}")
+        async::callHost(runtime().owner(), [&] { return _derive.derive(R"({"body":)" + body + "}"); })
             .then(_deriveScope.token(),
                   [this, sequence](std::string const& reply) {
                       bool failed = false;
+                      std::vector<std::string> refused;
                       if (_round && _round->round.sequence == sequence) {
                           Derived values;
                           if (auto const error = glz::read<glz::opts{.error_on_unknown_keys = false}>(values, reply)) {
                               failed = true;
                           } else {
-                              DeriveLoad const load = loadDerived(_round->round, values);
-                              if (!load.refused.empty() && _derive.refused) {
-                                  _derive.refused(load.refused);
-                              }
+                              refused = loadDerived(_round->round, values).refused;
                           }
                       }
+                      // Settled before the host hears of what was refused, so its callback cannot leave the round
+                      // running by throwing.
                       settled(sequence, false, failed);
+                      if (!refused.empty() && _derive.refused) {
+                          _derive.refused(refused);
+                      }
                   })
             .onError(_deriveScope.token(),
                      [this, sequence](std::exception_ptr const&) { settled(sequence, false, true); });

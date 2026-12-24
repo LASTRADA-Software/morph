@@ -669,3 +669,52 @@ TEST_CASE("forms: an unsatisfiable conjunct is found past nodes that do not name
     CHECK(offender->first == "mutuallyExclusive");
     CHECK(offender->second == "a, b");
 }
+
+TEST_CASE("engine edges: a slider's canonical draft encodes the same in a comma-decimal locale",
+          "[forms-engine][edges]") {
+    ValueContext const german{
+        .locale = {.decimalSeparator = ",", .groupSeparator = "."}, .displayOffsetMinutes = 0, .translations = {}};
+    FieldSpec slider = specOf(FieldKind::Slider);
+    slider.jsonType = "number";
+    auto const loaded = morph::forms::decodeScalar(slider, json("1.125"), german);
+    CHECK(loaded == "1.125");
+    for (std::string_view const draft : {"1.125", "1.5"}) {
+        auto const result = morph::forms::encodeScalar(slider, draft, 0, german);
+        REQUIRE(result.has_value());
+        REQUIRE(result->has_value());
+        CHECK((*result)->json == draft);
+    }
+    FieldSpec const integral = specOf(FieldKind::Slider);
+    auto const whole = morph::forms::encodeScalar(integral, "1000", 0, german);
+    REQUIRE(whole.has_value());
+    REQUIRE(whole->has_value());
+    CHECK((*whole)->json == "1000");
+}
+
+TEST_CASE(
+    "engine edges: a DateTime the display zone shifts past the years 0000 to 9999 is neither loaded broken nor "
+    "sent as year 10000",
+    "[forms-engine][edges]") {
+    FieldSpec const dateTime = specOf(FieldKind::DateTime);
+    ValueContext const east{.locale = {}, .displayOffsetMinutes = 60, .translations = {}};
+    ValueContext const west{.locale = {}, .displayOffsetMinutes = -60, .translations = {}};
+    // East of UTC the usual "no end" value has no four-digit wall clock: it loads as the UTC instant, and is sent
+    // back unchanged.
+    std::string const loaded = morph::forms::decodeScalar(dateTime, json(R"("9999-12-31T23:59:59Z")"), east);
+    CHECK(loaded == "9999-12-31T23:59:59Z");
+    auto const resent = morph::forms::encodeScalar(dateTime, loaded, 0, east);
+    REQUIRE(resent.has_value());
+    REQUIRE(resent->has_value());
+    CHECK((*resent)->json == R"("9999-12-31T23:59:59Z")");
+    // Inside the range the display zone applies as before.
+    CHECK(morph::forms::decodeScalar(dateTime, json(R"("9999-12-31T22:00:00Z")"), east) == "9999-12-31T23:00:00");
+    // West of UTC a wall clock that is year 10000 in UTC is refused, not sent.
+    auto const late = morph::forms::encodeScalar(dateTime, "9999-12-31T23:30", 0, west);
+    REQUIRE(late.has_value());
+    REQUIRE_FALSE(late->has_value());
+    CHECK(late->error().code == "above-maximum");
+    auto const early = morph::forms::encodeScalar(dateTime, "0000-01-01T00:30", 0, east);
+    REQUIRE(early.has_value());
+    REQUIRE_FALSE(early->has_value());
+    CHECK(early->error().code == "below-minimum");
+}

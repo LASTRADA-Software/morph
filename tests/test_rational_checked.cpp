@@ -63,6 +63,24 @@ TEST_CASE("Overflow predicates answer from the operands, never by overflowing", 
     CHECK_FALSE(mulOverflows(-1, kMax));
 }
 
+// Mutation: let the checked forms run the operators' arithmetic unguarded -> an exact INT64_MIN numerator is clamped
+// one ulp toward zero and returned as a success.
+TEST_CASE("checkedAdd, checkedSub, checkedMul and checkedDiv report an exact numerator of INT64_MIN as overflow",
+          "[rational][checked]") {
+    CHECK(checkedSub(whole(-kMax), whole(1)).error() == RationalError::Overflow);
+    CHECK(checkedAdd(whole(-kMax), whole(-1)).error() == RationalError::Overflow);
+    CHECK(checkedMul(whole(-(std::int64_t{1} << 62)), whole(2)).error() == RationalError::Overflow);
+    CHECK(checkedDiv(whole(-(std::int64_t{1} << 62)), Rational{Numerator{1}, Denominator{2}, DecimalPlaces{2}})
+              .error() == RationalError::Overflow);
+    // One ulp short of it is exact.
+    auto const nearest = checkedSub(whole(-kMax), whole(0));
+    REQUIRE(nearest.has_value());
+    CHECK(*nearest == whole(-kMax));
+    auto const product = checkedMul(whole(-(std::int64_t{1} << 61)), whole(2));
+    REQUIRE(product.has_value());
+    CHECK(*product == whole(-(std::int64_t{1} << 62)));
+}
+
 TEST_CASE("checkedAdd returns the same value operator+ would, when it fits", "[rational][checked]") {
     const auto sum = checkedAdd(whole(2), whole(3));
     REQUIRE(sum.has_value());

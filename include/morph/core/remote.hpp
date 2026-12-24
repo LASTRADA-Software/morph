@@ -1798,9 +1798,23 @@ private:
                                    std::vector<::morph::wire::InstanceTopic> const& topics, ConnectionId caller,
                                    std::string_view callerPrincipal, Authentications& asked) {
         bool dropped = false;
+        // The authorizer is host code and may throw, for a token it cannot check: that is a failed check for this
+        // watch alone, so the connections after this one still get the change.
+        auto const passes = [](auto&& check) {
+            try {
+                return static_cast<bool>(check());
+            } catch (std::exception const& exc) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] a watch's check threw; the watch is dropped: {}", exc.what());
+            } catch (...) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] a watch's check threw; the watch is dropped: unknown exception");
+            }
+            return false;
+        };
         // Copied out before a drop: dropping frees the `Watch` it came from.
         auto const authenticated = [&](detail::Watch const& watch) {
-            if (stillAuthenticated(watch, asked)) {
+            if (passes([&] { return stillAuthenticated(watch, asked); })) {
                 return true;
             }
             std::string const principal = watch.principal;
@@ -1816,7 +1830,7 @@ private:
             if (watch == nullptr || !authenticated(*watch)) {
                 continue;
             }
-            if (!mayWatchRecord(watch->context, change.record)) {
+            if (!passes([&] { return mayWatchRecord(watch->context, change.record); })) {
                 _watches.remove(cid, ::morph::wire::WatchBody{.records = {change.record}, .instances = {}});
                 dropped = true;
                 continue;
@@ -1834,7 +1848,7 @@ private:
                 if (watch == nullptr || !authenticated(*watch)) {
                     continue;
                 }
-                if (!mayWatchInstance(watch->context, topic.modelType)) {
+                if (!passes([&] { return mayWatchInstance(watch->context, topic.modelType); })) {
                     _watches.remove(cid, ::morph::wire::WatchBody{
                                              .records = {},
                                              .instances = {{.modelType = topic.modelType, .primary = topic.primary}}});
@@ -1908,11 +1922,21 @@ private:
             return;
         }
         std::uint64_t const window = ++_nextWindow;
+        try {
+            outbox.windowTimer =
+                strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
+                    postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
+                });
+        } catch (std::exception const& error) {
+            // The first timer makes a thread and its loop, which a process out of either cannot. A window no timer
+            // closes would hold this change and every later one back.
+            ::morph::log::logWarn("[remote] no timer for a connection's changes, so they are sent at once: {}",
+                                  error.what());
+            flushChanges(cid);
+            return;
+        }
+        // The timer's callback only posts to this strand, so it reads the number after it is set.
         outbox.window = window;
-        outbox.windowTimer =
-            strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
-                postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
-            });
     }
 
     /// @brief Sends connection @p cid's queue when its window @p window
@@ -2152,19 +2176,27 @@ private:
             _watches.remove(cid, *body);
         } else {
             ::morph::wire::WatchBody admitted{.records = {}, .instances = {}, .replace = body->replace};
-            std::set<std::string_view> seenRecords;
-            for (auto const& record : body->records) {
-                if (seenRecords.insert(record).second) {
-                    (mayWatchRecord(env.session, record) ? admitted.records : refused.refusedRecords)
-                        .push_back(record);
+            try {
+                std::set<std::string_view> seenRecords;
+                for (auto const& record : body->records) {
+                    if (seenRecords.insert(record).second) {
+                        (mayWatchRecord(env.session, record) ? admitted.records : refused.refusedRecords)
+                            .push_back(record);
+                    }
                 }
-            }
-            std::set<std::pair<std::string_view, std::string_view>> seenInstances;
-            for (auto const& topic : body->instances) {
-                if (seenInstances.emplace(topic.modelType, topic.primary).second) {
-                    (mayWatchInstance(env.session, topic.modelType) ? admitted.instances : refused.refusedInstances)
-                        .push_back(topic);
+                std::set<std::pair<std::string_view, std::string_view>> seenInstances;
+                for (auto const& topic : body->instances) {
+                    if (seenInstances.emplace(topic.modelType, topic.primary).second) {
+                        (mayWatchInstance(env.session, topic.modelType) ? admitted.instances
+                                                                        : refused.refusedInstances)
+                            .push_back(topic);
+                    }
                 }
+            } catch (...) {
+                // `add` never runs, and it is what forgets an idle session's answers: forget them here, or the
+                // answers cached before the throw outlive a right given since, one entry per token.
+                _watches.forgetIdle(env.session);
+                throw;
             }
             auto overCap =
                 _watches.add(cid, admitted, detail::Watch{.context = env.session, .principal = env.session.principal});
@@ -3150,7 +3182,18 @@ private:
                         ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
                     return;
                 }
-                acquireSharedInstance(env, reply, cid, ::morph::exec::detail::ModelId{env.modelId});
+                // Unscoped, the instance an attach gives up is released as a deregister releases it, so it passes
+                // the same per-instance check first: knowing another principal's id must not be enough to end its
+                // instance. A scoped connection gives up only a reference it holds.
+                ::morph::exec::detail::ModelId const givenUp{env.modelId};
+                if (const auto* inst = _instances.find(givenUp);
+                    cid == 0 && inst != nullptr &&
+                    !_authorizer->authorizeInstance(env.session, {}, {}, givenUp.v, inst->owner)) {
+                    reply(::morph::wire::encode(
+                        ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
+                    return;
+                }
+                acquireSharedInstance(env, reply, cid, givenUp);
             } else if (env.kind == "assign") {
                 if (env.typeId.empty()) {
                     throw ::morph::model::detail::RequestError("assign requires a typeId");
@@ -4105,6 +4148,9 @@ public:
     /// @param mid     Live instance to promote.
     /// @param typeId  Model type id.
     /// @param primary Canonical string encoding of the key to file it under.
+    /// @throws std::exception the server's refusal, as `wire::controlFailure` builds it: an unauthorized caller, or an
+    ///         instance of another type than the key's. The cases the server declines as no-ops answer `ok` and do
+    ///         not throw.
     void assignPrimary(::morph::exec::detail::ModelId mid, const std::string& typeId,
                        std::string_view primary) override {
         note("SimulatedRemoteBackend::assignPrimary");
@@ -4113,7 +4159,12 @@ public:
         }
         auto env = ::morph::wire::makeAssign(typeId, std::string{primary}, mid.v);
         env.session = _session;
-        (void)_server.handleInline(::morph::wire::encode(env), _cid);
+        // The server answers `ok` for every no-op case; anything else is a refusal, and a refused promotion filed
+        // nothing, so the caller must not take the key as held.
+        auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
+        if (reply.kind != "ok") {
+            std::rethrow_exception(::morph::wire::controlFailure("assign", reply.message));
+        }
     }
 
     /// @brief Asks the server for the live shared primary keys of @p typeId.
@@ -4122,8 +4173,9 @@ public:
     /// @throws std::runtime_error if the server replies with an error.
     std::vector<std::string> listInstances(const std::string& typeId) override {
         note("SimulatedRemoteBackend::listInstances");
-        auto reply = ::morph::wire::decode(
-            _server.handleInline(::morph::wire::encode(::morph::wire::makeInstances(typeId)), _cid));
+        auto env = ::morph::wire::makeInstances(typeId);
+        env.session = _session;
+        auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
         if (reply.kind != "ok") {
             std::rethrow_exception(::morph::wire::controlFailure("instances", reply.message));
         }

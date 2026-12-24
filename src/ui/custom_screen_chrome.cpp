@@ -438,6 +438,7 @@ void CustomScreenChrome::askSaveAs(WorkspaceTabId tab, bool fromSource) {
     _saveAs.reset();
     auto made = std::make_unique<SaveAs>();
     SaveAs* const dialog = made.get();
+    dialog->generation = ++_lastSaveAs;
     dialog->tab = tab;
     dialog->fromSource = fromSource;
     dialog->title = std::make_unique<reactive::Signal<std::string>>(*_options.runtime, std::string{});
@@ -494,11 +495,16 @@ void CustomScreenChrome::confirmSaveAs() {
         dialog->message->set(std::string{});
     });
     WorkspaceTabId const tab = dialog->tab;
-    auto const saveDraft = [this, tab, title] {
+    std::uint64_t const generation = dialog->generation;
+    // Only the dialog that asked is closed or told why: another dialog may be open by the time the store answers.
+    auto const saveDraft = [this, tab, title, generation] {
         _controller.saveAs(tab, title, std::nullopt,
-                           guarded([this, tab](std::expected<void, std::string> const& saved) {
+                           guarded([this, generation](std::expected<void, std::string> const& saved) {
+                               if (_saveAs == nullptr || _saveAs->generation != generation) {
+                                   return;
+                               }
                                if (!saved) {
-                                   failSaveAs(tab, saved.error());
+                                   failSaveAs(_saveAs->tab, saved.error());
                                    return;
                                }
                                closeSaveAsLater();
@@ -508,7 +514,11 @@ void CustomScreenChrome::confirmSaveAs() {
         saveDraft();
         return;
     }
-    preview(guarded([this, saveDraft](bool drafted) {
+    // A dialog cancelled while the source is checked saves nothing.
+    preview(guarded([this, saveDraft, generation](bool drafted) {
+        if (_saveAs == nullptr || _saveAs->generation != generation) {
+            return;
+        }
         if (drafted) {
             saveDraft();
             return;

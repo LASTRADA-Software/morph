@@ -1255,8 +1255,13 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             return;
         case CommandKind::SwitchBackend: {
             std::weak_ptr<RtScope> const weak = ctx.scope;
-            auto committed = [this, weak, target = command.target, path = command.path,
-                              done](std::expected<void, std::string> const& outcome) {
+            // A committed switch is the session's, not the screen's: it is announced to every open screen even when
+            // the one that asked has closed. The asking scope decides only whether its own commands go on.
+            auto committed = [this, weak, owner = &session, lifetime = session.lifetime(), target = command.target,
+                              path = command.path, done](std::expected<void, std::string> const& outcome) {
+                if (outcome && !lifetime.expired()) {
+                    owner->backendChanged(target);
+                }
                 if (!weak.lock()) {
                     return;
                 }
@@ -1265,7 +1270,6 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
                     done(false);
                     return;
                 }
-                session.backendChanged(target);
                 done(true);
             };
             if (host != nullptr && host->switchBackend(command.target, std::move(committed))) {

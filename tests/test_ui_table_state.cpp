@@ -2107,6 +2107,36 @@ TEST_CASE("views: a change after the default view at mount saves on top of it", 
     CHECK(elementValue(*screen, "t", "visibleColumns") == R"(["c1","c2","c4","c6","c7","c8","c9"])");
 }
 
+// Mutation: the carried parts put aside at mount and not written back, which deletes `gone`'s place and width from the
+// store at the first gesture.
+TEST_CASE("table state: a stored column that is absent now keeps its place and width through the next save",
+          "[ui][table][state]") {
+    auto const store = std::make_shared<RecordingTableStateStore>(storeExecutor());
+    TableHarness h{store};
+    table::StateDocument stored;
+    stored.version = table::kStateVersion;
+    table::ColumnLayoutValue layout;
+    layout.order = {"c1", "gone", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"};
+    layout.widths = {{"gone", 20}, {"c1", 12}};
+    stored.layout = layout;
+    seed(h, *store, "state", table::writeState(stored));
+    {
+        auto const screen = h.mount(morph::ui::testing::kNine);
+        int const table = h.backend.all("Table").front();
+        chooseMenu(h, table, 4, {"Hide column"});  // c5
+        h.advance(500ms);
+    }
+    h.settle();
+    auto const state = storedPart(h, *store, "state");
+    REQUIRE(state.has_value());
+    auto const read = table::readState(state->json);
+    REQUIRE(read.has_value());
+    REQUIRE(read->layout.has_value());
+    CHECK(std::ranges::contains(read->layout->order, "gone"));
+    CHECK(read->layout->widths.contains("gone"));
+    CHECK(read->layout->hidden == std::vector<std::string>{"c5"});
+}
+
 namespace {
 
 // A harness whose store is the preferences-backed one over @p server, as @p person, calling on the harness's owner.

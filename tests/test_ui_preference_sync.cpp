@@ -289,3 +289,55 @@ TEST_CASE("preferences: a screen with no points loads at once; writes report the
     h.fail(h.dispatcher.last("set"));
     CHECK(failures.size() == 2);
 }
+
+// Mutation: drop the reply of `set` in PreferenceSync::changed (a store that kept nothing is never reported).
+TEST_CASE("preferences: a choice the store did not keep is told to onError", "[ui][preferences]") {
+    morph::ui::testing::Harness h;
+    std::vector<std::string> failures;
+    morph::ui::PreferenceSync sync{h.dispatcher, "lims",
+                                   [&failures](std::string const& why) { failures.push_back(why); }};
+    sync.changed("scripted", "density", morph::ui::Value{"compact"});
+    h.reply(h.dispatcher.last("set"), R"({"stored":true})");
+    h.settle();
+    CHECK(failures.empty());
+    sync.changed("scripted", "density", morph::ui::Value{"comfortable"});
+    h.reply(h.dispatcher.last("set"), R"({"stored":false})");
+    h.settle();
+    CHECK(failures == std::vector<std::string>{"the preference `density` of `scripted` was not stored"});
+    // A reply that is not one is a refusal too.
+    sync.changed("scripted", "density", morph::ui::Value{"compact"});
+    h.reply(h.dispatcher.last("set"), "[1]");
+    h.settle();
+    CHECK(failures.size() == 2);
+}
+
+// Mutation: apply every point of the reply in PreferenceSync::load (the user's newer choice is replaced by the stored
+// one).
+TEST_CASE("preferences: a load does not overwrite a choice the user made while it was in flight",
+          "[ui][preferences]") {
+    morph::ui::testing::Harness h;
+    morph::ui::PreferenceSync sync{h.dispatcher, "lims"};
+    auto const screen = h.mount(kScripted);
+    morph::async::CallbackScope const scope;
+    std::optional<Outcome> loaded;
+    sync.load(*screen, scope, [&loaded](Outcome outcome) { loaded = std::move(outcome); });
+    std::size_t const call = h.dispatcher.last("load");
+    // The user picks compact while the load is on its way: the screen shows it and the sync writes it.
+    REQUIRE(screen->setPreference("density", morph::ui::Value{"compact"}));
+    sync.changed("scripted", "density", morph::ui::Value{"compact"});
+    h.settle();
+    REQUIRE(h.text("density") == "compact");
+    h.reply(call, R"({"values":{"density":"\"comfortable\"","panels":"{\"rail\":true}"}})");
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->has_value());
+    CHECK((*loaded)->applied == 1);
+    CHECK((*loaded)->ignored == 1);
+    h.settle();
+    CHECK(h.text("density") == "compact");
+    // A later load, sent after the change, takes the stored choice again.
+    loaded.reset();
+    sync.load(*screen, scope, [&loaded](Outcome outcome) { loaded = std::move(outcome); });
+    h.reply(h.dispatcher.last("load"), R"({"values":{"density":"\"comfortable\""}})");
+    h.settle();
+    CHECK(h.text("density") == "comfortable");
+}

@@ -266,6 +266,41 @@ TEST_CASE("CollectionSession: an edit refused for a field keeps the editor open 
     CHECK(stack.count("ListRows") == 3);
 }
 
+// Mutation: close the editor on every save -> row 1's reply closes the editor open on row 2 and drops what was typed.
+TEST_CASE("CollectionSession: a row's save that lands after another row was opened leaves that row's editor open",
+          "[forms-engine][collection]") {
+    Stack stack;
+    stack.harness.server.replyWith([](Call const& call) -> std::optional<std::string> {
+        return call.action == "ListRows" ? std::optional<std::string>{std::string{kRows}} : std::nullopt;
+    });
+    stack.view->open("1");
+    stack.harness.settle();
+    stack.harness.type(*stack.view->editor(), "name", "One");
+    REQUIRE(stack.count("EditRow") == 1);
+    std::size_t const rowOneSave = stack.harness.server.submits().size() - 1;
+
+    stack.view->open("2");
+    stack.harness.settle();
+    stack.harness.type(*stack.view->editor(), "name", "Two");
+    stack.harness.server.resolveSubmit(rowOneSave, R"({"ok":true})");
+    stack.harness.settle();
+
+    CHECK(stack.view->openRow() == std::optional<std::string>{"2"});
+    CHECK(stack.view->editor()->field("name").text().peek() == "Two");
+    CHECK(stack.count("ListRows") == 2);  // row one did save: the list reloads
+    // Row two's edit goes out once row one's save settled, and its own success closes the editor.
+    REQUIRE(stack.count("EditRow") == 2);
+    CHECK(stack.lastBody("EditRow") == R"({"id":2,"name":"Two"})");
+    std::size_t rowTwoSave = 0;
+    for (std::size_t index = 0; index < stack.harness.server.submits().size(); ++index) {
+        if (stack.harness.server.submits().at(index).action == "EditRow") {
+            rowTwoSave = index;
+        }
+    }
+    stack.harness.server.resolveSubmit(rowTwoSave, R"({"ok":true})");
+    stack.harness.settle();
+    CHECK_FALSE(stack.view->openRow().has_value());
+}
 TEST_CASE("CollectionSession: a confirmed row action fires its bound body and reloads; a cancelled one fires nothing",
           "[forms-engine][collection]") {
     Stack stack;

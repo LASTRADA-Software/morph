@@ -112,6 +112,10 @@ struct SliderTrack {
 }  // namespace
 
 std::string resultText(FormSession const& session) {
+    // The outcome of a save of another record says nothing about the one loaded.
+    if (!session.outcomeCurrent()) {
+        return {};
+    }
     if (std::exception_ptr const error = session.lastError()) {
         return "error: " + reactive::errorMessage(error);
     }

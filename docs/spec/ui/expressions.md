@@ -28,7 +28,7 @@ clients keeps such documents free of it. The shared corpus is
 
 | Form | `ExprKind` | Reads |
 |---|---|---|
-| A JSON scalar, `{"lit": v}` | `Literal` | The constant; `lit` wraps a list or a record |
+| A JSON scalar, `{"lit": v}`, `{"lit": v, "as": "type"}` | `Literal` | The constant; `lit` wraps a list or a record. With `as`, the constant is read as a value of that type (`valueFromJson(json, type)`) and one the type does not admit is refused at load: `{"lit": "2026-01-02T03:04:05Z", "as": "timestamp"}` is an instant, which JSON alone writes only as text |
 | `{"ref": "name.path"}` | `Ref` | A name, then a path (record fields by name, list elements by index) |
 | `{"row": "path"}` | `Row` | A field of the innermost row; `""` is the whole row |
 | `{"get": e, "path": "a.b"}` | `Get` | A path read out of any expression's value, as `ref` reads below its name |
@@ -90,7 +90,9 @@ an operand whose type is known to be neither a record nor a list is refused at l
 one JSON expression: a literal, however large its value, is one node. The parser counts as it
 descends. The text underneath is bounded first: `parseJson` refuses JSON nested deeper than 64
 objects and arrays (`kMaxJsonDepth`) before the JSON parser runs, because that parser and every pass
-over the tree recurse, and a few hundred levels exhaust a 1 MB thread stack.
+over the tree recurse, and a few hundred levels exhaust a 1 MB thread stack. `parseJson` also
+refuses text that is more than one JSON value: only whitespace may follow the value, so a document
+with a stray closing brace is refused rather than loaded without what follows it.
 
 ## Semantics
 
@@ -156,6 +158,8 @@ over the tree recurse, and a few hundred levels exhaust a 1 MB thread stack.
   make one run. Each run is `{"key": <the shared value>, "count": n, "first": <element>, "last":
   <element>, "items": [...]}`, and a table's group heading reads the same record. An empty list gives
   `[]` and a `null` list `null`; a `by` that fails for an element fails the form, which yields `null`.
+  A failure anywhere inside `by` counts, a non-bool operand of `and` or `or` included, though those
+  forms themselves still give their three-valued answer.
   Elements that share a value but are not adjacent make separate runs; sort first to group them all.
 - **Dates and instants** are two values. A **date** is `yyyy-MM-dd` text, a calendar day with no
   time of day and no zone: a pull date or an expiry date is the same day in Basel and in Boston. An
@@ -321,8 +325,9 @@ the `render::TranslationProvider`, the `UnitTable`, the display zone's offset an
 
 - `number(x)` shows an `int`, or a decimal at its own places; `decimal(x, dp)` at `dp` places;
   `quantity(x, unit?)` the magnitude and the unit's display text, converted first when a unit is
-  given; `money(x, currency, form?)` at the currency's minor digits (0 for `JPY` and the like, 3 for `KWD`
-  and the like, otherwise 2), with the currency placed by `FormatContext::currency`: the locale's symbol (`€13,196.40`,
+  given; `money(x, currency, form?)` at the currency's minor digits as ISO 4217 gives them (0 for `BIF`, `CLP`,
+  `DJF`, `GNF`, `ISK`, `JPY`, `KMF`, `KRW`, `PYG`, `RWF`, `UGX`, `VND`, `VUV`, `XAF`, `XOF` and `XPF`; 3 for
+  `BHD`, `IQD`, `JOD`, `KWD`, `LYD`, `OMR` and `TND`; otherwise 2), with the currency placed by `FormatContext::currency`: the locale's symbol (`€13,196.40`,
   `13.196,40 €`) when `form` is `"symbol"`, the default, else the code. A context with no currency facts writes
   `13196.40 EUR`. `number` and `quantity` take the separators `FormatContext::numeric` holds, which
   `Session::setLocale` installs from the locale table. All go through `render::formatCanonicalNumber`. See
@@ -333,7 +338,9 @@ the `render::TranslationProvider`, the `UnitTable`, the display zone's offset an
   one screen never mixes two forms of a date; without a pattern they write `2026-10-11` and
   `2026-10-11 08:30` (`long` adds seconds). An instant is shifted to the display zone first. A date
   is that calendar day at any offset, and `dateTime` shows it as midnight of that day in the display
-  zone, as a date input does. `""` is `null` without a report.
+  zone, as a date input does. `""` is `null` without a report. Without a `DateFormatter`, an instant
+  the display zone moves outside the years 1 to 9999 is `null`, reported "the date is out of range",
+  as `dateAdd` reports it: a pattern and the ISO form write four-digit years only, and never a cut text.
 
 - `dateRange(from, to)` writes two days as one span, each read as `date` reads (an instant is shifted to the
   display zone first): `20–24 Oct 2026` within a month, `28 Oct – 3 Nov 2026` within a year, `30 Dec 2026 – 2 Jan
@@ -372,7 +379,9 @@ fallback that does not parse is shown as its raw text, reported.
 placeholders `{$name}`, `{$name :number}`, `{$name :string}`; `.input {$name :function}`
 declarations; and `.match` on declared `:number` or `:string` variables, each variant a key per
 selector — a plural category, an exact number (`0` or `=0`), an exact or `|quoted|` string, or `*` —
-and a quoted pattern `{{...}}`. A `.match` needs a catch-all variant. Literal placeholders (`{0}`,
+and a quoted pattern `{{...}}`. A `.match` needs a catch-all variant. Only an unquoted `*` is the
+catch-all: the quoted key `|*|` is the literal string `*`, matches only that, and never counts as the
+catch-all a `.match` needs. Literal placeholders (`{0}`,
 `{|x|}`), options, markup, other functions and `.local` are outside the subset and refuse the
 pattern.
 

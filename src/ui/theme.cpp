@@ -611,9 +611,12 @@ private:
                     return "the " + token.type + " token `" + path + "` aliases the " + resolved.type + " token `" +
                            targetPath + "`";
                 }
+                if (auto reason = checkCopy(path, targetPath, 0)) {
+                    return reason;
+                }
                 token = Token{.type = resolved.type, .value = resolved.value};
             }
-        } else if (auto reason = replaceAliases(token.value, hops)) {
+        } else if (auto reason = replaceAliases(path, token.value, hops, 0)) {
             return reason;
         }
         if (hops > kMaxAliasChain) {
@@ -623,9 +626,63 @@ private:
             return "the token `" + path + "`: " + *reason;
         }
         _chain.pop_back();
+        Size const size = sizeOf(token.value);
+        if (_total + size.nodes > kMaxResolvedNodes) {
+            return tooBig(path);
+        }
+        _total += size.nodes;
+        _sizes.insert_or_assign(path, size);
         _hops.insert_or_assign(path, hops);
         _done.insert_or_assign(path, std::move(token));
         return std::nullopt;
+    }
+
+    // How many JSON nodes a value holds, and how deep it nests.
+    struct Size {
+        std::size_t nodes = 0;
+        std::size_t depth = 0;
+    };
+
+    // NOLINTNEXTLINE(misc-no-recursion): bounded by kMaxJsonDepth, which every copy is checked against.
+    [[nodiscard]] static Size sizeOf(Json const& value) {
+        Size size{.nodes = 1, .depth = 1};
+        // NOLINTNEXTLINE(misc-no-recursion): the same walk, one level down.
+        auto const add = [&size](Json const& item) {
+            Size const inner = sizeOf(item);
+            size.nodes += inner.nodes;
+            size.depth = std::max(size.depth, 1 + inner.depth);
+        };
+        if (auto const* const array = std::get_if<Json::array_t>(&value.data)) {
+            for (Json const& item : *array) {
+                add(item);
+            }
+        } else if (auto const* const object = std::get_if<Json::object_t>(&value.data)) {
+            for (auto const& [name, member] : *object) {
+                static_cast<void>(name);
+                add(member);
+            }
+        }
+        return size;
+    }
+
+    // Refuses a copy of @p target's resolved value at @p depth inside @p path's value that would take the resolved
+    // theme past kMaxResolvedNodes or a value past kMaxJsonDepth: checked before the copy is made.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the copy's place, then what is copied, as replaceAliases.
+    [[nodiscard]] std::optional<std::string> checkCopy(std::string const& path, std::string const& target,
+                                                       std::size_t depth) const {
+        Size const& size = _sizes.at(target);
+        if (_total + size.nodes > kMaxResolvedNodes) {
+            return tooBig(path);
+        }
+        if (depth + size.depth > kMaxJsonDepth) {
+            return "the token `" + path + "` nests deeper than " + std::to_string(kMaxJsonDepth) +
+                   " levels once its aliases are resolved";
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] static std::string tooBig(std::string const& path) {
+        return "the resolved theme holds more than " + std::to_string(kMaxResolvedNodes) + " values at `" + path + "`";
     }
 
     [[nodiscard]] static std::string tooLong(std::string const& path) {
@@ -633,13 +690,17 @@ private:
     }
 
     /// Replaces each alias inside a composite value with its target's resolved value; @p hops becomes the most
-    /// aliases any of them leads through.
+    /// aliases any of them leads through. @p depth is how deep @p value sits in the token's value.
     // NOLINTNEXTLINE(misc-no-recursion): a composite value is walked member by member, bounded by kMaxJsonDepth.
-    [[nodiscard]] std::optional<std::string> replaceAliases(Json& value, std::size_t& hops) {
+    [[nodiscard]] std::optional<std::string> replaceAliases(std::string const& path, Json& value, std::size_t& hops,
+                                                            std::size_t depth) {
         if (auto const* const text = std::get_if<std::string>(&value.data)) {
             if (auto const target = aliasOf(*text)) {
                 std::string const targetPath{*target};
                 if (auto reason = resolve(targetPath)) {
+                    return reason;
+                }
+                if (auto reason = checkCopy(path, targetPath, depth)) {
                     return reason;
                 }
                 hops = std::max(hops, 1 + _hops.at(targetPath));
@@ -649,14 +710,14 @@ private:
         }
         if (auto* const array = std::get_if<Json::array_t>(&value.data)) {
             for (Json& item : *array) {
-                if (auto reason = replaceAliases(item, hops)) {
+                if (auto reason = replaceAliases(path, item, hops, depth + 1)) {
                     return reason;
                 }
             }
         } else if (auto* const object = std::get_if<Json::object_t>(&value.data)) {
             for (auto& [name, member] : *object) {
                 static_cast<void>(name);
-                if (auto reason = replaceAliases(member, hops)) {
+                if (auto reason = replaceAliases(path, member, hops, depth + 1)) {
                     return reason;
                 }
             }
@@ -667,6 +728,9 @@ private:
     TokenSet const* _merged;
     TokenSet _done;
     std::map<std::string, std::size_t, std::less<>> _hops;
+    // The size of each resolved token's value, and of all of them together.
+    std::map<std::string, Size, std::less<>> _sizes;
+    std::size_t _total = 0;
     std::vector<std::string> _chain;
 };
 

@@ -8,6 +8,14 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Fires @p name for a plain Return or Enter; leaves one with modifiers unaccepted.
+    function pressOn(event: var, name: string) {
+        if (root.plainKey(event))
+            root.fire(name, undefined)
+        else
+            event.accepted = false
+    }
+
     property string title: ""
     property string text: ""
     property string icon: ""
@@ -69,6 +77,9 @@ MorphWidget {
             visible: root.actionLabel !== ""
             text: root.actionLabel
             onClicked: root.fire("action", undefined)
+            // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
+            Keys.onReturnPressed: event => root.pressOn(event, "action")
+            Keys.onEnterPressed: event => root.pressOn(event, "action")
         }
     }
 }

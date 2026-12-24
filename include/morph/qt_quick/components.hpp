@@ -106,6 +106,10 @@ public:
 
 private:
     struct State;
+    /// @brief Deletes the host components compiled for @p name in every live engine.
+    /// @param name The component's name.
+    void forgetHostCompiled(std::string const& name);
+
     std::unique_ptr<State> _state;
 };
 

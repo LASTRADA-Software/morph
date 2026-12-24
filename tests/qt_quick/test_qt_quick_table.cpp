@@ -2013,6 +2013,63 @@ TEST_CASE("qt_quick table: a spanning cell reaches the foot of the rows it cover
     CHECK(first.height() < 1.5 * oneRow);
 }
 
+// Mutations: `placeWindowed` without the span (the cell is one column wide and ends with its row); a span's cells
+// taken by their places in the row (with A hidden, C's cells are covered in place of B's); the rows taken as they are
+// held (row 2's cell is covered in place of row 1's); a span that goes uncovering a pooled cell.
+TEST_CASE("qt_quick table: over a source a spanning cell is drawn over the rows and the columns it covers",
+          "[qt_quick][span]") {
+    Scene scene;
+    auto table = scene.backend().createTable(nullptr);
+    table->setColumns({{.label = "A", .valign = ui::Align::Stretch},
+                       {.label = "B", .valign = ui::Align::Stretch},
+                       {.label = "C", .valign = ui::Align::Stretch},
+                       {.label = "D", .valign = ui::Align::Stretch}});
+    table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+    std::vector<std::unique_ptr<ui::StackWidget>> rows(3);
+    std::vector<std::vector<std::unique_ptr<ui::TextWidget>>> cells(3);
+    for (std::size_t const at : {std::size_t{2}, std::size_t{0}, std::size_t{1}}) {
+        rows.at(at) = scene.backend().createStack(table.get(), ui::Axis::Horizontal);
+        table->setRowKey(*rows.at(at), ui::Key{static_cast<std::int64_t>(at)});
+        table->setRowIndex(*rows.at(at), at);
+        for (std::size_t column = 0; column < 4; ++column) {
+            cells.at(at).push_back(scene.backend().createText(rows.at(at).get()));
+            cells.at(at).back()->setText("cell");
+            // A is hidden, so its cells are pooled.
+            table->setCellColumn(*rows.at(at), *cells.at(at).back(),
+                                 column == 0 ? std::nullopt : std::optional<std::size_t>{column});
+        }
+    }
+    // Drawn as B, D, C.
+    std::vector<std::size_t> const order{1, 3, 2};
+    table->setVisibleColumns(order);
+    table->setColumnWindow(order, std::vector<int>{0, 80, 160}, std::vector<int>{80, 80, 80}, 240, 0);
+    scene.settle();
+    auto const shown = [&](std::size_t row, std::size_t column) {
+        return Scene::itemOf(*cells.at(row).at(column)).isVisible();
+    };
+    QQuickItem const& spanning = Scene::itemOf(*cells.at(0).at(1));
+    qreal const oneRow = spanning.height();
+    qreal const oneColumn = spanning.width();
+    table->setRowSpans(*rows.at(0), {ui::RowSpan{.column = 1, .rows = 2, .columns = 2}});
+    scene.settle();
+    CHECK(spanning.width() > oneColumn + 79.0);
+    CHECK(spanning.height() > 1.5 * oneRow);
+    CHECK_FALSE(shown(0, 3));
+    CHECK_FALSE(shown(1, 1));
+    CHECK_FALSE(shown(1, 3));
+    CHECK(shown(0, 2));
+    CHECK(shown(1, 2));
+    CHECK(shown(2, 1));
+    CHECK(shown(2, 3));
+    table->setRowSpans(*rows.at(0), {});
+    scene.settle();
+    CHECK(shown(1, 1));
+    CHECK(shown(0, 3));
+    CHECK_FALSE(shown(0, 0));  // still pooled
+    CHECK(spanning.height() < 1.5 * oneRow);
+    CHECK(spanning.width() < oneColumn + 1.0);
+}
+
 // Mutation: let `cover` write `true` on uncovering (the cell the document hid shows again).
 TEST_CASE("qt_quick table: uncovering a cell the document hid leaves it hidden", "[qt_quick][span]") {
     Scene scene;
@@ -2320,6 +2377,48 @@ TEST_CASE("qt_quick table: the keys walk a virtualized table past its viewport, 
     scene.key(Qt::Key_Home);
     CHECK(focusedRow(scene, *flick).key == keyOf(0));
     CHECK(focusedRow(scene, *flick).inView);
+}
+
+// Mutation: take the focused row's place from its item in MorphTable.qml's revealRow, not from the row heights.
+// Between a change of the realized rows and the layout after it the item is still where it was, and the scroll goes
+// there.
+TEST_CASE("qt_quick table: a paged row is in view whether its table is asked before or after the layout",
+          "[qt_quick]") {
+    Scene scene;
+    std::vector<VirtualRow> many;
+    many.reserve(500);
+    for (std::int64_t index = 0; index < 500; ++index) {
+        many.push_back(VirtualRow{.id = index, .name = "row-" + std::to_string(index)});
+    }
+    ui::Mounted const mounted{
+        scene.runtime(), scene.backend(),
+        ui::table<VirtualRow>(
+            {{.label = "Name"}}, [&many] -> std::vector<VirtualRow> const& { return many; },
+            [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+            {.virtualize = {.threshold = 5, .overscan = 1}, .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    auto* const flick = Scene::itemOf(mounted.root()).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    scene.key(Qt::Key_Tab);
+    REQUIRE(focusedRow(scene, *flick).inView);
+    auto const page = [&](Qt::Key key, int press) {
+        QTest::keyClick(&scene.window(), key);
+        // Only what is posted runs here, so the table's deferred calls come before the layout.
+        for (int turn = 0; turn < 8; ++turn) {
+            static_cast<void>(scene.owner().runOne());
+            QCoreApplication::sendPostedEvents();
+        }
+        scene.settle();
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("press " << press << ": focus on " << at.key.toStdString());
+        CHECK(at.inView);
+    };
+    for (int press = 1; press <= 40; ++press) {
+        page(Qt::Key_PageDown, press);
+    }
+    for (int press = 1; press <= 40; ++press) {
+        page(Qt::Key_PageUp, press);
+    }
 }
 
 namespace {
@@ -3697,4 +3796,90 @@ TEST_CASE("qt_quick table: a summary row is drawn on the summary surface", "[qt_
     REQUIRE(fill(*table.rows.at(1)) != nullptr);
     CHECK(fill(*table.rows.at(1))->isVisible());
     CHECK_FALSE(fill(*table.rows.at(0))->isVisible());
+}
+
+// Mutation: extend with Shift whatever the selection mode (the Single table reports a selection).
+TEST_CASE("qt_quick table: Shift with an arrow in a Single table moves the current row and selects nothing",
+          "[qt_quick]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{1}, ui::Key{2}, ui::Key{3}}, ui::SelectionMode::Single);
+    table.table->setSelection({ui::Key{1}});
+    std::vector<std::vector<ui::Key>> reported;
+    table.table->setOnSelectionChange([&reported](std::vector<ui::Key> keys, ui::SelectionChange /*change*/) {
+        reported.push_back(std::move(keys));
+    });
+    scene.settle();
+    Scene::itemOf(*table.rows.at(0)).forceActiveFocus();
+    scene.key(Qt::Key_Down, Qt::ShiftModifier);
+    scene.settle();
+    CHECK(reported.empty());
+
+    // The control: the same keys extend a Multiple table's selection.
+    table.table->setSelectionMode(ui::SelectionMode::Multiple);
+    scene.settle();
+    Scene::itemOf(*table.rows.at(0)).forceActiveFocus();
+    scene.key(Qt::Key_Down, Qt::ShiftModifier);
+    scene.settle();
+    CHECK_FALSE(reported.empty());
+}
+
+// Mutation (QML): drop MorphTable.refocusMovedHeader (the moved header is made again without the focus, and the second
+// Ctrl+Shift+Right reaches nothing).
+TEST_CASE("qt_quick table: a header moved with the keyboard keeps the focus for the next move", "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    table.table->setColumns({{.label = "A", .width = ui::Sizing::fixed(10)},
+                             {.label = "B", .width = ui::Sizing::fixed(10)},
+                             {.label = "C", .width = ui::Sizing::fixed(10)}});
+    std::vector<std::size_t> order{0, 1, 2};
+    auto const arrange = [&table, &order] {
+        std::vector<int> offsets;
+        std::vector<int> widths;
+        for (std::size_t at = 0; at < order.size(); ++at) {
+            offsets.push_back(static_cast<int>(at) * 80);
+            widths.push_back(80);
+        }
+        table.table->setVisibleColumns(order);
+        table.table->setColumnWindow(order, offsets, widths, 240, 0);
+    };
+    std::vector<std::pair<std::size_t, std::size_t>> moves;
+    table.table->setOnColumnMove([&](std::size_t column, std::size_t position) {
+        moves.emplace_back(column, position);
+        std::erase(order, column);
+        order.insert(order.begin() + static_cast<std::ptrdiff_t>(position), column);
+        arrange();
+    });
+    arrange();
+    scene.settle();
+    headerOf(*table.table, 0).forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Right, Qt::ControlModifier | Qt::ShiftModifier);
+    scene.settle();
+    scene.key(Qt::Key_Right, Qt::ControlModifier | Qt::ShiftModifier);
+    scene.settle();
+    CHECK(moves == std::vector<std::pair<std::size_t, std::size_t>>{{0, 1}, {0, 2}});
+    CHECK(order == std::vector<std::size_t>{1, 2, 0});
+}
+
+// Mutation (QML): return from MorphTableRow's tap on every second tap of a table that takes cell clicks (the second
+// Ctrl-click is lost and the row stays selected).
+TEST_CASE("qt_quick table: two quick Ctrl-clicks on a row of a table that takes cell clicks toggle it twice",
+          "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}, ui::Key{std::int64_t{2}}}, ui::SelectionMode::Multiple);
+    std::vector<std::vector<ui::Key>> reported;
+    table.table->setOnSelectionChange([&reported](std::vector<ui::Key> keys, ui::SelectionChange /*change*/) {
+        reported.push_back(std::move(keys));
+    });
+    std::vector<bool> doubles;
+    table.table->setOnCellClick(
+        [&doubles](std::size_t /*viewRow*/, std::size_t /*column*/, bool twice) { doubles.push_back(twice); });
+    scene.settle();
+    QPoint const at = Scene::centreOf(Scene::itemOf(*table.cells.at(0)));
+    // A double click is two presses close in time: the second tap's count is 2.
+    QTest::mouseDClick(&scene.window(), Qt::LeftButton, Qt::ControlModifier, at);
+    scene.settle();
+    REQUIRE(reported.size() == 2);
+    CHECK(reported.at(0) == std::vector<ui::Key>{ui::Key{std::int64_t{1}}});
+    CHECK(reported.at(1).empty());
+    CHECK(std::ranges::none_of(doubles, [](bool twice) { return twice; }));
 }

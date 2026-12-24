@@ -223,6 +223,23 @@ public:
     /// @return The text.
     [[nodiscard]] virtual std::string text(Key const& key, std::string_view column) const = 0;
 
+    /// @brief The text a copy writes for a cell: one `pasted` reads back as the same value. The default is the
+    ///        display text. Tracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The text.
+    [[nodiscard]] virtual std::string copied(Key const& key, std::string_view column) const {
+        return text(key, column);
+    }
+
+    /// @brief Writes pasted text into a cell. The default writes it as the draft.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param text   The text.
+    virtual void pasted(Key const& key, std::string_view column, std::string text) {
+        write(key, column, std::move(text));
+    }
+
     /// @brief Why a cell's value is refused. Tracked.
     /// @param key    The row's key.
     /// @param column The column's id.
@@ -288,6 +305,25 @@ public:
     virtual void editorCancelled(Key const& key, std::string_view column, std::string kept) {
         write(key, column, std::move(kept));
     }
+
+    /// @brief A cell's editor closed with its draft unchanged: neither a commit nor `editorCancelled` follows. A
+    /// source
+    ///        that holds the open cell apart lets it go. The default does nothing.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    virtual void editorClosed(Key const& key, std::string_view column) {
+        static_cast<void>(key);
+        static_cast<void>(column);
+    }
+
+    /// @brief Writes into one cell what another cell of its column holds, as fill down does. The default writes the
+    ///        draft when it differs; a source whose cells are entered in units of their own copies the amount, in the
+    ///        unit the first cell is entered in, so equal text in another unit is not taken for an equal value.
+    /// @param from   The row whose cell is copied.
+    /// @param destination The row whose cell takes it.
+    /// @param column The column's id.
+    /// @return `true` when the cell took something it did not hold.
+    virtual bool copyCell(Key const& from, Key const& destination, std::string_view column);
 
     /// @brief Whether the derived values are the last ones loaded before a failed round, until a round succeeds: what
     /// the

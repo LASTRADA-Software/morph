@@ -1006,6 +1006,12 @@ public:
     /// @return This snapshot's address, unless an override names storage that outlives it.
     [[nodiscard]] virtual void const* identity() const { return this; }
 
+    /// @brief What besides the rows decides their cells: the unit registry a measure resolves
+    ///        through. A cache of views compares it beside `identity`, so a view sorted or filtered under one
+    ///        registry is never served for the same rows under its successor.
+    /// @return Null for a snapshot whose cells the rows alone decide.
+    [[nodiscard]] virtual UnitRegistry const* cellRules() const { return nullptr; }
+
 protected:
     /// @brief Copies the base of a snapshot: a derived snapshot makes a changed
     ///        copy of itself this way.

@@ -87,6 +87,10 @@ file replacing a token of the same path, then resolves every alias against the l
 - a chain of more than 64 aliases (`kMaxAliasChain`): 64 aliases from a token to a value that is no alias resolve,
   65 are refused, whatever order the token paths sort and resolve in; an alias inside a composite value counts as
   one. Resolution is bounded whatever the input;
+- a resolved theme of more than 65536 JSON nodes (`kMaxResolvedNodes`, inclusive; every value, member and element is
+  one), or a resolved value nested deeper than 64 levels (`kMaxJsonDepth`): an alias inside a composite value copies
+  its target's resolved value, so each copy is checked before it is made, and a small file that doubles a value at each
+  level is refused rather than resolved;
 - a typed alias to a token of another type;
 - a resolved value that does not have its type's shape.
 

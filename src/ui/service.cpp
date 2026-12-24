@@ -11,6 +11,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
@@ -101,8 +102,13 @@ std::size_t detail::okReplyBytes(std::string_view body) {
     if (body.empty()) {
         return bare;
     }
+    // `encode` writes each byte that does not start a valid UTF-8 sequence as U+FFFD, three bytes; the escapes below
+    // touch ASCII only, so counting them over the repaired body counts what `encode` writes.
+    std::string const repaired =
+        ::morph::wire::detail::isValidUtf8(body) ? std::string{} : ::morph::wire::detail::repairUtf8(body);
+    std::string_view const written = repaired.empty() ? body : std::string_view{repaired};
     std::size_t escaped = 0;
-    for (char const byte : body) {
+    for (char const byte : written) {
         switch (byte) {
             case '"':
             case '\\':
@@ -372,13 +378,12 @@ std::expected<void, Refusal> UiRegistry::addFileImpl(BundleFile file) {
     if (auto reason = detail::checkName(file.id, "a file id")) {
         return refuse(file.id, std::move(*reason));
     }
-    if (file.kind == kAppFile && _appSynthesised) {
-        // The app document `setShellParts` made stands in until the application adds its own.
-        std::erase_if(_files, [](BundleFile const& held) { return held.kind == kAppFile; });
-        _appSynthesised = false;
-    }
-    if (std::ranges::any_of(
-            _files, [&file](BundleFile const& added) { return added.kind == file.kind && added.id == file.id; })) {
+    // The app document `setShellParts` made stands in until the application adds its own, and is replaced only by
+    // one that passes every check: a refused one leaves the stand-in served.
+    bool const replacesStandIn = file.kind == kAppFile && _appSynthesised;
+    if (std::ranges::any_of(_files, [&file, replacesStandIn](BundleFile const& added) {
+            return added.kind == file.kind && added.id == file.id && !(replacesStandIn && added.kind == kAppFile);
+        })) {
         return refuse(file.id, "the " + file.kind + " `" + file.id + "` is already added");
     }
     if (auto reason = checkServable(file.bytes)) {
@@ -393,6 +398,10 @@ std::expected<void, Refusal> UiRegistry::addFileImpl(BundleFile file) {
     }
     if (auto added = addKind(file); !added) {
         return added;
+    }
+    if (replacesStandIn) {
+        std::erase_if(_files, [](BundleFile const& held) { return held.kind == kAppFile; });
+        _appSynthesised = false;
     }
     _files.push_back(std::move(file));
     return {};

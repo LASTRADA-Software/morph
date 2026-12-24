@@ -29,6 +29,11 @@ constexpr char const* kSwitching = R"({
     { "kind": "button", "testId": "switch", "label": "switch",
       "onClick": { "seq": [ { "switchBackend": "local" }, { "set": "after", "value": true } ] } } ] } })";
 
+/// A screen with only a button that asks for the switch.
+constexpr char const* kAsking = R"({
+  "vocab": "ui/1", "id": "asking",
+  "view": { "kind": "button", "testId": "ask", "label": "ask", "onClick": { "switchBackend": "local" } } })";
+
 }  // namespace
 
 TEST_CASE("backend switch: onBackendChange runs before the queries refetch, in one batch, and env follows",
@@ -87,4 +92,26 @@ TEST_CASE("backend switch: a switch that commits after its screen is gone touche
     h.host.pendingSwitches.front()({});
     h.settle();
     CHECK(h.dispatcher.calls.size() == 1);
+}
+
+// Mutation: announce the commit only while the asking screen is open (the other screen keeps the old backend).
+TEST_CASE("backend switch: a switch that commits after its screen is gone still reaches every other screen",
+          "[ui][interpreter][backend]") {
+    Harness h;
+    h.host.backends = {"local"};
+    h.host.holdSwitches = true;
+    auto const other = h.mount(kSwitching);
+    h.reply(0, "[]");
+    {
+        auto const asking = h.mount(kAsking);
+        h.backend.click(h.byTestId("Button", "ask"));
+        h.settle();
+    }
+    REQUIRE(h.host.pendingSwitches.size() == 1);
+    std::size_t const before = h.dispatcher.calls.size();
+    h.host.pendingSwitches.front()({});
+    h.settle();
+    CHECK(ui::testing::readJson(*other, R"({"env": "backend"})") == R"("local")");
+    CHECK(ui::testing::readJson(*other, R"({"ref": "recovered"})") == "true");
+    CHECK(h.dispatcher.calls.size() == before + 1);
 }

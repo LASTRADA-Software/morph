@@ -577,9 +577,17 @@ TEST_CASE("interpreter: held rows are found and patched through every container 
         if (found.size() != 2 || !patched) {
             continue;
         }
-        CHECK(*found.at(0) == row(1, "a"));
-        CHECK(*found.at(1) == row(2, "b"));
-        std::vector<Value const*> const after = keyedRowsOf(*patched, {shape.path}, "id");
+        // The order rows are found in is the walk's, which differs between shapes; they are compared by key.
+        auto const byKey = [](std::vector<Value const*> held) {
+            std::ranges::sort(held, [](Value const* left, Value const* right) {
+                return *left->field("id")->asInt() < *right->field("id")->asInt();
+            });
+            return held;
+        };
+        std::vector<Value const*> const sorted = byKey(found);
+        CHECK(*sorted.at(0) == row(1, "a"));
+        CHECK(*sorted.at(1) == row(2, "b"));
+        std::vector<Value const*> const after = byKey(keyedRowsOf(*patched, {shape.path}, "id"));
         REQUIRE(after.size() == 2);
         CHECK(*after.at(0) == row(1, "a"));
         CHECK(*after.at(1) == row(2, "B"));

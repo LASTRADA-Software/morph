@@ -2,12 +2,14 @@
 
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <expected>
 #include <functional>
 #include <map>
 #include <memory>
 #include <morph/util/json_write.hpp>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,7 +59,8 @@ public:
     ///
     /// A point with no stored entry keeps the document's default. A stored entry that does not parse as the point's
     /// type, or that the point refuses (`Screen::setPreference`), is ignored, so a new document version never breaks
-    /// on an old choice. A screen with no points makes no call and reports at once.
+    /// on an old choice. A point the user changed (`changed`) or reset (`reset`) while the load was in flight is
+    /// ignored too: the user's newer choice stays. A screen with no points makes no call and reports at once.
     /// @param screen The mounted screen. Borrowed until the reply is delivered or @p scope stops.
     /// @param scope  Gates the delivery: stop or destroy it with the screen, and nothing touches the screen after.
     /// @param done   Called once with what was applied and ignored, or the reason the call failed; may be empty.
@@ -70,6 +73,11 @@ public:
             request.points.push_back(name);
         }
         _points.insert_or_assign(doc.id, request.points);
+        // What the user has changed so far, to tell a change made while the reply is on its way.
+        auto const sent = std::make_shared<std::map<std::string, std::uint64_t, std::less<>>>();
+        for (std::string const& point : request.points) {
+            sent->emplace(point, editsOf(doc.id, point));
+        }
         if (request.points.empty()) {
             if (done) {
                 done(PreferencesLoaded{});
@@ -81,8 +89,15 @@ public:
         channel()
             ->execute("load", model::ActionTraits<PrefLoad>::toJson(request), CallOptions{})
             .then(scope,
-                  [&screen, shared](std::string const& reply) {
-                      auto applied = apply(screen, reply);
+                  [&screen, shared, sent, edits = _edits, scopeId = doc.id](std::string const& reply) {
+                      std::set<std::string, std::less<>> changedSince;
+                      for (auto const& [point, count] : *sent) {
+                          auto const found = edits->find(std::pair{scopeId, point});
+                          if ((found == edits->end() ? 0 : found->second) != count) {
+                              changedSince.insert(point);
+                          }
+                      }
+                      auto applied = apply(screen, reply, changedSince);
                       if (*shared) {
                           (*shared)(std::move(applied));
                       }
@@ -94,16 +109,35 @@ public:
             });
     }
 
-    /// @brief Stores the user's choice at a point.
+    /// @brief Stores the user's choice at a point. A store that answers it did not keep the choice (`stored` false)
+    ///        is a refusal, told to `onError` as a failed write is.
     /// @param screen The screen's id.
     /// @param point  The point.
     /// @param value  The choice.
     void changed(std::string const& screen, std::string const& point, Value const& value) {
+        ++(*_edits)[std::pair{screen, point}];
         PrefSet const request{.app = _application,
                               .scope = screen,
                               .point = point,
                               .value = ::morph::json::write(valueToJson(value)).value_or("null")};
-        report(channel()->execute("set", model::ActionTraits<PrefSet>::toJson(request), CallOptions{}));
+        channel()
+            ->execute("set", model::ActionTraits<PrefSet>::toJson(request), CallOptions{})
+            .thenDetached([onError = _onError, screen, point](std::string const& reply) {
+                bool stored = false;
+                try {
+                    stored = model::ActionTraits<PrefSet>::resultFromJson(reply).stored;
+                } catch (std::exception const&) {
+                    stored = false;
+                }
+                if (!stored && onError) {
+                    onError("the preference `" + point + "` of `" + screen + "` was not stored");
+                }
+            })
+            .onErrorDetached([onError = _onError](std::exception_ptr const& error) {
+                if (onError) {
+                    onError(detail::failureText(error));
+                }
+            });
     }
 
     /// @brief Forgets the stored choice at a point, or at every point of a screen this sync has loaded.
@@ -120,6 +154,7 @@ public:
             points.push_back(point);
         }
         for (std::string& each : points) {
+            ++(*_edits)[std::pair{screen, each}];
             PrefRemove const request{.app = _application, .scope = screen, .point = std::move(each)};
             report(channel()->execute("remove", model::ActionTraits<PrefRemove>::toJson(request), CallOptions{}));
         }
@@ -146,12 +181,22 @@ private:
             });
     }
 
+    /// @brief How often the user changed or reset a point of a screen through this sync.
+    /// @param screen The screen's id.
+    /// @param point  The point.
+    /// @return The count.
+    [[nodiscard]] std::uint64_t editsOf(std::string const& screen, std::string const& point) const {
+        auto const found = _edits->find(std::pair{screen, point});
+        return found == _edits->end() ? 0 : found->second;
+    }
+
     /// @brief Sets each stored choice of a `load` reply that fits its point.
-    /// @param screen The screen.
-    /// @param reply  The reply's JSON text.
+    /// @param screen  The screen.
+    /// @param reply   The reply's JSON text.
+    /// @param skipped The points the user changed while the load was in flight, which keep the user's choice.
     /// @return What was applied and ignored, or the reason the reply is not one.
-    [[nodiscard]] static std::expected<PreferencesLoaded, std::string> apply(Screen& screen,
-                                                                             std::string const& reply) {
+    [[nodiscard]] static std::expected<PreferencesLoaded, std::string> apply(
+        Screen& screen, std::string const& reply, std::set<std::string, std::less<>> const& skipped) {
         PrefValues values;
         try {
             values = model::ActionTraits<PrefLoad>::resultFromJson(reply);
@@ -162,7 +207,7 @@ private:
         auto const& points = screen.document().customize;
         for (auto& [name, text] : values.values) {
             auto const point = points.find(name);
-            if (point == points.end() || !take(screen, point->second, text)) {
+            if (point == points.end() || skipped.contains(name) || !take(screen, point->second, text)) {
                 ++loaded.ignored;
                 continue;
             }
@@ -192,6 +237,10 @@ private:
     std::shared_ptr<ModelChannel> _channel;
     /// @brief The points of each screen loaded so far, by screen id, so a reset of `all` knows what to remove.
     std::map<std::string, std::vector<std::string>, std::less<>> _points;
+    /// @brief How often the user changed or reset each point, by screen id and point; shared with a `load` in flight,
+    ///        which outlives nothing but reads it when its reply arrives.
+    std::shared_ptr<std::map<std::pair<std::string, std::string>, std::uint64_t>> _edits =
+        std::make_shared<std::map<std::pair<std::string, std::string>, std::uint64_t>>();
 };
 
 }  // namespace morph::ui

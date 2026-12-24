@@ -252,6 +252,16 @@ Dom overlaid(Dom base, Dom const& overlay) {
     if (members == nullptr) {
         return base;
     }
+    // An overlay's `minimum` replaces the whole bound beneath it, the base's exact digits included (likewise
+    // `maximum`), as the form engine reads it: a kept companion would be compared in place of the overlay's bound.
+    if (auto* const own = base.get_if<Object>(); own != nullptr) {
+        for (auto const& [bound, exact] :
+             {std::pair{"minimum", "x-exactMinimum"}, std::pair{"maximum", "x-exactMaximum"}}) {
+            if (members->contains(std::string{bound}) && !members->contains(std::string{exact})) {
+                own->erase(std::string{exact});
+            }
+        }
+    }
     for (auto const& entry : *members) {
         if (std::ranges::find(kSkipRef, entry.first) == kSkipRef.end()) {
             // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): glaze DOM requires operator[]
@@ -772,7 +782,8 @@ private:
         }
     }
 
-    void compareAdditional(Dom const& before, Dom const& after, std::string const& pointer) {
+    void compareAdditional(Dom const& before, Dom const& after, std::string const& pointer, Refs const& oldRefs,
+                           Refs const& newRefs) {
         Dom const* const was = find(before, "additionalProperties");
         Dom const* const now = find(after, "additionalProperties");
         if (was == nullptr && now == nullptr) {
@@ -789,6 +800,11 @@ private:
         };
         auto const oldOpen = open(was);
         auto const newOpen = open(now);
+        if (was != nullptr && now != nullptr && isObject(*was) && isObject(*now)) {
+            // A map's value schemas: walked as `items` are, so a change behind a `$ref` is seen.
+            walk(*was, *now, pointer + "/additionalProperties", oldRefs, newRefs);
+            return;
+        }
         if (!oldOpen.has_value() || !newOpen.has_value()) {
             if (was == nullptr || now == nullptr || !same(*was, *now)) {
                 report(SchemaChangeKind::Unclassified, pointer, "keyword \"additionalProperties\" changed");
@@ -1029,7 +1045,7 @@ private:
         compareDecimalPlaces(before, after, pointer);
         compareUnit(before, after, pointer);
         compareUnitAlternatives(before, after, pointer);
-        compareAdditional(before, after, pointer);
+        compareAdditional(before, after, pointer, oldRefs, newRefs);
         compareServerChecks(before, after, pointer);
         compareLeftovers(before, after, pointer, oldSet.has_value() || newSet.has_value());
     }

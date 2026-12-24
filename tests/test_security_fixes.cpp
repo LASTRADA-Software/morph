@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "test_support.hpp"
 
@@ -444,4 +445,61 @@ TEST_CASE("RemoteServer::dispatchExecute: authorize() reads the verified princip
         CHECK(executeAs(signing, "admin", "").contains("err"));
         CHECK(executeAs(plain, "admin", "").contains("err"));
     }
+}
+
+TEST_CASE("SimulatedRemoteBackend::listInstances carries the session, so a verifying authorizer admits it",
+          "[remote][auth][security]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    const std::string secret = "sec-fix-key";
+    auto authz = std::make_shared<morph::session::SigningAuthorizer>(secret);
+    auto registry = makeEchoRegistry();
+    auto dispatcher = makeEchoDispatcher();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, authz, dispatcher, registry);
+    morph::backend::SimulatedRemoteBackend backend{*server};
+    morph::session::Context session;
+    session.token = morph::session::TokenIssuer{secret}.issue(
+        morph::session::SessionToken{.principal = "verified-user", .expiresAtMs = 9'999'999'999'999, .roles = {}});
+    backend.setSession(session);
+    std::vector<std::string> keys{"stale"};
+    REQUIRE_NOTHROW(keys = backend.listInstances("SEC_EchoModel"));
+    CHECK(keys.empty());
+}
+
+namespace {
+
+/// Admits every call, and a registration only while `allowRegister` holds.
+struct RegisterGate final : morph::session::IAuthorizer {
+    std::atomic<bool> allowRegister{true};
+    [[nodiscard]] bool authorize(const morph::session::Context& /*ctx*/, std::string_view /*modelType*/,
+                                 std::string_view /*actionType*/) const override {
+        return true;
+    }
+    [[nodiscard]] bool authorizeRegister(const morph::session::Context& /*ctx*/,
+                                         std::string_view /*modelType*/) const override {
+        return allowRegister.load();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("SimulatedRemoteBackend::assignPrimary throws when the server refuses the promotion",
+          "[remote][auth][security]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto gate = std::make_shared<RegisterGate>();
+    auto registry = makeEchoRegistry();
+    auto dispatcher = makeEchoDispatcher();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, gate, dispatcher, registry);
+    morph::backend::SimulatedRemoteBackend backend{*server};
+    auto const mid = backend.registerModel("SEC_EchoModel", {});
+    REQUIRE(mid.v != 0U);
+
+    gate->allowRegister = false;
+    CHECK_THROWS(backend.assignPrimary(mid, "SEC_EchoModel", "7"));
+    CHECK(backend.listInstances("SEC_EchoModel").empty());
+
+    // The no-op cases are answered `ok` and stay quiet.
+    gate->allowRegister = true;
+    CHECK_NOTHROW(backend.assignPrimary(mid, "SEC_EchoModel", "7"));
+    CHECK_NOTHROW(backend.assignPrimary(mid, "SEC_EchoModel", "8"));
+    CHECK(backend.listInstances("SEC_EchoModel") == std::vector<std::string>{"7"});
 }

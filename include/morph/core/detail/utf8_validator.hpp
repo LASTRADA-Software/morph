@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <string_view>
 
 namespace morph::wire::detail {
@@ -118,6 +120,40 @@ private:
 [[nodiscard]] inline bool isValidUtf8(std::string_view data) {
     Utf8Validator validator;
     return validator.feed(data) && validator.complete();
+}
+
+/// @brief The bytes of @p data with each byte that does not start a complete,
+///        valid sequence replaced by U+FFFD; valid sequences are kept as they are.
+/// @param data The bytes to repair.
+/// @return Valid UTF-8, equal to @p data when @p data already is.
+[[nodiscard]] inline std::string repairUtf8(std::string_view data) {
+    constexpr std::string_view kReplacement = "\xEF\xBF\xBD";
+    std::string out;
+    out.reserve(data.size());
+    std::size_t at = 0;
+    while (at < data.size()) {
+        Utf8Validator validator;
+        std::size_t length = 0;
+        bool valid = false;
+        while (at + length < data.size()) {
+            if (!validator.feed(data.substr(at + length, 1))) {
+                break;
+            }
+            ++length;
+            if (validator.complete()) {
+                valid = true;
+                break;
+            }
+        }
+        if (valid) {
+            out.append(data.substr(at, length));
+            at += length;
+        } else {
+            out.append(kReplacement);
+            ++at;
+        }
+    }
+    return out;
 }
 
 }  // namespace morph::wire::detail

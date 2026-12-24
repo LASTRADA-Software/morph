@@ -406,3 +406,41 @@ TEST_CASE("cov expression: the spread of identical values is zero at every place
     CHECK(run(R"({"fn":"rsd","args":[{"lit":[1,2]},18]})") == "null | the statistics overflow");
     CHECK(run(R"({"fn":"rsd","args":[{"lit":[0,0]},18]})") == "null | the RSD of values whose mean is zero");
 }
+
+// Mutation: drop RWF from the currencies without minor digits -> "1234.00 RWF".
+TEST_CASE("cov expression: money shows no decimals for every currency ISO 4217 gives none", "[ui][expr][cov]") {
+    for (std::string_view const code : {"BIF", "DJF", "GNF", "KMF", "RWF", "VUV", "XPF", "JPY"}) {
+        std::string const expr = R"({"fn":"money","args":[1234,")" + std::string{code} + R"(","code"]})";
+        CHECK(run(expr) == "\"1234 " + std::string{code} + "\"");
+    }
+    CHECK(run(R"({"fn":"money","args":[1234,"EUR","code"]})") == R"("1234.00 EUR")");
+}
+
+// Mutation: report a non-bool operand of `and` without counting it as a failure -> the element is grouped under a
+// `null` key.
+TEST_CASE("cov expression: a runs whose by fails inside and yields null", "[ui][expr][cov]") {
+    CHECK(run(R"({"runs":{"lit":[{"a":5}]},"as":"x","by":{"fn":"and","args":[{"ref":"x.a"},true]}})") ==
+          "null | a logical operand is not a bool");
+    // The same failure in an operand of `add` fails the form the same way.
+    CHECK(run(R"({"runs":{"lit":[{"a":"t"}]},"as":"x","by":{"fn":"add","args":[{"ref":"x.a"},1]}})") ==
+          "null | an arithmetic operand is not a number");
+}
+
+// Mutation: cut the ISO text at fixed places -> "10000-01-0 T00:3".
+TEST_CASE("cov expression: an instant the display zone moves past year 9999 is out of range, not cut text",
+          "[ui][expr][cov]") {
+    ui::StaticEnvironment env;
+    env.format.utcOffsetMinutes = 60;
+    env.names.insert_or_assign("when", ui::Value{*morph::time::DateTime::fromIso8601("9999-12-31T23:30:00Z")});
+    env.names.insert_or_assign("before", ui::Value{*morph::time::DateTime::fromIso8601("9999-12-31T22:30:00Z")});
+    auto const show = [&env](std::string_view text) {
+        auto const parsed = ui::parseExpression(*ui::parseJson(text));
+        REQUIRE(parsed.has_value());
+        return ui::evaluate(**parsed, env);
+    };
+    CHECK(show(R"({"fn":"dateTime","args":[{"ref":"when"}]})").isNull());
+    CHECK(show(R"({"fn":"date","args":[{"ref":"when"}]})").isNull());
+    REQUIRE_FALSE(env.diagnostics.empty());
+    CHECK(env.diagnostics.back().reason == "the date is out of range");
+    CHECK(show(R"({"fn":"dateTime","args":[{"ref":"before"}]})") == ui::Value{"9999-12-31 23:30"});
+}

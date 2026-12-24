@@ -391,7 +391,16 @@ public:
     /// @brief Switches a Quantity's entry unit, converting the draft exactly (half away from
     ///        zero to the new unit's decimals). A user action.
     /// @param index The new unit, an index into `spec().units`.
+    ///
+    /// A draft that still shows the loaded value is read from that value again, in the new unit, so digits the old
+    /// unit's places could not show are not lost.
     void switchUnit(std::size_t index);
+
+    /// @brief Gives the field its places as part of how it was loaded: a draft that still shows the loaded value is
+    ///        read from that value again at the new places; any other draft stays as typed and is checked against
+    ///        them.
+    /// @param places The places; nothing takes the schema's.
+    void showAtPlaces(std::optional<std::uint32_t> places);
 
     /// @brief An Object's members, in `x-order`.
     /// @return The members; empty for every other kind.
@@ -461,6 +470,11 @@ public:
     // NOLINTNEXTLINE(misc-no-recursion,readability-function-cognitive-complexity)
     void load(detail::engine::Json const* value);
 
+    /// @brief Takes @p value as the loaded value without writing the draft, which already encodes as it does
+    ///        (`encodesLike`). A field of a kind with no places keeps none.
+    /// @param value The wire value, or null for blank.
+    void keepWire(detail::engine::Json const* value);
+
     /// @brief Blanks the draft, the unit, the engagement, the members and the rows.
     // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
     void clear();
@@ -491,6 +505,9 @@ private:
     /// The options request for the current parents, or nullopt while one does not encode, or while a row's member was
     /// never opened.
     [[nodiscard]] std::optional<std::string> optionsRequest() const;
+
+    /// Whether the draft still shows the loaded exact value, in the unit and at the places it has now. Untracked.
+    [[nodiscard]] bool showsLoaded() const;
 
     /// Clears a selection the options no longer back — once the query has answered for the
     /// current parents, so a value set before its options arrive survives the fetch. A failed
@@ -525,6 +542,8 @@ private:
     reactive::Signal<bool> _engaged;
     reactive::Signal<bool> _opened;
     reactive::Signal<std::optional<std::vector<std::string>>> _narrow;
+    /// The exact value a Number, Decimal or Quantity was loaded with; none for another kind and for a blank.
+    std::optional<detail::engine::Json> _wire;
     /// The placeholder a grid column's overlay gives the field's row; empty for the schema's.
     std::string _placeholderOverride;
     reactive::Signal<std::vector<std::shared_ptr<RowState>>> _rows;
@@ -846,6 +865,12 @@ public:
     /// @param switches Each field, a scalar of this session, and the index into its `spec().units` to switch it to.
     void switchUnitsAsLoaded(std::span<std::pair<FieldState*, std::size_t> const> switches);
 
+    /// @brief Gives fields their places as part of how they were loaded (`FieldState::showAtPlaces`): what a grid's
+    ///        per-row `decimals` overlay does. A cell that held its loaded value is recorded as loaded with what it
+    ///        holds afterwards, as `switchUnitsAsLoaded` records it.
+    /// @param changes Each field, a scalar of this session, and its places.
+    void showAtPlacesAsLoaded(std::span<std::pair<FieldState*, std::optional<std::uint32_t>> const> changes);
+
     /// @brief Whether a submission is in flight. Tracked.
     /// @return `true` while one is.
     [[nodiscard]] bool pending() const { return _mutation.pending(); }
@@ -857,6 +882,13 @@ public:
     /// @brief The last failure. Tracked.
     /// @return The exception, or null; cleared by the next success.
     [[nodiscard]] std::exception_ptr lastError() const { return _mutation.error(); }
+
+    /// @brief Whether `lastReply()` and `lastError()` are about the record the form holds: the submission they came
+    ///        from was sent after the last `prefill` or `reset`. A reply that lands after another record was loaded
+    ///        is about the record before it, so what shows a save's outcome hides it, and it marks nothing of the
+    ///        loaded record saved or refused. Tracked.
+    /// @return `true` while the last outcome is the loaded record's, and before any submission.
+    [[nodiscard]] bool outcomeCurrent() const { return _outcomeRecord.get() == _record.get(); }
 
     /// @brief How many submissions have succeeded. Tracked; each success ticks it, so an observer sees every
     ///        submission even when two replies are equal.
@@ -905,6 +937,13 @@ private:
     // Ends the edit of what the last success sent. Runs untracked: the accept effect and the next send both call it.
     void acceptSent();
 
+    // The submission's runner: sends @p body through the host's submitter and notes, before the mutation applies
+    // the outcome, which record it was about.
+    [[nodiscard]] async::Completion<std::string> send(std::string body);
+
+    // A `prefill` or `reset` loaded another record: no earlier submission or refusal is about it.
+    void newRecord();
+
     void markLoaded();
 
     // A field the last submission refused: the message, and the draft the field held then.
@@ -913,9 +952,10 @@ private:
         std::string draft;
     };
 
-    // The field errors a reply names in its `errors` member, by the field's path: the first message of each entry. An
-    // entry that names no field of the form is left out. A failure's exception names none: a refusal's arguments are
-    // its sentence's.
+    // The field errors a reply names in its `errors` member, by the field's path: the first message of each entry. A
+    // row is resolved by its key when sent, so an entry for a row removed since is kept (under the reply's own path,
+    // which no field has) and the reply still refuses; an entry that names no field the body held is left out. A
+    // failure's exception names none: a refusal's arguments are its sentence's.
     [[nodiscard]] std::map<std::string, Refused, std::less<>> fieldErrorsOf(
         std::optional<std::string> const& reply) const;
 
@@ -1088,6 +1128,9 @@ private:
     std::vector<std::string> _loaded;
     /// @brief Each top-level field's snapshot when the explicit submission in flight was sent.
     std::vector<std::string> _sent;
+    /// @brief Each collection's row keys when the submission in flight was sent: a reply's `rows[i]` names the row
+    ///        that was i-th then, wherever it is now.
+    DeriveRound _sentRows;
     std::uint64_t _acceptedSuccesses = 0;
     /// @brief What each scalar held when the form was last loaded, by its path, and each row of a collection then.
     std::map<std::string, LoadedCell, std::less<>> _loadedCells;
@@ -1095,6 +1138,13 @@ private:
     reactive::Signal<std::uint64_t> _loadGeneration;
     /// @brief Moves with each load (`loadGeneration`); a switch of units as loaded leaves it.
     reactive::Signal<std::uint64_t> _loads;
+    /// @brief Moves with each `prefill` and `reset`: a new record, which no earlier submission was about.
+    reactive::Signal<std::uint64_t> _record;
+    /// @brief `_record` when the submission whose outcome the mutation holds was sent; set as it settles, before the
+    ///        mutation applies the outcome, so every Effect that reacts to the outcome reads the record it is about.
+    reactive::Signal<std::uint64_t> _outcomeRecord;
+    /// @brief The body of the submission in flight, or the last one sent.
+    std::optional<std::string> _runBody;
     /// @brief What `submit` runs first, by id, in the order added.
     std::vector<std::pair<std::size_t, std::function<void()>>> _beforeSubmit;
     std::size_t _nextHook = 0;
@@ -1115,6 +1165,7 @@ private:
     reactive::Signal<bool> _deriveFailing;
     reactive::TimerHandle _debounce;
     async::CallbackScope _deriveScope;
+    async::CallbackScope _submitScope;
     std::unique_ptr<reactive::Effect> _autoSubmit;
     std::unique_ptr<reactive::Effect> _acceptSent;
     std::unique_ptr<reactive::Effect> _refused;

@@ -5,6 +5,7 @@
 #include <QMetaMethod>
 #include <QMetaObject>
 #include <QMetaProperty>
+#include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQmlError>
@@ -144,6 +145,9 @@ struct Components::State {
     // MorphUi type → component name.
     std::map<std::string, std::string, std::less<>> restyles;
     std::map<std::string, std::unique_ptr<QQmlComponent>, std::less<>> compiled;
+    // A host component compiled in a backend's engine, by `name@engine`. The engine owns it, so it goes with the
+    // engine, and the entry then reads null: an engine made later at the same address compiles it again.
+    std::map<std::string, QPointer<QQmlComponent>, std::less<>> hostCompiled;
     std::vector<ComponentFailure> failures;
     std::set<std::pair<std::string, std::string>> reported;
     // Where bundle components compile: an engine whose root context holds nothing.
@@ -205,11 +209,23 @@ Components::Components(std::function<void(ComponentFailure const&)> report) : _s
 }
 
 Components::~Components() {
-    // The compiled components belong to the contained engine, and go first.
+    // The compiled components belong to the contained engine, and go first. A host component belongs to its
+    // backend's engine, which outlives this set or has already taken it.
     _state->compiled.clear();
 }
 
+void Components::forgetHostCompiled(std::string const& name) {
+    std::erase_if(_state->hostCompiled, [&name](auto const& entry) {
+        if (!entry.first.starts_with(name + "@")) {
+            return false;
+        }
+        delete entry.second.data();  // NOLINT(cppcoreguidelines-owning-memory): its engine's child, replaced.
+        return true;
+    });
+}
+
 void Components::addHost(std::string name, int version, QUrl const& source) {
+    forgetHostCompiled(name);
     std::erase_if(_state->compiled,
                   [&name](auto const& entry) { return entry.first == name || entry.first.starts_with(name + "@"); });
     _state->bundles.erase(name);
@@ -217,6 +233,7 @@ void Components::addHost(std::string name, int version, QUrl const& source) {
 }
 
 void Components::addBundle(std::string name, std::string qml, std::string digest) {
+    forgetHostCompiled(name);
     std::erase_if(_state->compiled,
                   [&name](auto const& entry) { return entry.first == name || entry.first.starts_with(name + "@"); });
     _state->hosts.erase(name);
@@ -247,6 +264,19 @@ std::expected<QQmlComponent*, ComponentFailure> Components::load(QQmlEngine& eng
         return fail(std::move(*refused));
     }
     // A host component compiles in the engine it is asked for, a bundle component in the contained one.
+    if (_state->hosts.contains(name)) {
+        QPointer<QQmlComponent>& held =
+            _state->hostCompiled[std::format("{}@{}", name, static_cast<void const*>(&engine))];
+        if (held.isNull()) {
+            std::unique_ptr<QQmlComponent> made = _state->compile(engine, name);
+            made->setParent(&engine);
+            held = made.release();
+        }
+        if (!held->isReady()) {
+            return fail("component " + name + " does not compile: " + errorsOf(*held));
+        }
+        return held.data();
+    }
     std::string const key =
         _state->hosts.contains(name) ? std::format("{}@{}", name, static_cast<void const*>(&engine)) : name;
     auto found = _state->compiled.find(key);

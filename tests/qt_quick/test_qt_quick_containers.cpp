@@ -1285,6 +1285,40 @@ TEST_CASE("qt_quick containers: a scroll area brings the focused child into view
     CHECK(shown.y() + last.height() <= area.height() + 1);
 }
 
+// Mutation (QML): drop MorphTree's `revealFocusedRow` (the scroll follows the tree as one item, so one of the ends the
+// keys go to stays out of view).
+TEST_CASE("qt_quick containers: a tree taller than its scroll brings the focused row into view", "[qt_quick]") {
+    Scene scene;
+    auto scroll = scene.backend().createScroll(nullptr, ui::Axis::Vertical);
+    scroll->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::fixed(5)});
+    auto tree = scene.backend().createTree(scroll.get());
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    std::vector<ui::TreeRow> rows;
+    for (std::int64_t at = 0; at < 30; ++at) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText("row" + std::to_string(at));
+        rows.push_back({.key = ui::Key{at}, .depth = 0, .hasChildren = false, .expanded = false});
+    }
+    tree->setRows(rows);
+    scene.settle();
+    QQuickItem const& area = Scene::itemOf(*scroll);
+    auto const inView = [&area](ui::TextWidget const& label) {
+        QQuickItem const& row = Scene::itemOf(label);
+        qreal const top = row.mapToItem(&area, QPointF{0, 0}).y();
+        return top >= -1 && top + row.height() <= area.height() + 1;
+    };
+    Scene::itemOf(*tree).forceActiveFocus();
+    scene.settle();
+    scene.key(Qt::Key_End);
+    scene.settle();
+    CHECK(inView(*labels.back()));
+    CHECK_FALSE(inView(*labels.front()));
+    scene.key(Qt::Key_Home);
+    scene.settle();
+    CHECK(inView(*labels.front()));
+    CHECK_FALSE(inView(*labels.back()));
+}
+
 // Mutations: drop the `revealRect` call in MorphTextArea's `revealCursor` (contentY stays where focus left it); make
 // `setCursor` skip the snap to a code point's start.
 TEST_CASE(
@@ -4112,4 +4146,118 @@ TEST_CASE("qt_quick containers: measure the items of a compact shell around a tw
         record += std::format(" | {} {}", ranked.at(index).second, ranked.at(index).first);
     }
     WARN(record);
+}
+
+// Mutation (QML): leave Left to Qt's TabBar and accept Right only on the last tab (the highlight moves, nothing is
+// reported).
+TEST_CASE("qt_quick containers: Left and Right on a tab select its neighbour and report it", "[qt_quick]") {
+    Scene scene;
+    auto tabs = scene.backend().createTabs(nullptr);
+    tabs->setTabs({"A", "B", "C"});
+    std::vector<std::size_t> picks;
+    tabs->setOnSelect([&picks](std::size_t index) { picks.push_back(index); });
+    auto page = scene.backend().createSlot(tabs.get());
+    tabs->setSelected(1);
+    scene.settle();
+    QList<QQuickItem*> const buttons = Scene::itemsOf(Scene::itemOf(*tabs), "QQuickTabButton");
+    REQUIRE(buttons.size() == 3);
+    buttons.at(1)->forceActiveFocus();
+    scene.key(Qt::Key_Left);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{0});
+    tabs->setSelected(0);
+    scene.settle();
+    scene.key(Qt::Key_Right);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{0, 1});
+}
+
+// Mutation (QML): bound the splitter's keys by the panes' least sizes alone (Right past the first pane's most size
+// reports a size the pane does not have).
+TEST_CASE("qt_quick containers: a splitter key past a pane's most size moves and reports nothing", "[qt_quick]") {
+    Scene scene;
+    auto splitter = scene.backend().createSplitter(nullptr, ui::Axis::Horizontal);
+    splitter->setLayout({.width = ui::Sizing::fixed(60), .height = ui::Sizing::fixed(20)});
+    auto first = scene.backend().createButton(splitter.get());
+    auto second = scene.backend().createButton(splitter.get());
+    first->setLabel("First");
+    second->setLabel("Second");
+    first->setLayout({.maxWidth = 8});
+    std::vector<std::vector<int>> resized;
+    splitter->setOnResize([&resized](std::vector<int> sizes) { resized.push_back(std::move(sizes)); });
+    splitter->setSizes({8, 8});
+    scene.settle();
+    QQuickItem const& firstItem = Scene::itemOf(*first);
+    qreal const before = firstItem.width();
+    auto* const firstButton = firstItem.property("focusTarget").value<QQuickItem*>();
+    REQUIRE(firstButton != nullptr);
+    firstButton->forceActiveFocus(Qt::TabFocusReason);
+    bool const wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    bool onHandle = false;
+    for (int tabs = 0; tabs < 4 && !onHandle; ++tabs) {
+        scene.key(Qt::Key_Tab);
+        QQuickItem* const focused = scene.window().activeFocusItem();
+        QAccessibleInterface const* const node =
+            focused != nullptr ? QAccessible::queryAccessibleInterface(focused) : nullptr;
+        onHandle = node != nullptr && node->role() == QAccessible::Separator;
+    }
+    QAccessible::setActive(wasActive);
+    REQUIRE(onHandle);
+    scene.key(Qt::Key_Right);
+    scene.settle();
+    CHECK(firstItem.width() == Catch::Approx(before).margin(1.0));
+    CHECK(resized.empty());
+    // The control: Left moves the handle, and is reported.
+    scene.key(Qt::Key_Left);
+    scene.settle();
+    CHECK(resized.size() == 1);
+}
+
+// Mutation (QML): drop the More popup's `focus` and its entries' keys (Down and Return choose nothing, Escape leaves
+// the popup open).
+TEST_CASE("qt_quick containers: the More menu is chosen from and closed with the keyboard", "[qt_quick]") {
+    std::vector<std::string> const labels{"Overview", "Calibration", "Maintenance", "Bookings", "Audit trail"};
+    Scene scene;
+    scene.window().resize(390, 400);
+    auto tabs = scene.backend().createTabs(nullptr);
+    tabs->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+    tabs->setTabs(labels);
+    std::vector<std::size_t> picks;
+    tabs->setOnSelect([&picks](std::size_t index) { picks.push_back(index); });
+    tabs->setSelected(0);
+    static_cast<void>(settledButton(scene, *tabs, 0));
+    QQuickItem& root = Scene::itemOf(*tabs);
+    auto* const more = root.findChild<QQuickItem*>(QStringLiteral("more"));
+    REQUIRE(more != nullptr);
+    REQUIRE(more->isVisible());
+    auto* const popup = root.findChild<QObject*>(QStringLiteral("moreMenu"));
+    REQUIRE(popup != nullptr);
+    std::size_t hidden = 0;
+    for (QQuickItem const* const button : Scene::itemsOf(root, "QQuickTabButton")) {
+        hidden += button->isVisible() ? 0 : 1;
+    }
+    REQUIRE(hidden >= 1);
+
+    // Escape closes the popup and the focus is back on More.
+    more->forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    REQUIRE(popup->property("visible").toBool());
+    scene.key(Qt::Key_Escape);
+    scene.settle();
+    CHECK_FALSE(popup->property("visible").toBool());
+    CHECK(more->hasActiveFocus());
+
+    // Return opens it on its first entry; Down and Return choose the last hidden tab.
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    REQUIRE(popup->property("visible").toBool());
+    for (std::size_t step = 1; step < hidden; ++step) {
+        scene.key(Qt::Key_Down);
+    }
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(picks == std::vector<std::size_t>{labels.size() - 1});
+    CHECK_FALSE(popup->property("visible").toBool());
 }

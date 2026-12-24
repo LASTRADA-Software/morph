@@ -1155,6 +1155,8 @@ private:
         };
         std::unordered_map<Key, RowSpanEntry> rows;
         std::vector<Placed> order;
+        // The placed widgets last told a span: a widget that passes to another row still draws it until told again.
+        std::unordered_set<Widget const*> spanned;
         std::size_t columns = 0;
         std::size_t threshold = 0;
         // Each column's visible place, from the arrangement; empty before the first.
@@ -1317,6 +1319,12 @@ private:
             bool heading = false;
             // Whether the row is a summary row (`TableRowLook::summary`).
             bool summary = false;
+            // What the widget was told by a row that has the property. The next row to take the widget may have
+            // none, and the widget is then told so.
+            bool toned = false;
+            bool labelled = false;
+            bool marked = false;
+            bool modifiable = false;
             Widget* headingWidget = nullptr;
             // The stack's children in their order, so a reorder knows where each is.
             std::vector<Widget*> children;

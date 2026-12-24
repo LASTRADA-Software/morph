@@ -750,6 +750,9 @@ void ContainerBase::attach(WidgetBase& child) {
 void ContainerBase::forget(WidgetBase& child) {
     std::erase(_children, &child);
     childForgotten(child);
+    if (container() != nullptr) {
+        container()->grandchildForgotten(*this, child);
+    }
     refresh();
 }
 
@@ -788,6 +791,8 @@ void ContainerBase::placeChildren(std::span<::core::tui::Rect const> areas) cons
 void ContainerBase::childAttached(WidgetBase& /*child*/) {}
 
 void ContainerBase::childForgotten(WidgetBase& /*child*/) {}
+
+void ContainerBase::grandchildForgotten(WidgetBase& /*child*/, WidgetBase& /*grandchild*/) {}
 
 ::core::tui::Size requestedSize(WidgetBase const& widget) {
     auto size = widget.naturalSize();

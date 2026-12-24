@@ -19,6 +19,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/core/backend.hpp>
 #include <morph/core/detail/result_walker.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/table/description.hpp>
@@ -358,4 +359,156 @@ TEST_CASE("cache: a page declares its open and partial members to the result wal
     CHECK(holders[0].path == "page");
     CHECK(holders[0].open == std::vector<std::string>{"awaiting", "distinct"});
     CHECK(holders[0].partial == "unloadedRows");
+}
+
+namespace {
+
+// One query whose action returns `T_Row`, so its entry is watched.
+constexpr char const* kWatchedRows = R"({
+  "vocab": "ui/1", "id": "rows",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "rows": { "model": "sample", "action": "Push_ListRows" } },
+  "view": { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "query": "rows" } ] } } })";
+
+constexpr char const* kWatchedTwoRows = R"([{"code":"a","name":"x"},{"code":"b","name":"y"}])";
+
+}  // namespace
+
+// Mutation: leave `refetchAfter` alone on a failure (the second fetch is never sent).
+TEST_CASE("fetch_failing_after_reconnected_still_refetches_once", "[ui][interpreter][cache]") {
+    Harness h{true};
+    auto screen = h.mount(kWatchedRows);
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 1);
+    // The fetch in flight may fail on the very connection the reconnect replaced: it is still owed a fetch.
+    h.session.reconnected();
+    h.settle();
+    h.fail(0);
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
+    h.reply(1, kWatchedTwoRows);
+    CHECK(h.dispatcher.count("Push_ListRows") == 2);
+}
+
+// Mutation: forget the failed watch's topics (no second watch goes out).
+TEST_CASE("failed_watch_is_asked_for_again_at_the_next_read", "[ui][interpreter][cache]") {
+    Harness h{true};
+    h.watchFailure = "rate limited";
+    auto screen = h.mount(kWatchedRows);
+    REQUIRE(h.watches.size() == 1);
+    h.reply(0, kWatchedTwoRows);
+    h.watchFailure.reset();
+    // The next read sends the watch first, as every read does.
+    h.session.backendChanged("primary");
+    h.settle();
+    REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
+    REQUIRE(h.watches.size() == 2);
+    CHECK(h.watches.back().kind == "watch");
+    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+    CHECK(h.watches.back().callsBefore == 1);
+}
+
+// Mutation: leave the unwatches of `clear` queued (the next mount cancels one and sends no watch).
+TEST_CASE("clear_sends_its_unwatches_so_the_next_read_watches_again", "[ui][interpreter][cache]") {
+    Harness h{true};
+    {
+        auto screen = h.mount(kWatchedRows);
+        h.reply(0, kWatchedTwoRows);
+        REQUIRE(h.watches.size() == 1);
+        h.session.clear();
+        h.settle();
+    }
+    auto again = h.mount(kWatchedRows);
+    REQUIRE(h.watches.size() >= 2);
+    CHECK(h.watches.back().kind == "watch");
+    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+}
+
+namespace {
+
+// One query over a shared instance of a stateless model, so two screens share its entry and its fetch.
+constexpr char const* kSharedRead = R"({
+  "vocab": "ui/1", "id": "shared",
+  "models": { "c": { "type": "Lims_ClientModel", "instance": "shared" } },
+  "queries": { "rows": { "model": "c", "action": "Lims_ClientList" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "query": "rows" } ] } },
+    { "kind": "text", "testId": "failure", "text": { "fn": "coalesce", "args": [ { "error": "rows" }, "-" ] } } ] } })";
+
+}  // namespace
+
+// Mutation: settle a closed channel's failure as the read's (the other screen shows the error and nothing fetches).
+TEST_CASE("a_shared_fetch_whose_channel_closed_fetches_again_through_a_mounted_query", "[ui][interpreter][cache]") {
+    Harness h;
+    auto first = h.mount(kSharedRead);
+    auto second = h.mount(kSharedRead);
+    REQUIRE(h.dispatcher.count("Lims_ClientList") == 1);
+    first.reset();
+    h.failWith(0, std::make_exception_ptr(morph::backend::HandlerDestroyedError{}));
+    REQUIRE(h.dispatcher.count("Lims_ClientList") == 2);
+    h.reply(1, "[1]");
+    CHECK(ui::testing::readJson(*second, R"({"error": "rows"})") == "null");
+    CHECK(ui::testing::readJson(*second, R"({"query": "rows"})") == "[1]");
+}
+
+// Mutation: send the whole set as it is in Session::sendWatch (the server's reader refuses it for one long name).
+TEST_CASE("a_topic_past_the_servers_bounds_is_left_out_of_the_watch_set", "[ui][interpreter][cache]") {
+    Harness h{true};
+    std::string const tooLong(morph::wire::kMaxTopicNameBytes + 1, 'r');
+    h.session.addExtraWatch("T_Row");
+    // Alone, the long topic is not sent at all.
+    std::size_t const before = h.watches.size();
+    h.session.addExtraWatch(tooLong);
+    CHECK(h.watches.size() == before);
+    h.session.reconnected();
+    h.settle();
+    REQUIRE_FALSE(h.watches.empty());
+    auto const read = morph::wire::readWatchBody(h.watches.back().body);
+    REQUIRE(read.has_value());
+    CHECK(read->replace);
+    CHECK(read->records == std::vector<std::string>{"T_Row"});
+    // The limit itself is sent.
+    std::string const atLimit(morph::wire::kMaxTopicNameBytes, 's');
+    h.session.addExtraWatch(atLimit);
+    REQUIRE(morph::wire::readWatchBody(h.watches.back().body).has_value());
+    CHECK(morph::wire::readWatchBody(h.watches.back().body)->records == std::vector<std::string>{atLimit});
+}
+
+// Mutation: at the end of the path follow only a map's rows and lists in keyedRowsAt and patchKeyedMembers (the row in
+// the inner map keeps its old name, as core reported its key).
+TEST_CASE("an_updates_reply_patches_a_row_in_a_map_of_maps_at_the_end_of_its_path", "[ui][interpreter][cache]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "header",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+      "view": { "kind": "text", "text": "x" } })");
+    REQUIRE(h.dispatcher.count("Push_Header") == 1);
+    h.reply(0, R"({"header":{"rows":{"g":{"h":{"code":"b","name":"y"}},"k":{"code":"a","name":"x"}}}})");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"b","name":"z"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.settle();
+    CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+          R"({"header":{"rows":{"g":{"h":{"code":"b","name":"z"}},"k":{"code":"a","name":"x"}}}})");
+    CHECK(h.dispatcher.count("Push_Header") == 1);
+}
+
+// Mutation: any record with a member of the key's name is a row (the entry named `code` is taken for the row's key,
+// and neither row is patched).
+TEST_CASE("an_updates_reply_patches_rows_in_a_map_with_an_entry_named_like_the_key_field",
+          "[ui][interpreter][cache]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "header",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+      "view": { "kind": "text", "text": "x" } })");
+    REQUIRE(h.dispatcher.count("Push_Header") == 1);
+    h.reply(0, R"({"header":{"rows":{"code":{"code":"b","name":"y"},"k":{"code":"a","name":"x"}}}})");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"b","name":"z"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.session.actionSucceeded("Lims_SampleModel", "Push_EditRow", valueOf(R"({"code":"a","name":"w"})"),
+                              ui::ReplyUse::Applied, "private#1");
+    h.settle();
+    CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+          R"({"header":{"rows":{"code":{"code":"b","name":"z"},"k":{"code":"a","name":"w"}}}})");
+    CHECK(h.dispatcher.count("Push_Header") == 1);
 }

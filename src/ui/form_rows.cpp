@@ -60,6 +60,13 @@ table::ColumnKind columnKindOf(forms::FieldKind kind) noexcept {
     }
 }
 
+table::ColumnKind columnKindOf(forms::FieldSpec const& spec) noexcept {
+    if (spec.kind == forms::FieldKind::Slider && spec.jsonType == "number") {
+        return table::ColumnKind::Number;
+    }
+    return columnKindOf(spec.kind);
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 table::Cell memberCell(forms::FieldState const& field, table::ColumnKind kind) {
     forms::Encoding const& encoding = field.encoded().get();

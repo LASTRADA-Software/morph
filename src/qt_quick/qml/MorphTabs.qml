@@ -12,6 +12,38 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Focuses the More popup's entry @p index, held within the entries.
+    function focusMoreEntry(index: int) {
+        const count = moreEntries.count
+        if (count === 0)
+            return
+        const entry = moreEntries.itemAt(Math.max(0, Math.min(count - 1, index)))
+        if (entry)
+            entry.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // Clicks @p button for a plain Return or Enter; leaves one with modifiers unaccepted.
+    function pressEntry(event: var, button: var) {
+        if (root.plainKey(event))
+            button.clicked()
+        else
+            event.accepted = false
+    }
+
+    // Selects and focuses the shown tab @p step from @p index for a plain arrow; leaves any other key unaccepted.
+    function stepTab(event: var, index: int, step: int) {
+        const next = index + step
+        if (event.modifiers !== Qt.NoModifier || next < 0 || next >= root.shownCount) {
+            event.accepted = false
+            return
+        }
+        event.accepted = true
+        root.fire("select", next)
+        const button = tabs.itemAt(next)
+        if (button)
+            button.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     property list<string> labels: []
     property bool barShown: true
     property string moreLabel: "More"
@@ -183,11 +215,16 @@ MorphWidget {
                             leftInset: index > 0 ? Theme.tabGap : 0
                             leftPadding: Theme.tabInsetX + leftInset
                             rightPadding: Theme.tabInsetX
+                            // An arrow selects the neighbouring tab and reports it, as a click does; past the last
+                            // shown tab Right goes to More.
+                            Keys.onLeftPressed: event => root.stepTab(event, index, -1)
                             Keys.onRightPressed: event => {
-                                if (index === root.shownCount - 1 && more.visible) {
+                                if (index === root.shownCount - 1 && more.visible && event.modifiers === Qt.NoModifier) {
                                     more.forceActiveFocus()
                                     event.accepted = true
+                                    return
                                 }
+                                root.stepTab(event, index, 1)
                             }
                             contentItem: Text {
                                 textFormat: Text.PlainText
@@ -293,7 +330,15 @@ MorphWidget {
         objectName: "moreMenu"
         y: tabArea.y + tabArea.height
         padding: 2
+        // The popup takes the focus and puts it on its first entry; Up and Down step between the entries, Return or
+        // Enter chooses one, and Escape closes the popup and gives the focus back to More.
+        focus: true
         onAboutToShow: placement.place(popup, more)
+        onOpened: root.focusMoreEntry(0)
+        onClosed: {
+            if (!more.activeFocus)
+                more.forceActiveFocus(Qt.PopupFocusReason)
+        }
 
         MorphPopupPlacement {
             id: placement
@@ -306,6 +351,7 @@ MorphWidget {
             spacing: 0
 
             Repeater {
+                id: moreEntries
                 model: root.tabsInMore ? root.labels.length - root.shownCount : 0
 
                 ItemDelegate {
@@ -327,6 +373,10 @@ MorphWidget {
                                ? Theme.cardScheme.hover : "transparent"
                     }
                     Accessible.role: Accessible.MenuItem
+                    Keys.onUpPressed: root.focusMoreEntry(index - 1)
+                    Keys.onDownPressed: root.focusMoreEntry(index + 1)
+                    Keys.onReturnPressed: event => root.pressEntry(event, entry)
+                    Keys.onEnterPressed: event => root.pressEntry(event, entry)
                     onClicked: {
                         popup.close()
                         root.fire("select", tabIndex)

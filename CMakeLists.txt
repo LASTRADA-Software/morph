@@ -785,6 +785,7 @@ target_sources(morph
         include/morph/ui/chat/config.hpp
         include/morph/ui/chat/conversations.hpp
         include/morph/ui/chat/dictation.hpp
+        include/morph/ui/chat/elapsed.hpp
         include/morph/ui/chat/extra_tool.hpp
         include/morph/ui/chat/panel.hpp
         include/morph/ui/chat/panel_id.hpp

@@ -3,8 +3,10 @@
 // A chart's bars: the room one position gives them is the least distance between two positions, and the axis holds
 // half a slot beyond the outermost bar.
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
 #include <format>
 #include <string>
 #include <string_view>
@@ -72,4 +74,32 @@ TEST_CASE("covd chart: bars that hold no value leave the axis to the line", "[ui
     Harness h;
     auto const screen = h.mount(chartOver(barSeries(R"([{"x":1,"v":null},{"x":2,"v":null}])")));
     CHECK(prop(h, "barSlot") == "1");
+}
+
+// Mutation: a quantity positioned by its bare number (500 g then lies right of 1 kg).
+TEST_CASE("covd chart: a quantity on the horizontal axis is placed in the unit of the first",
+          "[ui][interpreter][chart][covd]") {
+    Harness h;
+    morph::ui::FormatContext format;
+    format.units.insert_or_assign(
+        "kg", morph::ui::UnitInfo{.canonical = "g",
+                                  .toCanonical = morph::math::Rational{1000, morph::math::DecimalPlaces{0}}});
+    h.session.setFormatting(format);
+    auto const quantity = [](int amount, std::string_view unit) {
+        return std::format(R"({{"num":{},"den":1,"dp":0,"unit":"{}"}})", amount, unit);
+    };
+    auto const screen = h.mount(std::format(
+        R"({{"vocab":"ui/1","id":"axis","view":{{"kind":"chart","testId":"chart","summary":"s",
+          "series":[{{"points":{{"lit":[{{"x":{},"v":1}},{{"x":{},"v":2}},{{"x":{},"v":3}},{{"x":7,"v":4}}]}},
+                      "x":{{"row":"x"}},"y":{{"row":"v"}}}}],
+          "xTicks":[{{"value":{{"lit":{}}}}}]}}}})",
+        quantity(500, "g"), quantity(1, "kg"), quantity(2, "furlong"), quantity(1, "kg")));
+    CHECK(prop(h, "xRange") == "[475,1025]");
+    // The length and the bare number are no masses: each is left out, reported once for its place.
+    auto const unplaced =
+        static_cast<std::size_t>(std::ranges::count_if(h.diagnostics, [](morph::ui::Refusal const& refusal) {
+            return refusal.reason.contains("does not convert to the unit of the chart's first value");
+        }));
+    CHECK(unplaced == 1);
+    CHECK(prop(h, "xTicks").contains("1000"));
 }

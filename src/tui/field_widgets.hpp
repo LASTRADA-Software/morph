@@ -283,7 +283,7 @@ private:
     void left() override;
     [[nodiscard]] std::optional<::core::tui::EventResult> intercept(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] std::string_view placeholder() const override { return {}; }
-    [[nodiscard]] bool invalid() const override { return !_refused.empty(); }
+    [[nodiscard]] bool invalid() const override { return _refused.has_value(); }
     /// Commits the typed text when it is a colour, else marks the field.
     void commitTyped();
     /// Shows @p colour, then reports it as a change and a commit.
@@ -297,7 +297,8 @@ private:
     ::core::tui::InputField* _field;
     std::vector<ui::ColorSwatch> _swatches;
     std::string _committed;  ///< The colour last set or committed.
-    std::string _refused;    ///< The text the user typed that is not a colour, until it is edited or replaced.
+    /// The text the user typed that is not a colour, until it is edited or replaced; an empty text is refused too.
+    std::optional<std::string> _refused;
     std::function<void(std::string)> _onChange;
     std::function<void(std::string)> _onCommit;
 };

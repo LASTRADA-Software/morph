@@ -203,7 +203,8 @@ MorphWidget {
                  : busy ? qsTr("Saving this row")
                  : tooltip
     readonly property Item backgroundItem: backgroundLoader.item as Item
-    // The cells that span, C++'s resolve of the row's spans: [{column, rows}], and the columns of this row that a
+    // The cells that span, C++'s resolve of the row's spans: [{column, rows, over}], `over` the columns
+    // it covers with its own first, and the columns of this row that a
     // span above covers: [column]. The table gives each spanning column the block it covers: [{column, height}], and
     // this row the lines a spanning cell adds to it as the last row it covers.
     property var spanPlan: []
@@ -227,6 +228,10 @@ MorphWidget {
 
     // The left edge of column `index`, from the row's start.
     function columnLeft(index: int): real {
+        if (root.table && root.table.sourceRows) {
+            const slot = root.table.columnSlot(index)
+            return slot ? root.table.lead + slot.offset + (slot.pinned ? root.table.scrollX : 0) : root.table.lead
+        }
         let left = root.table ? root.table.lead : 0
         for (let i = 0; i < index && i < root.widths.length; ++i)
             left += root.widths[i]
@@ -242,13 +247,32 @@ MorphWidget {
         return root.height
     }
 
+    // The width of column `index`; 0 for one that is not drawn.
+    function columnWidth(index: int): real {
+        if (root.table && root.table.sourceRows) {
+            const slot = root.table.columnSlot(index)
+            return slot ? slot.width : 0
+        }
+        return index < root.widths.length ? root.widths[index] : 0
+    }
+
     // Whether a point in the row's coordinates lies in a spanning or covered column.
     function inSpannedColumn(x: real): bool {
-        for (let i = 0; i < root.widths.length; ++i) {
-            if (root.spanned(i) && x >= root.columnLeft(i) && x < root.columnLeft(i) + root.widths[i])
-                return true
+        const column = root.columnAt(x)
+        return column >= 0 && root.spanned(column)
+    }
+
+    // The column of the cell a click at `x` is on: a click on a spanning cell (`fromRow` false), over whichever of the
+    // columns it covers, is on the cell's own.
+    function clickedColumn(x: real, fromRow: bool): int {
+        const column = root.columnAt(x)
+        if (!fromRow) {
+            for (const span of root.spanPlan) {
+                if (span.over.indexOf(column) >= 0)
+                    return span.column
+            }
         }
-        return false
+        return column
     }
 
     // The column of the cell under `x`, in the row's own coordinates: by the window over a source the mount lays out,
@@ -302,18 +326,40 @@ MorphWidget {
         return false
     }
 
-    // The width the spanning cell of column `index` is laid out across: its column's and the next ones' it covers,
-    // else its column's alone.
+    // The left edge of the spanning cell of column `index`. A scrolled one ends where it passes under the pinned
+    // columns: it is drawn over the rows below, whose pinned cells would not cover it.
+    function spanLeft(index: int): real {
+        const left = root.columnLeft(index)
+        const table = root.table
+        if (!table || !table.sourceRows || !table.arranged || table.pinnedShown === 0)
+            return left
+        const slot = table.columnSlot(index)
+        return slot && !slot.pinned ? Math.max(left, table.lead + table.scrollX + table.pinnedEdge) : left
+    }
+
+    // The width the spanning cell of column `index` is laid out across: from its left edge to the end of the last
+    // column it covers.
     function spanWidth(index: int): real {
-        let columns = 1
+        let right = root.columnLeft(index) + root.columnWidth(index)
         for (const span of root.spanPlan) {
-            if (span.column === index && span.columns !== undefined)
-                columns = span.columns
+            if (span.column !== index)
+                continue
+            for (const column of span.over)
+                right = Math.max(right, root.columnLeft(column) + root.columnWidth(column))
         }
-        let width = 0
-        for (let i = index; i < index + columns && i < root.widths.length; ++i)
-            width += root.widths[i]
-        return width
+        return Math.max(0, right - root.spanLeft(index))
+    }
+
+    // The cell placed in column `index`, or null.
+    function cellOf(index: int): Item {
+        if (!root.table || !root.table.sourceRows)
+            return cells.children[index] ?? null
+        for (let i = 0; i < cells.children.length; ++i) {
+            const cell = cells.children[i]
+            if (cell.measuredIndex === index && cell.visible)
+                return cell
+        }
+        return null
     }
 
     // Each cell sits inset by `table.cellPaddingX` and `table.cellPaddingY`, as the header label is (MorphTable.qml),
@@ -372,9 +418,9 @@ MorphWidget {
             return
         }
         if (root.heading) {
-            let across = root.table ? root.table.lead : 0
-            for (const w of root.widths)
-                across += w
+            // Across the select column and every column: the table's own sum, since a table whose mount arranges
+            // the columns holds no `widths`.
+            const across = root.table ? root.table.columnsWidth : 0
             let tall = 0
             for (let i = 0; i < cells.children.length; ++i) {
                 const cell = cells.children[i]
@@ -385,6 +431,11 @@ MorphWidget {
             cells.implicitWidth = across
             cells.implicitHeight = tall + 2 * insetY
             const headingHeight = Math.max(tall + 2 * insetY, root.backgroundItem ? root.backgroundItem.implicitHeight : 0)
+            // Over a source the table sizes each row from what it measured, a heading's as any other.
+            if (root.table && root.table.sourceRows) {
+                root.measuredEpoch = root.table.arranged ? root.table.windowEpoch : -1
+                root.measuredHeight = headingHeight
+            }
             for (let i = 0; i < cells.children.length; ++i) {
                 const cell = cells.children[i]
                 cell.height = Math.min(cell.implicitHeight, tall)
@@ -454,8 +505,11 @@ MorphWidget {
             if (!slot)
                 continue
             const pinned = slot.pinned
-            const left = table.lead + slot.offset + (pinned ? table.scrollX : 0)
-            const room = Math.max(0, slot.width - 2 * inset)
+            // A spanning cell is laid out across the columns it covers.
+            const spanning = root.isSpanning(column)
+            const left = spanning ? root.spanLeft(column) : table.lead + slot.offset + (pinned ? table.scrollX : 0)
+            const slotWidth = spanning ? root.spanWidth(column) : slot.width
+            const room = Math.max(0, slotWidth - 2 * inset)
             const spec = column < root.columns.length ? root.columns[column] : null
             const across = spec ? spec.align : 1
             if ((cell as MorphItem)?.fillsAcross === false) {
@@ -482,12 +536,12 @@ MorphWidget {
                 marks.push({"x": left + inset, "width": room, "load": load, "align": across, "pinned": pinned,
                             "tip": loaded === 0 && accent ? accent.tooltip : ""})
             if (accent && (accent.tone >= 0 || accent.tooltip !== "" || accent.detail))
-                accents.push({"x": left, "offset": slot.offset, "width": slot.width, "column": column,
+                accents.push({"x": left, "offset": slot.offset, "width": slotWidth, "column": column,
                               "tone": accent.tone, "tooltip": accent.tooltip, "detail": accent.detail,
                               "pinned": pinned})
             const cellMark = root.cellMarks[String(column)] ?? null
             if (cellMark && cell.visible)
-                marked.push({"x": left, "width": slot.width, "column": column, "readOnly": cellMark.readOnly,
+                marked.push({"x": left, "width": slotWidth, "column": column, "readOnly": cellMark.readOnly,
                              "modified": cellMark.modified, "error": cellMark.error,
                              "muted": cellMark.muted || cellMark.stale})
             if (cell.textAlign !== undefined && !cell.ownAlign)
@@ -498,7 +552,7 @@ MorphWidget {
                 cell.elideToWidth = true
             if (cell.tabularFigures !== undefined)
                 cell.tabularFigures = across === 3
-            if (measure && cell.visible) {
+            if (measure && cell.visible && !spanning) {
                 ++table.rowMeasures
                 tallest = Math.max(tallest, cell.implicitHeight)
             }
@@ -512,8 +566,11 @@ MorphWidget {
         const space = Math.max(0, (root.height > 0 ? root.height : root.measuredHeight) - 2 * insetY)
         for (const cell of placed) {
             const down = cell.measuredIndex < root.columns.length ? root.columns[cell.measuredIndex].valign : 2
-            cell.height = down === 0 ? space : Math.min(cell.implicitHeight, space)
-            const spare = space - cell.height
+            // A spanning cell is placed down the block it covers.
+            const deep = root.isSpanning(cell.measuredIndex)
+                       ? Math.max(0, root.blockHeight(cell.measuredIndex) - 2 * insetY) : space
+            cell.height = down === 0 ? deep : Math.min(cell.implicitHeight, deep)
+            const spare = deep - cell.height
             cell.y = insetY + (down === 3 ? spare : down === 2 ? Math.floor(spare / 2) : 0)
         }
         if (JSON.stringify(marks) !== JSON.stringify(root.loadMarks))
@@ -593,7 +650,8 @@ MorphWidget {
     }
     function placeBackdrop() {
         const table = root.table
-        const shown = table && table.arranged && table.pinnedShown > 0 && table.pinnedEdge > 0
+        // A heading row's one cell goes across every column, so it pins nothing and has nothing to cover.
+        const shown = !root.heading && table && table.arranged && table.pinnedShown > 0 && table.pinnedEdge > 0
         if (shown && !root.pinnedBackdrop)
             root.pinnedBackdrop = pinnedBackdropComponent.createObject(cells)
         if (!root.pinnedBackdrop)
@@ -611,6 +669,15 @@ MorphWidget {
         const table = root.table
         if (!table || !table.arranged || table.pinnedShown === 0)
             return
+        if (root.heading) {
+            root.placeBackdrop()
+            return
+        }
+        // The scroll changes how much of a spanning cell the pinned columns cover.
+        if (root.spanPlan.length > 0) {
+            root.place()
+            return
+        }
         for (let i = 0; i < cells.children.length; ++i) {
             const cell = cells.children[i]
             const place = cell.measuredIndex >= 0 ? table.windowPlaces[cell.measuredIndex] : undefined
@@ -683,15 +750,19 @@ MorphWidget {
     Accessible.role: Accessible.Row
     Accessible.selected: selected
 
-    // A chord the table declares comes before the row's activation.
-    Keys.onReturnPressed: event => {
-        if (!root.heading && !root.summary && !(root.table && root.table.takeOwnChord(event)))
-            root.fire("activate", undefined)
+    // A chord the table declares comes before the row's activation; only a plain Return or Enter activates, and one
+    // with modifiers goes on to the ancestors' chords.
+    function activateKey(event: var) {
+        if (root.heading || root.summary || (root.table && root.table.takeOwnChord(event)))
+            return
+        if (!root.plainKey(event)) {
+            event.accepted = false
+            return
+        }
+        root.fire("activate", undefined)
     }
-    Keys.onEnterPressed: event => {
-        if (!root.heading && !root.summary && !(root.table && root.table.takeOwnChord(event)))
-            root.fire("activate", undefined)
-    }
+    Keys.onReturnPressed: event => root.activateKey(event)
+    Keys.onEnterPressed: event => root.activateKey(event)
 
     Loader {
         id: backgroundLoader
@@ -783,8 +854,8 @@ MorphWidget {
             if (point.x >= 0 && point.x < root.width && point.y >= 0 && point.y < root.height)
                 return true
             for (const span of root.spanPlan) {
-                const left = root.columnLeft(span.column)
-                if (span.column < root.widths.length && point.x >= left && point.x < left + root.spanWidth(span.column) &&
+                const left = root.spanLeft(span.column)
+                if (point.x >= left && point.x < left + root.spanWidth(span.column) &&
                         point.y >= 0 && point.y < root.blockHeight(span.column))
                     return true
             }
@@ -798,9 +869,9 @@ MorphWidget {
             id: backdrop
             required property var modelData
             objectName: "spanBackdrop"
-            x: root.columnLeft(modelData.column)
+            x: root.spanLeft(modelData.column)
             y: 0
-            width: modelData.column < root.widths.length ? root.spanWidth(modelData.column) : 0
+            width: root.spanWidth(modelData.column)
             height: root.blockHeight(modelData.column)
             clip: true
             Rectangle {
@@ -1075,7 +1146,7 @@ MorphWidget {
                 root.table.selectRowCells(root.viewRow)
                 return
             }
-            const at = root.columnAt(x)
+            const at = root.clickedColumn(x, fromRow)
             if (held === Qt.ShiftModifier && at >= 0) {
                 root.table.selectCellsTo(root.viewRow, at)
                 return
@@ -1083,12 +1154,13 @@ MorphWidget {
         }
         // A table that takes cell clicks hears every tap on a cell; its second tap of a double tap opens the cell.
         if (root.table && root.table.reportsCellClicks) {
-            const column = root.columnAt(x)
+            const column = root.clickedColumn(x, fromRow)
             if (column >= 0) {
                 if (root.table.sourceRows && !root.holdsFocus(root.Window.activeFocusItem))
                     root.table.forceActiveFocus(Qt.MouseFocusReason)
                 root.fire("cellClick", {"column": column, "double": tapCount >= 2 && held === Qt.NoModifier})
-                if (tapCount >= 2)
+                // A plain second tap opened the cell; one with a modifier still toggles the row below.
+                if (tapCount >= 2 && held === Qt.NoModifier)
                     return
             }
         }

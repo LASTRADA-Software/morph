@@ -255,6 +255,36 @@ TEST_CASE("interpreter commands: an upload reports progress, then runs its mutat
     CHECK(readJson(*screen, R"({"ref": "up.error"})") == R"("too large")");
 }
 
+// Mutation: let a second upload into the same transfer start (the host is asked twice).
+TEST_CASE(
+    "interpreter commands: a second upload into a transfer still uploading is refused, and an upload whose "
+    "mutation is still running is reported",
+    "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(kCommands, who(3));
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.settle();
+    CHECK(std::ranges::count(h.host.log, std::string{"uploadFor Lims_SampleModel Lims_Attach"}) == 1);
+    REQUIRE(h.diagnostics.size() == 1);
+    CHECK(h.diagnostics.back().reason == "upload: `up` is still uploading");
+    CHECK(h.text("progress") == "0/true");
+
+    // The first file arrives; its mutation is still running when the next upload's file arrives.
+    h.host.uploadDone(ui::Value{"file-1"});
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_Attach") == 1);
+    h.backend.click(h.byTestId("Button", "upload"));
+    h.settle();
+    h.host.uploadDone(ui::Value{"file-2"});
+    h.settle();
+    CHECK(h.dispatcher.count("Lims_Attach") == 1);
+    REQUIRE(h.diagnostics.size() == 2);
+    CHECK(h.diagnostics.back().reason == "upload: `attach` is still running, so the uploaded file is not attached");
+    CHECK(readJson(*screen, R"({"ref": "up.error"})") ==
+          R"("upload: `attach` is still running, so the uploaded file is not attached")");
+}
+
 TEST_CASE("interpreter commands: a download to preview binds its local reference", "[ui][interpreter]") {
     Harness h;
     auto screen = h.mount(kCommands, who(3));
@@ -775,6 +805,30 @@ TEST_CASE("interpreter: a document's action bar in a dialog's content, at any de
     CHECK_FALSE(holds(h.backend, footers.front(), "inline"));
     std::vector<int> const rows = h.backend.all("Row");
     CHECK(std::ranges::count_if(rows, [&](int row) { return h.backend.prop(row, "actionRow") == "true"; }) == 2);
+}
+
+// Mutation: the children of a hidden column mounted without the overlay it is in (the row stands in the content and
+// the dialog has no footer).
+TEST_CASE("interpreter: an action bar in a dialog's column that is shown later is the dialog's footer",
+          "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "bar.later", "state": { "ready": { "init": false } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "button", "testId": "show", "label": "show", "onClick": [ { "set": "ready", "value": true } ] },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "column", "visible": { "ref": "ready" }, "children": [
+            { "kind": "actionBar",
+              "children": [ { "kind": "button", "testId": "save", "label": "Save" } ] } ] } ] } ] } })");
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    REQUIRE(h.backend.all("Footer").empty());
+    h.backend.click(h.byTestId("Button", "show"));
+    h.settle();
+    std::vector<int> const footers = h.backend.all("Footer");
+    REQUIRE(footers.size() == 1);
+    CHECK(holds(h.backend, footers.front(), "save"));
 }
 
 namespace {
@@ -1536,4 +1590,54 @@ TEST_CASE("interpreter commands: reset of a dialog restores every unbound input 
     h.backend.click(h.byTestId("Button", "reset"));
     h.settle();
     CHECK(probe() == opened);
+}
+
+// Mutation: show the tabs' own pick in lowerTabs rather than the element's value (after the reset the bar stays on
+// the second tab while `tabs.selected` is the first).
+TEST_CASE("interpreter commands: reset of an open dialog shows its tabs' first tab again", "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "resettabs",
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "tabs", "id": "pages", "testId": "bar", "tabs": [
+            { "id": "one", "label": "One", "children": [ { "kind": "text", "text": "1" } ] },
+            { "id": "two", "label": "Two", "children": [ { "kind": "text", "text": "2" } ] } ] },
+          { "kind": "text", "testId": "shown", "text": { "ref": "pages.selected" } },
+          { "kind": "button", "testId": "reset", "label": "reset", "onClick": [ { "reset": "dlg" } ] } ] } ] } })");
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    REQUIRE(screen);
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    int const bar = h.backend.find("Tabs", "testId", "bar").value();
+    h.backend.chooseIndex(bar, 1);
+    h.settle();
+    REQUIRE(h.backend.prop(bar, "selected") == "1");
+    REQUIRE(h.text("shown") == "two");
+    h.backend.click(h.byTestId("Button", "reset"));
+    h.settle();
+    CHECK(h.text("shown") == "one");
+    CHECK(h.backend.prop(bar, "selected") == "0");
+}
+
+// Mutation: write every preview reply in runDownload (the earlier download, answered last, is shown).
+TEST_CASE("interpreter commands: of two previews into one state the later one is shown, whatever order they arrive in",
+          "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(kCommands, who(3));
+    h.backend.click(h.byTestId("Button", "download"));
+    h.settle();
+    auto const first = h.host.downloadDone;
+    h.backend.click(h.byTestId("Button", "download"));
+    h.settle();
+    auto const second = h.host.downloadDone;
+    REQUIRE(first);
+    REQUIRE(second);
+    second(ui::Value{"/tmp/later"});
+    h.settle();
+    REQUIRE(readJson(*screen, R"({"ref": "url"})") == R"("/tmp/later")");
+    first(ui::Value{"/tmp/earlier"});
+    h.settle();
+    CHECK(readJson(*screen, R"({"ref": "url"})") == R"("/tmp/later")");
 }

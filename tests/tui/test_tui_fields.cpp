@@ -98,6 +98,47 @@ TEST_CASE("tui fields: setText with new text replaces it and fires nothing", "[t
     CHECK(harness.draw() == Rows{"new"});
 }
 
+// Mutation: setText keeping the field's undo history (no `clearUndoHistory`): Ctrl+Z brings back what was typed before
+// the application set "other", and reports it as an edit.
+TEST_CASE("tui fields: Ctrl+Z after the application set the text does not bring back the earlier text",
+          "[tui][fields]") {
+    Harness harness{20, 1};
+    auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+    std::vector<std::string> changes;
+    input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+    harness.focus(*input);
+    static_cast<void>(harness.type("ab"));
+    input->setText("other");
+    changes.clear();
+    static_cast<void>(harness.send(::core::tui::test::charKey('z', Modifier::Ctrl)));
+    CHECK(changes.empty());
+    CHECK(harness.draw() == Rows{"other"});
+}
+
+// Mutation: a paste reaching the field as the terminal sent it (no CR rewrite in `asFieldInput`): the multi-line
+// field holds "one\rtwo" as one line, and the single-line field "onetwo".
+TEST_CASE("tui fields: a line break pasted as CR or CR LF is a line feed", "[tui][fields]") {
+    Harness harness{20, 3};
+    SECTION("multi-line") {
+        auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::Multiline);
+        std::vector<std::string> changes;
+        input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+        harness.focus(*input);
+        static_cast<void>(harness.send(core::tui::PasteEvent{.text = "one\rtwo\r\nthree"}));
+        REQUIRE_FALSE(changes.empty());
+        CHECK(changes.back() == "one\ntwo\nthree");
+    }
+    SECTION("single-line") {
+        auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+        std::vector<std::string> changes;
+        input->setOnChange([&](std::string text) { changes.push_back(std::move(text)); });
+        harness.focus(*input);
+        static_cast<void>(harness.send(core::tui::PasteEvent{.text = "one\rtwo"}));
+        REQUIRE_FALSE(changes.empty());
+        CHECK(changes.back() == "one two");
+    }
+}
+
 TEST_CASE("tui fields: Tab, Shift+Tab and Esc are left to the frontend and the dialog", "[tui][fields]") {
     Harness harness{20, 1};
     auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
@@ -282,6 +323,23 @@ TEST_CASE("tui fields: a date-time field steps with the arrow keys and commits o
     CHECK_FALSE(changes.back().has_value());
 }
 
+// Mutation: Enter committing whatever the text reads as (no comparison with what was set): the untouched field reports
+// 13:05:00, the set value cut to the minute.
+TEST_CASE("tui fields: Enter in an untouched date-time field reports nothing", "[tui][fields]") {
+    Harness harness{20, 1};
+    auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::DateTime, 0);
+    std::vector<std::optional<Timestamp>> changes;
+    field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
+    field->setValue(Timestamp{DateTime{std::chrono::year{2026}, std::chrono::month{10}, std::chrono::day{4},
+                                       std::chrono::hours{13}, std::chrono::minutes{5}, std::chrono::seconds{30}}});
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(changes.empty());
+    static_cast<void>(harness.key(KeyCode::Up));  // an edit still reports
+    REQUIRE(changes.size() == 1);
+    CHECK(changes.back()->value == at(2026, 10, 4, 13, 6));
+}
+
 TEST_CASE("tui fields: an unparsable date-time is not committed and is marked", "[tui][fields]") {
     Harness harness{20, 1};
     auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::Date, 0);
@@ -437,7 +495,8 @@ TEST_CASE("tui fields: a date-time field reports the minute it shows", "[tui][fi
     auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::DateTime, 0);
     std::vector<std::optional<Timestamp>> changes;
     field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
-    field->setValue(Timestamp{at(2026, 10, 4, 13, 5) + std::chrono::seconds{30}});
+    field->setValue(Timestamp{DateTime{std::chrono::year{2026}, std::chrono::month{10}, std::chrono::day{4},
+                                       std::chrono::hours{13}, std::chrono::minutes{5}, std::chrono::seconds{30}}});
     harness.focus(*field);
     static_cast<void>(harness.key(KeyCode::Up));
     REQUIRE(changes.size() == 1);
@@ -939,8 +998,10 @@ TEST_CASE("tui fields: local date-time text round-trips past year 9999, before y
     field->setOnChange([&](std::optional<Timestamp> value) { changes.push_back(value); });
     field->setValue(Timestamp{late});
     harness.focus(*field);
-    static_cast<void>(harness.key(KeyCode::Enter));
-    REQUIRE(changes.size() == 1);
+    // An untouched field reports nothing on Enter; a step there and back reads the shown text in again.
+    static_cast<void>(harness.key(KeyCode::Up));
+    static_cast<void>(harness.key(KeyCode::Down));
+    REQUIRE(changes.size() == 2);
     REQUIRE(changes.back().has_value());
     CHECK(changes.back()->value == at(10000, 1, 2, 0, 0));
 }
@@ -1223,6 +1284,23 @@ TEST_CASE("tui fields: a colour field reads a typed colour on Enter and reports 
     CHECK(harness.draw().front().starts_with("#ff8800"));
 }
 
+// Mutation: the refused text as its own flag (an empty `std::string` for none): a cleared field is refused with no
+// mark and no message.
+TEST_CASE("tui fields: a colour field cleared and entered is marked and says why", "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    int events = 0;
+    field->setOnChange([&](std::string const&) { ++events; });
+    field->setValue("#ff0000");
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.send(chord('u', Modifier::Ctrl)));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == 0);
+    CHECK(field->accessibleDescription().contains("not a colour"));
+    CHECK(harness.draw().front().back() == '!');
+}
+
 TEST_CASE("tui fields: a colour field marks text that is not a colour and reports nothing", "[tui][fields][color]") {
     Harness harness{30, 1};
     auto const field = harness.make<ColorInputImpl>(nullptr);
@@ -1450,6 +1528,31 @@ TEST_CASE("tui fields: a tree's keys report what the user did and nothing change
     static_cast<void>(harness.key(KeyCode::End));
     static_cast<void>(harness.type("*"));
     CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
+}
+
+// Mutation: a focus move that leaves the scrolls alone (no `revealRow` in `TreeImpl::apply`): the scroll follows the
+// tree as one widget, so End leaves row 0 to row 3 drawn and the focused row 11 out of view.
+TEST_CASE("tui fields: a tree taller than its scroll brings the focused row into view", "[tui][fields][tree]") {
+    Harness harness{20, 4};
+    auto const scroll = harness.make<morph::tui::detail::ScrollImpl>(nullptr, ui::Axis::Vertical);
+    auto const tree = harness.make<TreeImpl>(scroll.get());
+    std::vector<std::unique_ptr<TextImpl>> labels;
+    std::vector<ui::TreeRow> rows;
+    for (std::int64_t at = 0; at < 12; ++at) {
+        labels.push_back(harness.make<TextImpl>(tree.get()));
+        labels.back()->setText("row" + std::to_string(at));
+        rows.push_back({.key = ui::Key{at}, .depth = 0, .hasChildren = false, .expanded = false});
+    }
+    tree->setRows(rows);
+    harness.focus(*tree);
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::End));
+    auto const drawn = harness.draw();
+    CHECK(std::ranges::any_of(drawn, [](std::string const& line) { return line.contains("row11"); }));
+    static_cast<void>(harness.key(KeyCode::Home));
+    auto const back = harness.draw();
+    CHECK(std::ranges::any_of(back, [](std::string const& line) { return line.contains("row0"); }));
+    labels.clear();
 }
 
 TEST_CASE("tui fields: a press on a row's content selects it when rows carry drag keys, and a drag moves it",

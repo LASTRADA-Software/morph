@@ -244,3 +244,16 @@ TEST_CASE("ui value: JSON nested deeper than the bound is refused before it is p
     REQUIRE_FALSE(stray.has_value());
     CHECK_FALSE(stray.error().contains("nests deeper than"));
 }
+
+// Mutation: read with glaze's default options -> the text after the first value is ignored and these parse.
+TEST_CASE("parseJson: the text is one JSON value; anything but whitespace after it is refused", "[ui][value]") {
+    CHECK_FALSE(parseJson(R"({"a":1} x)").has_value());
+    CHECK_FALSE(parseJson(R"({"a":1}, "b":2})").has_value());
+    CHECK_FALSE(parseJson(R"({"a":1}})").has_value());
+    CHECK_FALSE(parseJson("1 2").has_value());
+    auto const spaced = parseJson(" \t{\"a\":1}\r\n ");
+    REQUIRE(spaced.has_value());
+    CHECK(spaced->is_object());
+    CHECK(parseJson("[]").has_value());
+    CHECK(parseJson("7").has_value());
+}

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
@@ -16,6 +17,7 @@
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/scheduler.hpp>
 #include <morph/reactive/signal.hpp>
+#include <morph/render/locale_format.hpp>
 #include <morph/table/data_source.hpp>
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
@@ -160,6 +162,79 @@ std::optional<ConditionDraft> draftOf(table::FilterEntry const& entry) {
     return draft.op ? std::optional{draft} : std::nullopt;
 }
 
+namespace {
+
+// A stored operand as the menu's field shows it. A stored number is canonical (a point, no grouping) and Apply reads
+// the field as typed in the session's locale, so a number, and a measure's amount, is written in that locale.
+// Text that is not a canonical number is left as it is.
+std::string shownOperand(std::string const& operand, table::ColumnKind kind, render::NumericLocale const& numeric) {
+    using table::ColumnKind;
+    auto const number = [&numeric](std::string_view text) {
+        std::string_view digits = text;
+        if (digits.starts_with('-')) {
+            digits.remove_prefix(1);
+        }
+        std::size_t const point = digits.find('.');
+        std::string_view const whole = digits.substr(0, point);
+        std::string_view const part = point == std::string_view::npos ? std::string_view{} : digits.substr(point + 1);
+        auto const allDigits = [](std::string_view run) {
+            return std::ranges::all_of(run, [](char letter) { return letter >= '0' && letter <= '9'; });
+        };
+        bool const canonical = !whole.empty() && allDigits(whole) && allDigits(part) &&
+                               (point == std::string_view::npos || !part.empty());
+        return canonical ? render::formatCanonicalNumber(text, numeric) : std::string{text};
+    };
+    switch (kind) {
+        case ColumnKind::Integer:
+        case ColumnKind::Key:
+        case ColumnKind::Decimal:
+        case ColumnKind::Quantity:
+        case ColumnKind::Number:
+            return number(operand);
+        case ColumnKind::Measure: {
+            std::size_t const space = operand.find(' ');
+            return number(std::string_view{operand}.substr(0, space)) +
+                   (space == std::string::npos ? std::string{} : operand.substr(space));
+        }
+        case ColumnKind::Text:
+        case ColumnKind::Date:
+        case ColumnKind::DateTime:
+        case ColumnKind::Bool:
+        case ColumnKind::Custom:
+            return operand;
+        default:
+            break;
+    }
+    return operand;
+}
+
+// The conditions a stored filter's include entries are, as the menu shows them, for a column and a group alike:
+// operands in the session's locale, the entries' combine, and "match case" on when an entry asks for it. False, and
+// `next` untouched, when the entries are not conditions the menu can show.
+bool readConditions(FilterMenuState& next, std::span<table::FilterEntry const> include, table::Combine combine,
+                    table::ColumnKind kind, render::NumericLocale const& numeric) {
+    auto drafts = draftsOf(include);
+    if (!drafts) {
+        return false;
+    }
+    for (ConditionDraft& draft : *drafts) {
+        if (!draft.op || draft.operand.empty()) {
+            continue;
+        }
+        draft.operand = shownOperand(draft.operand, kind, numeric);
+        if (!draft.second.empty()) {
+            draft.second = shownOperand(draft.second, kind, numeric);
+        }
+    }
+    next.conditions = std::move(*drafts);
+    next.combine = combine;
+    next.matchCase =
+        std::ranges::any_of(include, [](table::FilterEntry const& entry) { return entry.caseSensitive == true; });
+    return true;
+}
+
+}  // namespace
+
 }  // namespace morph::ui::detail::filtermenu
 
 namespace morph::ui {
@@ -280,6 +355,13 @@ void FilterMenu::open(FilterTarget target) {
                     if (entry.between) {
                         next.dates.push_back(std::get<0>(*entry.between) + ".." + std::get<1>(*entry.between));
                     }
+                    // "Filter by this value" writes a day as `oneOf`: the tree shows it as the range of that day, so
+                    // Apply keeps it rather than reading nothing ticked and erasing it.
+                    if (entry.oneOf && kind == table::ColumnKind::Date) {
+                        for (std::string const& day : *entry.oneOf) {
+                            next.dates.push_back(std::format("{0}..{0}", day));
+                        }
+                    }
                     if (entry.isEmpty == true) {
                         next.ticks.blanks = true;
                     }
@@ -287,11 +369,9 @@ void FilterMenu::open(FilterTarget target) {
             } else {
                 next.ticks = ticksOfFilter(held->second);
             }
-        } else if (auto drafts = draftsOf(held->second.include); drafts && held->second.exclude.empty()) {
-            next.conditions = std::move(*drafts);
-            next.combine = held->second.combine;
-            next.matchCase = std::ranges::any_of(
-                held->second.include, [](table::FilterEntry const& entry) { return entry.caseSensitive == true; });
+        } else if (held->second.exclude.empty()) {
+            static_cast<void>(detail::filtermenu::readConditions(next, held->second.include, held->second.combine,
+                                                                 kind, _host.format.numeric));
         }
     }
     // A date tree is include-only: no bucket starts ticked, and neither does "(Blanks)" unless the stored
@@ -689,7 +769,7 @@ bool FilterMenu::tickedNow(FilterMenuState const& state, table::DistinctValue co
     return ticked;
 }
 
-void FilterMenu::readGroup(FilterMenuState& next, table::GroupFilter const& group) {
+void FilterMenu::readGroup(FilterMenuState& next, table::GroupFilter const& group) const {
     bool const values =
         !next.target.formed && group.exclude.empty() &&
         (group.mode == table::GroupMode::Together
@@ -714,9 +794,9 @@ void FilterMenu::readGroup(FilterMenuState& next, table::GroupFilter const& grou
                 next.ticks.blanks = true;
             }
         }
-    } else if (auto drafts = draftsOf(group.include); drafts && group.exclude.empty()) {
-        next.conditions = std::move(*drafts);
-        next.combine = group.combine;
+    } else if (group.exclude.empty()) {
+        static_cast<void>(detail::filtermenu::readConditions(next, group.include, group.combine,
+                                                             next.target.shown.info.kind, _host.format.numeric));
     }
     if (group.mode == table::GroupMode::Together) {
         next.match = GroupMatch::Together;

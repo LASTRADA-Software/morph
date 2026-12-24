@@ -37,6 +37,10 @@
 #include <utility>
 #include <vector>
 
+#ifdef __linux__
+#include <sys/resource.h>
+#endif
+
 #include "test_support.hpp"
 
 // Glaze reflects member names through an external-linkage object, so these types cannot sit in an
@@ -1318,6 +1322,10 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     std::set<std::string, std::less<>> deniedActions;
     /// Principals `authorizeInstance` refuses.
     std::set<std::string, std::less<>> deniedInstances;
+    /// Tokens whose `authenticate` throws, as an authorizer may for a token it cannot check.
+    std::set<std::string, std::less<>> throwing;
+    /// Principals for whom `authorize` throws instead of admitting: only a refusal is answered.
+    std::set<std::string, std::less<>> throwInsteadOfAdmitting;
 
     void expire(std::string token) {
         std::scoped_lock const lock{mtx};
@@ -1327,6 +1335,10 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
         std::scoped_lock const lock{mtx};
         deniedActions.insert(principal + "/" + std::string{actionType});
     }
+    void allow(std::string const& principal, std::string_view actionType) {
+        std::scoped_lock const lock{mtx};
+        deniedActions.erase(principal + "/" + std::string{actionType});
+    }
     void denyInstances(std::string principal) {
         std::scoped_lock const lock{mtx};
         deniedInstances.insert(std::move(principal));
@@ -1335,10 +1347,17 @@ struct FlipGuard final : ::morph::session::IAuthorizer {
     [[nodiscard]] bool authorize(const ::morph::session::Context& ctx, std::string_view /*modelType*/,
                                  std::string_view actionType) const override {
         std::scoped_lock const lock{mtx};
-        return !deniedActions.contains(principalOf(ctx.token) + "/" + std::string{actionType});
+        bool const admitted = !deniedActions.contains(principalOf(ctx.token) + "/" + std::string{actionType});
+        if (admitted && throwInsteadOfAdmitting.contains(principalOf(ctx.token))) {
+            throw std::runtime_error("authorizer failed");
+        }
+        return admitted;
     }
     [[nodiscard]] std::optional<std::string> authenticate(const ::morph::session::Context& ctx) const override {
         std::scoped_lock const lock{mtx};
+        if (throwing.contains(ctx.token)) {
+            throw std::runtime_error("token cannot be checked");
+        }
         if (!authenticates || ctx.token.empty() || expired.contains(ctx.token)) {
             return std::nullopt;
         }
@@ -1384,6 +1403,69 @@ TEST_CASE("expired_watch_dropped_at_send", "[push][watch]") {
     CHECK(rig.wire(caller).resyncs() == 0U);
 }
 
+TEST_CASE("an authorizer that throws for one watcher drops that watcher only; later connections still get the change",
+          "[push][watch]") {
+    auto guard = std::make_shared<FlipGuard>();
+    FanRig rig{std::chrono::milliseconds{0}, guard};
+    auto const caller = rig.connect();
+    auto const failing = rig.connect();
+    auto const later = rig.connect();
+    rig.watch(caller, records({"T_FanRow"}), "alice");
+    rig.watch(failing, records({"T_FanRow"}), "carol");
+    rig.watch(later, records({"T_FanRow"}), "dave");
+    auto const mid = rig.create(caller, {}, "alice");
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwing.insert("carol");
+    }
+
+    CHECK(rig.execute(caller, mid, "T_FanEdit", R"({"id":1})", "alice").kind == "ok");
+    rig.flush();
+
+    // A throw is a failed check: carol's watch goes and she is told once; the connection after hers is unaffected.
+    CHECK(rig.wire(later).changes().size() == 1U);
+    CHECK(rig.wire(later).resyncs() == 0U);
+    CHECK(rig.wire(failing).changes().empty());
+    CHECK(rig.wire(failing).resyncs() == 1U);
+    CHECK(rig.recordWatchers("T_FanRow") == std::vector<ConnectionId>{caller, later});
+}
+// Mutation: let a throw in a watch's admission leave handleWatch without forgetting the idle session -> the refusal
+// cached before the throw answers the next watch, after the right was given.
+TEST_CASE("a watch that fails half way keeps none of its cached answers", "[push][watch]") {
+    auto guard = std::make_shared<FlipGuard>();
+    guard->deny("rita", "T_FanListRows");
+    for (auto const writer : kFanRowWriters) {
+        guard->deny("rita", writer);
+    }
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwInsteadOfAdmitting.insert("rita");
+    }
+    FanRig rig{std::chrono::milliseconds{0}, guard};
+    auto const reader = rig.connect();
+    auto const watchAs = [&](std::vector<std::string> names) {
+        ::morph::wire::Envelope env;
+        env.kind = std::string{::morph::wire::kWatchKind};
+        env.callId = 2;
+        env.session.token = "rita";
+        env.body = glz::write_json(records(std::move(names))).value_or(std::string{});
+        return ::morph::wire::decode(rig.server->handleInline(::morph::wire::encode(env), reader));
+    };
+    // T_FanRow is refused and that answer cached; T_FanPrivate's check then throws.
+    CHECK(watchAs({"T_FanRow", "T_FanPrivate"}).kind == "err");
+
+    {
+        std::scoped_lock const lock{guard->mtx};
+        guard->throwInsteadOfAdmitting.clear();
+    }
+    guard->allow("rita", "T_FanListRows");
+    auto const again = watchAs({"T_FanRow"});
+    REQUIRE(again.kind == "ok");
+    auto const parsed = ::morph::wire::readWatchReply(again.body);
+    REQUIRE(parsed);
+    CHECK(parsed->refusedRecords.empty());
+    CHECK(rig.recordWatchers("T_FanRow") == std::vector<ConnectionId>{reader});
+}
 TEST_CASE("lister_not_writer_still_receives", "[push][watch]") {
     auto guard = std::make_shared<FlipGuard>();
     for (auto const writer : kFanRowWriters) {
@@ -1695,6 +1777,41 @@ TEST_CASE("burst_of_100_is_one_event", "[push][watch]") {
     REQUIRE(bodies.front().records.size() == 1U);
     CHECK(keysOf(bodies.front().records.front()) == numbered(100));
 }
+
+#ifdef __linux__
+// Mutation: open the window before the timer is made (the change waits for a timer that does not exist).
+TEST_CASE("a_change_is_sent_at_once_when_its_timer_cannot_be_made", "[push][watch]") {
+    FanRig rig{std::chrono::milliseconds{0}, nullptr, ::morph::backend::ServerConfig{}.coalesceWindow};
+    auto const cid = rig.connect();
+    rig.watch(cid, records({"T_FanRow"}));
+    // The timer's loop takes descriptors: with a limit of zero no new one can be opened, and the open ones stay.
+    struct NoDescriptors {
+        NoDescriptors() {
+            REQUIRE(::getrlimit(RLIMIT_NOFILE, &before) == 0);
+            rlimit none = before;
+            none.rlim_cur = 0;
+            REQUIRE(::setrlimit(RLIMIT_NOFILE, &none) == 0);
+        }
+        ~NoDescriptors() { restore(); }
+        NoDescriptors(NoDescriptors const&) = delete;
+        NoDescriptors& operator=(NoDescriptors const&) = delete;
+        NoDescriptors(NoDescriptors&&) = delete;
+        NoDescriptors& operator=(NoDescriptors&&) = delete;
+        void restore() const { ::setrlimit(RLIMIT_NOFILE, &before); }
+        rlimit before{};
+    };
+    {
+        NoDescriptors const limited;
+        rig.fanOut(rowBurst(1), cid);
+        rig.flush();
+        limited.restore();
+        CHECK(rig.wire(cid).changes().size() == 1U);
+    }
+    // With descriptors again, changes are merged as before.
+    rig.fanOut(rowBurst(100), cid);
+    REQUIRE(::morph::testing::waitUntil([&] { return rig.wire(cid).changes().size() == 2U; }));
+}
+#endif
 
 TEST_CASE("changes_absorbs_updates_keys", "[push][watch]") {
     ChangeCoalescer queue;

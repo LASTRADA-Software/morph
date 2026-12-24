@@ -1347,3 +1347,33 @@ TEST_CASE("qt_quick interpreter: a stacked chart and a histogram reach the item 
     CHECK(bin.value(QStringLiteral("xTo")).toDouble() == 5.0);
     CHECK_FALSE(binChart.value(QStringLiteral("stacked")).toBool());
 }
+
+namespace {
+
+// A document's table over rows, grouped, whose heading names its group.
+constexpr char const* kGrouped = R"({
+  "vocab": "ui/1", "id": "grouped",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "results": { "model": "sample", "action": "Lims_ListResults" } },
+  "view": { "kind": "table", "id": "grid", "rows": { "query": "results" }, "key": { "row": "id" },
+    "group": { "by": { "row": "g" }, "heading": { "kind": "text", "testId": "heading", "text": { "row": "key" } } },
+    "columns": [
+      { "label": "Name", "cell": { "kind": "text", "text": { "row": "name" } } },
+      { "label": "Mass", "cell": { "kind": "text", "text": { "row": "mass" } } } ] } })";
+
+}  // namespace
+
+// Mutation: sum the table's `widths` for a heading (empty once the mount arranges the columns: the heading is 0 wide).
+TEST_CASE("qt_quick interpreter: a group heading of a document's table goes across its columns",
+          "[qt_quick][interpreter][table]") {
+    QtHarness h;
+    auto const screen = h.mount(kGrouped);
+    h.reply(0, R"([{"id":1,"g":"water","name":"first sample","mass":10},
+                   {"id":2,"g":"water","name":"second sample","mass":20}])");
+    std::vector<detail::ItemBase const*> const headings = QtHarness::widgets("heading");
+    REQUIRE_FALSE(headings.empty());
+    QQuickItem const& heading = *headings.front()->item();
+    CHECK(heading.width() >= 100.0);
+    // One line, not one letter per line.
+    CHECK(heading.height() < 40.0);
+}

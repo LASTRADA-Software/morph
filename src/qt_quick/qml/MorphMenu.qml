@@ -11,6 +11,14 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Clicks @p button for a plain Return or Enter; leaves one with modifiers unaccepted.
+    function pressEntry(event: var, button: var) {
+        if (root.plainKey(event))
+            button.clicked()
+        else
+            event.accepted = false
+    }
+
     // The entries: [{label, icon, keys, checked (null, true or false), enabled, separator, description, items: [...]}].
     property var entries: []
     // Whether the menu is one button that opens its entries; set once, at creation.
@@ -204,6 +212,9 @@ MorphWidget {
                 icon.source: Theme.iconSourceIn(modelData.icon ? modelData.icon : "", topEntry.palette.windowText)
                 icon.color: "transparent"
                 enabled: modelData.enabled
+                // A plain Return or Enter chooses the entry, as Space does.
+                Keys.onReturnPressed: event => root.pressEntry(event, topEntry)
+                Keys.onEnterPressed: event => root.pressEntry(event, topEntry)
                 onClicked: {
                     root.openFrom = topEntry
                     if (modelData.items && modelData.items.length > 0)
@@ -271,6 +282,9 @@ MorphWidget {
                                    ? Theme.cardScheme.hover : "transparent"
                         }
                         enabled: entry.modelData.enabled
+                        // A plain Return or Enter chooses the entry, as Space does.
+                        Keys.onReturnPressed: event => root.pressEntry(event, entryButton)
+                        Keys.onEnterPressed: event => root.pressEntry(event, entryButton)
                         Accessible.role: entry.modelData.heading === true ? Accessible.StaticText : Accessible.MenuItem
                         Accessible.description: entry.modelData.description ? entry.modelData.description : ""
                         onClicked: {

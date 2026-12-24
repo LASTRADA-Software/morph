@@ -761,6 +761,15 @@ struct DistinctInput {
 /// @return The text.
 [[nodiscard]] MORPH_API std::string isoDate(std::int64_t days);
 
+/// @brief A decimal written out to every place its value has, when it has finitely many within
+///        `math::kMaxDecimalPlaces`; else to its own places.
+///
+/// The text a filter operand takes, so that the exact comparison it feeds matches the value it came from: a
+/// product or quotient can carry fewer places than its value needs.
+/// @param value The value.
+/// @return Its decimal text.
+[[nodiscard]] MORPH_API std::string exactDecimal(math::Rational value);
+
 /// @brief The day a date-time falls on, in UTC.
 /// @param seconds Seconds since 1970-01-01T00:00:00Z.
 /// @return Days since 1970-01-01.
@@ -1261,6 +1270,10 @@ public:
         return _loaded ? static_cast<void const*>(this) : static_cast<void const*>(_rows.get());
     }
 
+    /// @brief The unit registry the measure members resolve through.
+    /// @return Its address; null without one.
+    [[nodiscard]] UnitRegistry const* cellRules() const override { return _units.get(); }
+
     /// @brief A row's key.
     /// @param row Row index.
     /// @return The key.
@@ -1702,7 +1715,9 @@ public:
         _coveredLast = lastPage;
         std::vector<PageFetch> out;
         for (auto page = firstPage; page <= lastPage; ++page) {
-            if (exactTotal() && page * _pageSize >= *_total) {
+            // A total older than the window's revision still bounds the pages past the first, but never the first:
+            // a view that was empty would otherwise never be asked whether it still is.
+            if (exactTotal() && page * _pageSize >= *_total && (page > 0 || _totalsRevision >= _revision)) {
                 break;
             }
             if (_inFlight.contains(page)) {
@@ -1766,9 +1781,11 @@ public:
 
     /// @brief Plans the answer to a keyed change of the table's record.
     ///
-    /// While any page fetch is in flight the keys are also recorded for `owed`. `Nothing` when no row is held;
-    /// `Pages` (the window invalidates) without a key function, while `awaiting()` is not empty, or when the keys
-    /// to ask for exceed `maxKeys`; otherwise `Rows`, asking for every key of the event, held or not, and for the
+    /// While any page fetch is in flight the keys are also recorded for `owed`. `Nothing` when no row is held and
+    /// no reply has told a total; `Pages` (the window invalidates) when a reply has and no row is held, without a
+    /// key function, while `awaiting()`
+    /// is not empty, or when the keys to ask for exceed `maxKeys`; otherwise `Rows`, asking for every key of the
+    /// event, held or not, and for the
     /// first key of each run of consecutive held rows (a probe), which tells the window whether rows shifted.
     /// @param keys The event's keys.
     /// @return The plan.
@@ -1800,11 +1817,15 @@ public:
     }
 
     /// @brief Takes a new revision and marks every held page stale. Rows stay shown and fetches stay in flight.
+    ///
+    /// A page outside the range the latest `visible` call covered is dropped instead: it is fetched again only once
+    /// the view scrolls back to it, and until then its rows would answer a keyed fetch from where they used to be.
     void invalidate() {
         ++_revision;
         for (auto& [page, held] : _pages) {
             held.stale = true;
         }
+        dropStaleOutside();
     }
 
     /// @brief Records a failed request; the error is shown until a reply arrives.
@@ -2220,7 +2241,17 @@ private:
                     held.stale = true;
                 }
             }
+            dropStaleOutside();
         }
+    }
+
+    // A stale page outside the covered range is never fetched again while the view stays where it is, so its keys
+    // would be probes at places the rows have left: each keyed reply would find them elsewhere and invalidate the
+    // window again, for as long as changes arrive.
+    void dropStaleOutside() {
+        std::erase_if(_pages, [&](auto const& entry) {
+            return entry.second.stale && (entry.first < _coveredFirst || entry.first > _coveredLast);
+        });
     }
 
     // A key that left the held pages needs no memory of the fetch that last asked for it.
@@ -2276,7 +2307,13 @@ private:
 
     [[nodiscard]] RefreshPlan plan(std::span<RowId const> keys) {
         if (std::ranges::none_of(_pages, [](auto const& entry) { return entry.second.rows > 0; })) {
-            return {};
+            if (!_total) {
+                return {};
+            }
+            // A view that was read and found empty: no held row can prove the change left it so, and it may bring
+            // one.
+            invalidate();
+            return RefreshPlan{.kind = Refresh::Pages, .rows = {}};
         }
         if (!_keyed || !_awaiting.empty()) {
             invalidate();

@@ -36,6 +36,7 @@
 #include <morph/core/strand.hpp>
 #include <morph/core/wire.hpp>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -512,6 +513,43 @@ TEST_CASE(
                                                          "notifyBackendChanged", "cancelPending",
                                                          "setReconnectHandler", "setEventHandler", "setConnectHandler",
                                                          "setDisconnectHandler", "setSession:pal", "listInstances"});
+}
+
+namespace {
+
+/// @brief A recording backend whose `notifyBackendChanged` holds the strand until `gate` opens, or two seconds pass.
+struct BusyStrandBackend : RecordingBackend {
+    std::promise<void> gate;
+    std::shared_future<void> opened = gate.get_future().share();
+
+    void notifyBackendChanged() override { (void)opened.wait_for(std::chrono::seconds{2}); }
+};
+
+}  // namespace
+
+// Mutation: drop the adapter's `instances` override -> the default asks the waiting `listInstances`, and the caller
+// waits behind the busy strand.
+TEST_CASE("SynchronousBackendAdapter::instances returns before the strand answers it",
+          "[backend][registration-surface]") {
+    morph::exec::ThreadPoolExecutor pool{1};
+    morph::exec::MainThreadExecutor owner;
+    auto gated = std::make_shared<BusyStrandBackend>();
+    SynchronousBackendAdapter adapter{gated, pool};
+    adapter.notifyBackendChanged();
+
+    auto const started = std::chrono::steady_clock::now();
+    auto answer = adapter.instances(std::string{kTypeId}, owner);
+    auto const waited = std::chrono::steady_clock::now() - started;
+    gated->gate.set_value();
+    CHECK(waited < std::chrono::seconds{1});
+
+    std::optional<std::vector<std::string>> keys;
+    answer.then([&keys](std::vector<std::string> listed) { keys = std::move(listed); });
+    auto const giveUp = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+    while (!keys && std::chrono::steady_clock::now() < giveUp) {
+        owner.runFor(std::chrono::milliseconds{10});
+    }
+    CHECK(keys == std::optional<std::vector<std::string>>{std::vector<std::string>{"listed"}});
 }
 
 // ── A bind that settles on a transport thread ──────────────────────────────

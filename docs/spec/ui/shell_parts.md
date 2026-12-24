@@ -96,7 +96,9 @@ which screen: `screen` (a screen id), `params` (an object, the screen's params; 
 
 The declaration is a member of the **app document**, `"shell": { … }`, whose JSON is the serialisation of `ShellParts`;
 a screen that has the member is refused. `UiRegistry::setShellParts(ShellParts)` writes the member into the app document
-the registry holds (an app document is created, empty, when the application registered none), so the bundle carries the
+the registry holds (an app document is created, empty, when the application registered none; an app document the
+application adds later replaces that one only once it passed every check, so a refused one leaves it served), so the
+bundle carries the
 parts in the file every client already fetches, keeps and reloads: no new manifest kind, no new slot in `ui::Bundle`, no
 fetch to gate and nothing a signed-out client reads beyond the app document it already reads. A development reload of
 the app document takes effect at the next frame build, as every other member of it does.
@@ -317,6 +319,8 @@ caption ends with the count.
   `kSearchOpenAllLimit` (10); the first one opened is the active tab (the client opens the first again last), and sources still in flight are not waited for. A
   terminal that sends Shift Enter as Enter uses **Alt Enter**. **Escape** closes the panel, leaving the text; Escape
   again clears the text; Escape on an empty field returns focus to the page; in the compact search overlay it closes the overlay.
+  While the panel is hidden, Enter and Shift Enter (or Alt Enter) open nothing: hits the user cannot see are never
+  opened, and typing shows the panel again.
 - The switcher and the principal's menu are menus: their keys are the renderer's.
 
 ## Loading, empty and error states

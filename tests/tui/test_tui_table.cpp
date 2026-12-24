@@ -1057,6 +1057,31 @@ TEST_CASE("tui table: Up on the first row focuses the header; Left, Right, Shift
     cells.clear();
 }
 
+// Mutation: Up reaching the header only from place 0 (`cursorPlace(...) == 0`): with a heading first, the first data
+// row is place 1 and the header is never focused.
+TEST_CASE("tui table: Up on the first data row below a heading focuses the header", "[tui]") {
+    Harness harness{40, 5};
+    auto const table = harness.make<TableImpl>(nullptr);
+    table->setColumns({{.label = "Name", .sortable = true}, {.label = "Qty", .sortable = true}});
+    auto const heading = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    auto const title = harness.make<TextImpl>(heading.get());
+    title->setText("Group");
+    table->setRowHeading(*heading);
+    auto const row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    std::vector<std::unique_ptr<TextImpl>> cells;
+    for (std::string const text : {"apple", "3"}) {
+        cells.push_back(harness.make<TextImpl>(row.get()));
+        cells.back()->setText(text);
+    }
+    table->setRowKey(*row, key(1));
+    table->setSelectionMode(ui::SelectionMode::Single);
+    static_cast<void>(harness.draw());
+    harness.focus(*table);
+    CHECK(harness.key(KeyCode::Up) == EventResult::Handled);
+    CHECK(table->focusedHeader().has_value());
+    cells.clear();
+}
+
 namespace {
 
 /// A table of the given columns, one row holding a text per column.
@@ -1158,6 +1183,25 @@ TEST_CASE("tui table: runs in a wrapping column end each cut line in an ellipsis
     CHECK(drawn.at(2) == "  secon…");
 }
 
+// A cut that falls between two runs keeps its ellipsis: the run that just fits gives up its last cell for the mark,
+// in a column that wraps and in one that does not. Mutation: cut each run against the room left alone (the first run
+// fills the width, the second is cut to nothing, and the line reads "abcdef").
+TEST_CASE("tui table: runs cut between two runs end in an ellipsis", "[tui][table][columns]") {
+    for (bool const wrap : {true, false}) {
+        CAPTURE(wrap);
+        Harness harness{30, 4};
+        auto const table = harness.make<TableImpl>(nullptr);
+        table->setColumns({{.label = "Note", .width = ui::Sizing::fixed(6), .wrap = wrap}});
+        auto const row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+        auto const note = harness.make<TextImpl>(row.get());
+        note->setSpans({{.text = "abcdef"}, {.text = "ghi", .strong = true}});
+        table->setRowKey(*row, key(1));
+        auto const drawn = harness.draw();
+        REQUIRE(drawn.size() >= 2);
+        CHECK(drawn.at(1) == "  abcde…");
+    }
+}
+
 // Mutation: leave the container cell's natural width out of `leastWidths` (the column narrows below a nested text).
 TEST_CASE("tui table: a container cell keeps its natural least width", "[tui][table][columns]") {
     Harness harness{24, 3};
@@ -1193,6 +1237,119 @@ TEST_CASE("tui table: a spanning cell is drawn once over the rows it covers, and
     // spanning one would widen the column if it counted.
     fruit.table->setRowSpans(*fruit.rows.at(0), {});
     CHECK(harness.draw() == Rows{"  Name  Qty", "  apple 3", "  kiwi  12", "  plum  7"});
+}
+
+namespace {
+
+// A table over a source, its widgets told what the mount tells them: columns A to D, six cells wide each, in `order`
+// at its offsets, and three rows held in the order 2, 0, 1 with a cell for each column.
+struct ArrangedTable {
+    explicit ArrangedTable(Harness& harness) : table{harness.make<TableImpl>(nullptr)} {
+        table->setColumns({{.label = "A"}, {.label = "B"}, {.label = "C"}, {.label = "D"}});
+        table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+        for (std::size_t const at : {std::size_t{2}, std::size_t{0}, std::size_t{1}}) {
+            auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+            table->setRowKey(*row, key(static_cast<std::int64_t>(at)));
+            table->setRowIndex(*row, at);
+            for (std::size_t column = 0; column < 4; ++column) {
+                cells.push_back(harness.make<TextImpl>(row.get()));
+                cells.back()->setText(std::string{"abcd"}.substr(column, 1) + std::to_string(at));
+                table->setCellColumn(*row, *cells.back(), column);
+            }
+            rows.push_back(std::move(row));
+        }
+    }
+
+    void arrange(std::vector<std::size_t> const& order, std::size_t pinned) {
+        std::vector<int> offsets;
+        std::vector<int> widths;
+        for (std::size_t at = 0; at < order.size(); ++at) {
+            offsets.push_back(static_cast<int>(at) * 6);
+            widths.push_back(6);
+        }
+        table->setVisibleColumns(order);
+        table->setColumnWindow(order, offsets, widths, static_cast<int>(order.size()) * 6, pinned);
+    }
+
+    std::unique_ptr<TableImpl> table;
+    std::vector<std::unique_ptr<StackImpl>> rows;
+    std::vector<std::unique_ptr<TextImpl>> cells;
+};
+
+}  // namespace
+
+// Mutations: a span's cell taken by its place in the row (with A hidden, C's cell is lifted and `c1` is gone); its
+// columns counted by index (after a move the span covers C, not D); the rows taken as they are held (row 2's cell is
+// covered in place of row 1's).
+TEST_CASE("tui table: a span follows its column when columns are hidden or moved", "[tui][table][span]") {
+    Harness harness{40, 6};
+    ArrangedTable made{harness};
+    made.arrange({1, 2, 3}, 0);
+    made.table->setRowSpans(*made.rows.at(1), {ui::RowSpan{.column = 1, .rows = 2, .columns = 1}});
+    static_cast<void>(harness.draw());
+    Rows drawn = harness.draw();
+    REQUIRE(drawn.size() >= 4);
+    CHECK((drawn.at(1).contains("b0") || drawn.at(2).contains("b0")));
+    CHECK(drawn.at(1).contains("c0"));
+    CHECK_FALSE(drawn.at(2).contains("b1"));
+    CHECK(drawn.at(2).contains("c1"));
+    CHECK(drawn.at(3).contains("b2"));
+    CHECK(drawn.at(3).contains("c2"));
+
+    // B, D, C, A: the span over two columns covers B and D.
+    made.arrange({1, 3, 2, 0}, 0);
+    made.table->setRowSpans(*made.rows.at(1), {ui::RowSpan{.column = 1, .rows = 1, .columns = 2}});
+    static_cast<void>(harness.draw());
+    drawn = harness.draw();
+    CHECK(drawn.at(1).contains("b0"));
+    CHECK_FALSE(drawn.at(1).contains("d0"));
+    CHECK(drawn.at(1).contains("c0"));
+    CHECK(drawn.at(1).contains("a0"));
+    CHECK(drawn.at(2).contains("d1"));
+
+    made.table->setRowSpans(*made.rows.at(1), {});
+    static_cast<void>(harness.draw());
+    CHECK(harness.draw().at(1).contains("d0"));
+    made.cells.clear();
+    made.rows.clear();
+}
+
+// Mutation: a destroyed cell's column kept until its row is laid out (the heading is taken for a pooled cell and gets
+// no place).
+TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn", "[tui][table]") {
+    Harness harness{40, 6};
+    auto table = harness.make<TableImpl>(nullptr);
+    table->setColumns({{.label = "A"}});
+    table->setOnHorizontalRange([](int /*scrollX*/, int /*viewport*/) {});
+    table->setColumnWindow(std::vector<std::size_t>{0}, std::vector<int>{0}, std::vector<int>{20}, 20, 0);
+    auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
+    table->setRowIndex(*row, 0);
+    auto pooled = harness.make<TextImpl>(row.get());
+    table->setCellColumn(*row, *pooled, std::nullopt);
+    static_cast<void>(harness.draw());
+    void const* const address = pooled.get();
+    pooled.reset();
+    // The allocator decides where the next widget goes: the ones made elsewhere are kept until one takes the place.
+    std::vector<std::unique_ptr<TextImpl>> elsewhere;
+    std::unique_ptr<TextImpl> heading;
+    for (int attempt = 0; attempt < 4096; ++attempt) {
+        auto made = harness.make<TextImpl>(row.get());
+        if (static_cast<void const*>(made.get()) == address) {
+            heading = std::move(made);
+            break;
+        }
+        elsewhere.push_back(std::move(made));
+    }
+    elsewhere.clear();
+    if (heading == nullptr) {
+        SKIP("this allocator does not use a freed address again");
+    }
+    table->setRowHeading(*row);
+    heading->setText("Group one");
+    static_cast<void>(harness.draw());
+    CHECK(harness.draw().at(1).contains("Group one"));
+    heading.reset();
+    row.reset();
 }
 
 // Mutation: hit-test the drawn text area alone (the blank covered lines of a centred cell select the covered row).

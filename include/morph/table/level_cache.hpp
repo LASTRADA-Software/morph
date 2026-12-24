@@ -764,8 +764,9 @@ private:
             return (want << 32U) | (0xFFFF'FFFFULL - (static_cast<std::uint64_t>(index) & 0xFFFF'FFFFULL));
         }
 
-        // Under the writer mutex: the next batch, display first, highest priority first, its keys marked in flight.
-        [[nodiscard]] std::vector<Loading> takeBatch() {
+        // Under the writer mutex: the next batch, display first, highest priority first, its keys marked in flight
+        // under @p lineage, the unit lineage read just before.
+        [[nodiscard]] std::vector<Loading> takeBatch(std::uint64_t lineage) {
             std::vector<Loading> out;
             auto const started = ++sequence;
             for (auto const use : {LevelUse::Display, LevelUse::Order}) {
@@ -780,10 +781,18 @@ private:
                 }
             }
             running = !out.empty();
+            if (running) {
+                loadLineage.store(lineage);
+            }
             return out;
         }
 
-        [[nodiscard]] bool inFlightNow(RowId const& key) const {
+        // A key whose load was issued under another unit lineage than @p lineage is not in flight: that load is
+        // dropped when it returns, and a want made since must queue the key again.
+        [[nodiscard]] bool inFlightNow(RowId const& key, std::uint64_t lineage) const {
+            if (lineage != loadLineage.load()) {
+                return false;
+            }
             auto const found = inFlight.find(key);
             if (found == inFlight.end() || found->second.first != epoch) {
                 return false;
@@ -877,6 +886,7 @@ private:
             core->endExpiredSets(nowTicks);
             std::optional<AcceptedSet> lapsed;
             std::uint64_t events = 0;
+            std::uint64_t endings = 0;
             {
                 std::unique_lock lock{core->writer};
                 // A fitting want of this same set runs: wait for it, so that a repeat learns whether it was
@@ -905,18 +915,24 @@ private:
                 }
                 core->settling.insert(set);
                 events = core->setEvents;
+                endings = core->setEndings;
             }
             auto const bytes = setBytesOf(*keys);
             std::vector<AcceptedSet> superseded;
             std::expected<void, TableError> wanted;
+            bool ended = false;
             {
                 Settling const settling{*core, set};
                 if (lapsed) {
                     core->unprotect(*lapsed->keys);
                 }
                 wanted = want(core, *keys, use, retry, Pass::Protect, bytes);
-                if (wanted) {
-                    std::scoped_lock const lock{core->writer};
+                std::scoped_lock const lock{core->writer};
+                // The bound ended every set while this one was wanted (its own loads may have overrun it): it is not
+                // accepted, so that its repeat is fitted again and learns the bound, rather than finding it accepted
+                // and queueing nothing.
+                ended = wanted && core->setEndings != endings;
+                if (wanted && !ended) {
                     auto const generation = core->current->generation;
                     for (auto entry = core->sets.begin(); entry != core->sets.end();) {
                         auto const next = std::next(entry);
@@ -939,6 +955,10 @@ private:
             // after the repeats waiting for the set are woken, so that none waits for this pass.
             for (auto const& old : superseded) {
                 core->unprotect(*old.keys);
+            }
+            if (ended) {
+                // What this want protected after the ending is taken back; what it protected before was cleared.
+                core->unprotect(*keys);
             }
             return wanted;
         }
@@ -967,6 +987,7 @@ private:
                 }
             }
             auto const protect = use == LevelUse::Order && pass == Pass::Protect;
+            auto const lineage = core->unitLineage();
             std::uint64_t want = 0;
             std::size_t hit = 0;
             std::vector<Loading> batch;
@@ -1009,13 +1030,13 @@ private:
                         pending.holders = pending.until > nowTicks ? pending.holders + 1 : 1;
                         pending.until = std::max(pending.until, until);
                     }
-                    if (!core->inFlightNow(key)) {
+                    if (!core->inFlightNow(key, lineage)) {
                         core->enqueue(key, use, core->priorityOf(want, index));
                     }
                 }
                 if (last == keys.size()) {
                     if (!core->running) {
-                        batch = core->takeBatch();
+                        batch = core->takeBatch(lineage);
                     }
                     break;
                 }
@@ -1037,6 +1058,7 @@ private:
         static void requeue(std::shared_ptr<Core> const& core, std::span<RowId const> keys, Clock::time_point when) {
             std::uint64_t want = 0;
             std::vector<Loading> batch;
+            auto const lineage = core->unitLineage();
             for (std::size_t first = 0;; first += detail::kWantChunk) {
                 std::scoped_lock const lock{core->writer};
                 if (first == 0) {
@@ -1055,13 +1077,13 @@ private:
                         core->recheckAt(slot->failedAt + core->retryDelay(slot->failures));
                         continue;
                     }
-                    if (!core->inFlightNow(key)) {
+                    if (!core->inFlightNow(key, lineage)) {
                         core->enqueue(key, LevelUse::Order, core->priorityOf(want, index));
                     }
                 }
                 if (last == keys.size()) {
                     if (!core->running) {
-                        batch = core->takeBatch();
+                        batch = core->takeBatch(lineage);
                     }
                     break;
                 }
@@ -1126,7 +1148,7 @@ private:
             {
                 std::scoped_lock const lock{writer};
                 base = current;
-                mean = meanBytes();
+                mean = std::max(meanBytes(), overrunMean);
                 setsHeld = setBytes;
             }
             std::size_t ownLeased = 0;
@@ -1135,7 +1157,7 @@ private:
                     ownLeased += slot->bytes;
                 }
             }
-            auto const leasedAll = leasedBytes(*base, nowTicks);
+            auto const leasedAll = leasedIn(*base, nowTicks).bytes;
             auto const leasedOther = leasedAll - std::min(ownLeased, leasedAll);
             if ((keys.size() * mean) + leasedOther + setsHeld + keyBytes <= options.maxBytes) {
                 return {};
@@ -1165,13 +1187,25 @@ private:
             }
         }
 
-        // The bytes the order uses keep from eviction in `table`. Run with no lock held.
-        [[nodiscard]] static std::size_t leasedBytes(Table const& table, std::int64_t nowTicks) {
-            std::size_t out = 0;
+        // What the order uses keep from eviction: the bytes of every slot, and of the values alone their bytes and
+        // count.
+        struct Leased {
+            std::size_t bytes = 0;
+            std::size_t valueBytes = 0;
+            std::size_t values = 0;
+        };
+
+        // What the order uses keep from eviction in `table`. Run with no lock held.
+        [[nodiscard]] static Leased leasedIn(Table const& table, std::int64_t nowTicks) {
+            Leased out;
             for (auto const& shard : table.shards) {
                 for (auto const& [key, slot] : *shard) {
                     if (kept(*slot, nowTicks)) {
-                        out += slot->bytes;
+                        out.bytes += slot->bytes;
+                        if (slot->value) {
+                            out.valueBytes += slot->bytes;
+                            ++out.values;
+                        }
                     }
                 }
             }
@@ -1271,6 +1305,7 @@ private:
             loaderCalls.fetch_add(1);
             // The registry the loader numbers its measures in is the one in place when it is called.
             auto const lineage = unitLineage();
+            loadLineage.store(lineage);
             std::vector<std::pair<RowId, Value>> loaded;
             try {
                 loaded = loader(keys);
@@ -1279,9 +1314,10 @@ private:
             }
             auto told = store(batch, loaded, true, lineage);
             std::vector<Loading> next;
+            auto const nextLineage = unitLineage();
             {
                 std::scoped_lock const lock{writer};
-                next = takeBatch();
+                next = takeBatch(nextLineage);
             }
             tell(told);
             return next;
@@ -1450,11 +1486,16 @@ private:
                 std::scoped_lock const lock{writer};
                 setsHeld = setBytes;
             }
-            if (leasedBytes(*table, ticks(now)) + setsHeld <= options.maxBytes) {
+            Leased const leased = leasedIn(*table, ticks(now));
+            if (leased.bytes + setsHeld <= options.maxBytes) {
                 return false;
             }
             {
                 std::scoped_lock const lock{writer};
+                if (leased.values > 0) {
+                    // Rounded up, so that the keys times the mean is never less than what overran the bound.
+                    overrunMean = std::max(overrunMean, (leased.valueBytes + leased.values - 1) / leased.values);
+                }
                 queues.at(static_cast<std::size_t>(LevelUse::Order)).clear();
                 std::erase_if(queued, [](auto const& entry) { return entry.second.use == LevelUse::Order; });
                 pendingLeases.clear();
@@ -1625,6 +1666,7 @@ private:
                 if (version != seen) {
                     continue;
                 }
+                overrunMean = 0;
                 bool recorded = false;
                 for (auto const& key : keys) {
                     if (inFlight.contains(key)) {
@@ -1651,6 +1693,7 @@ private:
         // Under the writer mutex: ends every accepted set and every key's protection; the caller clears the slots
         // it does not drop.
         void endAllSets() {
+            ++setEndings;
             sets.clear();
             protectedKeys.clear();
             setBytes = 0;
@@ -1698,6 +1741,7 @@ private:
             valueBytes = 0;
             failureBytes = 0;
             values = 0;
+            overrunMean = 0;
             bytes.store(0);
         }
 
@@ -1789,6 +1833,8 @@ private:
         std::unordered_map<RowId, std::int32_t> protectedKeys;
         std::uint64_t setEvents = 0;
         std::int64_t setsRecheckAt = std::numeric_limits<std::int64_t>::max();
+        // How many times every accepted set was ended at once (`endAllSets`); under `writer`.
+        std::uint64_t setEndings = 0;
         // The sets a `wantSet` is fitting, and what wakes the repeats of them that wait; under `writer`.
         std::unordered_set<std::vector<RowId> const*> settling;
         std::condition_variable setSettled;
@@ -1812,6 +1858,8 @@ private:
         std::array<std::map<std::uint64_t, RowId>, 2> queues;                         // by priority
         std::unordered_map<RowId, Queued> queued;
         bool running = false;
+        // The unit lineage the running load was issued under.
+        std::atomic<std::uint64_t> loadLineage{0};
         // Order leases of keys not held yet, by key, until a clock tick; a held key's lease is on its slot.
         struct PendingLease {
             std::int64_t until = 0;
@@ -1821,6 +1869,9 @@ private:
         std::size_t valueBytes = 0;
         std::size_t failureBytes = 0;
         std::size_t values = 0;
+        // The mean size of the leased values that last overran the bound; 0 before, and after an invalidation. The
+        // eviction that follows may take the large ones, and the mean of the rest would let the same order in again.
+        std::size_t overrunMean = 0;
         std::atomic<std::int64_t> useCounter{0};
         effects::AnnounceSink sink;
         std::function<void(std::span<RowId const>)> failedHandler;

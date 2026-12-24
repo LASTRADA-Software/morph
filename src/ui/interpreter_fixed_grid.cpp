@@ -429,7 +429,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
             LayoutColumn{.id = column.id,
                          .label = column.label,
                          .locked = false,
-                         .kind = edits && !perRow ? detail::columnKindOf(member->kind) : table::ColumnKind::Text});
+                         .kind = edits && !perRow ? detail::columnKindOf(*member) : table::ColumnKind::Text});
         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): guarded by `at < parts.size()` in the same expression
         config.sortable.push_back(edits && at < parts.size() && parts[at]->flag("sortable"));
         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `at >= parts.size()` short-circuits before the index in the same expression

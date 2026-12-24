@@ -186,6 +186,45 @@ int TableImpl::heightOf(WidgetBase const& row) const {
     return rowHeight(row) + (extra == _extraLines.end() ? 0 : extra->second);
 }
 
+std::vector<WidgetBase*> TableImpl::rowsInOrder() const {
+    auto rows = shownChildren();
+    if (_source) {
+        std::erase_if(rows, [this](WidgetBase const* row) { return !_viewRows.contains(row); });
+        std::ranges::sort(rows, {}, [this](WidgetBase const* row) { return _viewRows.at(row); });
+    }
+    return rows;
+}
+
+std::vector<std::size_t> TableImpl::columnOrder() const {
+    std::vector<std::size_t> order;
+    if (!_arranged) {
+        order.resize(_columns.size());
+        std::ranges::iota(order, std::size_t{0});
+        return order;
+    }
+    order.reserve(_window.size());
+    for (WindowColumn const& shown : _window) {
+        if (shown.column < _columns.size()) {
+            order.push_back(shown.column);
+        }
+    }
+    return order;
+}
+
+WidgetBase* TableImpl::cellAt(WidgetBase* row, std::size_t column) const {
+    auto const* const stack = dynamic_cast<ContainerBase const*>(row);
+    if (stack == nullptr) {
+        return nullptr;
+    }
+    std::size_t position = 0;
+    for (auto* const cell : stack->children()) {
+        if (columnOf(row, cell, position++) == column) {
+            return cell;
+        }
+    }
+    return nullptr;
+}
+
 // The rows' order decides coverage, so it is worked out here, from the rows as they are, and never when a row is told
 // its spans: rows moving under an unchanged span change what is covered.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): plans spans in one pass in the rows' order: the spans carried from earlier rows decide what each next row covers
@@ -194,7 +233,8 @@ void TableImpl::planSpans() {
         std::erase(context().spanTables, this);
         return;  // nothing spans and nothing is lifted: every cell is in its row already
     }
-    auto const rows = shownChildren();
+    auto const rows = rowsInOrder();
+    auto const order = columnOrder();
     auto const cellsOf = [](WidgetBase* row) {
         auto* const stack = dynamic_cast<ContainerBase*>(row);
         return stack == nullptr ? std::vector<WidgetBase*>{}
@@ -208,14 +248,16 @@ void TableImpl::planSpans() {
         if (found == _spans.end() || isHeading(rows.at(index))) {
             continue;
         }
-        auto const cells = cellsOf(rows.at(index));
         for (ui::RowSpan const& span : found->second) {
-            if (span.column >= _columns.size() || span.column >= cells.size() || span.rows == 0 ||
-                coveredUntil.at(span.column) > index) {
+            auto const place = std::ranges::find(order, span.column);
+            WidgetBase* const spanning = place == order.end() ? nullptr : cellAt(rows.at(index), span.column);
+            if (spanning == nullptr || span.rows == 0 || coveredUntil.at(span.column) > index) {
                 continue;
             }
-            // The columns it covers, its own and the next ones, clipped at the last column.
-            std::size_t const wide = std::max<std::size_t>(1, std::min(span.columns, _columns.size() - span.column));
+            // The columns it covers, its own and the ones drawn after it, clipped at the last one shown.
+            auto const wide = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(span.columns), 1,
+                                                         std::distance(place, order.end()));
+            std::vector<std::size_t> const covers(place, std::next(place, wide));
             std::size_t last = std::min(index + span.rows, rows.size()) - 1;
             for (std::size_t between = index + 1; between <= last; ++between) {
                 if (isHeading(rows.at(between))) {
@@ -226,23 +268,23 @@ void TableImpl::planSpans() {
             if (last == index && wide == 1) {
                 continue;
             }
-            for (std::size_t column = span.column; column < span.column + wide; ++column) {
+            for (std::size_t const column : covers) {
                 coveredUntil.at(column) = last + 1;
             }
-            plan.push_back({.origin = rows.at(index),
-                            .cell = cells.at(span.column),
-                            .column = span.column,
-                            .columns = wide,
-                            .first = index,
-                            .last = last});
             for (std::size_t between = index; between <= last; ++between) {
-                auto const coveredCells = cellsOf(rows.at(between));
-                for (std::size_t column = span.column; column < span.column + wide; ++column) {
-                    if ((between != index || column != span.column) && column < coveredCells.size()) {
-                        covered.insert(coveredCells.at(column));
+                for (std::size_t const column : covers) {
+                    WidgetBase const* const cell = cellAt(rows.at(between), column);
+                    if (cell != nullptr && cell != spanning) {
+                        covered.insert(cell);
                     }
                 }
             }
+            plan.push_back({.origin = rows.at(index),
+                            .cell = spanning,
+                            .column = span.column,
+                            .covers = covers,
+                            .first = index,
+                            .last = last});
         }
     }
     // Lift the spanning cells and hide the covered ones; every other cell goes back to its row.
@@ -266,9 +308,13 @@ void TableImpl::planSpans() {
             }
         }
     }
-    // A spanning cell taller than the rows it covers adds the shortfall to the last of them.
+    // A spanning cell taller than the rows it covers adds the shortfall to the last of them. A row over a source is
+    // one line, whatever its cells ask for.
     std::unordered_map<WidgetBase const*, int> extra;
     for (SpanPlace const& place : plan) {
+        if (_source) {
+            break;
+        }
         int block = 0;
         for (std::size_t row = place.first; row <= place.last; ++row) {
             auto const added = extra.find(rows.at(row));
@@ -293,45 +339,59 @@ std::vector<::core::tui::Rect> TableImpl::spanAreas(::core::tui::Size size,
     std::vector<::core::tui::Rect> unused;
     std::vector<::core::tui::Rect>& block = blocks != nullptr ? *blocks : unused;
     block.assign(_plan.size(), {});
-    auto const rows = shownChildren();
-    auto const widths = columnWidths(size.width - menuRoom());
+    auto const rows = rowsInOrder();
+    auto const drawn = drawnColumns(size.width);
     int const header = headerLines();
+    int const foot = _source ? header + rowRoomOf(size.height) : size.height;
     // The line of each row as if every row were drawn: the first one drawn starts under the header, the ones above it
     // before that.
+    // Over a source a row's line follows from its view index alone.
     std::vector<int> start(rows.size(), 0);
-    int line = header;
-    for (std::size_t index = std::min(_top, rows.size()); index < rows.size(); ++index) {
-        start.at(index) = line;
-        line += heightOf(*rows.at(index));
-    }
-    line = header;
-    for (std::size_t index = std::min(_top, rows.size()); index > 0; --index) {
-        line -= heightOf(*rows.at(index - 1));
-        start.at(index - 1) = line;
+    if (_source) {
+        for (auto const [row, first] : std::views::zip(rows, start)) {
+            first = header + static_cast<int>(static_cast<std::ptrdiff_t>(_viewRows.at(row)) -
+                                              static_cast<std::ptrdiff_t>(_top));
+        }
+    } else {
+        int line = header;
+        for (std::size_t index = std::min(_top, rows.size()); index < rows.size(); ++index) {
+            start.at(index) = line;
+            line += heightOf(*rows.at(index));
+        }
+        line = header;
+        for (std::size_t index = std::min(_top, rows.size()); index > 0; --index) {
+            line -= heightOf(*rows.at(index - 1));
+            start.at(index - 1) = line;
+        }
     }
     for (auto const [place, area, lines] : std::views::zip(_plan, areas, block)) {
-        if (place.column >= widths.size() || place.last >= rows.size()) {
+        if (place.column >= _columns.size() || place.last >= rows.size()) {
             continue;
         }
         int const top = std::max(start.at(place.first), header);
-        int const bottom = std::min(start.at(place.last) + heightOf(*rows.at(place.last)), size.height);
+        int const bottom = std::min(start.at(place.last) + heightOf(*rows.at(place.last)), foot);
         if (bottom <= top) {
             continue;
         }
-        int left = gutter();
-        for (std::size_t index = 0; index < place.column; ++index) {
-            left += widths.at(index) + kColumnGap;
+        // Across the columns it covers and the gaps between them, as far as they are drawn: a column scrolled under
+        // the pinned ones or off the edge takes its part of the cell with it.
+        std::optional<int> from;
+        int until = 0;
+        for (DrawnColumn const& column : drawn) {
+            if (std::ranges::contains(place.covers, column.column)) {
+                from = std::min(from.value_or(column.x), column.x);
+                until = std::max(until, column.x + column.width);
+            }
         }
+        if (!from) {
+            continue;
+        }
+        int const left = gutter() + *from;
+        int const across = until - *from;
         // Placed down the lines it covers by its column's `valign`, as a cell is down its row.
         ui::Align const down = _columns.at(place.column).valign;
         int const space = bottom - top;
         int const height = down == ui::Align::Stretch ? space : std::min(requestedSize(*place.cell).height, space);
-        // Across the columns it covers and the gaps between them.
-        int across = widths.at(place.column);
-        for (std::size_t index = place.column + 1; index < place.column + place.columns && index < widths.size();
-             ++index) {
-            across += kColumnGap + widths.at(index);
-        }
         area = {.x = left, .y = top + alignedOffset(down, height, space), .width = across, .height = height};
         lines = {.x = left, .y = top, .width = across, .height = space};
     }
@@ -811,6 +871,17 @@ void TableImpl::childForgotten(WidgetBase& child) {
         auto const rows = shownChildren();
         _cursor = rows.empty() ? nullptr : rows.at(std::min(_cursorPlace, rows.size() - 1));
         _follow = true;
+    }
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the cell, then what it holds, as `ContainerBase` declares them
+void TableImpl::grandchildForgotten(WidgetBase& child, WidgetBase& grandchild) {
+    if (auto const cells = _cellColumns.find(&child); cells != _cellColumns.end()) {
+        cells->second.erase(&grandchild);
+    }
+    // The plan points at the cells it lifted; the next fit makes it again.
+    if (std::ranges::contains(_plan, &grandchild, &SpanPlace::cell)) {
+        _plan.clear();
     }
 }
 
@@ -1383,10 +1454,14 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
     if (_headerFocus) {
         return headerKey(key);
     }
-    // Up on the first row goes to the header.
+    // Up on the first data row goes to the header: a heading above it is passive, and the cursor never rests there.
     if (_showHeader && headerActs() && isKey(key, KeyCode::Up) &&
         ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None) {
-        bool const first = _source ? (!_focusCell || _focusCell->first == 0) : cursorPlace(shownChildren()) == 0;
+        auto const firstData = [this] {
+            auto const rows = shownChildren();
+            return rows.empty() || cursorPlace(rows) == dataPlace(rows, 0, Direction::Forward);
+        };
+        bool const first = _source ? (!_focusCell || _focusCell->first == 0) : firstData();
         if (first) {
             focusHeader();
             return EventResult::Handled;
@@ -2339,13 +2414,6 @@ void TableImpl::slotCells(std::vector<DrawnColumn> const& drawn) {
         // A row with no cell keeps one empty slot, so it is never laid out by extents it was not given.
         if (slots.empty()) {
             slots.push_back(CellSlot{});
-        }
-        // A cell that is gone leaves its row: what is kept is the row's children's columns.
-        if (auto const cells = _cellColumns.find(row);
-            cells != _cellColumns.end() && cells->second.size() > stack->children().size()) {
-            std::erase_if(cells->second, [stack](auto const& entry) {
-                return !std::ranges::contains(stack->children(), entry.first);
-            });
         }
         stack->setCellSlots(std::move(slots));
     }

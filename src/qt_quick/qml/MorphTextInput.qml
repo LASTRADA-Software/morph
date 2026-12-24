@@ -76,6 +76,8 @@ MorphField {
     TextField {
         font: root.textFont
         id: field
+        // A value is never cut: Qt's default bound is 32767 characters.
+        maximumLength: 2147483647
         width: root.controlWidth
         // A field not being edited shows its text from the start; while it has the focus it follows the cursor.
         autoScroll: field.activeFocus

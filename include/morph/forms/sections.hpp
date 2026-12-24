@@ -246,9 +246,11 @@ private:
     /// collision: the result is what the model actually settled on, so it is
     /// the value a later section should prefill from.
     /// @tparam A Section action type.
-    /// @param result The dispatch's successful result.
+    /// @param submitted The draft the dispatch sent, not the live one: a reset or an edit while the call was in
+    ///        flight must not be recorded as what the model accepted.
+    /// @param result    The dispatch's successful result.
     template <typename A>
-    void captureResult(const ::morph::model::ActionTraits<A>::Result& result) {
+    void captureResult(const A& submitted, const ::morph::model::ActionTraits<A>::Result& result) {
         note("SectionSet::captureResult");
         auto const typeId = ::morph::model::ActionTraits<A>::typeId();
         auto record = [&](const auto& value) {
@@ -263,7 +265,7 @@ private:
                     }
                 });
         };
-        record(std::get<A>(_drafts));
+        record(submitted);
         record(result);
     }
 
@@ -295,10 +297,11 @@ private:
     /// @param draft The ready action to execute.
     template <typename A>
     void fire(A draft) {
+        A submitted = draft;
         _handler.execute(std::move(draft))
             .then(_callbacks,
-                  [this](const ::morph::model::ActionTraits<A>::Result& result) {
-                      this->template captureResult<A>(result);
+                  [this, submitted = std::move(submitted)](const ::morph::model::ActionTraits<A>::Result& result) {
+                      this->template captureResult<A>(submitted, result);
                   })
             .onError(_callbacks, [this](const std::exception_ptr& err) {
                 if (_onError) {

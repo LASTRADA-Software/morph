@@ -1158,14 +1158,24 @@ private:
         // Owned here and kept by the completion callback: the handler may take
         // the action by reference, and its frame outlives this call.
         std::shared_ptr<Action> action;
+        Model* model = nullptr;
         ::core::async::Task<R> task;
         try {
             action = std::make_shared<Action>(detail::decodeAction<Model, Action>(payloadJson));
-            auto& model = holder.template into<Model>();
-            detail::runGuardJournaled(holder, model, *action, [&] { return std::string{payloadJson}; });
-            task = detail::invokeExecute(model, *action);
+            model = &holder.template into<Model>();
+            detail::runGuardJournaled(holder, *model, *action, [&] { return std::string{payloadJson}; });
         } catch (...) {
             done(std::string{}, std::current_exception());
+            return;
+        }
+        // A handler that throws before it returns its Task (one that is not itself a coroutine) has failed as one
+        // whose Task throws has, and is journaled the same.
+        try {
+            task = detail::invokeExecute(*model, *action);
+        } catch (...) {
+            auto const failure = std::current_exception();
+            detail::journalFailure<Model, Action>(holder, failure, [&] { return std::string{payloadJson}; });
+            done(std::string{}, failure);
             return;
         }
         detail::startTaskHandler<R>(executor, std::move(task), std::move(token),

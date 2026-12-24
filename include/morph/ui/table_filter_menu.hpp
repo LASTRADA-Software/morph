@@ -474,7 +474,7 @@ private:
     // earlier search reaches the values whose text contains it, folded.
     [[nodiscard]] static bool tickedNow(FilterMenuState const& state, table::DistinctValue const& value);
 
-    static void readGroup(FilterMenuState& next, table::GroupFilter const& group);
+    void readGroup(FilterMenuState& next, table::GroupFilter const& group) const;
 
     void touch() const;
 

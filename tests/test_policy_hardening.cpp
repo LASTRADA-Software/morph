@@ -388,6 +388,34 @@ TEST_CASE("deregister keys ownership on the verified principal, not the claimed 
     }
 }
 
+// Mutation: release the instance an unscoped attach names without the ownership check -> bob's attach ends alice's
+// private instance.
+TEST_CASE("an attach that names another principal's instance to give up is refused, as its deregister is",
+          "[policy][remote]") {
+    morph::testing::InlineExecutor pool;
+    PolEnv env;
+    auto authz = std::make_shared<TokenOwnershipAuthorizer>();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, authz, env.dispatcher, env.registry);
+
+    const auto reg = roundTrip(*server, withSession(registerAs("alice"), "tok-alice", "alice"));
+    REQUIRE(reg.kind == "ok");
+    const auto mid = reg.modelId;
+
+    const auto bobs =
+        roundTrip(*server, withSession(morph::wire::makeAttach("POL_OwnedModel", "k", mid), "tok-bob", "bob"));
+    CHECK(bobs.kind == "err");
+    CHECK(bobs.message == "unauthorized");
+    const auto aliceRuns = roundTrip(*server, withSession(executeAs(mid, "alice"), "tok-alice", "alice"));
+    CHECK(aliceRuns.kind == "ok");
+
+    // The owner may give it up for a key.
+    const auto alices =
+        roundTrip(*server, withSession(morph::wire::makeAttach("POL_OwnedModel", "k", mid), "tok-alice", "alice"));
+    CHECK(alices.kind == "ok");
+    const auto gone = roundTrip(*server, withSession(executeAs(mid, "alice"), "tok-alice", "alice"));
+    CHECK(gone.kind == "err");
+}
+
 TEST_CASE("deregister is gated by type-level authorize before the ownership check", "[policy][remote]") {
     morph::testing::InlineExecutor pool;
     PolEnv env;

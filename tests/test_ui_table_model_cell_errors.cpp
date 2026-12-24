@@ -84,6 +84,35 @@ TEST_CASE("model table: a failed row refuses its cells", "[ui][table][edit][inte
     CHECK(cellMarks(h, 1, "count") == "e");
 }
 
+// A refused cell says why while it has focus, in the status line and as its tooltip, whether the server refused it
+// or its value did not encode. Mutation: the status taking only the table's own message, and the cell's accent
+// leaving the edit's error out (both empty).
+TEST_CASE("model table: a refused cell says why in the status line and its tooltip while it has focus",
+          "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"enterMoves":"none")"));
+    int const table = h.byTestId("Table", "t");
+    h.backend.clickCell(table, 0, columnIndex(h, "count"));
+    h.settle();
+    h.backend.typeInto(table, "4");
+    h.settle();
+    h.backend.press(table, "Enter");
+    h.settle();
+    h.reply(h.dispatcher.last("Lims_EditSpecimenCount"),
+            R"({"rows":{"rows":[],"failed":[{"key":1,"message":"Locked by Ann"}]}})");
+    REQUIRE(cellMarks(h, 1, "count") == "e");
+    h.backend.clickCell(table, 1, columnIndex(h, "label"));
+    h.settle();
+    CHECK(statusOf(h, table).message.empty());
+    h.backend.clickCell(table, 0, columnIndex(h, "count"));
+    h.settle();
+    CHECK(statusOf(h, table).message.contains("Locked by Ann"));
+    CHECK(cellAccent(h, 1, "count").tooltip.contains("Locked by Ann"));
+    CHECK(cellAccent(h, 1, "label").tooltip.empty());
+}
+
 // Mutation: a success whose rows do not name the row waiting for a fetch (the cell stays modified).
 
 TEST_CASE("model table: an edit that changes no row leaves nothing waiting", "[ui][table][edit][interpreter]") {

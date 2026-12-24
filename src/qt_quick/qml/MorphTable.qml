@@ -223,13 +223,53 @@ MorphWidget {
             const place = root.placeOf(column)
             const count = root.visibleColumns.length > 0 ? root.visibleColumns.length : root.columns.length
             const target = event.key === Qt.Key_Left ? place - 1 : place + 1
-            if (place >= 0 && target >= 0 && target < count)
+            if (place >= 0 && target >= 0 && target < count) {
+                root.movedHeader = column
                 root.fire("columnMove", {"column": column, "position": target})
+            }
             return true
         }
         if (root.hasMenu && ((event.key === Qt.Key_F10 && mods === Qt.ShiftModifier) || event.key === Qt.Key_Menu)) {
             root.fire("menu", column)
             return true
+        }
+        return false
+    }
+
+    // The column a header key just moved, or -1. Its header is made again when the order changes, which drops the
+    // focus; the focus goes to the new header, for the next key, unless something else has taken it meanwhile.
+    property int movedHeader: -1
+    function refocusMovedHeader() {
+        if (root.movedHeader < 0)
+            return
+        Qt.callLater(() => {
+            const column = root.movedHeader
+            root.movedHeader = -1
+            const focused = root.Window.activeFocusItem
+            // The focus a destroyed header leaves falls to a focus scope inside the table or around it; focus taken
+            // elsewhere meanwhile is left where it is.
+            if (column < 0 || (focused && !root.encloses(focused) && !root.enclosedBy(focused)))
+                return
+            const header = root.headerItem(column)
+            if (header)
+                header.forceActiveFocus(Qt.TabFocusReason)
+        })
+    }
+    onVisibleColumnsChanged: root.refocusMovedHeader()
+
+    // Whether `item` is the table or one of its items.
+    function encloses(item: Item): bool {
+        for (let at = item; at; at = at.parent) {
+            if (at === root)
+                return true
+        }
+        return false
+    }
+    // Whether `item` is one of the items the table sits in.
+    function enclosedBy(item: Item): bool {
+        for (let at = root.parent; at; at = at.parent) {
+            if (at === item)
+                return true
         }
         return false
     }
@@ -477,6 +517,7 @@ MorphWidget {
     property int windowEpoch: 0
     property string windowShape: ""
     onWindowColumnsChanged: {
+        root.refocusMovedHeader()
         const shape = root.windowColumns.map(entry => entry.column + ":" + Math.round(entry.width)).join(",")
         if (shape !== root.windowShape) {
             root.windowShape = shape
@@ -822,6 +863,7 @@ MorphWidget {
     }
 
     onColumnsChanged: {
+        root.refocusMovedHeader()
         root.cachesReset = true
         root.toldWidths = []
         root.settleLater()
@@ -879,9 +921,12 @@ MorphWidget {
         const rows = []
         for (let i = 0; i < root.rowsHolder.children.length; ++i) {
             const row = root.rowsHolder.children[i]
-            if (row.visible && row.table === root)
+            if (row.visible && row.table === root && (!root.sourceRows || row.viewRow >= 0))
                 rows.push(row)
         }
+        // Over a source the rows are held in no order: each is drawn at its view row.
+        if (root.sourceRows)
+            rows.sort((one, other) => one.viewRow - other.viewRow)
         const extras = new Map()
         const inset = 2 * Theme.tableCellPaddingY
         for (let at = 0; at < rows.length; ++at) {
@@ -890,20 +935,25 @@ MorphWidget {
                 let own = 0
                 for (let r = at; r <= last; ++r)
                     own += rows[r].ownHeight
-                const cell = rows[at].content.children[span.column]
+                const cell = rows[at].cellOf(span.column)
                 const need = cell ? cell.implicitHeight + inset : 0
                 extras.set(rows[last], Math.max(extras.get(rows[last]) ?? 0, need - own))
             }
         }
-        for (const row of rows)
-            row.spanExtra = Math.max(0, extras.get(row) ?? 0)
+        for (const row of rows) {
+            const extra = Math.max(0, extras.get(row) ?? 0)
+            if (row.spanExtra === extra)
+                continue
+            row.spanExtra = extra
+            root.scheduleRows()
+        }
         for (let at = 0; at < rows.length; ++at) {
             const blocks = []
             for (const span of rows[at].spanPlan) {
                 const last = Math.min(at + span.rows, rows.length) - 1
                 let height = 0
                 for (let r = at; r <= last; ++r)
-                    height += rows[r].implicitHeight
+                    height += root.sourceRows ? rows[r].height : rows[r].implicitHeight
                 blocks.push({"column": span.column, "height": height})
             }
             if (JSON.stringify(blocks) !== JSON.stringify(rows[at].spanBlocks))
@@ -949,6 +999,20 @@ MorphWidget {
     property Item revealTarget: null
     property bool revealScrolling: false
 
+    // The view index of a realized row, or -1. The place of a row comes from this and the row heights, not from its
+    // item: after the realized rows change, the items stay where they were until the next layout.
+    function realizedIndexOf(row: Item): int {
+        let at = root.realizedFirst
+        for (let i = 0; i < body.children.length; ++i) {
+            const item = body.children[i]
+            if (item === row)
+                return at
+            if (item.visible && item.height > 0)
+                ++at
+        }
+        return -1
+    }
+
     // A virtualized table over rows scrolls its own viewport to show the focused row whole. The scroll realizes the
     // rows beyond it, so the next arrow has a row to move to. What the scroll realizes can still move the row or
     // resize the viewport -- rows measured for the first time, the viewport's height settling -- so the row stays
@@ -956,14 +1020,21 @@ MorphWidget {
     function revealRow(row: Item) {
         if (!root.virtualized || root.sourceRows)
             return
-        const top = row.mapToItem(flick.contentItem, 0, 0).y
+        const index = root.realizedIndexOf(row)
+        if (index < 0) {
+            root.revealTarget = null
+            return
+        }
+        const top = root.heightBefore(index)
+        const height = root.measured[index] ?? row.height
         let target = flick.contentY
         if (top < flick.contentY)
             target = top
-        else if (top + row.height > flick.contentY + flick.height)
-            target = Math.max(0, top + row.height - flick.height)
+        else if (top + height > flick.contentY + flick.height)
+            target = Math.max(0, top + height - flick.height)
         if (Math.abs(target - flick.contentY) < 0.5) {
-            root.revealTarget = null
+            // A height still estimated can move the row once it is measured, so the row stays the target until then.
+            root.revealTarget = root.measured[index] === undefined ? row : null
             return
         }
         root.revealTarget = row
@@ -1039,9 +1110,11 @@ MorphWidget {
             next = Math.min(rows.length - 1, at + page)
         if (next < 0 || (mods !== Qt.NoModifier && mods !== Qt.ShiftModifier))
             return false
-        const extend = mods === Qt.ShiftModifier
-        if (extend && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)
+        const shifted = mods === Qt.ShiftModifier
+        if (shifted && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)
             return false
+        // Shift extends a selection only where it can hold several rows; in `Single` it moves the current row alone.
+        const extend = shifted && root.multiple
         if (extend && at >= 0)
             rows[at].fire("anchor", undefined)
         root.focusRow(rows[next])
@@ -1908,7 +1981,7 @@ MorphWidget {
             const floor = epoch === undefined || epoch < 0 ? 0
                         : epoch !== row.measuredEpoch ? root.rowHeights[row.viewRow]
                         : root.rowHeightFloors[row.viewRow]
-            const height = Math.max(floor, row.measuredHeight)
+            const height = Math.max(floor, row.measuredHeight + row.spanExtra)
             const known = root.rowHeights[row.viewRow]
             if (known === undefined || Math.abs(known - height) > 0.01)
                 changed = true
@@ -1925,6 +1998,8 @@ MorphWidget {
             row.y = root.rowTop(row.viewRow)
             row.height = heights[row.viewRow]
         }
+        if (rows.some(row => row.spanPlan.length > 0))
+            root.scheduleSpans()
         const target = root.rowTop(anchor) + into
         if (Math.abs(target - flick.contentY) >= 0.5)
             flick.contentY = target

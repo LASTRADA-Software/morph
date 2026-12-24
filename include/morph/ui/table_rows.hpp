@@ -1058,6 +1058,12 @@ public:
     /// @return The records; none when the table is not grouped.
     [[nodiscard]] std::span<Value const> runRecords() const noexcept { return _runRecords; }
 
+    /// @brief Sets what is called at the end of an `assign` that changed a run's heading record and moved no run. The
+    ///        source's own change names rows, and a view that shows none of them says nothing of it, though it shows
+    ///        the heading.
+    /// @param handler The handler, called on the owner after the listeners; empty: none.
+    void onHeadings(std::function<void()> handler) { _onHeadings = std::move(handler); }
+
     /// @brief A sort, a filter or a values list began to read @p column: its cells are derived when this is its
     ///        first use, and a `Reset` is notified so the engine reads them.
     /// @param column The column's id; one the source does not have is ignored.
@@ -1190,6 +1196,7 @@ private:
     std::vector<std::size_t> _runs;
     std::vector<std::size_t> _runFirst;
     std::vector<Value> _runRecords;
+    std::function<void()> _onHeadings;
     std::shared_ptr<std::vector<table::Cell>> _runCells;
     Pending _pending;
     bool _posted = false;
@@ -1356,7 +1363,7 @@ inline constexpr std::size_t kMaxUnlistedUnits = 64;
 
 /// @brief How a `WindowRows` reaches its table.
 struct WindowRowsOptions {
-    /// @brief The model's channel.
+    /// @brief The model's channel; null reads nothing until `WindowRows::setChannel` gives one.
     std::shared_ptr<ModelChannel> channel;
     /// @brief The table's id: its actions are `Table.<id>` and `Table.<id>.describe`. Empty with `action`.
     std::string table;
@@ -1508,6 +1515,13 @@ public:
     ///        that reply is being read, so the receiver posts what it does to the rows.
     /// @param handler The receiver; empty to stop receiving.
     void onInferred(std::function<void()> handler) { _onInferred = std::move(handler); }
+
+    /// @brief Reads another instance of the model from now on: every fetch in flight is stopped, a request for keys or
+    ///        rows still waiting is answered `Unavailable`, and the pages, the retained rows and the values lists held
+    ///        go, since a key of one instance names another row, or none, in the next. The sort, the filter and the
+    ///        description stay. Does nothing for the channel already read.
+    /// @param channel The instance's channel; null reads nothing until one is given.
+    void setChannel(std::shared_ptr<ModelChannel> channel);
 
     /// @brief Leaves the restoring state: the first query goes, with the sort and filter set meanwhile.
     void release();
@@ -1762,10 +1776,14 @@ private:
     [[nodiscard]] std::chrono::milliseconds now() const;
 
     [[nodiscard]] bool ready() const noexcept {
-        return _watched && _description.has_value() && !_descriptionError && !_restoring && _hasVisible;
+        return _options.channel != nullptr && _watched && _description.has_value() && !_descriptionError &&
+               !_restoring && _hasVisible;
     }
 
     [[nodiscard]] std::optional<table::TableError> sortError(SortChain const& sort) const;
+
+    // Stops the requests for keys and rows still waiting, and answers each `Unavailable`.
+    void endRequests();
 
     // A new query: the window drops every page, every fetch in flight is stopped, and the view is reset.
     void restart();

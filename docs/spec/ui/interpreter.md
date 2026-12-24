@@ -34,7 +34,7 @@ Read this before changing what a mounted document does. What a document may say 
 |---|---|
 | `Dispatcher` | Binds a model by type id, privately or to a shared instance (`bind`), and returns a `ModelChannel` whose `execute(actionId, bodyJson, CallOptions)` sends one action and resolves with the reply's JSON text on the runtime's owner. |
 | `BridgeDispatcher` | The application's `Dispatcher`: `bind` makes a `bridge::RawHandler` (`bindByType`, and `attach` for a key), `execute` is `executeRaw`. An `evaluate` query goes through the `Evaluator` it was built with (`ui::evaluatorOver`, the UI service's `ui-evaluate`); without one it is refused with a `std::runtime_error`. It has no offline queue of its own: `queueOffline` is ignored unless a `QueueingDispatcher` wraps it. A shared binding without a key is left unattached, which the bridge refuses at the first call. |
-| `QueueingDispatcher` | The client's offline queue (`include/morph/ui/queueing_dispatcher.hpp`), around any `Dispatcher`. A call made with `queueOffline` that fails with `backend::DisconnectedError` is held; one that fails with its subtype `backend::DisconnectedAfterSendError` was sent before the connection dropped, so the server may have applied it, and its caller fails, on the first send and on a replay alike, and it is never sent again. A held call's completion stays pending, so the mutation stays `pending` and its elements `stale`. While anything is held, a later queued call joins the queue unsent, so the server sees calls in the order they were made. `replay()` re-sends the held calls oldest first, one at a time, and settles each caller with its replay: a refusal runs the mutation's `onError`, and a call still unreachable stops the replay and stays held with every call behind it. A call without `queueOffline`, and an evaluation, are never held. `held()` and `setOnHeld` report the count. When to replay is the host's: it calls `replay()` once its transport reconnects. |
+| `QueueingDispatcher` | The client's offline queue (`include/morph/ui/queueing_dispatcher.hpp`), around any `Dispatcher`. A call made with `queueOffline` that fails with `backend::DisconnectedError` is held; one that fails with its subtype `backend::DisconnectedAfterSendError` was sent before the connection dropped, so the server may have applied it, and its caller fails, on the first send and on a replay alike, and it is never sent again. A held call's completion stays pending, so the mutation stays `pending` and its elements `stale`. While anything is held, a later queued call joins the queue unsent, so the server sees calls in the order they were made. `replay()` re-sends the held calls oldest first, one at a time, and settles each caller with its replay: a refusal runs the mutation's `onError`, and a call still unreachable stops the replay and stays held with every call behind it. A call without `queueOffline`, and an evaluation, are never held. A held call must never be sent under another principal than the one who made it: `principalChanged()`, called before a new session is installed, rejects every held call with the refusal `morph.offline.principalChanged`, whose text says that the change was not sent, and a call on its way at that moment is rejected with it, not held, when it did not reach the server. A replay under way was sent for its own principal and settles with its reply. The client calls it on a sign-in or sign-out that changes the principal; a renewed token for the same one keeps the queue. `held()` and `setOnHeld` report the count. When to replay is the host's: it calls `replay()` once its transport reconnects. |
 | `InterpreterHost` | What only the application can do: `navigate`, `closeSelf` (`return`, `close: self`), `hostCommand`, `switchBackend` (asynchronous: it answers whether the backend is listed and calls `done` once the switch committed or failed), `resetPrefs`, `setLocale`, `notify`, `signIn`, `signOut`, `setAppValue` (`set` of `app.name`), `uploadFor` (an `UploadRequest`: the file, and the model type and action of the mutation that will reference it; its default calls `upload(file, …)`), `download`, `readFile(file, maxBytes, done)` and `saveFile(InlineFile{name, mediaType, bytes}, option, done)` (a file's bytes moved inline; a host reads a file's size before its bytes and refuses one over `maxBytes`), `fetchFile(file, maxBytes, …)` (an image's bytes by reference, [Images](#images)), `preferenceChanged`, `permissionsStale`. Every default answers "not supported", and the interpreter reports it — `notify`'s own default is still this safe no-op. `client::ApplicationHost` (the generic client's host, [`client/client.md`](../client/client.md)) has a working `notify`, wired through its `ShellFrame`'s toast; an application building its own host without `ApplicationHost` still gets the safe default unless it wires its own sink the same way. A session with host commands (`Session::setHostCommands`, filled by `HostVocabulary`, [`host_vocabulary.md`](host_vocabulary.md)) runs `{"host": …}` itself and answers `{"can": "host:…"}` from them. |
 | `Session` | What screens of one client session share: the query cache, the mounted queries, the permitted action ids `can` reads (`setPermitted`), the formatting facts (`setFormatting`, `setLocale`), and the `env`, `session` and `host` values: `setEnvironment` replaces the `env` record but for `locale`, which is always the formatting facts' locale, and `setEnvironmentValue(name, value)` sets one value and keeps the others, as a committed backend switch keeps the width class. `clear()` is `signOut` and a principal change; `backendChanged(backend)` carries out a committed backend switch. `appScope()` is the mounted app document's scope. |
 | `Interpreter` | `mount(doc, params, backend, MountOptions)` → `Screen`. |
@@ -124,7 +124,10 @@ A name resolves through the names bound at the place first (`event`, a step's `a
   the default of a model the catalog does not mark stateless, `shared` for `"shared"` and the default of
   a stateless one, `shared:<key>` for an `instance` expression (`""` while the key is `null`: the alias
   is unbound and its queries idle), the opener's token for `{"from": alias}`. A channel is bound on
-  first use and again when the token changes; the old one is released when nothing holds it. A `shared`
+  first use and again when the token changes; the old one is released when nothing holds it. A table over a keyed
+  model must read and edit the instance its alias names now: when the token changes its rows, drafts, open editor and
+  selection go, unsent, and its rows are loaded from the new instance, with the sort, the filters and the arrangement
+  kept; while the token is `""` it asks for nothing and shows no row. A `shared`
   alias binds a private instance: it is a stateless model's (`loadDocument` refuses `"shared"` on any other),
   whose instances are interchangeable, and what it shares with other screens is the query cache.
 - **Element values** (spec 5 §6) are read through the element's state: `draft` (what the user is
@@ -165,8 +168,9 @@ canonical body is the body's JSON with record fields in name order.
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
       on the way is looked through, and so is a map, which adds no member to the path: a record on the
       way has its next member followed when it has one, and always each of its values with that member
-      still to follow, because a map's key can spell the member; at the end of the path a map's values
-      are rows or lists of rows), and a reply row replaces the cached row whole: a result is written
+      still to follow, because a map's key can spell the member; at the end of the path an object is a
+      row only when its key member holds a scalar, and otherwise a map whose values are rows, lists of
+      rows or further maps, since a map's key can spell the key field too), and a reply row replaces the cached row whole: a result is written
       without its null members, so a member the reply lacks was cleared. This walk must agree with the
       one core uses to report the changed keys (`effects::detail::collectKeysAtPath`), which owns the
       rule: fed the same result, both reach the same keys. There is no fetch. An entry whose fetch is in flight is also
@@ -193,13 +197,26 @@ canonical body is the body's JSON with record fields in name order.
   it: a record name for every record an entry's action returns, and `(model type, primary key)` for an
   entry read through a keyed shared alias whose action returns no record. A private instance needs no
   watch, because the server knows its owner. A count that leaves zero queues a `watch`, and one that
-  returns to zero (the entry evicted, or the cache cleared) queues an `unwatch`.
+  returns to zero (the entry evicted, or the cache cleared) queues an `unwatch`. `Session::clear()`
+  sends its `unwatch`es at once: left queued, the next read of the same topic would cancel one instead
+  of sending a `watch`, and the session after a sign-in must never rely on a watch the server was not
+  asked for under it.
     - **Watch before fetch.** `fetch` sends the queued changes first, on the same connection, so the
       server holds the watch before the read. A change committed before the read is in its value, and
       one committed after arrives as an event, which a mark during the fetch keeps.
     - The changes queued before one fetch go out as at most one `watch` and one `unwatch`. A screen
       whose queries hold different records sends one small `watch` per fetch.
     - Without a `watcher` the session still counts, so `Session::watchSet()` answers, and sends nothing.
+    - **A failed `watch` is asked for again.** A `watch` request whose exchange fails (a transport error,
+      a server error such as `rate limited`) leaves the server without its topics, so each one still
+      wanted (counted, or an extra watch) goes back into the queue, and the next flush — the next fetch —
+      sends it. A topic the server refused in its answer is not asked for again. A failed `unwatch` is
+      not repeated.
+    - **A topic past the server's bounds is never sent.** The server refuses a whole `watch` body that
+      holds one topic past `readWatchBody`'s bounds (a name over `kMaxTopicNameBytes`, inclusive limit, or
+      more than `kMaxWatchTopics` of a kind), which would stop every topic's events. Each request leaves
+      such a topic out, and the first one a session leaves out is logged at warn; a `watch` that held only
+      such topics is not sent, while a `replace: true` set always is.
     - **`Session::reconnected()`**, and every `resync`, sends the whole set with `replace: true`, which
       supersedes anything queued, then marks every entry but an `evaluate` one stale. A mounted entry
       refetches, and an entry whose fetch is in flight fetches once more when it settles: that fetch
@@ -245,8 +262,14 @@ canonical body is the body's JSON with record fields in name order.
 - **A mark during a fetch is kept.** `Session::markStale` marks an entry stale. While the entry's fetch is
   in flight, it also sets `refetchAfter`. That fetch may have read before the change, so when it settles
   the entry keeps its new value, stays stale, and fetches once more through a mounted query that uses it.
-  A success never clears a mark that arrived during the fetch. An entry no query uses when its fetch
-  settles stays stale, and fetches when a query mounts on it.
+  A success never clears a mark that arrived during the fetch, and neither does a failure: a failed fetch
+  with `refetchAfter` set fetches once more as a successful one does, since the change or the reconnect
+  that marked it may be what cures the failure. An entry no query uses when its fetch settles stays
+  stale, and fetches when a query mounts on it.
+- **A shared fetch outlives the screen that sent it.** Queries with one key share one entry and one fetch, sent
+  through the channel of the query that asked first. When that channel closes with its screen and fails the call
+  with `HandlerDestroyedError`, the failure is not the read's: the entry is never put in error, and fetches again
+  through a query still mounted on it, or when one mounts.
 - **Eviction.** An entry no mounted query uses is dropped `keepUnused` after its last user left. Without
   a scheduler, entries are kept.
 - **Secrets.** An action's `secretFields` are removed from what its entry keeps.
@@ -386,7 +409,9 @@ its target does not resolve, and when the host does not support it.
   `Session::backendChanged` runs, in one batch, every mounted screen's and the app root's `onBackendChange`, then
   marks every entry stale and refetches the mounted queries, and sets `{"env": "backend"}`; the command then
   succeeds. A failed switch is reported as `backendSwitchFailed: reason`, fails the command and refetches nothing.
-  A switch that commits after its screen is gone touches nothing of it.
+  A switch belongs to the session, not to the screen that asked: one that commits after that screen is
+  gone still runs `Session::backendChanged` for every open screen, while the asking screen's own
+  commands after it do not run. A failed switch whose screen is gone is not reported.
 - `set` of `app.name` writes the app root's state (below); with no app root it goes to the host's
   `setAppValue`.
 - `setLocale` replaces the session's locale and installs the locale table's number, money and date facts
@@ -395,8 +420,14 @@ its target does not resolve, and when the host does not support it.
   inside the mutation's `onSuccess`, before they are removed); `signOut` clears the cache.
 - `upload` marks its transfer pending, follows the host's progress, and on success runs its mutation
   with the file reference added to the mutation's body under `as` (`file` by default). A body cannot
-  name the reference itself, since a mutation's body is checked where the mutation is declared.
-- `download` to `preview` writes the local reference to the state it names.
+  name the reference itself, since a mutation's body is checked where the mutation is declared. A
+  transfer follows one upload at a time: an `upload` into a transfer that is still pending is reported
+  as ``upload: `id` is still uploading``, fails its command and never reaches the host. A file that
+  arrives while its `exclusive` mutation is still running would be refused by it and left on the server
+  with nothing referring to it: that is reported as ``upload: `m` is still running, so the uploaded file
+  is not attached``, set as the transfer's `error`, and fails the command.
+- `download` to `preview` writes the local reference to the state it names. Of two previews into one state the
+  later one sent is shown: a reply that is not the latest preview's is never written, whatever order they arrive in.
 - **Inline bytes.** `upload` with `"into": "bytes"` asks the host's `readFile` with the session's cap, refuses a
   reply over the cap even when the host did not, and runs the mutation with `as` (default `file`) set to the bytes
   in base64, and `nameAs` and `typeAs`, when given, to the file's name and media type; its transfer's `pending`,
@@ -1047,7 +1078,8 @@ position.
   shows a value, so an `int` needs no `format` call; `null` marks nothing, and a `tone` outside the five names marks
   nothing and is reported once for its path.
 - **The horizontal axis.** Without `x`, point *i* of every series sits at *i*, its element's index, so series of
-  equal length line up run by run. With `x`, a number is its value and a date or an instant its milliseconds since
+  equal length line up run by run. With `x`, a number is its value, a quantity its value in the unit of the chart's
+  first `x`, as `y` is read (one that does not convert to it is reported and left out), and a date or an instant its milliseconds since
   the epoch (a `yyyy-MM-dd` date is midnight of it in the display zone, as a date input reads it); a point whose `x`
   is `null` is left out, and one that is neither is reported and left out. Numbers mixed with dates and instants
   are reported once, and every point then sits at its index. The axis spans every position, widened by 5 % of the

@@ -81,6 +81,12 @@ public:
     void moveCursor(std::size_t position) const;
 
 private:
+    /// The text a change or a commit reports: @p payload, or for a multiline area its document's raw text, whose
+    /// no-break spaces `TextArea.text` gives back as plain ones.
+    [[nodiscard]] QString reportedText(QVariant const& payload) const;
+    /// A handler of the area's text that reports what `reportedText` reads.
+    [[nodiscard]] std::function<void(QVariant const&)> areaHandler(std::function<void(std::string)> handler) const;
+
     bool _multiline;
 };
 
@@ -1013,6 +1019,8 @@ private:
     QHash<TableRowImpl const*, QPointer<QQuickItem>> _editors;
     /// Each row's effective spans, as last told.
     std::unordered_map<ItemBase const*, std::vector<ui::RowSpan>> _spans;
+    /// The columns the mount shows, in the order they are drawn; empty until it gives a window.
+    std::vector<std::size_t> _columnOrder;
     /// Whether any row has been told it spans or is covered, so a table that never spans does no work.
     bool _planned = false;
     /// Whether a row came, went or moved, or was told its spans, since the last settle.

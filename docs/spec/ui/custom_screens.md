@@ -542,7 +542,7 @@ words the controller's outcomes (`describe`) for `notify`.
 | The draft bar | `draft_bar_<id>` | Shown while the tab holds a draft: "Draft — not saved", that forms on a draft change real data, the last refusal of a save (`draft_message_<id>`), **Save** (`draft_save_<id>`, for a draft of the person's own custom screen), **Save as…**, **Source**, **Discard** |
 | The tools row | `screen_tools_<id>` | Shown while the tab holds none: **Open as** (`open_as_<id>`), **Source** (`source_button_<id>`) and **Remove** (`remove_<id>`, for a screen of the person's own) |
 | The source view | `source_dialog` | A sheet, so the editor has the window: the document's JSON pretty-printed (`prettyJson`: indent 2, a container that fits in about 100 columns on one line, members in their order, scalars as written) in a monospace editor (`source_text`, `wrap: false`: its lines stay whole and it scrolls sideways), the refusal (`source_refusal`), a status line ("Checking…", "Saving…"), **Preview**, **Save as…**, **Check and save** (`source_save`, a stored screen of the person's own), **Close** |
-| The save dialog | `save_as_dialog` | The name (`save_as_title`), the refusal, **Save**, **Cancel** |
+| The save dialog | `save_as_dialog` | The name (`save_as_title`), the refusal, **Save**, **Cancel**. A save's answer closes, or shows its refusal in, only the dialog that asked: one opened since, for any tab, is left as it is |
 | The removal | `remove_dialog` | Asks "Remove <title>?" once: the refusal (`remove_message`), **Remove** (`remove_confirm`), **Cancel** (`remove_cancel`) |
 
 - **Source** shows the open draft's text, a custom screen's stored text (fetched again when the cache dropped it), or
@@ -556,7 +556,7 @@ words the controller's outcomes (`describe`) for `notify`.
   pointer names in the text as the person left it (`pointerOffset`, `lineAt`); choosing it moves the cursor there
   (`Mounted::placeCursor`); a refusal about the document as a whole names no place and leaves the cursor. The client's checks are fast feedback; the server's decide.
 - **Save as…** asks a name, saves the draft (from the source view, it previews first, so nothing is saved the person
-  has not seen mounted), ends the draft and opens the saved screen in the tab's place, with the same params
+  has not seen mounted; a dialog cancelled while that check runs saves nothing), ends the draft and opens the saved screen in the tab's place, with the same params
   (`WorkspaceModel::openInPlace`). The saved document is stored, so the old screen closes without asking when the
   draft was all that kept it dirty; otherwise its close guard decides. When the screen stays open the tab stays a
   draft as it was (bar, text, generation) and the person is told the document is saved but stays a draft there until
@@ -571,7 +571,8 @@ words the controller's outcomes (`describe`) for `notify`.
 - **Remove** is offered on a listed custom screen of the person's own (`mine`) while custom screens are offered, the
   screens **Save** may overwrite; whether the removal is allowed is still the store's. One confirmation asks first.
   On the answer the confirmation closes and every tab that shows the screen opens its base in its place, with the
-  tab's params (`WorkspaceModel::openInPlace`), so a tab never shows a screen that is gone. A tab that is dirty goes to
+  tab's params (`WorkspaceModel::openInPlace`), so a tab never shows a screen that is gone. When another tab already
+  shows the base with those params, that tab is focused and the tab on the removed screen closes. A tab that is dirty goes to
   its close guard; one the person keeps open stays on the removed screen and the person is told. A refusal stays in
   the confirmation, as the store worded it, and nothing changes.
 - **Discard** mounts the screen's own document again (`discardDraft`), fetching a custom screen's first when the cache

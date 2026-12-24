@@ -26,6 +26,25 @@ MorphWidget {
     Accessible.role: Accessible.Tree
     Accessible.name: root.label
 
+    // A scroll around the tree follows the focused item, which is the tree whatever row has the focus, so the focused
+    // row is revealed here. Once the turn is over: the scroll has then followed the tree, and new rows have a place.
+    onFocusedIndexChanged: Qt.callLater(root.revealFocusedRow)
+    onActiveFocusChanged: Qt.callLater(root.revealFocusedRow)
+    function revealFocusedRow() {
+        const row = root.focusedIndex >= 0 ? column.children[root.focusedIndex] ?? null : null
+        if (!root.activeFocus || !row)
+            return
+        for (let up = root.parent; up; up = up.parent)
+            root.revealIn(up, row)
+    }
+
+    // Asks `ancestor` to scroll `row` into view when it scrolls. The parameter is untyped because an ancestor is any
+    // item, and only some of them have `revealRect`.
+    function revealIn(ancestor: var, row: Item) {
+        if (typeof ancestor.revealRect === "function")
+            ancestor.revealRect(root, 0, row.y, root.width, row.height)
+    }
+
     ColumnLayout {
         id: column
         anchors.fill: parent
@@ -102,39 +121,44 @@ MorphWidget {
         }
     }
 
-    Keys.onPressed: event => {
-        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+    // The tree's own keys, after its chords (the base's handler runs both): plain keys, or exactly Ctrl with an arrow
+    // for a move, so an ancestor's chord with other modifiers still reaches it.
+    function ownKey(event: var): bool {
+        const mods = event.modifiers & ~Qt.KeypadModifier
+        const plain = mods === Qt.NoModifier
+        const ctrl = mods === Qt.ControlModifier
         let name = ""
         switch (event.key) {
         case Qt.Key_Up:
-            name = ctrl ? "moveUp" : "up"
+            name = ctrl ? "moveUp" : plain ? "up" : ""
             break
         case Qt.Key_Down:
-            name = ctrl ? "moveDown" : "down"
+            name = ctrl ? "moveDown" : plain ? "down" : ""
             break
         case Qt.Key_Left:
-            name = ctrl ? "moveOut" : "left"
+            name = ctrl ? "moveOut" : plain ? "left" : ""
             break
         case Qt.Key_Right:
-            name = ctrl ? "moveIn" : "right"
+            name = ctrl ? "moveIn" : plain ? "right" : ""
             break
         case Qt.Key_Home:
-            name = "home"
+            name = plain ? "home" : ""
             break
         case Qt.Key_End:
-            name = "end"
+            name = plain ? "end" : ""
             break
         case Qt.Key_Asterisk:
-            name = "openSiblings"
+            // Shift is how most layouts type the asterisk.
+            name = plain || mods === Qt.ShiftModifier ? "openSiblings" : ""
             break
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            name = "enter"
+            name = plain ? "enter" : ""
             break
         }
-        if (name !== "") {
-            root.fire("key", name)
-            event.accepted = true
-        }
+        if (name === "")
+            return false
+        root.fire("key", name)
+        return true
     }
 }

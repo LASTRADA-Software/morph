@@ -333,8 +333,9 @@ ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
     : ItemWidget{context, QStringLiteral("MorphImage"), parent} {
     relay().on(QStringLiteral("press"), [this](QVariant const& point) { pressed(point); });
     relay().on(QStringLiteral("region"), [this](QVariant const& regionId) {
-        if (_onRegion) {
-            _onRegion(toUtf8(regionId.toString()));
+        // A copy: the handler may destroy this widget, and with it the stored handler.
+        if (auto const onRegion = _onRegion) {
+            onRegion(toUtf8(regionId.toString()));
         }
     });
 }
@@ -427,10 +428,12 @@ void ImageImpl::pressed(QVariant const& point) {
         return;
     }
     std::optional<std::size_t> const hit = ui::imageRegionAt(_regions, place.at(0).toDouble(), place.at(1).toDouble());
-    if (hit && _onRegion) {
-        _onRegion(_regions.at(*hit).id);
-    } else if (!hit && _onClick) {
-        _onClick();
+    if (hit) {
+        if (auto const onRegion = _onRegion) {
+            onRegion(_regions.at(*hit).id);
+        }
+    } else if (auto const onClick = _onClick) {
+        onClick();
     }
 }
 

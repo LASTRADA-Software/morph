@@ -1068,6 +1068,29 @@ TEST_CASE("tui dialog: the footer is the bottom row, right-aligned, and stays af
     text.reset();
 }
 
+// Mutation: reserve the footer's rows for a sheet only, which lays the footer out as the content's last child and
+// gives it no row once the content is taller than the screen.
+TEST_CASE("tui dialog: content taller than the screen gives up its rows, the footer keeps the bottom one",
+          "[tui][dialog]") {
+    Harness harness{30, 10};
+    std::vector<std::string> labels;
+    for (int at = 1; at <= 12; ++at) {
+        labels.push_back(std::to_string(at));
+    }
+    Scene const scene{harness, labels};
+    auto const ok = harness.make<ButtonImpl>(&scene.dialog->footer());
+    ok->setLabel("OK");
+    scene.dialog->setOpen(true);
+    Rows const rows = harness.draw();
+    REQUIRE(rows.size() >= 3);
+    std::size_t bottom = rows.size() - 1;
+    while (bottom > 0 && !rows.at(bottom).contains("└")) {
+        --bottom;
+    }
+    REQUIRE(bottom > 0);
+    CHECK(rows.at(bottom - 1).contains("[ OK ]"));
+}
+
 // Mutation: leave the content's areas where they start without a description (the first child overlaps the rule).
 TEST_CASE("tui dialog: a description takes the first row inside the frame, a rule the second, then the content",
           "[tui][dialog]") {

@@ -826,7 +826,9 @@ Row Workspace::buildHeadLead(WorkspaceTabId tab, LeadPlacement place) const {
             }
             return placed;
         },
-        [](PlacedBadge const& placed) { return Key{static_cast<std::int64_t>(placed.index)}; },
+        // The icon is read once when a badge is made, so it is part of the key: a badge whose place now holds another
+        // icon (one before it was hidden) is made again, while its text and tone follow in place.
+        [](PlacedBadge const& placed) { return Key{std::to_string(placed.index) + ":" + placed.badge.icon}; },
         [suffix](reactive::Signal<PlacedBadge> const& placed) {
             Badge badge{
                 .tone = Prop<Tone>{[&placed] { return placed.get().badge.tone; }},

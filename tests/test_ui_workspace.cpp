@@ -69,6 +69,14 @@ constexpr std::string_view kHeaded = R"({
   "state": { "stage": { "init": "Editing" } },
   "view": { "kind": "text", "testId": "body", "text": { "ref": "stage" } } })";
 
+/// A screen whose first status badge hides when its state clears, so the second takes its place.
+constexpr std::string_view kLockBadge = R"({
+  "vocab": "ui/1", "id": "lockbadge", "title": "Record",
+  "status": [ { "text": "Locked", "icon": "lock", "visible": { "ref": "locked" } },
+              { "text": "Draft", "icon": "edit" } ],
+  "state": { "locked": { "init": true } },
+  "view": { "kind": "button", "testId": "unlock", "label": "unlock", "onClick": [ { "set": "locked", "value": false } ] } })";
+
 /// A screen whose head gives its subtitle as runs beside the plain line an older client draws.
 constexpr std::string_view kRunHead = R"({
   "vocab": "ui/1", "id": "runhead", "title": "Instrument",
@@ -309,6 +317,7 @@ private:
             {"draft", loadOrFail(kDraft, morph::ui::testing::corpusCatalog())},
             {"headed", loadOrFail(kHeaded, morph::ui::testing::corpusCatalog())},
             {"runhead", loadOrFail(kRunHead, morph::ui::testing::corpusCatalog())},
+            {"lockbadge", loadOrFail(kLockBadge, morph::ui::testing::corpusCatalog())},
             {"titled", loadOrFail(kTitled, morph::ui::testing::corpusCatalog())},
             {"badtitle", loadOrFail(kBadTitle, morph::ui::testing::corpusCatalog())},
             {"eyebrowruns", loadOrFail(kEyebrowRuns, morph::ui::testing::corpusCatalog())},
@@ -1643,4 +1652,21 @@ TEST_CASE("workspace: closing the others of a tab past the last one closes every
     CHECK(outcome == true);
     CHECK(shell.tabs().empty());
     CHECK(shell.record().empty());
+}
+
+// Mutation: key the head's badges by their place alone in Workspace::buildHeadRow (the badge that takes the hidden
+// one's place keeps its icon).
+TEST_CASE("workspace: a badge that takes a hidden badge's place shows its own icon", "[ui][workspace]") {
+    Harness harness;
+    Host host{harness, std::nullopt};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    REQUIRE(shell.open("lockbadge", {}) == 0U);
+    harness.settle();
+    CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "text") == "Locked");
+    CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "icon") == "lock");
+    harness.backend.click(harness.byTestId("Button", "unlock"));
+    harness.settle();
+    CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "text") == "Draft");
+    CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "icon") == "edit");
+    CHECK_FALSE(harness.backend.find("Badge", "testId", "head_status_1").has_value());
 }

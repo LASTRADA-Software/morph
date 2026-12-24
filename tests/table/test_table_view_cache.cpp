@@ -340,7 +340,8 @@ TEST_CASE("view cache: the bound evicts least recently used", "[table][views]") 
     }
     auto const source = tabletest::makeSource({tabletest::col("a", ColumnKind::Integer)}, std::move(rows));
     auto const snapshot = source->snapshot();
-    ViewCache views{ViewCacheOptions{.maxBytes = 2UZ * 4 * 10'000, .onCompute = {}}};
+    auto const maxBytes = 2 * ((4UZ * 10'000) + ViewCache::overheadBytes(keyOf("three")));
+    ViewCache views{ViewCacheOptions{.maxBytes = maxBytes, .onCompute = {}}};
     auto const compute = [&]() -> std::expected<ViewComputation, TableError> {
         ViewComputation out;
         out.view.rows.resize(10'000);
@@ -352,7 +353,7 @@ TEST_CASE("view cache: the bound evicts least recently used", "[table][views]") 
         REQUIRE(views.find(keyOf(name), snapshot, {}, compute).has_value());
     }
     CHECK(views.stats().evictions == 1);
-    CHECK(views.stats().bytes <= std::size_t{2} * 4 * 10'000);
+    CHECK(views.stats().bytes <= maxBytes);
     REQUIRE(views.find(keyOf("three"), snapshot, {}, compute).has_value());
     REQUIRE(views.find(keyOf("two"), snapshot, {}, compute).has_value());
     CHECK(views.stats().computations == 3);
@@ -383,7 +384,9 @@ TEST_CASE("view cache: the bound counts a view's order keys", "[table][views]") 
         keyBytes += rowIdBytes(key);
     }
     auto const entryBytes = (4 * kRows) + keyBytes;
-    ViewCache views{ViewCacheOptions{.maxBytes = 2 * entryBytes, .onCompute = {}}};
+    auto const heldBytes =
+        (2 * entryBytes) + ViewCache::overheadBytes(keyOf("two")) + ViewCache::overheadBytes(keyOf("three"));
+    ViewCache views{ViewCacheOptions{.maxBytes = heldBytes, .onCompute = {}}};
     auto const compute = [&]() -> std::expected<ViewComputation, TableError> {
         ViewComputation out;
         out.view.rows.resize(kRows);
@@ -396,7 +399,22 @@ TEST_CASE("view cache: the bound counts a view's order keys", "[table][views]") 
         REQUIRE(views.find(keyOf(name), snapshot, {}, compute).has_value());
     }
     CHECK(views.stats().evictions == 1);
-    CHECK(views.stats().bytes == 2 * entryBytes);
+    CHECK(views.stats().bytes == heldBytes);
+}
+
+// Mutation: an entry counting its view alone (a thousand views without rows count nothing, and none is evicted).
+TEST_CASE("view cache: views without rows are bounded by their keys", "[table][views]") {
+    auto const source = tabletest::makeSource({tabletest::col("a", ColumnKind::Integer)}, {});
+    auto const snapshot = source->snapshot();
+    constexpr std::size_t kMaxBytes = 64U << 10U;
+    ViewCache views{ViewCacheOptions{.maxBytes = kMaxBytes, .onCompute = {}}};
+    auto const compute = [] { return std::expected<ViewComputation, TableError>{ViewComputation{}}; };
+    for (int query = 0; query < 100; ++query) {
+        REQUIRE(views.find(keyOf(std::string(10'000, 'f') + std::to_string(query)), snapshot, {}, compute));
+        CHECK(views.stats().bytes <= kMaxBytes);
+    }
+    CHECK(views.stats().bytes >= 2UZ * 10'000);  // the latest is held, with both copies of its key
+    CHECK(views.stats().evictions >= 96);
 }
 
 // Mutation: a keyed query bypassing the cache (it computes the view again).
@@ -472,7 +490,8 @@ std::expected<ViewComputation, TableError> oneRowView() {
 
 // Mutation: drop() destroying the entry under the mutex (the hit on another key waits for the snapshot's release).
 TEST_CASE("view cache: an evicted entry is released outside the mutex", "[table][views][threads]") {
-    ViewCache views{ViewCacheOptions{.maxBytes = 4, .onCompute = {}}};  // one one-row view
+    // One one-row view.
+    ViewCache views{ViewCacheOptions{.maxBytes = 4 + ViewCache::overheadBytes(keyOf("other")), .onCompute = {}}};
     std::atomic<bool> entered{false};
     std::promise<void> release;
     auto const releaseFuture = release.get_future().share();

@@ -249,6 +249,12 @@ MorphItem {
 
     // Runs the chord a key is, when this widget declares it; returns whether it did. A control calls it before its
     // own handling of a key, so a chord declared on the very node takes that key from the control.
+    // Whether a key press carries no modifier but the keypad's: a control's own Enter or Space is the plain key, so a
+    // chord with modifiers reaches the ancestor that declares it.
+    function plainKey(event: var): bool {
+        return (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
+    }
+
     function takeOwnChord(event: var): bool {
         return root.chords.length > 0 && root.question("chord", [event.key, event.modifiers])
     }

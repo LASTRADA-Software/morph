@@ -832,11 +832,8 @@ std::optional<Measure> measureOf(Cell const& cell, UnitRegistry const* units) {
     return std::nullopt;
 }
 
-namespace {
-
-// A decimal written out to every place its value has, when it has finitely many within `kMaxDecimalPlaces`; else to
-// its own places. A key's places are those of its operands, not of its value: a quantity's canonical amount is
-// `amount * toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
+// A key's places are those of its operands, not of its value: a quantity's canonical amount is `amount *
+// toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
 std::string exactDecimal(math::Rational value) {
     constexpr std::uint64_t kTen = 10;
     auto const denominator = static_cast<std::uint64_t>(value.denominator);
@@ -851,8 +848,6 @@ std::string exactDecimal(math::Rational value) {
     }
     return units::detail::formatRationalDecimal(value);
 }
-
-}  // namespace
 
 DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, ColumnInfo const& info,
                             KeyColumn const& keys, std::uint32_t row, DateBucket bucket, UnitRegistry const* units) {

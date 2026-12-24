@@ -288,6 +288,18 @@ of that text; a refused `register`, `attach` or `instances` settles with `wire::
 it asked for is simply not its principal's to have. The classification is of that exact text only: a different
 message that merely starts with it is an ordinary failure, and so is an `ActionRefusal`, whatever its message says.
 
+### Bytes that are not UTF-8
+
+`encode` always returns valid UTF-8. A string field may hold bytes that are not
+UTF-8: a parse error's text quotes a window of the body cut by bytes, which can
+end inside a character, and a model's result or refusal text can come from a
+source in another encoding. Every receiver refuses a message that is not UTF-8
+and ends the connection (see [Binary frames](#binary-frames)), so one
+such reply would fail every call in flight on it. `encode` therefore replaces
+each byte that does not start a complete, valid sequence with U+FFFD; valid
+text is written unchanged. The replacement happens in `encode` alone, so the
+socket and Qt transports send the same bytes.
+
 ### Control bytes in string fields
 
 `encode` writes with `detail::EscapingWriteOpts`, a `glz::opts` refinement that

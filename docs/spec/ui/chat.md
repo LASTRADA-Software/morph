@@ -238,6 +238,11 @@ It is not refused, because working-copy edits legitimately opt out and the later
 Finished turns are kept, a few per principal, so a client that lost the last event can read how one ended. A principal
 reading a turn that is not theirs gets the same empty answer as for one that does not exist.
 
+**An empty principal is its connection.** On a server that does not authenticate, every visitor's principal is empty,
+which names nobody. The turns, conversations, transcriptions and limits of a request with an empty principal must be
+those of its connection alone: no other connection reads, continues, counts against or ends them, and they end with
+the connection, so a visitor who reconnects starts a new conversation.
+
 ## Conversations
 
 `conversations.hpp`. One conversation per principal, screen and identity. A screen's identity value is already what "this
@@ -245,6 +250,9 @@ record" means to a document, so a different record starts a fresh conversation a
 screen with no record has one conversation per principal.
 
 `ChatLimits` bounds them. `idleRetention` ends a conversation left untouched, and reading one counts as touching it. The
+time limits (`idleRetention`, `transcriptionRetention`, a clip's `maxSeconds`) are compared without converting the limit
+into the steady clock's unit when it does not fit there (`chat::reachedLimit`, `chat::pastLimit`): a limit past the
+clock's range is never reached, never an overflow that ends everything at once. The
 least recently used goes past `maxConversationsPerPrincipal`. Past `maxMessagesPerConversation` or `maxConversationBytes`
 the oldest messages go,
 along with whatever would leave the history starting with anything but something a person said, since a provider refuses
@@ -336,7 +344,13 @@ session. It runs on the owner, and takes the source's exchange, the current sess
 - **The probe.** `probe()` sends `ui-chat-state` with no turn. An `ok` means this server offers this principal a chat; any
   other answer means it does not, which is not a fault to report.
 - **State beats events.** It reads `TurnState` when a turn starts, when an event says one ended, and on `resync`. What it
-  reads replaces what events built, and `TurnState::seq` says which events it already covers.
+  reads replaces what events built, and `TurnState::seq` says which events it already covers: the server must take an
+  event's number in the same step as it makes the change the event tells of, so a state holds exactly the changes up to
+  its `seq`.
+- **An announced end always ends the turn.** The server announces a turn's end once, so the read that follows is the only
+  way the turn ends. A failed read of it (an error reply, a transport failure, a state that does not parse) is read
+  again, and the third failure in a row ends the turn with `the end of this turn could not be read: <reason>`, so the
+  turn never stays running. Before the end is announced, a failed read is left to the next event or `resync`.
 - **A turn is kept as its parts.** An `Entry` of a tool call carries the call's `arguments` and `ok`, and each round's text
   is its own `assistant` entry, in the order the turn made them. Events build the same parts: a `text` piece joins the
   text before it unless a tool call came between or the event says `newRound`.
@@ -405,7 +419,8 @@ and only while that tab is open and still shows the screen the turn was about; t
 
 The client shell mounts the document in `ShellFrame::chatSlot()`. It shows the slot only after a probe finds a chat, selects the
 active tab's conversation as tabs change, and forwards the source's events and reconnects to the `ChatClient`. A sign-out
-sends `ui-chat-end` first and continues when that is answered or fails. The panel is hidden in the frame's compact form,
+sends `ui-chat-end` first, whatever the last probe answered, and continues when that is answered or fails;
+`ChatClient::forget()` drops the conversations without asking the server, which a sign-in does. The panel is hidden in the frame's compact form,
 which has no width to spare beside the page.
 
 The panel shows on every screen with a document. A screen built around a working copy, whose edits are not stored until a

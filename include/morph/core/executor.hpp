@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "../attributes.hpp"
+#include "detail/saturating_deadline.hpp"
 #include "detail/task_queue.hpp"
 #include "logger.hpp"
 #include "profiler.hpp"
@@ -275,13 +276,22 @@ public:
     /// posted tasks that could never run (every `post()` would hang forever), so
     /// `ThreadPoolExecutor(0)` yields a usable single-worker pool rather than a
     /// silently dead one.
+    ///
+    /// When a thread cannot be started, the ones already running are stopped and
+    /// joined, and the `std::system_error` reaches the caller.
     /// @param n Number of threads to spawn. Values below 1 are clamped to 1.
     /// @param options How idle workers wait; see `PoolOptions`.
     explicit ThreadPoolExecutor(std::size_t n, PoolOptions options = {})
         : _options{std::move(options)}, _maxSpinners{spinnersAllowed(_options, detail::usableProcessors())} {
         std::size_t const workers = n == 0 ? 1 : n;
-        for (std::size_t i = 0; i < workers; ++i) {
-            _workers.emplace_back([this] { loop(); });
+        try {
+            for (std::size_t i = 0; i < workers; ++i) {
+                _workers.emplace_back([this] { loop(); });
+            }
+        } catch (...) {
+            // The destructor of a half-made pool does not run, and destroying a joinable thread ends the process.
+            stopWorkers();
+            throw;
         }
     }
 
@@ -297,15 +307,7 @@ public:
     /// Tasks `post()`ed concurrently with or after destruction race this and may
     /// be silently lost.
     ~ThreadPoolExecutor() override {
-        _stop.store(true, std::memory_order_seq_cst);
-        {
-            // Under the lock, so that no worker is between reading `_stop` and waiting.
-            std::scoped_lock const lock{_m};
-            _cv.notify_all();
-        }
-        for (auto& worker : _workers) {
-            worker.join();
-        }
+        stopWorkers();
         // A poster that wakes a worker counts itself before it publishes its
         // task, and that task has run: the count stays above zero until the
         // poster is done with `_m` and `_cv`.
@@ -355,6 +357,19 @@ public:
     }
 
 private:
+    // Tells every started worker to end once the queue is empty, and joins it.
+    void stopWorkers() {
+        _stop.store(true, std::memory_order_seq_cst);
+        {
+            // Under the lock, so that no worker is between reading `_stop` and waiting.
+            std::scoped_lock const lock{_m};
+            _cv.notify_all();
+        }
+        for (auto& worker : _workers) {
+            worker.join();
+        }
+    }
+
     // What the workers that run no task are doing, in one word so that a worker
     // moves from one count to another in one step: idle (registered to sleep,
     // not woken), woken (chosen by a waker, not running yet), spinning.
@@ -574,9 +589,10 @@ public:
     /// the next task.
     ///
     /// Must be called from the thread that "owns" this executor.
-    /// @param timeout Maximum wall-clock time to spend draining.
+    /// @param timeout Maximum wall-clock time to spend draining. A timeout past the clock's range waits for
+    ///                tasks without end, as a timeout that long means.
     void runFor(std::chrono::milliseconds timeout) {
-        auto deadline = std::chrono::steady_clock::now() + timeout;
+        auto const deadline = ::morph::async::detail::saturatingDeadline(std::chrono::steady_clock::now(), timeout);
         while (std::chrono::steady_clock::now() < deadline) {
             std::function<void()> task;
             {

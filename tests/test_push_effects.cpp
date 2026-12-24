@@ -1035,3 +1035,26 @@ TEST_CASE("derived_from_an_unregistered_type_throws", "[push][records]") {
     CHECK_THAT(message, Catch::Matchers::ContainsSubstring("record `D_Loose` is derived from"));
     CHECK_THAT(message, Catch::Matchers::ContainsSubstring("which is not a registered record"));
 }
+
+// Mutation: take any object holding the key member for a record -> the map is reported as one key, `{"id":1}`, and
+// its rows are not visited.
+TEST_CASE("updates keys: a map entry named like the key field is an entry, not the record's key", "[push][effects]") {
+    auto const keysOf = [](std::string_view result) {
+        morph::effects::detail::ResultJson json;
+        REQUIRE_FALSE(glz::read_json(json, result));
+        std::vector<glz::raw_json> keys;
+        morph::effects::detail::collectKeysAtPath(json, "rows", "id", keys);
+        std::vector<std::string> out;
+        out.reserve(keys.size());
+        for (glz::raw_json const& key : keys) {
+            out.push_back(key.str);
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    CHECK(keysOf(R"({"rows":{"id":{"id":1},"b":{"id":2}}})") == std::vector<std::string>{"1", "2"});
+    CHECK(keysOf(R"({"rows":{"id":[{"id":3}],"b":{"id":4}}})") == std::vector<std::string>{"3", "4"});
+    // A record's key is a scalar, whatever its type.
+    CHECK(keysOf(R"({"rows":{"id":"k","name":"n"}})") == std::vector<std::string>{R"("k")"});
+    CHECK(keysOf(R"({"rows":{"id":null}})").size() == 1U);
+}

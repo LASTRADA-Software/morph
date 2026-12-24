@@ -1006,15 +1006,48 @@ public:
     /// re-enter `operator+=`'s saturating path. Calling this without that
     /// check is undefined on overflow -- the check is the precondition.
     /// @param rhs Value to add.
-    constexpr void addAssignChecked(const Rational& rhs) noexcept { addAssignUnchecked(rhs); }
+    /// @return `false`, with `*this` unchanged, when the exact numerator is
+    ///         `INT64_MIN`, which the canonical form clamps and so cannot hold
+    ///         exactly.
+    [[nodiscard]] constexpr bool addAssignChecked(const Rational& rhs) noexcept {
+        auto const scale = scaleFactorsFor(rhs);
+        if ((numerator * scale.rightScaled) + (rhs.numerator * scale.leftScaled) ==
+            std::numeric_limits<std::int64_t>::min()) {
+            return false;
+        }
+        addAssignUnchecked(rhs);
+        return true;
+    }
 
     /// @brief Applies `-=`'s arithmetic, having already proven it cannot overflow.
     /// @param rhs Value to subtract.
-    constexpr void subAssignChecked(const Rational& rhs) noexcept { subAssignUnchecked(rhs); }
+    /// @return `false`, with `*this` unchanged, when the exact numerator is `INT64_MIN`.
+    [[nodiscard]] constexpr bool subAssignChecked(const Rational& rhs) noexcept {
+        auto const scale = scaleFactorsFor(rhs);
+        if ((numerator * scale.rightScaled) - (rhs.numerator * scale.leftScaled) ==
+            std::numeric_limits<std::int64_t>::min()) {
+            return false;
+        }
+        subAssignUnchecked(rhs);
+        return true;
+    }
 
     /// @brief Applies `*=`'s arithmetic, having already proven it cannot overflow.
     /// @param rhs Value to multiply by.
-    constexpr void mulAssignChecked(const Rational& rhs) noexcept { mulAssignUnchecked(rhs); }
+    /// @return `false`, with `*this` unchanged, when the exact numerator is `INT64_MIN`.
+    [[nodiscard]] constexpr bool mulAssignChecked(const Rational& rhs) noexcept {
+        auto const absoluteLeftNumerator = numerator < 0 ? -numerator : numerator;
+        auto const absoluteRightNumerator = rhs.numerator < 0 ? -rhs.numerator : rhs.numerator;
+        auto const crossDivisorOne = std::gcd(absoluteLeftNumerator, rhs.denominator);
+        auto const crossDivisorTwo = std::gcd(absoluteRightNumerator, denominator);
+        if (crossDivisorOne != 0 && crossDivisorTwo != 0 &&
+            (numerator / crossDivisorOne) * (rhs.numerator / crossDivisorTwo) ==
+                std::numeric_limits<std::int64_t>::min()) {
+            return false;
+        }
+        mulAssignUnchecked(rhs);
+        return true;
+    }
 
     /// @brief Whether `*this + rhs` would overflow any intermediate or the result.
     /// @param rhs The addend.
@@ -1253,6 +1286,9 @@ static_assert(std::is_standard_layout_v<Rational>);
 /// perfectly representable, which is exactly the case a caller cannot spot by
 /// inspecting the answer.
 ///
+/// An exact numerator of `INT64_MIN` is an overflow too, in every checked form:
+/// the canonical form clamps it one ulp toward zero, so it cannot be held exactly.
+///
 /// @param lhs Left addend.
 /// @param rhs Right addend.
 /// @return The exact sum, or `unexpected(RationalError::Overflow)`.
@@ -1262,7 +1298,9 @@ static_assert(std::is_standard_layout_v<Rational>);
         return std::unexpected(RationalError::Overflow);
     }
     auto result = lhs;
-    result.addAssignChecked(rhs);
+    if (!result.addAssignChecked(rhs)) {
+        return std::unexpected(RationalError::Overflow);
+    }
     return result;
 }
 
@@ -1278,7 +1316,9 @@ static_assert(std::is_standard_layout_v<Rational>);
         return std::unexpected(RationalError::Overflow);
     }
     auto result = lhs;
-    result.subAssignChecked(rhs);
+    if (!result.subAssignChecked(rhs)) {
+        return std::unexpected(RationalError::Overflow);
+    }
     return result;
 }
 
@@ -1295,7 +1335,9 @@ static_assert(std::is_standard_layout_v<Rational>);
         return std::unexpected(RationalError::Overflow);
     }
     auto result = lhs;
-    result.mulAssignChecked(rhs);
+    if (!result.mulAssignChecked(rhs)) {
+        return std::unexpected(RationalError::Overflow);
+    }
     return result;
 }
 

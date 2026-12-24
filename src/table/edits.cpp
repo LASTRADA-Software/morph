@@ -272,6 +272,22 @@ void CellEdits::rowAbsent(RowId const& row) {
     }
 }
 
+void CellEdits::forgetRows() {
+    std::unordered_set<RowId> rows;
+    for (auto const& [row, cells] : _cells) {
+        rows.insert(row);
+    }
+    for (auto const& [row, cells] : _errors) {
+        rows.insert(row);
+    }
+    for (auto const& [row, flights] : _rowQueues) {
+        rows.insert(row);
+    }
+    for (RowId const& row : rows) {
+        rowAbsent(row);
+    }
+}
+
 void CellEdits::moveRow(RowId const& from, RowId const& destination) {
     if (from == destination) {
         return;
@@ -531,11 +547,14 @@ void CellEdits::settleRow(std::uint64_t flightId, std::expected<void, std::vecto
                 if (dropped(cell.column)) {
                     continue;
                 }
-                eraseError(row, cell.column);
                 CellState& state = _cells[row][cell.column];
+                bool const sent = at < settled.drafts.size() && state.draft == settled.drafts.at(at);
+                // The success answers the draft that was sent: a newer draft typed since keeps its own error.
+                if (!state.draft || sent) {
+                    eraseError(row, cell.column);
+                }
                 state.modified = true;
-                state.settled =
-                    state.draft.has_value() && at < settled.drafts.size() && state.draft == settled.drafts.at(at);
+                state.settled = state.draft.has_value() && sent;
             }
         } else {
             RowEditRequest landing = settled.request;

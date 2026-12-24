@@ -204,6 +204,10 @@ struct TableConfig {
     bool menus = true;
     /// The table's own layout, as the user or the stored state left it; none: as declared.
     std::optional<table::ColumnLayoutValue> held;
+    /// What the stored state names of columns and groups the table lacks now, as fitting it put aside. Every save
+    /// writes it back, so a column absent for this session keeps its place, width, sort and filter for when it
+    /// returns.
+    table::CarriedState carried;
     /// The document's `layout`; null while the table holds its own.
     reactive::Computed<Value>* bound = nullptr;
     /// Bumped on every change of the columns or of the held layout.
@@ -351,6 +355,7 @@ struct ModelTable {
         : version{runtime, 0},
           resets{runtime, 0},
           revision{runtime, std::string{}},
+          instance{runtime, 0},
           highlight{runtime, std::nullopt},
           message{runtime, std::string{}},
           entries{runtime, std::vector<StatusEntry>{}},
@@ -409,6 +414,10 @@ struct ModelTable {
     reactive::Signal<std::uint64_t> resets;
     /// The held description's revision; empty while none is held.
     reactive::Signal<std::string> revision;
+    /// Bumped when the model's alias names another instance: the table is mounted again over that one's rows.
+    reactive::Signal<std::uint64_t> instance;
+    /// The token of the instance the rows are read from.
+    std::string token;
     /// The highlighted row: the key `highlightKey` names and the view row a keyed fetch found it at.
     reactive::Signal<std::optional<TableHighlight>> highlight;
     /// The status line's message, the choices it offers, and what each choice runs, by its id.
@@ -418,6 +427,8 @@ struct ModelTable {
     reactive::TimerHandle messageTimer;
     /// The selection while it is of the view (`view` engaged): the element's `selection` is then empty.
     reactive::Signal<std::optional<TableSelection>> viewSelection;
+    /// The selection gestures made so far: a range whose keys arrive after a later gesture is dropped.
+    std::uint64_t selectionGestures = 0;
     /// Read first by every row's marks: the rows' retained and unmatched state is not reactive, so this is bumped
     /// after every change of it, and a row that becomes unmatched is drawn again.
     reactive::Signal<std::uint64_t> marksRevision;
@@ -470,6 +481,9 @@ struct ModelTable {
     std::unique_ptr<table::CellEdits> edits;
     /// The mounted table's cells as a grid, while an editable table is mounted.
     std::weak_ptr<ModelGridSource> editGrid;
+    /// The focused cell's error while an editable table is mounted, which the status line shows when it has no
+    /// message of its own. Tracked.
+    std::function<std::string()> focusedError;
     /// Last, so it is the first to go: no load, timer or post reaches a half-destroyed table.
     async::CallbackScope scope;
 };

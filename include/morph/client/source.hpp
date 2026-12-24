@@ -125,6 +125,7 @@ public:
 
     /// @brief Installs a sign-in (spec 6 §5): a session built from the current one with @p principal and @p token
     ///        replaced, carried by every later model call and UI-service request, then the catalog reloaded for it.
+    ///        A change of principal rejects the mutations held offline, which the new one must not send.
     /// @param principal The principal the sign-in mutation answered.
     /// @param token     The session token it answered; empty when the source's server needs none, as in process.
     /// @param done      Called once, on the owner, once the catalog for the new session is current, with whether it
@@ -169,8 +170,10 @@ public:
     ///        request carries it, the chat's turns included; and, when the source is open and its texts are for
     ///        another locale, asks the server for the texts in @p locale.
     /// @param locale The BCP 47 tag.
-    /// @param loaded Called once, on the owner, after a request for texts was answered and `texts()` reflects it;
-    ///               not called when no request was needed, nor after `close`.
+    /// @param loaded Called on the owner after a request for texts was answered and `texts()` reflects it: once for
+    ///               this call's request, and again when a reconnect asks for texts whose request did not arrive;
+    ///               not called when no request was needed, nor after `close`. Texts whose request did not arrive
+    ///               are not held, so setting the same locale again asks again.
     void setLocale(std::string locale, std::function<void()> loaded);
 
     /// @brief The catalog for the current principal: its entries, what the principal may run, and the facts.
@@ -323,6 +326,17 @@ private:
     void setOnline(bool online);
     // A connect, on the owner: `ui-hello` again once the first bundle loaded, then the listeners.
     void connected();
+    // Sends this connection's `ui-hello`. A refusal is reported once a connection and sent again after @p wait, then
+    // after longer; the answer of a hello sent again calls the connect listeners, whose watches brought no event while
+    // the connection had none negotiated.
+    void sayHello(std::chrono::milliseconds wait, bool again);
+    // Posts the connect listeners.
+    void tellConnected();
+    // Counts the connects, so an answer or a wait of an earlier connection does nothing.
+    std::uint64_t _connects = 0;
+    // The wait before a refused `ui-hello` is sent again.
+    reactive::TimerHandle _helloAgain;
+    reactive::Scheduler* _scheduler = nullptr;
     // Fetches the schemas of every model type the catalog names, then calls @p done; nothing after `close`.
     void loadSchemas(std::shared_ptr<bool> const& alive, std::function<void()> done);
     // The model types the loaded catalog names: its models, and the model of each action it has facts for.
@@ -330,9 +344,14 @@ private:
     // Asks the server for the texts in `textsLocale()`, keeps the answer in `_texts`, then calls @p done; nothing
     // after `close`.
     void loadTexts(std::shared_ptr<bool> const& alive, std::function<void()> done);
-    // The server's texts for `_textsLocale`, and the locale the last request asked for.
+    // Asks for the texts again, and calls `_textsLoaded` once they are answered.
+    void reloadTexts();
+    // The server's texts for `_textsLocale`, and the locale the last request asked for; empty when that request did
+    // not arrive, so it is asked for again.
     ui::MessageCatalogues _texts;
     std::string _textsLocale;
+    // What the last `setLocale` asked to be called once its texts are answered, also after a reconnect asks again.
+    std::function<void()> _textsLoaded;
     // Records each action's schema of one `{actionType: schema}` document; a document that does not parse adds none.
     void recordSchemas(std::string const& document);
     // The schema of each action, by action id, fetched for every model type the catalog names.

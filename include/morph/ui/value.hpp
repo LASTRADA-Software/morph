@@ -838,17 +838,28 @@ namespace detail {
     return false;
 }
 
+/// @brief Read options of a whole JSON document: only whitespace may follow its one value.
+struct WholeDocumentOpts : glz::opts {
+    /// @brief Refuse anything but whitespace after the value.
+    // NOLINTNEXTLINE(readability-identifier-naming) — the name is glaze's, not ours; the option is matched by name.
+    bool validate_trailing_whitespace = true;
+};
+
 }  // namespace detail
 
 /// @brief Parses JSON text into the document layer's JSON tree.
+///
+/// The text must be one JSON value: anything but whitespace after it is refused, so a stray closing brace never
+/// silently drops the rest of a document.
 /// @param text The JSON text.
-/// @return The tree, or the reason the text is not JSON or nests deeper than `kMaxJsonDepth`.
+/// @return The tree, or the reason the text is not one JSON value or nests deeper than `kMaxJsonDepth`.
 [[nodiscard]] inline std::expected<Json, std::string> parseJson(std::string_view text) {
     if (detail::nestsTooDeep(text)) {
         return std::unexpected("the JSON nests deeper than " + std::to_string(kMaxJsonDepth) + " levels");
     }
     Json json;
-    if (auto const error = glz::read_json(json, text)) {
+    static constexpr detail::WholeDocumentOpts kWhole{{glz::opts{.null_terminated = false}}};
+    if (auto const error = glz::read<kWhole>(json, text)) {
         return std::unexpected("not JSON: " + glz::format_error(error, text));
     }
     return json;

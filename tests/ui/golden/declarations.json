@@ -365,8 +365,7 @@
       },
       "resultFilter": {
          "kind": "value",
-         "type": "string?",
-         "default": null
+         "type": "string?"
       },
       "panels": {
          "kind": "layout"

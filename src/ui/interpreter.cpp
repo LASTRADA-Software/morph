@@ -608,13 +608,28 @@ namespace {
     return members;
 }
 
+/// @brief The key of the row a record is, when it is one.
+///
+/// A key is a scalar and a row a record: a record whose member of the key's name holds a record or a list is a map
+/// with an entry of that name, not a row, as core's walk reads it.
+/// @param record   The record.
+/// @param keyField The record's key field.
+/// @return The key, or null when the record is not a row.
+[[nodiscard]] Value const* rowKeyOf(ValueRecord const& record, std::string_view keyField) {
+    auto const found = record.find(keyField);
+    if (found == record.end() || found->second.asRecord() != nullptr || found->second.asList() != nullptr) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
 /// @brief The rows of a keyed record that a value holds at a path.
 ///
 /// A list on the way is looked through, as the result walker looks through a `std::vector`. A map adds no member to
 /// the path, and its keys can spell the next member, so a record on the way is followed through the member when it has
 /// one and through each of its values with the member still to follow. A struct searched that way only finds more rows
-/// to patch by key. At the path's end a record with the key field is a row, and a record without it is a map whose
-/// values are the rows.
+/// to patch by key. At the path's end a record with a scalar key field is a row (see `rowKeyOf`), and any other is a
+/// map whose values are rows, lists of rows or further maps.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
@@ -642,16 +657,14 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         }
         return;
     }
-    if (record->contains(keyField)) {
+    if (rowKeyOf(*record, keyField) != nullptr) {
         out.push_back(&value);
         return;
     }
-    // A map at the end of the path: its values are rows, or lists of rows.
+    // A map at the end of the path: its values are rows, lists of rows, or further maps, as core's walk reads them.
     for (auto const& [name, item] : *record) {
         static_cast<void>(name);
-        if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
-            out.push_back(&item);
-        } else if (item.asList() != nullptr) {
+        if (item.asRecord() != nullptr || item.asList() != nullptr) {
             keyedRowsAt(item, path, keyField, out);
         }
     }
@@ -700,8 +713,8 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
 
 /// @brief Patches the keyed rows in every value of a record that is a map.
 ///
-/// Below the path's end only the values that are rows or lists are followed: a record without the key field there is
-/// a member of a row, not a map of rows.
+/// Below the path's end only the values that are records or lists are followed: a record that is no row there
+/// is a further map of rows, as core's walk reads it.
 /// @param record   The record.
 /// @param path     The members still to follow from each value.
 /// @param keyField The record's key field.
@@ -714,8 +727,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     bool changed = false;
     for (auto& [name, item] : out) {
         static_cast<void>(name);
-        bool const isRow = item.asRecord() != nullptr && item.asRecord()->contains(keyField);
-        if (path.empty() && !isRow && item.asList() == nullptr) {
+        if (path.empty() && item.asRecord() == nullptr && item.asList() == nullptr) {
             continue;
         }
         changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;
@@ -747,8 +759,8 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         }
         return patched ? std::optional<Value>{Value{std::move(*patched)}} : std::nullopt;
     }
-    if (auto const key = record->find(keyField); key != record->end()) {
-        auto const row = rows.find(canonicalJson(key->second));
+    if (Value const* const key = rowKeyOf(*record, keyField)) {
+        auto const row = rows.find(canonicalJson(*key));
         return row == rows.end() ? std::nullopt : std::optional<Value>{*row->second};
     }
     return patchKeyedMembers(*record, path, keyField, rows);
@@ -1066,6 +1078,9 @@ void Session::clear() {
             detachQuery(*query);
         }
     });
+    // The unwatches go now: left queued, the next read of the same topic would cancel one instead of sending a
+    // watch, and the session after a sign-in would rely on a watch the server may never have held.
+    flushWatches();
 }
 
 void Session::prefetch(std::shared_ptr<ModelChannel> const& channel, std::string const& token,
@@ -1160,15 +1175,38 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
             })
             .onError([this, weak, generation](std::exception_ptr const& error) {
                 auto const held = weak.lock();
-                if (held && held->generation == generation) {
-                    settleFailure(*held, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
-                                  classify(error), detail::refusalValue(error));
+                if (!held || held->generation != generation) {
+                    return;
                 }
+                // Queries with one key share one fetch, sent through the channel of the query that asked first. That
+                // channel closing with its screen says nothing about the read: the entry fetches again through a
+                // query still mounted on it, or when one mounts.
+                if (channelClosed(error)) {
+                    _runtime->batch([&] {
+                        held->pending.set(false);
+                        held->stale = true;
+                        held->refetchAfter = false;
+                        refetchMounted(*held);
+                    });
+                    return;
+                }
+                settleFailure(*held, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
+                              classify(error), detail::refusalValue(error));
             });
     } catch (...) {
         std::exception_ptr const error = std::current_exception();
         settleFailure(*entry, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
                       classify(error), detail::refusalValue(error));
+    }
+}
+
+bool Session::channelClosed(std::exception_ptr const& error) {
+    try {
+        std::rethrow_exception(error);
+    } catch (::morph::backend::HandlerDestroyedError const&) {
+        return true;
+    } catch (...) {
+        return false;
     }
 }
 
@@ -1255,6 +1293,13 @@ void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::st
         entry.errorKind.set(std::move(kind));
         entry.refusal.set(std::move(refusal));
         entry.pending.set(false);
+        // A change marked while the fetch was in flight is owed a fetch whatever this one answered: the failure may
+        // be the very thing the change, or the reconnect that marked it, has since cured.
+        entry.stale = entry.refetchAfter;
+        if (entry.refetchAfter) {
+            entry.refetchAfter = false;
+            refetchMounted(entry);
+        }
     });
 }
 
@@ -1868,6 +1913,7 @@ void Session::backendChanged(std::string const& backend) {
     });
 }
 
+// NOLINTNEXTLINE(misc-no-recursion): a refetch may read another entry; each query is asked once for each change
 void Session::refetchMounted(detail::CacheEntry const& entry) {
     std::vector<detail::QueryRuntime*> const mounted = _mounted;
     for (detail::QueryRuntime* const query : mounted) {
@@ -1992,7 +2038,45 @@ void Session::countRecord(std::string const& record, int delta) {
     }
 }
 
-void Session::sendWatch(std::string_view kind, wire::WatchBody const& body) const {
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one request: what is left out, what it asks, and its two answers
+void Session::sendWatch(std::string_view kind, wire::WatchBody const& asked) const {
+    // The server refuses a whole body that holds one topic past its bounds, which would stop every topic's events;
+    // such a topic is left out, and the first one is logged. A `watch` that was all such topics is not sent, while a
+    // replacing set always is.
+    wire::WatchBody body = asked;
+    std::optional<std::string> dropped;
+    std::erase_if(body.records, [&dropped](std::string const& record) {
+        auto reason = wire::detail::checkTopicName(record, "a record name");
+        bool const refused = reason.has_value();
+        if (refused && !dropped) {
+            dropped = std::move(reason);
+        }
+        return refused;
+    });
+    std::erase_if(body.instances, [&dropped](wire::InstanceTopic const& topic) {
+        auto reason = wire::detail::checkTopicName(topic.modelType, "a model type");
+        if (!reason) {
+            reason = wire::detail::checkTopicName(topic.primary, "a primary key");
+        }
+        bool const refused = reason.has_value();
+        if (refused && !dropped) {
+            dropped = std::move(reason);
+        }
+        return refused;
+    });
+    if (body.records.size() > wire::kMaxWatchTopics || body.instances.size() > wire::kMaxWatchTopics) {
+        dropped = dropped.value_or("a watch lists more than " + std::to_string(wire::kMaxWatchTopics) + " topics");
+        body.records.resize(std::min(body.records.size(), wire::kMaxWatchTopics));
+        body.instances.resize(std::min(body.instances.size(), wire::kMaxWatchTopics));
+    }
+    if (dropped && !_watchBoundLogged) {
+        _watchBoundLogged = true;
+        ::morph::log::logWarn("a watched topic is past the server's bounds and is not watched: {}", *dropped);
+    }
+    if (body.records.empty() && body.instances.empty() && !body.replace &&
+        (!asked.records.empty() || !asked.instances.empty())) {
+        return;
+    }
     // The cache's own topics need no answer: a refused one simply sends no events. An extra watch belongs to a
     // client that cannot work without it, so a refusal of one is reported.
     std::vector<std::string> extras;
@@ -2026,12 +2110,32 @@ void Session::sendWatch(std::string_view kind, wire::WatchBody const& body) cons
             }
             answered();
         })
-        .onError([extras, answered](std::exception_ptr const& error) {
+        .onError([extras, answered, weak,
+                  body = kind == wire::kWatchKind ? body : wire::WatchBody{}](std::exception_ptr const& error) {
             for (std::string const& record : extras) {
                 ::morph::log::logWarn("the watch on `{}` failed: {}", record, detail::failureText(error));
             }
+            // A failed request leaves the server without the topics, so the ones still wanted go back into the queue
+            // and the next flush asks again.
+            if (auto const registry = weak.lock(); registry && registry->session != nullptr) {
+                registry->session->requeueWatch(body);
+            }
             answered();
         });
+}
+
+void Session::requeueWatch(wire::WatchBody const& body) {
+    for (std::string const& record : body.records) {
+        if (_recordRefs.contains(record) || _extraWatch.contains(record)) {
+            _watchRecords.insert(record);
+        }
+    }
+    for (wire::InstanceTopic const& topic : body.instances) {
+        auto key = std::pair{topic.modelType, topic.primary};
+        if (_instanceRefs.contains(key)) {
+            _watchInstances.insert(std::move(key));
+        }
+    }
 }
 
 void Session::flushWatches() {

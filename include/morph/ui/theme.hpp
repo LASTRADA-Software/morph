@@ -65,6 +65,11 @@ inline constexpr std::array<std::string_view, 16> kFrameworkIcons = {
 /// @brief The longest chain of aliases a token may resolve through.
 inline constexpr std::size_t kMaxAliasChain = 64;
 
+/// @brief The most JSON nodes (every value, member and element counts one) a resolved theme's tokens may hold
+///        together, inclusive: an alias inside a composite value copies its target's value, so without it each
+///        level of a small file could double the result.
+inline constexpr std::size_t kMaxResolvedNodes = 65536;
+
 /// @brief One token: its DTCG type and its value, which may hold aliases until the set is resolved.
 struct Token {
     /// @brief The `$type`, own or inherited; empty for an alias whose type is its target's.

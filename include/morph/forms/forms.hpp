@@ -4032,6 +4032,44 @@ template <auto MemberPtr>
     return FieldMeta{.field = detail::memberWireName<MemberPtr>(), .label = label, .help = help};
 }
 
+namespace detail {
+
+/// @brief @p quantity as the dispatch path stores it: at the field's declared precision, unless one of the units the
+///        schema offers for the field states the value exactly.
+///
+/// A person who enters 1234.5 g into a field of three places in kg saw 1234.5 g accepted; rounding it to 1.235 kg
+/// would store a value no one entered. Such a value is kept, with the fewest places from the declared ones up that
+/// write it exactly in the canonical unit, so that what it shows is what it holds; a value no decimal writes, such as
+/// 10 min in hours, keeps the declared places.
+/// @tparam Q       The `Quantity` type.
+/// @param quantity The quantity.
+/// @return The quantity to store.
+template <typename Q>
+[[nodiscard]] constexpr Q storedPrecision(Q const& quantity) {
+    Q const rounded = quantity.atDeclaredPrecision();
+    if (!quantity.hasValue() || *rounded == *quantity) {
+        return rounded;
+    }
+    for (auto const& alternative : Q::unitAlternatives()) {
+        auto const meta = units::UnitTraits<std::remove_const_t<decltype(Q::unit)>>::meta(alternative.unit);
+        auto const stated = math::checkedMul(
+            *quantity, math::Rational{math::Numerator{alternative.den}, math::Denominator{alternative.num},
+                                      math::DecimalPlaces{meta.defaultDecimals}});
+        if (!stated || math::roundToDecimalPlaces(*stated, math::DecimalPlaces{meta.defaultDecimals}) != *stated) {
+            continue;
+        }
+        for (std::uint32_t places = Q::declaredDecimals; places <= math::kMaxDecimalPlaces; ++places) {
+            if (math::roundToDecimalPlaces(*quantity, math::DecimalPlaces{places}) == *quantity) {
+                return quantity.withDecimalPlaces(math::DecimalPlaces{places});
+            }
+        }
+        return quantity.withDecimalPlaces(Q::declaredPrecision());
+    }
+    return rounded;
+}
+
+}  // namespace detail
+
 /// @brief Rounds every `Quantity` member of @p action, and of every nested
 ///        aggregate in it, to its **declared** precision, so the stored value
 ///        matches the precision the schema advertises via `x-decimalPlaces`.
@@ -4046,11 +4084,11 @@ template <auto MemberPtr>
 /// field's compile-time *declared* precision, `Quantity<U, Dec>::declaredDecimals`).
 /// Calling this on the decode path — right after `ActionTraits<A>::fromJson` and
 /// before dispatch — rounds each `Quantity` to `declaredPrecision()` so the two
-/// agree. `atDeclaredPrecision()` performs an **exact `Rational` re-rounding**
-/// (half away from zero, the rule the decimal formatter uses), so the value a
-/// handler stores is the value the form displays — not a finer one hidden behind
-/// a coarser tag. An empty `Quantity` is left empty; non-`Quantity` members are
-/// untouched.
+/// agree. A value one of the field's `x-unitAlternatives` states exactly at that unit's own places is kept instead
+/// (`detail::storedPrecision`): the form accepted it as entered. `atDeclaredPrecision()` performs an **exact
+/// `Rational` re-rounding** (half away from zero, the rule the decimal formatter uses), so the value a handler stores
+/// is the value the form displays — not a finer one hidden behind a coarser tag. An empty `Quantity` is left empty;
+/// non-`Quantity` members are untouched.
 ///
 /// This is the enforcement half of the `x-decimalPlaces` contract: the schema
 /// advertises the declared precision and the dispatch path stores at that
@@ -4078,7 +4116,7 @@ constexpr void reconcileDeclaredPrecision(A& action) {
                 [[maybe_unused]] decltype(auto) member = morph::detail::reflectedMember<Idx>(action);
                 using Member = std::remove_cvref_t<decltype(member)>;
                 if constexpr (units::isQuantity<Member> && std::is_lvalue_reference_v<decltype(member)>) {
-                    member = member.atDeclaredPrecision();
+                    member = detail::storedPrecision(member);
                 }
             };
             (retag.template operator()<I>(), ...);

@@ -1032,6 +1032,7 @@ void ValueRowsSource::assign(ValueList rows) {
         }
     }
     bool runsMoved = false;
+    bool headingsChanged = false;
     if (_group) {
         std::vector<Value> groupKeys(count);
         for (std::size_t at = 0; at < count; ++at) {
@@ -1046,6 +1047,7 @@ void ValueRowsSource::assign(ValueList rows) {
             for (std::size_t run = 0; run < _runRecords.size(); ++run) {
                 if (!(_runRecords[run] == recordsBefore[run])) {
                     updated[_runFirst[run]] = true;
+                    headingsChanged = true;
                 }
             }
         }
@@ -1054,8 +1056,9 @@ void ValueRowsSource::assign(ValueList rows) {
     _keys = std::move(keys);
     _index = std::move(index);
     _snapshot.reset();
-    bool const structural = added || dropped;
-    if (reset || (structural && (!inOrder || (added && dropped) || runsMoved)) || (!structural && runsMoved)) {
+    // Kept rows in a new order are a `Reset` whether or not a row came or went: every change below names a row by
+    // an index that holds the row it held before.
+    if (reset || !inOrder || (added && dropped) || runsMoved) {
         notify(table::RowChange{.kind = table::ChangeKind::Reset, .rows = {}});
         return;
     }
@@ -1091,6 +1094,10 @@ void ValueRowsSource::assign(ValueList rows) {
     }
     if (!changed.empty()) {
         notify(table::RowChange{.kind = table::ChangeKind::Updated, .rows = std::move(changed)});
+    }
+    if (headingsChanged && _onHeadings) {
+        auto const handler = _onHeadings;
+        handler();
     }
     // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 }
@@ -1318,6 +1325,12 @@ table::ColumnKind ValueRowsSource::kindOf(std::size_t column, Held const& held) 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `column` indexes `_columns`, and `_held` and `_infos` hold one entry per column
     if (auto const& declared = _columns[column].kind) {
         return *declared;
+    }
+    // A column with no cell to vote keeps the kind it has: rows that are empty for a moment would otherwise make it
+    // text, and the engine drops a filter whose operator text does not have (`gt`, `between`).
+    if (std::ranges::all_of(std::span{held.counts}.subspan(1), [](std::size_t count) { return count == 0; })) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `column` indexes `_columns`, and `_infos` holds one entry per column
+        return _infos[column].kind;
     }
     return detail::inferredKind(held.counts, held.votes);
 }

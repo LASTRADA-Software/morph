@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <morph/forms/blank_as.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/author.hpp>
@@ -1588,6 +1589,21 @@ TEST_CASE("MORPH_REGISTER_SCREEN enrols at static initialisation and keeps refus
     CHECK(registry.refusals().front().path == "/view");
 }
 
+// Mutation: make the screen at once in enrollScreen (it is made before the registry is read).
+TEST_CASE("enrollScreen makes the screen at the registry's first read, not at registration",
+          "[ui][author][registration]") {
+    static int made = 0;
+    CHECK(ui::enrollScreen([] {
+        ++made;
+        return ui::screen("author.deferred", [](ui::Scope&) { return ui::spacer(); });
+    }));
+    CHECK(made == 0);
+    CHECK(ui::screenRegistry().find("author.deferred") != nullptr);
+    CHECK(made == 1);
+    CHECK(ui::screenRegistry().find("author.deferred") != nullptr);
+    CHECK(made == 1);
+}
+
 // Mutation: let fieldOf throw below a value that is not a named read, as it once did; every `get` case fails.
 TEST_CASE("a field of a computed value is read with get", "[ui][author]") {
     auto const xs = ui::ref("xs");
@@ -1779,6 +1795,24 @@ TEST_CASE("a dialog's actions are written as its footer buttons, in its scope", 
     REQUIRE(emitted.has_value());
     CHECK(emitted->text.contains(
         R"("actions":[{"id":"ok","label":"OK","emphasis":"primary","onClick":[{"set":"saved","value":"yes"}]}])"));
+}
+
+// Mutation: an instant written as plain text (the init does not have its type, the `set` is refused, and `<` against
+// a timestamp is null).
+TEST_CASE("a DateTime constant is an instant wherever a constant stands", "[ui][author]") {
+    auto const instant = morph::time::DateTime::fromIso8601("2026-01-02T03:04:05Z");
+    REQUIRE(instant.has_value());
+    ui::ScreenRegistry screens;
+    auto const added = screens.add(ui::screen("author.instant", [&instant](ui::Scope& screen) {
+        auto since = screen.state("since", *instant);
+        return ui::column({ui::text({.text = "early"}).visible(since < *instant),
+                           ui::button({.label = "Reset", .onClick = {ui::set(since, *instant)}})});
+    }));
+    INFO((added ? std::string{} : added.error().message()));
+    CHECK(added.has_value());
+    std::string const one = text(ui::AnyHandle{*instant});
+    CHECK(one.contains(R"("as":"timestamp")"));
+    CHECK(text(ui::AnyHandle{std::vector<morph::time::DateTime>{*instant}}).contains(R"("as":"list<timestamp>")"));
 }
 
 // Mutation: leave `spans` out of text() (the node is written without its runs).
@@ -2010,4 +2044,45 @@ TEST_CASE("pinned says the page is headJoined only for an inset page whose top b
     CHECK_FALSE(text(bottomOnly).contains("headJoined"));
     ui::Node const flush = ui::pinned(ui::text({.text = "body"}), {.top = ui::text({.text = "bar"}), .inset = 0});
     CHECK_FALSE(text(flush).contains("headJoined"));
+}
+
+// Mutation: drop the check of the stack-only options in ui::grid (a grid given `pageEdge` is written without it, and
+// the loader ignores what it does not read, so the edge is lost silently).
+TEST_CASE("author: a grid given an option only a row or column has throws, and its `selected` is refused at load",
+          "[ui][author]") {
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.pageEdge = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.headJoined = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.wrap = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.divided = true}), ui::AuthoringError);
+    CHECK_THROWS_AS(ui::grid(ui::Nodes{}, {.padding = ui::AnyHandle{std::int64_t{2}}}), ui::AuthoringError);
+    auto const refused = refusalOf(ui::screen("author.selectedGrid", [](ui::Scope&) {
+        return ui::grid({ui::text({.text = "x"})}, {.columns = 2, .selected = ui::AnyHandle{true}});
+    }));
+    CHECK(refused.has_value());
+    auto const plain = refusalOf(ui::screen(
+        "author.plainGrid", [](ui::Scope&) { return ui::grid({ui::text({.text = "x"})}, {.columns = 2}); }));
+    INFO((plain ? plain->message() : std::string{}));
+    CHECK_FALSE(plain.has_value());
+}
+
+// Mutation: cast the integer in ui::documentInteger without checking its range (the largest unsigned integer becomes
+// -1 in the document).
+TEST_CASE("author: an unsigned literal past the document's 64-bit range is refused, not wrapped", "[ui][author]") {
+    CHECK_THROWS_AS(ui::detail::scalarValue(std::numeric_limits<std::uint64_t>::max()), ui::AuthoringError);
+    CHECK(ui::detail::scalarValue(std::uint64_t{std::numeric_limits<std::int64_t>::max()}) ==
+          morph::ui::Value{std::numeric_limits<std::int64_t>::max()});
+    // The table's "never virtualize" count is written as the largest document integer.
+    CHECK(text(ui::table(ui::ref("rows"), {.virtualizeThreshold = std::numeric_limits<std::size_t>::max()}))
+              .contains(R"("virtualizeThreshold":9223372036854775807)"));
+}
+
+// Mutation: write `default` from ui::Screen::valuePoint whatever the fallback (a point with none writes
+// `"default":null`, which the loader refuses for an integer).
+TEST_CASE("author: a value point with no default writes none, and its screen registers", "[ui][author]") {
+    auto const refused = refusalOf(ui::screen("author.rowsPoint", [](ui::Scope& screen) {
+        auto rows = screen.valuePoint<std::int64_t>("rows");
+        return ui::text({.text = ui::format("{0}", {rows.pref()})});
+    }));
+    INFO((refused ? refused->message() : std::string{}));
+    CHECK_FALSE(refused.has_value());
 }

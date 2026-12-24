@@ -43,6 +43,13 @@ namespace detail {
 ///         `Date` and `DateTime` for dates, `Bool` for a Boolean, `Text` for every other kind.
 [[nodiscard]] MORPH_API table::ColumnKind columnKindOf(forms::FieldKind kind) noexcept;
 
+/// @brief The column kind a member of a form's row type sorts and filters as, by its kind and its JSON type: a
+///        slider over a `number` takes fractions and is a `Number`; every other member is as `columnKindOf` of its
+///        kind says.
+/// @param spec The member.
+/// @return The column kind.
+[[nodiscard]] MORPH_API table::ColumnKind columnKindOf(forms::FieldSpec const& spec) noexcept;
+
 /// @brief A member's cell: its encoding as a cell of its column's kind, empty when blank, and, when the draft does
 ///        not encode, the draft's text, which a column of any kind but `Text` reads as an invalid cell.
 /// @param field The member. Read untracked by the caller.

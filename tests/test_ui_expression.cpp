@@ -194,6 +194,32 @@ TEST_CASE("ui expressions: an empty key beside any form is refused as a stray ke
     }
 }
 
+// Mutation: `as` read as no companion of `lit`, or the constant kept as its JSON reads it (a text, not an instant).
+TEST_CASE("ui expressions: a constant with a type is read as a value of it", "[ui][expr]") {
+    auto const literalOf = [](std::string_view json) {
+        auto parsed = parseExpression(*parseJson(json));
+        REQUIRE(parsed.has_value());
+        REQUIRE((*parsed)->kind == morph::ui::ExprKind::Literal);
+        return (*parsed)->literal;
+    };
+    auto const instant = morph::time::DateTime::fromIso8601("2026-01-02T03:04:05Z");
+    REQUIRE(instant.has_value());
+    CHECK(literalOf(R"({"lit":"2026-01-02T03:04:05Z","as":"timestamp"})") == Value{*instant});
+    Value const list = literalOf(R"({"lit":["2026-01-02T03:04:05Z"],"as":"list<timestamp>"})");
+    REQUIRE(list.asList() != nullptr);
+    CHECK(list.asList()->at(0) == Value{*instant});
+    CHECK(literalOf(R"({"lit":2,"as":"decimal"})").asDecimal() != nullptr);
+    for (auto const& [json, path] :
+         {std::pair{R"({"lit":"soon","as":"timestamp"})", "/lit"}, std::pair{R"({"lit":5,"as":"string"})", "/lit"},
+          std::pair{R"({"lit":null,"as":"timestamp"})", "/lit"}, std::pair{R"({"lit":5,"as":"instant"})", "/as"},
+          std::pair{R"({"lit":5,"as":5})", "/as"}}) {
+        CAPTURE(json);
+        auto const refused = parseExpression(*parseJson(json));
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().path == path);
+    }
+}
+
 namespace {
 
 // The profile a corpus entry checks under: `full` when it names none.

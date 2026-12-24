@@ -266,3 +266,31 @@ TEST_CASE("a_turn_larger_than_the_byte_bound_never_leaves_the_history_opening_wi
         CHECK(shapeOf(store.history(key, now)) == "user assistant ");
     }
 }
+
+// Mutation: compare in the clock's unit in ConversationStore::history (the largest count of minutes overflows, and the
+// conversation is forgotten at once).
+TEST_CASE("an_idle_limit_past_the_clocks_range_never_ends_a_conversation", "[chat][conversation]") {
+    auto configured = limits();
+    configured.idleRetention = std::chrono::minutes::max();
+    chat::ConversationStore store{configured};
+    auto const start = Clock::now();
+    chat::ConversationKey const key{.principal = "alice", .screenId = "s", .identity = "1"};
+    store.append(key, said("one"), start);
+    CHECK(store.history(key, start + 1s).size() == 1);
+    CHECK(store.history(key, start + std::chrono::hours{24 * 365}).size() == 1);
+    // The edge in the clock's range: exactly the limit is kept, one tick past it is not.
+    configured.idleRetention = 10min;
+    chat::ConversationStore bounded{configured};
+    bounded.append(key, said("one"), start);
+    CHECK(bounded.history(key, start + 10min).size() == 1);
+    bounded.append(key, said("two"), start + 10min);
+    CHECK(bounded.history(key, start + 20min + Clock::duration{1}).empty());
+}
+
+TEST_CASE("chat_limits_compare_without_overflow", "[chat][conversation]") {
+    CHECK_FALSE(chat::pastLimit(Clock::duration::max(), std::chrono::minutes::max()));
+    CHECK_FALSE(chat::reachedLimit(Clock::duration::max(), std::chrono::seconds::max()));
+    CHECK(chat::reachedLimit(60s, std::chrono::seconds{60}));
+    CHECK_FALSE(chat::pastLimit(60s, std::chrono::seconds{60}));
+    CHECK(chat::pastLimit(61s, std::chrono::seconds{60}));
+}

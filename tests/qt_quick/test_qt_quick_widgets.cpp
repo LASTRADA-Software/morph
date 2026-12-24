@@ -4490,3 +4490,212 @@ TEST_CASE("qt_quick widgets: a date input's picker button stays inside the field
     CHECK(button->width() == Catch::Approx(button->height()));
     CHECK(button->mapToItem(parent, QPointF{button->width(), 0}).x() <= parent->width() - 1 + 0.5);
 }
+
+// Mutation (QML): click the button on Return whatever the modifiers (the column's Ctrl+Enter never runs).
+TEST_CASE("qt_quick widgets: Enter with a modifier on a focused button runs the ancestor's chord, not the button",
+          "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    std::vector<std::string> chords;
+    column->setKeys({"Ctrl+Enter"}, [&chords](std::string const& chord) { chords.push_back(chord); });
+    auto button = scene.backend().createButton(column.get());
+    button->setLabel("Cancel");
+    int clicks = 0;
+    button->setOnClick([&clicks] { ++clicks; });
+    scene.settle();
+    button->focus();
+    scene.key(Qt::Key_Return, Qt::ControlModifier);
+    scene.settle();
+    CHECK(clicks == 0);
+    CHECK(chords == std::vector<std::string>{"Ctrl+Enter"});
+    scene.key(Qt::Key_Return);
+    CHECK(clicks == 1);
+}
+
+// Mutation (QML): leave the banner's and the empty state's action buttons to Qt's Button (Space only: Enter does
+// nothing).
+TEST_CASE("qt_quick widgets: Enter presses the action of a banner and of an empty state", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto banner = scene.backend().createBanner(column.get());
+    banner->setText("Could not load");
+    banner->setActionLabel("Retry");
+    banner->setActionStyle(ui::BannerActionStyle::Button, false);
+    int retries = 0;
+    banner->setOnAction([&retries] { ++retries; });
+    auto empty = scene.backend().createEmptyState(column.get());
+    empty->setTitle("Nothing");
+    empty->setActionLabel("Create");
+    int creates = 0;
+    empty->setOnAction([&creates] { ++creates; });
+    scene.settle();
+
+    auto* const retry = Scene::itemOf(*banner).findChild<QQuickItem*>(QStringLiteral("action"));
+    auto* const create = Scene::itemOf(*empty).findChild<QQuickItem*>(QStringLiteral("action"));
+    REQUIRE(retry != nullptr);
+    REQUIRE(create != nullptr);
+    retry->forceActiveFocus();
+    scene.key(Qt::Key_Return);
+    CHECK(retries == 1);
+    create->forceActiveFocus();
+    scene.key(Qt::Key_Enter, Qt::KeypadModifier);
+    CHECK(creates == 1);
+}
+
+// Mutation (QML): a second key handler on the tree beside the base's (the chord runs, then the tree selects too).
+TEST_CASE("qt_quick widgets: a chord declared on a tree takes the key, which the tree does not handle again",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    auto label = scene.backend().createText(tree.get());
+    label->setText("one");
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = false, .expanded = false}});
+    std::vector<ui::Key> selected;
+    tree->setOnSelect([&selected](ui::Key key) { selected.push_back(std::move(key)); });
+    std::vector<std::string> chords;
+    tree->setKeys({"Enter"}, [&chords](std::string const& chord) { chords.push_back(chord); });
+    scene.settle();
+    tree->focus();
+    scene.key(Qt::Key_Return);
+    CHECK(chords == std::vector<std::string>{"Enter"});
+    CHECK(selected.empty());
+    // The control: without the chord, Enter is the tree's own.
+    tree->setKeys({}, [](std::string const&) {});
+    scene.settle();
+    scene.key(Qt::Key_Return);
+    CHECK(selected.size() == 1);
+}
+
+namespace {
+
+// Whether the handler that owns a probe was destroyed while it ran, as a handler that destroys its own widget would
+// destroy a handler called in place.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): the probe reports from its destructor
+bool handlerRunning = false;
+bool handlerFreedWhileRunning = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+struct HandlerProbe {
+    HandlerProbe() = default;
+    HandlerProbe(HandlerProbe const&) = delete;
+    HandlerProbe& operator=(HandlerProbe const&) = delete;
+    HandlerProbe(HandlerProbe&&) = delete;
+    HandlerProbe& operator=(HandlerProbe&&) = delete;
+    ~HandlerProbe() {
+        if (handlerRunning) {
+            handlerFreedWhileRunning = true;
+        }
+    }
+};
+
+}  // namespace
+
+// Mutation: call the stored change handler in place (the handler is freed while it runs).
+TEST_CASE("qt_quick widgets: a date-time input's change handler may destroy the input", "[qt_quick]") {
+    Scene scene;
+    std::unique_ptr<ui::DateTimeInputWidget> input =
+        scene.backend().createDateTimeInput(nullptr, ui::DateMode::Date, 0);
+    handlerRunning = false;
+    handlerFreedWhileRunning = false;
+    input->setOnChange([probe = std::make_shared<HandlerProbe>(), &input](std::optional<morph::time::Timestamp>) {
+        handlerRunning = true;
+        input.reset();
+        handlerRunning = false;
+    });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("2026-10-12"));
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(input == nullptr);
+    CHECK_FALSE(handlerFreedWhileRunning);
+}
+
+// Mutation: leave the field's `edited` flag set in setValue (leaving the field reports the value cut to the minute).
+TEST_CASE("qt_quick widgets: a value set over a half-typed date-time edit is not reported back as an edit",
+          "[qt_quick]") {
+    using morph::time::DateTime;
+    using namespace std::chrono;
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createDateTimeInput(column.get(), ui::DateMode::DateTime, 0);
+    auto after = scene.backend().createButton(column.get());
+    after->setLabel("next");
+    std::vector<std::optional<morph::time::Timestamp>> changes;
+    input->setOnChange([&changes](std::optional<morph::time::Timestamp> value) { changes.push_back(value); });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("2026-1"));
+    input->setValue(
+        morph::time::Timestamp{DateTime{year{2026}, month{10}, day{4}, hours{13}, minutes{5}, seconds{30}}});
+    scene.settle();
+    scene.key(Qt::Key_Tab);
+    scene.settle();
+    CHECK(changes.empty());
+}
+
+// Mutation (QML): leave the field's maximumLength at Qt's default (the value is cut at 32767 characters).
+TEST_CASE("qt_quick widgets: a single-line input keeps a value past 32767 characters", "[qt_quick]") {
+    Scene scene;
+    auto input = scene.backend().createTextInput(nullptr, ui::TextInputMode::SingleLine);
+    std::vector<std::size_t> lengths;
+    input->setOnChange([&lengths](std::string const& text) { lengths.push_back(text.size()); });
+    input->setText(std::string(40000, 'a'));
+    scene.settle();
+    CHECK(Scene::controlOf(*input).property("text").toString().size() == 40000);
+    scene.click(Scene::controlOf(*input));
+    scene.key(Qt::Key_End);
+    scene.key(Qt::Key_Backspace);
+    scene.settle();
+    REQUIRE_FALSE(lengths.empty());
+    CHECK(lengths.back() == 39999);
+}
+
+// Mutation: report the area's `text` (its no-break space comes back as a plain one).
+TEST_CASE("qt_quick widgets: an edit of a multi-line input keeps the no-break spaces it did not touch", "[qt_quick]") {
+    Scene scene;
+    auto area = scene.backend().createTextInput(nullptr, ui::TextInputMode::Multiline);
+    std::vector<std::string> changes;
+    area->setOnChange([&changes](std::string const& text) { changes.push_back(text); });
+    area->setText("a\u00a0b");
+    scene.settle();
+    scene.click(Scene::controlOf(*area));
+    scene.key(Qt::Key_End, Qt::ControlModifier);
+    scene.type(QStringLiteral("x"));
+    scene.settle();
+    REQUIRE_FALSE(changes.empty());
+    CHECK(changes.back() == "a\u00a0bx");
+}
+
+// Mutation (QML): leave Tab to Qt's TextArea (it writes a tab into the value and keeps the focus).
+TEST_CASE("qt_quick widgets: Tab in a multi-line input moves the focus on and writes nothing", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto area = scene.backend().createTextInput(column.get(), ui::TextInputMode::Multiline);
+    auto after = scene.backend().createButton(column.get());
+    after->setLabel("next");
+    std::vector<std::string> changes;
+    area->setOnChange([&changes](std::string const& text) { changes.push_back(text); });
+    scene.settle();
+    scene.click(Scene::controlOf(*area));
+    scene.key(Qt::Key_Tab);
+    scene.settle();
+    CHECK(changes.empty());
+    CHECK_FALSE(Scene::controlOf(*area).hasActiveFocus());
+}
+
+// Mutation (QML): leave a menu bar entry to Qt's ToolButton (Space only: Return does nothing).
+TEST_CASE("qt_quick widgets: Return on a menu bar entry chooses it", "[qt_quick]") {
+    Scene scene;
+    auto menu = scene.backend().createMenu(nullptr, ui::MenuStyle::Bar);
+    std::vector<std::vector<std::size_t>> paths;
+    menu->setOnActivate([&paths](std::vector<std::size_t> path) { paths.push_back(std::move(path)); });
+    menu->setItems({{.label = "File", .items = {{.label = "Open"}}}, {.label = "Wrap", .checked = true}});
+    scene.settle();
+    QList<QQuickItem*> const buttons = Scene::itemsOf(Scene::itemOf(*menu), "QQuickToolButton");
+    REQUIRE(buttons.size() == 2);
+    buttons.at(1)->forceActiveFocus();
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(paths == std::vector<std::vector<std::size_t>>{{1}});
+}

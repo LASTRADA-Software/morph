@@ -1001,6 +1001,10 @@ public:
     /// @param backend The backend now in use.
     void backendChanged(std::string const& backend);
 
+    /// @brief A token that expires when this session is destroyed, for a completion that may outlive it.
+    /// @return The token.
+    [[nodiscard]] std::weak_ptr<void const> lifetime() const noexcept { return _lifetime; }
+
     /// @brief Registers a mounted screen or app document, whose `onBackendChange` a backend switch runs.
     /// @param screen It. Borrowed until `detachScreen`.
     void attachScreen(detail::ScreenCore& screen) { _screens.push_back(&screen); }
@@ -1247,10 +1251,22 @@ private:
     ///        watcher.
     void flushWatches();
 
-    /// @brief Sends one watch request, ignoring its reply: a refused topic simply sends no events.
-    /// @param kind The kind, `watch` or `unwatch`.
-    /// @param body The body.
-    void sendWatch(std::string_view kind, wire::WatchBody const& body) const;
+    /// @brief Sends one watch request, ignoring its reply: a refused topic simply sends no events. A topic past the
+    ///        server's bounds is left out of it.
+    /// @param kind  The kind, `watch` or `unwatch`.
+    /// @param asked The body.
+    void sendWatch(std::string_view kind, wire::WatchBody const& asked) const;
+    /// Whether a topic left out of a watch for its bounds was logged: once per session.
+    mutable bool _watchBoundLogged = false;
+
+    /// @brief Whether a fetch failed because the channel it went through closed with its screen.
+    /// @param error The failure.
+    /// @return Whether it did.
+    [[nodiscard]] static bool channelClosed(std::exception_ptr const& error);
+
+    /// @brief Queues again each topic of a failed `watch` that is still wanted, for the next flush to send.
+    /// @param body The failed request's body.
+    void requeueWatch(wire::WatchBody const& body);
 
     /// @brief Marks every entry but an `evaluate` one stale and refetches the mounted ones, in one batch.
     void markAllStale();
@@ -1286,6 +1302,7 @@ private:
     static void detachQuery(detail::QueryRuntime& query);
 
     reactive::Runtime* _runtime;
+    std::shared_ptr<void const> _lifetime = std::make_shared<int const>(0);
     SessionOptions _options;
     reactive::Signal<std::set<std::string, std::less<>>> _permitted;
     std::map<std::string, int, std::less<>> _recordRefs;
@@ -1446,6 +1463,9 @@ struct StateSlot {
     RtScope const* scope = nullptr;
     /// @brief Set while the init is evaluated, so a cyclic read gives `null` instead of recursing.
     bool initializing = false;
+    /// @brief How many `download` previews into this state were sent; a reply is written only when it answers the
+    ///        latest, so of two previews the later one wins whatever order they arrive in.
+    std::uint64_t previews = 0;
 };
 
 /// @brief One model alias at run time: the instance it names, and the channel bound to it.
@@ -2214,6 +2234,8 @@ struct ChartAxisKinds {
     bool numbers = false;
     /// @brief A position was a date or an instant.
     bool instants = false;
+    /// @brief The unit the numbers are positioned in: the first position's, empty for a plain number; nothing before.
+    std::optional<std::string> unit;
 };
 
 /// @brief One reference line of a chart as the lowering reads it, before its default label is known.
@@ -2706,6 +2728,9 @@ private:
                                                        std::shared_ptr<std::weak_ptr<ModelGridSource>> const& drafts);
     /// Makes a model-backed table's rows, its description query and its persisted state's load.
     void wireModelTable(ElementState& element);
+    /// The table's model alias names another instance: the edits and the selection go, unsent, and the rows are read
+    /// from @p channel, or from nothing while it is null.
+    void anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const;
     /// Takes the description its query holds now: reports the filters a new revision drops, then hands it to the rows.
     void describedTable(ElementState& element, Value const& described);
     /// Applies the filter a typed list action's table held while its kinds waited for the first reply: a stored

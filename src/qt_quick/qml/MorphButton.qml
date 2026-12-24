@@ -236,14 +236,23 @@ MorphWidget {
         }
         Accessible.ignored: true
         onClicked: root.fire("click", undefined)
-        // A chord the button declares comes before its own click; Return and Enter click it otherwise.
+        // A chord the button declares comes before its own click; a plain Return or Enter clicks it otherwise, and one
+        // with modifiers goes on to the ancestors' chords.
         Keys.onReturnPressed: event => {
-            if (!root.takeOwnChord(event))
+            if (root.takeOwnChord(event))
+                return
+            if (root.plainKey(event))
                 root.fire("click", undefined)
+            else
+                event.accepted = false
         }
         Keys.onEnterPressed: event => {
-            if (!root.takeOwnChord(event))
+            if (root.takeOwnChord(event))
+                return
+            if (root.plainKey(event))
                 root.fire("click", undefined)
+            else
+                event.accepted = false
         }
         Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
     }

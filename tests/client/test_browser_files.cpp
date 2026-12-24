@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <expected>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <morph/client/browser_files.hpp>
 #include <morph/client/shell.hpp>
@@ -11,8 +12,11 @@
 #include <morph/ui/service_client.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <testkit/fake_app_context.hpp>
 #include <testkit/wait.hpp>
+#include <utility>
 #include <vector>
 
 #include "probe_app.hpp"
@@ -260,3 +264,97 @@ TEST_CASE("browser files: a download with a saver goes to the browser under the 
     REQUIRE(opened.saved.size() == 2);
     CHECK(opened.saved.back().name == "report.pdf");
 }
+
+namespace {
+
+/// A folder of its own under the temp directory, removed with the object.
+struct ScratchFolder {
+    std::filesystem::path path;
+    explicit ScratchFolder(std::string_view name) : path{std::filesystem::temp_directory_path() / name} {
+        std::filesystem::remove_all(path);
+        std::filesystem::create_directories(path);
+    }
+    ~ScratchFolder() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path, ignored);
+    }
+    ScratchFolder(ScratchFolder const&) = delete;
+    ScratchFolder& operator=(ScratchFolder const&) = delete;
+    ScratchFolder(ScratchFolder&&) = delete;
+    ScratchFolder& operator=(ScratchFolder&&) = delete;
+};
+
+std::string utf8(std::u8string_view text) { return {text.begin(), text.end()}; }
+
+/// What the file store holds for @p ref: its name and its bytes.
+std::pair<std::string, std::string> filed(Opened& opened, ui::Value const& ref) {
+    std::optional<std::expected<ui::DownloadedFile, std::string>> got;
+    opened.source.files()->download(
+        *ref.asString(), {}, [&got](std::expected<ui::DownloadedFile, std::string> file) { got = std::move(file); });
+    REQUIRE(pumpUntil(opened.context.owner(), [&got] { return got.has_value(); }));
+    REQUIRE(got->has_value());
+    return {(*got)->name, (*got)->bytes};
+}
+
+}  // namespace
+
+// Mutation: build the path from the `std::string` and read it back with `string()` (Windows: the file is not found,
+// and the download lands under another name).
+TEST_CASE("client files: an upload and a download keep a name that is not ASCII", "[client][files]") {
+    ScratchFolder const folder{"morph-client-files-names"};
+    std::filesystem::path const local = folder.path / std::u8string{u8"отчёт.csv"};
+    {
+        std::ofstream out{local, std::ios::binary};
+        out << "a,b";
+    }
+    Opened opened;
+    auto const ref = opened.upload(utf8(local.u8string()), "Probe_Attach");
+    REQUIRE(ref.has_value());
+    CHECK(filed(opened, *ref) == std::pair<std::string, std::string>{utf8(u8"отчёт.csv"), "a,b"});
+
+    client::ApplicationHost saving{opened.source, &anyone, folder.path, [](client::SignedIn const&) {}, [] {}};
+    std::optional<std::expected<ui::Value, std::string>> saved;
+    CHECK(saving.download(*ref, "dialog", ui::Value{utf8(u8"übersicht.csv")},
+                          [&saved](std::expected<ui::Value, std::string> got) { saved = std::move(got); }));
+    REQUIRE(pumpUntil(opened.context.owner(), [&saved] { return saved.has_value(); }));
+    REQUIRE(saved->has_value());
+    std::filesystem::path const written = folder.path / std::u8string{u8"übersicht.csv"};
+    CHECK(std::filesystem::exists(written));
+    CHECK(*(*saved)->asString() == utf8(written.u8string()));
+}
+
+// Mutation: check only that the file opens (Linux: the folder uploads as an empty file).
+TEST_CASE("client files: a folder is not uploaded as a file", "[client][files]") {
+    ScratchFolder const folder{"morph-client-files-folder"};
+    Opened opened;
+    auto const refused = opened.upload(utf8(folder.path.u8string()), "Probe_Attach");
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == "cannot read " + utf8(folder.path.u8string()));
+}
+
+// Mutation: send the name as it is (the stored name keeps the stray byte, which the wire refuses).
+TEST_CASE("client files: an upload whose name is not valid UTF-8 sends the name with the stray bytes replaced",
+          "[client][files]") {
+    Opened opened;
+    std::string const token = opened.table->add({.name = "caf\xE9.csv", .mediaType = "text/csv", .bytes = "x"});
+    auto const ref = opened.upload(token, "Probe_Attach");
+    REQUIRE(ref.has_value());
+    CHECK(filed(opened, *ref).first == "caf\xEF\xBF\xBD.csv");
+}
+
+#ifdef __linux__
+// Mutation: check the stream before it is closed (the save to a full device reports success).
+TEST_CASE("client files: a download whose last bytes cannot be written fails", "[client][files]") {
+    Opened opened;
+    std::string const token = opened.table->add({.name = "full", .mediaType = {}, .bytes = "abc"});
+    auto const ref = opened.upload(token, "Probe_Attach");
+    REQUIRE(ref.has_value());
+    client::ApplicationHost saving{opened.source, &anyone, "/dev", [](client::SignedIn const&) {}, [] {}};
+    std::optional<std::expected<ui::Value, std::string>> saved;
+    CHECK(saving.download(*ref, "dialog", ui::Value{"full"},
+                          [&saved](std::expected<ui::Value, std::string> got) { saved = std::move(got); }));
+    REQUIRE(pumpUntil(opened.context.owner(), [&saved] { return saved.has_value(); }));
+    REQUIRE_FALSE(saved->has_value());
+    CHECK(saved->error() == "cannot write /dev/full");
+}
+#endif

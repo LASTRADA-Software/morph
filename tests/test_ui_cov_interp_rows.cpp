@@ -8,8 +8,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <morph/ui/mount.hpp>
 #include <morph/util/datetime.hpp>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -132,6 +134,65 @@ TEST_CASE("cov rows: a span with no column, an unknown one or a count that is no
     CHECK(reportsOf(h, "rowSpans is") == 1);
 }
 
+// Mutation: a widget's spans compared with what the new row was told, which is nothing (row 4 keeps the span of row 1,
+// whose widget it took).
+TEST_CASE("cov rows: a row that takes the widget of a removed spanning row has no span",
+          "[ui][interpreter][table][cov]") {
+    Harness h;
+    std::string document = spanDocument(R"([{"column":"a","rows":2}])", "null");
+    std::string const view = R"("view":{"kind":"table")";
+    document.replace(
+        document.find(view), view.size(),
+        R"("view":{"kind":"column","children":[{"kind":"button","testId":"swap","label":"Swap","onClick":)"
+        R"([{"set":"items","value":{"lit":[{"id":4,"a":"a4","b":"b4","c":"c4","spans":null},)"
+        R"({"id":5,"a":"a5","b":"b5","c":"c5","spans":null},)"
+        R"({"id":6,"a":"a6","b":"b6","c":"c6","spans":null}]}}]},{"kind":"table")");
+    document.insert(document.rfind('}'), "]}");
+    auto const screen = h.mount(document);
+    REQUIRE(spansOfRow(h, "1") == "0:2");
+    std::set<int> before;
+    std::ranges::copy(h.backend.all("Row"), std::inserter(before, before.end()));
+    h.backend.click(h.byTestId("Button", "swap"));
+    h.settle();
+    std::vector<int> const after = h.backend.all("Row");
+    REQUIRE(std::ranges::any_of(after, [&before](int row) { return before.contains(row); }));  // widgets are reused
+    for (std::string const key : {"4", "5", "6"}) {
+        CAPTURE(key);
+        std::string const spans = spansOfRow(h, key);
+        CHECK((spans == "none" || spans == "-"));
+    }
+}
+
+// Mutation: tone and label set only when the new row has them (the heading of B keeps row 2's).
+TEST_CASE("cov rows: a group heading that takes the widget of a removed row has neither its tone nor its label",
+          "[ui][interpreter][table][cov]") {
+    Harness h;
+    auto const screen = h.mount(R"({"vocab":"ui/1","id":"tones",
+      "state":{"items":{"init":{"lit":[{"id":1,"g":"A","tone":null},{"id":2,"g":"A","tone":"err"}]}}},
+      "view":{"kind":"column","children":[
+        {"kind":"button","testId":"swap","label":"Swap","onClick":[
+          {"set":"items","value":{"lit":[{"id":1,"g":"A","tone":null},{"id":3,"g":"B","tone":null}]}}]},
+        {"kind":"table","testId":"t","rows":{"ref":"items"},"key":{"row":"id"},"rowTone":{"row":"tone"},
+         "rowLabel":{"row":"g"},"group":{"by":{"row":"g"},"heading":{"kind":"text","text":{"row":"key"}}},
+         "columns":[{"id":"g","label":"G"}]}]}})");
+    auto const headings = [&h] {
+        std::vector<int> rows = h.backend.all("Row");
+        std::erase_if(rows, [&h](int row) { return h.backend.prop(row, "heading") != "true"; });
+        return rows;
+    };
+    auto const rows = h.backend.all("Row");
+    auto const red = std::ranges::find_if(rows, [&h](int row) { return h.backend.prop(row, "tone") == "Err"; });
+    REQUIRE(red != rows.end());
+    REQUIRE(headings().size() == 1);
+    h.backend.click(h.byTestId("Button", "swap"));
+    h.settle();
+    std::vector<int> const now = headings();
+    REQUIRE(now.size() == 2);
+    REQUIRE(std::ranges::contains(now, *red));  // B's heading took row 2's widget
+    CHECK(h.backend.prop(*red, "tone") == "none");
+    CHECK(h.backend.prop(*red, "label").empty());
+}
+
 TEST_CASE("cov rows: a column shows and copies each kind of value by its display parts",
           "[ui][interpreter][table][cov]") {
     morph::ui::testing::TableHarness h;
@@ -230,4 +291,14 @@ TEST_CASE("cov rows: a date column filters a timestamp by its day, rounded down"
         h.settle();
         CHECK(shownKeys(h, 4) == std::vector<std::int64_t>{3});
     }
+}
+
+// Mutation: the shown text of the kind the value has (a timestamp shows as a date-time) rather than the kind the
+// column declares: the day 1970-01-02 shows as "1970-01-02 00:00".
+TEST_CASE("cov rows: a date column shows a timestamp as the day it filters by", "[ui][interpreter][table][cov]") {
+    morph::ui::testing::TableHarness h;
+    auto const screen = h.mount(stampsDocument(2, R"("kind":"date")"));
+    setStamps(h, {86'400'000, -1});
+    CHECK(morph::ui::testing::cellText(h, 1, "at") == "1970-01-02");
+    CHECK(morph::ui::testing::cellText(h, 2, "at") == "1969-12-31");
 }

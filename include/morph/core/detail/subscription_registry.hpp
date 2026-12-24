@@ -211,10 +211,36 @@ public:
     /// @param type  Result type produced.
     /// @param value Boxed result.
     void publishResult(::morph::exec::detail::ModelId mid, std::type_index type, std::any value) {
+        publishWhere([mid](const Entry& entry) { return entry.instance->load() == mid.v; }, type, std::move(value));
+    }
+
+    /// @brief Delivers @p value to the subscribers of the one binding whose
+    ///        instance cell is @p cell, whatever instance it holds now.
+    ///
+    /// For a result produced on an instance the bridge no longer uses (a
+    /// backend switch came between the result and its delivery): instance ids
+    /// restart on each backend, so matching it by id could reach another
+    /// handler's subscribers. The producing handler still hears of it.
+    /// @param cell  The producing binding's instance cell (`InstanceCell::share`).
+    /// @param type  Result type produced.
+    /// @param value Boxed result.
+    void publishToBinding(const std::shared_ptr<const std::atomic<std::uint64_t>>& cell, std::type_index type,
+                          std::any value) {
+        publishWhere([&cell](const Entry& entry) { return entry.instance == cell; }, type, std::move(value));
+    }
+
+    /// @brief Number of registered subscriptions, dead ones not yet pruned included.
+    /// @return Size of the subscription list.
+    [[nodiscard]] std::size_t size() const { return _subscriptions.size(); }
+
+private:
+    /// `publishResult`'s body: delivers @p value to the subscriptions to @p type that @p attached names.
+    template <typename Attached>
+    void publishWhere(Attached attached, std::type_index type, std::any value) {
         drop([](const Entry& entry) { return entry.binding.expired(); });
         std::vector<std::pair<std::function<void(const std::any&)>, ::morph::exec::IExecutor*>> targets;
         for (const auto& entry : _subscriptions) {
-            if (entry.instance->load() == mid.v && entry.type == type && entry.sink) {
+            if (attached(entry) && entry.type == type && entry.sink) {
                 targets.emplace_back(entry.sink, entry.exec);
             }
         }
@@ -231,11 +257,6 @@ public:
         }
     }
 
-    /// @brief Number of registered subscriptions, dead ones not yet pruned included.
-    /// @return Size of the subscription list.
-    [[nodiscard]] std::size_t size() const { return _subscriptions.size(); }
-
-private:
     struct Entry {
         Entry(const std::shared_ptr<Binding>& bindingIn, std::type_index typeIn,
               std::function<void(const std::any&)> sinkIn, ::morph::exec::IExecutor* execIn)

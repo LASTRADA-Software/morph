@@ -68,6 +68,28 @@ TEST_CASE("a fetch keeps the draft typed after the edit that settled", "[covf][t
     CHECK_FALSE(edits.modified(k1, "a"));
 }
 
+// The success of an edit answers the draft that was sent, crossed with what the cell holds when it arrives: a newer
+// draft with an error keeps it; the sent draft and no draft lose theirs. Mutation: erase the cell's error on every
+// success (the newer, invalid draft reads as accepted).
+TEST_CASE("an earlier edit's success leaves the error of a newer draft in the same cell", "[covf][table][edits]") {
+    RowCommits c;
+    table::CellEdits edits{c.commit()};
+    edits.setDraft(k1, "a", "9", std::nullopt);
+    edits.commitRow({.row = k1, .cells = {{.column = "a", .json = "9"}}});
+    edits.setDraft(k1, "a", "11", "at most 10");
+    c.done.at(0)(Ok{});
+    CHECK(edits.draft(k1, "a") == "11");
+    CHECK(edits.error(k1, "a") == "at most 10");
+    CHECK_FALSE(edits.heldDraft(k1, "a").settled);
+
+    // The sent draft, still held, loses an error it was given.
+    edits.setDraft(k1, "b", "3", std::nullopt);
+    edits.commitRow({.row = k1, .cells = {{.column = "b", .json = "3"}}});
+    edits.restoreDraft(k1, "b", table::HeldDraft{.draft = "3", .settled = false, .error = "server said no"});
+    c.done.at(1)(Ok{});
+    CHECK_FALSE(edits.error(k1, "b"));
+}
+
 TEST_CASE("changing the columns drops a row whose every column is gone and keeps the others", "[covf][table][edits]") {
     RowCommits c;
     table::CellEdits edits{c.commit()};

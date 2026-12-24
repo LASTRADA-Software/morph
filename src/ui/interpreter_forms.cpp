@@ -566,6 +566,10 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
                 return readRow ? textOf(readRow->first, readRow->second) : std::string{};
             };
         }
+        // The places are the overlay's above, read per row.
+        made.display = displayOf(*column, {}, [this, &ctx, places = column->prop("decimals")](ExprPtr const& expr) {
+            return expr == places ? Value{} : once(ctx, expr);
+        });
         columns.push_back(std::move(made));
     }
     if (columns.empty()) {
@@ -1170,6 +1174,8 @@ Prop<std::size_t> ScreenCore::controlledTabSelection(DocNode const& node, LowerC
 // A document names tabs by id; the view tree by index, so the ids map to indices once. A bound `selected` is the
 // controlled index: a pick runs `onChoose` and the page follows `selected` alone. Without it the node keeps the
 // user's pick itself, as a bound index too, whose page follows the pick: a constant would move only the highlight.
+// With an id the pick is the element's value, which `reset` clears back to the first tab.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one step per part of the tabs, whose ids and pick they share
 Node ScreenCore::lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     Tabs spec;
     auto const ids = std::make_shared<std::vector<std::string>>();
@@ -1193,13 +1199,30 @@ Node ScreenCore::lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementStat
     Commands const* const onChoose = node.event("onChoose");
     bool const controlled = selected && (selected->kind != ExprKind::Literal || !selected->literal.isNull());
     auto const picked = std::make_shared<reactive::Signal<std::size_t>>(runtime(), std::size_t{0});
-    spec.selected = controlled ? controlledTabSelection(node, ctx, selected, ids)
-                               : Prop<std::size_t>{[picked] { return picked->get(); }};
+    if (controlled) {
+        spec.selected = controlledTabSelection(node, ctx, selected, ids);
+    } else if (element != nullptr) {
+        // The element's value is the shown tab, so a `reset` that clears it shows the first tab again.
+        spec.selected = Prop<std::size_t>{[element, ids] {
+            Value const chosen = element->draft.get();
+            std::string const* const chosenId = chosen.asString();
+            if (chosenId == nullptr) {
+                return std::size_t{0};
+            }
+            auto const found = std::ranges::find(*ids, *chosenId);
+            return found == ids->end() ? std::size_t{0} : static_cast<std::size_t>(found - ids->begin());
+        }};
+    } else {
+        spec.selected = Prop<std::size_t>{[picked] { return picked->get(); }};
+    }
     spec.onSelect = [this, ctx, onChoose, ids, picked, controlled, element](std::size_t index) {
         if (!controlled) {
-            picked->set(index);
-            if (element != nullptr && index < ids->size()) {
-                element->draft.set(Value{ids->at(index)});
+            if (element != nullptr) {
+                if (index < ids->size()) {
+                    element->draft.set(Value{ids->at(index)});
+                }
+            } else {
+                picked->set(index);
             }
         }
         if (onChoose != nullptr && index < ids->size()) {
