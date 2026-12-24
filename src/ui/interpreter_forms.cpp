@@ -1175,6 +1175,7 @@ Prop<std::size_t> ScreenCore::controlledTabSelection(DocNode const& node, LowerC
 // controlled index: a pick runs `onChoose` and the page follows `selected` alone. Without it the node keeps the
 // user's pick itself, as a bound index too, whose page follows the pick: a constant would move only the highlight.
 // With an id the pick is the element's value, which `reset` clears back to the first tab.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one step per part of the tabs, whose ids and pick they share
 Node ScreenCore::lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     Tabs spec;
     auto const ids = std::make_shared<std::vector<std::string>>();

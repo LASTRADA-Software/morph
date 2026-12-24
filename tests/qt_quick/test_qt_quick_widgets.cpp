@@ -4570,8 +4570,10 @@ namespace {
 
 // Whether the handler that owns a probe was destroyed while it ran, as a handler that destroys its own widget would
 // destroy a handler called in place.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): the probe reports from its destructor
 bool handlerRunning = false;
 bool handlerFreedWhileRunning = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 struct HandlerProbe {
     HandlerProbe() = default;

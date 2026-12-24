@@ -139,27 +139,27 @@ bool GridSource::resends(Key const& key, std::string_view column) const {
     return false;
 }
 
-bool GridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+bool GridSource::copyCell(Key const& from, Key const& destination, std::string_view column) {
     std::string first = draft(from, column);
-    if (draft(to, column) == first) {
+    if (draft(destination, column) == first) {
         return false;
     }
-    write(to, column, std::move(first));
+    write(destination, column, std::move(first));
     return true;
 }
 
 namespace {
 
 // Copies one field's draft into another, in the unit the first is entered in: a draft is text in its own unit.
-bool copyField(forms::FieldState const& from, forms::FieldState& to) {
+bool copyField(forms::FieldState const& from, forms::FieldState& destination) {
     bool changed = false;
     std::size_t const unit = from.unit().peek();
-    if (to.unit().peek() != unit && unit < to.spec().units.size()) {
-        to.switchUnit(unit);
+    if (destination.unit().peek() != unit && unit < destination.spec().units.size()) {
+        destination.switchUnit(unit);
         changed = true;
     }
-    if (std::string const& text = from.draft(); to.draft() != text) {
-        to.text().set(text);
+    if (std::string const& text = from.draft(); destination.draft() != text) {
+        destination.text().set(text);
         changed = true;
     }
     return changed;
@@ -817,7 +817,7 @@ std::string copiedText(forms::FieldState& state, std::string_view column, Format
             return state.draft();
         case FieldKind::Enum:
         case FieldKind::Choice: {
-            std::string text = fieldText(state, column, format);
+            std::string const text = fieldText(state, column, format);
             // Text that spells a literal of another kind, such as an id of digits, is copied as its own literal.
             return valid && (*encoding)->value.asString() != nullptr && spellsLiteral(text) ? state.draft() : text;
         }
@@ -1142,9 +1142,9 @@ void FormGridSource::editorCancelled(Key const& key, std::string_view column, st
     state->text().set(std::move(kept));
 }
 
-bool FormGridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+bool FormGridSource::copyCell(Key const& from, Key const& destination, std::string_view column) {
     forms::FieldState const* const source = field(from, column);
-    forms::FieldState* const target = field(to, column);
+    forms::FieldState* const target = field(destination, column);
     if (source == nullptr || target == nullptr) {
         return false;
     }
@@ -1646,9 +1646,9 @@ void FixedGridSource::editorCancelled(Key const& key, std::string_view column, s
     state->text().set(std::move(kept));
 }
 
-bool FixedGridSource::copyCell(Key const& from, Key const& to, std::string_view column) {
+bool FixedGridSource::copyCell(Key const& from, Key const& destination, std::string_view column) {
     forms::FieldState const* const source = field(from, column);
-    forms::FieldState* const target = field(to, column);
+    forms::FieldState* const target = field(destination, column);
     if (source == nullptr || target == nullptr) {
         return false;
     }

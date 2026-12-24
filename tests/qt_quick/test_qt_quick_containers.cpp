@@ -4198,7 +4198,7 @@ TEST_CASE("qt_quick containers: a splitter key past a pane's most size moves and
     for (int tabs = 0; tabs < 4 && !onHandle; ++tabs) {
         scene.key(Qt::Key_Tab);
         QQuickItem* const focused = scene.window().activeFocusItem();
-        QAccessibleInterface* const node =
+        QAccessibleInterface const* const node =
             focused != nullptr ? QAccessible::queryAccessibleInterface(focused) : nullptr;
         onHandle = node != nullptr && node->role() == QAccessible::Separator;
     }

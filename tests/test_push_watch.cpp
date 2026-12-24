@@ -37,7 +37,7 @@
 #include <utility>
 #include <vector>
 
-#if defined(__linux__)
+#ifdef __linux__
 #include <sys/resource.h>
 #endif
 
@@ -1778,7 +1778,7 @@ TEST_CASE("burst_of_100_is_one_event", "[push][watch]") {
     CHECK(keysOf(bodies.front().records.front()) == numbered(100));
 }
 
-#if defined(__linux__)
+#ifdef __linux__
 // Mutation: open the window before the timer is made (the change waits for a timer that does not exist).
 TEST_CASE("a_change_is_sent_at_once_when_its_timer_cannot_be_made", "[push][watch]") {
     FanRig rig{std::chrono::milliseconds{0}, nullptr, ::morph::backend::ServerConfig{}.coalesceWindow};

@@ -96,7 +96,7 @@ TEST_CASE("covd chart: a quantity on the horizontal axis is placed in the unit o
         quantity(500, "g"), quantity(1, "kg"), quantity(2, "furlong"), quantity(1, "kg")));
     CHECK(prop(h, "xRange") == "[475,1025]");
     // The length and the bare number are no masses: each is left out, reported once for its place.
-    std::size_t const unplaced =
+    auto const unplaced =
         static_cast<std::size_t>(std::ranges::count_if(h.diagnostics, [](morph::ui::Refusal const& refusal) {
             return refusal.reason.contains("does not convert to the unit of the chart's first value");
         }));

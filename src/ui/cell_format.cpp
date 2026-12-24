@@ -387,6 +387,31 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
         read);
 }
 
+namespace {
+
+// The operand of a whole-number kind. A date's is the ISO text `operandOf` writes; the day or second count is read
+// too.
+table::Cell wholeOperand(std::string const& text, table::ColumnKind kind) {
+    std::int64_t value = 0;
+    auto const read = std::from_chars(text.data(), std::to_address(text.end()), value);
+    if (read.ec == std::errc{} && read.ptr == std::to_address(text.end()) && !text.empty()) {
+        return table::Cell{value};
+    }
+    table::IsoDateParser const iso;
+    if (kind == table::ColumnKind::Date) {
+        if (auto const day = iso.parseDate(text, {})) {
+            return table::Cell{*day};
+        }
+    } else if (kind == table::ColumnKind::DateTime) {
+        if (auto const second = iso.parseDateTime(text, {})) {
+            return table::Cell{*second};
+        }
+    }
+    return table::Cell{text};
+}
+
+}  // namespace
+
 table::Cell cellOfOperand(std::string_view operand, table::TableColumn const& column, DisplayUnits const& units) {
     using table::ColumnKind;
     std::string const text{operand};
@@ -394,25 +419,8 @@ table::Cell cellOfOperand(std::string_view operand, table::TableColumn const& co
         case ColumnKind::Integer:
         case ColumnKind::Key:
         case ColumnKind::Date:
-        case ColumnKind::DateTime: {
-            std::int64_t value = 0;
-            auto const read = std::from_chars(text.data(), std::to_address(text.end()), value);
-            if (read.ec == std::errc{} && read.ptr == std::to_address(text.end()) && !text.empty()) {
-                return table::Cell{value};
-            }
-            // A date's operand is the ISO text `operandOf` writes; the day or second count is read too.
-            table::IsoDateParser const iso;
-            if (column.info.kind == ColumnKind::Date) {
-                if (auto const day = iso.parseDate(text, {})) {
-                    return table::Cell{*day};
-                }
-            } else if (column.info.kind == ColumnKind::DateTime) {
-                if (auto const second = iso.parseDateTime(text, {})) {
-                    return table::Cell{*second};
-                }
-            }
-            return table::Cell{text};
-        }
+        case ColumnKind::DateTime:
+            return wholeOperand(text, column.info.kind);
         case ColumnKind::Decimal:
         case ColumnKind::Quantity:
             if (auto parsed = table::parseDecimal(text)) {

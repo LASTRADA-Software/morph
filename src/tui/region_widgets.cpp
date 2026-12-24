@@ -410,6 +410,7 @@ namespace {
 
 }  // namespace
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over the letters, whose quote, escape and path state every branch reads
 std::vector<std::string> parsePastedPaths(std::string_view text) {
     std::vector<std::string> paths;
     std::string current;

@@ -8,7 +8,7 @@
 #include <system_error>
 #include <thread>
 
-#if defined(__linux__)
+#ifdef __linux__
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -19,6 +19,7 @@
 // The sanitizers reserve address space of their own and do not support a fork of a threaded process.
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
 #define MORPH_TEST_SANITIZED 1
+// NOLINTNEXTLINE(readability-use-concise-preprocessor-directives): the chain opens with `#if`, and `#elifdef` is not in every compiler CI runs
 #elif defined(__has_feature)
 #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
 #define MORPH_TEST_SANITIZED 1

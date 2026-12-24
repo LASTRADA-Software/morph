@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
@@ -358,7 +359,7 @@ void FilterMenu::open(FilterTarget target) {
                     // Apply keeps it rather than reading nothing ticked and erasing it.
                     if (entry.oneOf && kind == table::ColumnKind::Date) {
                         for (std::string const& day : *entry.oneOf) {
-                            next.dates.push_back(day + ".." + day);
+                            next.dates.push_back(std::format("{0}..{0}", day));
                         }
                     }
                     if (entry.isEmpty == true) {

@@ -2730,7 +2730,7 @@ private:
     void wireModelTable(ElementState& element);
     /// The table's model alias names another instance: the edits and the selection go, unsent, and the rows are read
     /// from @p channel, or from nothing while it is null.
-    void anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel);
+    void anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const;
     /// Takes the description its query holds now: reports the filters a new revision drops, then hands it to the rows.
     void describedTable(ElementState& element, Value const& described);
     /// Applies the filter a typed list action's table held while its kinds waited for the first reply: a stored

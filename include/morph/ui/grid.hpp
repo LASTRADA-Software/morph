@@ -320,10 +320,10 @@ public:
     ///        draft when it differs; a source whose cells are entered in units of their own copies the amount, in the
     ///        unit the first cell is entered in, so equal text in another unit is not taken for an equal value.
     /// @param from   The row whose cell is copied.
-    /// @param to     The row whose cell takes it.
+    /// @param destination The row whose cell takes it.
     /// @param column The column's id.
     /// @return `true` when the cell took something it did not hold.
-    virtual bool copyCell(Key const& from, Key const& to, std::string_view column);
+    virtual bool copyCell(Key const& from, Key const& destination, std::string_view column);
 
     /// @brief Whether the derived values are the last ones loaded before a failed round, until a round succeeds: what
     /// the

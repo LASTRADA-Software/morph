@@ -299,6 +299,7 @@ private:
         return made;
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): finds the one form, then one case per form
     [[nodiscard]] std::optional<Refusal> form(Expr& made, Json::object_t const& object, std::string const& path) {
         FormKeys const* chosen = nullptr;
         for (auto const& [key, value] : object) {

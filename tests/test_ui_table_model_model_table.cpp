@@ -215,11 +215,12 @@ auto mountView(TableHarness& h) {
     return screen;
 }
 
-// Scrolls the table a page at a time over view rows [from, to), answering each page fetch: the window keeps at most
+// Scrolls the table a page at a time over view rows [from, end), answering each page fetch: the window keeps at most
 // eight pages, so the pages scrolled away from are dropped. A page beside none that is held is fetched only once the
 // scroll has settled, so each step waits for that.
-void scrollAway(TableHarness& h, std::size_t from, std::size_t to) {
-    for (std::size_t first = from; first < to; first += 200) {
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a range's first row and its end, in that order
+void scrollAway(TableHarness& h, std::size_t from, std::size_t end) {
+    for (std::size_t first = from; first < end; first += 200) {
         h.backend.scrollTable(tableOf(h), first, 30);
         h.advance(200ms);
         REQUIRE(openCalls(h, "Table.samples") > 0);

@@ -239,7 +239,7 @@ TEST_CASE("cov grid paste: a grid column keeps its display settings", "[ui][grid
     columns.front().display.labels = {{.operand = "0", .text = "none"}};
     GridFixture f{kindsOf(R"({"rows":[{"mass":{"num":12500,"den":1,"dp":1}},{},{"mass":{"num":0,"den":1,"dp":1}}]})",
                           std::move(columns))};
-    ui::FormatContext format{.locale = "de", .numeric = ui::localeFacts("de").numeric};
+    ui::FormatContext const format{.locale = "de", .numeric = ui::localeFacts("de").numeric};
     f.source->setFormat(format);
     f.h.settle();
     CHECK(f.source->text(ui::Key{std::int64_t{1}}, "mass") == "12.500");

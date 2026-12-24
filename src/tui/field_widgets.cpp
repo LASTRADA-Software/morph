@@ -55,10 +55,10 @@ constexpr bool isDroppedCharacter(char32_t codepoint) noexcept {
         std::string text;
         text.reserve(paste->text.size());
         for (std::size_t at = 0; at < paste->text.size(); ++at) {
-            char const character = paste->text[at];
+            char const character = paste->text.at(at);
             if (character != '\r') {
                 text.push_back(character);
-            } else if (at + 1 == paste->text.size() || paste->text[at + 1] != '\n') {
+            } else if (at + 1 == paste->text.size() || paste->text.at(at + 1) != '\n') {
                 text.push_back('\n');
             }
         }

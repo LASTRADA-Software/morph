@@ -465,10 +465,10 @@ public:
     /// @brief Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is
     ///        entered in, the target switched to that unit first.
     /// @param from   The row whose cell is copied.
-    /// @param to     The row whose cell takes it.
+    /// @param destination The row whose cell takes it.
     /// @param column The column's id.
     /// @return `true` when the cell's unit or draft changed.
-    bool copyCell(Key const& from, Key const& to, std::string_view column) override;
+    bool copyCell(Key const& from, Key const& destination, std::string_view column) override;
 
     /// @brief Whether the form's derived values are the last ones loaded before a failure. Tracked.
     /// @return `forms::FormSession::deriveFailing`: from a failed round until a round succeeds, a retry in flight
@@ -879,10 +879,10 @@ public:
     /// @brief Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is
     ///        entered in, the target switched to that unit first.
     /// @param from   The row whose cell is copied.
-    /// @param to     The row whose cell takes it.
+    /// @param destination The row whose cell takes it.
     /// @param column The column's id.
     /// @return `true` when the cell's unit or draft changed.
-    bool copyCell(Key const& from, Key const& to, std::string_view column) override;
+    bool copyCell(Key const& from, Key const& destination, std::string_view column) override;
 
     /// @brief Whether the form's derived values are the last ones loaded before a failure. Tracked.
     /// @return `forms::FormSession::deriveFailing`; `false` with no form.

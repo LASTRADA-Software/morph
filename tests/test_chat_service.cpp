@@ -2065,6 +2065,7 @@ TEST_CASE("chat: a state read while an answer streams holds exactly the pieces i
     std::atomic<std::size_t> unread{0};
     {
         std::vector<std::jthread> readers;
+        readers.reserve(3);
         for (int reader = 0; reader < 3; ++reader) {
             readers.emplace_back([&] {
                 Authorizer const authorizer;

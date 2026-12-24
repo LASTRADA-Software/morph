@@ -1913,6 +1913,7 @@ void Session::backendChanged(std::string const& backend) {
     });
 }
 
+// NOLINTNEXTLINE(misc-no-recursion): a refetch may read another entry; each query is asked once for each change
 void Session::refetchMounted(detail::CacheEntry const& entry) {
     std::vector<detail::QueryRuntime*> const mounted = _mounted;
     for (detail::QueryRuntime* const query : mounted) {
@@ -2037,6 +2038,7 @@ void Session::countRecord(std::string const& record, int delta) {
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one request: what is left out, what it asks, and its two answers
 void Session::sendWatch(std::string_view kind, wire::WatchBody const& asked) const {
     // The server refuses a whole body that holds one topic past its bounds, which would stop every topic's events;
     // such a topic is left out, and the first one is logged. A `watch` that was all such topics is not sent, while a

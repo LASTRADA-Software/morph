@@ -1077,7 +1077,7 @@ TEST_CASE("tui dialog: content taller than the screen gives up its rows, the foo
     for (int at = 1; at <= 12; ++at) {
         labels.push_back(std::to_string(at));
     }
-    Scene scene{harness, labels};
+    Scene const scene{harness, labels};
     auto const ok = harness.make<ButtonImpl>(&scene.dialog->footer());
     ok->setLabel("OK");
     scene.dialog->setOpen(true);

@@ -424,6 +424,7 @@ TEST_CASE("table: a row changed while a failing sort runs is shown under the sor
     EngineOptions options{.owner = &owner, .worker = &worker};
     options.services.comparators.emplace("byValue", throwingComparator(armed));
     std::vector<std::vector<Cell>> cells;
+    cells.reserve(3000);
     for (std::int64_t i = 0; i < 3000; ++i) {
         cells.push_back({Cell{3000 - i}, Cell{i}});
     }

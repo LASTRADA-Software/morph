@@ -342,7 +342,7 @@ TEST_CASE("client files: an upload whose name is not valid UTF-8 sends the name 
     CHECK(filed(opened, *ref).first == "caf\xEF\xBF\xBD.csv");
 }
 
-#if defined(__linux__)
+#ifdef __linux__
 // Mutation: check the stream before it is closed (the save to a full device reports success).
 TEST_CASE("client files: a download whose last bytes cannot be written fails", "[client][files]") {
     Opened opened;

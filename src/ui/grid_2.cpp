@@ -804,8 +804,8 @@ std::string ModelGridSource::prefillBody(Key const& key, std::string_view column
     std::optional<Located> const row = locate(key);
     Value const* const value = row ? row->record.field(column) : nullptr;
     std::string const json = value == nullptr ? std::string{"null"} : wireOf(*value, fieldOf(column)->spec());
-    return described->edit->member.empty() ? R"({"value":)" + json + "}"
-                                           : R"({"values":{")" + described->edit->member + R"(":)" + json + "}}";
+    std::string const member = described != nullptr && described->edit ? described->edit->member : std::string{};
+    return member.empty() ? R"({"value":)" + json + "}" : R"({"values":{")" + member + R"(":)" + json + "}}";
 }
 
 void ModelGridSource::hold(Key const& key, std::string_view column) {

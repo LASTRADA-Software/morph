@@ -1308,7 +1308,7 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
     runtime().owner().post(model.scope.token().guard([&model] { model.release(); }));
 }
 
-void ScreenCore::anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) {
+void ScreenCore::anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const {
     ModelTable& model = *element.modelTable;
     runtime().batch([&] {
         // The edits first, unsent: a key they name is another record's in the instance read from now on.

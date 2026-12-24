@@ -683,7 +683,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                         return;
                     }
                     bool const leaving =
-                        anchorAt < found->size() && std::ranges::contains(next->except, (*found)[anchorAt]);
+                        anchorAt < found->size() && std::ranges::contains(next->except, found->at(anchorAt));
                     for (table::RowId const& key : *found) {
                         if (!leaving) {
                             std::erase(next->except, key);

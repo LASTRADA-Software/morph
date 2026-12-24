@@ -874,6 +874,7 @@ void TableImpl::childForgotten(WidgetBase& child) {
     }
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the cell, then what it holds, as `ContainerBase` declares them
 void TableImpl::grandchildForgotten(WidgetBase& child, WidgetBase& grandchild) {
     if (auto const cells = _cellColumns.find(&child); cells != _cellColumns.end()) {
         cells->second.erase(&grandchild);
