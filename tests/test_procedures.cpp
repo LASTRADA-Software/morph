@@ -1635,6 +1635,7 @@ TEST_CASE("a context refuses a stopped, an ended and a committing procedure", "[
     auto const factor = [](proc_test::PtCalc& calc) { return calc.factor; };
 
     SECTION("a stop before the commit point ends the next acquire and the next call") {
+        // NOLINTNEXTLINE(misc-const-correctness): request_stop is const only in libstdc++.
         core::async::StopSource stop;
         morph::procedure::ProcedureContext context{make(stop.get_token())};
         auto calc = acquire(context);
@@ -1668,6 +1669,7 @@ TEST_CASE("a context refuses a stopped, an ended and a committing procedure", "[
 
 TEST_CASE("an instance that arrives after the stop is given back", "[procedure]") {
     auto const host = std::make_shared<LateHost>();
+    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const only in libstdc++.
     core::async::StopSource stop;
     auto const state = std::make_shared<morph::procedure::detail::State>();
     state->host = host;
