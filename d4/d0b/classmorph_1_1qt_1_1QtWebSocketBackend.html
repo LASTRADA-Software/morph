@@ -190,7 +190,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ab67ef0cfd83f0e7fd5c5a857e94215bf" id="r_ab67ef0cfd83f0e7fd5c5a857e94215bf"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab67ef0cfd83f0e7fd5c5a857e94215bf">setConnectHandler</a> (const std::function&lt; void()&gt; &amp;handler) override</td></tr>
 <tr class="memdesc:ab67ef0cfd83f0e7fd5c5a857e94215bf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Installs a handler invoked on every successful connect, including the first.  <br /></td></tr>
 <tr class="memitem:a741e68faad6ca0388f2d6c3740a3c784" id="r_a741e68faad6ca0388f2d6c3740a3c784"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a741e68faad6ca0388f2d6c3740a3c784">setDisconnectHandler</a> (const std::function&lt; void()&gt; &amp;handler) override</td></tr>
-<tr class="memdesc:a741e68faad6ca0388f2d6c3740a3c784"><td class="mdescLeft">&#160;</td><td class="mdescRight">Installs a handler invoked whenever the socket drops.  <br /></td></tr>
+<tr class="memdesc:a741e68faad6ca0388f2d6c3740a3c784"><td class="mdescLeft">&#160;</td><td class="mdescRight">Installs a handler invoked when an established connection drops.  <br /></td></tr>
 <tr class="memitem:a91d7ceaf1e490760eba5c05ba85b0bc2" id="r_a91d7ceaf1e490760eba5c05ba85b0bc2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a91d7ceaf1e490760eba5c05ba85b0bc2">setEventHandler</a> (std::function&lt; void(<a class="el" href="../../d7/db7/structmorph_1_1wire_1_1EventBody.html">::morph::wire::EventBody</a>)&gt; handler, <a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> *exec) override</td></tr>
 <tr class="memdesc:a91d7ceaf1e490760eba5c05ba85b0bc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Installs the handler each server-initiated event is posted to. See <span class="tt">IBackend::setEventHandler</span>.  <br /></td></tr>
 <tr class="memitem:a898676248ae91890928c1e051a11c4bc" id="r_a898676248ae91890928c1e051a11c4bc"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a898676248ae91890928c1e051a11c4bc">setSession</a> (<a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">::morph::session::Context</a> session) override</td></tr>
@@ -209,12 +209,12 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 <div class="textblock"><p><span class="tt">IBackend</span> implementation that communicates with a <span class="tt">RemoteServer</span> over WebSocket. </p>
 <p>Every request is asynchronous and nothing blocks the Qt thread: a request carries a fresh non-zero <span class="tt">callId</span>, its pending entry is filed under it, and the matching reply settles that entry from the <span class="tt">textMessageReceived</span> slot. The caller's <span class="tt">Completion</span> is delivered on the executor the caller names. The request verbs are <span class="tt"><a class="el" href="#a374300e019ee7e66a133f35c60dd8c74" title="Sends an execute message and returns a Completion that resolves on reply.">execute()</a></span>, <span class="tt"><a class="el" href="#af7f1479bb3386567b6082d6fdfeb9b35" title="Acquires a model instance over the wire, settled by the server&#39;s reply.">bindModel()</a></span>/<span class="tt"><a class="el" href="#abff050c08a6c5c3ddf90bbdd50bce7c9" title="Files a live server-side instance under a key, settled by the server&#39;s reply.">promoteModel()</a></span> (the structural registration surface, <span class="tt">docs/spec/core/backend.md</span>), <span class="tt"><a class="el" href="#a538a814bdd796e082a35ba5ebe0b2e34" title="Asks the server for the live shared primary keys of typeId.">instances()</a></span> and <span class="tt"><a class="el" href="#a10ef7a77a5721cf872b8c2be3382afab" title="Sends a &quot;hello&quot; envelope to the server and classifies its reply.">negotiateProtocolVersion()</a></span>. A bind issued before the socket is up leaves its handler unbound; a call made through it is held by the <span class="tt">Bridge</span> and dispatched when the bind settles.</p>
 <p>The synchronous <span class="tt">IBackend</span> verbs that would have to wait for a reply — <span class="tt"><a class="el" href="#a5b0bba2d347ea69930d4166c541528fd" title="Refuses: this backend registers only through bindModel.">registerModel()</a></span>, <span class="tt"><a class="el" href="#a2e72e36877b55424f38b5597a6562a6d" title="Refuses: this backend promotes only through promoteModel.">assignPrimary()</a></span>, <span class="tt"><a class="el" href="#a68b32a73162878f79091c4ebbd808084" title="Refuses: this backend lists instances only through instances.">listInstances()</a></span> — throw <span class="tt">std::logic_error</span> naming their completion form: waiting would mean spinning a nested event loop on the Qt thread, which a WASM main thread cannot do at all.</p>
-<p>Everything this backend keeps — the socket, the pending tables — belongs to the thread the socket lives on, as Qt's own objects do: every verb is called there (the <span class="tt">Bridge</span>'s owner is that thread) and every reply slot runs there, so none of it takes a lock. A debug build asserts it at each site. <span class="tt"><a class="el" href="#aa00b19a8994d4d4f2ca9b9b7a3e3a70a" title="Sends a deregister message fire-and-forget (does not wait for a reply).">deregisterModel()</a></span> is fire-and-forget: it sends the message and files only its <span class="tt">callId</span>, so the reply can be recognised and dropped.</p>
+<p>Everything this backend keeps — the socket, the pending tables — belongs to the thread the socket lives on, as Qt's own objects do: every verb is called there (the <span class="tt">Bridge</span>'s owner is that thread) and every reply slot runs there, so none of it takes a lock. A debug build asserts it at each site. <span class="tt"><a class="el" href="#aa00b19a8994d4d4f2ca9b9b7a3e3a70a" title="Sends a deregister message fire-and-forget (does not wait for a reply).">deregisterModel()</a></span> is fire-and-forget: it sends the message and files nothing, so its reply is dropped as one no call waits for.</p>
 <dl class="section user"><dt>TLS</dt><dd>Pass a <span class="tt">QSslConfiguration</span> to enable <span class="tt">wss://</span>. Build it with <span class="tt">tlsVerifyingConfig()</span> (CA-verified — the recommended production default) or <span class="tt">tlsPinnedConfig()</span> (pinned-certificate — the correct choice for a self-signed deployment), both in <span class="tt"><a class="el" href="../../dd/d60/qt__tls_8hpp_source.html">qt_tls.hpp</a></span>. <span class="tt">tlsInsecureNoVerify()</span> disables peer verification entirely and is for local development and tests only — see security.md's "Transport security" section.</dd></dl>
-<dl class="section user"><dt>SSL-less Qt builds (<span class="tt">QT_NO_SSL</span>, including the standard Qt-for-WebAssembly build)</dt><dd>The constructor's <span class="tt">tls</span> parameter (and the <span class="tt">_tls</span> member) does not exist at all when Qt itself was configured without SSL — <span class="tt">QSslConfiguration</span> isn't a type Qt provides in that configuration, so there is no value to accept or ignore. <span class="tt">wss://</span> still works on such a build regardless: in a WASM/browser deployment the browser terminates TLS before Qt's <span class="tt">QWebSocket</span> ever sees the connection, so the only thing genuinely unavailable is the ability to <em>configure</em> TLS from C++ (client certificates, pinning, etc.) — plain <span class="tt">wss://</span> and <span class="tt">ws://</span> both still connect normally.</dd></dl>
+<dl class="section user"><dt>SSL-less Qt builds (<span class="tt">QT_NO_SSL</span>, including the standard Qt-for-WebAssembly build)</dt><dd>The constructor's <span class="tt">tls</span> parameter does not exist at all when Qt itself was configured without SSL — <span class="tt">QSslConfiguration</span> isn't a type Qt provides in that configuration, so there is no value to accept or ignore. <span class="tt">wss://</span> still works on such a build regardless: in a WASM/browser deployment the browser terminates TLS before Qt's <span class="tt">QWebSocket</span> ever sees the connection, so the only thing genuinely unavailable is the ability to <em>configure</em> TLS from C++ (client certificates, pinning, etc.) — plain <span class="tt">wss://</span> and <span class="tt">ws://</span> both still connect normally.</dd></dl>
 <dl class="section user"><dt>Threading</dt><dd>Must be used from the Qt event loop thread. Every verb and the internal message handler are called on that thread. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00103">103</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00125">125</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="abb613465047676a5ca37e4c1962efc7c" name="abb613465047676a5ca37e4c1962efc7c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abb613465047676a5ca37e4c1962efc7c">&#9670;&#160;</a></span>Config</h2>
@@ -230,7 +230,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 
 <p>Alias for the reconnect configuration struct. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -333,7 +333,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +373,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -429,14 +429,14 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </div><div class="memdoc">
 
 <p>Sends a <span class="tt">"hello"</span> envelope to the server and classifies its reply. </p>
-<p>Intended to be sent once, after the socket connects and before any <span class="tt"><a class="el" href="#af7f1479bb3386567b6082d6fdfeb9b35" title="Acquires a model instance over the wire, settled by the server&#39;s reply.">bindModel</a></span>/<span class="tt"><a class="el" href="#a374300e019ee7e66a133f35c60dd8c74" title="Sends an execute message and returns a Completion that resolves on reply.">execute</a></span>; nothing enforces that ordering. The reply also says whether the server honours <span class="tt">"cancel"</span>, which is the only way this backend ever sends one; once called, <span class="tt">"hello"</span> is re-sent on every reconnect, since a new connection may reach a different server.</p>
+<p>Intended to be sent once, after the socket connects and before any <span class="tt"><a class="el" href="#af7f1479bb3386567b6082d6fdfeb9b35" title="Acquires a model instance over the wire, settled by the server&#39;s reply.">bindModel</a></span>/<span class="tt"><a class="el" href="#a374300e019ee7e66a133f35c60dd8c74" title="Sends an execute message and returns a Completion that resolves on reply.">execute</a></span>; nothing enforces that ordering. The reply also says whether the server honours <span class="tt">"cancel"</span> and takes the raw body form; <span class="tt"><a class="el" href="../../d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a5459a5899fe631510da3b7b9364615f7" title="Whether to send &quot;hello&quot; on every connect, the first included.">Config::helloOnConnect</a></span> already sends a <span class="tt">"hello"</span> on every connect, so this one is for a caller that wants the answer. Once called, <span class="tt">"hello"</span> is re-sent on every reconnect even with <span class="tt">helloOnConnect</span> off, since a new connection may reach a different server.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">replyExec</td><td>Executor the answer is delivered on. Borrowed: it must outlive the returned <span class="tt">Completion</span>. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with <span class="tt">Negotiated</span> if the server accepted <span class="tt">kProtocolVersion</span>, or <span class="tt">LegacyPeer</span> if it does not understand <span class="tt">"hello"</span>; rejected with a <span class="tt">std::runtime_error</span> if the server rejects the version or the socket is not connected, and with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> if it drops before the reply. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with <span class="tt">Negotiated</span> if the server accepted <span class="tt">kProtocolVersion</span>, or <span class="tt">LegacyPeer</span> if it does not understand <span class="tt">"hello"</span>; rejected with a <span class="tt">std::runtime_error</span> if the server rejects the version, and with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> if the socket is not connected or drops before the reply. </dd></dl>
 
 </div>
 </div>
@@ -527,7 +527,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 <td class="markdownTableBodyNone">non-empty  </td><td class="markdownTableBodyNone">non-zero  </td><td class="markdownTableBodyNone"><span class="tt">attach</span>, naming <span class="tt">current</span>  </td></tr>
 </table>
 <p>Each carries a fresh <span class="tt">callId</span> from the counter <span class="tt"><a class="el" href="#a374300e019ee7e66a133f35c60dd8c74" title="Sends an execute message and returns a Completion that resolves on reply.">execute()</a></span> uses and the installed session; <span class="tt">request.contextKey</span> rides on every shape, since the server constructs the holder itself and the key is the only channel by which the instance's identity (and so its action log) reaches it.</p>
-<p>A <b>private</b> registration issued before the socket has finished connecting is queued rather than failed: exactly the ordering a single-threaded WASM client must use, since it can never wait for the connection to settle. The queued request is sent — with a call-id assigned at that point — the moment <span class="tt">connected</span> fires next, first connect included, in FIFO order. If the backend is torn down first, <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span> rejects each queued entry exactly once. Once a first open has been refused and <span class="tt">retryFirstConnect</span> is off, no connect is coming: a private bind then rejects at once with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>. A keyed bind on a disconnected socket rejects immediately instead: it may re-point a live instance, and replaying that against a later connection would attach from a <span class="tt">current</span> that connection never issued.</p>
+<p>A <b>private</b> registration issued before the socket has finished connecting is queued rather than failed: exactly the ordering a single-threaded WASM client must use, since it can never wait for the connection to settle. The queued request is sent — with a call-id assigned at that point — the moment <span class="tt">connected</span> fires next, first connect included, in FIFO order. If the backend is torn down first, <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span> rejects each queued entry exactly once. Once no further connect will be attempted — a first open refused with <span class="tt">retryFirstConnect</span> off, or a drop with <span class="tt">reconnectEnabled</span> off — a private bind rejects at once with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>. A keyed bind on a disconnected socket rejects at once with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> too: it may re-point a live instance, and replaying that against a later connection would attach from a <span class="tt">current</span> that connection never issued. A server's <span class="tt">err</span> reply rejects with <span class="tt">"register failed: &lt;message&gt;"</span> (<span class="tt">"attach failed: ..."</span> for an attach).</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">request</td><td>Owning bind request; moved from. <span class="tt">request.factory</span> is unused — the server instantiates the model from <span class="tt">request.typeId</span>. </td></tr>
@@ -617,7 +617,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </div><div class="memdoc">
 
 <p>Files a live server-side instance under a key, settled by the server's reply. </p>
-<p>The structural counterpart of <span class="tt"><a class="el" href="#a2e72e36877b55424f38b5597a6562a6d" title="Refuses: this backend promotes only through promoteModel.">assignPrimary</a></span> (<span class="tt">IBackend::promoteModel</span>): sends the <span class="tt">assign</span> envelope with a fresh <span class="tt">callId</span> and returns an unsettled <span class="tt">Completion</span>. The documented no-op cases (empty <span class="tt">primary</span>, zero <span class="tt">mid</span>) resolve with <code class="param">request's</code> <span class="tt">mid</span> without sending anything, matching <span class="tt">IBackend::promoteModel</span>. A disconnected socket rejects.</p>
+<p>The structural counterpart of <span class="tt"><a class="el" href="#a2e72e36877b55424f38b5597a6562a6d" title="Refuses: this backend promotes only through promoteModel.">assignPrimary</a></span> (<span class="tt">IBackend::promoteModel</span>): sends the <span class="tt">assign</span> envelope with a fresh <span class="tt">callId</span> and returns an unsettled <span class="tt">Completion</span>. The documented no-op cases (empty <span class="tt">primary</span>, zero <span class="tt">mid</span>) resolve with <code class="param">request's</code> <span class="tt">mid</span> without sending anything, matching <span class="tt">IBackend::promoteModel</span>. A disconnected socket rejects with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>, and an <span class="tt">err</span> reply with <span class="tt">"assign failed: &lt;message&gt;"</span>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">request</td><td>Owning promote request; moved from. </td></tr>
@@ -697,7 +697,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </div><div class="memdoc">
 
 <p>Asks the server for the live shared primary keys of <code class="param">typeId</code>. </p>
-<p>Sends an <span class="tt"><a class="el" href="#a538a814bdd796e082a35ba5ebe0b2e34" title="Asks the server for the live shared primary keys of typeId.">instances</a></span> envelope with a fresh <span class="tt">callId</span>; the reply settles the returned <span class="tt">Completion</span>. A disconnected socket rejects. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Sends an <span class="tt"><a class="el" href="#a538a814bdd796e082a35ba5ebe0b2e34" title="Asks the server for the live shared primary keys of typeId.">instances</a></span> envelope with a fresh <span class="tt">callId</span>; the reply settles the returned <span class="tt">Completion</span>. A disconnected socket rejects with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">typeId</td><td>String type-id to enumerate. </td></tr>
     <tr><td class="paramname">cbExec</td><td>Executor the answer is delivered on. Borrowed: it must outlive the returned <span class="tt">Completion</span>. </td></tr>
@@ -736,7 +736,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </div><div class="memdoc">
 
 <p>Sends one request envelope of a kind the other verbs do not build (<span class="tt">IEnvelopeTransport::request</span>) and settles with its reply. </p>
-<p>The envelope gets a fresh <span class="tt">callId</span> and keeps the session it carries. Made while the socket is not connected, it is held and sent at the next connect, the first included, as a private bind is; <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span>, a drop and the destructor reject what is pending or held. After a first open that was refused with <span class="tt">retryFirstConnect</span> off, no connect is coming, so it rejects at once instead. On the socket's thread. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The envelope gets a fresh <span class="tt">callId</span> and keeps the session it carries. Made while the socket is not connected, it is held and sent at the next connect, the first included, as a private bind is; <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span>, a drop and the destructor reject what is pending or held. Once no further connect will be attempted (a first open refused with <span class="tt">retryFirstConnect</span> off, or a drop with <span class="tt">reconnectEnabled</span> off), it rejects at once instead. On the socket's thread. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">envelope</td><td>The request; its <span class="tt">callId</span> is replaced. </td></tr>
     <tr><td class="paramname">cbExec</td><td>Executor the answer is delivered on. Borrowed: it must outlive the returned <span class="tt">Completion</span>. </td></tr>
@@ -774,7 +774,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 
 <p>Sends a <span class="tt">deregister</span> message fire-and-forget (does not wait for a reply). </p>
 <p>Nothing waits for the acknowledgement, so it is safe from a destructor. The server performs no connection-scoped cleanup: an undelivered or lost <span class="tt">deregister</span> leaves the model registered on the server indefinitely.</p>
-<p>The request carries a real, non-zero <span class="tt">callId</span> from the counter every other request uses, filed in <span class="tt">_pendingDeregisters</span> only so its reply is recognised and dropped.</p>
+<p>The request carries a real, non-zero <span class="tt">callId</span> from the counter every other request uses; it is filed nowhere, so its reply is dropped. While the socket is down, nothing is sent.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">mid</td><td>Id of the model to remove on the server. </td></tr>
@@ -855,7 +855,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 
 <p>No-op — this backend holds no local model objects. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00355">355</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00388">388</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -955,7 +955,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </div><div class="memdoc">
 
 <p>Installs a handler invoked on every successful connect, including the first. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>Runs after the <span class="tt">"hello"</span> and the calls held for the connect have been sent, and before the reconnect handler is posted. A handler that throws is logged; the connection carries on. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">handler</td><td>Callable invoked on the Qt thread after every successful connect (first and subsequent). Pass <span class="tt">nullptr</span> to clear. </td></tr>
   </table>
@@ -987,10 +987,10 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 </table>
 </div><div class="memdoc">
 
-<p>Installs a handler invoked whenever the socket drops. </p>
-<p>Fires before reconnect scheduling, so an observer sees the disconnected state even when a retry follows immediately. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Installs a handler invoked when an established connection drops. </p>
+<p>Runs once per drop, before the pending calls are failed and before any reconnect is scheduled, so an observer sees the outage even when a retry follows immediately. It does not run for a connect attempt that fails, nor for the backend's own teardown. A handler that throws is logged; the backend carries on. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">handler</td><td>Callable invoked on the Qt thread whenever the connection drops. Pass <span class="tt">nullptr</span> to clear. </td></tr>
+    <tr><td class="paramname">handler</td><td>Callable invoked on the Qt thread when an established connection drops. Pass <span class="tt">nullptr</span> to clear. </td></tr>
   </table>
   </dd>
 </dl>

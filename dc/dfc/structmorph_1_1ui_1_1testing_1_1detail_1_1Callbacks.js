@@ -21,6 +21,7 @@ var structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks =
     [ "activate", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#aba30c029a68e84ac519831935ff40da4", null ],
     [ "sort", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a925f994c0130e99c2a7439cdcf32e91c", null ],
     [ "retry", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a05b7ee1cdb19a037a8f4b9680d66393f", null ],
+    [ "cellDetail", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#af43d739d5f7b5e6a8ed1ffac0d186402", null ],
     [ "focusOut", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a35bb29176a96b19658e2866858756928", null ],
     [ "accepts", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a6866690fe140510eaf7034eef72825d3", null ],
     [ "drop", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a2f70a2b641ed0ca54bfc66311c1415f0", null ],

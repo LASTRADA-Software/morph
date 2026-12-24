@@ -34,5 +34,6 @@ var classmorph_1_1client_1_1Source =
     [ "openTimeout", "d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94", null ],
     [ "disconnect", "d3/de2/classmorph_1_1client_1_1Source.html#a6b99b2252ecadba9625d839e597810a2", null ],
     [ "fetchSchemas", "d3/de2/classmorph_1_1client_1_1Source.html#a0c8605af199f47ed7e31f89ca07c28e4", null ],
+    [ "inProcessBundle", "d3/de2/classmorph_1_1client_1_1Source.html#a3fd9db3c231dec6de9159814b633b3a9", null ],
     [ "requestSession", "d3/de2/classmorph_1_1client_1_1Source.html#aee106a1d7f7ead87856a069230c540c1", null ]
 ];

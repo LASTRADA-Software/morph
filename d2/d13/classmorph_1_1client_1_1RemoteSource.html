@@ -222,13 +222,15 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:a6b99b2252ecadba9625d839e597810a2 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases what <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a76915c4423587ca6cd84cf21a4942132" title="Makes the transport on context.">connect</a></span> made beside the backend; called by <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aafe1e52304476a80028d428748b3344a" title="Drops a ready not yet delivered and releases the bridge, the transport and the bundle.">close</a></span>, after the bridge is gone.  <br /></td></tr>
 <tr class="memitem:a0c8605af199f47ed7e31f89ca07c28e4 pro_methods_classmorph_1_1client_1_1Source" id="r_a0c8605af199f47ed7e31f89ca07c28e4"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a0c8605af199f47ed7e31f89ca07c28e4">fetchSchemas</a> (std::string const &amp;modelType, std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt; done)</td></tr>
 <tr class="memdesc:a0c8605af199f47ed7e31f89ca07c28e4 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches the <span class="tt">{actionType: schema}</span> document of one model type, which a <span class="tt">form</span>, <span class="tt">collection</span> or <span class="tt">wizard</span> node is built from. The default sends a <span class="tt">schemas</span> envelope over the source's exchange.  <br /></td></tr>
+<tr class="memitem:a3fd9db3c231dec6de9159814b633b3a9 pro_methods_classmorph_1_1client_1_1Source" id="r_a3fd9db3c231dec6de9159814b633b3a9"><td class="memItemLeft">virtual std::shared_ptr&lt; <a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ui::ServedBundle</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a3fd9db3c231dec6de9159814b633b3a9">inProcessBundle</a> () const</td></tr>
+<tr class="memdesc:a3fd9db3c231dec6de9159814b633b3a9 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bundle a UI service in this process serves the source from, whose screens keep the documents its registry loaded: <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a2c0634ea46a7c1458efdb72578bb81d0" title="The lookup a DocumentScreenHost takes (DocumentScreenHostOptions::documents), over the loaded bundle:...">documents()</a></span> takes one instead of loading its text again when that load would repeat (<span class="tt"><a class="el" href="../../d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679" title="The document bundle holds for screenId, when loading text against catalog would give it: the text is ...">ui::servedDocument</a></span>). The default has none.  <br /></td></tr>
 <tr class="memitem:aee106a1d7f7ead87856a069230c540c1 pro_methods_classmorph_1_1client_1_1Source" id="r_aee106a1d7f7ead87856a069230c540c1"><td class="memItemLeft"><a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">session::Context</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aee106a1d7f7ead87856a069230c540c1">requestSession</a> () noexcept</td></tr>
 <tr class="memdesc:aee106a1d7f7ead87856a069230c540c1 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The session every request carries, for a source to fill before <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> sends anything.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Fetches the screens from a server (<span class="tt">--server</span>), over the transport the frontend calls for. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00360">360</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="af8fbbb1a35723f5800d017fa656ad102" name="af8fbbb1a35723f5800d017fa656ad102"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af8fbbb1a35723f5800d017fa656ad102">&#9670;&#160;</a></span>RemoteSource()</h2>
@@ -297,7 +299,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a5ad2a981175d1953d0e1f85981fe6a3b">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00369">369</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -365,7 +367,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00348">348</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00373">373</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

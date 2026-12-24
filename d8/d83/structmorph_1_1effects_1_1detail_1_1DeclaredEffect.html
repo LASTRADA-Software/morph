@@ -132,11 +132,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0fe58663cae90f8fc68c10dd9ff8badb"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the effect is.  <br /></td></tr>
 <tr class="memitem:aef13f7577d91bf2f1e5abaf0d18160a7" id="r_aef13f7577d91bf2f1e5abaf0d18160a7"><td class="memItemLeft">std::optional&lt; std::type_index &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef13f7577d91bf2f1e5abaf0d18160a7">record</a></td></tr>
 <tr class="memdesc:aef13f7577d91bf2f1e5abaf0d18160a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The record type, for <span class="tt">Updates</span> and <span class="tt"><a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html" title="What one successful execute changed.">Changes</a></span>.  <br /></td></tr>
+<tr class="memitem:a00eb92222ab984b03c7bf2fc635982bd" id="r_a00eb92222ab984b03c7bf2fc635982bd"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a00eb92222ab984b03c7bf2fc635982bd">model</a></td></tr>
+<tr class="memdesc:a00eb92222ab984b03c7bf2fc635982bd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The model's type id, for <span class="tt">ChangesInstanceOf</span>.  <br /></td></tr>
+<tr class="memitem:a2d69a02ff30136c3acd3c2709b919c41" id="r_a2d69a02ff30136c3acd3c2709b919c41"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a2d69a02ff30136c3acd3c2709b919c41">watchable</a> = false</td></tr>
+<tr class="memdesc:a2d69a02ff30136c3acd3c2709b919c41"><td class="mdescLeft">&#160;</td><td class="mdescRight">For <span class="tt">ChangesInstanceOf</span>: whether the model is keyed and keeps state, so a client can watch its instances.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One effect as a registrar records it: the record still a type, not yet a name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00194">194</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a0fe58663cae90f8fc68c10dd9ff8badb" name="a0fe58663cae90f8fc68c10dd9ff8badb"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0fe58663cae90f8fc68c10dd9ff8badb">&#9670;&#160;</a></span>kind</h2>
@@ -152,7 +156,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the effect is. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00196">196</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -170,7 +174,43 @@ Public Attributes</h2></td></tr>
 
 <p>The record type, for <span class="tt">Updates</span> and <span class="tt"><a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html" title="What one successful execute changed.">Changes</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a00eb92222ab984b03c7bf2fc635982bd" name="a00eb92222ab984b03c7bf2fc635982bd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a00eb92222ab984b03c7bf2fc635982bd">&#9670;&#160;</a></span>model</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::effects::detail::DeclaredEffect::model</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The model's type id, for <span class="tt">ChangesInstanceOf</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2d69a02ff30136c3acd3c2709b919c41" name="a2d69a02ff30136c3acd3c2709b919c41"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d69a02ff30136c3acd3c2709b919c41">&#9670;&#160;</a></span>watchable</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::effects::detail::DeclaredEffect::watchable = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>For <span class="tt">ChangesInstanceOf</span>: whether the model is keyed and keeps state, so a client can watch its instances. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

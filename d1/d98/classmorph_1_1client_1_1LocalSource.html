@@ -227,6 +227,8 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:aecef09617452f1b38080912d72268f25"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases what <span class="tt"><a class="el" href="#a6d6aca703c5bdbafb3b8913893a63ae5" title="Makes the transport on context.">connect</a></span> made beside the backend; called by <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aafe1e52304476a80028d428748b3344a" title="Drops a ready not yet delivered and releases the bridge, the transport and the bundle.">close</a></span>, after the bridge is gone.  <br /></td></tr>
 <tr class="memitem:a8a46b9c1a842ff61111454d11a130aef" id="r_a8a46b9c1a842ff61111454d11a130aef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8a46b9c1a842ff61111454d11a130aef">fetchSchemas</a> (std::string const &amp;modelType, std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt; done) override</td></tr>
 <tr class="memdesc:a8a46b9c1a842ff61111454d11a130aef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches the <span class="tt">{actionType: schema}</span> document of one model type, which a <span class="tt">form</span>, <span class="tt">collection</span> or <span class="tt">wizard</span> node is built from. The default sends a <span class="tt">schemas</span> envelope over the source's exchange.  <br /></td></tr>
+<tr class="memitem:ab35489ed02a5abb35ac6191bf048618c" id="r_ab35489ed02a5abb35ac6191bf048618c"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ui::ServedBundle</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab35489ed02a5abb35ac6191bf048618c">inProcessBundle</a> () const override</td></tr>
+<tr class="memdesc:ab35489ed02a5abb35ac6191bf048618c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bundle a UI service in this process serves the source from, whose screens keep the documents its registry loaded: <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a2c0634ea46a7c1458efdb72578bb81d0" title="The lookup a DocumentScreenHost takes (DocumentScreenHostOptions::documents), over the loaded bundle:...">documents()</a></span> takes one instead of loading its text again when that load would repeat (<span class="tt"><a class="el" href="../../d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679" title="The document bundle holds for screenId, when loading text against catalog would give it: the text is ...">ui::servedDocument</a></span>). The default has none.  <br /></td></tr>
 <tr class="inherit_header pro_methods_classmorph_1_1client_1_1Source"><td colspan="2">Protected Member Functions inherited from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html">morph::client::Source</a></td></tr>
 <tr class="memitem:ad3bb5c6c2cde64c02ad53f8419053b94 pro_methods_classmorph_1_1client_1_1Source" id="r_ad3bb5c6c2cde64c02ad53f8419053b94"><td class="memItemLeft">virtual std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94">openTimeout</a> () const</td></tr>
 <tr class="memdesc:ad3bb5c6c2cde64c02ad53f8419053b94 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> waits for the bundle before it reports the source unreachable; zero waits forever.  <br /></td></tr>
@@ -236,7 +238,7 @@ Protected Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Runs a linked application in-process (<span class="tt">--app</span>): its models over a <span class="tt">LocalBackend</span>, its bundle answered by a <span class="tt">UiService</span> in the same process, and verified by the same client as a remote one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00357">357</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00382">382</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a8003247c8b5ab052230f076a64aa036c" name="a8003247c8b5ab052230f076a64aa036c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8003247c8b5ab052230f076a64aa036c">&#9670;&#160;</a></span>LocalSource()</h2>
@@ -297,7 +299,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9f0ce0ddf01e5b94ab9b6d73f37992fa">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00371">371</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -329,7 +331,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a5ad2a981175d1953d0e1f85981fe6a3b">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00400">400</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -435,6 +437,38 @@ Protected Member Functions</h2></td></tr>
 </dl>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a0c8605af199f47ed7e31f89ca07c28e4">morph::client::Source</a>.</p>
+
+</div>
+</div>
+<a id="ab35489ed02a5abb35ac6191bf048618c" name="ab35489ed02a5abb35ac6191bf048618c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab35489ed02a5abb35ac6191bf048618c">&#9670;&#160;</a></span>inProcessBundle()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ui::ServedBundle</a> const  &gt; morph::client::LocalSource::inProcessBundle </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The bundle a UI service in this process serves the source from, whose screens keep the documents its registry loaded: <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a2c0634ea46a7c1458efdb72578bb81d0" title="The lookup a DocumentScreenHost takes (DocumentScreenHostOptions::documents), over the loaded bundle:...">documents()</a></span> takes one instead of loading its text again when that load would repeat (<span class="tt"><a class="el" href="../../d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679" title="The document bundle holds for screenId, when loading text against catalog would give it: the text is ...">ui::servedDocument</a></span>). The default has none. </p>
+<dl class="section return"><dt>Returns</dt><dd>It; null for a source whose bundle crosses a transport. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a3fd9db3c231dec6de9159814b633b3a9">morph::client::Source</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00407">407</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

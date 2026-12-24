@@ -50,7 +50,7 @@ var searchData=
   ['modelchannel_47',['ModelChannel',['../d0/dca/classmorph_1_1ui_1_1ModelChannel.html',1,'morph::ui']]],
   ['modelcolumn_48',['ModelColumn',['../d3/dbb/structmorph_1_1ui_1_1ModelColumn.html',1,'morph::ui']]],
   ['modeldecl_49',['ModelDecl',['../dc/db8/structmorph_1_1ui_1_1ModelDecl.html',1,'morph::ui']]],
-  ['modelfacts_50',['ModelFacts',['../d7/dc1/structmorph_1_1ui_1_1author_1_1ModelFacts.html',1,'morph::ui::author']]],
+  ['modelfacts_50',['ModelFacts',['../df/dae/structmorph_1_1model_1_1ModelFacts.html',1,'morph::model::ModelFacts&lt; Model &gt;'],['../d7/dc1/structmorph_1_1ui_1_1author_1_1ModelFacts.html',1,'morph::ui::author::ModelFacts&lt; Model &gt;']]],
   ['modelgridcontext_51',['ModelGridContext',['../dc/d4b/structmorph_1_1ui_1_1ModelGridContext.html',1,'morph::ui']]],
   ['modelgridsource_52',['ModelGridSource',['../d5/d59/classmorph_1_1ui_1_1ModelGridSource.html',1,'morph::ui']]],
   ['modelhandle_53',['ModelHandle',['../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html',1,'morph::ui::author']]],

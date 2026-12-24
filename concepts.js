@@ -25,6 +25,12 @@ var concepts =
       [ "offline", null, [
         [ "GuardTransaction", "dd/d0c/conceptmorph_1_1offline_1_1GuardTransaction.html", null ]
       ] ],
+      [ "procedure", null, [
+        [ "detail", null, [
+          [ "IncompleteAware", "d5/de9/conceptmorph_1_1procedure_1_1detail_1_1IncompleteAware.html", null ],
+          [ "IsProcedure", "d8/d41/conceptmorph_1_1procedure_1_1detail_1_1IsProcedure.html", null ]
+        ] ]
+      ] ],
       [ "reactive", null, [
         [ "ExhaustiveUpdate", "dd/d60/conceptmorph_1_1reactive_1_1ExhaustiveUpdate.html", null ]
       ] ],

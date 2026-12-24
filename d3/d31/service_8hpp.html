@@ -182,6 +182,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:af1ce9d7e1e327596bee65e840527663b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The actions of <code class="param">bundle</code> that the principal of <code class="param">session</code> may run: what <span class="tt">ui-catalog</span> answers as <span class="tt">permitted</span>.  <br /></td></tr>
 <tr class="memitem:ac8a3395864bbe9e7a972d956c80e9f60" id="r_ac8a3395864bbe9e7a972d956c80e9f60"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#ac8a3395864bbe9e7a972d956c80e9f60">morph::ui::screenAdmitted</a> (<a class="el" href="../../db/d17/structmorph_1_1ui_1_1ServedScreen.html">ServedScreen</a> const &amp;screen, <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">::morph::session::Context</a> const &amp;session, <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;authorizer)</td></tr>
 <tr class="memdesc:ac8a3395864bbe9e7a972d956c80e9f60"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the principal of <code class="param">session</code> may open <code class="param">screen:</code> it is available, and the principal may run every query the screen declares at its top level (spec 5 §12b).  <br /></td></tr>
+<tr class="memitem:a325cf55c45e644f586b6c09afd6ba679" id="r_a325cf55c45e644f586b6c09afd6ba679"><td class="memItemLeft">MORPH_API std::shared_ptr&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a325cf55c45e644f586b6c09afd6ba679">morph::ui::servedDocument</a> (<a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ServedBundle</a> const &amp;bundle, std::string_view screenId, std::string_view text, <a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a> const &amp;catalog)</td></tr>
+<tr class="memdesc:a325cf55c45e644f586b6c09afd6ba679"><td class="mdescLeft">&#160;</td><td class="mdescRight">The document <code class="param">bundle</code> holds for <code class="param">screenId</code>, when loading <code class="param">text</code> against <code class="param">catalog</code> would give it: the text is the one its load recorded, and <code class="param">catalog</code> has the same lookups and answers every recorded question the same way (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#a6985289bfe833987a75416ba1e1aa742" title="Whether loading text against catalog would repeat the load record describes: the text is the one reco...">loadRepeats</a></span>). What a client in the same process mounts instead of loading the text again.  <br /></td></tr>
 <tr class="memitem:ada09dccd70756fd5ec4b34a5386512ca" id="r_ada09dccd70756fd5ec4b34a5386512ca"><td class="memItemLeft">MORPH_API std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ada09dccd70756fd5ec4b34a5386512ca">morph::ui::detail::okReplyBytes</a> (std::string_view body)</td></tr>
 <tr class="memdesc:ada09dccd70756fd5ec4b34a5386512ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the <span class="tt">ok</span> reply that carries <code class="param">body</code>, exactly as <span class="tt">wire::encode</span> writes it for a request with the widest call id, computed without writing it: what decides whether a file fits one envelope.  <br /></td></tr>
 <tr class="memitem:ad69b07175bd3a612103673995ff06c20" id="r_ad69b07175bd3a612103673995ff06c20"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#ad69b07175bd3a612103673995ff06c20">morph::ui::isUiServiceRead</a> (std::string_view modelType, std::string_view actionType) noexcept</td></tr>
@@ -212,7 +214,7 @@ Variables</h2></td></tr>
 
 <p>The application's texts in one locale, by message key: what a <span class="tt">FieldTextSource</span> answers. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00095">95</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -231,7 +233,7 @@ Variables</h2></td></tr>
 <p>Where a server reads the application's texts for a locale: a field's label, help and placeholder under the keys <span class="tt">forms::i18n</span> derives (<span class="tt">&lt;actionTypeId&gt;.&lt;field&gt;.label</span>, <span class="tt">.help</span>, <span class="tt">.placeholder</span>, or the field's <span class="tt">x-i18nKey</span> stem with the same suffixes), and any other message key the application translates. </p>
 <p>Given the BCP 47 tag the request's session names, already checked by <span class="tt">isLocaleTag</span>; it answers the texts it has for that locale, empty for none. The host owns the storage and the language fallback (<span class="tt">de-AT</span> falling back to <span class="tt">de</span> is the source's choice to make). It is called on server threads, the server strand and the chat's worker, so it must be safe to call concurrently. One that throws is answered as a refusal. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00105">105</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -365,6 +367,57 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a325cf55c45e644f586b6c09afd6ba679" name="a325cf55c45e644f586b6c09afd6ba679"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a325cf55c45e644f586b6c09afd6ba679">&#9670;&#160;</a></span>servedDocument()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::shared_ptr&lt; Document const  &gt; morph::ui::servedDocument </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ServedBundle</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>bundle</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>screenId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">Catalog</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>catalog</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The document <code class="param">bundle</code> holds for <code class="param">screenId</code>, when loading <code class="param">text</code> against <code class="param">catalog</code> would give it: the text is the one its load recorded, and <code class="param">catalog</code> has the same lookups and answers every recorded question the same way (<span class="tt">loadRepeats</span>). What a client in the same process mounts instead of loading the text again. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bundle</td><td>The bundle. </td></tr>
+    <tr><td class="paramname">screenId</td><td>The screen. </td></tr>
+    <tr><td class="paramname">text</td><td>The text about to be loaded. </td></tr>
+    <tr><td class="paramname">catalog</td><td>The catalog it would be loaded against. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The document; null when the bundle has no document for the screen or the load would not repeat. </dd></dl>
+
+</div>
+</div>
 <a id="ada09dccd70756fd5ec4b34a5386512ca" name="ada09dccd70756fd5ec4b34a5386512ca"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ada09dccd70756fd5ec4b34a5386512ca">&#9670;&#160;</a></span>okReplyBytes()</h2>
 
@@ -436,7 +489,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it is one of those reads. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00459">459</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -463,7 +516,7 @@ Variables</h2></td></tr>
 
 <p>The prefix of every custom screen's id. An application screen's id never starts with it, so a person's screen and an application's can never share an id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>

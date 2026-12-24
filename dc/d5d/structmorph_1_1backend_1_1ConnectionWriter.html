@@ -132,10 +132,12 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a44c48ab3c44fcf02306e495bb26ce37f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Queues one encoded envelope for the connection. May throw when the connection can no longer be written; the server catches it.  <br /></td></tr>
 <tr class="memitem:a53ca1e982728c9f4f655357eea741318" id="r_a53ca1e982728c9f4f655357eea741318"><td class="memItemLeft">std::function&lt; std::size_t()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a53ca1e982728c9f4f655357eea741318">backlog</a></td></tr>
 <tr class="memdesc:a53ca1e982728c9f4f655357eea741318"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bytes of encoded envelopes handed to the transport for this connection, replies and events alike, and not yet written. Empty reads as <span class="tt">0</span>. May throw; the server catches it and writes nothing.  <br /></td></tr>
+<tr class="memitem:a567993e807e10c1dcf1b1d3d1fa96c70" id="r_a567993e807e10c1dcf1b1d3d1fa96c70"><td class="memItemLeft">std::function&lt; void(bool)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a567993e807e10c1dcf1b1d3d1fa96c70">binaryFrames</a></td></tr>
+<tr class="memdesc:a567993e807e10c1dcf1b1d3d1fa96c70"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told whether the connection's peer reads binary frames, each time a <span class="tt">"hello"</span> exchange on it settles that: <span class="tt">true</span> once both sides named <span class="tt">wire::kCapabilityBinaryFrames</span>. Empty: the transport writes text frames only. May throw; the server catches it and logs.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A transport's outbound side of one connection, for what the server sends unasked: events. </p>
-<p>Handed to <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a305abde3b2de0e6717c5875f43f62320" title="Hands the server the transport&#39;s writer for connection cid, through which post reaches it.">RemoteServer::setConnectionWriter</a></span>. Both callables run on the server strand, so neither may block: <span class="tt"><a class="el" href="#a44c48ab3c44fcf02306e495bb26ce37f" title="Queues one encoded envelope for the connection. May throw when the connection can no longer be writte...">write</a></span> queues the frame on the transport's own thread, as a reply is queued. </p>
+<p>Handed to <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a305abde3b2de0e6717c5875f43f62320" title="Hands the server the transport&#39;s writer for connection cid, through which post reaches it.">RemoteServer::setConnectionWriter</a></span>. Its callables run on the server strand, so none may block: <span class="tt"><a class="el" href="#a44c48ab3c44fcf02306e495bb26ce37f" title="Queues one encoded envelope for the connection. May throw when the connection can no longer be writte...">write</a></span> queues the frame on the transport's own thread, as a reply is queued. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html#l00033">33</a> of file <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html">connection_writer.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
@@ -172,6 +174,24 @@ Public Attributes</h2></td></tr>
 <p>Bytes of encoded envelopes handed to the transport for this connection, replies and events alike, and not yet written. Empty reads as <span class="tt">0</span>. May throw; the server catches it and writes nothing. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html">connection_writer.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a567993e807e10c1dcf1b1d3d1fa96c70" name="a567993e807e10c1dcf1b1d3d1fa96c70"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a567993e807e10c1dcf1b1d3d1fa96c70">&#9670;&#160;</a></span>binaryFrames</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(bool)&gt; morph::backend::ConnectionWriter::binaryFrames</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Told whether the connection's peer reads binary frames, each time a <span class="tt">"hello"</span> exchange on it settles that: <span class="tt">true</span> once both sides named <span class="tt">wire::kCapabilityBinaryFrames</span>. Empty: the transport writes text frames only. May throw; the server catches it and logs. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d6/d12/connection__writer_8hpp_source.html">connection_writer.hpp</a>.</p>
 
 </div>
 </div>

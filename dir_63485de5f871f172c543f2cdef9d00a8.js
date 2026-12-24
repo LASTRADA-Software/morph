@@ -17,6 +17,7 @@ var dir_63485de5f871f172c543f2cdef9d00a8 =
     [ "catalogue.hpp", "d1/d1e/catalogue_8hpp.html", "d1/d1e/catalogue_8hpp" ],
     [ "cell_format.hpp", "d0/df8/cell__format_8hpp.html", "d0/df8/cell__format_8hpp" ],
     [ "chart_scale.hpp", "d2/ddb/chart__scale_8hpp.html", "d2/ddb/chart__scale_8hpp" ],
+    [ "chart_type.hpp", "dc/ddc/chart__type_8hpp.html", "dc/ddc/chart__type_8hpp" ],
     [ "client_ids.hpp", "d7/df6/client__ids_8hpp.html", "d7/df6/client__ids_8hpp" ],
     [ "control_shape.hpp", "d9/d6d/control__shape_8hpp.html", "d9/d6d/control__shape_8hpp" ],
     [ "custom_screen_chrome.hpp", "dc/def/custom__screen__chrome_8hpp.html", "dc/def/custom__screen__chrome_8hpp" ],

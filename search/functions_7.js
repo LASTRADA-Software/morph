@@ -76,6 +76,7 @@ var searchData=
   ['hostcommand_73',['hostCommand',['../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a4a3ac15aaee933dad03faa59b4dfe819',1,'morph::ui::InterpreterHost']]],
   ['hostcommandrunner_74',['hostCommandRunner',['../df/d20/classmorph_1_1ui_1_1Session.html#a00496e47156244dc93749a10466eea84',1,'morph::ui::Session']]],
   ['hostnamein_75',['hostNameIn',['../df/d20/classmorph_1_1ui_1_1Session.html#a27cfeeddd2008f8158644a00a704dceb',1,'morph::ui::Session']]],
-  ['hostvalue_76',['hostValue',['../d1/dc0/author_8hpp.html#a2d619b2972a70072c26e34ff3201a88b',1,'morph::ui::author']]],
-  ['hover_77',['hover',['../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ac5a5e5a45ee5aa1ad66f4255c5daf77d',1,'morph::ui::testing::RecordingBackend']]]
+  ['hostscope_76',['HostScope',['../de/d4c/classmorph_1_1procedure_1_1detail_1_1HostScope.html#a4f526ac610985973856ef97c4df4f271',1,'morph::procedure::detail::HostScope']]],
+  ['hostvalue_77',['hostValue',['../d1/dc0/author_8hpp.html#a2d619b2972a70072c26e34ff3201a88b',1,'morph::ui::author']]],
+  ['hover_78',['hover',['../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ac5a5e5a45ee5aa1ad66f4255c5daf77d',1,'morph::ui::testing::RecordingBackend']]]
 ];

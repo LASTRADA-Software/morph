@@ -134,11 +134,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a6ab27ad8f1eeb113a60d450277bbd798"><td class="mdescLeft">&#160;</td><td class="mdescRight">The exchange; it may borrow the backend, which the source guards.  <br /></td></tr>
 <tr class="memitem:ac0f7a83a4736bdab9bc1f1328a816248" id="r_ac0f7a83a4736bdab9bc1f1328a816248"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac0f7a83a4736bdab9bc1f1328a816248">serverEvents</a> = false</td></tr>
 <tr class="memdesc:ac0f7a83a4736bdab9bc1f1328a816248"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server behind the transport sends events and handles <span class="tt">watch</span>: true for a server, false in process.  <br /></td></tr>
+<tr class="memitem:aaad0daed1f630836fc0a4a13ab0f048a" id="r_aaad0daed1f630836fc0a4a13ab0f048a"><td class="memItemLeft">std::shared_ptr&lt; model::detail::ActionDispatcher &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaad0daed1f630836fc0a4a13ab0f048a">dispatcher</a> = nullptr</td></tr>
+<tr class="memdesc:aaad0daed1f630836fc0a4a13ab0f048a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the bridge runs an action sent by id on a local backend; null for the process's.  <br /></td></tr>
+<tr class="memitem:ab3d3bcbb21f920f018f1cc29b344b4e0" id="r_ab3d3bcbb21f920f018f1cc29b344b4e0"><td class="memItemLeft">std::shared_ptr&lt; model::detail::ModelRegistryFactory &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab3d3bcbb21f920f018f1cc29b344b4e0">registry</a> = nullptr</td></tr>
+<tr class="memdesc:ab3d3bcbb21f920f018f1cc29b344b4e0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the bridge makes a model bound by id on a local backend; null for the process's.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a concrete source opens with: the bridge's backend and the exchange the UI service is reached by. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00246">246</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="abbb10fb663dd95febc9318c87e721ede" name="abbb10fb663dd95febc9318c87e721ede"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abbb10fb663dd95febc9318c87e721ede">&#9670;&#160;</a></span>backend</h2>
@@ -154,7 +158,7 @@ Public Attributes</h2></td></tr>
 
 <p>The backend; owned by the bridge from here on. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00239">239</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -172,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The exchange; it may borrow the backend, which the source guards. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00241">241</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00250">250</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +194,43 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the server behind the transport sends events and handles <span class="tt">watch</span>: true for a server, false in process. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00244">244</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaad0daed1f630836fc0a4a13ab0f048a" name="aaad0daed1f630836fc0a4a13ab0f048a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaad0daed1f630836fc0a4a13ab0f048a">&#9670;&#160;</a></span>dispatcher</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;model::detail::ActionDispatcher&gt; morph::client::Source::Transport::dispatcher = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where the bridge runs an action sent by id on a local backend; null for the process's. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab3d3bcbb21f920f018f1cc29b344b4e0" name="ab3d3bcbb21f920f018f1cc29b344b4e0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3d3bcbb21f920f018f1cc29b344b4e0">&#9670;&#160;</a></span>registry</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;model::detail::ModelRegistryFactory&gt; morph::client::Source::Transport::registry = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where the bridge makes a model bound by id on a local backend; null for the process's. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

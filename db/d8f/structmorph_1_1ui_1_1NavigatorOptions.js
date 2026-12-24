@@ -12,5 +12,6 @@ var structmorph_1_1ui_1_1NavigatorOptions =
     [ "customMark", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0a2057b11c31fd806429782daf50d92", null ],
     [ "customAuthor", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ae15b702c7ba9dde8cd0d9b5e3d98cf96", null ],
     [ "customBrokenMark", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#af8190d8b1df4a5623eb379e0b09595ec", null ],
-    [ "customBrokenName", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a2e493891d5b6a1b3f3fe97834ff38ddf", null ]
+    [ "customBrokenName", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a2e493891d5b6a1b3f3fe97834ff38ddf", null ],
+    [ "buildNow", "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a8d6ffbb0c7ba16c814e35bbf9afeb6a6", null ]
 ];

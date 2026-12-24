@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.17.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>morph: morph::ui::detail::EventKey Struct Reference</title>
+<title>morph: morph::procedure::Incomplete Struct Reference</title>
 <link href="../../tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="../../codefolding.js"></script>
 <script type="text/javascript" src="../../clipboard.js"></script>
@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
 </div>
 <script type="text/javascript">
-document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html','../../','df/d40/structmorph_1_1ui_1_1detail_1_1EventKey-members'); });
+document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d14/structmorph_1_1procedure_1_1Incomplete.html','../../','d6/d6b/structmorph_1_1procedure_1_1Incomplete-members'); });
 </script>
 <div id="container">
 <div id="doc-content">
@@ -117,85 +117,85 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/de9/structm
 </div>
 
 <div class="header">
-  <div class="headertitle"><div class="title">morph::ui::detail::EventKey Struct Reference</div></div>
+  <div class="headertitle"><div class="title">morph::procedure::Incomplete Struct Reference</div></div>
 </div><!--header-->
 <div class="contents">
 
-<p>One command-list key of one node or part kind, and what runs its commands.  
+<p>What <span class="tt">onProcedureIncomplete</span> is told about a procedure that threw at or after its commit point.  
  <a href="#details">More...</a></p>
 
-<p><code>#include &lt;<a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>&gt;</code></p>
+<p><code>#include &lt;<a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a>&gt;</code></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
-<tr class="memitem:a2f684976e437262b05b8237fe0c8c2ff" id="r_a2f684976e437262b05b8237fe0c8c2ff"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a2f684976e437262b05b8237fe0c8c2ff">kind</a></td></tr>
-<tr class="memdesc:a2f684976e437262b05b8237fe0c8c2ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">The node or part kind.  <br /></td></tr>
-<tr class="memitem:a7d3c9dece05a47c7af0f3cac641c9cf8" id="r_a7d3c9dece05a47c7af0f3cac641c9cf8"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a7d3c9dece05a47c7af0f3cac641c9cf8">key</a></td></tr>
-<tr class="memdesc:a7d3c9dece05a47c7af0f3cac641c9cf8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The key; for a record of command lists (<span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span>'s <span class="tt">on</span>), the record's key.  <br /></td></tr>
-<tr class="memitem:a31928961c167a4586b90e32221539fcf" id="r_a31928961c167a4586b90e32221539fcf"><td class="memItemLeft"><a class="el" href="../../d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b">EventClass</a>&#160;</td><td class="memItemRight"><a class="el" href="#a31928961c167a4586b90e32221539fcf">eventClass</a></td></tr>
-<tr class="memdesc:a31928961c167a4586b90e32221539fcf"><td class="mdescLeft">&#160;</td><td class="mdescRight">What runs the commands.  <br /></td></tr>
+<tr class="memitem:acc67ac3d46bd569f1d62301680f772c1" id="r_acc67ac3d46bd569f1d62301680f772c1"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#acc67ac3d46bd569f1d62301680f772c1">procedure</a></td></tr>
+<tr class="memdesc:acc67ac3d46bd569f1d62301680f772c1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The procedure's action id.  <br /></td></tr>
+<tr class="memitem:a358d5f3860fcaee6f505717c2af036b0" id="r_a358d5f3860fcaee6f505717c2af036b0"><td class="memItemLeft"><a class="el" href="../../d5/d15/procedure__types_8hpp.html#a7c28e394939cf3bd11eda3383a0d3ff3">Phase</a>&#160;</td><td class="memItemRight"><a class="el" href="#a358d5f3860fcaee6f505717c2af036b0">phase</a> = <a class="el" href="../../d5/d15/procedure__types_8hpp.html#a7c28e394939cf3bd11eda3383a0d3ff3aa902153e49f7698c3e9726d12d6389bd">Phase::Committing</a></td></tr>
+<tr class="memdesc:a358d5f3860fcaee6f505717c2af036b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The phase the throw happened in: <span class="tt">Committing</span> or <span class="tt">Committed</span>.  <br /></td></tr>
+<tr class="memitem:a952832750ee9ee87df00706a8f36c2fb" id="r_a952832750ee9ee87df00706a8f36c2fb"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a952832750ee9ee87df00706a8f36c2fb">cause</a></td></tr>
+<tr class="memdesc:a952832750ee9ee87df00706a8f36c2fb"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">what()</span> of the throw.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>One command-list key of one node or part kind, and what runs its commands. </p>
+<div class="textblock"><p>What <span class="tt">onProcedureIncomplete</span> is told about a procedure that threw at or after its commit point. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="a2f684976e437262b05b8237fe0c8c2ff" name="a2f684976e437262b05b8237fe0c8c2ff"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2f684976e437262b05b8237fe0c8c2ff">&#9670;&#160;</a></span>kind</h2>
+<a id="acc67ac3d46bd569f1d62301680f772c1" name="acc67ac3d46bd569f1d62301680f772c1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acc67ac3d46bd569f1d62301680f772c1">&#9670;&#160;</a></span>procedure</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::string_view morph::ui::detail::EventKey::kind</td>
+          <td class="memname">std::string morph::procedure::Incomplete::procedure</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>The node or part kind. </p>
+<p>The procedure's action id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a7d3c9dece05a47c7af0f3cac641c9cf8" name="a7d3c9dece05a47c7af0f3cac641c9cf8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7d3c9dece05a47c7af0f3cac641c9cf8">&#9670;&#160;</a></span>key</h2>
+<a id="a358d5f3860fcaee6f505717c2af036b0" name="a358d5f3860fcaee6f505717c2af036b0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a358d5f3860fcaee6f505717c2af036b0">&#9670;&#160;</a></span>phase</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::string_view morph::ui::detail::EventKey::key</td>
+          <td class="memname"><a class="el" href="../../d5/d15/procedure__types_8hpp.html#a7c28e394939cf3bd11eda3383a0d3ff3">Phase</a> morph::procedure::Incomplete::phase = <a class="el" href="../../d5/d15/procedure__types_8hpp.html#a7c28e394939cf3bd11eda3383a0d3ff3aa902153e49f7698c3e9726d12d6389bd">Phase::Committing</a></td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>The key; for a record of command lists (<span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span>'s <span class="tt">on</span>), the record's key. </p>
+<p>The phase the throw happened in: <span class="tt">Committing</span> or <span class="tt">Committed</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a31928961c167a4586b90e32221539fcf" name="a31928961c167a4586b90e32221539fcf"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a31928961c167a4586b90e32221539fcf">&#9670;&#160;</a></span>eventClass</h2>
+<a id="a952832750ee9ee87df00706a8f36c2fb" name="a952832750ee9ee87df00706a8f36c2fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a952832750ee9ee87df00706a8f36c2fb">&#9670;&#160;</a></span>cause</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b">EventClass</a> morph::ui::detail::EventKey::eventClass</td>
+          <td class="memname">std::string morph::procedure::Incomplete::cause</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>What runs the commands. </p>
+<p><span class="tt">what()</span> of the throw. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a>.</p>
 
 </div>
 </div>
 <hr/>The documentation for this struct was generated from the following file:<ul>
-<li>morph/ui/<a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a></li>
+<li>morph/core/<a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">procedure_types.hpp</a></li>
 </ul>
 </div><!-- contents -->
 </div><!-- doc-content -->
@@ -210,7 +210,7 @@ Public Attributes</h2></td></tr>
 <!-- start footer part -->
 <div id="nav-path" class="navpath"><!-- id is needed for treeview function! -->
   <ul>
-    <li class="navelem"><b>morph</b></li><li class="navelem"><b>ui</b></li><li class="navelem"><b>detail</b></li><li class="navelem"><a href="../../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html">EventKey</a></li>
+    <li class="navelem"><b>morph</b></li><li class="navelem"><b>procedure</b></li><li class="navelem"><a href="../../d1/d14/structmorph_1_1procedure_1_1Incomplete.html">Incomplete</a></li>
     <li class="footer">Generated by <a href="https://www.doxygen.org/index.html"><img class="footer" src="../../doxygen.svg" width="104" height="31" alt="doxygen"/></a> 1.17.0 </li>
   </ul>
 </div>

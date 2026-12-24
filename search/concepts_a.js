@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['providesdefinitions_0',['ProvidesDefinitions',['../d6/d4b/conceptmorph_1_1forms_1_1ProvidesDefinitions.html',1,'morph::forms']]]
+  ['operand_0',['Operand',['../d0/de7/conceptmorph_1_1ui_1_1author_1_1detail_1_1Operand.html',1,'morph::ui::author::detail']]]
 ];

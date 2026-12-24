@@ -123,286 +123,290 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/d09/change_
 <a href="../../da/d09/change__coalescer_8hpp.html">Go to the documentation of this file.</a><div class="fragment"><div class="line"><a id="l00001" name="l00001"></a><span class="lineno">    1</span><span class="comment">// SPDX-License-Identifier: Apache-2.0</span></div>
 <div class="line"><a id="l00002" name="l00002"></a><span class="lineno">    2</span> </div>
 <div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="preprocessor">#pragma once</span></div>
-<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;cstddef&gt;</span></div>
-<div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span><span class="preprocessor">#include &lt;cstdint&gt;</span></div>
-<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="preprocessor">#include &lt;memory&gt;</span></div>
-<div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span><span class="preprocessor">#include &lt;optional&gt;</span></div>
-<div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span><span class="preprocessor">#include &lt;set&gt;</span></div>
-<div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span><span class="preprocessor">#include &lt;string&gt;</span></div>
-<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span><span class="preprocessor">#include &lt;string_view&gt;</span></div>
-<div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span><span class="preprocessor">#include &lt;tuple&gt;</span></div>
-<div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;unordered_map&gt;</span></div>
-<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;unordered_set&gt;</span></div>
-<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;utility&gt;</span></div>
-<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
-<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span> </div>
-<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span><span class="preprocessor">#include &quot;<a class="code" href="../../d3/da0/change__types_8hpp.html">../change_types.hpp</a>&quot;</span></div>
-<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span><span class="preprocessor">#include &quot;../wire.hpp&quot;</span></div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="comment"></span> </div>
-<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="comment">/// @file</span></div>
-<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span><span class="comment">/// @brief What `RemoteServer` has queued for one connection&#39;s next `changes`</span></div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="comment">///        event.</span></div>
-<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span> </div>
-<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span><span class="keyword">namespace </span>morph::backend::detail {</div>
-<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span><span class="comment"></span> </div>
-<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span><span class="comment">/// @brief The queue size at which `RemoteServer` sends a connection&#39;s queued</span></div>
-<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="comment">///        changes without waiting for its coalescing window to close.</span></div>
-<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="comment">///</span></div>
-<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span><span class="comment">/// Counted as `ChangeCoalescer::keyCount()` counts. It bounds how much one event</span></div>
-<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span><span class="comment">/// carries, so a burst of keyed writes is sent in pieces a client can refetch</span></div>
-<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span><span class="comment">/// for, rather than held until one body nears `effects::kMaxChangeKeys`.</span></div>
-<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span><span class="keyword">inline</span> <span class="keyword">constexpr</span> std::size_t kCoalesceKeyLimit = 256;</div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="comment"></span> </div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span><span class="comment">/// @brief One fan-out&#39;s body for every recipient sent the same topics, merged</span></div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span><span class="comment">///        once, and the `changes` event that carries it, encoded once.</span></div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="comment">///</span></div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="comment">/// Its body is what `ChangeCoalescer::take` returns after the same topics are</span></div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span><span class="comment">/// queued on an empty queue, so a connection whose queue holds only this</span></div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span><span class="comment">/// share is sent exactly what queueing the topics would send it. Not</span></div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="comment">/// synchronised: `RemoteServer` reads and fills it on its strand.</span></div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="keyword">struct </span>SharedChanges {<span class="comment"></span></div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="comment">    /// @brief The merged body.</span></div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>    ::morph::wire::ChangesBody body;<span class="comment"></span></div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="comment">    /// @brief `ChangeCoalescer::keyCount()` of a queue holding only `body`.</span></div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>    std::size_t keyCount{0};<span class="comment"></span></div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span><span class="comment">    /// @brief The encoded event, filled by the first recipient whose queue is sent.</span></div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>    std::optional&lt;std::string&gt; event;</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>};</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span><span class="comment"></span> </div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="comment">/// @brief The changes queued for one connection, merged into the body of its</span></div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span><span class="comment">///        next `changes` event.</span></div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span><span class="comment">///</span></div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="comment">/// - **Records are merged per type.** Keys are appended in arrival order, each</span></div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="comment">///   key text once.</span></div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span><span class="comment">/// - **A whole-type change absorbs keys.** A record queued without keys (a</span></div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span><span class="comment">///   `changes` effect, or a type whose keys were stripped for this recipient)</span></div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span><span class="comment">///   stays whole-type: the keys queued before it are discarded and the keys</span></div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span><span class="comment">///   queued after it are ignored. A merge never adds keys to a whole-type entry,</span></div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span><span class="comment">///   so a recipient that was sent no keys for a record is sent none.</span></div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span><span class="comment">/// - **Never more than `effects::kMaxChangeKeys` keys in one record.** A record</span></div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span><span class="comment">///   whose merged keys would exceed it becomes whole-type, which over-notifies</span></div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span><span class="comment">///   but never misses, and which the client&#39;s reader would otherwise refuse.</span></div>
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span><span class="comment">/// - **Instance topics are deduplicated** on `{modelType, primary, instance}`.</span></div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span><span class="comment">/// - **A share is held, not copied.** A `SharedChanges` queued on an empty</span></div>
-<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span><span class="comment">///   queue is kept as it is, so recipients sent the same topics hold one body</span></div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span><span class="comment">///   and one encoded event; anything queued after it merges it first.</span></div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span><span class="comment">///</span></div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span><span class="comment">/// Not synchronised: `RemoteServer` keeps one per connection on its strand.</span></div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span><span class="keyword">class </span>ChangeCoalescer {</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span><span class="keyword">public</span>:<span class="comment"></span></div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span><span class="comment">    /// @brief Queues what one execute changed.</span></div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span><span class="comment">    /// @param changes The changes to merge into the queue.</span></div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    <span class="keywordtype">void</span> add(::morph::effects::Changes <span class="keyword">const</span>&amp; changes) {</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>        unshare();</div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : changes.<a class="code hl_variable" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ab8414912ea17e66d489fd0a728a94c85">records</a>) {</div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>            addRecord(change);</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>        }</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : changes.<a class="code hl_variable" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ae0de2c7b906e15a6f9f1e7b5d2f61e4d">instances</a>) {</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>            addInstance(change.modelType, change.primary, change.instance);</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>        }</div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>    }</div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span><span class="comment"></span> </div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span><span class="comment">    /// @brief Queues one recipient&#39;s share of a fan-out, already narrowed for it.</span></div>
-<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span><span class="comment">    /// @param body The topics this connection is to be sent.</span></div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    <span class="keywordtype">void</span> add(::morph::wire::ChangesBody <span class="keyword">const</span>&amp; body) {</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>        unshare();</div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>) {</div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>            addRecord(change);</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>        }</div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; topic : body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">instances</a>) {</div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>            addInstance(topic.modelType, topic.primary, topic.instance);</div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>        }</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>    }</div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span><span class="comment"></span> </div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span><span class="comment">    /// @brief Queues one record change of a fan-out, read in place.</span></div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span><span class="comment">    /// @param change   The change.</span></div>
-<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span><span class="comment">    /// @param withKeys False to queue it as a whole-type change, as for a</span></div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span><span class="comment">    ///        recipient its keys are hidden from.</span></div>
-<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>    <span class="keywordtype">void</span> add(::morph::effects::RecordChange <span class="keyword">const</span>&amp; change, <span class="keywordtype">bool</span> withKeys) {</div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>        unshare();</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>        addRecord(change, withKeys);</div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>    }</div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span><span class="comment"></span> </div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span><span class="comment">    /// @brief Queues one instance topic of a fan-out, read in place.</span></div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span><span class="comment">    /// @param topic The topic.</span></div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    <span class="keywordtype">void</span> add(::morph::wire::InstanceTopic <span class="keyword">const</span>&amp; topic) {</div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>        unshare();</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>        addInstance(topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#ac7aa62e819ef9d686c8127791b5690d3">modelType</a>, topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a29a734b7aba39e478c226231a00e8244">primary</a>, topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a97a58b08818477d5c79c863c84c04aaa">instance</a>);</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    }</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span><span class="comment"></span> </div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span><span class="comment">    /// @brief Queues a share several recipients of one fan-out are sent.</span></div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span><span class="comment">    ///</span></div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span><span class="comment">    /// An empty queue holds the share itself, so its body and its encoded</span></div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span><span class="comment">    /// event are not copied for this connection. A queue holding anything</span></div>
-<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span><span class="comment">    /// already merges the share&#39;s body as `add(body)` would.</span></div>
-<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span><span class="comment">    /// @param shared The share; not null.</span></div>
-<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>    <span class="keywordtype">void</span> add(std::shared_ptr&lt;SharedChanges&gt; shared) {</div>
-<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>        <span class="keywordflow">if</span> (empty()) {</div>
-<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>            _keyCount = shared-&gt;keyCount;</div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>            _shared = std::move(shared);</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>        }</div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>        add(shared-&gt;body);</div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    }</div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span><span class="comment"></span> </div>
-<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span><span class="comment">    /// @brief Hands what is queued over as a share, and empties the queue.</span></div>
-<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span><span class="comment">    /// @return The merged body with its key count, and no event yet.</span></div>
-<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>    [[nodiscard]] std::shared_ptr&lt;SharedChanges&gt; share() {</div>
-<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>        <span class="keywordflow">if</span> (_shared) {</div>
-<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>            _keyCount = 0;</div>
-<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>            <span class="keywordflow">return</span> std::exchange(_shared, <span class="keyword">nullptr</span>);</div>
-<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span>        }</div>
-<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>        <span class="keyword">auto</span> shared = std::make_shared&lt;SharedChanges&gt;();</div>
-<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>        shared-&gt;keyCount = _keyCount;</div>
-<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>        shared-&gt;body = take();</div>
-<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span>        <span class="keywordflow">return</span> shared;</div>
-<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span>    }</div>
-<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span><span class="comment"></span> </div>
-<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span><span class="comment">    /// @brief Hands over the share the queue holds when that is all it holds,</span></div>
-<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span><span class="comment">    ///        and empties the queue.</span></div>
-<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span><span class="comment">    /// @return The share, or null when the queue holds anything else, or</span></div>
-<div class="line"><a id="l00142" name="l00142"></a><span class="lineno">  142</span><span class="comment">    ///         nothing.</span></div>
-<div class="line"><a id="l00143" name="l00143"></a><span class="lineno">  143</span>    [[nodiscard]] std::shared_ptr&lt;SharedChanges&gt; takeShared() {</div>
-<div class="line"><a id="l00144" name="l00144"></a><span class="lineno">  144</span>        <span class="keywordflow">if</span> (!_shared) {</div>
-<div class="line"><a id="l00145" name="l00145"></a><span class="lineno">  145</span>            <span class="keywordflow">return</span> <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00146" name="l00146"></a><span class="lineno">  146</span>        }</div>
-<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span>        _keyCount = 0;</div>
-<div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span>        <span class="keywordflow">return</span> std::exchange(_shared, <span class="keyword">nullptr</span>);</div>
-<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span>    }</div>
-<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span><span class="comment"></span> </div>
-<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span><span class="comment">    /// @brief How much is queued: one per key, plus one per whole-type record</span></div>
-<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span><span class="comment">    ///        and one per instance topic.</span></div>
-<div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span><span class="comment">    ///</span></div>
-<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span><span class="comment">    /// A topic without keys is counted, so the count bounds the topics of the</span></div>
-<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span><span class="comment">    /// next event as well as its keys.</span></div>
-<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span><span class="comment">    /// @return The count `kCoalesceKeyLimit` is compared with.</span></div>
-<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span>    [[nodiscard]] std::size_t keyCount()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> _keyCount; }</div>
-<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span><span class="comment"></span> </div>
-<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span><span class="comment">    /// @brief Whether nothing is queued.</span></div>
-<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span><span class="comment">    /// @return `true` when `take()` would return an empty body.</span></div>
-<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>    [[nodiscard]] <span class="keywordtype">bool</span> empty()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> !_shared &amp;&amp; _records.empty() &amp;&amp; _instances.empty(); }</div>
+<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;array&gt;</span></div>
+<div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span><span class="preprocessor">#include &lt;cstddef&gt;</span></div>
+<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="preprocessor">#include &lt;cstdint&gt;</span></div>
+<div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span><span class="preprocessor">#include &lt;memory&gt;</span></div>
+<div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span><span class="preprocessor">#include &lt;optional&gt;</span></div>
+<div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span><span class="preprocessor">#include &lt;set&gt;</span></div>
+<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span><span class="preprocessor">#include &lt;string&gt;</span></div>
+<div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span><span class="preprocessor">#include &lt;string_view&gt;</span></div>
+<div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;tuple&gt;</span></div>
+<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;unordered_map&gt;</span></div>
+<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;unordered_set&gt;</span></div>
+<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;utility&gt;</span></div>
+<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
+<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span> </div>
+<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span><span class="preprocessor">#include &quot;<a class="code" href="../../d3/da0/change__types_8hpp.html">../change_types.hpp</a>&quot;</span></div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="preprocessor">#include &quot;../wire.hpp&quot;</span></div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="comment"></span> </div>
+<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span><span class="comment">/// @file</span></div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="comment">/// @brief What `RemoteServer` has queued for one connection&#39;s next `changes`</span></div>
+<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="comment">///        event.</span></div>
+<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span> </div>
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span><span class="keyword">namespace </span>morph::backend::detail {</div>
+<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span><span class="comment"></span> </div>
+<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="comment">/// @brief The queue size at which `RemoteServer` sends a connection&#39;s queued</span></div>
+<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="comment">///        changes without waiting for its coalescing window to close.</span></div>
+<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span><span class="comment">///</span></div>
+<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span><span class="comment">/// Counted as `ChangeCoalescer::keyCount()` counts. It bounds how much one event</span></div>
+<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span><span class="comment">/// carries, so a burst of keyed writes is sent in pieces a client can refetch</span></div>
+<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span><span class="comment">/// for, rather than held until one body nears `effects::kMaxChangeKeys`.</span></div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="keyword">inline</span> <span class="keyword">constexpr</span> std::size_t kCoalesceKeyLimit = 256;</div>
+<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span><span class="comment"></span> </div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span><span class="comment">/// @brief One fan-out&#39;s body for every recipient sent the same topics, merged</span></div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="comment">///        once, and the `changes` event that carries it, encoded once per</span></div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="comment">///        body form in use among its recipients.</span></div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span><span class="comment">///</span></div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span><span class="comment">/// Its body is what `ChangeCoalescer::take` returns after the same topics are</span></div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="comment">/// queued on an empty queue, so a connection whose queue holds only this</span></div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="comment">/// share is sent exactly what queueing the topics would send it. Not</span></div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="comment">/// synchronised: `RemoteServer` reads and fills it on its strand.</span></div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span><span class="keyword">struct </span>SharedChanges {<span class="comment"></span></div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="comment">    /// @brief The merged body.</span></div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>    ::morph::wire::ChangesBody body;<span class="comment"></span></div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span><span class="comment">    /// @brief `ChangeCoalescer::keyCount()` of a queue holding only `body`.</span></div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>    std::size_t keyCount{0};<span class="comment"></span></div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span><span class="comment">    /// @brief The encoded event in each body form, indexed by `wire::BodyForm`:</span></div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span><span class="comment">    ///        each filled by the first recipient taking that form whose queue</span></div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="comment">    ///        is sent, so a fan-out is encoded at most once per form.</span></div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>    std::array&lt;std::optional&lt;std::string&gt;, 2&gt; events;</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>};</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="comment"></span> </div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="comment">/// @brief The changes queued for one connection, merged into the body of its</span></div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span><span class="comment">///        next `changes` event.</span></div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span><span class="comment">///</span></div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span><span class="comment">/// - **Records are merged per type.** Keys are appended in arrival order, each</span></div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span><span class="comment">///   key text once.</span></div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span><span class="comment">/// - **A whole-type change absorbs keys.** A record queued without keys (a</span></div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span><span class="comment">///   `changes` effect, or a type whose keys were stripped for this recipient)</span></div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span><span class="comment">///   stays whole-type: the keys queued before it are discarded and the keys</span></div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span><span class="comment">///   queued after it are ignored. A merge never adds keys to a whole-type entry,</span></div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span><span class="comment">///   so a recipient that was sent no keys for a record is sent none.</span></div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span><span class="comment">/// - **Never more than `effects::kMaxChangeKeys` keys in one record.** A record</span></div>
+<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span><span class="comment">///   whose merged keys would exceed it becomes whole-type, which over-notifies</span></div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span><span class="comment">///   but never misses, and which the client&#39;s reader would otherwise refuse.</span></div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span><span class="comment">/// - **Instance topics are deduplicated** on `{modelType, primary, instance}`.</span></div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span><span class="comment">/// - **A share is held, not copied.** A `SharedChanges` queued on an empty</span></div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span><span class="comment">///   queue is kept as it is, so recipients sent the same topics hold one body</span></div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span><span class="comment">///   and one encoded event; anything queued after it merges it first.</span></div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span><span class="comment">///</span></div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span><span class="comment">/// Not synchronised: `RemoteServer` keeps one per connection on its strand.</span></div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span><span class="keyword">class </span>ChangeCoalescer {</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span><span class="keyword">public</span>:<span class="comment"></span></div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span><span class="comment">    /// @brief Queues what one execute changed.</span></div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span><span class="comment">    /// @param changes The changes to merge into the queue.</span></div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>    <span class="keywordtype">void</span> add(::morph::effects::Changes <span class="keyword">const</span>&amp; changes) {</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>        unshare();</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : changes.<a class="code hl_variable" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ab8414912ea17e66d489fd0a728a94c85">records</a>) {</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>            addRecord(change);</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>        }</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : changes.<a class="code hl_variable" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ae0de2c7b906e15a6f9f1e7b5d2f61e4d">instances</a>) {</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>            addInstance(change.modelType, change.primary, change.instance);</div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>        }</div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    }</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span><span class="comment"></span> </div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span><span class="comment">    /// @brief Queues one recipient&#39;s share of a fan-out, already narrowed for it.</span></div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span><span class="comment">    /// @param body The topics this connection is to be sent.</span></div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>    <span class="keywordtype">void</span> add(::morph::wire::ChangesBody <span class="keyword">const</span>&amp; body) {</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>        unshare();</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>) {</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>            addRecord(change);</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>        }</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; topic : body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">instances</a>) {</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>            addInstance(topic.modelType, topic.primary, topic.instance);</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>        }</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>    }</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span><span class="comment"></span> </div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span><span class="comment">    /// @brief Queues one record change of a fan-out, read in place.</span></div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span><span class="comment">    /// @param change   The change.</span></div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span><span class="comment">    /// @param withKeys False to queue it as a whole-type change, as for a</span></div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span><span class="comment">    ///        recipient its keys are hidden from.</span></div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>    <span class="keywordtype">void</span> add(::morph::effects::RecordChange <span class="keyword">const</span>&amp; change, <span class="keywordtype">bool</span> withKeys) {</div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>        unshare();</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>        addRecord(change, withKeys);</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    }</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span><span class="comment"></span> </div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span><span class="comment">    /// @brief Queues one instance topic of a fan-out, read in place.</span></div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span><span class="comment">    /// @param topic The topic.</span></div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    <span class="keywordtype">void</span> add(::morph::wire::InstanceTopic <span class="keyword">const</span>&amp; topic) {</div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>        unshare();</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>        addInstance(topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#ac7aa62e819ef9d686c8127791b5690d3">modelType</a>, topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a29a734b7aba39e478c226231a00e8244">primary</a>, topic.<a class="code hl_variable" href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a97a58b08818477d5c79c863c84c04aaa">instance</a>);</div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>    }</div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span><span class="comment"></span> </div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span><span class="comment">    /// @brief Queues a share several recipients of one fan-out are sent.</span></div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span><span class="comment">    ///</span></div>
+<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span><span class="comment">    /// An empty queue holds the share itself, so its body and its encoded</span></div>
+<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span><span class="comment">    /// event are not copied for this connection. A queue holding anything</span></div>
+<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span><span class="comment">    /// already merges the share&#39;s body as `add(body)` would.</span></div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span><span class="comment">    /// @param shared The share; not null.</span></div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    <span class="keywordtype">void</span> add(std::shared_ptr&lt;SharedChanges&gt; shared) {</div>
+<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>        <span class="keywordflow">if</span> (empty()) {</div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>            _keyCount = shared-&gt;keyCount;</div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>            _shared = std::move(shared);</div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span>        }</div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>        add(shared-&gt;body);</div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>    }</div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span><span class="comment"></span> </div>
+<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span><span class="comment">    /// @brief Hands what is queued over as a share, and empties the queue.</span></div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span><span class="comment">    /// @return The merged body with its key count, and no event yet.</span></div>
+<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span>    [[nodiscard]] std::shared_ptr&lt;SharedChanges&gt; share() {</div>
+<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>        <span class="keywordflow">if</span> (_shared) {</div>
+<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>            _keyCount = 0;</div>
+<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>            <span class="keywordflow">return</span> std::exchange(_shared, <span class="keyword">nullptr</span>);</div>
+<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span>        }</div>
+<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span>        <span class="keyword">auto</span> shared = std::make_shared&lt;SharedChanges&gt;();</div>
+<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span>        shared-&gt;keyCount = _keyCount;</div>
+<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span>        shared-&gt;body = take();</div>
+<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span>        <span class="keywordflow">return</span> shared;</div>
+<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span>    }</div>
+<div class="line"><a id="l00142" name="l00142"></a><span class="lineno">  142</span><span class="comment"></span> </div>
+<div class="line"><a id="l00143" name="l00143"></a><span class="lineno">  143</span><span class="comment">    /// @brief Hands over the share the queue holds when that is all it holds,</span></div>
+<div class="line"><a id="l00144" name="l00144"></a><span class="lineno">  144</span><span class="comment">    ///        and empties the queue.</span></div>
+<div class="line"><a id="l00145" name="l00145"></a><span class="lineno">  145</span><span class="comment">    /// @return The share, or null when the queue holds anything else, or</span></div>
+<div class="line"><a id="l00146" name="l00146"></a><span class="lineno">  146</span><span class="comment">    ///         nothing.</span></div>
+<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span>    [[nodiscard]] std::shared_ptr&lt;SharedChanges&gt; takeShared() {</div>
+<div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span>        <span class="keywordflow">if</span> (!_shared) {</div>
+<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span>            <span class="keywordflow">return</span> <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span>        }</div>
+<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span>        _keyCount = 0;</div>
+<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span>        <span class="keywordflow">return</span> std::exchange(_shared, <span class="keyword">nullptr</span>);</div>
+<div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span>    }</div>
+<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span><span class="comment"></span> </div>
+<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span><span class="comment">    /// @brief How much is queued: one per key, plus one per whole-type record</span></div>
+<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span><span class="comment">    ///        and one per instance topic.</span></div>
+<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span><span class="comment">    ///</span></div>
+<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span><span class="comment">    /// A topic without keys is counted, so the count bounds the topics of the</span></div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span><span class="comment">    /// next event as well as its keys.</span></div>
+<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span><span class="comment">    /// @return The count `kCoalesceKeyLimit` is compared with.</span></div>
+<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>    [[nodiscard]] std::size_t keyCount()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> _keyCount; }</div>
 <div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span><span class="comment"></span> </div>
-<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span><span class="comment">    /// @brief Hands over the merged body and empties the queue.</span></div>
-<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span><span class="comment">    /// @return Every queued record, in the order its type was first queued, and</span></div>
-<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span><span class="comment">    ///         every distinct instance topic, in the order first queued.</span></div>
-<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span>    [[nodiscard]] ::morph::wire::ChangesBody take() {</div>
-<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>        unshare();</div>
-<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>        ::morph::wire::ChangesBody body;</div>
-<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>        body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>.reserve(_records.size());</div>
-<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span>&amp; entry : _records) {</div>
-<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>            ::morph::effects::RecordChange change{.record = std::move(entry.record), .keys = std::nullopt};</div>
-<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>            <span class="keywordflow">if</span> (!entry.whole) {</div>
-<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>                change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a> = std::move(entry.keys);</div>
-<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>            }</div>
-<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>            body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>.push_back(std::move(change));</div>
-<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>        }</div>
-<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>        body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">instances</a> = std::move(_instances);</div>
-<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span>        _records.clear();</div>
-<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>        _recordIndex.clear();</div>
-<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>        _instances.clear();</div>
-<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>        _seenInstances.clear();</div>
-<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>        _keyCount = 0;</div>
-<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>        <span class="keywordflow">return</span> body;</div>
-<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>    }</div>
-<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span> </div>
-<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span><span class="keyword">private</span>:<span class="comment"></span></div>
-<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span><span class="comment">    /// One record type&#39;s merged change.</span></div>
-<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>    <span class="keyword">struct </span>Entry {</div>
-<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>        std::string record;</div>
-<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>        <span class="keywordtype">bool</span> whole{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>        std::vector&lt;glz::raw_json&gt; keys;</div>
-<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>        std::unordered_set&lt;std::string&gt; seen;</div>
-<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>    };</div>
-<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span> </div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>    <span class="keywordtype">void</span> addRecord(::morph::effects::RecordChange <span class="keyword">const</span>&amp; change, <span class="keywordtype">bool</span> withKeys = <span class="keyword">true</span>) {</div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>        <span class="keyword">auto</span> [found, inserted] = _recordIndex.try_emplace(change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aa83c09ec1f49a3fce5c8deb7d2546921">record</a>, _records.size());</div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>        <span class="keywordflow">if</span> (inserted) {</div>
-<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>            _records.push_back(Entry{.record = change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aa83c09ec1f49a3fce5c8deb7d2546921">record</a>, .whole = <span class="keyword">false</span>, .keys = {}, .seen = {}});</div>
-<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>        }</div>
-<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>        Entry&amp; entry = _records.at(found-&gt;second);</div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>        <span class="keywordflow">if</span> (entry.whole) {</div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span><span class="comment">    /// @brief Whether nothing is queued.</span></div>
+<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span><span class="comment">    /// @return `true` when `take()` would return an empty body.</span></div>
+<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span>    [[nodiscard]] <span class="keywordtype">bool</span> empty()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> !_shared &amp;&amp; _records.empty() &amp;&amp; _instances.empty(); }</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span><span class="comment"></span> </div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span><span class="comment">    /// @brief Hands over the merged body and empties the queue.</span></div>
+<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span><span class="comment">    /// @return Every queued record, in the order its type was first queued, and</span></div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span><span class="comment">    ///         every distinct instance topic, in the order first queued.</span></div>
+<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>    [[nodiscard]] ::morph::wire::ChangesBody take() {</div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>        unshare();</div>
+<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>        ::morph::wire::ChangesBody body;</div>
+<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>        body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>.reserve(_records.size());</div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span>&amp; entry : _records) {</div>
+<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>            ::morph::effects::RecordChange change{.record = std::move(entry.record), .keys = std::nullopt};</div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>            <span class="keywordflow">if</span> (!entry.whole) {</div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>                change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a> = std::move(entry.keys);</div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span>            }</div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>            body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">records</a>.push_back(std::move(change));</div>
+<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>        }</div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>        body.<a class="code hl_variable" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">instances</a> = std::move(_instances);</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>        _records.clear();</div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>        _recordIndex.clear();</div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>        _instances.clear();</div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>        _seenInstances.clear();</div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>        _keyCount = 0;</div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>        <span class="keywordflow">return</span> body;</div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>    }</div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span> </div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span><span class="keyword">private</span>:<span class="comment"></span></div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span><span class="comment">    /// One record type&#39;s merged change.</span></div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>    <span class="keyword">struct </span>Entry {</div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>        std::string record;</div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>        <span class="keywordtype">bool</span> whole{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>        std::vector&lt;glz::raw_json&gt; keys;</div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>        std::unordered_set&lt;std::string&gt; seen;</div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>    };</div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span> </div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>    <span class="keywordtype">void</span> addRecord(::morph::effects::RecordChange <span class="keyword">const</span>&amp; change, <span class="keywordtype">bool</span> withKeys = <span class="keyword">true</span>) {</div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>        <span class="keyword">auto</span> [found, inserted] = _recordIndex.try_emplace(change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aa83c09ec1f49a3fce5c8deb7d2546921">record</a>, _records.size());</div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>        <span class="keywordflow">if</span> (inserted) {</div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>            _records.push_back(Entry{.record = change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aa83c09ec1f49a3fce5c8deb7d2546921">record</a>, .whole = <span class="keyword">false</span>, .keys = {}, .seen = {}});</div>
 <div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>        }</div>
-<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>        <span class="keywordflow">if</span> (!withKeys || !change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a>) {</div>
-<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>            makeWhole(entry);</div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>        Entry&amp; entry = _records.at(found-&gt;second);</div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>        <span class="keywordflow">if</span> (entry.whole) {</div>
 <div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>            <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>        }</div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; key : *change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a>) {</div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>            <span class="keywordflow">if</span> (entry.seen.insert(key.str).second) {</div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>                entry.keys.push_back(key);</div>
-<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>                ++_keyCount;</div>
-<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>            }</div>
-<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>        }</div>
-<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>        <span class="keywordflow">if</span> (entry.keys.size() &gt; ::morph::effects::kMaxChangeKeys) {</div>
-<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>            makeWhole(entry);</div>
-<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>        }</div>
-<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>    }</div>
-<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span> </div>
-<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>    <span class="comment">// Merges a held share into the queue&#39;s own entries, before anything else</span></div>
-<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>    <span class="comment">// is merged with it. Merging a merged body again changes nothing: its keys</span></div>
-<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>    <span class="comment">// are distinct and within the bound, and a whole-type record stays whole.</span></div>
-<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>    <span class="comment">// A share is held only while the entries are empty, so a throw partway</span></div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>    <span class="comment">// through empties them again and keeps the share: the queue still owes</span></div>
-<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>    <span class="comment">// all of it, rather than the part not yet merged being lost.</span></div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>    <span class="keywordtype">void</span> unshare() {</div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>        <span class="keywordflow">if</span> (!_shared) {</div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>        }</div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>        _keyCount = 0;</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>        <span class="keywordflow">try</span> {</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : _shared-&gt;body.records) {</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>                addRecord(change);</div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>            }</div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; topic : _shared-&gt;body.instances) {</div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>                addInstance(topic.modelType, topic.primary, topic.instance);</div>
-<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>            }</div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>        } <span class="keywordflow">catch</span> (...) {</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>            _records.clear();</div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>            _recordIndex.clear();</div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>            _instances.clear();</div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>            _seenInstances.clear();</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>            _keyCount = _shared-&gt;keyCount;</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>            <span class="keywordflow">throw</span>;</div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>        }</div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>        _shared.reset();</div>
-<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>    }</div>
-<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span> </div>
-<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>    <span class="keywordtype">void</span> makeWhole(Entry&amp; entry) {</div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>        _keyCount -= entry.keys.size();</div>
-<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>        ++_keyCount;</div>
-<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>        entry.whole = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>        entry.keys = {};</div>
-<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>        entry.seen = {};</div>
-<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>    }</div>
-<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span> </div>
-<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>    <span class="keywordtype">void</span> addInstance(std::string_view modelType, std::string_view primary, std::uint64_t instance) {</div>
-<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        <span class="keywordflow">if</span> (_seenInstances.emplace(std::string{modelType}, std::string{primary}, instance).second) {</div>
-<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>            _instances.push_back(::morph::wire::InstanceTopic{</div>
-<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>                .modelType = std::string{modelType}, .primary = std::string{primary}, .instance = instance});</div>
-<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>            ++_keyCount;</div>
-<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>        }</div>
-<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>    }</div>
-<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span> </div>
-<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>    std::vector&lt;Entry&gt; _records;</div>
-<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>    std::unordered_map&lt;std::string, std::size_t&gt; _recordIndex;</div>
-<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>    std::vector&lt;::morph::wire::InstanceTopic&gt; _instances;</div>
-<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>    std::set&lt;std::tuple&lt;std::string, std::string, std::uint64_t&gt;&gt; _seenInstances;</div>
-<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    std::size_t _keyCount{0};</div>
-<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>    <span class="comment">// A share held as it is, while nothing else is queued.</span></div>
-<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span>    std::shared_ptr&lt;SharedChanges&gt; _shared;</div>
-<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>};</div>
-<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span> </div>
-<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span>}  <span class="comment">// namespace morph::backend::detail</span></div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>        <span class="keywordflow">if</span> (!withKeys || !change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a>) {</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>            makeWhole(entry);</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>        }</div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; key : *change.<a class="code hl_variable" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">keys</a>) {</div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>            <span class="keywordflow">if</span> (entry.seen.insert(key.str).second) {</div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>                entry.keys.push_back(key);</div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>                ++_keyCount;</div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>            }</div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>        }</div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>        <span class="keywordflow">if</span> (entry.keys.size() &gt; ::morph::effects::kMaxChangeKeys) {</div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>            makeWhole(entry);</div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>        }</div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>    }</div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span> </div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>    <span class="comment">// Merges a held share into the queue&#39;s own entries, before anything else</span></div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>    <span class="comment">// is merged with it. Merging a merged body again changes nothing: its keys</span></div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>    <span class="comment">// are distinct and within the bound, and a whole-type record stays whole.</span></div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>    <span class="comment">// A share is held only while the entries are empty, so a throw partway</span></div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>    <span class="comment">// through empties them again and keeps the share: the queue still owes</span></div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>    <span class="comment">// all of it, rather than the part not yet merged being lost.</span></div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>    <span class="keywordtype">void</span> unshare() {</div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>        <span class="keywordflow">if</span> (!_shared) {</div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>        }</div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>        _keyCount = 0;</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>        <span class="keywordflow">try</span> {</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; change : _shared-&gt;body.records) {</div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>                addRecord(change);</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>            }</div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; topic : _shared-&gt;body.instances) {</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>                addInstance(topic.modelType, topic.primary, topic.instance);</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>            }</div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        } <span class="keywordflow">catch</span> (...) {</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>            _records.clear();</div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>            _recordIndex.clear();</div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>            _instances.clear();</div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>            _seenInstances.clear();</div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>            _keyCount = _shared-&gt;keyCount;</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>            <span class="keywordflow">throw</span>;</div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>        }</div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>        _shared.reset();</div>
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>    }</div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span> </div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>    <span class="keywordtype">void</span> makeWhole(Entry&amp; entry) {</div>
+<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>        _keyCount -= entry.keys.size();</div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>        ++_keyCount;</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>        entry.whole = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>        entry.keys = {};</div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        entry.seen = {};</div>
+<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>    }</div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span> </div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>    <span class="keywordtype">void</span> addInstance(std::string_view modelType, std::string_view primary, std::uint64_t instance) {</div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>        <span class="keywordflow">if</span> (_seenInstances.emplace(std::string{modelType}, std::string{primary}, instance).second) {</div>
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>            _instances.push_back(::morph::wire::InstanceTopic{</div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span>                .modelType = std::string{modelType}, .primary = std::string{primary}, .instance = instance});</div>
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>            ++_keyCount;</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>        }</div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>    }</div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span> </div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    std::vector&lt;Entry&gt; _records;</div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>    std::unordered_map&lt;std::string, std::size_t&gt; _recordIndex;</div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span>    std::vector&lt;::morph::wire::InstanceTopic&gt; _instances;</div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>    std::set&lt;std::tuple&lt;std::string, std::string, std::uint64_t&gt;&gt; _seenInstances;</div>
+<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span>    std::size_t _keyCount{0};</div>
+<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span>    <span class="comment">// A share held as it is, while nothing else is queued.</span></div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>    std::shared_ptr&lt;SharedChanges&gt; _shared;</div>
+<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span>};</div>
+<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span> </div>
+<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span>}  <span class="comment">// namespace morph::backend::detail</span></div>
 <div class="ttc" id="achange__types_8hpp_html"><div class="ttname"><a href="../../d3/da0/change__types_8hpp.html">change_types.hpp</a></div></div>
 <div class="ttc" id="astructmorph_1_1effects_1_1Changes_html_ab8414912ea17e66d489fd0a728a94c85"><div class="ttname"><a href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ab8414912ea17e66d489fd0a728a94c85">morph::effects::Changes::records</a></div><div class="ttdeci">std::vector&lt; RecordChange &gt; records</div><div class="ttdoc">Record topics, one entry per record type.</div><div class="ttdef"><b>Definition</b> <a href="../../d3/da0/change__types_8hpp_source.html#l00047">change_types.hpp:47</a></div></div>
 <div class="ttc" id="astructmorph_1_1effects_1_1Changes_html_ae0de2c7b906e15a6f9f1e7b5d2f61e4d"><div class="ttname"><a href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#ae0de2c7b906e15a6f9f1e7b5d2f61e4d">morph::effects::Changes::instances</a></div><div class="ttdeci">std::vector&lt; InstanceChange &gt; instances</div><div class="ttdoc">Instance topics.</div><div class="ttdef"><b>Definition</b> <a href="../../d3/da0/change__types_8hpp_source.html#l00049">change_types.hpp:49</a></div></div>
 <div class="ttc" id="astructmorph_1_1effects_1_1RecordChange_html_aa83c09ec1f49a3fce5c8deb7d2546921"><div class="ttname"><a href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aa83c09ec1f49a3fce5c8deb7d2546921">morph::effects::RecordChange::record</a></div><div class="ttdeci">std::string record</div><div class="ttdoc">The record&#39;s wire name.</div><div class="ttdef"><b>Definition</b> <a href="../../d3/da0/change__types_8hpp_source.html#l00029">change_types.hpp:29</a></div></div>
 <div class="ttc" id="astructmorph_1_1effects_1_1RecordChange_html_aeb61784b66debefdb0be42d719f4b9a8"><div class="ttname"><a href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html#aeb61784b66debefdb0be42d719f4b9a8">morph::effects::RecordChange::keys</a></div><div class="ttdeci">std::optional&lt; std::vector&lt; glz::raw_json &gt; &gt; keys</div><div class="ttdoc">The keys of the rows that changed, each as raw JSON; absent when the whole type changed.</div><div class="ttdef"><b>Definition</b> <a href="../../d3/da0/change__types_8hpp_source.html#l00031">change_types.hpp:31</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1ChangesBody_html_aac035b97865f3242e32cdec1d489251b"><div class="ttname"><a href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">morph::wire::ChangesBody::records</a></div><div class="ttdeci">std::vector&lt; effects::RecordChange &gt; records</div><div class="ttdoc">Record changes; a record with no keys changed as a whole.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00745">wire.hpp:745</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1ChangesBody_html_afe8dca3723bc1d3a65fc6320958538fc"><div class="ttname"><a href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">morph::wire::ChangesBody::instances</a></div><div class="ttdeci">std::vector&lt; InstanceTopic &gt; instances</div><div class="ttdoc">Instance changes.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00747">wire.hpp:747</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_a29a734b7aba39e478c226231a00e8244"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a29a734b7aba39e478c226231a00e8244">morph::wire::InstanceTopic::primary</a></div><div class="ttdeci">std::string primary</div><div class="ttdoc">The directory key&#39;s text for a keyed shared instance; empty for a private one.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00719">wire.hpp:719</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_a97a58b08818477d5c79c863c84c04aaa"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a97a58b08818477d5c79c863c84c04aaa">morph::wire::InstanceTopic::instance</a></div><div class="ttdeci">std::uint64_t instance</div><div class="ttdoc">The instance id; 0 where the topic is named by type and primary alone (a request).</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00721">wire.hpp:721</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_ac7aa62e819ef9d686c8127791b5690d3"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#ac7aa62e819ef9d686c8127791b5690d3">morph::wire::InstanceTopic::modelType</a></div><div class="ttdeci">std::string modelType</div><div class="ttdoc">The model&#39;s registered type name.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00717">wire.hpp:717</a></div></div>
+<div class="ttc" id="astructmorph_1_1wire_1_1ChangesBody_html_aac035b97865f3242e32cdec1d489251b"><div class="ttname"><a href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b">morph::wire::ChangesBody::records</a></div><div class="ttdeci">std::vector&lt; effects::RecordChange &gt; records</div><div class="ttdoc">Record changes; a record with no keys changed as a whole.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00807">wire.hpp:807</a></div></div>
+<div class="ttc" id="astructmorph_1_1wire_1_1ChangesBody_html_afe8dca3723bc1d3a65fc6320958538fc"><div class="ttname"><a href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc">morph::wire::ChangesBody::instances</a></div><div class="ttdeci">std::vector&lt; InstanceTopic &gt; instances</div><div class="ttdoc">Instance changes.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00809">wire.hpp:809</a></div></div>
+<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_a29a734b7aba39e478c226231a00e8244"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a29a734b7aba39e478c226231a00e8244">morph::wire::InstanceTopic::primary</a></div><div class="ttdeci">std::string primary</div><div class="ttdoc">The directory key&#39;s text for a keyed shared instance; empty for a private one.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00781">wire.hpp:781</a></div></div>
+<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_a97a58b08818477d5c79c863c84c04aaa"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#a97a58b08818477d5c79c863c84c04aaa">morph::wire::InstanceTopic::instance</a></div><div class="ttdeci">std::uint64_t instance</div><div class="ttdoc">The instance id; 0 where the topic is named by type and primary alone (a request).</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00783">wire.hpp:783</a></div></div>
+<div class="ttc" id="astructmorph_1_1wire_1_1InstanceTopic_html_ac7aa62e819ef9d686c8127791b5690d3"><div class="ttname"><a href="../../d7/d27/structmorph_1_1wire_1_1InstanceTopic.html#ac7aa62e819ef9d686c8127791b5690d3">morph::wire::InstanceTopic::modelType</a></div><div class="ttdeci">std::string modelType</div><div class="ttdoc">The model&#39;s registered type name.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00779">wire.hpp:779</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

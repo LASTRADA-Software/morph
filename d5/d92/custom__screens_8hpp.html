@@ -133,7 +133,6 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d5/d92/custom_
 <code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;mutex&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
-<code>#include &lt;span&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;tuple&gt;</code><br />
@@ -168,8 +167,6 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Stores custom screens. The application's implementation is where every policy over them lives.  <a href="../../d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AMemoryCustomScreenStore" id="r_morph_3A_3Aui_3A_3AMemoryCustomScreenStore"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d6/ddd/classmorph_1_1ui_1_1MemoryCustomScreenStore.html">morph::ui::MemoryCustomScreenStore</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The framework's store: a map held in memory, on its own strand, each person seeing and changing only their own screens. It keys every entry by the person and reads nothing else of the session.  <a href="../../d6/ddd/classmorph_1_1ui_1_1MemoryCustomScreenStore.html#details">More...</a><br /></td></tr>
-<tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AEventKey" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AEventKey"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html">morph::ui::detail::EventKey</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One command-list key of one node or part kind, and what runs its commands.  <a href="../../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ACustomScreensOptions" id="r_morph_3A_3Aui_3A_3ACustomScreensOptions"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/dba/structmorph_1_1ui_1_1CustomScreensOptions.html">morph::ui::CustomScreensOptions</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The custom screens' bounds.  <a href="../../da/dba/structmorph_1_1ui_1_1CustomScreensOptions.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AVerdictCache" id="r_morph_3A_3Aui_3A_3AVerdictCache"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dd/dab/classmorph_1_1ui_1_1VerdictCache.html">morph::ui::VerdictCache</a></td></tr>
@@ -203,21 +200,10 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ACustomScreensModel" id="r_morph_3A_3Aui_3A_3ACustomScreensModel"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d8/db7/classmorph_1_1ui_1_1CustomScreensModel.html">morph::ui::CustomScreensModel</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The server's custom screens model: the caller's screens, through the application's store, checked.  <a href="../../d8/db7/classmorph_1_1ui_1_1CustomScreensModel.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
-Enumerations</h2></td></tr>
-<tr class="memitem:a3a2f4dafa0baa690bf03371bb3c9c18b" id="r_a3a2f4dafa0baa690bf03371bb3c9c18b"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18b">morph::ui::detail::EventClass</a> : std::uint8_t { <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307">Press</a>
-, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96">ChosenFile</a>
-, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728">FormOutcome</a>
-, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4">ComponentEvent</a>
- }</td></tr>
-<tr class="memdesc:a3a2f4dafa0baa690bf03371bb3c9c18b"><td class="mdescLeft">&#160;</td><td class="mdescRight">What decides when the commands under a node's or part's command-list key run.  <a href="#a3a2f4dafa0baa690bf03371bb3c9c18b">More...</a><br /></td></tr>
-</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a35765a21c989616c9caa7206146ff56a" id="r_a35765a21c989616c9caa7206146ff56a"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a35765a21c989616c9caa7206146ff56a">morph::ui::checkBaseRule</a> (<a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &amp;base, std::string_view baseText, <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &amp;custom, std::string_view customText)</td></tr>
 <tr class="memdesc:a35765a21c989616c9caa7206146ff56a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks that <code class="param">custom</code> uses nothing its base screen does not: the base rule.  <br /></td></tr>
-<tr class="memitem:ab6c25682f5522b272e00167e2f8b2ef0" id="r_ab6c25682f5522b272e00167e2f8b2ef0"><td class="memItemLeft">MORPH_API std::span&lt; <a class="el" href="../../d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html">EventKey</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab6c25682f5522b272e00167e2f8b2ef0">morph::ui::detail::eventKeys</a> ()</td></tr>
-<tr class="memdesc:ab6c25682f5522b272e00167e2f8b2ef0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every command-list key the document element table declares, each classified by what runs it. The base rule reads each key's trigger from here; a key missing from it is treated as unattended, so a vocabulary addition the table does not yet classify can only narrow what a custom screen may do.  <br /></td></tr>
 <tr class="memitem:a7ebf96d8217f1eb11f0aeec5d843348e" id="r_a7ebf96d8217f1eb11f0aeec5d843348e"><td class="memItemLeft">MORPH_API std::expected&lt; std::string, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7ebf96d8217f1eb11f0aeec5d843348e">morph::ui::describeAllowance</a> (<a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &amp;base, std::string_view baseText)</td></tr>
 <tr class="memdesc:a7ebf96d8217f1eb11f0aeec5d843348e"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the base rule lets a custom screen of <code class="param">base</code> use, as plain text for a person or an assistant to read.  <br /></td></tr>
 <tr class="memitem:aa43785406788c2d415a0bd29441f5cf0" id="r_aa43785406788c2d415a0bd29441f5cf0"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#aa43785406788c2d415a0bd29441f5cf0">morph::ui::verdictKey</a> (std::string_view basedOn, std::string_view document, std::string_view screenId, std::string_view digest, std::vector&lt; std::string &gt; const &amp;permitted)</td></tr>
@@ -263,44 +249,7 @@ Variables</h2></td></tr>
 <p>Specified in <span class="tt">docs/spec/ui/custom_screens.md</span>. </p>
 
 <p class="definition">Definition in file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
-</div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
-<a id="a3a2f4dafa0baa690bf03371bb3c9c18b" name="a3a2f4dafa0baa690bf03371bb3c9c18b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3a2f4dafa0baa690bf03371bb3c9c18b">&#9670;&#160;</a></span>EventClass</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">enum class <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18b">morph::ui::detail::EventClass</a> : std::uint8_t</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>What decides when the commands under a node's or part's command-list key run. </p>
-<table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307" name="a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307"></a>Press&#160;</td><td class="fielddoc"><p>A person's press, choice or edit runs them. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96" name="a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96"></a>ChosenFile&#160;</td><td class="fielddoc"><p>A press runs them, with the file the person just chose as <span class="tt">event</span>. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728" name="a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728"></a>FormOutcome&#160;</td><td class="fielddoc"><p>A form's own submit and its outcomes: a press when <span class="tt">submit</span> is <span class="tt">explicit</span>, else unattended. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4" name="a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4"></a>ComponentEvent&#160;</td><td class="fielddoc"><p>A custom component's code decides when they run, so they are unattended. </p>
-</td></tr>
-</table>
-
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
-
-</div>
-</div>
-<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a35765a21c989616c9caa7206146ff56a" name="a35765a21c989616c9caa7206146ff56a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a35765a21c989616c9caa7206146ff56a">&#9670;&#160;</a></span>checkBaseRule()</h2>
 
@@ -356,34 +305,6 @@ Variables</h2></td></tr>
   </table>
   </dd>
 </dl>
-
-</div>
-</div>
-<a id="ab6c25682f5522b272e00167e2f8b2ef0" name="ab6c25682f5522b272e00167e2f8b2ef0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab6c25682f5522b272e00167e2f8b2ef0">&#9670;&#160;</a></span>eventKeys()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">MORPH_API std::span&lt; EventKey const  &gt; morph::ui::detail::eventKeys </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Every command-list key the document element table declares, each classified by what runs it. The base rule reads each key's trigger from here; a key missing from it is treated as unattended, so a vocabulary addition the table does not yet classify can only narrow what a custom screen may do. </p>
-<dl class="section return"><dt>Returns</dt><dd>The classified keys. </dd></dl>
 
 </div>
 </div>
@@ -770,7 +691,7 @@ Variables</h2></td></tr>
 
 <p>The longest <span class="tt">broken.reason</span> of a summary, in bytes; a longer one is cut and ends with an ellipsis. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00302">302</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -796,7 +717,7 @@ Variables</h2></td></tr>
 
 <p>The longest <span class="tt">attributes</span> record, in bytes, as JSON. A <span class="tt">save</span> with a longer one is refused, and a stored screen whose record is longer is listed broken without it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00306">306</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -822,7 +743,7 @@ Variables</h2></td></tr>
 
 <p>The most bytes one summary takes before escaping. Every field is capped when the summary is built: <span class="tt">id</span>, <span class="tt">title</span>, <span class="tt">basedOn</span>, <span class="tt">savedBy</span> and <span class="tt">broken.pointer</span> at <span class="tt">kMaxNameBytes</span>, <span class="tt">broken.reason</span> at <span class="tt">kMaxBrokenReasonBytes</span>, a cut one ending with an ellipsis, and <span class="tt">attributes</span> at <span class="tt">kMaxAttributesBytes</span>; <span class="tt">hash</span> is 71 bytes (<span class="tt">sha256:</span> and 64 digits). That is 5 * 256 + 1024 + 1024 + 71 = 3399 bytes of text; the keys, the punctuation, <span class="tt">savedAt</span> and the four flags take under 350 more, and 4 KiB leaves a margin. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -848,7 +769,7 @@ Variables</h2></td></tr>
 
 <p>The most a byte of a summary grows to in an envelope: the reply is written with control bytes escaped, so one becomes a six-byte escape sequence, and the envelope then doubles each backslash of the reply, making seven. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00289">289</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -874,7 +795,7 @@ Variables</h2></td></tr>
 
 <p>The bytes of a <span class="tt">get</span> reply that are not its document: one capped summary, at most <span class="tt">kMaxEscapedGrowth * kMaxSummaryBytes</span> = 28 KiB once escaped, with a margin to 64 KiB. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00322">322</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00293">293</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -900,7 +821,7 @@ Variables</h2></td></tr>
 
 <p>The type id the custom screens model is registered under. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00452">452</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00423">423</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -926,7 +847,7 @@ Variables</h2></td></tr>
 
 <p>The record type a custom screen's summary is, which <span class="tt">save</span> and <span class="tt">remove</span> change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00454">454</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -952,7 +873,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">list</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00456">456</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00427">427</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -978,7 +899,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">get</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00458">458</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -1004,7 +925,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">check</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00460">460</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00431">431</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -1030,7 +951,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">save</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00462">462</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -1056,7 +977,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">remove</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00464">464</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>

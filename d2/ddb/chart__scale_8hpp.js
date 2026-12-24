@@ -3,6 +3,10 @@ var chart__scale_8hpp =
     [ "morph::ui::ChartRange", "d0/deb/structmorph_1_1ui_1_1ChartRange.html", "d0/deb/structmorph_1_1ui_1_1ChartRange" ],
     [ "morph::ui::ChartTicks", "da/daa/structmorph_1_1ui_1_1ChartTicks.html", "da/daa/structmorph_1_1ui_1_1ChartTicks" ],
     [ "morph::ui::ChartPadding", "db/dd6/structmorph_1_1ui_1_1ChartPadding.html", "db/dd6/structmorph_1_1ui_1_1ChartPadding" ],
+    [ "morph::ui::ChartBins", "dd/dae/structmorph_1_1ui_1_1ChartBins.html", "dd/dae/structmorph_1_1ui_1_1ChartBins" ],
+    [ "morph::ui::ChartBoxStats", "d5/d60/structmorph_1_1ui_1_1ChartBoxStats.html", "d5/d60/structmorph_1_1ui_1_1ChartBoxStats" ],
+    [ "morph::ui::ChartReduceItem", "dd/d87/structmorph_1_1ui_1_1ChartReduceItem.html", "dd/d87/structmorph_1_1ui_1_1ChartReduceItem" ],
+    [ "morph::ui::ChartExtremes", "de/def/structmorph_1_1ui_1_1ChartExtremes.html", "de/def/structmorph_1_1ui_1_1ChartExtremes" ],
     [ "morph::ui::ChartScale", "d2/ddb/chart__scale_8hpp.html#a458f40162ba9ef7599a6086676bb31ab", [
       [ "Linear", "d2/ddb/chart__scale_8hpp.html#a458f40162ba9ef7599a6086676bb31aba32a843da6ea40ab3b17a3421ccdf671b", null ],
       [ "Log", "d2/ddb/chart__scale_8hpp.html#a458f40162ba9ef7599a6086676bb31abace0be71e33226e4c1db2bcea5959f16b", null ]
@@ -19,9 +23,17 @@ var chart__scale_8hpp =
     [ "morph::ui::chartDecade", "d2/ddb/chart__scale_8hpp.html#a2a7d7817f2b9d0f1729125c63e3c13f5", null ],
     [ "morph::ui::chartLogRange", "d2/ddb/chart__scale_8hpp.html#a7f3e97911ee93b3c31e74347d70c3c7c", null ],
     [ "morph::ui::chartLogTicks", "d2/ddb/chart__scale_8hpp.html#a6bec484b72c4ea4270410a835da121fa", null ],
+    [ "morph::ui::chartHistogram", "d2/ddb/chart__scale_8hpp.html#a9fbaf747a62f6aea30132d23b929167d", null ],
+    [ "morph::ui::chartQuantile", "d2/ddb/chart__scale_8hpp.html#acad6abfebf0ec8bd691a80c4d5ab8e8e", null ],
+    [ "morph::ui::chartBoxStats", "d2/ddb/chart__scale_8hpp.html#a69e5740e44785beef59e8b32051710be", null ],
+    [ "morph::ui::chartReduce", "d2/ddb/chart__scale_8hpp.html#aaa0df76b052fffc635d6f695a6f27980", null ],
     [ "morph::ui::chartLogPosition", "d2/ddb/chart__scale_8hpp.html#ad9bec5dd32b7a720931a55ae9acfcd4b", null ],
     [ "morph::ui::kChartMaxLines", "d2/ddb/chart__scale_8hpp.html#a0511e2c4a2f3fda02a506d96ef5ab0bb", null ],
     [ "morph::ui::kChartMaxBands", "d2/ddb/chart__scale_8hpp.html#a19f295733ed9f25f0d6fdd9e374d88ae", null ],
     [ "morph::ui::kChartMaxTicks", "d2/ddb/chart__scale_8hpp.html#aeb681958f29ed1eed7f9928a929288dc", null ],
-    [ "morph::ui::kChartMaxTickLabel", "d2/ddb/chart__scale_8hpp.html#a920c163846852fd168dfafd572ada86b", null ]
+    [ "morph::ui::kChartMaxTickLabel", "d2/ddb/chart__scale_8hpp.html#a920c163846852fd168dfafd572ada86b", null ],
+    [ "morph::ui::kChartMaxBins", "d2/ddb/chart__scale_8hpp.html#abfa11aa21f473ace4d47167cc4379ccb", null ],
+    [ "morph::ui::kChartMaxDrawn", "d2/ddb/chart__scale_8hpp.html#ac187d8ab196734640f813241fadd3b63", null ],
+    [ "morph::ui::kChartReduceRuns", "d2/ddb/chart__scale_8hpp.html#a657e6d12dae140835958a2cfc5db1307", null ],
+    [ "morph::ui::kChartMaxRead", "d2/ddb/chart__scale_8hpp.html#a6ccbc9b5b5f2ee72aeca480d5b571003", null ]
 ];

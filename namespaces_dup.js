@@ -93,8 +93,10 @@ var namespaces_dup =
           [ "CacheEntry", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry.html", "dc/d53/structmorph_1_1ui_1_1detail_1_1CacheEntry" ],
           [ "ChartAxisKinds", "d2/d02/structmorph_1_1ui_1_1detail_1_1ChartAxisKinds.html", "d2/d02/structmorph_1_1ui_1_1detail_1_1ChartAxisKinds" ],
           [ "ChartRawBand", "d5/d08/structmorph_1_1ui_1_1detail_1_1ChartRawBand.html", "d5/d08/structmorph_1_1ui_1_1detail_1_1ChartRawBand" ],
+          [ "ChartRawBox", "dc/d79/structmorph_1_1ui_1_1detail_1_1ChartRawBox.html", "dc/d79/structmorph_1_1ui_1_1detail_1_1ChartRawBox" ],
           [ "ChartRawLine", "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html", "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine" ],
           [ "ChartRawPoint", "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html", "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint" ],
+          [ "ChartRawSeries", "d2/df9/structmorph_1_1ui_1_1detail_1_1ChartRawSeries.html", "d2/df9/structmorph_1_1ui_1_1detail_1_1ChartRawSeries" ],
           [ "ChartRawTick", "df/db3/structmorph_1_1ui_1_1detail_1_1ChartRawTick.html", "df/db3/structmorph_1_1ui_1_1detail_1_1ChartRawTick" ],
           [ "ChartRawXMarks", "d6/d8e/structmorph_1_1ui_1_1detail_1_1ChartRawXMarks.html", "d6/d8e/structmorph_1_1ui_1_1detail_1_1ChartRawXMarks" ],
           [ "CheckRuntime", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime.html", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime" ],
@@ -104,7 +106,6 @@ var namespaces_dup =
           [ "ConvertedCell", "df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell.html", "df/d42/structmorph_1_1ui_1_1detail_1_1ConvertedCell" ],
           [ "ElementState", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState" ],
           [ "Evaluator", "d6/d5e/classmorph_1_1ui_1_1detail_1_1Evaluator.html", "d6/d5e/classmorph_1_1ui_1_1detail_1_1Evaluator" ],
-          [ "EventKey", "d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html", "d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey" ],
           [ "ForEachModel", "db/dba/classmorph_1_1ui_1_1detail_1_1ForEachModel.html", "db/dba/classmorph_1_1ui_1_1detail_1_1ForEachModel" ],
           [ "ForEachSession", "d6/d43/classmorph_1_1ui_1_1detail_1_1ForEachSession.html", "d6/d43/classmorph_1_1ui_1_1detail_1_1ForEachSession" ],
           [ "FormRowsSnapshot", "d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html", "d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot" ],
@@ -165,12 +166,6 @@ var namespaces_dup =
           [ "RowHook", "de/d26/mount_8hpp.html#a662234e441eac24e4c09d02acde68883", null ],
           [ "TypedPageDom", "df/dca/table__rows_8hpp.html#a09e664a84208b9e34650f5ed963e5485", null ],
           [ "FractionReader", "d6/dda/value_8hpp.html#a642b8849712340f11669132476652c9c", null ],
-          [ "EventClass", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b", [
-            [ "Press", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307", null ],
-            [ "ChosenFile", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96", null ],
-            [ "FormOutcome", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728", null ],
-            [ "ComponentEvent", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4", null ]
-          ] ],
           [ "ChordModifier", "d4/d97/chord_8hpp.html#a0f84a8366e3fde4221d7338758cb0afc", [
             [ "Ctrl", "d4/d97/chord_8hpp.html#a0f84a8366e3fde4221d7338758cb0afca2b61e0d5977f2e38f06e16281c802b47", null ],
             [ "Shift", "d4/d97/chord_8hpp.html#a0f84a8366e3fde4221d7338758cb0afca825a3d98017bab11815ad2817201324c", null ],
@@ -220,6 +215,12 @@ var namespaces_dup =
             [ "Keys", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1aa73e6bf278578e09d2351ee2ec7a7908", null ],
             [ "Flag", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c", null ]
           ] ],
+          [ "EventClass", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b", [
+            [ "Press", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307", null ],
+            [ "ChosenFile", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96", null ],
+            [ "FormOutcome", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728", null ],
+            [ "ComponentEvent", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4", null ]
+          ] ],
           [ "NameCategory", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095", [
             [ "Param", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095ab7dccc7d9373cd4717256318909fcebe", null ],
             [ "Model", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095aa559b87068921eec05086ce5485e9784", null ],
@@ -268,7 +269,6 @@ var namespaces_dup =
           [ "checkName", "d0/dab/bundle_8hpp.html#a6842a1284dce80c3bd277be9baec8d06", null ],
           [ "checkNames", "d0/dab/bundle_8hpp.html#a70e6fa71b261ab540b0e16ab1dbb73c2", null ],
           [ "checkHostNames", "d0/dab/bundle_8hpp.html#a6c8d5a7df6ac8480f75e31066d609856", null ],
-          [ "eventKeys", "d5/d92/custom__screens_8hpp.html#ab6c25682f5522b272e00167e2f8b2ef0", null ],
           [ "chordKeyName", "d4/d97/chord_8hpp.html#a6e2039b4ecb42ccf375e9408c2a7b5be", null ],
           [ "parseChord", "d4/d97/chord_8hpp.html#aef675f5aca6a34815fb6ffa370f481c2", null ],
           [ "checkDocumentChord", "d4/d97/chord_8hpp.html#a6051a7d5863a1978fb2ee0dcab707f99", null ],
@@ -435,7 +435,6 @@ var namespaces_dup =
           [ "kPixelsPerRem", "d9/df6/ui_2theme_8hpp.html#aa75d5224e69a0ed975ce8f1494c59cc1", null ],
           [ "kRootMember", "d9/df6/ui_2theme_8hpp.html#a9fcd03fccd6dd446042184f357ffc53d", null ],
           [ "kKnownTokenTypes", "d9/df6/ui_2theme_8hpp.html#a3a0c31d9951cebb8942a8c36e2c4e837", null ],
-          [ "kFontWeights", "d9/df6/ui_2theme_8hpp.html#a27918f810beaad38837cd35c770ab194", null ],
           [ "kStrokePaths", "d9/df6/ui_2theme_8hpp.html#ad8be691d43fca331519abf88e02ba596", null ],
           [ "kKeywords", "d9/df6/ui_2theme_8hpp.html#a7997fffeb54e73bd514ff5ea701f4c14", null ],
           [ "kNonNegativePaths", "d9/df6/ui_2theme_8hpp.html#aa9eb5854c42ca9bf3a7cd3497ac1b14b", null ],
@@ -516,14 +515,23 @@ var namespaces_dup =
         [ "ChannelFacts", "d8/dc6/structmorph_1_1ui_1_1ChannelFacts.html", "d8/dc6/structmorph_1_1ui_1_1ChannelFacts" ],
         [ "Chart", "d5/dee/structmorph_1_1ui_1_1Chart.html", "d5/dee/structmorph_1_1ui_1_1Chart" ],
         [ "ChartBand", "db/dcf/structmorph_1_1ui_1_1ChartBand.html", "db/dcf/structmorph_1_1ui_1_1ChartBand" ],
+        [ "ChartBins", "dd/dae/structmorph_1_1ui_1_1ChartBins.html", "dd/dae/structmorph_1_1ui_1_1ChartBins" ],
+        [ "ChartBox", "d7/d71/structmorph_1_1ui_1_1ChartBox.html", "d7/d71/structmorph_1_1ui_1_1ChartBox" ],
+        [ "ChartBoxStats", "d5/d60/structmorph_1_1ui_1_1ChartBoxStats.html", "d5/d60/structmorph_1_1ui_1_1ChartBoxStats" ],
+        [ "ChartComposition", "d1/d20/structmorph_1_1ui_1_1ChartComposition.html", "d1/d20/structmorph_1_1ui_1_1ChartComposition" ],
         [ "ChartData", "dd/dcc/structmorph_1_1ui_1_1ChartData.html", "dd/dcc/structmorph_1_1ui_1_1ChartData" ],
+        [ "ChartExtremes", "de/def/structmorph_1_1ui_1_1ChartExtremes.html", "de/def/structmorph_1_1ui_1_1ChartExtremes" ],
         [ "ChartLine", "de/d88/structmorph_1_1ui_1_1ChartLine.html", "de/d88/structmorph_1_1ui_1_1ChartLine" ],
         [ "ChartPadding", "db/dd6/structmorph_1_1ui_1_1ChartPadding.html", "db/dd6/structmorph_1_1ui_1_1ChartPadding" ],
         [ "ChartPoint", "d6/d29/structmorph_1_1ui_1_1ChartPoint.html", "d6/d29/structmorph_1_1ui_1_1ChartPoint" ],
         [ "ChartRange", "d0/deb/structmorph_1_1ui_1_1ChartRange.html", "d0/deb/structmorph_1_1ui_1_1ChartRange" ],
+        [ "ChartReduceItem", "dd/d87/structmorph_1_1ui_1_1ChartReduceItem.html", "dd/d87/structmorph_1_1ui_1_1ChartReduceItem" ],
         [ "ChartSeries", "d9/dfd/structmorph_1_1ui_1_1ChartSeries.html", "d9/dfd/structmorph_1_1ui_1_1ChartSeries" ],
+        [ "ChartShape", "d0/de7/structmorph_1_1ui_1_1ChartShape.html", "d0/de7/structmorph_1_1ui_1_1ChartShape" ],
+        [ "ChartShapeBand", "d1/d44/structmorph_1_1ui_1_1ChartShapeBand.html", "d1/d44/structmorph_1_1ui_1_1ChartShapeBand" ],
         [ "ChartTick", "d5/dfb/structmorph_1_1ui_1_1ChartTick.html", "d5/dfb/structmorph_1_1ui_1_1ChartTick" ],
         [ "ChartTicks", "da/daa/structmorph_1_1ui_1_1ChartTicks.html", "da/daa/structmorph_1_1ui_1_1ChartTicks" ],
+        [ "ChartTypePoint", "d3/d50/structmorph_1_1ui_1_1ChartTypePoint.html", "d3/d50/structmorph_1_1ui_1_1ChartTypePoint" ],
         [ "ChartWidget", "da/d13/classmorph_1_1ui_1_1ChartWidget.html", "da/d13/classmorph_1_1ui_1_1ChartWidget" ],
         [ "Checkbox", "d0/db4/structmorph_1_1ui_1_1Checkbox.html", "d0/db4/structmorph_1_1ui_1_1Checkbox" ],
         [ "CheckboxWidget", "de/da9/classmorph_1_1ui_1_1CheckboxWidget.html", "de/da9/classmorph_1_1ui_1_1CheckboxWidget" ],
@@ -1006,6 +1014,7 @@ var namespaces_dup =
         [ "WorkspaceTabState", "dc/d6d/structmorph_1_1ui_1_1WorkspaceTabState.html", "dc/d6d/structmorph_1_1ui_1_1WorkspaceTabState" ],
         [ "ModelSchemas", "d0/dab/bundle_8hpp.html#aeea66fab5e4e1dd398f5b1ccce7be4de", null ],
         [ "SchemasByModel", "d0/dab/bundle_8hpp.html#a1a29de123e21fc804c77937bcb84f2d9", null ],
+        [ "ChartComposer", "dc/ddc/chart__type_8hpp.html#a995677dfc61a9d0b461e52194bc75f53", null ],
         [ "CustomDocumentDone", "d9/d6e/custom__screen__sync_8hpp.html#a82de6a1fe8f860b020a622ae46cba369", null ],
         [ "ActionSchemaLookup", "d6/d25/custom__screen__versions_8hpp.html#ac1d6430ec34d803662c2c6478f027d96", null ],
         [ "DocumentMap", "d0/dcd/dev__reload_8hpp.html#ac9901f64f51660281f9351fd06edf49d", null ],
@@ -1108,6 +1117,11 @@ var namespaces_dup =
           [ "Linear", "d2/ddb/chart__scale_8hpp.html#a458f40162ba9ef7599a6086676bb31aba32a843da6ea40ab3b17a3421ccdf671b", null ],
           [ "Log", "d2/ddb/chart__scale_8hpp.html#a458f40162ba9ef7599a6086676bb31abace0be71e33226e4c1db2bcea5959f16b", null ]
         ] ],
+        [ "ChartShapeKind", "dc/ddc/chart__type_8hpp.html#a580b1fe77f97a6ec0f12db72e9148204", [
+          [ "Line", "dc/ddc/chart__type_8hpp.html#a580b1fe77f97a6ec0f12db72e9148204a4803e6b9e63dabf04de980788d6a13c4", null ],
+          [ "Points", "dc/ddc/chart__type_8hpp.html#a580b1fe77f97a6ec0f12db72e9148204a75dd5f1160a3f02b6fae89c54361a1b3", null ],
+          [ "Bars", "dc/ddc/chart__type_8hpp.html#a580b1fe77f97a6ec0f12db72e9148204a226bea4d132b81f15f1bda87c76c6706", null ]
+        ] ],
         [ "ControlShape", "d9/d6d/control__shape_8hpp.html#acb63d4890b58b811a6eab08f80b4c212", [
           [ "Default", "d9/d6d/control__shape_8hpp.html#acb63d4890b58b811a6eab08f80b4c212a7a1920d61156abc05a60135aefe8bc67", null ],
           [ "Round", "d9/d6d/control__shape_8hpp.html#acb63d4890b58b811a6eab08f80b4c212ab7f41fc1412ad2ee75e9b2635d3b9d5c", null ],
@@ -1164,6 +1178,10 @@ var namespaces_dup =
         [ "DevelopmentTools", "d3/d6d/dev__tools_8hpp.html#a76ec372e6ca8eb0e0cb057048f9e0ffc", [
           [ "Off", "d3/d6d/dev__tools_8hpp.html#a76ec372e6ca8eb0e0cb057048f9e0ffcad15305d7a4e34e02489c74a5ef542f36", null ],
           [ "On", "d3/d6d/dev__tools_8hpp.html#a76ec372e6ca8eb0e0cb057048f9e0ffca521c36a31c2762741cf0f8890cbe05e3", null ]
+        ] ],
+        [ "ChartTypes", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733ad", [
+          [ "Registered", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733ada6205cf9436aee7ccb42779ac5e69bd3f", null ],
+          [ "Any", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733adaed36a1ef76a59ee3f15180e0441188ad", null ]
         ] ],
         [ "InstanceMode", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069ea", [
           [ "Default", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069eaa7a1920d61156abc05a60135aefe8bc67", null ],
@@ -1544,7 +1562,9 @@ var namespaces_dup =
         ] ],
         [ "ChartStyle", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12", [
           [ "Line", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a4803e6b9e63dabf04de980788d6a13c4", null ],
-          [ "Bars", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706", null ]
+          [ "Bars", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706", null ],
+          [ "Histogram", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12ac00e3b8460f0592cacf813fd68988ed4", null ],
+          [ "Box", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a3cfce651e667ab85486dd42a8185f98a", null ]
         ] ],
         [ "SelectionMode", "d8/d11/view_8hpp.html#a73cb62db4fd6e0c04890e488668abab7", [
           [ "None", "d8/d11/view_8hpp.html#a73cb62db4fd6e0c04890e488668abab7a6adf97f83acf6453d4a6a4b1070f3754", null ],
@@ -1638,7 +1658,15 @@ var namespaces_dup =
         [ "chartDecade", "d2/ddb/chart__scale_8hpp.html#a2a7d7817f2b9d0f1729125c63e3c13f5", null ],
         [ "chartLogRange", "d2/ddb/chart__scale_8hpp.html#a7f3e97911ee93b3c31e74347d70c3c7c", null ],
         [ "chartLogTicks", "d2/ddb/chart__scale_8hpp.html#a6bec484b72c4ea4270410a835da121fa", null ],
+        [ "chartHistogram", "d2/ddb/chart__scale_8hpp.html#a9fbaf747a62f6aea30132d23b929167d", null ],
+        [ "chartQuantile", "d2/ddb/chart__scale_8hpp.html#acad6abfebf0ec8bd691a80c4d5ab8e8e", null ],
+        [ "chartBoxStats", "d2/ddb/chart__scale_8hpp.html#a69e5740e44785beef59e8b32051710be", null ],
+        [ "chartReduce", "d2/ddb/chart__scale_8hpp.html#aaa0df76b052fffc635d6f695a6f27980", null ],
         [ "chartLogPosition", "d2/ddb/chart__scale_8hpp.html#ad9bec5dd32b7a720931a55ae9acfcd4b", null ],
+        [ "chartTypeName", "dc/ddc/chart__type_8hpp.html#a6a732b970b2ec53a6a1f98ca24231050", null ],
+        [ "registerChartType", "dc/ddc/chart__type_8hpp.html#affdc846dc63207b4ff76d51c46ef0795", null ],
+        [ "chartTypeRegistered", "dc/ddc/chart__type_8hpp.html#a8868efe07d3627157fc7528ef3f1bea1", null ],
+        [ "chartTypeComposer", "dc/ddc/chart__type_8hpp.html#add98d18b3a99a12e8494c7f2439d45c1", null ],
         [ "reservedClientId", "d7/df6/client__ids_8hpp.html#ab0374971b155e75d0e4f877cfbbee1b4", null ],
         [ "weightNamed", "d9/d6d/control__shape_8hpp.html#ad8bbeca6b70ac105df6c7869986b4cbb", null ],
         [ "shapeNamed", "d9/d6d/control__shape_8hpp.html#a2d01876965c239acf2cfcf37fe4c7319", null ],
@@ -1664,6 +1692,7 @@ var namespaces_dup =
         [ "changedDocuments", "d0/dcd/dev__reload_8hpp.html#ab92fa2e82e296e42a71b9ff4c711a3a2", null ],
         [ "reloadDocuments", "d0/dcd/dev__reload_8hpp.html#aa9ee71632caa51d3214e809e1aa9faea", null ],
         [ "documentLookup", "dd/d39/document_8hpp.html#aa71f7190dc27dd0ff424a73ee46671be", null ],
+        [ "actionSchemas", "dd/d39/document_8hpp.html#a343955c4a797fb03ecb3fb329521c377", null ],
         [ "loadDocument", "dd/d39/document_8hpp.html#ad7dcdfd8c1f620ee9e35f6741b497aad", null ],
         [ "loadDocumentText", "dd/d39/document_8hpp.html#a76e8aa9369b168da3613fafebbc10f81", null ],
         [ "recordingCatalog", "dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f", null ],
@@ -1745,6 +1774,7 @@ var namespaces_dup =
         [ "fieldTextsFor", "d3/d31/service_8hpp.html#abc88b66472d45608bab0a98921eba5f4", null ],
         [ "permittedActions", "d3/d31/service_8hpp.html#af1ce9d7e1e327596bee65e840527663b", null ],
         [ "screenAdmitted", "d3/d31/service_8hpp.html#ac8a3395864bbe9e7a972d956c80e9f60", null ],
+        [ "servedDocument", "d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679", null ],
         [ "isUiServiceRead", "d3/d31/service_8hpp.html#ad69b07175bd3a612103673995ff06c20", null ],
         [ "exchangeOver", "dd/d56/service__client_8hpp.html#a908cb58903fb9fcc97a22a96c0a2a384", null ],
         [ "evaluationValue", "dd/d56/service__client_8hpp.html#a4b1f32e04122b75e73d3ff60a88f26bd", null ],
@@ -1945,6 +1975,12 @@ var namespaces_dup =
         [ "kChartMaxBands", "d2/ddb/chart__scale_8hpp.html#a19f295733ed9f25f0d6fdd9e374d88ae", null ],
         [ "kChartMaxTicks", "d2/ddb/chart__scale_8hpp.html#aeb681958f29ed1eed7f9928a929288dc", null ],
         [ "kChartMaxTickLabel", "d2/ddb/chart__scale_8hpp.html#a920c163846852fd168dfafd572ada86b", null ],
+        [ "kChartMaxBins", "d2/ddb/chart__scale_8hpp.html#abfa11aa21f473ace4d47167cc4379ccb", null ],
+        [ "kChartMaxDrawn", "d2/ddb/chart__scale_8hpp.html#ac187d8ab196734640f813241fadd3b63", null ],
+        [ "kChartReduceRuns", "d2/ddb/chart__scale_8hpp.html#a657e6d12dae140835958a2cfc5db1307", null ],
+        [ "kChartMaxRead", "d2/ddb/chart__scale_8hpp.html#a6ccbc9b5b5f2ee72aeca480d5b571003", null ],
+        [ "kChartMaxSeries", "dc/ddc/chart__type_8hpp.html#a6b22c964fdb686c8aae390ce6ee445d6", null ],
+        [ "kChartTypeMaxName", "dc/ddc/chart__type_8hpp.html#a7bc891ef4216a8946be4c3a7a241309f", null ],
         [ "kTourCardId", "d7/df6/client__ids_8hpp.html#a3eadcd898f42b77905aff290dd005eae", null ],
         [ "kReservedClientIds", "d7/df6/client__ids_8hpp.html#af9cc3747495c08f166337e26fed53b58", null ],
         [ "kControlShapes", "d9/d6d/control__shape_8hpp.html#a089a8995877925916f7383f8b51199db", null ],

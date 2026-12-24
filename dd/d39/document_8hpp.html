@@ -212,6 +212,10 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
+<tr class="memitem:afaa27f268ff4ef08144564e3d8b733ad" id="r_afaa27f268ff4ef08144564e3d8b733ad"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#afaa27f268ff4ef08144564e3d8b733ad">morph::ui::ChartTypes</a> : std::uint8_t { <a class="el" href="#afaa27f268ff4ef08144564e3d8b733ada6205cf9436aee7ccb42779ac5e69bd3f">Registered</a>
+, <a class="el" href="#afaa27f268ff4ef08144564e3d8b733adaed36a1ef76a59ee3f15180e0441188ad">Any</a>
+ }</td></tr>
+<tr class="memdesc:afaa27f268ff4ef08144564e3d8b733ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which application series types (<span class="tt"><a class="el" href="../../dc/ddc/chart__type_8hpp.html" title="Application series types: a chart series whose style is &lt;application&gt;.&lt;type&gt;, drawn as the built-in s...">chart_type.hpp</a></span>) a document may name.  <a href="#afaa27f268ff4ef08144564e3d8b733ad">More...</a><br /></td></tr>
 <tr class="memitem:a23700dbe8ba8520b456d7d5c809069ea" id="r_a23700dbe8ba8520b456d7d5c809069ea"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a23700dbe8ba8520b456d7d5c809069ea">morph::ui::InstanceMode</a> : std::uint8_t { <br />
 &#160;&#160;<a class="el" href="#a23700dbe8ba8520b456d7d5c809069eaa7a1920d61156abc05a60135aefe8bc67">Default</a>
 , <a class="el" href="#a23700dbe8ba8520b456d7d5c809069eaa47f9082fc380ca62d531096aa1d110f1">Private</a>
@@ -289,6 +293,12 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="memdesc:a4c5b3506a04505322a0ee00f85be53e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">What shape a node key's value takes.  <a href="#a4c5b3506a04505322a0ee00f85be53e1">More...</a><br /></td></tr>
+<tr class="memitem:a3a2f4dafa0baa690bf03371bb3c9c18b" id="r_a3a2f4dafa0baa690bf03371bb3c9c18b"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18b">morph::ui::detail::EventClass</a> : std::uint8_t { <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307">Press</a>
+, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96">ChosenFile</a>
+, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728">FormOutcome</a>
+, <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4">ComponentEvent</a>
+ }</td></tr>
+<tr class="memdesc:a3a2f4dafa0baa690bf03371bb3c9c18b"><td class="mdescLeft">&#160;</td><td class="mdescRight">What decides when the commands under a command-list key run.  <a href="#a3a2f4dafa0baa690bf03371bb3c9c18b">More...</a><br /></td></tr>
 <tr class="memitem:a2e79a467dd05ffb590a4f801b1d08095" id="r_a2e79a467dd05ffb590a4f801b1d08095"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a2e79a467dd05ffb590a4f801b1d08095">morph::ui::detail::NameCategory</a> : std::uint8_t { <br />
 &#160;&#160;<a class="el" href="#a2e79a467dd05ffb590a4f801b1d08095ab7dccc7d9373cd4717256318909fcebe">Param</a>
 , <a class="el" href="#a2e79a467dd05ffb590a4f801b1d08095aa559b87068921eec05086ce5485e9784">Model</a>
@@ -307,6 +317,8 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:aa71f7190dc27dd0ff424a73ee46671be" id="r_aa71f7190dc27dd0ff424a73ee46671be"><td class="memItemLeft">MORPH_API std::function&lt; std::optional&lt; std::string &gt;(std::string_view)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa71f7190dc27dd0ff424a73ee46671be">morph::ui::documentLookup</a> (std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; documents)</td></tr>
 <tr class="memdesc:aa71f7190dc27dd0ff424a73ee46671be"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#ada3a6c3914bfb018776a0cf499ad0725" title="The v-* view document whose v-query is an action, as views::viewSchemaJson&lt;V&gt;() emits it: what a coll...">Catalog::view</a></span> or <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#ab2ee6924a583c824126fe7b6709ac9a5" title="The w-* wizard document whose first step is an action, as flows::wizardSchemaJson&lt;W&gt;() emits it: what...">Catalog::wizard</a></span> lookup over documents by action id.  <br /></td></tr>
+<tr class="memitem:a343955c4a797fb03ecb3fb329521c377" id="r_a343955c4a797fb03ecb3fb329521c377"><td class="memItemLeft">MORPH_API std::map&lt; std::string, std::string, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a343955c4a797fb03ecb3fb329521c377">morph::ui::actionSchemas</a> (std::string_view schemasDocument)</td></tr>
+<tr class="memdesc:a343955c4a797fb03ecb3fb329521c377"><td class="mdescLeft">&#160;</td><td class="mdescRight">The schema of each action in a model's <span class="tt">{actionType: schema}</span> document, as <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#a8bfc5e3e010052bda10468fe31d13b4f" title="The schema JSON of an action, as forms::schemaJson&lt;A&gt;() emits it: what a form node builds its form fr...">Catalog::schema</a></span> answers it.  <br /></td></tr>
 <tr class="memitem:aaa8c991e9d296dc29eb3132f2c9bb606" id="r_aaa8c991e9d296dc29eb3132f2c9bb606"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aaa8c991e9d296dc29eb3132f2c9bb606">morph::ui::detail::listed</a> (std::span&lt; std::string_view const &gt; names, std::string_view name)</td></tr>
 <tr class="memdesc:aaa8c991e9d296dc29eb3132f2c9bb606"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a list of names holds one.  <br /></td></tr>
 <tr class="memitem:ac0edcf2d477a0c89ba2c05fc5f2d68a3" id="r_ac0edcf2d477a0c89ba2c05fc5f2d68a3"><td class="memItemLeft">MORPH_API <a class="el" href="../../d6/d50/structmorph_1_1ui_1_1PageGeometry.html">PageGeometry</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac0edcf2d477a0c89ba2c05fc5f2d68a3">morph::ui::detail::pageGeometryOf</a> (<a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const &amp;node)</td></tr>
@@ -381,7 +393,7 @@ Variables</h2></td></tr>
 
 <p>A command list, run as one batch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -399,11 +411,43 @@ Variables</h2></td></tr>
 
 <p>A shared, immutable view node. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00424">424</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="afaa27f268ff4ef08144564e3d8b733ad" name="afaa27f268ff4ef08144564e3d8b733ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afaa27f268ff4ef08144564e3d8b733ad">&#9670;&#160;</a></span>ChartTypes</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#afaa27f268ff4ef08144564e3d8b733ad">morph::ui::ChartTypes</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Which application series types (<span class="tt"><a class="el" href="../../dc/ddc/chart__type_8hpp.html" title="Application series types: a chart series whose style is &lt;application&gt;.&lt;type&gt;, drawn as the built-in s...">chart_type.hpp</a></span>) a document may name. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="afaa27f268ff4ef08144564e3d8b733ada6205cf9436aee7ccb42779ac5e69bd3f" name="afaa27f268ff4ef08144564e3d8b733ada6205cf9436aee7ccb42779ac5e69bd3f"></a>Registered&#160;</td><td class="fielddoc"><p>Those registered in this process; any other is refused at load, at the series' <span class="tt">style</span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="afaa27f268ff4ef08144564e3d8b733adaed36a1ef76a59ee3f15180e0441188ad" name="afaa27f268ff4ef08144564e3d8b733adaed36a1ef76a59ee3f15180e0441188ad"></a>Any&#160;</td><td class="fielddoc"><p>Any name of the form <span class="tt">&lt;application&gt;.&lt;type&gt;</span>; one not registered here draws as its points unjoined. For a process that draws documents an application it does not link shipped. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a23700dbe8ba8520b456d7d5c809069ea" name="a23700dbe8ba8520b456d7d5c809069ea"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a23700dbe8ba8520b456d7d5c809069ea">&#9670;&#160;</a></span>InstanceMode</h2>
 
@@ -438,7 +482,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00157">157</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00178">178</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +518,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -550,7 +594,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00256">256</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -582,7 +626,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00349">349</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00370">370</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -614,7 +658,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00536">536</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -668,7 +712,43 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00715">715</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3a2f4dafa0baa690bf03371bb3c9c18b" name="a3a2f4dafa0baa690bf03371bb3c9c18b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3a2f4dafa0baa690bf03371bb3c9c18b">&#9670;&#160;</a></span>EventClass</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a3a2f4dafa0baa690bf03371bb3c9c18b">morph::ui::detail::EventClass</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What decides when the commands under a command-list key run. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307" name="a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307"></a>Press&#160;</td><td class="fielddoc"><p>A person's press, choice or edit runs them. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96" name="a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96"></a>ChosenFile&#160;</td><td class="fielddoc"><p>A press runs them, with the file the person just chose as <span class="tt">event</span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728" name="a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728"></a>FormOutcome&#160;</td><td class="fielddoc"><p>A form's own submit and its outcomes: a press when <span class="tt">submit</span> is <span class="tt">explicit</span>, else unattended. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4" name="a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4"></a>ComponentEvent&#160;</td><td class="fielddoc"><p>A custom component's code decides when they run, so they are unattended. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00760">760</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -712,7 +792,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00814">814</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -748,6 +828,40 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The lookup. </dd></dl>
+
+</div>
+</div>
+<a id="a343955c4a797fb03ecb3fb329521c377" name="a343955c4a797fb03ecb3fb329521c377"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a343955c4a797fb03ecb3fb329521c377">&#9670;&#160;</a></span>actionSchemas()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; morph::ui::actionSchemas </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>schemasDocument</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The schema of each action in a model's <span class="tt">{actionType: schema}</span> document, as <span class="tt">Catalog::schema</span> answers it. </p>
+<p>Each schema is written again as compact JSON from the parsed document, so every reader of the same schema answers the same bytes whatever spacing or escaping it arrived with. A client reads a model's <span class="tt">schemas</span> reply through it and an authoring registration reads an action's own description through it, and <span class="tt">loadRepeats</span> compares the two answers byte for byte. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">schemasDocument</td><td>The <span class="tt">{actionType: schema}</span> JSON text. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The schemas by action id; empty when the text is not a JSON object. </dd></dl>
 
 </div>
 </div>
@@ -788,7 +902,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">name</code> is in <code class="param">names</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00796">796</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00829">829</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1251,7 +1365,7 @@ Variables</h2></td></tr>
 
 <p>The most steps a guided tour has. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00581">581</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1277,7 +1391,7 @@ Variables</h2></td></tr>
 
 <p>The longest a guided tour's id is, in characters (<span class="tt">[a-z0-9-]</span>, so bytes too). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00584">584</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00605">605</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1303,7 +1417,7 @@ Variables</h2></td></tr>
 
 <p>The key is evaluated in the node's own scope (a dialog's, a row's), not the scope around it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00753">753</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1329,7 +1443,7 @@ Variables</h2></td></tr>
 
 <p>The key is required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00734">734</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00755">755</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1355,7 +1469,7 @@ Variables</h2></td></tr>
 
 <p>The key's content is a boundary's <span class="tt">error</span>, where <span class="tt">boundary.error</span> and <span class="tt">retry</span> are valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00757">757</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1381,7 +1495,7 @@ Variables</h2></td></tr>
 
 <p>The node or part creates a scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00751">751</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00784">784</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1407,7 +1521,7 @@ Variables</h2></td></tr>
 
 <p>The scope it creates is a row scope, where <span class="tt">row</span> is valid. On a part without <span class="tt">kScope</span>, the part's inner keys are read in a row scope of their own that declares nothing: a chart series' per-point keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00754">754</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00787">787</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1433,7 +1547,7 @@ Variables</h2></td></tr>
 
 <p>It carries the input decorations <span class="tt">readonly</span>, <span class="tt">required</span>, <span class="tt">errors</span> and <span class="tt">stale</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00756">756</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00789">789</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1459,7 +1573,7 @@ Variables</h2></td></tr>
 
 <p>It is a part, not a node: it has no common properties. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00758">758</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00791">791</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1485,7 +1599,7 @@ Variables</h2></td></tr>
 
 <p>A command may write its draft with <span class="tt">set</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00760">760</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00793">793</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1511,7 +1625,7 @@ Variables</h2></td></tr>
 
 <p>Any path below its id is an element value (a form's fields). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00762">762</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00795">795</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1539,7 +1653,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Why an action bar takes no <span class="tt">gap</span>, and a horizontal <span class="tt">forEach</span> directly in it takes none either. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00777">777</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00810">810</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

@@ -65,7 +65,6 @@ var ui_2theme_8hpp =
     [ "morph::ui::detail::kPixelsPerRem", "d9/df6/ui_2theme_8hpp.html#aa75d5224e69a0ed975ce8f1494c59cc1", null ],
     [ "morph::ui::detail::kRootMember", "d9/df6/ui_2theme_8hpp.html#a9fcd03fccd6dd446042184f357ffc53d", null ],
     [ "morph::ui::detail::kKnownTokenTypes", "d9/df6/ui_2theme_8hpp.html#a3a0c31d9951cebb8942a8c36e2c4e837", null ],
-    [ "morph::ui::detail::kFontWeights", "d9/df6/ui_2theme_8hpp.html#a27918f810beaad38837cd35c770ab194", null ],
     [ "morph::ui::detail::kStrokePaths", "d9/df6/ui_2theme_8hpp.html#ad8be691d43fca331519abf88e02ba596", null ],
     [ "morph::ui::detail::kKeywords", "d9/df6/ui_2theme_8hpp.html#a7997fffeb54e73bd514ff5ea701f4c14", null ],
     [ "morph::ui::detail::kNonNegativePaths", "d9/df6/ui_2theme_8hpp.html#aa9eb5854c42ca9bf3a7cd3497ac1b14b", null ],

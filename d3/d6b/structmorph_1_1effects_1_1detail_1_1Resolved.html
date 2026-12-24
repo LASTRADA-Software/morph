@@ -128,6 +128,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d6b/structm
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
+<tr class="memitem:a72d05aad453445b4e174c8e4d3295e2b" id="r_a72d05aad453445b4e174c8e4d3295e2b"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a72d05aad453445b4e174c8e4d3295e2b">proceduresChanging</a> (std::string_view model) const</td></tr>
+<tr class="memdesc:a72d05aad453445b4e174c8e4d3295e2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The procedures whose declared effects change instances of <code class="param">model</code>.  <br /></td></tr>
 <tr class="memitem:a003275d1fd99bf09a841f08c1c262185" id="r_a003275d1fd99bf09a841f08c1c262185"><td class="memItemLeft"><a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a003275d1fd99bf09a841f08c1c262185">reclaimOf</a> (std::type_index model) const</td></tr>
 <tr class="memdesc:a003275d1fd99bf09a841f08c1c262185"><td class="mdescLeft">&#160;</td><td class="mdescRight">The action an instance of <code class="param">model</code> runs when it is reclaimed.  <br /></td></tr>
 <tr class="memitem:aef17c97bae85a8405211fcf02a53a2c1" id="r_aef17c97bae85a8405211fcf02a53a2c1"><td class="memItemLeft">std::optional&lt; std::vector&lt; <a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">Effect</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef17c97bae85a8405211fcf02a53a2c1">effectsOf</a> (std::string_view actionId) const</td></tr>
@@ -157,12 +159,50 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a20103be4ca7f7e1f6e6e88b659a159b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The actions that report when records change by time alone, in registration order.  <br /></td></tr>
 <tr class="memitem:aa0a8e4e3afc36dcf1019b1d354d5efa7" id="r_aa0a8e4e3afc36dcf1019b1d354d5efa7"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa0a8e4e3afc36dcf1019b1d354d5efa7">reclaims</a></td></tr>
 <tr class="memdesc:aa0a8e4e3afc36dcf1019b1d354d5efa7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reclaim actions, one per model, in registration order.  <br /></td></tr>
+<tr class="memitem:a46a9c2488492eb6234db2a7da17c2023" id="r_a46a9c2488492eb6234db2a7da17c2023"><td class="memItemLeft">std::map&lt; std::string, std::vector&lt; std::string &gt;, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a46a9c2488492eb6234db2a7da17c2023">changedByProcedures</a></td></tr>
+<tr class="memdesc:a46a9c2488492eb6234db2a7da17c2023"><td class="mdescLeft">&#160;</td><td class="mdescRight">The procedures that declare <span class="tt"><a class="el" href="../../d1/d15/structmorph_1_1effects_1_1changesInstanceOf.html" title="Effect, on a procedure only: every instance of M the procedure acquired changed.">changesInstanceOf</a></span> on each model, by model type id, in id order.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The matched and validated registries: what every read is answered from. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00492">492</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a72d05aad453445b4e174c8e4d3295e2b" name="a72d05aad453445b4e174c8e4d3295e2b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a72d05aad453445b4e174c8e4d3295e2b">&#9670;&#160;</a></span>proceduresChanging()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; std::string &gt; morph::effects::detail::Resolved::proceduresChanging </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>model</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The procedures whose declared effects change instances of <code class="param">model</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">model</td><td>A model's type id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Their action ids; empty when none does. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00511">511</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a003275d1fd99bf09a841f08c1c262185" name="a003275d1fd99bf09a841f08c1c262185"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a003275d1fd99bf09a841f08c1c262185">&#9670;&#160;</a></span>reclaimOf()</h2>
 
@@ -195,7 +235,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registration, valid as long as this object; null when the model registered none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00521">521</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -231,7 +271,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its effects, or <span class="tt">nullopt</span> when it declared none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00458">458</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00529">529</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -267,7 +307,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The records its result holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00468">468</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00539">539</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -303,7 +343,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its effects, valid as long as this object; null when it declared none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00549">549</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -339,7 +379,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The records, valid as long as this object; empty for an unknown action. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00486">486</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -375,7 +415,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The record, or null. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00495">495</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00566">566</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -411,7 +451,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The ids of the actions whose result holds it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00503">503</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00574">574</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +470,7 @@ Public Attributes</h2></td></tr>
 
 <p>The records, one entry per registered type, in registration order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00494">494</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +488,7 @@ Public Attributes</h2></td></tr>
 
 <p>Each action's effects, by action id; actions that declared none are absent. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00496">496</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -466,7 +506,7 @@ Public Attributes</h2></td></tr>
 
 <p>Each action's records, by action id; actions whose result holds none are absent. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00439">439</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00498">498</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +524,7 @@ Public Attributes</h2></td></tr>
 
 <p>The ids of the actions holding each record, by record name, in id order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00441">441</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00500">500</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -502,7 +542,7 @@ Public Attributes</h2></td></tr>
 
 <p>The actions that report when records change by time alone, in registration order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00502">502</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -520,7 +560,25 @@ Public Attributes</h2></td></tr>
 
 <p>The reclaim actions, one per model, in registration order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00445">445</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00504">504</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a46a9c2488492eb6234db2a7da17c2023" name="a46a9c2488492eb6234db2a7da17c2023"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46a9c2488492eb6234db2a7da17c2023">&#9670;&#160;</a></span>changedByProcedures</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::map&lt;std::string, std::vector&lt;std::string&gt;, std::less&lt;&gt; &gt; morph::effects::detail::Resolved::changedByProcedures</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The procedures that declare <span class="tt"><a class="el" href="../../d1/d15/structmorph_1_1effects_1_1changesInstanceOf.html" title="Effect, on a procedure only: every instance of M the procedure acquired changed.">changesInstanceOf</a></span> on each model, by model type id, in id order. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00506">506</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

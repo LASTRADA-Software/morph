@@ -153,10 +153,10 @@ Public Member Functions</h2></td></tr>
 <div class="line">    <span class="keywordflow">return</span> rewriteKey(payload, <span class="stringliteral">&quot;state&quot;</span>, <span class="stringliteral">&quot;stateCode&quot;</span>);</div>
 <div class="line">});</div>
 <div class="line"><span class="keyword">auto</span> holder = morph::journal::replay(<span class="stringliteral">&quot;Sample&quot;</span>, log.entries(), registry, dispatcher, migrations);</div>
-<div class="ttc" id="aclassmorph_1_1journal_1_1PayloadMigrationRegistry_html"><div class="ttname"><a href="../../dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html">morph::journal::PayloadMigrationRegistry</a></div><div class="ttdoc">Registry of payload migrations, keyed by (modelType, actionType, fromSchema).</div><div class="ttdef"><b>Definition</b> <a href="../../dd/dda/journal_8hpp_source.html#l00117">journal.hpp:117</a></div></div>
-<div class="ttc" id="aclassmorph_1_1journal_1_1PayloadMigrationRegistry_html_a5421a5e6a5391901ac925fdf0c8962c6"><div class="ttname"><a href="#a5421a5e6a5391901ac925fdf0c8962c6">morph::journal::PayloadMigrationRegistry::add</a></div><div class="ttdeci">void add(std::string_view modelType, std::string_view actionType, std::string_view fromSchema, Migration migration)</div><div class="ttdoc">Registers migration for entries of modelType&#39;s actionType stamped with fromSchema....</div><div class="ttdef"><b>Definition</b> <a href="../../dd/dda/journal_8hpp_source.html#l00129">journal.hpp:129</a></div></div>
+<div class="ttc" id="aclassmorph_1_1journal_1_1PayloadMigrationRegistry_html"><div class="ttname"><a href="../../dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html">morph::journal::PayloadMigrationRegistry</a></div><div class="ttdoc">Registry of payload migrations, keyed by (modelType, actionType, fromSchema).</div><div class="ttdef"><b>Definition</b> <a href="../../dd/dda/journal_8hpp_source.html#l00119">journal.hpp:119</a></div></div>
+<div class="ttc" id="aclassmorph_1_1journal_1_1PayloadMigrationRegistry_html_a5421a5e6a5391901ac925fdf0c8962c6"><div class="ttname"><a href="#a5421a5e6a5391901ac925fdf0c8962c6">morph::journal::PayloadMigrationRegistry::add</a></div><div class="ttdeci">void add(std::string_view modelType, std::string_view actionType, std::string_view fromSchema, Migration migration)</div><div class="ttdoc">Registers migration for entries of modelType&#39;s actionType stamped with fromSchema....</div><div class="ttdef"><b>Definition</b> <a href="../../dd/dda/journal_8hpp_source.html#l00131">journal.hpp:131</a></div></div>
 </div><!-- fragment --> 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a554f4b39d861af89bcbcffaf2a5f0aa7" name="a554f4b39d861af89bcbcffaf2a5f0aa7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a554f4b39d861af89bcbcffaf2a5f0aa7">&#9670;&#160;</a></span>Migration</h2>
@@ -172,7 +172,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Rewrites one recorded payload JSON into the current shape. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -225,7 +225,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00129">129</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +272,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Pointer to the migration, or <span class="tt">nullptr</span> if none is registered — into this registry, so valid only for as long as it is. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -301,7 +301,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Removes every registered migration. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -331,7 +331,7 @@ Public Member Functions</h2></td></tr>
 <p>Returns how many migrations are registered. </p>
 <dl class="section return"><dt>Returns</dt><dd>The registration count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>

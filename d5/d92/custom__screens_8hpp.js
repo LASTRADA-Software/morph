@@ -6,7 +6,6 @@ var custom__screens_8hpp =
     [ "morph::ui::CustomScreenRefusal", "db/d87/structmorph_1_1ui_1_1CustomScreenRefusal.html", "db/d87/structmorph_1_1ui_1_1CustomScreenRefusal" ],
     [ "morph::ui::ICustomScreenStore", "d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore.html", "d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore" ],
     [ "morph::ui::MemoryCustomScreenStore", "d6/ddd/classmorph_1_1ui_1_1MemoryCustomScreenStore.html", "d6/ddd/classmorph_1_1ui_1_1MemoryCustomScreenStore" ],
-    [ "morph::ui::detail::EventKey", "d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey.html", "d7/de9/structmorph_1_1ui_1_1detail_1_1EventKey" ],
     [ "morph::ui::CustomScreensOptions", "da/dba/structmorph_1_1ui_1_1CustomScreensOptions.html", "da/dba/structmorph_1_1ui_1_1CustomScreensOptions" ],
     [ "morph::ui::VerdictCache", "dd/dab/classmorph_1_1ui_1_1VerdictCache.html", "dd/dab/classmorph_1_1ui_1_1VerdictCache" ],
     [ "morph::ui::CheckRefusal", "d7/d68/structmorph_1_1ui_1_1CheckRefusal.html", "d7/d68/structmorph_1_1ui_1_1CheckRefusal" ],
@@ -23,14 +22,7 @@ var custom__screens_8hpp =
     [ "morph::ui::CustomScreenRemoved", "d3/d13/structmorph_1_1ui_1_1CustomScreenRemoved.html", "d3/d13/structmorph_1_1ui_1_1CustomScreenRemoved" ],
     [ "morph::ui::CustomScreens", "d9/d38/classmorph_1_1ui_1_1CustomScreens.html", "d9/d38/classmorph_1_1ui_1_1CustomScreens" ],
     [ "morph::ui::CustomScreensModel", "d8/db7/classmorph_1_1ui_1_1CustomScreensModel.html", "d8/db7/classmorph_1_1ui_1_1CustomScreensModel" ],
-    [ "morph::ui::detail::EventClass", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b", [
-      [ "Press", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307", null ],
-      [ "ChosenFile", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96", null ],
-      [ "FormOutcome", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728", null ],
-      [ "ComponentEvent", "d5/d92/custom__screens_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4", null ]
-    ] ],
     [ "morph::ui::checkBaseRule", "d5/d92/custom__screens_8hpp.html#a35765a21c989616c9caa7206146ff56a", null ],
-    [ "morph::ui::detail::eventKeys", "d5/d92/custom__screens_8hpp.html#ab6c25682f5522b272e00167e2f8b2ef0", null ],
     [ "morph::ui::describeAllowance", "d5/d92/custom__screens_8hpp.html#a7ebf96d8217f1eb11f0aeec5d843348e", null ],
     [ "morph::ui::verdictKey", "d5/d92/custom__screens_8hpp.html#aa43785406788c2d415a0bd29441f5cf0", null ],
     [ "morph::ui::checkCustomScreen", "d5/d92/custom__screens_8hpp.html#a7095b18a95f117f2e315df0de8fdb9c9", null ],

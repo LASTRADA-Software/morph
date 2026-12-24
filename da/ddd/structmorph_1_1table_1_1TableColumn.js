@@ -10,5 +10,6 @@ var structmorph_1_1table_1_1TableColumn =
     [ "display", "da/ddd/structmorph_1_1table_1_1TableColumn.html#a8135f388597a96aae131b4eadf9dc563", null ],
     [ "tone", "da/ddd/structmorph_1_1table_1_1TableColumn.html#a91a0033b0cac67031e4d60c8915cb65c", null ],
     [ "tooltip", "da/ddd/structmorph_1_1table_1_1TableColumn.html#a302d3c73f9411e348e676a9b10389f7d", null ],
+    [ "detail", "da/ddd/structmorph_1_1table_1_1TableColumn.html#a3785f0b8fdea56bcc4b6712288f18897", null ],
     [ "edit", "da/ddd/structmorph_1_1table_1_1TableColumn.html#a406393de61f4108ca4e51a5eb5bcecb6", null ]
 ];

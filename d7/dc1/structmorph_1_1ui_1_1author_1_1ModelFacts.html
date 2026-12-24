@@ -121,27 +121,27 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/dc1/structm
 </div><!--header-->
 <div class="contents">
 
-<p><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html" title="The facts load-time validation needs from the application&#39;s catalog. Local mode answers them from the...">Catalog</a> facts of a model type that its C++ type does not show. Specialise it for a model whose shared singleton is equivalent to a private instance.  
+<p><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html" title="The facts load-time validation needs from the application&#39;s catalog. Local mode answers them from the...">Catalog</a> facts of a model type that its C++ type does not show.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>&gt;</code></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
 Static Public Attributes</h2></td></tr>
-<tr class="memitem:acba2b4174bf2b71853d162666ffba78b" id="r_acba2b4174bf2b71853d162666ffba78b"><td class="memItemLeft">static constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#acba2b4174bf2b71853d162666ffba78b">stateless</a> = false</td></tr>
+<tr class="memitem:acba2b4174bf2b71853d162666ffba78b" id="r_acba2b4174bf2b71853d162666ffba78b"><td class="memItemLeft">static constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#acba2b4174bf2b71853d162666ffba78b">stateless</a> = <a class="el" href="../../df/dae/structmorph_1_1model_1_1ModelFacts.html">::morph::model::ModelFacts</a>&lt;Model&gt;::stateless</td></tr>
 <tr class="memdesc:acba2b4174bf2b71853d162666ffba78b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a shared singleton is equivalent to a private instance.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Model&gt;<br />
-struct morph::ui::author::ModelFacts&lt; Model &gt;</div><p><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html" title="The facts load-time validation needs from the application&#39;s catalog. Local mode answers them from the...">Catalog</a> facts of a model type that its C++ type does not show. Specialise it for a model whose shared singleton is equivalent to a private instance. </p>
-<dl class="tparams"><dt>Template Parameters</dt><dd>
+struct morph::ui::author::ModelFacts&lt; Model &gt;</div><p><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html" title="The facts load-time validation needs from the application&#39;s catalog. Local mode answers them from the...">Catalog</a> facts of a model type that its C++ type does not show. </p>
+<p><span class="tt"><a class="el" href="#acba2b4174bf2b71853d162666ffba78b" title="Whether a shared singleton is equivalent to a private instance.">stateless</a></span> defaults to the core fact, <span class="tt"><a class="el" href="../../df/dae/structmorph_1_1model_1_1ModelFacts.html" title="Facts of a model type that its C++ type does not show. Specialise it for a model whose instances are ...">morph::model::ModelFacts</a>&lt;Model&gt;::<a class="el" href="#acba2b4174bf2b71853d162666ffba78b" title="Whether a shared singleton is equivalent to a private instance.">stateless</a></span>, so a model that specialises the core fact is stateless here too. Specialising this one instead tells the catalog alone. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Model</td><td>The model type. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="acba2b4174bf2b71853d162666ffba78b" name="acba2b4174bf2b71853d162666ffba78b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acba2b4174bf2b71853d162666ffba78b">&#9670;&#160;</a></span>stateless</h2>
@@ -155,7 +155,7 @@ template&lt;typename Model&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">bool <a class="el" href="../../d7/dc1/structmorph_1_1ui_1_1author_1_1ModelFacts.html">morph::ui::author::ModelFacts</a>&lt; Model &gt;::stateless = false</td>
+          <td class="memname">bool <a class="el" href="../../d7/dc1/structmorph_1_1ui_1_1author_1_1ModelFacts.html">morph::ui::author::ModelFacts</a>&lt; Model &gt;::stateless = <a class="el" href="../../df/dae/structmorph_1_1model_1_1ModelFacts.html">::morph::model::ModelFacts</a>&lt;Model&gt;::stateless</td>
         </tr>
       </table>
   </td>
@@ -167,7 +167,7 @@ template&lt;typename Model&gt; </div>
 
 <p>Whether a shared singleton is equivalent to a private instance. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00079">79</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

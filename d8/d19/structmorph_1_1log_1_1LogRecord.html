@@ -135,9 +135,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ad31a130a9eadef65e135d79070bf77f5" id="r_ad31a130a9eadef65e135d79070bf77f5"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#ad31a130a9eadef65e135d79070bf77f5">category</a></td></tr>
 <tr class="memdesc:ad31a130a9eadef65e135d79070bf77f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The subsystem that wrote it; empty for a record written without <span class="tt"><a class="el" href="../../d2/d40/structmorph_1_1log_1_1LogFields.html" title="What a log site knows about a record beyond its text.">LogFields</a></span>.  <br /></td></tr>
 <tr class="memitem:a9631a57ee0d1c2ad337dcf18e86311a0" id="r_a9631a57ee0d1c2ad337dcf18e86311a0"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a9631a57ee0d1c2ad337dcf18e86311a0">message</a></td></tr>
-<tr class="memdesc:a9631a57ee0d1c2ad337dcf18e86311a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text: exactly what a <span class="tt">setLogger</span> sink receives.  <br /></td></tr>
+<tr class="memdesc:a9631a57ee0d1c2ad337dcf18e86311a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text as written. A <span class="tt">setLogger</span> sink receives it escaped, which for text with no control byte is the same bytes.  <br /></td></tr>
 <tr class="memitem:ae23f9748fd053267cfcbdadb586b9858" id="r_ae23f9748fd053267cfcbdadb586b9858"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#ae23f9748fd053267cfcbdadb586b9858">requestId</a></td></tr>
-<tr class="memdesc:ae23f9748fd053267cfcbdadb586b9858"><td class="mdescLeft">&#160;</td><td class="mdescRight">The call's <span class="tt">Context::requestId</span>; empty when the record is not about a call or the call has none.  <br /></td></tr>
+<tr class="memdesc:ae23f9748fd053267cfcbdadb586b9858"><td class="mdescLeft">&#160;</td><td class="mdescRight">The call's <span class="tt">Context::requestId</span>, bounded by <span class="tt">kMaxLogFieldBytes</span>; empty when the record is not about a call or the call has none.  <br /></td></tr>
 <tr class="memitem:a0000ba8076a1a1bc000412889cad3a40" id="r_a0000ba8076a1a1bc000412889cad3a40"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a0000ba8076a1a1bc000412889cad3a40">modelType</a></td></tr>
 <tr class="memdesc:a0000ba8076a1a1bc000412889cad3a40"><td class="mdescLeft">&#160;</td><td class="mdescRight">The call's model type; empty when the record is not about a call or its envelope names none.  <br /></td></tr>
 <tr class="memitem:a052f5f45fbf50e1b4470d13e627ea4ac" id="r_a052f5f45fbf50e1b4470d13e627ea4ac"><td class="memItemLeft">std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a052f5f45fbf50e1b4470d13e627ea4ac">actionType</a></td></tr>
@@ -147,7 +147,7 @@ Public Attributes</h2></td></tr>
 <div class="textblock"><p>One log record, as a sink installed with <span class="tt">setRecordSink</span> receives it. </p>
 <p>Every view is valid only for the duration of the sink call. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ac86feb60e5677995f032a8999a298c8f" name="ac86feb60e5677995f032a8999a298c8f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac86feb60e5677995f032a8999a298c8f">&#9670;&#160;</a></span>level</h2>
@@ -163,7 +163,7 @@ Public Attributes</h2></td></tr>
 
 <p>The record's level. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00053">53</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -181,7 +181,7 @@ Public Attributes</h2></td></tr>
 
 <p>When the record passed the level filter, read before the sink lock is taken. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00053">53</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -199,7 +199,7 @@ Public Attributes</h2></td></tr>
 
 <p>The subsystem that wrote it; empty for a record written without <span class="tt"><a class="el" href="../../d2/d40/structmorph_1_1log_1_1LogFields.html" title="What a log site knows about a record beyond its text.">LogFields</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -215,9 +215,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The text: exactly what a <span class="tt">setLogger</span> sink receives. </p>
+<p>The text as written. A <span class="tt">setLogger</span> sink receives it escaped, which for text with no control byte is the same bytes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -233,9 +233,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The call's <span class="tt">Context::requestId</span>; empty when the record is not about a call or the call has none. </p>
+<p>The call's <span class="tt">Context::requestId</span>, bounded by <span class="tt">kMaxLogFieldBytes</span>; empty when the record is not about a call or the call has none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -253,7 +253,7 @@ Public Attributes</h2></td></tr>
 
 <p>The call's model type; empty when the record is not about a call or its envelope names none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>
@@ -271,7 +271,7 @@ Public Attributes</h2></td></tr>
 
 <p>The call's action type; empty when the record is not about a call or its envelope names none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/da3/logger_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../d6/da3/logger_8hpp_source.html">logger.hpp</a>.</p>
 
 </div>
 </div>

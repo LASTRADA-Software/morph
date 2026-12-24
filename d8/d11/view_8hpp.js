@@ -80,6 +80,7 @@ var view_8hpp =
     [ "morph::ui::Step", "dd/da6/structmorph_1_1ui_1_1Step.html", "dd/da6/structmorph_1_1ui_1_1Step" ],
     [ "morph::ui::Steps", "d8/d3b/structmorph_1_1ui_1_1Steps.html", "d8/d3b/structmorph_1_1ui_1_1Steps" ],
     [ "morph::ui::KeyValueItem", "d4/d73/structmorph_1_1ui_1_1KeyValueItem.html", "d4/d73/structmorph_1_1ui_1_1KeyValueItem" ],
+    [ "morph::ui::ChartBox", "d7/d71/structmorph_1_1ui_1_1ChartBox.html", "d7/d71/structmorph_1_1ui_1_1ChartBox" ],
     [ "morph::ui::ChartPoint", "d6/d29/structmorph_1_1ui_1_1ChartPoint.html", "d6/d29/structmorph_1_1ui_1_1ChartPoint" ],
     [ "morph::ui::ChartSeries", "d9/dfd/structmorph_1_1ui_1_1ChartSeries.html", "d9/dfd/structmorph_1_1ui_1_1ChartSeries" ],
     [ "morph::ui::ChartLine", "de/d88/structmorph_1_1ui_1_1ChartLine.html", "de/d88/structmorph_1_1ui_1_1ChartLine" ],
@@ -181,7 +182,9 @@ var view_8hpp =
     ] ],
     [ "morph::ui::ChartStyle", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12", [
       [ "Line", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a4803e6b9e63dabf04de980788d6a13c4", null ],
-      [ "Bars", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706", null ]
+      [ "Bars", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706", null ],
+      [ "Histogram", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12ac00e3b8460f0592cacf813fd68988ed4", null ],
+      [ "Box", "d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a3cfce651e667ab85486dd42a8185f98a", null ]
     ] ],
     [ "morph::ui::SelectionMode", "d8/d11/view_8hpp.html#a73cb62db4fd6e0c04890e488668abab7", [
       [ "None", "d8/d11/view_8hpp.html#a73cb62db4fd6e0c04890e488668abab7a6adf97f83acf6453d4a6a4b1070f3754", null ],

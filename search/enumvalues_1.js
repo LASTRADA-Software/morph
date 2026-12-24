@@ -4,7 +4,7 @@ var searchData=
   ['badoffset_1',['BadOffset',['../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793ad9e08c930c668cbf2c7710d3878a9151',1,'morph::ui']]],
   ['badsignature_2',['BadSignature',['../d3/d6a/session__auth_8hpp.html#af295697bcdeee7d6ab81f856fe0806bcacf220632b6c3b4876d924d00ac2fee54',1,'morph::session']]],
   ['bar_3',['Bar',['../d8/d11/view_8hpp.html#adfcbb5fc840884ba644f7e6d34963879addc35f88fa71b6ef142ae61f35364653',1,'morph::ui']]],
-  ['bars_4',['Bars',['../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui::author'],['../d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui']]],
+  ['bars_4',['Bars',['../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui::author'],['../dc/ddc/chart__type_8hpp.html#a580b1fe77f97a6ec0f12db72e9148204a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui'],['../d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui']]],
   ['before_5',['Before',['../d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32a9060587edeb01a63e3d3edc959678d1e',1,'morph::ui']]],
   ['beginswith_6',['BeginsWith',['../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192ac2ca3429d98f9fcdea6806f1a821bd71',1,'morph::ui']]],
   ['below_7',['Below',['../db/d42/interpreter_8hpp.html#a515941428b52ba7a96f0bbb068517186ae59dd8d25c0b6bb6697eac0617ccd412',1,'Belowmorph::ui'],['../d8/d11/view_8hpp.html#aaa7b60d10a6bfedc9e6fc4b9111b36c9ae59dd8d25c0b6bb6697eac0617ccd412',1,'Belowmorph::ui']]],
@@ -17,5 +17,6 @@ var searchData=
   ['boolean_14',['Boolean',['../d5/dc9/field__model_8hpp.html#a0ab75baf4b2fd216b784dc38dc98eaeda27226c864bac7454a8504f8edb15d95b',1,'morph::forms']]],
   ['borrowed_15',['Borrowed',['../dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069eaa0508624b46fa4785138cf2fdff6d7039',1,'morph::ui']]],
   ['bottom_16',['Bottom',['../db/d17/page__layout_8hpp.html#a40957f96cadfd64d6a01e83adc0122d6a2ad9d63b69c4a10a5cc9cad923133bc4',1,'morph::ui']]],
-  ['button_17',['Button',['../df/dcb/banner__action__style_8hpp.html#abcdbf41d48641704b3f48955e356c69ba87b7760f14fbff78d8819291f36ab9a0',1,'Buttonmorph::ui'],['../d8/d11/view_8hpp.html#adfcbb5fc840884ba644f7e6d34963879a87b7760f14fbff78d8819291f36ab9a0',1,'Buttonmorph::ui']]]
+  ['box_17',['Box',['../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a3cfce651e667ab85486dd42a8185f98a',1,'Boxmorph::ui::author'],['../d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a3cfce651e667ab85486dd42a8185f98a',1,'Boxmorph::ui']]],
+  ['button_18',['Button',['../df/dcb/banner__action__style_8hpp.html#abcdbf41d48641704b3f48955e356c69ba87b7760f14fbff78d8819291f36ab9a0',1,'Buttonmorph::ui'],['../d8/d11/view_8hpp.html#adfcbb5fc840884ba644f7e6d34963879a87b7760f14fbff78d8819291f36ab9a0',1,'Buttonmorph::ui']]]
 ];

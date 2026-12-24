@@ -60,5 +60,6 @@ var classmorph_1_1ui_1_1TableWidget =
     [ "setHighlightedRow", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#abaeb8e6c0a70924bc3ac12505ca5be46", null ],
     [ "setCellColumn", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7f5bafac3eccc25b6f5a6de44bd3a58c", null ],
     [ "setRowIndex", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5a7f823b78cb50b210dffdcc439759d0", null ],
-    [ "tableMeasure", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7827edb491f537cabfcf13830bcc665e", null ]
+    [ "tableMeasure", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7827edb491f537cabfcf13830bcc665e", null ],
+    [ "setOnCellDetail", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5ea95a431da2b736a74bc30df5a481f9", null ]
 ];

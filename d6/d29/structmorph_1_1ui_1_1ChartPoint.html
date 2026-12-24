@@ -145,11 +145,17 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a465dcbbe2ff9db525565367bfc61838f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the point is marked, in this tone.  <br /></td></tr>
 <tr class="memitem:a1567131243ab09e73b81131086da97ed" id="r_a1567131243ab09e73b81131086da97ed"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a1567131243ab09e73b81131086da97ed">note</a></td></tr>
 <tr class="memdesc:a1567131243ab09e73b81131086da97ed"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a> drawn beside the point; empty for none.  <br /></td></tr>
+<tr class="memitem:a3e621f7fea26092f6914a536aada349a" id="r_a3e621f7fea26092f6914a536aada349a"><td class="memItemLeft">std::optional&lt; double &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3e621f7fea26092f6914a536aada349a">xTo</a></td></tr>
+<tr class="memdesc:a3e621f7fea26092f6914a536aada349a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Histogram</span> bin's upper edge on the horizontal axis; its lower edge is <span class="tt"><a class="el" href="#a8b0c45b0a875a671113aa543c5cb5744" title="The position along the horizontal axis: the point&#39;s index, a number, or an instant&#39;s milliseconds sin...">x</a></span>. Empty for every other style.  <br /></td></tr>
+<tr class="memitem:ae23380eff383e6f0dff350b1448e926d" id="r_ae23380eff383e6f0dff350b1448e926d"><td class="memItemLeft">std::optional&lt; double &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae23380eff383e6f0dff350b1448e926d">base</a></td></tr>
+<tr class="memdesc:ae23380eff383e6f0dff350b1448e926d"><td class="mdescLeft">&#160;</td><td class="mdescRight">A stacked bar's start on the value axis, where the bars under it end; it reaches <span class="tt"><a class="el" href="#ab72d60a9f6072946d307d4439552e462" title="The value, or the axis end a clipped point is drawn at; nullopt is a gap, which no line joins across.">y</a></span>. Empty for a bar that grows from the baseline and for every other style.  <br /></td></tr>
+<tr class="memitem:ac3115291945971ba1a2d8b0cff804f07" id="r_ac3115291945971ba1a2d8b0cff804f07"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d7/d71/structmorph_1_1ui_1_1ChartBox.html">ChartBox</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac3115291945971ba1a2d8b0cff804f07">box</a></td></tr>
+<tr class="memdesc:ac3115291945971ba1a2d8b0cff804f07"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Box</span> point's whiskers and box, on the value axis; its median is <span class="tt"><a class="el" href="#ab72d60a9f6072946d307d4439552e462" title="The value, or the axis end a clipped point is drawn at; nullopt is a gap, which no line joins across.">y</a></span>. Empty for every other style.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One point of a chart's series. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02282">2282</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02310">2310</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a4a71498a80fabfa468bd54dfb4d0fd06" name="a4a71498a80fabfa468bd54dfb4d0fd06"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4a71498a80fabfa468bd54dfb4d0fd06">&#9670;&#160;</a></span>operator==()</h2>
@@ -194,7 +200,7 @@ Public Attributes</h2></td></tr>
 
 <p>The position along the horizontal axis: the point's index, a number, or an instant's milliseconds since the epoch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02285">2285</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02313">2313</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +218,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value, or the axis end a clipped point is drawn at; <span class="tt">nullopt</span> is a gap, which no line joins across. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02288">2288</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02316">2316</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +236,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the value lies outside the axis the document fixed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02290">2290</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02318">2318</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -248,7 +254,7 @@ Public Attributes</h2></td></tr>
 
 <p>The point's label on the horizontal axis; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02292">2292</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02320">2320</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -266,7 +272,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: the point is marked, in this tone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02294">2294</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02322">2322</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -284,7 +290,61 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a> drawn beside the point; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02296">2296</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02324">2324</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3e621f7fea26092f6914a536aada349a" name="a3e621f7fea26092f6914a536aada349a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3e621f7fea26092f6914a536aada349a">&#9670;&#160;</a></span>xTo</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;double&gt; morph::ui::ChartPoint::xTo</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Histogram</span> bin's upper edge on the horizontal axis; its lower edge is <span class="tt"><a class="el" href="#a8b0c45b0a875a671113aa543c5cb5744" title="The position along the horizontal axis: the point&#39;s index, a number, or an instant&#39;s milliseconds sin...">x</a></span>. Empty for every other style. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02327">2327</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae23380eff383e6f0dff350b1448e926d" name="ae23380eff383e6f0dff350b1448e926d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae23380eff383e6f0dff350b1448e926d">&#9670;&#160;</a></span>base</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;double&gt; morph::ui::ChartPoint::base</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A stacked bar's start on the value axis, where the bars under it end; it reaches <span class="tt"><a class="el" href="#ab72d60a9f6072946d307d4439552e462" title="The value, or the axis end a clipped point is drawn at; nullopt is a gap, which no line joins across.">y</a></span>. Empty for a bar that grows from the baseline and for every other style. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02330">2330</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac3115291945971ba1a2d8b0cff804f07" name="ac3115291945971ba1a2d8b0cff804f07"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac3115291945971ba1a2d8b0cff804f07">&#9670;&#160;</a></span>box</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../d7/d71/structmorph_1_1ui_1_1ChartBox.html">ChartBox</a>&gt; morph::ui::ChartPoint::box</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Box</span> point's whiskers and box, on the value axis; its median is <span class="tt"><a class="el" href="#ab72d60a9f6072946d307d4439552e462" title="The value, or the axis end a clipped point is drawn at; nullopt is a gap, which no line joins across.">y</a></span>. Empty for every other style. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02332">2332</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

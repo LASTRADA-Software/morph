@@ -128,40 +128,36 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/d4f/structm
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
-<tr class="memitem:aefb0097d261175dbb3107c9df35c3482" id="r_aefb0097d261175dbb3107c9df35c3482"><td class="memItemLeft">std::function&lt; glz::error_ctx(const <a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a> &amp;env, std::string &amp;out)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aefb0097d261175dbb3107c9df35c3482">writeEnvelope</a></td></tr>
-<tr class="memdesc:aefb0097d261175dbb3107c9df35c3482"><td class="mdescLeft">&#160;</td><td class="mdescRight">Serialises <code class="param">env</code> into <code class="param">out</code>. Mirrors the <span class="tt">glz::write</span> call <span class="tt">encode</span> would otherwise make directly.  <br /></td></tr>
+<tr class="memitem:a67bb15ea346eadbfc39539741c2ed8c5" id="r_a67bb15ea346eadbfc39539741c2ed8c5"><td class="memItemLeft">std::function&lt; glz::error_ctx(const <a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a> &amp;env, BodyForm form, std::string &amp;out)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a67bb15ea346eadbfc39539741c2ed8c5">writeEnvelope</a></td></tr>
+<tr class="memdesc:a67bb15ea346eadbfc39539741c2ed8c5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Serialises <code class="param">env</code> into <code class="param">out</code> with its body in <code class="param">form</code>. Mirrors the <span class="tt">detail::writeEnvelope</span> call <span class="tt">encode</span> would otherwise make directly; <span class="tt">encode</span> passes <span class="tt">Raw</span> only for a body that may be written raw.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The serialisation primitive <span class="tt">encode</span> calls, as an injectable strategy. </p>
-<p>Same shape and rationale as <span class="tt"><a class="el" href="../../db/d00/structmorph_1_1core_1_1FileIoOps.html" title="The raw file-I/O primitives morph::journal::FileActionLog and morph::offline::FileOfflineQueue both c...">morph::core::FileIoOps</a></span>: the member defaults to the real call it stands in for, so a default-constructed <span class="tt"><a class="el" href="../../d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html" title="The serialisation primitive encode calls, as an injectable strategy.">WireCodecOps</a></span> is byte-for-byte what <span class="tt">encode</span> did before this seam existed.</p>
+<p>Same shape and rationale as <span class="tt"><a class="el" href="../../db/d00/structmorph_1_1core_1_1FileIoOps.html" title="The raw file-I/O primitives morph::journal::FileActionLog and morph::offline::FileOfflineQueue both c...">morph::core::FileIoOps</a></span>: the member defaults to the real call it stands in for, so a default-constructed <span class="tt"><a class="el" href="../../d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html" title="The serialisation primitive encode calls, as an injectable strategy.">WireCodecOps</a></span> is byte-for-byte what <span class="tt">encode</span> does without the seam.</p>
 <dl class="section user"><dt>Why this exists</dt><dd><span class="tt">encode</span>'s write-failure arm is unreachable through any <span class="tt"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html" title="JSON wire envelope used between any client and RemoteServer.">Envelope</a></span> value. Glaze only sets a write-time error for <span class="tt">invalid_partial_key</span>/<span class="tt">unknown_key</span> (its partial-write-by-key-list feature, which <span class="tt">encode</span> does not use) or <span class="tt">invalid_variant_object</span> (a <span class="tt">std::variant</span> member, which <span class="tt"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html" title="JSON wire envelope used between any client and RemoteServer.">Envelope</a></span> does not have). Confirmed by experiment as well as by reading glaze: five flavours of invalid UTF-8, an embedded NUL, a raw control byte and an 8 MiB payload all encode successfully.</dd></dl>
 <p>That leaves a branch guarding a real invariant with no way to reach it. Rather than reshape <span class="tt"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html" title="JSON wire envelope used between any client and RemoteServer.">Envelope</a></span> to make a test possible, or wait on a fault-injection hook glaze does not offer, this puts the seam on morph's side of the boundary — where the repository already puts it for the identical problem with file I/O. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de4/wire_8hpp_source.html#l00954">954</a> of file <a class="el" href="../../dc/de4/wire_8hpp_source.html">wire.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de4/wire_8hpp_source.html#l01288">1288</a> of file <a class="el" href="../../dc/de4/wire_8hpp_source.html">wire.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="aefb0097d261175dbb3107c9df35c3482" name="aefb0097d261175dbb3107c9df35c3482"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aefb0097d261175dbb3107c9df35c3482">&#9670;&#160;</a></span>writeEnvelope</h2>
+<a id="a67bb15ea346eadbfc39539741c2ed8c5" name="a67bb15ea346eadbfc39539741c2ed8c5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67bb15ea346eadbfc39539741c2ed8c5">&#9670;&#160;</a></span>writeEnvelope</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::function&lt;glz::error_ctx(const <a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a>&amp; env, std::string&amp; out)&gt; morph::wire::WireCodecOps::writeEnvelope</td>
+          <td class="memname">std::function&lt;glz::error_ctx(const <a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a>&amp; env, BodyForm form, std::string&amp; out)&gt; morph::wire::WireCodecOps::writeEnvelope</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<b>Initial value:</b><div class="fragment"><div class="line">                            = [](<span class="keyword">const</span> <a class="code hl_struct" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a>&amp; env,</div>
-<div class="line">                                                                                        std::string&amp; out) {</div>
-<div class="line">    std::array&lt;std::string_view, detail::kOmittableEnvelopeKeys.size()&gt; omitted{};</div>
-<div class="line">    <span class="keywordflow">return</span> glz::write_json_exclude&lt;<a class="code hl_struct" href="../../de/d8d/structmorph_1_1wire_1_1detail_1_1EscapingWriteOpts.html">detail::EscapingWriteOpts</a>{}&gt;(env, detail::defaultValuedKeys(env, omitted), out);</div>
-<div class="line">}</div>
-<div class="ttc" id="astructmorph_1_1wire_1_1Envelope_html"><div class="ttname"><a href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">morph::wire::Envelope</a></div><div class="ttdoc">JSON wire envelope used between any client and RemoteServer.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00102">wire.hpp:102</a></div></div>
-<div class="ttc" id="astructmorph_1_1wire_1_1detail_1_1EscapingWriteOpts_html"><div class="ttname"><a href="../../de/d8d/structmorph_1_1wire_1_1detail_1_1EscapingWriteOpts.html">morph::wire::detail::EscapingWriteOpts</a></div><div class="ttdoc">Write options that escape ASCII control bytes as \\uXXXX sequences.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00417">wire.hpp:417</a></div></div>
+<b>Initial value:</b><div class="fragment"><div class="line">                        =</div>
+<div class="line">[](<span class="keyword">const</span> <a class="code hl_struct" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">Envelope</a>&amp; env, BodyForm form, std::string&amp; out) { <span class="keywordflow">return</span> detail::writeEnvelope(env, form, out); }</div>
+<div class="ttc" id="astructmorph_1_1wire_1_1Envelope_html"><div class="ttname"><a href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">morph::wire::Envelope</a></div><div class="ttdoc">JSON wire envelope used between any client and RemoteServer.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/de4/wire_8hpp_source.html#l00112">wire.hpp:112</a></div></div>
 </div><!-- fragment -->
-<p>Serialises <code class="param">env</code> into <code class="param">out</code>. Mirrors the <span class="tt">glz::write</span> call <span class="tt">encode</span> would otherwise make directly. </p>
+<p>Serialises <code class="param">env</code> into <code class="param">out</code> with its body in <code class="param">form</code>. Mirrors the <span class="tt">detail::writeEnvelope</span> call <span class="tt">encode</span> would otherwise make directly; <span class="tt">encode</span> passes <span class="tt">Raw</span> only for a body that may be written raw. </p>
 <dl class="section return"><dt>Returns</dt><dd>Glaze's error context; falsy on success. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de4/wire_8hpp_source.html#l00958">958</a> of file <a class="el" href="../../dc/de4/wire_8hpp_source.html">wire.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de4/wire_8hpp_source.html#l01294">1294</a> of file <a class="el" href="../../dc/de4/wire_8hpp_source.html">wire.hpp</a>.</p>
 
 </div>
 </div>

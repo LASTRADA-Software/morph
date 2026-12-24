@@ -160,6 +160,8 @@ Q_SLOT void&#160;</td><td class="memItemRight"><b>onNewConnection</b> ()</td></t
 <tr class="memdesc:a961b4f3170dc9ee8ab596919b6f38edd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Qt slot called when a new client connects. <br /></td></tr>
 <tr class="memitem:a29cb9ac5dce058104fdb6513907e5230" id="r_a29cb9ac5dce058104fdb6513907e5230"><td class="memItemLeft">Q_SLOT void&#160;</td><td class="memItemRight"><a class="el" href="#a29cb9ac5dce058104fdb6513907e5230">onTextMessage</a> (const QString &amp;message)</td></tr>
 <tr class="memdesc:a29cb9ac5dce058104fdb6513907e5230"><td class="mdescLeft">&#160;</td><td class="mdescRight">Qt slot called when a connected client sends a text message.  <br /></td></tr>
+<tr class="memitem:a26933b817b2a664935db2c3fb1368fe1" id="r_a26933b817b2a664935db2c3fb1368fe1"><td class="memItemLeft">Q_SLOT void&#160;</td><td class="memItemRight"><a class="el" href="#a26933b817b2a664935db2c3fb1368fe1">onBinaryMessage</a> (const QByteArray &amp;message)</td></tr>
+<tr class="memdesc:a26933b817b2a664935db2c3fb1368fe1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Qt slot called when a connected client sends a binary message.  <br /></td></tr>
 <tr class="memitem:a23de858ec93e3a49b91c805caf86d5b3" id="r_a23de858ec93e3a49b91c805caf86d5b3"><td class="memItemLeft"><a id="a23de858ec93e3a49b91c805caf86d5b3" name="a23de858ec93e3a49b91c805caf86d5b3"></a>
 Q_SLOT void&#160;</td><td class="memItemRight"><b>onDisconnected</b> ()</td></tr>
 <tr class="memdesc:a23de858ec93e3a49b91c805caf86d5b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Qt slot called when a client disconnects. <br /></td></tr>
@@ -351,6 +353,31 @@ Q_SLOT void&#160;</td><td class="memItemRight"><b>onDisconnected</b> ()</td></tr
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">message</td><td>Raw text frame received from the client. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a26933b817b2a664935db2c3fb1368fe1" name="a26933b817b2a664935db2c3fb1368fe1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a26933b817b2a664935db2c3fb1368fe1">&#9670;&#160;</a></span>onBinaryMessage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">Q_SLOT void morph::qt::QtWebSocketServer::onBinaryMessage </td>
+          <td>(</td>
+          <td class="paramtype">const QByteArray &amp;</td>          <td class="paramname"><span class="paramname"><em>message</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Qt slot called when a connected client sends a binary message. </p>
+<p>Read as an envelope exactly as a text message is, once its bytes pass the UTF-8 check <span class="tt">QWebSocket</span> applies to a text message; one that fails closes the connection with 1007, as an invalid text message does. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">message</td><td>Raw binary message received from the client. </td></tr>
   </table>
   </dd>
 </dl>

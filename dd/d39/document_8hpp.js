@@ -30,6 +30,10 @@ var document_8hpp =
     [ "morph::ui::LoadRecord", "dc/d70/structmorph_1_1ui_1_1LoadRecord.html", "dc/d70/structmorph_1_1ui_1_1LoadRecord" ],
     [ "morph::ui::Commands", "dd/d39/document_8hpp.html#a6fe69a3d9daee6fa69dda107c09687e7", null ],
     [ "morph::ui::DocNodePtr", "dd/d39/document_8hpp.html#aae70bb9b0fa8cc016d2afb907d76bb7e", null ],
+    [ "morph::ui::ChartTypes", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733ad", [
+      [ "Registered", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733ada6205cf9436aee7ccb42779ac5e69bd3f", null ],
+      [ "Any", "dd/d39/document_8hpp.html#afaa27f268ff4ef08144564e3d8b733adaed36a1ef76a59ee3f15180e0441188ad", null ]
+    ] ],
     [ "morph::ui::InstanceMode", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069ea", [
       [ "Default", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069eaa7a1920d61156abc05a60135aefe8bc67", null ],
       [ "Private", "dd/d39/document_8hpp.html#a23700dbe8ba8520b456d7d5c809069eaa47f9082fc380ca62d531096aa1d110f1", null ],
@@ -92,6 +96,12 @@ var document_8hpp =
       [ "Keys", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1aa73e6bf278578e09d2351ee2ec7a7908", null ],
       [ "Flag", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c", null ]
     ] ],
+    [ "morph::ui::detail::EventClass", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18b", [
+      [ "Press", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba0610123bdd4ffc191a3ea05a847e1307", null ],
+      [ "ChosenFile", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18badd3afc6e7f2cb811d089471a9ebd4f96", null ],
+      [ "FormOutcome", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18bae4163139756cded67a6765de41d8b728", null ],
+      [ "ComponentEvent", "dd/d39/document_8hpp.html#a3a2f4dafa0baa690bf03371bb3c9c18ba331a4ca1e8a661f17d38df73a8af33a4", null ]
+    ] ],
     [ "morph::ui::detail::NameCategory", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095", [
       [ "Param", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095ab7dccc7d9373cd4717256318909fcebe", null ],
       [ "Model", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095aa559b87068921eec05086ce5485e9784", null ],
@@ -103,6 +113,7 @@ var document_8hpp =
       [ "Transfer", "dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095a6950810f0d2bba97a6f710c7b965b84e", null ]
     ] ],
     [ "morph::ui::documentLookup", "dd/d39/document_8hpp.html#aa71f7190dc27dd0ff424a73ee46671be", null ],
+    [ "morph::ui::actionSchemas", "dd/d39/document_8hpp.html#a343955c4a797fb03ecb3fb329521c377", null ],
     [ "morph::ui::detail::listed", "dd/d39/document_8hpp.html#aaa8c991e9d296dc29eb3132f2c9bb606", null ],
     [ "morph::ui::detail::pageGeometryOf", "dd/d39/document_8hpp.html#ac0edcf2d477a0c89ba2c05fc5f2d68a3", null ],
     [ "morph::ui::detail::regionGeometryOf", "dd/d39/document_8hpp.html#a9c9fe5919d64afc5998e9566763e8edf", null ],

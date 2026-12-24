@@ -12,5 +12,6 @@ var structmorph_1_1ui_1_1author_1_1ChartOptions =
     [ "xTicks", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#af82bea8fe0209a4a63886e1163b2d5db", null ],
     [ "yTicks", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a6cf3d1975a52db3f9975b16cab2f74b3", null ],
     [ "bands", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#ad11feebf7d8839f7cc93072caad39997", null ],
-    [ "xLines", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#aca5f4751260a56fc9480d1c5a11d94b2", null ]
+    [ "xLines", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#aca5f4751260a56fc9480d1c5a11d94b2", null ],
+    [ "stacked", "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a74eb2f438ccc4580fdd3ca136e3bf4cd", null ]
 ];

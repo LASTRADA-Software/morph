@@ -7,6 +7,7 @@ var classmorph_1_1backend_1_1LocalBackend =
     [ "registerModel", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#a29cc7bdc74c43b6f9b5e9db52f1b1977", null ],
     [ "bindModel", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#afa3bf14fe7203a36447791c1bdee2106", null ],
     [ "setOwner", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#ae028acf47eb830db4de5d66733007efd", null ],
+    [ "setProcedureOptions", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#a583775913c2290b71429abef0ab2a270", null ],
     [ "assignPrimary", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#a9f6a36333608f40d0b67907c4cc58fd6", null ],
     [ "listInstances", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#a0d367f26beb3b5575100ff14775c7e76", null ],
     [ "deregisterModel", "d8/dfd/classmorph_1_1backend_1_1LocalBackend.html#a9a539d67d97dbb987f5a644d2c6073d5", null ],

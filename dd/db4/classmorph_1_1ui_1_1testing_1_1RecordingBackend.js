@@ -104,6 +104,7 @@ var classmorph_1_1ui_1_1testing_1_1RecordingBackend =
     [ "setClipboard", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a570c2ee8e9a0d1d66d3583da92d9748b", null ],
     [ "clipboardText", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a20cfb25eb31fce657b7a12209b4b260e", null ],
     [ "retryTable", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a6b40f18b22e28edd5788e282449634d8", null ],
+    [ "askCellDetail", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a89cebecc0ab22b6eff265836a664ab52", null ],
     [ "rowMarks", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a2e651840be45eba4fc7243c6ee4064b9", null ],
     [ "rowTone", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#aaa7dc2a868eefa25bab10f1ca3273714", null ],
     [ "tableStatus", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a41c586981a048664d5bf7c6ae2fc9101", null ],

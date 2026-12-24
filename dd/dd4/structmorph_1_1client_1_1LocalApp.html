@@ -136,6 +136,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ad4e82d805ed8809830dd44bba266f6cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run once before the first model call, with the client's options; empty for none.  <br /></td></tr>
 <tr class="memitem:aca5c815126f6c61bc6e75e3e91ee711e" id="r_aca5c815126f6c61bc6e75e3e91ee711e"><td class="memItemLeft">std::function&lt; std::shared_ptr&lt; <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">session::IAuthorizer</a> &gt;()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aca5c815126f6c61bc6e75e3e91ee711e">serverAuthorizer</a></td></tr>
 <tr class="memdesc:aca5c815126f6c61bc6e75e3e91ee711e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The authorizer the application's own server checks requests with, for an in-process server to check them the same way; empty for one that lets every request through. <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span> calls it, which a local MCP server and a test's simulated source run the application on.  <br /></td></tr>
+<tr class="memitem:ad65bc8784d3edc12c75fddff68eea192" id="r_ad65bc8784d3edc12c75fddff68eea192"><td class="memItemLeft">std::shared_ptr&lt; model::detail::ActionDispatcher &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad65bc8784d3edc12c75fddff68eea192">dispatcher</a> = nullptr</td></tr>
+<tr class="memdesc:ad65bc8784d3edc12c75fddff68eea192"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dispatcher its actions run through, in process: a <span class="tt"><a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html" title="Runs a linked application in-process (--app): its models over a LocalBackend, its bundle answered by ...">LocalSource</a></span>'s calls, schemas and evaluations, and <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span>'s server. Null for the process's (<span class="tt">model::detail::defaultDispatcher</span>), where <span class="tt">BRIDGE_REGISTER_ACTION</span> registers. One of its own keeps what is registered on it, such as <span class="tt"><a class="el" href="../../d2/d7a/tour__registry_8hpp.html#aa2a5502679a51f8152d3e1007e734330" title="Registers the runtime tours model and its list action, with a factory that gives every instance the o...">ui::registerTours</a></span>, from reaching any other source in the process.  <br /></td></tr>
+<tr class="memitem:a07ab37c37249bc1bb9f7f4acbd0ca3fa" id="r_a07ab37c37249bc1bb9f7f4acbd0ca3fa"><td class="memItemLeft">std::shared_ptr&lt; model::detail::ModelRegistryFactory &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a07ab37c37249bc1bb9f7f4acbd0ca3fa">registry</a> = nullptr</td></tr>
+<tr class="memdesc:a07ab37c37249bc1bb9f7f4acbd0ca3fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The registry its models are made from, in process, on the same terms as <span class="tt"><a class="el" href="#ad65bc8784d3edc12c75fddff68eea192" title="The dispatcher its actions run through, in process: a LocalSource&#39;s calls, schemas and evaluations,...">dispatcher</a></span>; null for the process's (<span class="tt">model::detail::defaultRegistry</span>).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An application the client links and runs in-process. </p>
@@ -211,6 +215,42 @@ Public Attributes</h2></td></tr>
 <p>The authorizer the application's own server checks requests with, for an in-process server to check them the same way; empty for one that lets every request through. <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span> calls it, which a local MCP server and a test's simulated source run the application on. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad65bc8784d3edc12c75fddff68eea192" name="ad65bc8784d3edc12c75fddff68eea192"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad65bc8784d3edc12c75fddff68eea192">&#9670;&#160;</a></span>dispatcher</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;model::detail::ActionDispatcher&gt; morph::client::LocalApp::dispatcher = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The dispatcher its actions run through, in process: a <span class="tt"><a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html" title="Runs a linked application in-process (--app): its models over a LocalBackend, its bundle answered by ...">LocalSource</a></span>'s calls, schemas and evaluations, and <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span>'s server. Null for the process's (<span class="tt">model::detail::defaultDispatcher</span>), where <span class="tt">BRIDGE_REGISTER_ACTION</span> registers. One of its own keeps what is registered on it, such as <span class="tt"><a class="el" href="../../d2/d7a/tour__registry_8hpp.html#aa2a5502679a51f8152d3e1007e734330" title="Registers the runtime tours model and its list action, with a factory that gives every instance the o...">ui::registerTours</a></span>, from reaching any other source in the process. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a07ab37c37249bc1bb9f7f4acbd0ca3fa" name="a07ab37c37249bc1bb9f7f4acbd0ca3fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a07ab37c37249bc1bb9f7f4acbd0ca3fa">&#9670;&#160;</a></span>registry</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;model::detail::ModelRegistryFactory&gt; morph::client::LocalApp::registry = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The registry its models are made from, in process, on the same terms as <span class="tt"><a class="el" href="#ad65bc8784d3edc12c75fddff68eea192" title="The dispatcher its actions run through, in process: a LocalSource&#39;s calls, schemas and evaluations,...">dispatcher</a></span>; null for the process's (<span class="tt">model::detail::defaultRegistry</span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

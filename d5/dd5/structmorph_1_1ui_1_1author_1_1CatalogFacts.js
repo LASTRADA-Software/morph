@@ -7,5 +7,6 @@ var structmorph_1_1ui_1_1author_1_1CatalogFacts =
     [ "models", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a8f558c736b861401f7db5b17a7eb200c", null ],
     [ "actions", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a32afb572c8c410bc439bc61b92d00179", null ],
     [ "views", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a89202627688ddb37ed0f62bd999aa775", null ],
-    [ "wizards", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a415a8f6a23614adee0757b62ab5b1c02", null ]
+    [ "wizards", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a415a8f6a23614adee0757b62ab5b1c02", null ],
+    [ "schemas", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a2edf16fdc3971360e9773b23fe11d9c0", null ]
 ];

@@ -264,6 +264,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a5a7f823b78cb50b210dffdcc439759d0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the backend a realized row's view index, for a table whose rows come from a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>: called for a row once it is realized and whenever its index changes. The realized rows are the children in view order, but not always contiguous: the focused row stays realized beyond <span class="tt"><a class="el" href="#a020a07b261a8647e6e39047e60ad1e70" title="Tells the backend which contiguous range of view rows is realized and how many rows exist in total,...">setRealizedWindow</a></span>'s range, so a backend places each row by its index, not by its position among the children.  <br /></td></tr>
 <tr class="memitem:a7827edb491f537cabfcf13830bcc665e" id="r_a7827edb491f537cabfcf13830bcc665e"><td class="memItemLeft">virtual <a class="el" href="../../d0/d4a/structmorph_1_1ui_1_1TableMeasure.html">TableMeasure</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7827edb491f537cabfcf13830bcc665e">tableMeasure</a> () const</td></tr>
 <tr class="memdesc:a7827edb491f537cabfcf13830bcc665e"><td class="mdescLeft">&#160;</td><td class="mdescRight">How this backend measures a table's widths, for a table whose rows come from a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>. The horizontal scroll and viewport it reports, the widths it measures and the offsets and widths <span class="tt"><a class="el" href="#aa05e45bb93421b44a9b30b07976ed5b2" title="Tells the backend which columns the mount realizes, for a table whose rows come from a TableSource an...">setColumnWindow</a></span> gives it are all in its own measure (pixels for a graphical backend, cells for a terminal); the mount turns a column's <span class="tt"><a class="el" href="../../d1/d89/structmorph_1_1ui_1_1Sizing.html#ab7dfc1c498e4926043f9e1358bcbb6af" title="A fixed size.">Sizing::fixed</a></span> amount, and a width the user set, into that measure with these factors. The default measure is one per unit, with a content column estimated at 100.  <br /></td></tr>
+<tr class="memitem:a5ea95a431da2b736a74bc30df5a481f9" id="r_a5ea95a431da2b736a74bc30df5a481f9"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a5ea95a431da2b736a74bc30df5a481f9">setOnCellDetail</a> (std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; handler)</td></tr>
+<tr class="memdesc:a5ea95a431da2b736a74bc30df5a481f9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what the backend calls when the tooltip of a cell whose accent has <span class="tt">detail</span> would show: on hover after the theme's delay, or when the cell takes keyboard focus. The handler fetches the detail and sets the cell's accent again with it as the tooltip; it may be called again for the same cell, and fetches at most once per record the row holds. A backend that shows no tooltip may ignore it.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1ui_1_1ContainerWidget"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">morph::ui::ContainerWidget</a></td></tr>
 <tr class="memitem:a0f85cf00d946d0fc63f6d7057310478d pub_methods_classmorph_1_1ui_1_1ContainerWidget" id="r_a0f85cf00d946d0fc63f6d7057310478d"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html#a0f85cf00d946d0fc63f6d7057310478d">moveChild</a> (Widget &amp;child, std::size_t index)=0</td></tr>
 <tr class="memdesc:a0f85cf00d946d0fc63f6d7057310478d pub_methods_classmorph_1_1ui_1_1ContainerWidget"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves <code class="param">child</code> to position <code class="param">index:</code> it is removed, then inserted before the child now at <code class="param">index</code>.  <br /></td></tr>
@@ -2654,6 +2656,43 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a18792454835dac6ecfbf3329fd07d28d">morph::ui::testing::detail::FakeTable</a>.</p>
 
 <p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01331">1331</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5ea95a431da2b736a74bc30df5a481f9" name="a5ea95a431da2b736a74bc30df5a481f9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5ea95a431da2b736a74bc30df5a481f9">&#9670;&#160;</a></span>setOnCellDetail()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::TableWidget::setOnCellDetail </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets what the backend calls when the tooltip of a cell whose accent has <span class="tt">detail</span> would show: on hover after the theme's delay, or when the cell takes keyboard focus. The handler fetches the detail and sets the cell's accent again with it as the tooltip; it may be called again for the same cell, and fetches at most once per record the row holds. A backend that shows no tooltip may ignore it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">handler</td><td>The handler, with the row's key and the cell's column (an index into the columns <span class="tt"><a class="el" href="#a57e44fc23672c4b59cbd608a0f3f6431" title="Sets the column headers and widths. A column&#39;s unit is drawn after its label, as headerText writes it...">setColumns</a></span> gave); empty does nothing. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a70a86094d14377f694ff32bbde21f7f6">morph::ui::testing::detail::FakeTable</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01342">1342</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

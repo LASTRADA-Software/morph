@@ -142,7 +142,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a2a26b7f74c57f59887253fa1875ea6b7" id="r_a2a26b7f74c57f59887253fa1875ea6b7"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a2a26b7f74c57f59887253fa1875ea6b7">yMax</a> = 0.0</td></tr>
 <tr class="memdesc:a2a26b7f74c57f59887253fa1875ea6b7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The upper end of the value axis, padding included.  <br /></td></tr>
 <tr class="memitem:a1678029565e58abd038c47ed163c97eb" id="r_a1678029565e58abd038c47ed163c97eb"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a1678029565e58abd038c47ed163c97eb">barSlot</a> = 0.0</td></tr>
-<tr class="memdesc:a1678029565e58abd038c47ed163c97eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The width, in horizontal-axis units, of the room one position gives its bars; 0 when no series is <span class="tt">Bars</span>.  <br /></td></tr>
+<tr class="memdesc:a1678029565e58abd038c47ed163c97eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The width, in horizontal-axis units, of the room one position gives its bars or its box; 0 when no series is <span class="tt">Bars</span> or <span class="tt">Box</span>.  <br /></td></tr>
+<tr class="memitem:a533f89e115d3933f74f47e12fc302559" id="r_a533f89e115d3933f74f47e12fc302559"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a533f89e115d3933f74f47e12fc302559">stacked</a> = false</td></tr>
+<tr class="memdesc:a533f89e115d3933f74f47e12fc302559"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the <span class="tt">Bars</span> series stand on one another at each position, each a whole group wide, rather than side by side.  <br /></td></tr>
 <tr class="memitem:ae183c9a85a5b5e8d7c5e49c67f02f79d" id="r_ae183c9a85a5b5e8d7c5e49c67f02f79d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae183c9a85a5b5e8d7c5e49c67f02f79d">yLabel</a></td></tr>
 <tr class="memdesc:ae183c9a85a5b5e8d7c5e49c67f02f79d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value axis's unit or name, drawn above its labels; empty for none.  <br /></td></tr>
 <tr class="memitem:ae2c7dbfce0c35694d5e6b74ed3e51d8e" id="r_ae2c7dbfce0c35694d5e6b74ed3e51d8e"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d5/dfb/structmorph_1_1ui_1_1ChartTick.html">ChartTick</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae2c7dbfce0c35694d5e6b74ed3e51d8e">yTicks</a></td></tr>
@@ -165,7 +167,7 @@ Public Attributes</h2></td></tr>
 <p>A position on a logarithmic axis is the decimal logarithm of its value, so a backend maps every position linearly and never applies a scale.</p>
 <p>One value rather than a setter per part: the range depends on every point and line, so the parts change together, and one equality check keeps an unchanged chart from drawing again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02372">2372</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02408">2408</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a76fcbe15cfbf1ffa0fb0dcdb445534c8" name="a76fcbe15cfbf1ffa0fb0dcdb445534c8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a76fcbe15cfbf1ffa0fb0dcdb445534c8">&#9670;&#160;</a></span>operator==()</h2>
@@ -210,7 +212,7 @@ Public Attributes</h2></td></tr>
 
 <p>The left end of the horizontal axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02374">2374</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02410">2410</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -228,7 +230,7 @@ Public Attributes</h2></td></tr>
 
 <p>The right end of the horizontal axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02376">2376</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02412">2412</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -246,7 +248,7 @@ Public Attributes</h2></td></tr>
 
 <p>The lower end of the value axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02378">2378</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02414">2414</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -264,7 +266,7 @@ Public Attributes</h2></td></tr>
 
 <p>The upper end of the value axis, padding included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02380">2380</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02416">2416</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,9 +282,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The width, in horizontal-axis units, of the room one position gives its bars; 0 when no series is <span class="tt">Bars</span>. </p>
+<p>The width, in horizontal-axis units, of the room one position gives its bars or its box; 0 when no series is <span class="tt">Bars</span> or <span class="tt">Box</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02383">2383</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02419">2419</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a533f89e115d3933f74f47e12fc302559" name="a533f89e115d3933f74f47e12fc302559"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a533f89e115d3933f74f47e12fc302559">&#9670;&#160;</a></span>stacked</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::ChartData::stacked = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the <span class="tt">Bars</span> series stand on one another at each position, each a whole group wide, rather than side by side. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02422">2422</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -300,7 +320,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value axis's unit or name, drawn above its labels; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02385">2385</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02424">2424</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -318,7 +338,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value axis's ticks, ascending; empty when three or more reference lines label the axis. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02387">2387</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02426">2426</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -336,7 +356,7 @@ Public Attributes</h2></td></tr>
 
 <p>The horizontal axis's ticks, ascending; when there are any, no point has an <span class="tt">xLabel</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02389">2389</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02428">2428</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -354,7 +374,7 @@ Public Attributes</h2></td></tr>
 
 <p>The horizontal reference lines. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02391">2391</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02430">2430</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -372,7 +392,7 @@ Public Attributes</h2></td></tr>
 
 <p>The vertical reference lines, each at a position on the horizontal axis. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02393">2393</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02432">2432</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -390,7 +410,7 @@ Public Attributes</h2></td></tr>
 
 <p>The bands, drawn under everything else. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02395">2395</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02434">2434</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +428,7 @@ Public Attributes</h2></td></tr>
 
 <p>The series, in drawing order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02397">2397</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02436">2436</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,7 +446,7 @@ Public Attributes</h2></td></tr>
 
 <p>The text alternative: what a reader must know from the chart. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02399">2399</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02438">2438</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

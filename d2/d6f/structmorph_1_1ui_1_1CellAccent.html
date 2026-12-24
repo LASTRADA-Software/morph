@@ -139,11 +139,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:aed55a66ae65cb55b322dba032965724e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell's tooltip, and its accessible description; empty for none.  <br /></td></tr>
 <tr class="memitem:a90b6c93f999214bfd72a7a0330651720" id="r_a90b6c93f999214bfd72a7a0330651720"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a90b6c93f999214bfd72a7a0330651720">invalid</a> = false</td></tr>
 <tr class="memdesc:a90b6c93f999214bfd72a7a0330651720"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the value could not be read as the column's kind: the backend draws its error mark in place of the text, and <span class="tt"><a class="el" href="#aed55a66ae65cb55b322dba032965724e" title="The cell&#39;s tooltip, and its accessible description; empty for none.">tooltip</a></span> says so.  <br /></td></tr>
+<tr class="memitem:aa0a14c1234497d783290d2975090a613" id="r_aa0a14c1234497d783290d2975090a613"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa0a14c1234497d783290d2975090a613">detail</a> = false</td></tr>
+<tr class="memdesc:aa0a14c1234497d783290d2975090a613"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the cell has a detail not fetched yet: the backend draws the "more here" mark and calls <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5ea95a431da2b736a74bc30df5a481f9" title="Sets what the backend calls when the tooltip of a cell whose accent has detail would show: on hover a...">TableWidget::setOnCellDetail</a></span>'s handler when the cell's tooltip would show. The mount sets it, from <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html#aabf4af9e6618f7bb43c5c307ba09444b" title="Per Table::columns index, the id of the column holding that column&#39;s cells&#39; detail,...">TableSource::details</a></span>, and replaces it with <span class="tt"><a class="el" href="#aed55a66ae65cb55b322dba032965724e" title="The cell&#39;s tooltip, and its accessible description; empty for none.">tooltip</a></span> once the detail is fetched.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a table cell shows beside its text: its tone, its tooltip, and whether its value could not be read. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01524">1524</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01527">1527</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a8de876bb35e7a57c73a44673365b1673" name="a8de876bb35e7a57c73a44673365b1673"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8de876bb35e7a57c73a44673365b1673">&#9670;&#160;</a></span>operator==()</h2>
@@ -194,7 +196,7 @@ Public Attributes</h2></td></tr>
 
 <p>The cell's tone: the theme's tone surface under its selection and focus marks; disengaged for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01526">1526</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01529">1529</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +214,7 @@ Public Attributes</h2></td></tr>
 
 <p>The cell's tooltip, and its accessible description; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01528">1528</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01531">1531</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +232,25 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the value could not be read as the column's kind: the backend draws its error mark in place of the text, and <span class="tt"><a class="el" href="#aed55a66ae65cb55b322dba032965724e" title="The cell&#39;s tooltip, and its accessible description; empty for none.">tooltip</a></span> says so. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01531">1531</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01534">1534</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa0a14c1234497d783290d2975090a613" name="aa0a14c1234497d783290d2975090a613"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa0a14c1234497d783290d2975090a613">&#9670;&#160;</a></span>detail</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::CellAccent::detail = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the cell has a detail not fetched yet: the backend draws the "more here" mark and calls <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5ea95a431da2b736a74bc30df5a481f9" title="Sets what the backend calls when the tooltip of a cell whose accent has detail would show: on hover a...">TableWidget::setOnCellDetail</a></span>'s handler when the cell's tooltip would show. The mount sets it, from <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html#aabf4af9e6618f7bb43c5c307ba09444b" title="Per Table::columns index, the id of the column holding that column&#39;s cells&#39; detail,...">TableSource::details</a></span>, and replaces it with <span class="tt"><a class="el" href="#aed55a66ae65cb55b322dba032965724e" title="The cell&#39;s tooltip, and its accessible description; empty for none.">tooltip</a></span> once the detail is fetched. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01538">1538</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

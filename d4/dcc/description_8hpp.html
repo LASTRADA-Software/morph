@@ -367,7 +367,7 @@ Variables</h2></td></tr>
 
 <p>One row of a generic page: one cell per entry of the page's <span class="tt">columns</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,7 +393,7 @@ template&lt;typename F&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01151">1151</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01156">1156</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -557,7 +557,7 @@ template&lt;typename F&gt; </div>
 </div><div class="memdoc">
 
 <p>Refuses a column display or a companion that cannot apply to <code class="param">description</code>. </p>
-<p><span class="tt">decimals</span> or <span class="tt">unit</span> on a <span class="tt">Measure</span> column is refused, naming that column: a measure shows in its own unit, to that unit's decimals. A <span class="tt">tone</span>, <span class="tt">tooltip</span>, <span class="tt">rowTone</span> or <span class="tt">rowLock</span> that names no column, or a column that is not <span class="tt">Text</span>, is refused, naming the id it gives. </p><dl class="params"><dt>Parameters</dt><dd>
+<p><span class="tt">decimals</span> or <span class="tt">unit</span> on a <span class="tt">Measure</span> column is refused, naming that column: a measure shows in its own unit, to that unit's decimals. A <span class="tt">tone</span>, <span class="tt">tooltip</span>, <span class="tt">detail</span>, <span class="tt">rowTone</span> or <span class="tt">rowLock</span> that names no column, or a column that is not <span class="tt">Text</span>, is refused, naming the id it gives; so is a <span class="tt">rowTone</span> or <span class="tt">rowLock</span> that names a column with a level, and a column that names both a <span class="tt">tooltip</span> and a <span class="tt">detail</span>, naming that column. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">description</td><td>The description. </td></tr>
   </table>
@@ -639,7 +639,7 @@ template&lt;typename F&gt; </div>
 </div><div class="memdoc">
 
 <p>The columns a query fetches for <code class="param">columns:</code> each with its companions, then the row's. </p>
-<p>For each id of <code class="param">columns</code> in order: the id, then its <span class="tt">tone</span> companion unless <code class="param">overrides</code> gives that column's tone, then its <span class="tt">tooltip</span> companion likewise; then <span class="tt">rowTone</span> unless overridden; then <span class="tt">rowLock</span>, which travels with every row since a locked row cannot be drawn without it. Empty names are skipped, and an id already listed is not listed again. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>For each id of <code class="param">columns</code> in order: the id, then its <span class="tt">tone</span> companion unless <code class="param">overrides</code> gives that column's tone, then its <span class="tt">tooltip</span> companion likewise; then <span class="tt">rowTone</span> unless overridden; then <span class="tt">rowLock</span>, which travels with every row since a locked row cannot be drawn without it. Empty names are skipped, and an id already listed is not listed again. A <span class="tt">detail</span> companion is never listed: it is fetched for one cell when asked for, by a keyed query naming it alone. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">description</td><td>The description. </td></tr>
     <tr><td class="paramname">columns</td><td>The column ids, in the order the query names them. </td></tr>
@@ -681,7 +681,7 @@ template&lt;typename F&gt; </div>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Every non-empty <span class="tt">tone</span>, <span class="tt">tooltip</span>, <span class="tt">rowTone</span> and <span class="tt">rowLock</span> name, sorted, without duplicates. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Every non-empty <span class="tt">tone</span>, <span class="tt">tooltip</span>, <span class="tt">detail</span>, <span class="tt">rowTone</span> and <span class="tt">rowLock</span> name, sorted, without duplicates. </dd></dl>
 
 </div>
 </div>
@@ -717,7 +717,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The power. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00397">397</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00402">402</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -909,7 +909,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">k</span> when it is <span class="tt">10^k</span> with <span class="tt">k ≤ kMaxDecimalPlaces</span>, otherwise <span class="tt">kMaxDecimalPlaces</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00491">491</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00496">496</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1324,7 +1324,7 @@ template&lt;typename Row, typename Fn&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registration's function, for <span class="tt">BRIDGE_REGISTER_TABLE</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00877">877</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00882">882</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1365,7 +1365,7 @@ template&lt;typename Row, typename Fn&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The scoped source. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01034">1034</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01039">1039</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1679,7 +1679,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The member function pointer. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01158">1158</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01163">1163</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1724,7 +1724,7 @@ template&lt;auto Key, typename... Options&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01194">1194</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01199">1199</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1768,7 +1768,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The projection, or nothing when <code class="param">Row</code> has no such member. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01203">1203</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1830,7 +1830,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01238">1238</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01243">1243</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1880,7 +1880,7 @@ template&lt;auto Function, typename Model&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The served table, its source live. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01299">1299</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01304">1304</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1918,7 +1918,7 @@ template&lt;auto Function&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registered record's name, valid for the process, and its <span class="tt">privateKeys</span>; empty and false when the registries hold no such record. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01323">1323</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01328">1328</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1984,7 +1984,7 @@ template&lt;auto Function&gt; </div>
 
 <p>The most sort keys a table's <span class="tt">limits</span> may allow. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

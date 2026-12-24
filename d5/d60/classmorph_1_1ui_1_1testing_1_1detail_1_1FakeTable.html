@@ -286,7 +286,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a4f5cb6c059ad31e8024e7e248a7114d7" id="r_a4f5cb6c059ad31e8024e7e248a7114d7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4f5cb6c059ad31e8024e7e248a7114d7">setCellLoad</a> (Widget &amp;row, std::size_t column, <a class="el" href="../../d8/d11/view_8hpp.html#a71205b58489fd1c7702014195e702007">CellLoad</a> load) override</td></tr>
 <tr class="memdesc:a4f5cb6c059ad31e8024e7e248a7114d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records a cell's load state, which <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a74bd79e897bd783239b2a6eaeb96db8f" title="A cell&#39;s load state in a table whose rows come from a TableSource.">RecordingBackend::cellLoad</a></span> reads, and the row's property <span class="tt">load&lt;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808" title="Children stacked top to bottom.">column</a>&gt;</span> (<span class="tt">Loaded</span>, <span class="tt">Unloaded</span> or <span class="tt">Failed</span>).  <br /></td></tr>
 <tr class="memitem:a2a45cdf860d269afd7069e6793eaed62" id="r_a2a45cdf860d269afd7069e6793eaed62"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2a45cdf860d269afd7069e6793eaed62">setCellAccent</a> (Widget &amp;row, std::size_t column, <a class="el" href="../../d2/d6f/structmorph_1_1ui_1_1CellAccent.html">CellAccent</a> const &amp;accent) override</td></tr>
-<tr class="memdesc:a2a45cdf860d269afd7069e6793eaed62"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records a cell's accent, which <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a5ac5aea1075110d86fe9ed7525c64ee4" title="A cell&#39;s accent in a table whose rows come from a TableSource.">RecordingBackend::cellAccent</a></span> reads, and the row's property <span class="tt">accent&lt;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808" title="Children stacked top to bottom.">column</a>&gt;</span>: the tone's name or <span class="tt">-</span>, the tooltip, and <span class="tt">invalid</span> or <span class="tt">valid</span>, joined by <span class="tt">|</span>.  <br /></td></tr>
+<tr class="memdesc:a2a45cdf860d269afd7069e6793eaed62"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records a cell's accent, which <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a5ac5aea1075110d86fe9ed7525c64ee4" title="A cell&#39;s accent in a table whose rows come from a TableSource.">RecordingBackend::cellAccent</a></span> reads, and the row's property <span class="tt">accent&lt;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808" title="Children stacked top to bottom.">column</a>&gt;</span>: the tone's name or <span class="tt">-</span>, the tooltip, and <span class="tt">invalid</span> or <span class="tt">valid</span>, joined by <span class="tt">|</span>, then <span class="tt">|detail</span> for a cell whose detail is not fetched yet.  <br /></td></tr>
+<tr class="memitem:a70a86094d14377f694ff32bbde21f7f6" id="r_a70a86094d14377f694ff32bbde21f7f6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a70a86094d14377f694ff32bbde21f7f6">setOnCellDetail</a> (std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; handler) override</td></tr>
+<tr class="memdesc:a70a86094d14377f694ff32bbde21f7f6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Stores the handler <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a89cebecc0ab22b6eff265836a664ab52" title="Rests the pointer on a cell of a table, as a user who wants its tooltip does: when the cell&#39;s accent ...">RecordingBackend::askCellDetail</a></span> calls.  <br /></td></tr>
 <tr class="memitem:a585ad4e9caed3e9342cd238cb4e8aa17" id="r_a585ad4e9caed3e9342cd238cb4e8aa17"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a585ad4e9caed3e9342cd238cb4e8aa17">setColumnWindow</a> (std::span&lt; std::size_t const &gt; columns, std::span&lt; int const &gt; offsets, std::span&lt; int const &gt; widths, int totalWidth, std::size_t pinned) override</td></tr>
 <tr class="memdesc:a585ad4e9caed3e9342cd238cb4e8aa17"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records the column window, which <span class="tt"><a class="el" href="#ab386e130454de31cb798d7891048cef1" title="The column window last set.">windowColumns</a></span>, <span class="tt"><a class="el" href="#a9c9682ab86accd697b176e06faeac4cf" title="The total width last set.">totalWidth</a></span> and <span class="tt"><a class="el" href="#aaa39240ab2f225fc25082d8d4997dbf3" title="How many leading columns of the last window are pinned.">pinnedShown</a></span> read, and the properties <span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#abae543da918bfe8e2b6ad7aa1cfcc9f6" title="The column window at a horizontal scroll position: the first pinned columns, then the columns under t...">columnWindow</a></span> (the indices, comma-separated), <span class="tt"><a class="el" href="#a9c9682ab86accd697b176e06faeac4cf" title="The total width last set.">totalWidth</a></span> and <span class="tt"><a class="el" href="#aaa39240ab2f225fc25082d8d4997dbf3" title="How many leading columns of the last window are pinned.">pinnedShown</a></span>.  <br /></td></tr>
 <tr class="memitem:a56bf0adf77a73a8846d1c67724a3833a" id="r_a56bf0adf77a73a8846d1c67724a3833a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a56bf0adf77a73a8846d1c67724a3833a">setOnHorizontalRange</a> (std::function&lt; void(int, int)&gt; handler) override</td></tr>
@@ -391,12 +393,16 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a12e36bc303555d8adb03dd8e83858f8a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks the rows a user's click or key selected, as the requested keys, leaving the anchor where the input left it; nothing is logged.  <br /></td></tr>
 <tr class="memitem:afc0907c36fab4328afaefe162dba30ca" id="r_afc0907c36fab4328afaefe162dba30ca"><td class="memItemLeft">std::pair&lt; std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;, <a class="el" href="../../d8/d11/view_8hpp.html#a79cb82b263e10ec8a972604eb7085106">SelectionChange</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afc0907c36fab4328afaefe162dba30ca">clicked</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, <a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a42ee56ec5cb1813818e8b2acefe407f2">RowClick</a> click)</td></tr>
 <tr class="memdesc:afc0907c36fab4328afaefe162dba30ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a click on the row with <code class="param">key</code> selects, as every backend's selection model has it, and makes the clicked row the anchor unless the click was a range; over a source, its view row is then the anchor of a range that goes to <span class="tt"><a class="el" href="#a4c761a0b6f9a40d762e7558212644cc4" title="Stores the handler a range and Ctrl+A over a source call, and RecordingBackend::selectTableRange.">setOnSelectRange</a></span>'s handler.  <br /></td></tr>
+<tr class="memitem:aa3b14ad5fca9e044bcca0504f539e2ce" id="r_aa3b14ad5fca9e044bcca0504f539e2ce"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa3b14ad5fca9e044bcca0504f539e2ce">viewing</a> () const noexcept</td></tr>
+<tr class="memdesc:aa3b14ad5fca9e044bcca0504f539e2ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the selection is of the view (<span class="tt"><a class="el" href="#a3078b968db6192ecbeb757c296c53679" title="Marks every row but those of except until the next setSelection, and records property selection as th...">setSelectionView</a></span>), until the next <span class="tt"><a class="el" href="#a814af2dbe852c6bce8b52d95de8a184c" title="Requests the rows with keys, and records property selection as the rows it marks.">setSelection</a></span> or a change that replaces it.  <br /></td></tr>
 <tr class="memitem:a441e06f00a1b8b5a4acff5fc28eb73cf" id="r_a441e06f00a1b8b5a4acff5fc28eb73cf"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a441e06f00a1b8b5a4acff5fc28eb73cf">current</a> () const noexcept</td></tr>
 <tr class="memdesc:a441e06f00a1b8b5a4acff5fc28eb73cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released.  <br /></td></tr>
 <tr class="memitem:a1416780f57c5ab37cc05c62b33755043" id="r_a1416780f57c5ab37cc05c62b33755043"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1416780f57c5ab37cc05c62b33755043">step</a> (bool down)</td></tr>
 <tr class="memdesc:a1416780f57c5ab37cc05c62b33755043"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves the current row to the next data row down or up, as Down and Up do, in row order, passing over every heading row; while the table is windowed, over every key <span class="tt"><a class="el" href="#a53459a2f2479d805fa8a1b9e3c5f2b83" title="Remembers every key in the table&#39;s data, so a selected key whose row is not realized stays selected.">setExistingKeys</a></span> told, realized or not, and a key <span class="tt"><a class="el" href="#ac7cc9bbe69207d5f82838ba776664606" title="Remembers the heading keys among the existing ones, which a range and Ctrl+A leave out,...">setPassiveKeys</a></span> told is a heading's. With no data row that way, the current row stays. Without a current row in the table, the first data row becomes current.  <br /></td></tr>
 <tr class="memitem:afb12cb502b2b6e746db1838105301dbd" id="r_afb12cb502b2b6e746db1838105301dbd"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afb12cb502b2b6e746db1838105301dbd">allOrNone</a> () const</td></tr>
 <tr class="memdesc:afb12cb502b2b6e746db1838105301dbd"><td class="mdescLeft">&#160;</td><td class="mdescRight">What Ctrl+A selects in a <span class="tt">Multiple</span> table: every row, or none when every row is selected already.  <br /></td></tr>
+<tr class="memitem:af6ea2e4e2c69cbebd39bd8be89cd609c" id="r_af6ea2e4e2c69cbebd39bd8be89cd609c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#af6ea2e4e2c69cbebd39bd8be89cd609c">viewLeavesOut</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key) const</td></tr>
+<tr class="memdesc:af6ea2e4e2c69cbebd39bd8be89cd609c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the selection of the view leaves <code class="param">key</code> out, counting the toggles reported since the view was set, which the caller has not answered yet.  <br /></td></tr>
 <tr class="memitem:aeada9ec36c3b78580cb1eedf5fd243d9" id="r_aeada9ec36c3b78580cb1eedf5fd243d9"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aeada9ec36c3b78580cb1eedf5fd243d9">rowKeys</a> () const</td></tr>
 <tr class="memdesc:aeada9ec36c3b78580cb1eedf5fd243d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys of the current data rows, in row order: a heading or a summary row is not one.  <br /></td></tr>
 <tr class="memitem:aa02c55f79ef19dd975eed95cc2733f1c" id="r_aa02c55f79ef19dd975eed95cc2733f1c"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa02c55f79ef19dd975eed95cc2733f1c">selectableKeys</a> () const</td></tr>
@@ -490,7 +496,7 @@ Additional Inherited Members</h2></td></tr>
 <div class="textblock"><p>A fake <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html" title="Keyed rows under column headers, with selection and activation by key.">TableWidget</a></span>: properties <span class="tt"><a class="el" href="#ad9989a126bd52699a0b434ff1e5233a2" title="The columns last set.">columns</a></span>, <span class="tt">selectionMode</span>, <span class="tt">selection</span>, <span class="tt">sort</span>, <span class="tt">selectColumn</span>, <span class="tt">selectAllLabel</span>, and <span class="tt">rowKey</span>, <span class="tt">tone</span>, <span class="tt">label</span> and <span class="tt">heading</span> on a row. </p>
 <p><span class="tt">selection</span> shows the rows the widget marks: the requested keys, in the order requested, that one of its current rows has. The requested keys are kept, so a row that arrives with one of them is marked and a row that goes is unmarked; that re-marking is the widget's own doing and is not logged. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02506">2506</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02531">2531</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a93a5b753ee0e31a0a92611e6ca8b6ad4" name="a93a5b753ee0e31a0a92611e6ca8b6ad4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a93a5b753ee0e31a0a92611e6ca8b6ad4">&#9670;&#160;</a></span>FakeTable()</h2>
@@ -534,7 +540,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02512">2512</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02537">2537</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -563,7 +569,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Removes the hook that points at this table, so nothing calls it once the table is gone, even if the record outlives it because recording the destruction failed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02525">2525</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02550">2550</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -601,7 +607,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a57e44fc23672c4b59cbd608a0f3f6431">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02545">2545</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02570">2570</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -638,7 +644,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ae4237f96f6f3793dc28ec96f491cb532">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02580">2580</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02605">2605</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -675,7 +681,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ac200cf43bffd4f746a674f14f54b97fe">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02584">2584</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02609">2609</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -723,7 +729,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ae3017e5306e3fde63ec0366cca4983ff">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02593">2593</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02618">2618</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -766,7 +772,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a50e3d6791f14fa0d7002ef5c6d3d72c1">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02606">2606</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02631">2631</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -802,7 +808,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False when no current row has it, or the row is a data row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02620">2620</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02645">2645</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -850,7 +856,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5d08a89b5983c35874c45f89f44fbf8d">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02630">2630</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02655">2655</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -893,7 +899,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a44dab86fb602868e11bc7b355cfe2a81">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02648">2648</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02673">2673</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -941,7 +947,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a017d3b015da5d05d9a24478f9d497346">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02662">2662</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02687">2687</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -977,7 +983,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The tone's name, <span class="tt">none</span> for no tone; empty before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02676">2676</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02701">2701</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1025,7 +1031,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a698ccf923daee4c77d87fc77b2267928">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02685">2685</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02710">2710</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1061,7 +1067,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The marks; none before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02698">2698</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02723">2723</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1098,7 +1104,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aed5ee88b1fd88dc92ef300d82bed26f7">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02705">2705</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02730">2730</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1135,7 +1141,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aa849e6e485957bb0984de342d01bca8c">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02709">2709</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02734">2734</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1183,7 +1189,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a0cfe2333c39bf4092e4926467e8de24f">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02715">2715</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02740">2740</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1220,7 +1226,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ae52b435d2acdb2e4d9c18594bf90a8c8">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02725">2725</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02750">2750</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1257,7 +1263,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a791314b5fd53484092325b003d5e4750">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02733">2733</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02759">2759</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1294,7 +1300,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#adc0afdac86d436fb01801aab7f3d3624">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02742">2742</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02768">2768</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1331,7 +1337,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a3b9fde13b7fc6edec246043370055ea9">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02756">2756</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02782">2782</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1368,7 +1374,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a153e3e5aa4a185c5fbaea8fd8dde210f">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02763">2763</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02790">2790</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1398,7 +1404,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#ae1baa493c92e84684417594b47a196ed" title="Stores the handler RecordingBackend::chooseStatusEntry calls.">setOnStatusEntry</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02769">2769</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02796">2796</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1435,7 +1441,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a77d0965830d028e1480f745d9a39e63b">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02773">2773</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02800">2800</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1472,7 +1478,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a8d80d711db95d958e2e4eb722aa7b945">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02779">2779</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02806">2806</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1502,7 +1508,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#aa845746cdc9cee5ebfba3ef4008048fc" title="Stores what Ctrl+A calls in place of selecting the rows held.">setOnSelectAll</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02783">2783</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02810">2810</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1539,7 +1545,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ac00fed62056c476c5aec27e4b40b71eb">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02787">2787</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02814">2814</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1576,7 +1582,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a886a535cbc52b9e19d13e7650dc7fc2a">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02791">2791</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02818">2818</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1613,7 +1619,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a99971d376c067a53123c47b357e87b64">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02798">2798</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02825">2825</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1655,7 +1661,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a821dcd6656ef61b26dea9b697e6b337f">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02805">2805</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02832">2832</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1695,7 +1701,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02815">2815</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02842">2842</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1732,7 +1738,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aecfb38ada120547f227b1708f0643446">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02823">2823</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02850">2850</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1762,7 +1768,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The chords <span class="tt"><a class="el" href="#acc9c5e4cdb9398debca6a57edf2c17b6" title="Stores the chords that ask for the focused cell&#39;s entries, which RecordingBackend::press checks.">setCellMenuKeys</a></span> gave. </p>
 <dl class="section return"><dt>Returns</dt><dd>They; empty before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02827">2827</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02854">2854</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1792,7 +1798,7 @@ Additional Inherited Members</h2></td></tr>
 <p>How many times the cell menu's entries were asked for. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02831">2831</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02858">2858</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1829,7 +1835,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ae91edb8606ba2fab779d4a9176c8fa8b">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02835">2835</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02862">2862</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1864,7 +1870,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02839">2839</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02866">2866</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1899,7 +1905,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02845">2845</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02872">2872</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1934,7 +1940,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02851">2851</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02878">2878</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1971,7 +1977,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a50ed66f6128cfd33fdc140bef6029de9">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02855">2855</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02882">2882</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2008,7 +2014,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aad0f230601e40e34586dbe2136bfee6d">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02864">2864</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02891">2891</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2045,7 +2051,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aaa4017b03680f617e511acbd7019d949">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02877">2877</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02904">2904</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2075,7 +2081,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The runs <span class="tt"><a class="el" href="#a8c590da71c5833d9352672d20bd7d98c" title="Records the property bands: each run as level:label|unit@first+count, ;pinned for a pinned run,...">setBands</a></span> last gave. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02889">2889</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02916">2916</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2110,7 +2116,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02893">2893</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02920">2920</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2147,7 +2153,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ad2741c4a019897e786af3ee86e7aebbc">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02897">2897</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02924">2924</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2183,7 +2189,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when its header is drawn. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02903">2903</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02930">2930</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2213,7 +2219,7 @@ Additional Inherited Members</h2></td></tr>
 <p>How many columns are visible: as many as were told, or every column before any were. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02909">2909</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02936">2936</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2249,7 +2255,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The place. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02916">2916</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02943">2943</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2285,7 +2291,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02926">2926</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02953">2953</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2321,7 +2327,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The description. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02939">2939</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02966">2966</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2357,7 +2363,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02951">2951</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02978">2978</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2393,7 +2399,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The entries; none when the table has no menus. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02963">2963</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02990">2990</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2434,7 +2440,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The entries; none when the table has no cell menu. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02971">2971</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02998">2998</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2464,7 +2470,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a153d0d9d792bc14ed54256574f570c49" title="Stores the cell menu RecordingBackend::rightClickCell opens and RecordingBackend::chooseCellMenu choo...">setCellMenu</a></span> gave for a chosen entry. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02981">2981</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03008">3008</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2494,7 +2500,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The focused cell's row and column, as <span class="tt"><a class="el" href="#a7f401ead07c22e85303cdc705ebf0572" title="Records property focusCell as &lt;row&gt;:&lt;column&gt;, which RecordingBackend::focusCell reads,...">setFocusCell</a></span> last placed it, its row by the view index <span class="tt"><a class="el" href="#af57fe744ae961476ec10cc301e806e80" title="Records the row&#39;s property viewRow.">setRowIndex</a></span> gave a current row. </p>
 <dl class="section return"><dt>Returns</dt><dd>The cell; none before any <span class="tt"><a class="el" href="#a7f401ead07c22e85303cdc705ebf0572" title="Records property focusCell as &lt;row&gt;:&lt;column&gt;, which RecordingBackend::focusCell reads,...">setFocusCell</a></span>, or while no current row is at its view row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02989">2989</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03016">3016</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2524,7 +2530,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a4e8c6215e14b82d7bcb3bbb0a6e59d46" title="Stores the menus RecordingBackend::menuOf reads and RecordingBackend::chooseMenu chooses from.">setMenu</a></span> gave for a chosen entry. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03006">3006</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03033">3033</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2554,7 +2560,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a61144e0aae8a5ad5c48a40ac46273177" title="Stores the handler RecordingBackend::moveColumn calls.">setOnColumnMove</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03012">3012</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03039">3039</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2584,7 +2590,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#af4ef29f7bbbe0e75df7d0e262ad684ef" title="Stores the handler RecordingBackend::resizeColumn calls.">setOnColumnResize</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03016">3016</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03043">3043</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2614,7 +2620,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a46c5f6bfafca6b48c13b92f5803a1f49" title="Stores the handler RecordingBackend::clickFilter calls.">setOnFilter</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03022">3022</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03049">3049</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2644,7 +2650,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#aaeab2114f87b78d74655fa7c6d4adf16" title="Stores the handler RecordingBackend::clickGroupFilter calls.">setOnGroupFilter</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03026">3026</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03053">3053</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2674,7 +2680,7 @@ Additional Inherited Members</h2></td></tr>
 <p>How many groups <span class="tt"><a class="el" href="#acab6246530dba35083b3745ee80714d6" title="Records property columnGroups, each group as label:first+count, such as [Company:0+3],...">setColumnGroups</a></span> gave. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03030">3030</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03057">3057</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2704,7 +2710,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#ad0c481c118c04b17c443c5c1f64cfbac" title="Stores the handler RecordingBackend::pressCopy and Ctrl+C call.">setOnCopy</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03034">3034</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03061">3061</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2740,7 +2746,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False for an index past the last column. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03039">3039</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03066">3066</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2788,7 +2794,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a020a07b261a8647e6e39047e60ad1e70">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03046">3046</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03073">3073</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2825,7 +2831,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a486ab3fd77c43d5e42f7f7c327935449">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03053">3053</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03080">3080</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2865,7 +2871,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03063">3063</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03090">3090</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2902,7 +2908,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a089e9c81c34889d57232746335fe9dc8">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03071">3071</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03098">3098</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2939,7 +2945,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ad7ec8033cade0e6d893afcd0d7363431">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03079">3079</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03106">3106</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2993,7 +2999,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a25d99c81a55fe9de9fbac528a5359177">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03087">3087</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03114">3114</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3029,7 +3035,7 @@ Additional Inherited Members</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Records a cell's accent, which <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a5ac5aea1075110d86fe9ed7525c64ee4" title="A cell&#39;s accent in a table whose rows come from a TableSource.">RecordingBackend::cellAccent</a></span> reads, and the row's property <span class="tt">accent&lt;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808" title="Children stacked top to bottom.">column</a>&gt;</span>: the tone's name or <span class="tt">-</span>, the tooltip, and <span class="tt">invalid</span> or <span class="tt">valid</span>, joined by <span class="tt">|</span>. </p>
+<p>Records a cell's accent, which <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a5ac5aea1075110d86fe9ed7525c64ee4" title="A cell&#39;s accent in a table whose rows come from a TableSource.">RecordingBackend::cellAccent</a></span> reads, and the row's property <span class="tt">accent&lt;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808" title="Children stacked top to bottom.">column</a>&gt;</span>: the tone's name or <span class="tt">-</span>, the tooltip, and <span class="tt">invalid</span> or <span class="tt">valid</span>, joined by <span class="tt">|</span>, then <span class="tt">|detail</span> for a cell whose detail is not fetched yet. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">row</td><td>One of this table's rows. </td></tr>
@@ -3047,7 +3053,44 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a0424fbace744cd65e32f6b002942d4f7">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03102">3102</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03130">3130</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a70a86094d14377f694ff32bbde21f7f6" name="a70a86094d14377f694ff32bbde21f7f6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a70a86094d14377f694ff32bbde21f7f6">&#9670;&#160;</a></span>setOnCellDetail()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::testing::detail::FakeTable::setOnCellDetail </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Stores the handler <span class="tt"><a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a89cebecc0ab22b6eff265836a664ab52" title="Rests the pointer on a cell of a table, as a user who wants its tooltip does: when the cell&#39;s accent ...">RecordingBackend::askCellDetail</a></span> calls. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">handler</td><td>The handler. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5ea95a431da2b736a74bc30df5a481f9">morph::ui::TableWidget</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03144">3144</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3107,7 +3150,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aa05e45bb93421b44a9b30b07976ed5b2">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03120">3120</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03155">3155</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3142,7 +3185,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03144">3144</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03179">3179</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3172,7 +3215,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Whether the table is over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>: <span class="tt"><a class="el" href="#a56bf0adf77a73a8846d1c67724a3833a" title="Stores the handler RecordingBackend::scrollTableColumns calls. Only a table over a TableSource is giv...">setOnHorizontalRange</a></span> was called. </p>
 <dl class="section return"><dt>Returns</dt><dd>True for a table over a source. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03151">3151</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03186">3186</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3209,7 +3252,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a1783b3533af5fd59f7e15577cfdd2bcf">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03155">3155</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03190">3190</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3244,7 +3287,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03162">3162</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03197">3197</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3286,7 +3329,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a9bda388be8e17049de0541e1f75d26c4">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03171">3171</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03206">3206</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3321,7 +3364,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03190">3190</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03225">3225</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3358,7 +3401,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ab9bb49f24ed5eec5aeba36afd5d445f2">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03196">3196</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03231">3231</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3395,7 +3438,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#aba390115556c2bb42a8a16df54f4b6ac">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03200">3200</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03235">3235</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3425,7 +3468,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a3f828155d0f494cd6b5530961bc71153" title="Stores the handler RecordingBackend::typeInto calls.">setOnText</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03204">3204</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03239">3239</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3460,7 +3503,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03208">3208</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03243">3243</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3490,7 +3533,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The handler <span class="tt"><a class="el" href="#a92a33fe9ff4da720b64d09a662184edd" title="Stores the handler RecordingBackend::clickCell calls.">setOnCellClick</a></span> stored. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03214">3214</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03249">3249</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3527,7 +3570,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a2be30ffba09108db2be13470c09e5267">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03221">3221</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03256">3256</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3581,7 +3624,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a1f9182024f9d4adc65522500b8f52315">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03228">3228</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03263">3263</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3618,7 +3661,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a20097e74552f2e49a18bd8e6265be651">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03248">3248</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03283">3283</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3653,7 +3696,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03256">3256</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03291">3291</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3705,7 +3748,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03266">3266</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03301">3301</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3759,7 +3802,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a527c9164ff1792edb6c39b6cad1b94bb">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03280">3280</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03315">3315</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3807,7 +3850,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ae6c09c4be5b4cce24dea27150d3eb495">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03298">3298</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03333">3333</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3849,7 +3892,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a399d32d910e02d8c112e5cc6d4bd6a49">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03309">3309</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03344">3344</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3886,7 +3929,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ab26a31e37efd7a66fe889bdce29eb25e">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03316">3316</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03351">3351</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3923,7 +3966,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#abaeb8e6c0a70924bc3ac12505ca5be46">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03320">3320</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03355">3355</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -3977,7 +4020,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7f5bafac3eccc25b6f5a6de44bd3a58c">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03329">3329</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03364">3364</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4025,7 +4068,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5a7f823b78cb50b210dffdcc439759d0">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03342">3342</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03377">3377</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4057,7 +4100,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7827edb491f537cabfcf13830bcc665e">morph::ui::TableWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03353">3353</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03388">3388</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4092,7 +4135,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03357">3357</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03392">3392</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4132,7 +4175,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03362">3362</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03397">3397</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4178,7 +4221,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03373">3373</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03408">3408</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4213,7 +4256,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03385">3385</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03420">3420</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4242,7 +4285,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Ctrl+A over a source in a <span class="tt">Multiple</span> table without a select-all handler: the view's rows, <span class="tt">0</span> to the last, go to <span class="tt"><a class="el" href="#a4c761a0b6f9a40d762e7558212644cc4" title="Stores the handler a range and Ctrl+A over a source call, and RecordingBackend::selectTableRange.">setOnSelectRange</a></span>'s handler as <span class="tt">Extend</span>, and row 0 becomes the anchor. Nothing is selected here, and nothing at all while the view is empty or no handler is stored. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03397">3397</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03432">3432</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4278,7 +4321,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False when the table has no focus-move handler, and the key is not taken. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03409">3409</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03444">3444</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4314,7 +4357,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>It; none when no current row has <code class="param">key</code> or its row was given no view row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03426">3426</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03461">3461</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4354,7 +4397,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03438">3438</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03473">3473</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4389,7 +4432,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03446">3446</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03481">3481</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4419,7 +4462,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The column window last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its columns; empty before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03454">3454</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03489">3489</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4449,7 +4492,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The total width last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; 0 before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03458">3458</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03493">3493</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4479,7 +4522,7 @@ Additional Inherited Members</h2></td></tr>
 <p>How many leading columns of the last window are pinned. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03462">3462</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03497">3497</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4509,7 +4552,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The header cells drawn: one per column of the window once one is set, one per column before. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03466">3466</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03501">3501</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4539,7 +4582,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The last horizontal offset set. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or nothing when never set. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03470">3470</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03505">3505</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4569,7 +4612,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The focused cell last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its view row and column; <span class="tt">{0, 0}</span> before any. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03474">3474</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03509">3509</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4599,7 +4642,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Every focused cell set, oldest first. </p>
 <dl class="section return"><dt>Returns</dt><dd>Their view rows and columns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03478">3478</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03513">3513</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4629,7 +4672,7 @@ Additional Inherited Members</h2></td></tr>
 <p>For every focused cell set, the key of the row the table held at that view row when it was set. </p>
 <dl class="section return"><dt>Returns</dt><dd>The keys, oldest first; none where no row was at that view row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03484">3484</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03519">3519</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4659,7 +4702,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The counts last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows (or nothing) and the columns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03488">3488</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03523">3523</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4689,7 +4732,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The status line last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; the default before any <span class="tt"><a class="el" href="#abc13fe6fb73c4f702fc8392628b8a0f8" title="Records property status as counts|state|retry|message|shown, each text escaped.">setStatus</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03492">3492</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03527">3527</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4719,7 +4762,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The columns last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>They; empty before any <span class="tt"><a class="el" href="#aae570eace1ea87b2930719f135da2b98" title="Records property columns, each as its escaped caption, a colon and its width, then ;align= and ;valig...">setColumns</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03496">3496</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03531">3531</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4766,7 +4809,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03503">3503</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03538">3538</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4813,7 +4856,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03518">3518</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03553">3553</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4843,7 +4886,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The selection mode last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>The mode; <span class="tt">None</span> until <span class="tt"><a class="el" href="#a8b2bdca6a57de4f3e7be36bdf281a86e" title="Records property selectionMode, which RecordingBackend::selectRows enforces.">setSelectionMode</a></span> runs. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03530">3530</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03565">3565</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4879,7 +4922,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row's id, or <span class="tt">nullopt</span> when no current row has <code class="param">key</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03535">3535</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03570">3570</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4914,7 +4957,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03547">3547</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03582">3582</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4949,7 +4992,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03557">3557</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03592">3592</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -4990,7 +5033,37 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The keys then selected, in row order for a range, and the kind of change. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03569">3569</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03605">3605</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa3b14ad5fca9e044bcca0504f539e2ce" name="aa3b14ad5fca9e044bcca0504f539e2ce"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa3b14ad5fca9e044bcca0504f539e2ce">&#9670;&#160;</a></span>viewing()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::testing::detail::FakeTable::viewing </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the selection is of the view (<span class="tt"><a class="el" href="#a3078b968db6192ecbeb757c296c53679" title="Marks every row but those of except until the next setSelection, and records property selection as th...">setSelectionView</a></span>), until the next <span class="tt"><a class="el" href="#a814af2dbe852c6bce8b52d95de8a184c" title="Requests the rows with keys, and records property selection as the rows it marks.">setSelection</a></span> or a change that replaces it. </p>
+<dl class="section return"><dt>Returns</dt><dd>Whether it is. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03654">3654</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5020,7 +5093,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released. </p>
 <dl class="section return"><dt>Returns</dt><dd>The key; none before any click or arrow. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03601">3601</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03659">3659</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5056,7 +5129,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new current row's key; none for a table without data rows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03609">3609</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03667">3667</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5086,7 +5159,43 @@ Additional Inherited Members</h2></td></tr>
 <p>What Ctrl+A selects in a <span class="tt">Multiple</span> table: every row, or none when every row is selected already. </p>
 <dl class="section return"><dt>Returns</dt><dd>The keys, in row order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03635">3635</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03693">3693</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af6ea2e4e2c69cbebd39bd8be89cd609c" name="af6ea2e4e2c69cbebd39bd8be89cd609c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af6ea2e4e2c69cbebd39bd8be89cd609c">&#9670;&#160;</a></span>viewLeavesOut()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::testing::detail::FakeTable::viewLeavesOut </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the selection of the view leaves <code class="param">key</code> out, counting the toggles reported since the view was set, which the caller has not answered yet. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>A key. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it is left out; false while the selection is not of the view. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03707">3707</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5116,7 +5225,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The keys of the current data rows, in row order: a heading or a summary row is not one. </p>
 <dl class="section return"><dt>Returns</dt><dd>The keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03645">3645</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03713">3713</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5146,7 +5255,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The keys a range and Ctrl+A run over, in row order: while the table is windowed, every key <span class="tt"><a class="el" href="#a53459a2f2479d805fa8a1b9e3c5f2b83" title="Remembers every key in the table&#39;s data, so a selected key whose row is not realized stays selected.">setExistingKeys</a></span> told but the passive ones (<span class="tt"><a class="el" href="#ac7cc9bbe69207d5f82838ba776664606" title="Remembers the heading keys among the existing ones, which a range and Ctrl+A leave out,...">setPassiveKeys</a></span>, or a realized heading row); otherwise the current data rows' keys. </p>
 <dl class="section return"><dt>Returns</dt><dd>The keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03659">3659</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03727">3727</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -5176,7 +5285,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The keys of the rows the table marks: the requested keys, in the order requested, that a current row has. </p>
 <dl class="section return"><dt>Returns</dt><dd>The keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03675">3675</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l03743">3743</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

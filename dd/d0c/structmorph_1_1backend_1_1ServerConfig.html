@@ -142,6 +142,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0d1204bec80cf0bc0d0cd96c59c28597"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether an <span class="tt">execute</span> body must carry every field the action's served schema marks <span class="tt">required</span>. See <span class="tt">PayloadCompleteness</span> for why <span class="tt">Lenient</span> is the default.  <br /></td></tr>
 <tr class="memitem:a603c136c3365d4db231069a4a8f3b208" id="r_a603c136c3365d4db231069a4a8f3b208"><td class="memItemLeft">std::vector&lt; std::shared_ptr&lt; <a class="el" href="../../d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html">IEnvelopeService</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a603c136c3365d4db231069a4a8f3b208">services</a></td></tr>
 <tr class="memdesc:a603c136c3365d4db231069a4a8f3b208"><td class="mdescLeft">&#160;</td><td class="mdescRight">Extensions that answer envelope kinds the server does not know itself, consulted in order. Empty: none, and every unknown kind is answered <span class="tt">err "unknown envelope kind: &lt;kind&gt;"</span>. A null entry is refused by the constructor.  <br /></td></tr>
+<tr class="memitem:af9f02e40bb6a65ab2834b0040a107e48" id="r_af9f02e40bb6a65ab2834b0040a107e48"><td class="memItemLeft"><a class="el" href="../../d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html">::morph::procedure::ProcedureOptions</a>&#160;</td><td class="memItemRight"><a class="el" href="#af9f02e40bb6a65ab2834b0040a107e48">procedures</a> {}</td></tr>
+<tr class="memdesc:af9f02e40bb6a65ab2834b0040a107e48"><td class="mdescLeft">&#160;</td><td class="mdescRight">The options of the procedures that run on this server. Validated by the constructor.  <br /></td></tr>
 <tr class="memitem:af49a7940b3ae7345a58bb499dff8c50f" id="r_af49a7940b3ae7345a58bb499dff8c50f"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#af49a7940b3ae7345a58bb499dff8c50f">coalesceWindow</a> {50}</td></tr>
 <tr class="memdesc:af49a7940b3ae7345a58bb499dff8c50f"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a connection's changes are merged before they are sent as one <span class="tt">changes</span> event.  <br /></td></tr>
 <tr class="memitem:a4698a11b840e667b5290edce7f0dcd74" id="r_a4698a11b840e667b5290edce7f0dcd74"><td class="memItemLeft">std::function&lt;<a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html">::morph::time::DateTime</a>()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4698a11b840e667b5290edce7f0dcd74">clock</a></td></tr>
@@ -154,12 +156,16 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a4faed56d26f1e7162bebd2909250f984"><td class="mdescLeft">&#160;</td><td class="mdescRight">The server's one view cache: its bound, across every table, and the hook called where a view is computed.  <br /></td></tr>
 <tr class="memitem:a746e958ac22a2a7c7a0bc0405b5f11d3" id="r_a746e958ac22a2a7c7a0bc0405b5f11d3"><td class="memItemLeft">std::function&lt; std::string(std::exception const  &amp;error, std::string_view reference)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a746e958ac22a2a7c7a0bc0405b5f11d3">errorText</a></td></tr>
 <tr class="memdesc:a746e958ac22a2a7c7a0bc0405b5f11d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text of the <span class="tt">err</span> reply sent for an exception the framework did not raise itself: one thrown by a model, an authoriser, a model's constructor or an envelope service.  <br /></td></tr>
+<tr class="memitem:a3abffd2ddc5a73d7482ac49b2f64db97" id="r_a3abffd2ddc5a73d7482ac49b2f64db97"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a3abffd2ddc5a73d7482ac49b2f64db97">rawBody</a> = true</td></tr>
+<tr class="memdesc:a3abffd2ddc5a73d7482ac49b2f64db97"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server offers <span class="tt">wire::kCapabilityRawBody</span> in its <span class="tt">"hello"</span> reply, and so writes bodies in the raw form to a connection whose <span class="tt">"hello"</span> offered it too.  <br /></td></tr>
+<tr class="memitem:a09c390bf0bcc6f0ab3dce5b2cae70c8f" id="r_a09c390bf0bcc6f0ab3dce5b2cae70c8f"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a09c390bf0bcc6f0ab3dce5b2cae70c8f">binaryFrames</a> = true</td></tr>
+<tr class="memdesc:a09c390bf0bcc6f0ab3dce5b2cae70c8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server lists <span class="tt">wire::kCapabilityBinaryFrames</span> in its <span class="tt">"hello"</span> reply, saying its transport reads binary frames, and tells a connection whose <span class="tt">"hello"</span> offered it too through <span class="tt"><a class="el" href="../../dc/d5d/structmorph_1_1backend_1_1ConnectionWriter.html#a567993e807e10c1dcf1b1d3d1fa96c70" title="Told whether the connection&#39;s peer reads binary frames, each time a &quot;hello&quot; exchange on it settles th...">ConnectionWriter::binaryFrames</a></span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything about a <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span> that is configured rather than learned: given once, at construction, and never changed. </p>
 <p>The server reads these fields on its own strand and on its models' strands without a lock, which is sound only because nothing writes them after the constructor. A deployment that wants different limits constructs a different server. See <span class="tt">docs/spec/core/backend.md</span>, "`ServerConfig`". </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a8f2301d75b1e9742f2b110a70e035041" name="a8f2301d75b1e9742f2b110a70e035041"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8f2301d75b1e9742f2b110a70e035041">&#9670;&#160;</a></span>limits</h2>
@@ -175,7 +181,7 @@ Public Attributes</h2></td></tr>
 
 <p>Opt-in resource limits. Default-constructed: unbounded. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00320">320</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00321">321</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -194,7 +200,7 @@ Public Attributes</h2></td></tr>
 <p>Consulted whenever an instance is constructed with a non-empty <span class="tt">contextKey</span> — every <span class="tt">register</span> envelope, and every <span class="tt">attach</span> that misses the shared directory and therefore creates the instance. </p>
 <p><span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span> owns the model instances of every remote client, so it is the only place that can attach an action log to them. Null: no instance gets a log. Runs on the server's strand. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00329">329</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00330">330</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -213,7 +219,7 @@ Public Attributes</h2></td></tr>
 <p>Called with the server's health: once from the constructor, and again, on the server's strand, whenever readiness changes (<span class="tt">beginShutdown()</span>). Null: nothing is called. </p>
 <p>A deployment's transport can expose it over a probe endpoint; morph does not embed an HTTP server. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00338">338</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -231,7 +237,7 @@ Public Attributes</h2></td></tr>
 
 <p>Oldest protocol version this server accepts in reply to <span class="tt">"hello"</span>. Must not exceed <span class="tt"><a class="el" href="#a274facbfd4d88bdf90b107acd85597a8" title="Newest protocol version this server accepts in reply to &quot;hello&quot;. Widen the range when a kProtocolVers...">maxProtocolVersion</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00341">341</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00342">342</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -249,7 +255,7 @@ Public Attributes</h2></td></tr>
 
 <p>Newest protocol version this server accepts in reply to <span class="tt">"hello"</span>. Widen the range when a <span class="tt">kProtocolVersion</span> bump must keep serving older clients through their deprecation window (see docs/spec/core/wire.md, "Action-evolution policy"). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00347">347</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00348">348</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -267,7 +273,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether an <span class="tt">execute</span> body must carry every field the action's served schema marks <span class="tt">required</span>. See <span class="tt">PayloadCompleteness</span> for why <span class="tt">Lenient</span> is the default. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00352">352</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00353">353</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -285,7 +291,25 @@ Public Attributes</h2></td></tr>
 
 <p>Extensions that answer envelope kinds the server does not know itself, consulted in order. Empty: none, and every unknown kind is answered <span class="tt">err "unknown envelope kind: &lt;kind&gt;"</span>. A null entry is refused by the constructor. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00358">358</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00359">359</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af9f02e40bb6a65ab2834b0040a107e48" name="af9f02e40bb6a65ab2834b0040a107e48"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af9f02e40bb6a65ab2834b0040a107e48">&#9670;&#160;</a></span>procedures</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html">::morph::procedure::ProcedureOptions</a> morph::backend::ServerConfig::procedures {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The options of the procedures that run on this server. Validated by the constructor. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00362">362</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -304,7 +328,7 @@ Public Attributes</h2></td></tr>
 <p>How long a connection's changes are merged before they are sent as one <span class="tt">changes</span> event. </p>
 <p>The window opens at the first change queued for the connection, and its queue is sent when the window closes, or at once when 256 keys are queued. Zero sends each fan-out's event at once, unmerged. Negative is refused by the constructor. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00367">367</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00371">371</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -323,7 +347,7 @@ Public Attributes</h2></td></tr>
 <p>The server's "now", read when it waits for an instant a model reported (<span class="tt"><a class="el" href="../../d0/d83/effects_8hpp.html#a48219a6fdd6dbcf4a097b7a4563e3938" title="Registers action A of model M as the reporter of the next instant at which the listed records change ...">BRIDGE_REGISTER_CHANGES_AT</a></span>). Empty: <span class="tt"><a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html#a0072664563c3df7e5ff8fe15b63558da" title="The current UTC instant, truncated to milliseconds.">morph::time::DateTime::now()</a></span>. </p>
 <p>A test supplies a clock it advances by hand, so a deadline passes without a sleep. The model reports its instants from the same clock. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00374">374</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00378">378</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -342,7 +366,7 @@ Public Attributes</h2></td></tr>
 <p>The longest the server sleeps before reading <span class="tt"><a class="el" href="#a4698a11b840e667b5290edce7f0dcd74" title="The server&#39;s &quot;now&quot;, read when it waits for an instant a model reported (BRIDGE_REGISTER_CHANGES_AT)....">clock</a></span> again while it waits for a reported instant. </p>
 <p>A system clock can be set and an injected one is advanced by a test, neither of which a sleep notices, so the instant is judged by reading <span class="tt"><a class="el" href="#a4698a11b840e667b5290edce7f0dcd74" title="The server&#39;s &quot;now&quot;, read when it waits for an instant a model reported (BRIDGE_REGISTER_CHANGES_AT)....">clock</a></span>, never by the length of the sleep. Not positive is refused by the constructor. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00381">381</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00385">385</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -361,7 +385,7 @@ Public Attributes</h2></td></tr>
 <p>Where a table's reply is built: the sort, the filter and the page of a <span class="tt">Table.&lt;id&gt;</span> action, after the table's function has run on the model's strand. Null: the server's worker pool. </p>
 <p>A pool, so that a sort of many rows holds neither the model's strand nor the server's. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00391">391</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -380,7 +404,7 @@ Public Attributes</h2></td></tr>
 <p>The server's one view cache: its bound, across every table, and the hook called where a view is computed. </p>
 <p>A table's computed views (its sort and filter over one snapshot) are kept and read by every page, keyed fetch and watcher of the same sort and filter, until the rows or an order level change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00394">394</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00398">398</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -401,7 +425,46 @@ Public Attributes</h2></td></tr>
 &lt;reference&gt;)</span>, or <span class="tt">action executed but was not recorded (reference &lt;reference&gt;)</span> for an <span class="tt">ActionRecordingError</span>. An <span class="tt">ActionRefusal</span>, and the framework's own errors about the request (<span class="tt">morph::model::detail::RequestError</span>, <span class="tt">ParseError</span>, <span class="tt">ValidationError</span>), keep their text and are not passed here.</p>
 <p>Runs on the thread that caught the exception, the server strand or a model's strand, so it must not block. A throw out of it is logged, and the default text is sent instead. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00409">409</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00413">413</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3abffd2ddc5a73d7482ac49b2f64db97" name="a3abffd2ddc5a73d7482ac49b2f64db97"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3abffd2ddc5a73d7482ac49b2f64db97">&#9670;&#160;</a></span>rawBody</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::backend::ServerConfig::rawBody = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the server offers <span class="tt">wire::kCapabilityRawBody</span> in its <span class="tt">"hello"</span> reply, and so writes bodies in the raw form to a connection whose <span class="tt">"hello"</span> offered it too. </p>
+<p><span class="tt">false</span>: the reply does not list it, and every message is written in the escaped form. Either way the server reads both forms. See "Raw JSON
+bodies" in docs/spec/core/wire.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00422">422</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a09c390bf0bcc6f0ab3dce5b2cae70c8f" name="a09c390bf0bcc6f0ab3dce5b2cae70c8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09c390bf0bcc6f0ab3dce5b2cae70c8f">&#9670;&#160;</a></span>binaryFrames</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::backend::ServerConfig::binaryFrames = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the server lists <span class="tt">wire::kCapabilityBinaryFrames</span> in its <span class="tt">"hello"</span> reply, saying its transport reads binary frames, and tells a connection whose <span class="tt">"hello"</span> offered it too through <span class="tt"><a class="el" href="../../dc/d5d/structmorph_1_1backend_1_1ConnectionWriter.html#a567993e807e10c1dcf1b1d3d1fa96c70" title="Told whether the connection&#39;s peer reads binary frames, each time a &quot;hello&quot; exchange on it settles th...">ConnectionWriter::binaryFrames</a></span>. </p>
+<p>Every morph server transport reads both opcodes; turn this off for a transport that reads text frames only. See "Binary frames" in docs/spec/core/wire.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00432">432</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>

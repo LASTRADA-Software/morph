@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d54/structm
 </div><!--header-->
 <div class="contents">
 
-<p>One series of a <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a2dba38c54a8cbbf9e6d06674ca6abfe6" title="A chart node: points against linear or logarithmic axes, with reference lines, bands and given ticks.">chart</a></span>.  
+<p>One series of a <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a2dba38c54a8cbbf9e6d06674ca6abfe6" title="A chart node: points, bars, histograms and box plots against linear or logarithmic axes,...">chart</a></span>.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>&gt;</code></p>
@@ -142,15 +142,27 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:aed66e77882a20275331ac205430bfdd2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks the point in a tone; <span class="tt">null</span> leaves it ordinary.  <br /></td></tr>
 <tr class="memitem:aac9c0078321bff884ea796a521ff6ee5" id="r_aac9c0078321bff884ea796a521ff6ee5"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#aac9c0078321bff884ea796a521ff6ee5">note</a></td></tr>
 <tr class="memdesc:aac9c0078321bff884ea796a521ff6ee5"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a> drawn beside the point.  <br /></td></tr>
+<tr class="memitem:a56f09676e74140d940709655d59ecf46" id="r_a56f09676e74140d940709655d59ecf46"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#a56f09676e74140d940709655d59ecf46">xTo</a></td></tr>
+<tr class="memdesc:a56f09676e74140d940709655d59ecf46"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Histogram</span> bin's upper edge; its lower edge is <span class="tt"><a class="el" href="#a4260a41c0ee0ce89c693f8748951fb43" title="The position along the axis, a number, a date or an instant; absent on every series spaces points by ...">x</a></span>.  <br /></td></tr>
+<tr class="memitem:a4f859b3abdd3ca0b25571261ad535675" id="r_a4f859b3abdd3ca0b25571261ad535675"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4f859b3abdd3ca0b25571261ad535675">low</a></td></tr>
+<tr class="memdesc:a4f859b3abdd3ca0b25571261ad535675"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Box</span> point's lower whisker end.  <br /></td></tr>
+<tr class="memitem:a9165175438543dbbc6d879a43bf75238" id="r_a9165175438543dbbc6d879a43bf75238"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9165175438543dbbc6d879a43bf75238">q1</a></td></tr>
+<tr class="memdesc:a9165175438543dbbc6d879a43bf75238"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Box</span> point's first quartile.  <br /></td></tr>
+<tr class="memitem:a27813862c64473bb19c1aad19617939d" id="r_a27813862c64473bb19c1aad19617939d"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#a27813862c64473bb19c1aad19617939d">q3</a></td></tr>
+<tr class="memdesc:a27813862c64473bb19c1aad19617939d"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Box</span> point's third quartile.  <br /></td></tr>
+<tr class="memitem:a66f53fc5d876e3da465e191a0c6b417f" id="r_a66f53fc5d876e3da465e191a0c6b417f"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a>&#160;</td><td class="memItemRight"><a class="el" href="#a66f53fc5d876e3da465e191a0c6b417f">high</a></td></tr>
+<tr class="memdesc:a66f53fc5d876e3da465e191a0c6b417f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Box</span> point's upper whisker end.  <br /></td></tr>
 <tr class="memitem:ad131714826ad140b05be9eac4cca7336" id="r_ad131714826ad140b05be9eac4cca7336"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ad131714826ad140b05be9eac4cca7336">joined</a> = true</td></tr>
-<tr class="memdesc:ad131714826ad140b05be9eac4cca7336"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a line joins the points; a <span class="tt">Bars</span> series is never joined, whatever this says.  <br /></td></tr>
+<tr class="memdesc:ad131714826ad140b05be9eac4cca7336"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a line joins the points; only a <span class="tt">Line</span> series is ever joined, whatever this says.  <br /></td></tr>
 <tr class="memitem:af1b531cc0161332a9352382318c80091" id="r_af1b531cc0161332a9352382318c80091"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0">SeriesStyle</a>&#160;</td><td class="memItemRight"><a class="el" href="#af1b531cc0161332a9352382318c80091">style</a> = <a class="el" href="../../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a4803e6b9e63dabf04de980788d6a13c4">SeriesStyle::Line</a></td></tr>
 <tr class="memdesc:af1b531cc0161332a9352382318c80091"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the series is drawn as a line of points or as bars.  <br /></td></tr>
+<tr class="memitem:ae33eb748a9f1340e18bb00f41471c1d8" id="r_ae33eb748a9f1340e18bb00f41471c1d8"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae33eb748a9f1340e18bb00f41471c1d8">type</a></td></tr>
+<tr class="memdesc:ae33eb748a9f1340e18bb00f41471c1d8"><td class="mdescLeft">&#160;</td><td class="mdescRight">An application series type, <span class="tt">&lt;application&gt;.&lt;<a class="el" href="#ae33eb748a9f1340e18bb00f41471c1d8" title="An application series type, &lt;application&gt;.&lt;type&gt;, registered with registerChartType; when not empty i...">type</a>&gt;</span>, registered with <span class="tt"><a class="el" href="../../dc/ddc/chart__type_8hpp.html#affdc846dc63207b4ff76d51c46ef0795" title="Registers an application series type for the rest of this process. A name is registered once: there i...">registerChartType</a></span>; when not empty it is the series' <span class="tt"><a class="el" href="#af1b531cc0161332a9352382318c80091" title="Whether the series is drawn as a line of points or as bars.">style</a></span> in place of <span class="tt"><a class="el" href="#af1b531cc0161332a9352382318c80091" title="Whether the series is drawn as a line of points or as bars.">style</a></span>, and the series gives the keys a <span class="tt">Line</span> series gives.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>One series of a <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a2dba38c54a8cbbf9e6d06674ca6abfe6" title="A chart node: points against linear or logarithmic axes, with reference lines, bands and given ticks.">chart</a></span>. </p>
+<div class="textblock"><p>One series of a <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a2dba38c54a8cbbf9e6d06674ca6abfe6" title="A chart node: points, bars, histograms and box plots against linear or logarithmic axes,...">chart</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05577">5577</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05623">5623</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ae5ce8616a7d4b4a57961106514bccc64" name="ae5ce8616a7d4b4a57961106514bccc64"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae5ce8616a7d4b4a57961106514bccc64">&#9670;&#160;</a></span>label</h2>
@@ -166,7 +178,7 @@ Public Attributes</h2></td></tr>
 
 <p>The series' name in the legend; required when the chart has two or more series. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05579">5579</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05625">5625</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +196,7 @@ Public Attributes</h2></td></tr>
 
 <p>The elements, one point each. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05581">5581</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05627">5627</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +214,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value, a number or a quantity; <span class="tt">null</span> leaves a gap. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05583">5583</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05629">5629</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +232,7 @@ Public Attributes</h2></td></tr>
 
 <p>The position along the axis, a number, a date or an instant; absent on every series spaces points by index. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05586">5586</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05632">5632</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +250,7 @@ Public Attributes</h2></td></tr>
 
 <p>The point's label on the horizontal axis. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05588">5588</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05634">5634</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +268,7 @@ Public Attributes</h2></td></tr>
 
 <p>Marks the point in a tone; <span class="tt">null</span> leaves it ordinary. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05590">5590</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05636">5636</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +286,97 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a> drawn beside the point. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05592">5592</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05638">5638</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a56f09676e74140d940709655d59ecf46" name="a56f09676e74140d940709655d59ecf46"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a56f09676e74140d940709655d59ecf46">&#9670;&#160;</a></span>xTo</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a> morph::ui::author::ChartSeries::xTo</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Histogram</span> bin's upper edge; its lower edge is <span class="tt"><a class="el" href="#a4260a41c0ee0ce89c693f8748951fb43" title="The position along the axis, a number, a date or an instant; absent on every series spaces points by ...">x</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05640">5640</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4f859b3abdd3ca0b25571261ad535675" name="a4f859b3abdd3ca0b25571261ad535675"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4f859b3abdd3ca0b25571261ad535675">&#9670;&#160;</a></span>low</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a> morph::ui::author::ChartSeries::low</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Box</span> point's lower whisker end. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05642">5642</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9165175438543dbbc6d879a43bf75238" name="a9165175438543dbbc6d879a43bf75238"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9165175438543dbbc6d879a43bf75238">&#9670;&#160;</a></span>q1</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a> morph::ui::author::ChartSeries::q1</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Box</span> point's first quartile. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05644">5644</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a27813862c64473bb19c1aad19617939d" name="a27813862c64473bb19c1aad19617939d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a27813862c64473bb19c1aad19617939d">&#9670;&#160;</a></span>q3</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a> morph::ui::author::ChartSeries::q3</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Box</span> point's third quartile. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05646">5646</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a66f53fc5d876e3da465e191a0c6b417f" name="a66f53fc5d876e3da465e191a0c6b417f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a66f53fc5d876e3da465e191a0c6b417f">&#9670;&#160;</a></span>high</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a55cc2f3f8db7fddc7c1d7f6f220ee425">PointExpression</a> morph::ui::author::ChartSeries::high</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">Box</span> point's upper whisker end. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05648">5648</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,9 +392,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Whether a line joins the points; a <span class="tt">Bars</span> series is never joined, whatever this says. </p>
+<p>Whether a line joins the points; only a <span class="tt">Line</span> series is ever joined, whatever this says. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05594">5594</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05650">5650</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +412,25 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the series is drawn as a line of points or as bars. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05596">5596</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05652">5652</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae33eb748a9f1340e18bb00f41471c1d8" name="ae33eb748a9f1340e18bb00f41471c1d8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae33eb748a9f1340e18bb00f41471c1d8">&#9670;&#160;</a></span>type</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::author::ChartSeries::type</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An application series type, <span class="tt">&lt;application&gt;.&lt;<a class="el" href="#ae33eb748a9f1340e18bb00f41471c1d8" title="An application series type, &lt;application&gt;.&lt;type&gt;, registered with registerChartType; when not empty i...">type</a>&gt;</span>, registered with <span class="tt"><a class="el" href="../../dc/ddc/chart__type_8hpp.html#affdc846dc63207b4ff76d51c46ef0795" title="Registers an application series type for the rest of this process. A name is registered once: there i...">registerChartType</a></span>; when not empty it is the series' <span class="tt"><a class="el" href="#af1b531cc0161332a9352382318c80091" title="Whether the series is drawn as a line of points or as bars.">style</a></span> in place of <span class="tt"><a class="el" href="#af1b531cc0161332a9352382318c80091" title="Whether the series is drawn as a line of points or as bars.">style</a></span>, and the series gives the keys a <span class="tt">Line</span> series gives. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l05656">5656</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

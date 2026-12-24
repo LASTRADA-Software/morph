@@ -202,7 +202,10 @@ var author_8hpp =
     ] ],
     [ "morph::ui::author::SeriesStyle", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0", [
       [ "Line", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a4803e6b9e63dabf04de980788d6a13c4", null ],
-      [ "Bars", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a226bea4d132b81f15f1bda87c76c6706", null ]
+      [ "Bars", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a226bea4d132b81f15f1bda87c76c6706", null ],
+      [ "Scatter", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a09870720ca8134284e4e305ac6ce5f19", null ],
+      [ "Histogram", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0ac00e3b8460f0592cacf813fd68988ed4", null ],
+      [ "Box", "d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a3cfce651e667ab85486dd42a8185f98a", null ]
     ] ],
     [ "morph::ui::author::LineStyle", "d1/dc0/author_8hpp.html#ace733a5f8b6c827e0edc2d606e017a39", [
       [ "Solid", "d1/dc0/author_8hpp.html#ace733a5f8b6c827e0edc2d606e017a39ae41480b6bbfbf7407974a88d3d34f4fa", null ],
@@ -216,6 +219,7 @@ var author_8hpp =
     [ "morph::ui::author::detail::listFields", "d1/dc0/author_8hpp.html#ae3ed59bbdd08ec44b14483157774dbb3", null ],
     [ "morph::ui::author::detail::effectsInfo", "d1/dc0/author_8hpp.html#a93a4ff34387bcd3785582155e0c37918", null ],
     [ "morph::ui::author::detail::recordsInfo", "d1/dc0/author_8hpp.html#aa5083684415c5dd770444d4bc3b80ce3", null ],
+    [ "morph::ui::author::detail::actionSchema", "d1/dc0/author_8hpp.html#aa28ffa5458ce9e59bfab56a0abe49b1c", null ],
     [ "morph::ui::author::detail::scalarAssignable", "d1/dc0/author_8hpp.html#ab13870992c29b475b13e03451c43659f", null ],
     [ "morph::ui::author::detail::assignable", "d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792", null ],
     [ "morph::ui::author::detail::scalarValue", "d1/dc0/author_8hpp.html#a7d201d7fe7345e2f64ab488400a3ea97", null ],

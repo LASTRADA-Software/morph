@@ -158,7 +158,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a5ac29a531674844be6b60de1ae18e435" id="r_a5ac29a531674844be6b60de1ae18e435"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt;::morph::exec::detail::ModelId &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5ac29a531674844be6b60de1ae18e435">promoteModel</a> (detail::PromoteRequest request, <a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;cbExec) override</td></tr>
 <tr class="memdesc:a5ac29a531674844be6b60de1ae18e435"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files an already-live instance under a key without blocking the caller.  <br /></td></tr>
 <tr class="memitem:a788d690d55a1ebf8d022272376f60bd1" id="r_a788d690d55a1ebf8d022272376f60bd1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a788d690d55a1ebf8d022272376f60bd1">setOwner</a> (const ::morph::exec::detail::OwnerAffinity &amp;owner) override</td></tr>
-<tr class="memdesc:a788d690d55a1ebf8d022272376f60bd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records the caller's owner. Not forwarded: the wrapped backend's owner is this adapter's control strand.  <br /></td></tr>
+<tr class="memdesc:a788d690d55a1ebf8d022272376f60bd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records the caller's owner, and names the control strand to the wrapped backend as its owner.  <br /></td></tr>
 <tr class="memitem:aca4b369c4caec66a3c65f3e583499321" id="r_aca4b369c4caec66a3c65f3e583499321"><td class="memItemLeft">::morph::exec::detail::ModelId&#160;</td><td class="memItemRight"><a class="el" href="#aca4b369c4caec66a3c65f3e583499321">registerModel</a> (const std::string &amp;typeId, std::function&lt; std::unique_ptr&lt;::morph::model::detail::IModelHolder &gt;()&gt; factory) override</td></tr>
 <tr class="memdesc:aca4b369c4caec66a3c65f3e583499321"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs the wrapped backend's <span class="tt"><a class="el" href="#aca4b369c4caec66a3c65f3e583499321" title="Runs the wrapped backend&#39;s registerModel on the strand and waits for it.">registerModel</a></span> on the strand and waits for it.  <br /></td></tr>
 <tr class="memitem:affe768fa0142e236fd463b34988b93a4" id="r_affe768fa0142e236fd463b34988b93a4"><td class="memItemLeft">::morph::exec::detail::ModelId&#160;</td><td class="memItemRight"><a class="el" href="#affe768fa0142e236fd463b34988b93a4">registerModelWithContext</a> (const std::string &amp;typeId, std::function&lt; std::unique_ptr&lt;::morph::model::detail::IModelHolder &gt;()&gt; factory, std::string_view contextKey) override</td></tr>
@@ -194,9 +194,9 @@ Public Member Functions</h2></td></tr>
 <dl class="section user"><dt>What it does and does not change</dt><dd>The wrapped backend still blocks — nothing here makes a nested event loop or a socket round trip non-blocking. What changes is <b>which thread pays</b>: <span class="tt"><a class="el" href="#ac65e916ae8ff43ddcc165f42492960fc" title="Acquires a model instance without blocking the calling thread.">bindModel</a></span> returns at once with an unsettled <span class="tt">Completion</span>, settled from the strand when the wrapped backend's bind has run there, and <span class="tt"><a class="el" href="#aafb4d0e18ddaaeb54ce98d28e20551f2" title="Queues the dispatch on the strand and returns its Completion at once.">execute</a></span> returns at once too. A single-threaded WASM main thread has no such executor to offer and is therefore not what this adapter is for; that case needs a backend with a genuinely non-blocking path.</dd></dl>
 <dl class="section user"><dt>Why the executor is required rather than optional</dt><dd>"Where does the blocking happen" is the only question this class exists to answer, so it is a constructor parameter with no default.</dd></dl>
 <dl class="section user"><dt>Ordering</dt><dd>Every verb is queued on the one strand, so the wrapped backend sees them one at a time and in the order they were issued. <span class="tt"><a class="el" href="#a497902aa9d7cb84d20bd04d210477a8b" title="Waits for every queued and in-flight call; see &quot;Ordering&quot; above.">~SynchronousBackendAdapter</a></span> waits for every queued and in-flight call, so a reply can never land in a destroyed adapter; the executor must therefore still be running tasks when this adapter is destroyed (see docs/spec/concurrency_and_lifetimes.md, "Destruction ordering"). The single-threaded WebAssembly build has no thread to wait for: there the calls still queued are dropped.</dd></dl>
-<dl class="section user"><dt>Owner</dt><dd>The adapter itself belongs to its caller's owner (<span class="tt"><a class="el" href="#a788d690d55a1ebf8d022272376f60bd1" title="Records the caller&#39;s owner. Not forwarded: the wrapped backend&#39;s owner is this adapter&#39;s control stra...">setOwner</a></span>): <span class="tt"><a class="el" href="#ac65e916ae8ff43ddcc165f42492960fc" title="Acquires a model instance without blocking the calling thread.">bindModel</a></span>, <span class="tt"><a class="el" href="#a5ac29a531674844be6b60de1ae18e435" title="Files an already-live instance under a key without blocking the caller.">promoteModel</a></span> and <span class="tt"><a class="el" href="#a0e2736666c6da8838faee69226b1083b" title="Rejects the binds this adapter produced, then queues the wrapped backend&#39;s own cancelPending.">cancelPending</a></span> keep the list of pending binds there, without a lock. The synchronous verbs (<span class="tt"><a class="el" href="#aca4b369c4caec66a3c65f3e583499321" title="Runs the wrapped backend&#39;s registerModel on the strand and waits for it.">registerModel</a></span>, <span class="tt"><a class="el" href="#affe768fa0142e236fd463b34988b93a4" title="Runs the wrapped backend&#39;s registerModelWithContext on the strand and waits for it.">registerModelWithContext</a></span>, <span class="tt"><a class="el" href="#a7f758a230dcadfbc2bc2f3c50c6dbc92" title="Runs the wrapped backend&#39;s assignPrimary on the strand and waits for it.">assignPrimary</a></span>, <span class="tt"><a class="el" href="#ac58600a44e035674059eb6d37dc81765" title="Runs the wrapped backend&#39;s listInstances on the strand and waits for it.">listInstances</a></span>) wait for the strand, so they must not be called from the executor's only thread. </dd></dl>
+<dl class="section user"><dt>Owner</dt><dd>The adapter itself belongs to its caller's owner (<span class="tt"><a class="el" href="#a788d690d55a1ebf8d022272376f60bd1" title="Records the caller&#39;s owner, and names the control strand to the wrapped backend as its owner.">setOwner</a></span>): <span class="tt"><a class="el" href="#ac65e916ae8ff43ddcc165f42492960fc" title="Acquires a model instance without blocking the calling thread.">bindModel</a></span>, <span class="tt"><a class="el" href="#a5ac29a531674844be6b60de1ae18e435" title="Files an already-live instance under a key without blocking the caller.">promoteModel</a></span> and <span class="tt"><a class="el" href="#a0e2736666c6da8838faee69226b1083b" title="Rejects the binds this adapter produced, then queues the wrapped backend&#39;s own cancelPending.">cancelPending</a></span> keep the list of pending binds there, without a lock. The synchronous verbs (<span class="tt"><a class="el" href="#aca4b369c4caec66a3c65f3e583499321" title="Runs the wrapped backend&#39;s registerModel on the strand and waits for it.">registerModel</a></span>, <span class="tt"><a class="el" href="#affe768fa0142e236fd463b34988b93a4" title="Runs the wrapped backend&#39;s registerModelWithContext on the strand and waits for it.">registerModelWithContext</a></span>, <span class="tt"><a class="el" href="#a7f758a230dcadfbc2bc2f3c50c6dbc92" title="Runs the wrapped backend&#39;s assignPrimary on the strand and waits for it.">assignPrimary</a></span>, <span class="tt"><a class="el" href="#ac58600a44e035674059eb6d37dc81765" title="Runs the wrapped backend&#39;s listInstances on the strand and waits for it.">listInstances</a></span>) wait for the strand, so they must not be called from the executor's only thread. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00718">718</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00733">733</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a5d5dc70d148745909a4e52ba61492936" name="a5d5dc70d148745909a4e52ba61492936"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5d5dc70d148745909a4e52ba61492936">&#9670;&#160;</a></span>BindPromise</h2>
@@ -213,7 +213,7 @@ Public Member Functions</h2></td></tr>
 <p>The producer side of a <span class="tt"><a class="el" href="#ac65e916ae8ff43ddcc165f42492960fc" title="Acquires a model instance without blocking the calling thread.">bindModel</a></span>/<span class="tt"><a class="el" href="#a5ac29a531674844be6b60de1ae18e435" title="Files an already-live instance under a key without blocking the caller.">promoteModel</a></span> completion. </p>
 <p>Named because <span class="tt"><a class="el" href="#a0e2736666c6da8838faee69226b1083b" title="Rejects the binds this adapter produced, then queues the wrapped backend&#39;s own cancelPending.">cancelPending</a></span> has to hold these weakly; see <span class="tt">trackPending</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00751">751</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -260,7 +260,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00729">729</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00744">744</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -288,8 +288,9 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Waits for every queued and in-flight call; see "Ordering" above. </p>
+<p>The wrapped backend's owner is the control strand, which ends here. Behind every queued verb it is given the caller's owner instead, so a wrapped backend that outlives the adapter, or is destroyed with it on the caller's owner, checks against an owner that is still there. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00738">738</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00757">757</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -320,7 +321,7 @@ Public Member Functions</h2></td></tr>
 <p>The wrapped backend. </p>
 <dl class="section return"><dt>Returns</dt><dd>Reference to the backend passed at construction; never null. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00755">755</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00782">782</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -361,7 +362,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with the bound <span class="tt">ModelId</span>, or rejected with the wrapped backend's failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00794">794</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -402,7 +403,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with <span class="tt">request.mid</span>, or rejected. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00786">786</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00813">813</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -429,15 +430,15 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Records the caller's owner. Not forwarded: the wrapped backend's owner is this adapter's control strand. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>Records the caller's owner, and names the control strand to the wrapped backend as its owner. </p>
+<p>The wrapped backend is told on the strand, behind every verb already queued, so it learns its owner before the next verb reaches it. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">owner</td><td>The caller's owner. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00800">800</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00829">829</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -478,7 +479,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The wrapped backend's <span class="tt">ModelId</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00806">806</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00838">838</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -525,7 +526,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The wrapped backend's <span class="tt">ModelId</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00819">819</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00851">851</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -571,7 +572,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00832">832</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00864">864</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -607,7 +608,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The wrapped backend's snapshot of live shared instance keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00843">843</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00875">875</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -642,7 +643,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00849">849</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00881">881</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -689,7 +690,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> settled by the wrapped backend. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00858">858</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00890">890</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -741,7 +742,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00873">873</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00905">905</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -770,7 +771,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Queues the wrapped backend's <span class="tt"><a class="el" href="#a4889651dff3f0bb7bf273a5b6118d785" title="Queues the wrapped backend&#39;s notifyBackendChanged.">notifyBackendChanged</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00885">885</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00917">917</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -806,7 +807,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00909">909</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00941">941</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -846,7 +847,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00925">925</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00957">957</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -886,7 +887,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00934">934</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00966">966</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -921,7 +922,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00943">943</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00975">975</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -951,12 +952,12 @@ Public Member Functions</h2></td></tr>
 <p>Queues the installation on the wrapped backend. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">handler</td><td>Callable invoked whenever the transport drops; <span class="tt">nullptr</span> clears. </td></tr>
+    <tr><td class="paramname">handler</td><td>Callable invoked when an established connection drops; <span class="tt">nullptr</span> clears. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00949">949</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00981">981</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -991,7 +992,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00955">955</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l00987">987</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

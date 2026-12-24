@@ -142,6 +142,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d83/effects
 <code>#include &quot;<a class="el" href="../../d7/d4a/datetime_8hpp_source.html">../util/datetime.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d9/d42/client__only__mismatch_8hpp_source.html">detail/client_only_mismatch.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../dc/d7e/result__walker_8hpp_source.html">detail/result_walker.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../db/d41/model__facts_8hpp_source.html">model_facts.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d1/dd8/model__key_8hpp_source.html">model_key.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>&quot;</code><br />
 <code>#include &quot;registry.hpp&quot;</code><br />
 </div>
@@ -157,6 +159,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>: the action may create, remove or change rows of record <code class="param">R</code>, which its result need not carry.  <a href="../../d6/d2b/structmorph_1_1effects_1_1changes.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aeffects_3A_3AchangesInstance" id="r_morph_3A_3Aeffects_3A_3AchangesInstance"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/de2/structmorph_1_1effects_1_1changesInstance.html">morph::effects::changesInstance</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>: the state of the instance the action ran on changed.  <a href="../../dc/de2/structmorph_1_1effects_1_1changesInstance.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aeffects_3A_3AchangesInstanceOf_3C_20M_20_3E" id="r_morph_3A_3Aeffects_3A_3AchangesInstanceOf_3C_20M_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d15/structmorph_1_1effects_1_1changesInstanceOf.html">morph::effects::changesInstanceOf&lt; M &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>, on a procedure only: every instance of <code class="param">M</code> the procedure acquired changed.  <a href="../../d1/d15/structmorph_1_1effects_1_1changesInstanceOf.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aeffects_3A_3Anone" id="r_morph_3A_3Aeffects_3A_3Anone"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d7d/structmorph_1_1effects_1_1none.html">morph::effects::none</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>: the action changes nothing, declared explicitly.  <a href="../../d9/d7d/structmorph_1_1effects_1_1none.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aeffects_3A_3AEffect" id="r_morph_3A_3Aeffects_3A_3AEffect"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">morph::effects::Effect</a></td></tr>
@@ -179,7 +183,7 @@ Classes</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
 Macros</h2></td></tr>
 <tr class="memitem:a59ad50411c077010fbc3bd4feab8ceef" id="r_a59ad50411c077010fbc3bd4feab8ceef"><td class="memItemLeft">#define&#160;</td><td class="memItemRight"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef">BRIDGE_REGISTER_EFFECTS</a>(A, ...)</td></tr>
-<tr class="memdesc:a59ad50411c077010fbc3bd4feab8ceef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Declares what action <code class="param">A</code> changes: any of <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">morph::effects::updates</a>&lt;R&gt;</span>, <span class="tt">changes&lt;R&gt;</span>, <span class="tt">changesInstance</span> and <span class="tt">none</span>.  <br /></td></tr>
+<tr class="memdesc:a59ad50411c077010fbc3bd4feab8ceef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Declares what action <code class="param">A</code> changes: any of <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">morph::effects::updates</a>&lt;R&gt;</span>, <span class="tt">changes&lt;R&gt;</span>, <span class="tt">changesInstance</span>, <span class="tt">changesInstanceOf&lt;M&gt;</span> (a procedure only) and <span class="tt">none</span>.  <br /></td></tr>
 <tr class="memitem:a48219a6fdd6dbcf4a097b7a4563e3938" id="r_a48219a6fdd6dbcf4a097b7a4563e3938"><td class="memItemLeft">#define&#160;</td><td class="memItemRight"><a class="el" href="#a48219a6fdd6dbcf4a097b7a4563e3938">BRIDGE_REGISTER_CHANGES_AT</a>(M,  A, ...)</td></tr>
 <tr class="memdesc:a48219a6fdd6dbcf4a097b7a4563e3938"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers action <code class="param">A</code> of model <code class="param">M</code> as the reporter of the next instant at which the listed records change by the passage of time alone, with no action behind it.  <br /></td></tr>
 <tr class="memitem:ab49766307769f9397ce0499aef96be27" id="r_ab49766307769f9397ce0499aef96be27"><td class="memItemLeft">#define&#160;</td><td class="memItemRight"><a class="el" href="#ab49766307769f9397ce0499aef96be27">BRIDGE_REGISTER_RECLAIM</a>(M,  A)</td></tr>
@@ -202,10 +206,14 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
-<tr class="memitem:a95c1d46008a561c5a4aff6df16f1e063" id="r_a95c1d46008a561c5a4aff6df16f1e063"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063">morph::effects::Kind</a> : std::uint8_t { <a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063a9ac41b6a577daadd588f0fcde0071e8b">Updates</a>
+<tr class="memitem:a95c1d46008a561c5a4aff6df16f1e063" id="r_a95c1d46008a561c5a4aff6df16f1e063"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063">morph::effects::Kind</a> : std::uint8_t { <br />
+&#160;&#160;<a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063a9ac41b6a577daadd588f0fcde0071e8b">Updates</a>
 , <a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063ac112bb3542e98308d12d5ecb10a67abc">Changes</a>
 , <a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063add5c1934cd3c99e653285bcc942b8b63">ChangesInstance</a>
 , <a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063a6adf97f83acf6453d4a6a4b1070f3754">None</a>
+, <br />
+&#160;&#160;<a class="el" href="#a95c1d46008a561c5a4aff6df16f1e063a9b203b805355acb8858af13cc501b390">ChangesInstanceOf</a>
+<br />
  }</td></tr>
 <tr class="memdesc:a95c1d46008a561c5a4aff6df16f1e063"><td class="mdescLeft">&#160;</td><td class="mdescRight">The kind of one declared effect.  <a href="#a95c1d46008a561c5a4aff6df16f1e063">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -219,7 +227,7 @@ Functions</h2></td></tr>
 <tr class="memdesc:aba49a7087a08a8584eefdc045f1a158c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process-level effects registry, appended to by static registrars.  <br /></td></tr>
 <tr class="memitem:a53a6eaf8708b668ec640f0fc34c7e71a" id="r_a53a6eaf8708b668ec640f0fc34c7e71a"><td class="memTemplParams" colspan="2">template&lt;typename Action, typename... E&gt; </td></tr>
 <tr class="memitem:a53a6eaf8708b668ec640f0fc34c7e71a template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a53a6eaf8708b668ec640f0fc34c7e71a">morph::effects::detail::registerEffectsOnce</a> () noexcept</td></tr>
-<tr class="memdesc:a53a6eaf8708b668ec640f0fc34c7e71a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance and no...">BRIDGE_REGISTER_EFFECTS</a></span>.  <br /></td></tr>
+<tr class="memdesc:a53a6eaf8708b668ec640f0fc34c7e71a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance,...">BRIDGE_REGISTER_EFFECTS</a></span>.  <br /></td></tr>
 <tr class="memitem:a1501c4856061efaa187a83140aae130f" id="r_a1501c4856061efaa187a83140aae130f"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a1501c4856061efaa187a83140aae130f">morph::effects::detail::mutableChangeTimesRegistry</a> ()</td></tr>
 <tr class="memdesc:a1501c4856061efaa187a83140aae130f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process-level list of time-derived facts, appended to by static registrars.  <br /></td></tr>
 <tr class="memitem:aad542d9769faa4950f6963c835d8a14f" id="r_aad542d9769faa4950f6963c835d8a14f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aad542d9769faa4950f6963c835d8a14f">morph::effects::detail::addChangeTime</a> (std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; &amp;list, <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> declared)</td></tr>
@@ -234,6 +242,11 @@ Functions</h2></td></tr>
 <tr class="memitem:a5d35b2a353abd217e02513273b39711c" id="r_a5d35b2a353abd217e02513273b39711c"><td class="memTemplParams" colspan="2">template&lt;typename Model, typename Action&gt; </td></tr>
 <tr class="memitem:a5d35b2a353abd217e02513273b39711c template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5d35b2a353abd217e02513273b39711c">morph::effects::detail::registerReclaimOnce</a> () noexcept</td></tr>
 <tr class="memdesc:a5d35b2a353abd217e02513273b39711c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="#ab49766307769f9397ce0499aef96be27" title="Registers action A as what an instance of model M runs when the server reclaims it.">BRIDGE_REGISTER_RECLAIM</a></span>.  <br /></td></tr>
+<tr class="memitem:a6a68fbd6f01fc1f443e79f995492995f" id="r_a6a68fbd6f01fc1f443e79f995492995f"><td class="memItemLeft">MORPH_API std::vector&lt; std::string &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a6a68fbd6f01fc1f443e79f995492995f">morph::effects::detail::mutableProcedureActionsRegistry</a> ()</td></tr>
+<tr class="memdesc:a6a68fbd6f01fc1f443e79f995492995f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process-level list of the action ids registered as procedures, appended to by static registrars.  <br /></td></tr>
+<tr class="memitem:add44aed867224590857744521bd8b36a" id="r_add44aed867224590857744521bd8b36a"><td class="memTemplParams" colspan="2">template&lt;typename Action&gt; </td></tr>
+<tr class="memitem:add44aed867224590857744521bd8b36a template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#add44aed867224590857744521bd8b36a">morph::effects::detail::registerProcedureActionOnce</a> () noexcept</td></tr>
+<tr class="memdesc:add44aed867224590857744521bd8b36a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="../../d0/d7c/procedure_8hpp.html#a68ae86c22a310acaa61df657faf06787" title="Registers FN as the procedure for action A, under the id NAME: an action of morph::procedure::Procedu...">BRIDGE_REGISTER_PROCEDURE</a></span>: records <code class="param">Action's</code> id as a procedure's, which decides which effects it may declare.  <br /></td></tr>
 <tr class="memitem:aa4cbcfb14f49779dfae9b0807356caae" id="r_aa4cbcfb14f49779dfae9b0807356caae"><td class="memItemLeft">MORPH_API <a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">AddedEffectsMap</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aa4cbcfb14f49779dfae9b0807356caae">morph::effects::detail::mutableAddedEffectsRegistry</a> ()</td></tr>
 <tr class="memdesc:aa4cbcfb14f49779dfae9b0807356caae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process-level registry of added effects, appended to by static registrars.  <br /></td></tr>
 <tr class="memitem:a13dd2f0438eb911a3b43aa10a326a4fa" id="r_a13dd2f0438eb911a3b43aa10a326a4fa"><td class="memTemplParams" colspan="2">template&lt;typename Action, typename... E&gt; </td></tr>
@@ -245,10 +258,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a0ea54039a0288d1ca8a7c4f78556238a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether two registrations of one record type declared the same record.  <br /></td></tr>
 <tr class="memitem:a688d7bd2342f8d470c401a9ef4a1469b" id="r_a688d7bd2342f8d470c401a9ef4a1469b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a688d7bd2342f8d470c401a9ef4a1469b">morph::effects::detail::findDerivationCycles</a> (std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> &gt; const &amp;records, std::map&lt; std::type_index, std::size_t &gt; const &amp;indexOf, std::vector&lt; std::string &gt; &amp;problems)</td></tr>
 <tr class="memdesc:a688d7bd2342f8d470c401a9ef4a1469b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends a problem for every <span class="tt">derivedFrom</span> cycle among the records.  <br /></td></tr>
-<tr class="memitem:aa7791181f116e72a1a04c1e477e7092c" id="r_aa7791181f116e72a1a04c1e477e7092c"><td class="memItemLeft"><a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa7791181f116e72a1a04c1e477e7092c">morph::effects::detail::resolve</a> (std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> &gt; records, model::detail::ActionResultSlotMap const &amp;resultSlots, <a class="el" href="#a901ec8a8737d064f44ea9663acc4c57e">EffectsMap</a> const &amp;declared, std::vector&lt; std::string &gt; const &amp;slotConflicts, <a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">AddedEffectsMap</a> const &amp;added, std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; const &amp;changeTimes, std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;reclaims)</td></tr>
-<tr class="memdesc:aa7791181f116e72a1a04c1e477e7092c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Matches action results against records and validates the configuration.  <br /></td></tr>
-<tr class="memitem:ae67cb459a5b457e7aa9c2712d3e978c6" id="r_ae67cb459a5b457e7aa9c2712d3e978c6"><td class="memItemLeft"><a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae67cb459a5b457e7aa9c2712d3e978c6">morph::effects::detail::resolveForTesting</a> (std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> &gt; records, model::detail::ActionResultSlotMap const &amp;resultSlots, <a class="el" href="#a901ec8a8737d064f44ea9663acc4c57e">EffectsMap</a> const &amp;declared, std::vector&lt; std::string &gt; const &amp;slotConflicts={}, <a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">AddedEffectsMap</a> const &amp;added={}, std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; const &amp;changeTimes={}, std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;reclaims={})</td></tr>
-<tr class="memdesc:ae67cb459a5b457e7aa9c2712d3e978c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolves a registry built by a test, leaving the process registry untouched.  <br /></td></tr>
+<tr class="memitem:a4c608582762af92a5dcfb88190cfc567" id="r_a4c608582762af92a5dcfb88190cfc567"><td class="memItemLeft"><a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4c608582762af92a5dcfb88190cfc567">morph::effects::detail::resolve</a> (std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> &gt; records, model::detail::ActionResultSlotMap const &amp;resultSlots, <a class="el" href="#a901ec8a8737d064f44ea9663acc4c57e">EffectsMap</a> const &amp;declared, std::vector&lt; std::string &gt; const &amp;slotConflicts, <a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">AddedEffectsMap</a> const &amp;added, std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; const &amp;changeTimes, std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;reclaims, std::vector&lt; std::string &gt; const &amp;procedures)</td></tr>
+<tr class="memdesc:a4c608582762af92a5dcfb88190cfc567"><td class="mdescLeft">&#160;</td><td class="mdescRight">Matches action results against records and validates the configuration.  <br /></td></tr>
+<tr class="memitem:a86d91a68bccb3e8b4d734e5375596de0" id="r_a86d91a68bccb3e8b4d734e5375596de0"><td class="memItemLeft"><a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a>&#160;</td><td class="memItemRight"><a class="el" href="#a86d91a68bccb3e8b4d734e5375596de0">morph::effects::detail::resolveForTesting</a> (std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">record::RecordInfo</a> &gt; records, model::detail::ActionResultSlotMap const &amp;resultSlots, <a class="el" href="#a901ec8a8737d064f44ea9663acc4c57e">EffectsMap</a> const &amp;declared, std::vector&lt; std::string &gt; const &amp;slotConflicts={}, <a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">AddedEffectsMap</a> const &amp;added={}, std::vector&lt; <a class="el" href="../../da/d54/structmorph_1_1effects_1_1detail_1_1DeclaredChangeTime.html">DeclaredChangeTime</a> &gt; const &amp;changeTimes={}, std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;reclaims={}, std::vector&lt; std::string &gt; const &amp;procedures={})</td></tr>
+<tr class="memdesc:a86d91a68bccb3e8b4d734e5375596de0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolves a registry built by a test, leaving the process registry untouched.  <br /></td></tr>
 <tr class="memitem:ac3eee4db99d89a80bc1cd9078ba3946e" id="r_ac3eee4db99d89a80bc1cd9078ba3946e"><td class="memItemLeft">MORPH_API <a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ac3eee4db99d89a80bc1cd9078ba3946e">morph::effects::detail::resolved</a> ()</td></tr>
 <tr class="memdesc:ac3eee4db99d89a80bc1cd9078ba3946e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process registries, matched and validated on the first call.  <br /></td></tr>
 <tr class="memitem:a0da71756f3f2109d984819766d280ad6" id="r_a0da71756f3f2109d984819766d280ad6"><td class="memItemLeft">std::optional&lt; std::vector&lt; <a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html">Effect</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0da71756f3f2109d984819766d280ad6">morph::effects::effectsOf</a> (std::string_view actionId)</td></tr>
@@ -264,7 +277,7 @@ Functions</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What an action changes, and which records its result holds.</p>
-<p><span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance and no...">BRIDGE_REGISTER_EFFECTS</a></span> records an action's effects as data under its id. Nothing is matched or checked at registration, so the order of record, action and effects registrations across translation units does not matter. The first read through <span class="tt">effectsOf</span>, <span class="tt">recordsOf</span>, <span class="tt">recordNamed</span> or <span class="tt">actionsHolding</span> matches every action's result slots against the record registry and validates the whole configuration, once. A configuration with problems throws <span class="tt"><a class="el" href="../../d6/dea/structmorph_1_1model_1_1EffectsRegistrationError.html" title="Thrown on a read of the effects or record registry when the registered configuration is invalid.">morph::model::EffectsRegistrationError</a></span> naming all of them, on that read and on every later one. </p>
+<p><span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance,...">BRIDGE_REGISTER_EFFECTS</a></span> records an action's effects as data under its id. Nothing is matched or checked at registration, so the order of record, action and effects registrations across translation units does not matter. The first read through <span class="tt">effectsOf</span>, <span class="tt">recordsOf</span>, <span class="tt">recordNamed</span> or <span class="tt">actionsHolding</span> matches every action's result slots against the record registry and validates the whole configuration, once. A configuration with problems throws <span class="tt"><a class="el" href="../../d6/dea/structmorph_1_1model_1_1EffectsRegistrationError.html" title="Thrown on a read of the effects or record registry when the registered configuration is invalid.">morph::model::EffectsRegistrationError</a></span> naming all of them, on that read and on every later one. </p>
 
 <p class="definition">Definition in file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 </div><a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
@@ -291,7 +304,7 @@ Functions</h2></td></tr>
 <div class="line">    morph::effects::detail::registerEffectsOnce&lt;A, __VA_ARGS__&gt;();                \</div>
 <div class="line">}</div>
 </div><!-- fragment -->
-<p>Declares what action <code class="param">A</code> changes: any of <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">morph::effects::updates</a>&lt;R&gt;</span>, <span class="tt">changes&lt;R&gt;</span>, <span class="tt">changesInstance</span> and <span class="tt">none</span>. </p>
+<p>Declares what action <code class="param">A</code> changes: any of <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">morph::effects::updates</a>&lt;R&gt;</span>, <span class="tt">changes&lt;R&gt;</span>, <span class="tt">changesInstance</span>, <span class="tt">changesInstanceOf&lt;M&gt;</span> (a procedure only) and <span class="tt">none</span>. </p>
 <p>Place it beside the action's registration, where <span class="tt">ActionTraits&lt;A&gt;</span> is visible. It defines no specialisation, so a translation unit that does not see it is consistent with one that does. Repeating the same effects is a no-op; different effects for one action are refused on the first read. Expands to nothing under <span class="tt">MORPH_CLIENT_ONLY</span>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">A</td><td>The action type. </td></tr>
@@ -300,7 +313,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00917">917</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l01018">1018</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -342,7 +355,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00941">941</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l01042">1042</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -368,7 +381,7 @@ Functions</h2></td></tr>
 <div class="line">[[maybe_unused]] <span class="keyword">const</span> <span class="keywordtype">bool</span> BRIDGE_DETAIL_CAT(bridge_reclaim_reg_,                                                \</div>
 <div class="line">                                              __COUNTER__) = <a class="code hl_function" href="#a5d35b2a353abd217e02513273b39711c">morph::effects::detail::registerReclaimOnce&lt;M, A&gt;</a>(); \</div>
 <div class="line">}</div>
-<div class="ttc" id="aeffects_8hpp_html_a5d35b2a353abd217e02513273b39711c"><div class="ttname"><a href="#a5d35b2a353abd217e02513273b39711c">morph::effects::detail::registerReclaimOnce</a></div><div class="ttdeci">bool registerReclaimOnce() noexcept</div><div class="ttdoc">Static-init helper for BRIDGE_REGISTER_RECLAIM.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d83/effects_8hpp_source.html#l00387">effects.hpp:387</a></div></div>
+<div class="ttc" id="aeffects_8hpp_html_a5d35b2a353abd217e02513273b39711c"><div class="ttname"><a href="#a5d35b2a353abd217e02513273b39711c">morph::effects::detail::registerReclaimOnce</a></div><div class="ttdeci">bool registerReclaimOnce() noexcept</div><div class="ttdoc">Static-init helper for BRIDGE_REGISTER_RECLAIM.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d83/effects_8hpp_source.html#l00424">effects.hpp:424</a></div></div>
 </div><!-- fragment -->
 <p>Registers action <code class="param">A</code> as what an instance of model <code class="param">M</code> runs when the server reclaims it. </p>
 <p>When <span class="tt">RemoteServer</span> destroys an instance of <code class="param">M</code> because its last reference went (the connection that held it closed, or a <span class="tt">deregister</span>), it first runs <code class="param">A</code> on the instance, with no fields, on the instance's strand behind any action still in flight there, under the principal the instance was registered for. <code class="param">A's</code> declared effects are announced to watchers as an execute's are, so a claim the instance held on shared rows (an edit lease, a reservation) is released by an action and its release is heard. A failure is logged and the instance is destroyed either way. A reclaim action that is not a registered action, that declares no effects or only <span class="tt">none</span>, or a model that registers a second, different one, is refused on the first read. Repeating the same registration is a no-op. Expands to nothing under <span class="tt">MORPH_CLIENT_ONLY</span>. See <span class="tt">docs/spec/core/shared_instances.md</span>, "Reclaim actions". </p><dl class="params"><dt>Parameters</dt><dd>
@@ -379,7 +392,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00965">965</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l01066">1066</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -407,7 +420,7 @@ Functions</h2></td></tr>
 <div class="line">}</div>
 </div><!-- fragment -->
 <p>Adds effects to action <code class="param">A</code> from the code that composes its module with the module that owns the record: any of <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">morph::effects::updates</a>&lt;R&gt;</span>, <span class="tt">changes&lt;R&gt;</span> and <span class="tt">changesInstance</span>. </p>
-<p>The action's own module cannot name a record of a module it does not include, and a second <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance and no...">BRIDGE_REGISTER_EFFECTS</a></span> for the action is refused, so the composing code, which includes both, adds the effect here. The addition is unioned with the action's own declaration and never removes an effect; <span class="tt">none</span> is refused at compile time. An addition for an action nobody registered, or for a record nobody registered, is refused on the first read, never ignored. Repeating an addition is a no-op. Place it in a translation unit that is always linked into the server. Expands to nothing under <span class="tt">MORPH_CLIENT_ONLY</span>. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The action's own module cannot name a record of a module it does not include, and a second <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance,...">BRIDGE_REGISTER_EFFECTS</a></span> for the action is refused, so the composing code, which includes both, adds the effect here. The addition is unioned with the action's own declaration and never removes an effect; <span class="tt">none</span> is refused at compile time. An addition for an action nobody registered, or for a record nobody registered, is refused on the first read, never ignored. Repeating an addition is a no-op. Place it in a translation unit that is always linked into the server. Expands to nothing under <span class="tt">MORPH_CLIENT_ONLY</span>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">A</td><td>The action type. </td></tr>
     <tr><td class="paramname">...</td><td>The effects to add. </td></tr>
@@ -415,7 +428,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00988">988</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l01089">1089</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -442,7 +455,7 @@ template&lt;auto Function&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +481,7 @@ template&lt;auto Function&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -486,7 +499,7 @@ template&lt;auto Function&gt; </div>
 
 <p>Every distinct effects declaration, by action id. More than one for an id is a conflict. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00208">208</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -505,7 +518,7 @@ template&lt;auto Function&gt; </div>
 <p>The effects added to each action by the code that composes its module with others, by action id. </p>
 <p>Apart from <span class="tt">EffectsMap</span>: an addition is never in conflict with a base declaration, it is unioned with it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -540,9 +553,11 @@ template&lt;auto Function&gt; </div>
 </td></tr>
 <tr><td class="fieldname"><a id="a95c1d46008a561c5a4aff6df16f1e063a6adf97f83acf6453d4a6a4b1070f3754" name="a95c1d46008a561c5a4aff6df16f1e063a6adf97f83acf6453d4a6a4b1070f3754"></a>None&#160;</td><td class="fielddoc"><p><span class="tt"><a class="el" href="../../d9/d7d/structmorph_1_1effects_1_1none.html" title="Effect: the action changes nothing, declared explicitly.">none</a></span> </p>
 </td></tr>
+<tr><td class="fieldname"><a id="a95c1d46008a561c5a4aff6df16f1e063a9b203b805355acb8858af13cc501b390" name="a95c1d46008a561c5a4aff6df16f1e063a9b203b805355acb8858af13cc501b390"></a>ChangesInstanceOf&#160;</td><td class="fielddoc"><p><span class="tt"><a class="el" href="../../d1/d15/structmorph_1_1effects_1_1changesInstanceOf.html" title="Effect, on a procedure only: every instance of M the procedure acquired changed.">changesInstanceOf</a>&lt;M&gt;</span> </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00124">124</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -589,7 +604,7 @@ template&lt;auto Function&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -635,7 +650,7 @@ template&lt;auto Function&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00295">295</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00332">332</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +699,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Static-init helper for <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance and no...">BRIDGE_REGISTER_EFFECTS</a></span>. </p>
+<p>Static-init helper for <span class="tt"><a class="el" href="#a59ad50411c077010fbc3bd4feab8ceef" title="Declares what action A changes: any of morph::effects::updates&lt;R&gt;, changes&lt;R&gt;, changesInstance,...">BRIDGE_REGISTER_EFFECTS</a></span>. </p>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Action</td><td>The action type; <span class="tt">ActionTraits&lt;Action&gt;</span> must be visible. </td></tr>
@@ -694,7 +709,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00317">317</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00354">354</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -754,7 +769,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00374">374</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -794,7 +809,7 @@ template&lt;typename Model, typename Action, typename... Records&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00349">349</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00386">386</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -854,7 +869,7 @@ template&lt;typename Model, typename Action, typename... Records&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00376">376</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00413">413</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -893,7 +908,65 @@ template&lt;typename Model, typename Action&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00424">424</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6a68fbd6f01fc1f443e79f995492995f" name="a6a68fbd6f01fc1f443e79f995492995f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6a68fbd6f01fc1f443e79f995492995f">&#9670;&#160;</a></span>mutableProcedureActionsRegistry()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::vector&lt; std::string &gt; &amp; morph::effects::detail::mutableProcedureActionsRegistry </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The process-level list of the action ids registered as procedures, appended to by static registrars. </p>
+<dl class="section return"><dt>Returns</dt><dd>The mutable list. </dd></dl>
+
+</div>
+</div>
+<a id="add44aed867224590857744521bd8b36a" name="add44aed867224590857744521bd8b36a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add44aed867224590857744521bd8b36a">&#9670;&#160;</a></span>registerProcedureActionOnce()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Action&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::effects::detail::registerProcedureActionOnce </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Static-init helper for <span class="tt"><a class="el" href="../../d0/d7c/procedure_8hpp.html#a68ae86c22a310acaa61df657faf06787" title="Registers FN as the procedure for action A, under the id NAME: an action of morph::procedure::Procedu...">BRIDGE_REGISTER_PROCEDURE</a></span>: records <code class="param">Action's</code> id as a procedure's, which decides which effects it may declare. </p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Action</td><td>The action type; <span class="tt">ActionTraits&lt;Action&gt;</span> must be visible. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00454">454</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -952,7 +1025,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00417">417</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00476">476</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -993,7 +1066,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when <code class="param">path</code> is at or below <code class="param">prefix</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1034,7 +1107,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when name, key, sources, privacy and tableness all match. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00526">526</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00597">597</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1080,12 +1153,12 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00536">536</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00607">607</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
-<a id="aa7791181f116e72a1a04c1e477e7092c" name="aa7791181f116e72a1a04c1e477e7092c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa7791181f116e72a1a04c1e477e7092c">&#9670;&#160;</a></span>resolve()</h2>
+<a id="a4c608582762af92a5dcfb88190cfc567" name="a4c608582762af92a5dcfb88190cfc567"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4c608582762af92a5dcfb88190cfc567">&#9670;&#160;</a></span>resolve()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1126,7 +1199,12 @@ template&lt;typename Action, typename... E&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>reclaims</em></span>&#160;)</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>reclaims</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>procedures</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -1146,6 +1224,7 @@ template&lt;typename Action, typename... E&gt; </div>
     <tr><td class="paramname">added</td><td>Every action's added effects, by action id. </td></tr>
     <tr><td class="paramname">changeTimes</td><td>Every time-derived fact. </td></tr>
     <tr><td class="paramname">reclaims</td><td>Every reclaim action. </td></tr>
+    <tr><td class="paramname">procedures</td><td>The action ids registered as procedures. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1157,12 +1236,12 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00583">583</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00656">656</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
-<a id="ae67cb459a5b457e7aa9c2712d3e978c6" name="ae67cb459a5b457e7aa9c2712d3e978c6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae67cb459a5b457e7aa9c2712d3e978c6">&#9670;&#160;</a></span>resolveForTesting()</h2>
+<a id="a86d91a68bccb3e8b4d734e5375596de0" name="a86d91a68bccb3e8b4d734e5375596de0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a86d91a68bccb3e8b4d734e5375596de0">&#9670;&#160;</a></span>resolveForTesting()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1203,7 +1282,12 @@ template&lt;typename Action, typename... E&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>reclaims</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d6/db8/structmorph_1_1effects_1_1ReclaimSource.html">ReclaimSource</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>reclaims</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>procedures</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -1223,6 +1307,7 @@ template&lt;typename Action, typename... E&gt; </div>
     <tr><td class="paramname">added</td><td>The added effects, by action id. </td></tr>
     <tr><td class="paramname">changeTimes</td><td>The time-derived facts. </td></tr>
     <tr><td class="paramname">reclaims</td><td>The reclaim actions. </td></tr>
+    <tr><td class="paramname">procedures</td><td>The action ids registered as procedures. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1234,7 +1319,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00840">840</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00940">940</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1310,7 +1395,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00863">863</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00964">964</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1346,7 +1431,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00870">870</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00971">971</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1388,7 +1473,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00879">879</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00980">980</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1430,7 +1515,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00887">887</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00988">988</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1472,7 +1557,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00895">895</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00996">996</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

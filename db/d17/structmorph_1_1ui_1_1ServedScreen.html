@@ -138,6 +138,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a9b25408db5c491874e19ad84c86ae689"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every action a query, a mutation or a model-bound node names, at any scope.  <br /></td></tr>
 <tr class="memitem:a16bb11109857b0bc25b027b02655b141" id="r_a16bb11109857b0bc25b027b02655b141"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a16bb11109857b0bc25b027b02655b141">modelTypes</a></td></tr>
 <tr class="memdesc:a16bb11109857b0bc25b027b02655b141"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every model type an alias names, at any scope.  <br /></td></tr>
+<tr class="memitem:a33a06ef2c65384a9f16805c1bf0dbbf1" id="r_a33a06ef2c65384a9f16805c1bf0dbbf1"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a33a06ef2c65384a9f16805c1bf0dbbf1">document</a></td></tr>
+<tr class="memdesc:a33a06ef2c65384a9f16805c1bf0dbbf1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The document as the registry loaded it, or the earlier load it took instead; null for an entry without a document.  <br /></td></tr>
+<tr class="memitem:ade794c8972117cce415324f226516349" id="r_ade794c8972117cce415324f226516349"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ade794c8972117cce415324f226516349">record</a></td></tr>
+<tr class="memdesc:ade794c8972117cce415324f226516349"><td class="mdescLeft">&#160;</td><td class="mdescRight">What that load asked of its catalog and was answered (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f" title="A catalog that answers as catalog does and writes every question and its answer into record.">recordingCatalog</a></span>), so a later load of the same text can take <span class="tt"><a class="el" href="#a33a06ef2c65384a9f16805c1bf0dbbf1" title="The document as the registry loaded it, or the earlier load it took instead; null for an entry withou...">document</a></span> (<span class="tt"><a class="el" href="../../d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679" title="The document bundle holds for screenId, when loading text against catalog would give it: the text is ...">servedDocument</a></span>); null for an entry without a document.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A screen as the bundle serves it. </p>
@@ -231,6 +235,42 @@ Public Attributes</h2></td></tr>
 <p>Every model type an alias names, at any scope. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a33a06ef2c65384a9f16805c1bf0dbbf1" name="a33a06ef2c65384a9f16805c1bf0dbbf1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a33a06ef2c65384a9f16805c1bf0dbbf1">&#9670;&#160;</a></span>document</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const&gt; morph::ui::ServedScreen::document</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The document as the registry loaded it, or the earlier load it took instead; null for an entry without a document. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ade794c8972117cce415324f226516349" name="ade794c8972117cce415324f226516349"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ade794c8972117cce415324f226516349">&#9670;&#160;</a></span>record</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../dc/d70/structmorph_1_1ui_1_1LoadRecord.html">LoadRecord</a> const&gt; morph::ui::ServedScreen::record</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What that load asked of its catalog and was answered (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f" title="A catalog that answers as catalog does and writes every question and its answer into record.">recordingCatalog</a></span>), so a later load of the same text can take <span class="tt"><a class="el" href="#a33a06ef2c65384a9f16805c1bf0dbbf1" title="The document as the registry loaded it, or the earlier load it took instead; null for an entry withou...">document</a></span> (<span class="tt"><a class="el" href="../../d3/d31/service_8hpp.html#a325cf55c45e644f586b6c09afd6ba679" title="The document bundle holds for screenId, when loading text against catalog would give it: the text is ...">servedDocument</a></span>); null for an entry without a document. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>

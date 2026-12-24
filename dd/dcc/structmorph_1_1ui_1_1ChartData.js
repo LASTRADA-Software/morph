@@ -6,6 +6,7 @@ var structmorph_1_1ui_1_1ChartData =
     [ "yMin", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a25776386f3c5e1aadefd4549194d2d83", null ],
     [ "yMax", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a2a26b7f74c57f59887253fa1875ea6b7", null ],
     [ "barSlot", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a1678029565e58abd038c47ed163c97eb", null ],
+    [ "stacked", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a533f89e115d3933f74f47e12fc302559", null ],
     [ "yLabel", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae183c9a85a5b5e8d7c5e49c67f02f79d", null ],
     [ "yTicks", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae2c7dbfce0c35694d5e6b74ed3e51d8e", null ],
     [ "xTicks", "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a3c7f2c302a468eb60c7507bbd9181c61", null ],

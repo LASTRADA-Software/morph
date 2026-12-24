@@ -138,12 +138,18 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a007b9a995ecc5d90b17e7a3dd42a246b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Upper bound on the exponential backoff between reconnect attempts.  <br /></td></tr>
 <tr class="memitem:a3eb7d1ba338774ed582fe26de164a4b9" id="r_a3eb7d1ba338774ed582fe26de164a4b9"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a3eb7d1ba338774ed582fe26de164a4b9">backoffMultiplier</a> = 2.0</td></tr>
 <tr class="memdesc:a3eb7d1ba338774ed582fe26de164a4b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Multiplier applied to the delay after each failed attempt.  <br /></td></tr>
+<tr class="memitem:a5459a5899fe631510da3b7b9364615f7" id="r_a5459a5899fe631510da3b7b9364615f7"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5459a5899fe631510da3b7b9364615f7">helloOnConnect</a> = true</td></tr>
+<tr class="memdesc:a5459a5899fe631510da3b7b9364615f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether to send <span class="tt">"hello"</span> on every connect, the first included.  <br /></td></tr>
+<tr class="memitem:a04a4229d2bd90e77ec966e88b9cb33e5" id="r_a04a4229d2bd90e77ec966e88b9cb33e5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a04a4229d2bd90e77ec966e88b9cb33e5">rawBody</a> = true</td></tr>
+<tr class="memdesc:a04a4229d2bd90e77ec966e88b9cb33e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityRawBody</span>, so that this backend writes bodies raw once the server's reply names it.  <br /></td></tr>
+<tr class="memitem:a1ec0e7e74aafdc73108235bca1847958" id="r_a1ec0e7e74aafdc73108235bca1847958"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a1ec0e7e74aafdc73108235bca1847958">binaryFrames</a> = true</td></tr>
+<tr class="memdesc:a1ec0e7e74aafdc73108235bca1847958"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityBinaryFrames</span>, so that this backend writes binary frames once the server's reply names it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Reconnect tuning for <span class="tt"><a class="el" href="../../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html" title="IBackend implementation that communicates with a RemoteServer over WebSocket.">QtWebSocketBackend</a></span>. </p>
 <p>Declared outside <span class="tt"><a class="el" href="../../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html" title="IBackend implementation that communicates with a RemoteServer over WebSocket.">QtWebSocketBackend</a></span> so its default initialisers are fully parsed before any constructor default argument that names <span class="tt">Config{}</span> is evaluated (same rationale as <span class="tt"><a class="el" href="../../d3/d96/structmorph_1_1offline_1_1NetworkMonitorConfig.html" title="Configuration for NetworkMonitor.">morph::offline::NetworkMonitorConfig</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00034">34</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00031">31</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ac3c821f0b4d2405c5b1b5f70640a212a" name="ac3c821f0b4d2405c5b1b5f70640a212a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac3c821f0b4d2405c5b1b5f70640a212a">&#9670;&#160;</a></span>reconnectEnabled</h2>
@@ -159,7 +165,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether to attempt automatic reconnect after an unsolicited disconnect. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00036">36</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00033">33</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -177,7 +183,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether to keep retrying when the first connect never reaches the server, on the same backoff as a reconnect. Off by default: a client that starts before its server is usually misconfigured, and failing fast says so. A process that may start before its server, such as an agent's MCP server, turns it on. While it retries, requests and private binds are held across every failed attempt and sent once one succeeds (during a reconnect, by contrast, they are rejected at the next failed attempt). The blocking structural verbs (<span class="tt">registerModel</span>, <span class="tt">registerModelWithContext</span>) are refused on this backend whatever the setting, so they neither wait for the connect nor throw because of it. Needs <span class="tt"><a class="el" href="#ac3c821f0b4d2405c5b1b5f70640a212a" title="Whether to attempt automatic reconnect after an unsolicited disconnect.">reconnectEnabled</a></span>: with that off, the first failed connect is final either way. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -195,7 +201,7 @@ Public Attributes</h2></td></tr>
 
 <p>Delay before the first reconnect attempt after a disconnect. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -213,7 +219,7 @@ Public Attributes</h2></td></tr>
 
 <p>Upper bound on the exponential backoff between reconnect attempts. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -231,7 +237,65 @@ Public Attributes</h2></td></tr>
 
 <p>Multiplier applied to the delay after each failed attempt. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5459a5899fe631510da3b7b9364615f7" name="a5459a5899fe631510da3b7b9364615f7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5459a5899fe631510da3b7b9364615f7">&#9670;&#160;</a></span>helloOnConnect</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::qt::QtWebSocketBackendConfig::helloOnConnect = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether to send <span class="tt">"hello"</span> on every connect, the first included. </p>
+<p>The reply says whether the server honours <span class="tt">"cancel"</span> and takes the raw body form. Calls made before it arrives go out as they would without it. A server that does not know <span class="tt">"hello"</span> answers with an error the backend reads as a legacy peer; any other refusal is logged and the connection carries on. Off: no <span class="tt">"hello"</span> until <span class="tt">negotiateProtocolVersion</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a04a4229d2bd90e77ec966e88b9cb33e5" name="a04a4229d2bd90e77ec966e88b9cb33e5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a04a4229d2bd90e77ec966e88b9cb33e5">&#9670;&#160;</a></span>rawBody</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::qt::QtWebSocketBackendConfig::rawBody = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityRawBody</span>, so that this backend writes bodies raw once the server's reply names it. </p>
+<p>The backend reads both body forms whatever this says. See "Raw JSON
+bodies" in docs/spec/core/wire.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1ec0e7e74aafdc73108235bca1847958" name="a1ec0e7e74aafdc73108235bca1847958"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ec0e7e74aafdc73108235bca1847958">&#9670;&#160;</a></span>binaryFrames</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::qt::QtWebSocketBackendConfig::binaryFrames = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityBinaryFrames</span>, so that this backend writes binary frames once the server's reply names it. </p>
+<p>The backend reads both opcodes whatever this says, a binary message held to the UTF-8 check a text one gets. See "Binary frames" in docs/spec/core/wire.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>

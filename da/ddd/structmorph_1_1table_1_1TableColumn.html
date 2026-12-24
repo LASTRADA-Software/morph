@@ -151,6 +151,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a91a0033b0cac67031e4d60c8915cb65c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The id of the <span class="tt">Text</span> column whose cell names this column's cell's tone (<span class="tt">neutral</span>, <span class="tt"><a class="el" href="#aab41595134bdab58b9ed80e96381ebf0" title="The column&#39;s id and kind, as the engine reads them.">info</a></span>, <span class="tt">ok</span>, <span class="tt">warn</span>, <span class="tt">err</span>); empty for none.  <br /></td></tr>
 <tr class="memitem:a302d3c73f9411e348e676a9b10389f7d" id="r_a302d3c73f9411e348e676a9b10389f7d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a302d3c73f9411e348e676a9b10389f7d">tooltip</a></td></tr>
 <tr class="memdesc:a302d3c73f9411e348e676a9b10389f7d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The id of the <span class="tt">Text</span> column whose cell is this column's cell's tooltip; empty for none.  <br /></td></tr>
+<tr class="memitem:a3785f0b8fdea56bcc4b6712288f18897" id="r_a3785f0b8fdea56bcc4b6712288f18897"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a3785f0b8fdea56bcc4b6712288f18897">detail</a></td></tr>
+<tr class="memdesc:a3785f0b8fdea56bcc4b6712288f18897"><td class="mdescLeft">&#160;</td><td class="mdescRight">The id of the <span class="tt">Text</span> column whose cell is this column's cell's detail: a tooltip no page carries, fetched for one cell when the user asks for it (rests the pointer on the cell or focuses it); empty for none. A column names a <span class="tt"><a class="el" href="#a302d3c73f9411e348e676a9b10389f7d" title="The id of the Text column whose cell is this column&#39;s cell&#39;s tooltip; empty for none.">tooltip</a></span> or a <span class="tt"><a class="el" href="#a3785f0b8fdea56bcc4b6712288f18897" title="The id of the Text column whose cell is this column&#39;s cell&#39;s detail: a tooltip no page carries,...">detail</a></span>, not both.  <br /></td></tr>
 <tr class="memitem:a406393de61f4108ca4e51a5eb5bcecb6" id="r_a406393de61f4108ca4e51a5eb5bcecb6"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../dc/de9/structmorph_1_1table_1_1EditInfo.html">EditInfo</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a406393de61f4108ca4e51a5eb5bcecb6">edit</a></td></tr>
 <tr class="memdesc:a406393de61f4108ca4e51a5eb5bcecb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The action that edits the column's cells on a model's table; none leaves the column read-only.  <br /></td></tr>
 </table>
@@ -356,6 +358,24 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a3785f0b8fdea56bcc4b6712288f18897" name="a3785f0b8fdea56bcc4b6712288f18897"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3785f0b8fdea56bcc4b6712288f18897">&#9670;&#160;</a></span>detail</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::table::TableColumn::detail</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The id of the <span class="tt">Text</span> column whose cell is this column's cell's detail: a tooltip no page carries, fetched for one cell when the user asks for it (rests the pointer on the cell or focuses it); empty for none. A column names a <span class="tt"><a class="el" href="#a302d3c73f9411e348e676a9b10389f7d" title="The id of the Text column whose cell is this column&#39;s cell&#39;s tooltip; empty for none.">tooltip</a></span> or a <span class="tt"><a class="el" href="#a3785f0b8fdea56bcc4b6712288f18897" title="The id of the Text column whose cell is this column&#39;s cell&#39;s detail: a tooltip no page carries,...">detail</a></span>, not both. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a406393de61f4108ca4e51a5eb5bcecb6" name="a406393de61f4108ca4e51a5eb5bcecb6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a406393de61f4108ca4e51a5eb5bcecb6">&#9670;&#160;</a></span>edit</h2>
 
@@ -370,7 +390,7 @@ Public Attributes</h2></td></tr>
 
 <p>The action that edits the column's cells on a model's table; none leaves the column read-only. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

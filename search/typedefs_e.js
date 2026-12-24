@@ -8,5 +8,7 @@ var searchData=
   ['polldone_5',['PollDone',['../d1/d97/classmorph_1_1ui_1_1UiClient.html#a90a8d6dbe81d4ed3034b1a00b18107c3',1,'morph::ui::UiClient']]],
   ['primarykeyof_6',['PrimaryKeyOf',['../d1/dd8/model__key_8hpp.html#a39a27a75b9820ce981a956b97243437d',1,'morph::model']]],
   ['probefunction_7',['ProbeFunction',['../db/dee/classmorph_1_1offline_1_1NetworkMonitor.html#a8c76a4cf471cef70d76876ac51bb8ff0',1,'morph::offline::NetworkMonitor']]],
-  ['proplist_8',['PropList',['../de/dd9/recording__backend_8hpp.html#a3dd8329b3b6cc583f8a24f7380ec8261',1,'morph::ui::testing::detail']]]
+  ['procedureresult_8',['ProcedureResult',['../d0/d7c/procedure_8hpp.html#a5d63d8b2d9f7aa3ba2522829fa1715a1',1,'morph::procedure::detail']]],
+  ['proceduretask_9',['ProcedureTask',['../d0/d7c/procedure_8hpp.html#a451fcc65f3bc210a68dbdd62f290e1fc',1,'morph::procedure::detail']]],
+  ['proplist_10',['PropList',['../de/dd9/recording__backend_8hpp.html#a3dd8329b3b6cc583f8a24f7380ec8261',1,'morph::ui::testing::detail']]]
 ];
