@@ -196,6 +196,7 @@ ui::Screen filesScreen() {
         auto progress = ui::ref("send.progress");
         return ui::column(
             {ui::filePicker({.label = "File", .onPick = ui::set(picked, ui::event())}).testId("file"),
+             ui::text({.text = ui::format("Picked {0}", {picked})}).testId("picked"),
              ui::button({.label = "Upload", .onClick = ui::upload(picked, receive, {.transfer = "send"})})
                  .testId("upload"),
              ui::progress(progress, "Upload progress"),
