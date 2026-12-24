@@ -590,3 +590,272 @@ TEST_CASE("ProtocolClient: a negotiation refused while down does not ask for a h
     rig.client->onOpened();
     CHECK(rig.transport.sent.empty());
 }
+
+TEST_CASE("ProtocolClient: a second start opens nothing, and a message before the connection is up settles nothing",
+          "[protocol_client][states]") {
+    Rig const rig;
+    rig.client->start();
+    CHECK(rig.transport.opens == 1);
+    auto held = makeState<ModelId>();
+    privateBind(*rig.client, held);
+    reply(*rig.client, ::morph::wire::makeOk(1, {}, 5));
+    CHECK_FALSE(held->settled.load());
+}
+
+TEST_CASE("ProtocolClient: a disconnect handler that closes the client ends it, with no reconnect armed",
+          "[protocol_client][close]") {
+    Rig const rig;
+    rig.client->onOpened();
+    rig.client->setDisconnectHandler([&] { rig.client->close(); });
+    rig.client->onClosed();
+    CHECK(rig.client->state() == ProtocolClient::State::Closed);
+    CHECK(rig.transport.armed.empty());
+    rig.client->close();
+    rig.client->cancelPending(std::make_exception_ptr(std::logic_error{"late"}));
+    CHECK(rig.client->state() == ProtocolClient::State::Closed);
+}
+
+TEST_CASE("ProtocolClient: retryFirstConnect retries nothing while reconnecting is off", "[protocol_client][states]") {
+    Rig const rig{config(/*reconnect=*/false, /*retryFirst=*/true)};
+    auto held = makeState<ModelId>();
+    privateBind(*rig.client, held);
+    rig.client->onClosed();
+    CHECK(rig.client->state() == ProtocolClient::State::Over);
+    CHECK(unsent(held));
+    CHECK(rig.transport.armed.empty());
+}
+
+TEST_CASE("ProtocolClient: the reconnect handler is posted only while connected and only with an executor",
+          "[protocol_client][handlers]") {
+    for (bool const closes : {false, true}) {
+        INFO("the connect handler closes the client: " << closes);
+        Rig const rig;
+        rig.client->onOpened();
+        rig.client->onClosed();
+        rig.client->onReconnectDue();
+        ::morph::exec::MainThreadExecutor exec;
+        bool reconnected = false;
+        rig.client->setReconnectHandler([&] { reconnected = true; }, closes ? &exec : nullptr);
+        if (closes) {
+            rig.client->setConnectHandler([&] { rig.client->close(); });
+        }
+        rig.client->onOpened();
+        exec.drain();
+        CHECK_FALSE(reconnected);
+    }
+}
+
+TEST_CASE("ProtocolClient: an event goes to the handler on its executor, and is dropped without either",
+          "[protocol_client][events]") {
+    Rig const rig;
+    rig.client->onOpened();
+    auto const event = ::morph::wire::makeEvent("resync", "{}");
+    std::vector<std::string> topics;
+    auto const record = [&](::morph::wire::EventBody const& body) { topics.push_back(body.topic); };
+    ::morph::exec::MainThreadExecutor exec;
+
+    reply(*rig.client, event);  // no handler yet
+    rig.client->setEventHandler(record, nullptr);
+    reply(*rig.client, event);
+    exec.drain();
+    CHECK(topics.empty());
+
+    rig.client->setEventHandler(record, &exec);
+    reply(*rig.client, event);
+    CHECK(topics.empty());  // posted, not run in the message's own call
+    exec.drain();
+    CHECK(topics == std::vector<std::string>{"resync"});
+
+    rig.client->setEventHandler({}, &exec);
+    reply(*rig.client, event);
+    exec.drain();
+    CHECK(topics.size() == 1U);
+}
+
+TEST_CASE("ProtocolClient: a reply that names no pending call settles nothing", "[protocol_client][replies]") {
+    Rig const rig;
+    rig.client->onOpened();
+    auto bind = makeState<ModelId>();
+    privateBind(*rig.client, bind);
+    auto const callId = rig.transport.sent.back().env.callId;
+    reply(*rig.client, ::morph::wire::makeOk(callId + 100, {}, 9));
+    CHECK_FALSE(bind->settled.load());
+    reply(*rig.client, ::morph::wire::makeOk(callId, {}, 9));
+    REQUIRE(bind->value.has_value());
+    CHECK(bind->value->v == 9U);
+}
+
+TEST_CASE("ProtocolClient: a drain cancels only the calls whose stop was requested, once each",
+          "[protocol_client][cancel]") {
+    Rig const rig;
+    rig.client->drainStops();  // before the connection: nothing to send it on
+    CHECK(rig.transport.sent.empty());
+    rig.client->onOpened();
+    answerHello(*rig.client, rig.transport, {::morph::wire::kCapabilityCancel});
+    auto const execute = [&](std::shared_ptr<::core::async::StopSource> const& stop) {
+        rig.client->execute(executeEnvelope(), makeState<std::shared_ptr<void>>(), nullptr, stop);
+        return rig.transport.sent.back().env.callId;
+    };
+    static_cast<void>(execute(nullptr));
+    static_cast<void>(execute(std::make_shared<::core::async::StopSource>()));
+    auto const stop = std::make_shared<::core::async::StopSource>();
+    auto const stopped = execute(stop);
+    auto const before = rig.transport.sent.size();
+    stop->request_stop();
+    rig.client->drainStops();
+    rig.client->drainStops();
+    REQUIRE(rig.transport.sent.size() == before + 1);
+    CHECK(rig.transport.sent.back().env.cancelCallId == stopped);
+}
+
+TEST_CASE("ProtocolClient: an execute while down is unsent, and a deregister while down sends nothing",
+          "[protocol_client][states]") {
+    Rig const rig;
+    auto exec = makeState<std::shared_ptr<void>>();
+    rig.client->execute(executeEnvelope(), exec, nullptr, nullptr);
+    CHECK(unsent(exec));
+    rig.client->deregister(ModelId{4});
+    CHECK(rig.transport.sent.empty());
+}
+
+TEST_CASE("ProtocolClient: a private bind that replaces an instance deregisters it before it registers",
+          "[protocol_client][order]") {
+    Rig rig;
+    rig.client->onOpened();
+    rig.transport.sent.clear();
+    rig.client->bind({.typeId = "M", .factory = nullptr, .contextKey = {}, .primary = {}, .current = ModelId{3}},
+                     makeState<ModelId>());
+    REQUIRE(rig.transport.kinds() == std::vector<std::string>{"deregister", "register"});
+    CHECK(rig.transport.sent.front().env.modelId == 3U);
+}
+
+TEST_CASE("ProtocolClient: a promote without a key or an instance answers its own id and sends nothing",
+          "[protocol_client][replies]") {
+    Rig rig;
+    rig.client->onOpened();
+    rig.transport.sent.clear();
+    auto keyless = makeState<ModelId>();
+    rig.client->promote({.mid = ModelId{7}, .typeId = "M", .primary = {}}, keyless);
+    auto unbound = makeState<ModelId>();
+    rig.client->promote({.mid = ModelId{}, .typeId = "M", .primary = "k"}, unbound);
+    REQUIRE(keyless->value.has_value());
+    CHECK(keyless->value->v == 7U);
+    REQUIRE(unbound->value.has_value());
+    CHECK(unbound->value->v == 0U);
+    CHECK(rig.transport.sent.empty());
+
+    // One that is sent answers the instance it named, whatever id the reply carries.
+    auto promoted = makeState<ModelId>();
+    rig.client->promote({.mid = ModelId{7}, .typeId = "M", .primary = "k"}, promoted);
+    REQUIRE(rig.transport.kinds() == std::vector<std::string>{"assign"});
+    reply(*rig.client, ::morph::wire::makeOk(rig.transport.sent.back().env.callId));
+    REQUIRE(promoted->value.has_value());
+    CHECK(promoted->value->v == 7U);
+}
+
+TEST_CASE("ProtocolClient: a listing delivers its keys, and rejects on an err reply or a body that is no list",
+          "[protocol_client][replies]") {
+    Rig const rig;
+    rig.client->onOpened();
+    auto const list = [&](::morph::wire::Envelope answer) {
+        auto state = makeState<std::vector<std::string>>();
+        rig.client->instances("M", state);
+        answer.callId = rig.transport.sent.back().env.callId;
+        reply(*rig.client, answer);
+        return state;
+    };
+    auto const listed = list(::morph::wire::makeOk(0, R"(["a","b"])"));
+    REQUIRE(listed->value.has_value());
+    CHECK(*listed->value == std::vector<std::string>{"a", "b"});
+    CHECK(failedWith<std::runtime_error>(list(::morph::wire::makeErr("refused"))));
+    CHECK(failedWith<std::runtime_error>(list(::morph::wire::makeOk(0, "7"))));
+}
+
+TEST_CASE("ProtocolClient: the hello offers what the configuration allows, and only that is used",
+          "[protocol_client][hello]") {
+    for (bool const allowed : {false, true}) {
+        INFO("allowed: " << allowed);
+        auto cfg = config();
+        cfg.rawBody = allowed;
+        cfg.binaryFrames = allowed;
+        Rig const rig{cfg};
+        rig.client->onOpened();
+        auto const offer = rig.transport.sent.front().env;
+        CHECK(::morph::wire::encode(offer).contains(::morph::wire::kCapabilityRawBody) == allowed);
+        CHECK(::morph::wire::encode(offer).contains(::morph::wire::kCapabilityBinaryFrames) == allowed);
+        answerHello(*rig.client, rig.transport,
+                    {::morph::wire::kCapabilityRawBody, ::morph::wire::kCapabilityBinaryFrames});
+        rig.client->instances("M", makeState<std::vector<std::string>>());
+        CHECK((rig.transport.sent.back().kind == FrameKind::Binary) == allowed);
+    }
+}
+
+TEST_CASE("ProtocolClient: a control call carries the client's session, and a request keeps its own",
+          "[protocol_client][session]") {
+    Rig const rig;
+    ::morph::session::Context session;
+    session.token = "client";
+    rig.client->setSession(session);
+    rig.client->onOpened();
+    privateBind(*rig.client, makeState<ModelId>());
+    CHECK(rig.transport.sent.back().env.session.token == "client");
+
+    auto env = ::morph::wire::makeInstances("M");
+    env.session.token = "caller";
+    auto answered = makeState<::morph::wire::Envelope>();
+    rig.client->request(env, answered);
+    CHECK(rig.transport.sent.back().env.session.token == "caller");
+    reply(*rig.client, ::morph::wire::makeOk(rig.transport.sent.back().env.callId, "[]"));
+    REQUIRE(answered->value.has_value());
+    CHECK(answered->value->body == "[]");
+}
+
+TEST_CASE("ProtocolClient: a control call the transport refuses to write settles as unsent",
+          "[protocol_client][drop]") {
+    Rig rig;
+    rig.client->onOpened();
+    rig.transport.accept = false;
+    auto bind = makeState<ModelId>();
+    privateBind(*rig.client, bind);
+    CHECK(unsent(bind));
+}
+
+TEST_CASE("ProtocolClient: a negotiation answers with the server's reply, and the hello of a connect with nobody",
+          "[protocol_client][hello]") {
+    Rig const rig;
+    rig.client->onOpened();
+    // The connect's own hello, refused: logged, and the connection carries on.
+    reply(*rig.client, ::morph::wire::makeErr("no hello here", rig.transport.sent.front().env.callId));
+    CHECK(rig.client->state() == ProtocolClient::State::Connected);
+
+    auto const negotiate = [&](::morph::wire::Envelope answer) {
+        auto state = makeState<::morph::wire::ProtocolNegotiationResult>();
+        rig.client->negotiate(state);
+        answer.callId = rig.transport.sent.back().env.callId;
+        reply(*rig.client, answer);
+        return state;
+    };
+    CHECK(negotiate(::morph::wire::makeOk(0, helloBody({})))->value.has_value());
+    CHECK(failedWith<std::runtime_error>(negotiate(::morph::wire::makeErr("refused"))));
+}
+
+TEST_CASE("ProtocolClient: cancelPending cancels a stoppable execute under its own session, and none unadvertised",
+          "[protocol_client][cancel]") {
+    for (bool const advertised : {false, true}) {
+        INFO("advertised: " << advertised);
+        Rig const rig;
+        rig.client->onOpened();
+        if (advertised) {
+            answerHello(*rig.client, rig.transport, {::morph::wire::kCapabilityCancel});
+        }
+        auto env = executeEnvelope();
+        env.session.token = "caller";
+        auto exec = makeState<std::shared_ptr<void>>();
+        rig.client->execute(env, exec, nullptr, std::make_shared<::core::async::StopSource>());
+        rig.client->cancelPending(std::make_exception_ptr(std::logic_error{"switched"}));
+        CHECK(failedWith<std::logic_error>(exec));
+        auto const& last = rig.transport.sent.back().env;
+        CHECK((last.kind == "cancel") == advertised);
+        CHECK(last.session.token == "caller");
+    }
+}

@@ -3,11 +3,16 @@
 // Equality of the declared-effects value types, and which differences make two record registrations unequal.
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <morph/core/bridge.hpp>
+#include <morph/core/changes.hpp>
+#include <morph/core/detail/change_coalescer.hpp>
+#include <morph/core/detail/instance_directory.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <typeindex>
 #include <vector>
@@ -93,4 +98,51 @@ TEST_CASE("an unregistered pair has no schema and no required fields", "[covc][c
     auto& dispatcher = morph::model::detail::ActionDispatcher::instance();
     CHECK(dispatcher.actionSchema("CovC_NoSuchModel", "CovC_NoSuchAction").empty());
     CHECK(dispatcher.requiredFieldsFor("CovC_NoSuchModel", "CovC_NoSuchAction") == nullptr);
+    CHECK_THROWS_AS(dispatcher.evaluate("CovC_NoSuchModel", "CovC_NoSuchAction", "{}"), std::runtime_error);
+}
+
+TEST_CASE("only an object that has the key member gives a record key, as it is written", "[covc][core][effects]") {
+    std::vector<glz::raw_json> keys;
+    for (std::string const text : {"7", "[1]", R"({"name":"x"})", R"({"id":18446744073709551615})", R"({"id":"a"})"}) {
+        eff::detail::ResultJson value;
+        REQUIRE_FALSE(glz::read_json(value, text));
+        eff::detail::collectKey(value, "id", keys);
+    }
+    REQUIRE(keys.size() == 2);
+    CHECK(keys.front().str == "18446744073709551615");
+    CHECK(keys.back().str == R"("a")");
+}
+
+TEST_CASE("a queue holding a shared body is not empty, hands that body on, and merges it with a later change",
+          "[covc][core][changes]") {
+    using morph::backend::detail::ChangeCoalescer;
+    auto const shared = std::make_shared<morph::backend::detail::SharedChanges>();
+    shared->body.records.push_back({.record = "R", .keys = std::vector<glz::raw_json>{{"1"}}});
+    shared->body.instances.push_back({.modelType = "M", .primary = "k", .instance = 3});
+    shared->keyCount = 1;
+
+    ChangeCoalescer handed;
+    CHECK(handed.empty());
+    handed.add(shared);
+    CHECK_FALSE(handed.empty());
+    CHECK(handed.keyCount() == 1);
+    CHECK(handed.share() == shared);
+    CHECK(handed.empty());
+
+    ChangeCoalescer merged;
+    merged.add(shared);
+    merged.add({.record = "R", .keys = std::vector<glz::raw_json>{{"1"}, {"2"}}}, true);
+    auto const body = merged.take();
+    REQUIRE(body.records.size() == 1);
+    REQUIRE(body.records.front().keys.has_value());
+    CHECK(body.records.front().keys->size() == 2);
+    REQUIRE(body.instances.size() == 1);
+    CHECK(body.instances.front().instance == 3);
+    CHECK(merged.empty());
+}
+
+TEST_CASE("releasing an instance the directory does not hold destroys nothing", "[covc][core][instances]") {
+    morph::backend::detail::InstanceDirectory directory;
+    CHECK(directory.release({5}) == morph::backend::detail::InstanceDirectory::Release::retained);
+    CHECK(directory.size() == 0);
 }

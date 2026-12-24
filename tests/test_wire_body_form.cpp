@@ -95,6 +95,10 @@ std::vector<std::string> escapedOnlyBodies() {
         R"( {"a":1})",
         R"({"a":1} )",
         "{\"a\":1}\n",
+        "\t{\"a\":1}",
+        "{\"a\":1}\r",
+        "]",
+        R"({"a":1}])",
         R"({"a":)",
         "abc",
         "\"unterminated",
@@ -318,4 +322,6 @@ TEST_CASE("wire body forms: decode drops whitespace after a raw scalar and refus
     CHECK_THROWS(morph::wire::decode(R"({"kind":"ok","callId":1,"body":tru})"));
     CHECK_THROWS(morph::wire::decode(R"({"kind":"ok","callId":1,"body":,"message":"m"})"));
     CHECK_THROWS(morph::wire::decode(R"({"kind":"ok","callId":1,"body":})"));
+    CHECK_THROWS(morph::wire::decode(R"({"kind":"ok","callId":1,"body":)"));
+    CHECK_THROWS(morph::wire::decode(R"({"kind":"ok","callId":1,"body":{"a":1)"));
 }

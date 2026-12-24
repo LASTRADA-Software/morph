@@ -8,10 +8,14 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <core/async/Cancellation.hpp>
+#include <core/async/StopToken.hpp>
+#include <core/async/SyncRun.hpp>
 #include <core/async/Task.hpp>
 #include <core/async/ThreadPoolExecutor.hpp>
 #include <cstdint>
 #include <exception>
+#include <future>
 #include <latch>
 #include <map>
 #include <memory>
@@ -25,6 +29,7 @@
 #include <morph/core/procedure.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
+#include <morph/core/wire.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/journal/action_log_json.hpp>
 #include <morph/journal/journal.hpp>
@@ -139,6 +144,9 @@ struct PtHold {
 struct PtSpin {
     std::int64_t id = 0;
 };
+struct PtCount {
+    std::int64_t id = 0;
+};
 
 /// A keyed account whose balance lives in the instance; the probe counts the accounts made and gone.
 struct PtAccount {
@@ -184,6 +192,12 @@ struct PtAccount {
     void onProcedureIncomplete(const Incomplete& what) { probe().hook(what.phase); }
 };
 
+/// A second keyed model, with no `onProcedureIncomplete`: one key names one instance of each model.
+struct PtVault {
+    std::int64_t coins = 0;
+    [[nodiscard]] std::int64_t execute(const PtCount& /*count*/) const { return coins; }
+};
+
 /// A model that keeps no state: a procedure gets a temporary instance of it.
 struct PtCalc {
     int factor = 2;
@@ -205,6 +219,9 @@ BRIDGE_KEY_FROM(proc_test::PtHold, &proc_test::PtHold::id);
 BRIDGE_REGISTER_ACTION(proc_test::PtAccount, proc_test::PtSpin, "PT_Spin")
 BRIDGE_KEY_FROM(proc_test::PtSpin, &proc_test::PtSpin::id);
 BRIDGE_REGISTER_MODEL(proc_test::PtCalc, "PT_Calc")
+BRIDGE_REGISTER_MODEL(proc_test::PtVault, "PT_Vault")
+BRIDGE_REGISTER_ACTION(proc_test::PtVault, proc_test::PtCount, "PT_Count")
+BRIDGE_MODEL_KEY(proc_test::PtVault, proc_test::PtCount, &proc_test::PtCount::id);
 // NOLINTEND(misc-use-internal-linkage)
 
 namespace proc_test {
@@ -262,6 +279,9 @@ struct PtSlow {
     int tag = 0;
 };
 struct PtCommitPause {
+    std::int64_t id = 0;
+};
+struct PtMixed {
     std::int64_t id = 0;
 };
 
@@ -458,6 +478,33 @@ inline core::async::Task<std::int64_t> commitPause(const PtCommitPause& action, 
     co_return co_await account.call(add, 1);
 }
 
+inline core::async::Task<int> mixed(const PtMixed& action, ProcedureContext& context) {
+    auto [calc, account, vault, again] = co_await context.acquire<PtCalc, PtAccount, PtVault, PtAccount>(
+        morph::procedure::temporary, action.id, action.id, action.id);
+    auto [held] = co_await context.acquire<PtAccount>(action.id);
+    probe().note("key " + account.primary().value_or("none") + " " + vault.primary().value_or("none"));
+    co_await account.call(add, 5);
+    co_await vault.call([](PtVault& model) { model.coins = 1; });
+    probe().note("balance " + std::to_string(co_await held.call(add, 0)));
+    try {
+        co_await again.call([](PtAccount& /*model*/) { throw std::runtime_error{"the call broke"}; });
+    } catch (const std::runtime_error& error) {
+        probe().note(error.what());
+    }
+    context.commit([&] {
+        try {
+            static_cast<void>(calc.call([](PtCalc& /*model*/) { return 1; }));
+        } catch (const std::logic_error&) {
+            probe().note("refused in commit");
+        }
+    });
+    co_await account.call([](PtAccount& /*model*/) {
+        auto const* origin = morph::session::currentOrigin();
+        probe().note("origin " + (origin == nullptr ? std::string{"none"} : origin->kind));
+    });
+    throw std::runtime_error{"apply broke"};
+}
+
 inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureContext& /*context*/) {
     probe().bodies.fetch_add(1);
     co_return 1;
@@ -484,6 +531,7 @@ BRIDGE_REGISTER_PROCEDURE(proc_test::PtBetween, proc_test::between, "PT_Between"
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtSlow, proc_test::slow, "PT_Slow")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtGuarded, proc_test::guarded, "PT_Guarded")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtCommitPause, proc_test::commitPause, "PT_CommitPause")
+BRIDGE_REGISTER_PROCEDURE(proc_test::PtMixed, proc_test::mixed, "PT_Mixed")
 BRIDGE_REGISTER_EFFECTS(proc_test::PtTransfer, morph::effects::changesInstanceOf<proc_test::PtAccount>)
 BRIDGE_REGISTER_EFFECTS(proc_test::PtFail, morph::effects::changesInstanceOf<proc_test::PtAccount>)
 // NOLINTEND(misc-use-internal-linkage)
@@ -1488,4 +1536,273 @@ TEST_CASE(
         REQUIRE(valueOf(env.exec, later.execute(proc_test::PtDeposit{.id = 371, .amount = 1})) == 1);
         probe().releaseHold->resolve(0);
     }
+}
+
+// ── A context driven on its own ──────────────────────────────────────────────
+
+namespace {
+
+/// A backend's side that answers `attachShared` only when the test does.
+struct LateHost final : morph::procedure::detail::IProcedureHost {
+    void attachShared(std::string /*typeId*/, std::string /*primary*/, Factory /*factory*/, Attached done) override {
+        attached = std::move(done);
+    }
+    void releaseShared(morph::exec::detail::ModelId mid) override { released.push_back(mid.v); }
+    [[nodiscard]] std::shared_ptr<morph::exec::detail::ModelStrands> strands() const override { return strandsOfPool; }
+    [[nodiscard]] std::shared_ptr<morph::async::detail::TimeoutScheduler> timeouts() override { return nullptr; }
+    [[nodiscard]] std::chrono::milliseconds acquireTimeout() const override { return 1s; }
+
+    Attached attached;
+    std::shared_ptr<morph::exec::detail::ModelStrands> strandsOfPool;
+    std::vector<std::uint64_t> released;
+};
+
+core::async::Task<int> awaitPending(std::shared_ptr<morph::procedure::detail::Pending<int>> pending) {
+    co_return co_await morph::procedure::detail::PendingAwaiter<int>{std::move(pending)};
+}
+
+}  // namespace
+
+TEST_CASE("a procedure run on no backend uses temporaries, retries a conflict, and acquires no keyed instance",
+          "[procedure]") {
+    morph::exec::MainThreadExecutor exec;
+    proc_test::reset(&exec);
+    Procedures host;
+    CHECK(core::async::syncRun(host.execute(proc_test::PtTemps{})) == 1);
+    CHECK(core::async::syncRun(host.execute(proc_test::PtFlaky{.conflicts = 1})) == 2);
+    CHECK_THROWS_AS(core::async::syncRun(host.execute(proc_test::PtKeep{.id = 1})), std::logic_error);
+    CHECK(probe().constructed.load() == 0);
+    proc_test::clear();
+}
+
+TEST_CASE("only the entry of the procedure an instance last ran is decorated, and its report is taken once",
+          "[procedure][journal]") {
+    morph::exec::MainThreadExecutor exec;
+    proc_test::reset(&exec);
+    Procedures host;
+    morph::journal::LogEntry entry;
+    entry.actionType = "PT_Flaky";
+    entry.outcome = morph::journal::Outcome::Failed;
+    host.decorateLogEntry(entry);
+    CHECK(entry.commit.empty());
+    CHECK_FALSE(host.takeProcedureReport().has_value());
+
+    CHECK_THROWS_AS(core::async::syncRun(host.execute(proc_test::PtFlaky{.conflicts = 0, .afterCommit = true})),
+                    morph::procedure::ProcedureApplyError);
+    morph::journal::LogEntry other;
+    other.actionType = "PT_Deposit";
+    other.outcome = morph::journal::Outcome::Failed;
+    host.decorateLogEntry(other);
+    CHECK(other.commit.empty());
+    CHECK(other.outcome == morph::journal::Outcome::Failed);
+    host.decorateLogEntry(entry);
+    CHECK(entry.commit == "committed");
+    CHECK(entry.outcome == morph::journal::Outcome::Succeeded);
+    CHECK(entry.error == "a conflict after the commit");
+
+    auto const report = host.takeProcedureReport();
+    REQUIRE(report.has_value());
+    CHECK(report->commit == "committed");
+    CHECK_FALSE(host.takeProcedureReport().has_value());
+    proc_test::clear();
+}
+
+TEST_CASE("one key names one instance of each model, a call that throws frees its handle, and commit calls nothing",
+          "[procedure]") {
+    Local env;
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const run = watch(procedures.execute(proc_test::PtMixed{.id = 401}));
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    CHECK(holds<morph::procedure::ProcedureApplyError>(run->error));
+    // The hook runs on the account alone: the vault declares none, and the temporary holds no gate.
+    CHECK(probe().notes() == std::vector<std::string>{"key 401 401", "balance 5", "the call broke",
+                                                      "refused in commit", "origin none", "hook"});
+    CHECK(probe().constructed.load() == 1);
+}
+
+TEST_CASE("a context refuses a stopped, an ended and a committing procedure", "[procedure]") {
+    auto const make = [](core::async::StopToken token) {
+        auto state = std::make_shared<morph::procedure::detail::State>();
+        state->token = std::move(token);
+        return state;
+    };
+    auto const acquire = [](morph::procedure::ProcedureContext& context) {
+        return std::get<0>(core::async::syncRun(context.acquire<proc_test::PtCalc>(morph::procedure::temporary)));
+    };
+    auto const factor = [](proc_test::PtCalc& calc) { return calc.factor; };
+
+    SECTION("a stop before the commit point ends the next acquire and the next call") {
+        core::async::StopSource stop;
+        morph::procedure::ProcedureContext context{make(stop.get_token())};
+        auto calc = acquire(context);
+        CHECK(core::async::syncRun(calc.call(factor)) == 2);
+        stop.request_stop();
+        CHECK_THROWS_AS(calc.call(factor), core::async::OperationCancelled);
+        CHECK_THROWS_AS(acquire(context), core::async::OperationCancelled);
+        // After the commit point the calls run all the same.
+        context.commit([] {});
+        CHECK(core::async::syncRun(calc.call(factor)) == 2);
+    }
+    SECTION("an ended procedure acquires, calls and commits nothing") {
+        auto const state = make({});
+        morph::procedure::ProcedureContext context{state};
+        auto calc = acquire(context);
+        state->ended = true;
+        CHECK_THROWS_AS(acquire(context), std::logic_error);
+        CHECK_THROWS_AS(calc.call(factor), std::logic_error);
+        bool committed = false;
+        CHECK_THROWS_AS(context.commit([&] { committed = true; }), std::logic_error);
+        CHECK_FALSE(committed);
+    }
+    SECTION("a commit that throws leaves the procedure committing, and it calls nothing") {
+        morph::procedure::ProcedureContext context{make({})};
+        auto calc = acquire(context);
+        CHECK_THROWS_AS(context.commit([] { throw std::runtime_error{"commit broke"}; }), std::runtime_error);
+        CHECK(context.phase() == Phase::Committing);
+        CHECK_THROWS_AS(calc.call(factor), std::logic_error);
+    }
+}
+
+TEST_CASE("an instance that arrives after the stop is given back", "[procedure]") {
+    auto const host = std::make_shared<LateHost>();
+    core::async::StopSource stop;
+    auto const state = std::make_shared<morph::procedure::detail::State>();
+    state->host = host;
+    state->token = stop.get_token();
+    morph::procedure::detail::Lease lease;
+    auto attaching = morph::procedure::detail::attach(state, &lease, {});
+    attaching.handle().resume();
+    REQUIRE(host->attached);
+    REQUIRE_FALSE(attaching.done());
+    stop.request_stop();
+    REQUIRE(attaching.done());
+    CHECK_THROWS_AS(attaching.result(), core::async::OperationCancelled);
+    CHECK_FALSE(lease.referenced);
+
+    host->attached(morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = nullptr}, nullptr);
+    CHECK(host->released == std::vector<std::uint64_t>{9});
+}
+
+TEST_CASE("a pending result settles once, and resumes a coroutine that suspended on no executor where it settles",
+          "[procedure]") {
+    auto const pending = std::make_shared<morph::procedure::detail::Pending<int>>();
+    auto waiting = awaitPending(pending);
+    waiting.handle().resume();
+    REQUIRE_FALSE(waiting.done());
+    CHECK(pending->resolve(5));
+    REQUIRE(waiting.done());
+    CHECK_FALSE(pending->resolve(6));
+    CHECK_FALSE(pending->reject(std::make_exception_ptr(std::runtime_error{"late"})));
+    CHECK(waiting.result() == 5);
+}
+
+TEST_CASE("a backend torn down while a procedure waits for a gate leaves none of its accounts", "[procedure]") {
+    Local env;
+    {
+        BridgeHandler<proc_test::PtAccount, AllowShared> holder{*env.bridge, &env.exec};
+        BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+        REQUIRE(valueOf(env.exec, holder.execute(proc_test::PtDeposit{.id = 412, .amount = 0})) == 0);
+        holdAccount(env.exec, holder, 412);
+        // 411 is created and held; 412 is waited for.
+        static_cast<void>(watch(procedures.execute(proc_test::PtTransfer{.from = 411, .to = 412, .amount = 1})));
+        REQUIRE(pumpUntil(env.exec, [] { return probe().constructed.load() == 2; }));
+        pumpFor(env.exec, 30ms);
+    }
+    env.bridge.reset();
+    probe().releaseHold->resolve(0);
+    REQUIRE(pumpUntil(env.exec, [] { return probe().destroyed.load() == probe().constructed.load(); }));
+}
+
+TEST_CASE("a procedure's calls run under the origin the server gave the execute", "[procedure][remote]") {
+    Remote env;
+    auto const ask = [&](auto const& send) {
+        auto answered = std::make_shared<std::promise<std::string>>();
+        auto answer = answered->get_future();
+        send([answered](std::string const& text) { answered->set_value(text); });
+        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        return morph::wire::decode(answer.get());
+    };
+    auto const bound = ask([&](auto reply) {
+        env.server->handle(morph::wire::encode(morph::wire::makeRegister("morph.Procedures")), std::move(reply));
+    });
+    REQUIRE(bound.kind == "ok");
+    morph::wire::Envelope execute;
+    execute.modelType = "morph.Procedures";
+    execute.modelId = bound.modelId;
+    execute.actionType = "PT_Mixed";
+    execute.body = R"({"id":402})";
+    auto const ran = ask([&](auto reply) {
+        env.server->executeWithOrigin(execute, morph::session::RunOrigin{.kind = "assistant", .text = "do it"},
+                                      std::move(reply));
+    });
+    CHECK(ran.kind == "err");
+    auto const notes = probe().notes();
+    CHECK(std::ranges::find(notes, "origin assistant") != notes.end());
+}
+
+TEST_CASE("an attempt that goes without ending gives back the gates and references it holds, and nothing else",
+          "[procedure]") {
+    using morph::backend::detail::HydrationState;
+    using morph::procedure::detail::Lease;
+    morph::exec::ThreadPoolExecutor pool{1};
+    auto const host = std::make_shared<LateHost>();
+    host->strandsOfPool = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+    std::shared_ptr<morph::model::detail::IModelHolder> const holder =
+        morph::model::detail::ModelFactory::create<proc_test::PtVault>();
+    REQUIRE(holder->actionGate().tryEnter());
+    auto const gatedNew = std::make_shared<HydrationState>();
+    auto const referencedNew = std::make_shared<HydrationState>();
+    auto const releasedNew = std::make_shared<HydrationState>();
+    {
+        morph::procedure::detail::State state;
+        state.host = host;
+        auto const lease = [&](std::uint64_t mid, std::shared_ptr<HydrationState> created) -> Lease& {
+            auto& added = *state.leases.emplace_back(std::make_unique<Lease>());
+            added.mid = {mid};
+            added.holder = holder;
+            added.created = std::move(created);
+            return added;
+        };
+        auto& gated = lease(1, gatedNew);
+        gated.gated = true;
+        gated.referenced = true;
+        lease(2, referencedNew).referenced = true;
+        lease(3, releasedNew);
+    }
+    // An instance nobody hydrated is not handed on; one the attempt had already given back is left as it was.
+    CHECK(gatedNew->poisoned());
+    CHECK(referencedNew->poisoned());
+    CHECK_FALSE(releasedNew->poisoned());
+    CHECK(host->released == std::vector<std::uint64_t>{1, 2});
+    auto const deadline = std::chrono::steady_clock::now() + 5s;
+    bool entered = false;
+    while (!entered && std::chrono::steady_clock::now() < deadline) {
+        entered = holder->actionGate().tryEnter();
+        std::this_thread::sleep_for(1ms);
+    }
+    CHECK(entered);
+}
+
+TEST_CASE("an account a procedure creates on a server gets the log the server provides, within its instance limit",
+          "[procedure][remote][journal]") {
+    std::mutex mtx;
+    std::vector<std::string> asked;
+    morph::backend::ServerConfig config;
+    config.limits.maxLiveModels = 3;  // the procedures' own instance and two accounts
+    config.logProvider = [&](std::string_view typeId,
+                             std::string_view key) -> std::shared_ptr<morph::journal::IActionLog> {
+        std::scoped_lock const lock{mtx};
+        asked.push_back(std::string{typeId} + "/" + std::string{key});
+        if (key == "422") {
+            return nullptr;
+        }
+        return std::make_shared<morph::journal::InMemoryActionLog>(morph::testing::storageOwner());
+    };
+    Remote env{std::move(config)};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const moved =
+        valueOf(env.exec, procedures.execute(proc_test::PtTransfer{.from = 421, .to = 422, .amount = 2}));
+    CHECK(moved.to == 2);
+    std::scoped_lock const lock{mtx};
+    CHECK(asked == std::vector<std::string>{"PT_Account/421", "PT_Account/422"});
 }
