@@ -94,66 +94,66 @@
     },
     {
       "file": "include/morph/core/backend.hpp",
-      "line": 1341,
+      "line": 1604,
       "source": "if (const auto* inst = _instances.find(modelId)) {",
       "reason": "Unreachable by construction given the `_changeAware`/`_instances` invariant (core audit finding BK2). `_changeAware` is an index over the instance directory: an id enters it in `createHolder` (this file, when the holder answers `isBackendChangeAware()`) in the same `_regMtx`-held critical section that files the instance, and leaves it in `deregisterModel` only when `InstanceDirectory::release` reports the instance actually destroyed. `notifyBackendChanged()` (this function) holds the same `_regMtx` while walking `_changeAware` and looking each id up at this line, so every id it walks is still live -- the null arm cannot occur without a code change that breaks that subset invariant."
     },
     {
       "file": "include/morph/core/bridge.hpp",
-      "line": 2271,
+      "line": 2287,
       "source": "if (_executeDeadline.count() <= 0 || !_timeoutScheduler) {",
       "reason": "The `!_timeoutScheduler` disjunct is unreachable by construction. `setExecuteDeadline` is the only writer of both `_executeDeadline` and `_timeoutScheduler`, and it creates `_timeoutScheduler` in the same call that makes `_executeDeadline` positive; nothing resets `_timeoutScheduler` to null afterwards (setting the deadline back to 0 only stops new calls from arming it, per that method's doc comment). So `_executeDeadline > 0 && !_timeoutScheduler` cannot hold once any positive deadline has been set."
     },
     {
-      "file": "include/morph/net/socket_backend.hpp",
-      "line": 1189,
-      "source": "default:",
-      "reason": "Unreachable except via the adjacent `Error` case it deliberately shares a body with (net audit, `socket_backend.hpp` extra finding #7). `detail::ExecuteReplyKind` is a closed 3-value enum (`Value`/`Timeout`/`Error`), all three handled explicitly above this label; `default:` exists only to satisfy this project's `-Wswitch-default`, per the source's own inline comment directly below this line. Reaching it via any value other than through the `Error` case falling through would require an out-of-range `static_cast` producing a value outside the enum's domain -- undefined behavior, not a legitimate test target."
+      "file": "include/morph/core/detail/reply_router.hpp",
+      "line": 113,
+      "source": "default:  // only for -Wswitch-default: every enumerator is named",
+      "reason": "Unreachable except through the adjacent `Error` case, which shares its body. `ExecuteReplyKind` is a closed three-value enum and the switch names all three; `default:` exists only for this project's `-Wswitch-default`. Reaching it any other way needs an out-of-range `static_cast`, which is undefined behaviour, not a test target."
     },
     {
       "file": "src/ui/document.cpp",
-      "line": 1798,
+      "line": 1824,
       "source": "default:",
       "context": "download(cmd, fields, primary, path);",
       "reason": "The default arm is unreachable: the switch names every enumerator of CommandKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is DocumentParser::command's switch over the command kinds."
     },
     {
       "file": "src/ui/document.cpp",
-      "line": 2254,
+      "line": 2280,
       "source": "default:",
       "context": "case Shape::Keys:",
       "reason": "The default arm is unreachable: the switch names every enumerator of detail::Shape, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is DocumentParser::entry's switch over a key's shape."
     },
     {
       "file": "src/ui/document.cpp",
-      "line": 5989,
+      "line": 6122,
       "source": "default:",
       "context": "if (cmd.value) {",
       "reason": "The default arm is unreachable: the switch names every enumerator of CommandKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is DocumentValidator::checkCommand's switch."
     },
     {
       "file": "src/ui/document.cpp",
-      "line": 6580,
+      "line": 6713,
       "source": "default: {",
       "reason": "The default arm is unreachable: the switch names every enumerator of NameCategory, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is ScopeResolver::ref's switch over what a name declares."
     },
     {
       "file": "src/ui/expression.cpp",
-      "line": 412,
+      "line": 380,
       "source": "default:",
       "context": "return comprehension(made, object, path);",
       "reason": "The default arm is unreachable: the switch names every enumerator of ExprKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is ExprParser::form's switch over the expression forms."
     },
     {
       "file": "src/ui/expression.cpp",
-      "line": 765,
+      "line": 735,
       "source": "default:",
       "context": "return Type::of(TypeKind::List);",
       "reason": "The default arm is unreachable: the switch names every enumerator of ExprKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is ExprChecker::check's switch."
     },
     {
       "file": "src/ui/expression.cpp",
-      "line": 1266,
+      "line": 1237,
       "source": "default:",
       "context": "return items;",
       "reason": "The default arm is unreachable: the switch names every enumerator of ExprKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is Evaluator::eval's switch."

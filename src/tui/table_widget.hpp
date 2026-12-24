@@ -186,6 +186,9 @@ public:
     /// tooltip is shown in the status line while the cell has the focus. Throws std::logic_error when @p row is not
     /// one of this table's rows.
     void setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccent const& accent) override;
+    /// A terminal has no hover: a cell asks for its detail when it takes the focus, or when its detail is offered
+    /// while it has the focus, once per row key and column until the focus moves to another cell.
+    void setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) override;
     void setColumnWindow(std::span<std::size_t const> columns, std::span<int const> offsets,
                          std::span<int const> widths, int totalWidth, std::size_t pinned) override;
     void setOnHorizontalRange(std::function<void(int scrollX, int viewport)> handler) override;
@@ -377,6 +380,8 @@ private:
     [[nodiscard]] std::vector<ui::Key> rangeTo(WidgetBase const& row) const;
     /// Every selectable key, or none when every one is selected already.
     [[nodiscard]] std::vector<ui::Key> allOrNone() const;
+    /// Whether the selection of the view leaves @p key out, counting the toggles reported since the view was set.
+    [[nodiscard]] bool viewLeavesOut(ui::Key const& key) const;
     /// The keys a range and Ctrl+A run over, in row order: while the table is windowed, every existing key but the
     /// passive ones, realized or not; otherwise the keys of the shown rows a user can reach, but the passive ones.
     [[nodiscard]] std::vector<ui::Key> selectableKeys() const;
@@ -401,6 +406,9 @@ private:
     [[nodiscard]] ui::CellLoad loadOf(WidgetBase const* row, std::size_t column) const;
     /// The tooltip of the focused cell; empty when it has none.
     [[nodiscard]] std::string focusedTooltip() const;
+    /// The focused cell's row key and column, when its accent offers a detail not asked for since the focus reached
+    /// it; none otherwise.
+    [[nodiscard]] std::optional<std::pair<ui::Key, std::size_t>> detailDue() const;
     /// Gives each row of a table over a source a slot per cell: its column's, or none.
     void slotCells(std::vector<DrawnColumn> const& drawn);
     /// The lines below the header that rows take in a table @p height lines tall: all but the status line.
@@ -455,6 +463,9 @@ private:
     std::unordered_set<ui::Key> _passiveKeys;
     /// Engaged while the selection is of the view: every row but these keys is marked, until the next `setSelection`.
     std::optional<std::vector<ui::Key>> _viewExcept;
+    /// The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    /// counts them. A key toggled twice is not one.
+    std::vector<ui::Key> _viewToggled;
     WidgetBase* _cursor = nullptr;   ///< The cursor row; null for the first shown row.
     std::optional<ui::Key> _anchor;  ///< Where a range starts: the row last clicked or toggled.
     std::size_t _cursorPlace = 0;    ///< The cursor's position among the shown rows, when last known.
@@ -542,6 +553,9 @@ private:
     std::optional<std::array<std::size_t, 4>> _cellRect;
     ui::TableStatus _status;
     std::function<void()> _onRetry;
+    std::function<void(ui::Key const&, std::size_t)> _onCellDetail;
+    /// The cell whose detail was last asked for, by row key and column.
+    std::optional<std::pair<ui::Key, std::size_t>> _detailAsked;
     int _retryX = -1;  ///< Where `[Retry]` starts on the status line; -1 while it is not drawn.
     std::function<void(std::string)> _onStatusEntry;
     /// The status line's entries as drawn: where each starts, its width and its id; the n-th is chosen by `Alt+<n>`.

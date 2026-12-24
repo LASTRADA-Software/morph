@@ -11,7 +11,7 @@ design (`docs/superpowers/specs/2026-11-09-lims-erp-design.md`) is built: module
 roles, declared authorization, scoped lists and the administration screens (decisions 21–27). Part B of the ERP
 design is built: the posting contract, the ledger (accounts, periods, entries, rates, reports) and billing (prices,
 billable lines from lab's events, invoices with approval, the edit lease, posting, the billing run) (decisions
-28–41). Models 15, actions 145, screens 19, ten of them on sample data (registered models and actions, inventory's included, and `ui::screen(` calls, tests excluded;
+28–41). Models 16, actions 150, screens 19, nine of them on sample data (registered models and actions, inventory's included, and `ui::screen(` calls, tests excluded;
 the design estimates about 16 models and 115 actions after all four parts). A
 lightweight Laboratory Information Management System:
 register samples, assign analyses, capture results with real units and
@@ -1821,11 +1821,11 @@ from the manual), and the ledger reports that as `OutOfRange`.
 The trial balance over 10^7 lines took 3,885 ms with peak memory 41 MB, one run on the same build and machine as
 above; its totals equal the independently accumulated sums exactly.
 
-### 59. Five screens run on sample data
+### 59. Four screens run on sample data
 
-The files under `screens/stub/` draw an e-signature, an instrument record, a stability study, a plate layout and an
-operations console, each from its mockup in `design/mockups/stub/`. They keep their records in their own state and call
-no model: nothing done on one reaches the lab, and the e-signature checks a password written in the screen itself. They
+The files under `screens/stub/` draw an instrument record, a stability study, a plate layout and an operations
+console, each from its mockup in `design/mockups/stub/`. They keep their records in their own state and call no model:
+nothing done on one reaches the lab. They
 are in the bundle so the whole application is in one place, and in a navigator group of their own, "Laboratory (sample
 data)", so nobody takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample
 count and search stay with the screens over the models. A screen that gets its model moves to its module's screens and
@@ -1843,8 +1843,27 @@ when it is refused anyway. What they do not do yet:
 - Receipt records no condition of the container (temperature, seal, storage location): `ReceiveSample` takes none,
   so the screen asks for none.
 - Review verifies and publishes without an e-signature.
-- The audit trail is the journal `GetAuditTrail` reads, and lims attaches no action log to `SampleModel` in the running
-  application, so there the trail is empty; the screen's test installs a log.
+
+The audit trail is the journal `GetAuditTrail` reads. The server attaches one file log, `lims_sample_actions.jsonl`, to
+every `SampleModel` instance (`attachSampleLog`), to the model and not its holder, so each action is written once; the
+log belongs to the server's main thread, and `GetAuditTrail` awaits its entries there.
+
+### 61. An e-signature is checked and stored by `SigningModel`
+
+The e-signature (`screens/lab/esignature.cpp`, id `lims.lab.esignature`) signs a record with a meaning (approved,
+reviewed, authored) and a reason, through `SignRecord`, which needs the verifier role. The signer proves it is them
+with a signing password of their own, which they set with `SetSigningPassword` and a supervisor clears with
+`ResetSigningPassword` (never their own). lims has no sign-in password, so the signing password is the only secret it
+keeps: one row per person in `org_signing_credentials`, holding a random 16-byte salt and a PBKDF2-HMAC-SHA256 digest,
+compared in constant time. Every check claims an attempt before it compares, by a conditional update of the count, so
+attempts made at once are each counted; a right password clears the count, and after five wrong ones in a row the
+person can neither sign nor change the password until a supervisor resets it. A wrong password is refused with
+`lims.sign.wrongPassword` and the attempts left; the screen sends the password and shows that refusal, and never
+judges a password itself. A signature is a row in `org_signatures`, never updated or removed.
+
+`SignRecord` and `SetSigningPassword` are registered `Loggable::No`, because a journal entry holds the whole action,
+password included, and morph has no way to journal an action with one member left out. Their record is the model's
+own tables instead. The review screen does not ask for a signature yet.
 
 ## Findings raised by this rung
 

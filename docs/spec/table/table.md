@@ -96,6 +96,8 @@ struct TableColumn {
     ColumnDisplay display;                 // how a cell's value becomes its text; see "How a column shows its cells"
     std::string tone;                      // the id of a companion column holding this cell's tone, or empty
     std::string tooltip;                   // the id of a companion column holding this cell's tooltip, or empty
+    std::string detail;                    // the id of a companion column holding this cell's detail, fetched for
+                                           // one cell when asked for, or empty; see "A cell's detail"
     std::optional<EditInfo> edit;          // the action that edits its cells on a model's table; see editing.md
 };
 
@@ -290,6 +292,39 @@ of the record to a principal who may run the action, and tells a client cache th
 value: an entry whose record is held opaquely is marked by every change of the record, keyed or not, and
 nothing is merged into it ([The client's caches](#the-clients-caches)).
 
+### Columns by session
+
+A table's columns may differ by who asks: a column a user's country adds, a column a role may not see. Nothing
+beyond what is above is needed for it, and this section states the rules it rests on.
+
+- **The description is the caller's.** The model's function runs per request with the caller's session and returns
+  that caller's description. Two callers whose descriptions differ get different `revision`s, and every page carries
+  the revision of the description it was answered against.
+- **A query is validated against the caller's description** before any cache is read: a column the description
+  lacks is `UnknownColumn`, and one `mayRead` refuses is `ColumnNotReadable`, whether named, sorted, filtered or
+  asked for distinct values. A caller therefore never sorts, filters or reads by a column its description does
+  not have, and the view cache, whose key holds the source's snapshot and `scope` but not the description, cannot
+  hand one caller's columns to another.
+- **A client follows the revision.** A page of another revision makes the client fetch the description again and
+  reset, and a refusal for an unknown or unreadable column does the same
+  ([Rows on the wire](#rows-on-the-wire), [Data levels](#data-levels)).
+- **Ids are strings, and stored state is fitted, never refused.** A stored arrangement, sort or filter that names a
+  column the caller's description lacks is **carried**: kept beside the fitted state and written back as it was,
+  so a column absent for this session keeps its place for the next one that has it
+  ([Persisted state](#persisted-state)).
+
+**Key scope.** A column id is unique within one description. Across sessions, the same id is the same column for a
+user's stored state, which is keyed by table and not by principal (a store keeps one person's state apart from
+another's itself). An id that two sessions give columns of different kinds keeps its stored sort while the column
+is sortable; a stored filter that does not compile for the kind is dropped, not carried.
+
+**Lifetime.** A client holds one description per mounted table, replaced when a page or a refusal says it is stale.
+
+**What `scope` names.** `ServedTable::scope` names the row scope and the collation, not the columns: two callers with
+different columns and the same rows share a view.
+
+The behaviour is built and tested: "Columns by session" in [Tests](#tests).
+
 ### Typed rows are a convenience
 
 A row struct still describes a table, by reflection:
@@ -477,6 +512,130 @@ usually `shown: false`, whose cell for a row is the tone's name or the tooltip's
   text is the row's tooltip ("Being edited by another user"), and it takes no cell edit
   ([`editing.md`](editing.md)). It can be selected and copied; whether an action accepts a locked row is the
   action's rule, and a `FailedRow` says so when it does not.
+
+### A cell's detail
+
+A tooltip that is costly to build and is read on hover only does not belong in every page: at 200 rows a page
+carries 200 of them per column, for the one a user may point at. A column names a **detail** for that text instead
+of a tooltip: a companion column that no page carries and that is fetched for one cell when the user asks for it.
+
+```cpp
+struct TableColumn {
+    // …
+    std::string tooltip;                   // a companion fetched with the column's pages
+    std::string detail;                    // a companion fetched for one cell when asked for
+};
+```
+
+**Rules.**
+
+- `TableColumn::detail` names a `Text` column of the description. One that names no column, or a column that is not
+  `Text`, is refused as a tooltip's companion is (`validateDisplay`, `SourceContract` naming the id).
+- A column names a `tooltip` or a `detail`, never both: `validateDisplay` refuses a column with both as
+  `SourceContract`, naming the column. A cell's tooltip then has one source on the description, and no rule is
+  needed for which of two wins.
+- A detail column is a companion: it is never shown, arranged, or listed in the column chooser and the header menus
+  (`companionColumns` lists it).
+- A detail is never fetched with a page: `columnsWithCompanions` never lists it, so no query a window sends names it.
+- A detail is fetched only for a cell the backend asked for, and only that cell: one key and one column.
+- A detail is fetched at most once per cell per record its row holds.
+- A held detail is shown only while its row holds the record it was asked under, and is realized.
+- A document's own `tooltip` for a column wins over the description's detail, as it wins over a tooltip companion:
+  the column then offers no detail.
+
+**Who decides what.** The interpreter decides which columns offer a detail (`TableSource::details`, empty for a
+column whose document part gives a tooltip). The mount owns each cell's detail: whether it offers one, the fetch,
+what is held, and when it is forgotten. A backend decides only when a cell asks: when its tooltip would show.
+
+- A cell offers a detail when its column has one, its own accent has no tooltip, and its value is valid (an invalid
+  value's tooltip says so, and wins). The mount then tells the backend the accent with `CellAccent::detail` set, and
+  the backend draws the theme's "more here" mark, as for a tooltip.
+- When a cell that offers a detail would show its tooltip (on hover after the theme's delay, or at once when it
+  takes the keyboard focus) the backend calls `TableWidget::setOnCellDetail`'s handler with the row's key and the
+  column. A backend may call it again for the same cell; the mount fetches once.
+- The mount fetches with `TableRows::fetchRows({key}, {detail})`. For a model's table that is a keyed query of the
+  table's own action naming that key and the detail column alone ([Keyed queries](#keyed-queries)); for a
+  client-mode table it is the engine's cell. It then tells the backend the accent again with the detail as its
+  tooltip and `detail` clear, and from then on the detail is the cell's tooltip and its accessible description, as
+  any tooltip is.
+
+**Why a keyed query and no action of its own.** A keyed query of `Table.<id>` already exists, is authorised per
+table, applies `mayRead`, carries the description's revision, and loads a detail column's level for the one row it
+names as a `display` level ([Data levels](#data-levels)). An action per detail would need each of these again, and
+a second place where a server's rows and a client's agree.
+
+**States of one cell's detail**, held per realized row key and column:
+
+| State | Ask (`setOnCellDetail`) | The fetch settles | The row's record changes | The row leaves the realized rows | The table unmounts |
+|---|---|---|---|---|---|
+| Not asked | Fetches; asked | — | — | — | — |
+| Asked (in flight) | Nothing | Held, or failed; the backend is told the accent | Forgotten: not asked; the fetch settles into nothing | Forgotten; the fetch settles into nothing | The fetch settles into nothing |
+| Held | Nothing (the cell offers no detail) | — | Forgotten: the cell offers its detail again | Forgotten: asked again once back in view | Gone |
+| Failed | Nothing | — | Forgotten: the cell offers its detail again | Forgotten | Gone |
+
+**Failure.** Every fetch settles, with a value or an error, and a fetch that settles after its cell's detail was
+forgotten, or after the table is gone, changes nothing.
+
+- A fetch that fails (the transport, a refusal such as `ColumnNotReadable` or `UnknownColumn`), a reply without the
+  row, and a detail cell that is not text (unloaded, or of a failed level) each make the cell's tooltip "The detail
+  could not be loaded". The cell is not asked for again until its row's record changes or it leaves the realized
+  rows, so a backend that asks on every focus cannot make a failing fetch repeat.
+- An empty detail cell leaves the cell with no tooltip and no mark.
+- Nothing is cached beyond the mount: a detail is not in the query cache or the window, and a second mount of the
+  table fetches it again.
+
+**Limits.** One key and one column per fetch, inside `maxKeys` and `maxColumns`. What the mount holds is bounded by
+the realized rows times the columns that offer a detail; nothing is held for a row that is not realized. A detail's
+text is bounded as any `Text` cell of a page is.
+
+**Key scope.** A detail is held per mounted table, by row key and column. Two mounts of one table each fetch their
+own; two columns naming one detail column each fetch it, per cell.
+
+**Decode and round trip.** `detail` is written only when it is not empty, so a description that names none has the
+JSON, and the revision, it has without this member; a description reads back equal to the one written.
+
+**Platform.** Every backend asks again for a cell that offers its detail anew, after its row took another record,
+on its next trigger. A terminal has no hover: its table asks when the cell takes the focus, and again while the
+focus stays on it once the cell, answered, offers a detail again; it shows the detail in the status line as it
+shows a focused cell's tooltip. Qt Quick asks after the style's press-and-hold interval of hover, and at once while
+the cell holds the keyboard focus.
+`RecordingBackend::askCellDetail` stands for either and calls the handler only for a cell that offers a detail.
+
+**Accessibility.** Keyboard focus asks at once, so a keyboard or screen-reader user does not wait for a hover delay.
+Until the detail arrives the cell has no accessible description, since there is no text to give; once it arrives
+it is the cell's description, announced as any tooltip is.
+
+**Not covered by the backend conformance suite.** The rule "a cell that offers a detail asks for it when its tooltip
+would show" holds for every backend, but the suite has no probe operation that rests the pointer on a cell or
+focuses one; each backend's own tests cover it. Adding that operation to `ConformanceProbe` moves the case there.
+
+### Row attributes
+
+A fact that belongs to a row and not to one of its cells (its state, a colour band, why it is locked) is a **row
+attribute**. A row attribute is a column of the description, usually `shown: false`, that something at row level
+reads. A page has no per-row sidecar for it.
+
+- **What reads them.** `TableDescription::rowTone` (the row's tone) and `rowLock` (whether the row is locked, and
+  why) name companion columns. A document's row-level parts read any column of the row by its id: the node's
+  `rowTone`, `rowLabel`, `onActivate`, and its cell menu's entries.
+- **Fetched once per row.** The window's queries name `rowTone` (unless the document gives its own) and `rowLock`
+  with every page, and so the row reads of a document's row-level parts (`TableSource::alwaysFetched`), whatever
+  the column window holds. A row attribute costs one cell per row, never one per cell in view.
+- **A row attribute is never shown or arranged**: `rowTone` and `rowLock` are companions; a column a document's
+  row-level part reads stays where its layout puts it.
+
+**Why a column and not a sidecar.** A column already has a kind, a level, `mayRead`, the generic page's encoding,
+`levelsNeeded`, the view cache and keyed refreshes. A sidecar would need each again, and a server and a client would
+have two encodings of one fact to keep in agreement. A column can also be sorted and filtered where its `sortable`
+and `filterable` allow, which a sidecar cannot. This adds no surface: `rowTone`, `rowLock` and row-level reads are
+what a table has.
+
+**Key scope.** A row attribute is a column, so its id is unique within the description, as any column's is.
+
+**A row's tone and lock are base-level columns.** `validateDisplay` refuses a `rowTone` or `rowLock` that names a
+column with a level as `SourceContract`, naming that column. A row's tone or lock never depends on data that may be
+unloaded: one that changed when a level loaded would recolour or unlock rows under the user's hands. A cell's
+companions (`tone`, `tooltip`, `detail`) may be at a level.
 
 ## The pipeline
 
@@ -3378,7 +3537,7 @@ spread reflects. *Machine B* is a Linux workstation, AMD Ryzen 5 7600X (6 cores,
 | `table/engine.hpp` | `detail::JobInput::previousUndecided`, `detail::JobResult::undecided`; `Engine::undecidedRowCount()`, `undecidedRows()` (source rows), `onUndecidedChange(std::function<void(std::size_t)>)`; `Engine::distinctValues`; `ColumnLayout::setWidth`, `widths`, `setPinned`, `pinned`, `value`, `apply`, and `rebuild` placing a column by the fitting rule. |
 | `table/query.hpp` | `TableQuery::columns`, `keys`, `distinct`, `retry`; `QueryLimits::maxColumns`, `maxKeys`, `maxSetValues`, `maxQuerySetValues`, `maxQuerySetBytes`; `ColumnLevel` and the row type's `columnLevels()`; `LevelLoaded<Row>` as a trailing parameter of `RowsSource` and the typed `apply`; `LevelsNeeded`, `levelsNeeded`; `PageRows::totalKind`, `undecided`, `awaiting`, `failed`, `indices`; `UnloadedRow`, `UnloadedLevels`; `Page::unloadedRows`, `undecided`, `awaiting`, `failed`, `indices`, `distinct`; `DistinctRequest`, `DistinctValue`, `DistinctValues`, `DateBucket`, `distinctValues`; `changeKeys`, `rowIdOf`; `PageFetch::columns`, `revision`; `RowsFetch`, `Refresh`, `RefreshPlan`; `PageWindow`'s key function, `maxKeys` and `maxColumns`; `PageWindow::visible` with columns, `superseded`, `cancelled`, `refresh`, `owed`, `invalidate`, `patch`, `unloadedLevels`, `undecided`, `awaiting`, `failed`; the specialisation `PageWindow<GenericRow>`. |
 | `table/edits.hpp` | `CellEdits::commit` refuses an unloaded cell. |
-| `table/description.hpp` | `TableColumn`, `ColumnGroupInfo`, `TableCapabilities`, `TableDescription`, `TableContext`, `ServedTable`, `GenericRow`, `GenericPage`, `ChangedRow`, `ChangedRows<fn>`, `TableOf<fn>`, `table::typed<Row>` and the model's `tableUnits` hook it calls, `table::scoped`, `table::rowScoped`, `table::derivedFrom`; the generic page's writer and reader. `ColumnDisplay`, `Rounding`, `ValueLabel`; `TableColumn::display`, `tone`, `tooltip`, `edit` and `EditInfo` ([`editing.md`](editing.md)); `TableDescription::rowTone`, `rowLock`, `bands` and `BandInfo`; `TableCapabilities::maxSortKeys`; `ResolveRequest` and the `Table.<id>.resolve` action; `ChangedRow::from`, `FailedRow`, `ChangedRows::failed`. |
+| `table/description.hpp` | `TableColumn::detail`; `TableColumn`, `ColumnGroupInfo`, `TableCapabilities`, `TableDescription`, `TableContext`, `ServedTable`, `GenericRow`, `GenericPage`, `ChangedRow`, `ChangedRows<fn>`, `TableOf<fn>`, `table::typed<Row>` and the model's `tableUnits` hook it calls, `table::scoped`, `table::rowScoped`, `table::derivedFrom`; the generic page's writer and reader. `ColumnDisplay`, `Rounding`, `ValueLabel`; `TableColumn::display`, `tone`, `tooltip`, `edit` and `EditInfo` ([`editing.md`](editing.md)); `TableDescription::rowTone`, `rowLock`, `bands` and `BandInfo`; `TableCapabilities::maxSortKeys`; `ResolveRequest` and the `Table.<id>.resolve` action; `ChangedRow::from`, `FailedRow`, `ChangedRows::failed`. |
 | `table/row_selection.hpp` | `RowSelection<fn>` and its schema's `x-selectionOf`, `SelectionPolicy`, `SelectedRows`, `resolve`, `ResolveRequest`; `RowRef<fn>` and its schema's `x-rowOf`. |
 | `table/data_source.hpp`, `table/query.hpp`, `table/engine.hpp` | `TableErrorCode::ViewChanged`; the view cache entry's membership digest; `QueryLimits::maxSelectedRows`, `maxRetained`; `TableQuery::retain`, `Page::unmatched`, `Page::viewRevision` and their generic-page members; `Engine::retain`. |
 | `ui/cell_format.hpp` | `ui::formatCell`, the one formatter of a cell's text from its column's display and the session's `ui::FormatContext`. |
@@ -3391,7 +3550,7 @@ spread reflects. *Machine B* is a Linux workstation, AMD Ryzen 5 7600X (6 cores,
 | `core/registry.hpp`, `core/effects.hpp` | `BRIDGE_REGISTER_TABLE` and its options; the actions `Table.<id>` and `Table.<id>.describe`; the table's record; `effects::updatesTable<fn>`, `effects::changesTable<fn>`; the result walk's slot for `ChangedRows<fn>`, collecting each row's `key` and `from` and no `failed` key, and its record of a holder's `openMembers()` and `partialMember()`; `ActionRecordInfo::open`, `partial`, `opaque`. `Page<Row>` declares both members. |
 | `ui/table_rows.hpp` | `SortChain`, `TableTotal`, `TableRowRef`, `TableCountsView`, `TableRows`, `EngineRows`, `WindowRows`, `ValueRowsSource`; `ui::parseMeasure`; a selection of the view, retained, busy, failed and locked rows, and key moves by `from`, in both `TableRows`; `TableCountsView::retained`, `busy`; `SessionOptions::retainHold`; the element value `selectedCountKind`. |
 | `ui/interpreter.hpp` | `Session::read`, `Session::watchRecord`, `WatchHolder`; the query cache's rules for open, partial and opaque entries; `SessionOptions::tableState`, `tableStateTimeout`, `tableStateDebounce`, `tableSettle`, `tableAwaitedRefetch`, `maxRangeRows`, `maxCopyRows`; the lowering of every table node onto `TableRows`; a table node's `cellMenu`, `headerMenu`, `retainChanged`, `headerEnabled` and element values `selectionSet`, `busyCount`; a column's display parts, `tone` and `tooltip`; a table node's `status`, `persist`, a column's `kind` and `locked`. |
-| `ui/view.hpp`, `ui/mount.hpp`, `ui/backend.hpp` | `Virtualization::columnThreshold`, `cellThreshold`, `columnOverscan`, `realizePerFrame`; `ColumnExtents`; the column window, cell pools and the frame budget; `Table::status`; `IViewBackend::copyText`; the range-selection report by view rows. |
+| `ui/view.hpp`, `ui/mount.hpp`, `ui/backend.hpp` | `TableSource::details`, `CellAccent::detail`, `TableWidget::setOnCellDetail`; `Virtualization::columnThreshold`, `cellThreshold`, `columnOverscan`, `realizePerFrame`; `ColumnExtents`; the column window, cell pools and the frame budget; `Table::status`; `IViewBackend::copyText`; the range-selection report by view rows. |
 | `ui/table_state.hpp`, `ui/table_state_model.hpp` | `PreferencesTableStateStore`; `TableStateModel` (`morph.tableState`) with its `publish` action for shared views, `TableStateOptions`. |
 | `qt_quick` and the terminal backend | Cells and header cells for columns in the window only; pinned columns; header menus, drag, resize, the sort dialog, the column chooser, the filter menu, the status line. |
 
@@ -3426,7 +3585,9 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | A partial entry is not merged into | An `updates` reply for a row of a cached page with `unloadedRows` marks the entry and leaves its value; without `unloadedRows` it merges. Mutation: the cache ignoring `partial`, which shows an unloaded member's default as a value. | `tests/test_ui_interpreter_cache.cpp` |
 | A table from a description | A model with no row type serves a table; a client given only the catalog draws its columns, sorts, filters and pages it. Mutation: a lowering that needs the node's `columns`. | `tests/table/test_table_description.cpp`; `tests/test_ui_table_model_*.cpp` |
 | A model with several tables | Two tables of one model are authorised, cached and changed apart: a principal allowed one action is refused the other; an action declaring `updatesTable` on one marks only its watchers; an action that changes two tables returns two `ChangedRows`, and each table's watchers get that table's keys; `updatesTable` without its `ChangedRows` in the result is refused when the registries resolve; one table id in two models is refused when the registries resolve. Mutation: one record for the model. | `tests/net/test_push_tables.cpp`; `tests/table/test_table_description.cpp` |
-| Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp` |
+| Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp`, `tests/table/test_table_description.cpp` |
+| A cell's detail | `validateDisplay` refuses a detail that is not a `Text` column, one that names no column, and a column with both a tooltip and a detail; `columnsWithCompanions` never lists a detail and `companionColumns` does; an empty detail is not written, so the revision of a description without one does not change. A model-backed table: no page's query names the detail; a cell offering one is marked; asking fetches a keyed query of that key and the detail column alone, once while in flight and once held; another row's is not fetched; a failed fetch says so and is not repeated; a new record forgets the detail and the next ask fetches again; a fetch asked under an older record, for a row that left the realized rows, or for an unmounted table settles into nothing, and a row back in view offers its detail again; two mounts of one table each fetch and draw their own; a document's own tooltip wins, also where it is empty. The terminal asks once on focus, again on the focused cell once it offers its detail anew, and shows the detail in the status line; Qt Quick draws the mark, asks after the hover delay and at once on focus. Mutations as each case names. | `test_table_description.cpp`; `tests/test_ui_table_model_model_table.cpp`; `tests/tui/test_tui_table.cpp`; `tests/qt_quick/test_qt_quick_table.cpp` |
+| Row attributes | A row's tone and label follow its record from hidden columns, and a locked row says why; the row's companions are named with every page whatever columns are in view; `validateDisplay` refuses a `rowTone` or `rowLock` at a level and accepts a cell's companion at one. | `tests/test_ui_cov_table_model_columns.cpp`; `tests/test_ui_table_model_model_table.cpp`; `tests/table/test_table_description.cpp` |
 | The generic page | Every kind of cell round-trips: empty, unloaded, a quantity with a factor and with none, a measure; a typed table served through `table::typed` writes the same page as the generic source of the same rows. | `test_table_description.cpp` |
 | Reading a partial page | Each rule of [Reading a partial page](#reading-a-partial-page) is broken alone on an otherwise valid page (indices out of order and repeated, an empty `levels`, unsorted or repeated levels, the base level, `failed` outside `levels`, a level both awaited and failed, a level no column has, a value at an unloaded position), and each is refused as `InvalidValue`; every shape the writer produces reads, writes back to the same bytes, and holds `null` at exactly the sidecar's positions. A typed window refuses a reply breaking a rule against its row's declared levels. Mutation: the reader skipping the base-level check, under which a page naming `""` reads with every base column unloaded. | `test_table_description.cpp` |
 | An unloaded cell is announced | Qt Quick, offscreen: a row whose unloaded cell still holds its value; the cell's accessible name is "Loading" and no node of the table is named with the value; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value. Mutation: the content left in the accessibility tree while hidden, under which the walk finds the value. | `test_qt_quick_table.cpp` |
@@ -3490,10 +3651,10 @@ with the lowering, as cases U6, F6 and F7 of [Performance](#performance).
 ## What this does not do
 
 - It does not know how a level is read. The loader is the model's function; the level cache decides when it runs.
-- It does not fetch one cell's detail on demand. A level that is never loaded in bulk and is fetched for one row
-  by a keyed query naming its column is expressible, and nothing here assumes a level is loaded for all rows.
-- It does not add row attributes. `UnloadedRow` is a sidecar keyed by row index; another per-row sidecar on `Page`
-  does not conflict with it.
+- It does not show a cell's detail before it is asked for, prefetch details for the rows in view, or cache a
+  detail beyond the mount that fetched it ([A cell's detail](#a-cells-detail)).
+- It does not carry row attributes in a per-row sidecar: a row attribute is a column
+  ([Row attributes](#row-attributes)).
 - It does not give `RowsSource<Row>` a row-level update: `setRows` notifies `Reset`. A client-mode table that
   wants exact row updates on arrival uses a `VectorSource`.
 - It does not page a forms collection or make its rows unloaded: a collection's rows arrive whole, and a
@@ -3811,4 +3972,5 @@ gate runs as an ordinary test; a timing is recorded in [Performance](#performanc
 | 9a | A column's display and `ui::formatCell`; companion columns for tone and tooltip; header units. It may land before step 4; if it lands after, step 4's lowering formats through a stand-in that 9a replaces. | The display and companion tests of [Tests](#tests) |
 | 9b | Acting on rows: `RowSelection`, `resolve` and `Table.<id>.resolve`, `viewRevision`, retained rows, `ChangedRow::from`, busy, failed and locked rows, the application's menu entries, `headerEnabled`. Needs step 4. | The selection, store selection, retained, key-change, busy, locked, menu and disabled-header tests of [Tests](#tests) |
 | 9c | `maxSortKeys` configurable up to 32, carried in the description. | "A raised sort bound" |
+| 9d | A cell's detail: `TableColumn::detail`, `TableSource::details`, `CellAccent::detail`, `TableWidget::setOnCellDetail` in every backend. Needs step 9a. | "A cell's detail" |
 | 10 | As measured: repairing a cached view in place of computing it again, local work when a window holds the whole view, a persistent tier under the level cache. | The figures that justify each |

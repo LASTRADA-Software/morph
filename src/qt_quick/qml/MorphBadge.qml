@@ -35,7 +35,22 @@ MorphWidget {
     readonly property color outlineColor: root.tone === 0 || root.quiet ? root.scheme.controlBorder
                                                                         : root.toneBorderOf(root.tone)
 
-    focusTarget: root.removable ? remove : root
+    focusTarget: root.removable && root.removeButton !== null ? root.removeButton : root
+
+    // The remove button and the dashed outline are made the first time the badge is removable or outlined in dashes:
+    // most badges are neither.
+    property Item removeButton: null
+    property Item dashedOutline: null
+    readonly property bool dashed: root.framed && root.scheme.borderDashed
+    function makeParts() {
+        if (root.removeButton === null && root.removable)
+            root.removeButton = removeComponent.createObject(content) as Item
+        if (root.dashedOutline === null && root.dashed)
+            root.dashedOutline = dashedComponent.createObject(fill) as Item
+    }
+    onRemovableChanged: root.makeParts()
+    onDashedChanged: root.makeParts()
+    Component.onCompleted: root.makeParts()
 
     function removeIt() {
         root.fire("remove", undefined)
@@ -62,6 +77,7 @@ MorphWidget {
     implicitHeight: root.removable ? root.chipHeight : label.implicitHeight + 2
 
     Rectangle {
+        id: fill
         objectName: "fill"
         anchors.fill: parent
         radius: root.round ? height / 2 : Theme.radiusBadge
@@ -69,12 +85,16 @@ MorphWidget {
                               : root.outline ? root.scheme.surface : root.toneBgOf(root.tone)
         border.width: root.framed && !root.scheme.borderDashed ? 1 : 0
         border.color: root.outlineColor
+    }
+
+    Component {
+        id: dashedComponent
 
         MorphDashedOutline {
             objectName: "dashedOutline"
-            visible: root.framed && root.scheme.borderDashed
+            visible: root.dashed
             color: root.outlineColor
-            radius: parent.radius
+            radius: fill.radius
         }
     }
 
@@ -110,9 +130,12 @@ MorphWidget {
             color: root.quiet ? root.scheme.muted : root.plain ? root.scheme.text : root.toneOf(root.tone)
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+
+    Component {
+        id: removeComponent
 
         ToolButton {
-            id: remove
             objectName: "remove"
             visible: root.removable
             focusPolicy: Qt.StrongFocus

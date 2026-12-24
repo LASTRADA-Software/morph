@@ -172,6 +172,18 @@ bool screenAdmitted(ServedScreen const& screen, ::morph::session::Context const&
     return screen.entry.available && permitsAll(authorizer, session, screen.topQueries);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the screen, then its text, as loadRepeats orders them.
+std::shared_ptr<Document const> servedDocument(ServedBundle const& bundle, std::string_view screenId,
+                                               std::string_view text, Catalog const& catalog) {
+    auto const found = std::ranges::find(
+        bundle.screens, screenId, [](ServedScreen const& screen) -> std::string const& { return screen.entry.id; });
+    if (found == bundle.screens.end() || found->document == nullptr || found->record == nullptr ||
+        !loadRepeats(*found->record, text, catalog)) {
+        return nullptr;
+    }
+    return found->document;
+}
+
 std::expected<void, Refusal> UiRegistry::addScreen(CatalogEntry entry, std::string text) {
     std::string const screenId = entry.id;
     std::size_t const size = text.size();
@@ -276,15 +288,23 @@ std::expected<void, Refusal> UiRegistry::addScreenImpl(CatalogEntry entry, std::
         return refuse(entry.id, std::move(*reason));
     }
     // A document loaded from this text against a catalog that answered every question as this registry's does is
-    // what loading it here would give, so it stands for that load.
-    std::optional<Document> own;
-    if (loaded == nullptr || record == nullptr || !loadRepeats(*record, text, _catalog)) {
-        auto fresh = loadDocumentText(text, LoadOptions{.catalog = _catalog});
+    // what loading it here would give, so it stands for that load, and its record for this load's.
+    std::shared_ptr<Document const> document;
+    std::shared_ptr<LoadRecord const> kept;
+    if (loaded != nullptr && record != nullptr && loadRepeats(*record, text, _catalog)) {
+        document = std::make_shared<Document const>(*loaded);
+        kept = std::make_shared<LoadRecord const>(*record);
+    } else {
+        auto own = std::make_shared<LoadRecord>();
+        own->text = text;
+        auto fresh = loadDocumentText(text, LoadOptions{.catalog = recordingCatalog(_catalog, own)});
         if (!fresh) {
             return std::unexpected(std::move(fresh.error()));
         }
-        loaded = &own.emplace(std::move(*fresh));
+        document = std::make_shared<Document const>(std::move(*fresh));
+        kept = std::move(own);
     }
+    loaded = document.get();
     if (loaded->id != entry.id) {
         return refuse(entry.id, "the entry's id is not the document's id `" + loaded->id + "`");
     }
@@ -301,6 +321,8 @@ std::expected<void, Refusal> UiRegistry::addScreenImpl(CatalogEntry entry, std::
                 .topQueries = named.topQueries(),
                 .actions = named.actions(),
                 .modelTypes = named.modelTypes(),
+                .document = std::move(document),
+                .record = std::move(kept),
             },
         .text = std::move(text),
         .components = {},
@@ -323,8 +345,13 @@ std::expected<void, Refusal> UiRegistry::addEntryImpl(CatalogEntry entry) {
         return refuse(entry.id, "an entry without a document is a host screen or unavailable");
     }
     _screens.push_back(Screen{
-        .served =
-            ServedScreen{.entry = std::move(entry), .hash = {}, .topQueries = {}, .actions = {}, .modelTypes = {}},
+        .served = ServedScreen{.entry = std::move(entry),
+                               .hash = {},
+                               .topQueries = {},
+                               .actions = {},
+                               .modelTypes = {},
+                               .document = {},
+                               .record = {}},
         .text = {},
         .components = {},
     });

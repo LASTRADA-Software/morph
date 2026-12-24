@@ -802,6 +802,7 @@ target_sources(morph
         include/morph/ui/host_vocabulary.hpp
         include/morph/ui/catalogue.hpp
         include/morph/ui/chart_scale.hpp
+        include/morph/ui/chart_type.hpp
         include/morph/ui/theme.hpp
         include/morph/ui/testing/memory_history.hpp
         include/morph/ui/testing/recording_backend.hpp
@@ -813,6 +814,9 @@ target_sources(morph
         include/morph/render/locale_format.hpp
         include/morph/core/file_io_ops.hpp
         include/morph/core/model_key.hpp
+        include/morph/core/model_facts.hpp
+        include/morph/core/procedure.hpp
+        include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
         include/morph/testing/step_executor.hpp
@@ -900,18 +904,22 @@ target_sources(morph
         include/morph/core/detail/completion_awaiter.hpp
         include/morph/core/detail/task_handler.hpp
         include/morph/core/detail/instance_directory.hpp
+        include/morph/core/detail/procedure_host.hpp
         include/morph/core/detail/owned_state.hpp
         include/morph/core/detail/owner_affinity.hpp
         include/morph/reactive/detail/graph.hpp
         include/morph/core/detail/owner_probe.hpp
         include/morph/core/detail/reply_router.hpp
+        include/morph/core/detail/protocol_client.hpp
         include/morph/core/detail/subscription_registry.hpp
         include/morph/core/detail/task_queue.hpp
         include/morph/core/detail/action_guard_core.hpp
+        include/morph/core/detail/client_only_mismatch.hpp
         include/morph/core/detail/result_walker.hpp
         include/morph/core/detail/watch_table.hpp
         include/morph/core/detail/change_coalescer.hpp
         include/morph/core/detail/saturating_deadline.hpp
+        include/morph/core/detail/utf8_validator.hpp
         include/morph/forms/detail/session_common.hpp
         include/morph/forms/detail/schema_name.hpp
         include/morph/forms/engine/detail/text.hpp

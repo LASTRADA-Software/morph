@@ -75,25 +75,42 @@ void FaultProxy::onClientConnection() {
         _clientSocket->deleteLater();
     }
     _clientSocket = incoming;
-    connect(_clientSocket, &QWebSocket::textMessageReceived, this, &FaultProxy::onClientTextMessage);
+    relay(_clientSocket, &FaultProxy::onClientFrame);
     connect(_clientSocket, &QWebSocket::disconnected, this, [this] { _clientSocket = nullptr; });
 
     if (_upstreamSocket == nullptr) {
         _upstreamSocket = new QWebSocket{QString{}, QWebSocketProtocol::VersionLatest, this};
         connect(_upstreamSocket, &QWebSocket::connected, this, &FaultProxy::onUpstreamConnected);
-        connect(_upstreamSocket, &QWebSocket::textMessageReceived, this, &FaultProxy::onUpstreamTextMessage);
+        relay(_upstreamSocket, &FaultProxy::onUpstreamFrame);
         _upstreamSocket->open(_upstreamUrl);
     }
 }
 
-void FaultProxy::onClientTextMessage(const QString& message) {
+void FaultProxy::relay(QWebSocket* socket, void (FaultProxy::*receive)(const Frame&)) {
+    connect(socket, &QWebSocket::textMessageReceived, this, [this, receive](const QString& message) {
+        (this->*receive)(Frame{.payload = message.toUtf8(), .binary = false});
+    });
+    connect(socket, &QWebSocket::binaryMessageReceived, this, [this, receive](const QByteArray& message) {
+        (this->*receive)(Frame{.payload = message, .binary = true});
+    });
+}
+
+void FaultProxy::send(QWebSocket& socket, const Frame& frame) {
+    if (frame.binary) {
+        socket.sendBinaryMessage(frame.payload);
+    } else {
+        socket.sendTextMessage(QString::fromUtf8(frame.payload));
+    }
+}
+
+void FaultProxy::onClientFrame(const Frame& frame) {
     // Report the request before forwarding it. This runs while the frame is
     // still in this proxy, so a rule armed from the observer is installed
     // strictly before the upstream server can produce a reply for it — the
     // race-free way to name "call k" from outside the wire layer (see
     // setRequestObserver).
     if (_requestObserver) {
-        const std::uint64_t callId = detail::executeCallIdOrZero(message);
+        const std::uint64_t callId = detail::executeCallIdOrZero(frame.payload);
         if (callId != 0) {
             _requestObserver(callId, *this);
         }
@@ -103,12 +120,12 @@ void FaultProxy::onClientTextMessage(const QString& message) {
     // supports targets the reply (server -> client) leg, matching
     // TESTING.md's "drop exactly the reply frame of call k".
     if (_upstreamSocket != nullptr && _upstreamConnected) {
-        _upstreamSocket->sendTextMessage(message);
+        send(*_upstreamSocket, frame);
     } else {
         // The upstream handshake is still in flight; a write now would be
         // dropped on the floor. Buffer instead — the very first client frame
         // (a handler's `register`) reliably lands in this window.
-        _upstreamBacklog.push_back(message);
+        _upstreamBacklog.push_back(frame);
     }
 }
 
@@ -116,20 +133,20 @@ void FaultProxy::onUpstreamConnected() {
     _upstreamConnected = true;
     auto backlog = std::move(_upstreamBacklog);
     _upstreamBacklog.clear();
-    for (const auto& message : backlog) {
-        _upstreamSocket->sendTextMessage(message);
+    for (const Frame& frame : backlog) {
+        send(*_upstreamSocket, frame);
     }
 }
 
-void FaultProxy::sendToClient(const QString& message) {
+void FaultProxy::sendToClient(const Frame& frame) {
     if (_clientSocket != nullptr) {
-        _clientSocket->sendTextMessage(message);
+        send(*_clientSocket, frame);
         ++_repliesForwarded;
     }
 }
 
-void FaultProxy::onUpstreamTextMessage(const QString& message) {
-    const std::uint64_t callId = detail::decodeCallIdOrZero(message);
+void FaultProxy::onUpstreamFrame(const Frame& frame) {
+    const std::uint64_t callId = detail::decodeCallIdOrZero(frame.payload);
     const Rule rule = ruleFor(callId);
 
     if (rule.drop) {
@@ -151,9 +168,9 @@ void FaultProxy::onUpstreamTextMessage(const QString& message) {
     const int copies = rule.duplicate ? 2 : 1;
     for (int i = 0; i < copies; ++i) {
         if (rule.delay) {
-            QTimer::singleShot(*rule.delay, this, [this, message] { sendToClient(message); });
+            QTimer::singleShot(*rule.delay, this, [this, frame] { sendToClient(frame); });
         } else {
-            sendToClient(message);
+            sendToClient(frame);
         }
     }
 }

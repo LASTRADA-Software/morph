@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
 #include <filesystem>
 #include <future>
@@ -86,6 +87,20 @@ public:
     // (garbage instead of a handshake, malformed WS frames, raw control
     // frames) that encodeWsFrame()/send() cannot produce on their own.
     void sendRaw(std::string_view bytes) { _socket.sendAll(bytes.data(), bytes.size()); }
+
+    // Sends @p env in a binary frame.
+    void sendBinary(const morph::wire::Envelope& env) {
+        sendRaw(morph::net::detail::encodeWsFrame(morph::net::detail::WsOpcode::kBinary, morph::wire::encode(env),
+                                                  /*mask=*/true));
+    }
+
+    // Bounds every later read, so a frame the server never sends fails the
+    // case instead of parking it.
+    void boundReceives(std::chrono::milliseconds timeout) {
+        if (!_socket.setRecvTimeout(timeout)) {
+            throw std::runtime_error("RawWsClient: could not bound the receive");
+        }
+    }
 
     morph::wire::Envelope receive() {
         for (;;) {
@@ -1035,14 +1050,15 @@ TEST_CASE("SocketServer: an unsolicited Pong and a Binary frame are silently ign
     RawWsClient client{wsServer.port()};
     client.sendRaw(
         morph::net::detail::encodeWsFrame(morph::net::detail::WsOpcode::kPong, "unsolicited", /*mask=*/true));
-    client.sendRaw(
-        morph::net::detail::encodeWsFrame(morph::net::detail::WsOpcode::kBinary, "somedata", /*mask=*/true));
 
-    // Neither frame gets a reply or breaks the connection: a normal request
-    // right after still works.
-    client.send(morph::wire::makeRegister("NetEchoModel"));
-    auto reg = client.receive();
-    REQUIRE(reg.kind == "ok");
+    // The Pong gets no reply and does not break the connection; a request in a
+    // binary frame right after is read as an envelope and answered.
+    auto reg = morph::wire::makeRegister("NetEchoModel");
+    reg.callId = 3;
+    client.sendBinary(reg);
+    auto const reply = client.receive();
+    REQUIRE(reply.kind == "ok");
+    CHECK(reply.callId == 3U);
 }
 
 TEST_CASE("SocketServer: a Pong written after the peer reset retires the connection", "[net][socket_server]") {
@@ -1662,4 +1678,47 @@ TEST_CASE("SocketServer: a handshake request past 64 KiB is dropped without wait
     RawWsClient probe{wsServer.port()};
     probe.send(morph::wire::makeRegister("NetEchoModel"));
     CHECK(probe.receive().kind == "ok");
+}
+
+// Mutation: drop the UTF-8 check on a binary message in SocketServer::drainFrames (the message is dispatched and
+// answered, and the connection stays open).
+TEST_CASE("SocketServer binary frames: a binary message that is not UTF-8 ends the connection",
+          "[net][socket_server][binary-frames]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool);
+    morph::net::SocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    RawWsClient client{wsServer.port()};
+    client.boundReceives(std::chrono::seconds{10});
+
+    client.sendRaw(morph::net::detail::encodeWsFrame(morph::net::detail::WsOpcode::kBinary,
+                                                     "{\"kind\":\"register\",\"modelType\":\"\xC3(\",\"callId\":4}",
+                                                     /*mask=*/true));
+    CHECK_THROWS_WITH(client.receiveFrame(), Catch::Matchers::ContainsSubstring("peer closed"));
+}
+
+TEST_CASE("SocketServer binary frames: the hello reply lists binaryFrames, and replies stay text frames",
+          "[net][socket_server][binary-frames]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool);
+    morph::net::SocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    RawWsClient client{wsServer.port()};
+    client.boundReceives(std::chrono::seconds{10});
+
+    auto hello =
+        morph::wire::makeHello(morph::wire::kProtocolVersion, {std::string{morph::wire::kCapabilityBinaryFrames}});
+    hello.callId = 1;
+    client.send(hello);
+    auto const helloReply = client.receiveFrame();
+    CHECK(helloReply.opcode == morph::net::detail::WsOpcode::kText);
+    CHECK(morph::wire::helloAdvertises(morph::wire::decode(helloReply.payload), morph::wire::kCapabilityBinaryFrames));
+
+    // This transport reads binary frames and writes text ones.
+    auto reg = morph::wire::makeRegister("NetEchoModel");
+    reg.callId = 2;
+    client.sendBinary(reg);
+    auto const reply = client.receiveFrame();
+    CHECK(reply.opcode == morph::net::detail::WsOpcode::kText);
+    CHECK(morph::wire::decode(reply.payload).kind == "ok");
 }

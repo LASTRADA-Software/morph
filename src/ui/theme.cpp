@@ -60,20 +60,33 @@ bool holdsAlias(Json const& json) {
     return false;
 }
 
+/// @brief Reads a measure: an object of a number `value` and a `unit`, one of @p units.
+/// @param value The value.
+/// @param units The units it may have.
+/// @return The number and the unit, or nothing when it is no such measure.
+std::optional<std::pair<double, std::string_view>> measureOf(Json const& value,
+                                                             std::array<std::string_view, 2> const& units) {
+    auto const* const object = std::get_if<Json::object_t>(&value.data);
+    Json const* const number = object != nullptr ? memberOf(*object, "value") : nullptr;
+    Json const* const unit = object != nullptr ? memberOf(*object, "unit") : nullptr;
+    auto const amount = number != nullptr ? numberOf(*number) : std::nullopt;
+    auto const* const unitText = unit != nullptr ? std::get_if<std::string>(&unit->data) : nullptr;
+    // NOLINTNEXTLINE(readability-qualified-auto): an iterator, which only some standard libraries make a pointer.
+    auto const known = unitText != nullptr ? std::ranges::find(units, *unitText) : units.end();
+    if (!amount || known == units.end()) {
+        return std::nullopt;
+    }
+    return std::pair{*amount, *known};
+}
+
 /// @brief Checks a `dimension` or a `duration`: an object of a number `value` and a known `unit`.
 /// @param type  `dimension` or `duration`.
 /// @param value The value.
 /// @return Why it is not one, or nothing.
 std::optional<std::string> checkMeasure(std::string_view type, Json const& value) {
     bool const dimension = type == "dimension";
-    auto const* const object = std::get_if<Json::object_t>(&value.data);
-    Json const* const number = object != nullptr ? memberOf(*object, "value") : nullptr;
-    Json const* const unit = object != nullptr ? memberOf(*object, "unit") : nullptr;
-    auto const* const unitText = unit != nullptr ? std::get_if<std::string>(&unit->data) : nullptr;
-    std::array<std::string_view, 2> const units =
-        dimension ? std::array<std::string_view, 2>{"px", "rem"} : std::array<std::string_view, 2>{"ms", "s"};
-    bool const known = unitText != nullptr && std::ranges::find(units, *unitText) != units.end();
-    if (number != nullptr && numberOf(*number) && known) {
+    if (measureOf(value, dimension ? std::array<std::string_view, 2>{"px", "rem"}
+                                   : std::array<std::string_view, 2>{"ms", "s"})) {
         return std::nullopt;
     }
     return dimension ? std::string{"a dimension is an object of a number value and the unit px or rem"}
@@ -102,10 +115,7 @@ std::optional<std::string> checkFontWeight(Json const& value) {
         return *number >= 1.0 && *number <= 1000.0 ? std::nullopt
                                                    : std::optional<std::string>{"a weight is 1 to 1000"};
     }
-    auto const* const name = std::get_if<std::string>(&value.data);
-    return name != nullptr && std::ranges::find(kFontWeights, *name) != kFontWeights.end()
-               ? std::nullopt
-               : std::optional<std::string>{"not a font weight"};
+    return weightOf(value) ? std::nullopt : std::optional<std::string>{"not a font weight"};
 }
 
 std::optional<std::string> checkTokenValue(std::string_view type, Json const& value) {
@@ -730,24 +740,11 @@ std::optional<double> numberOf(Json const& json) {
 }
 
 std::optional<double> pixelsOf(Json const& json) {
-    auto const* const object = std::get_if<Json::object_t>(&json.data);
-    if (object == nullptr) {
+    auto const measure = measureOf(json, {"px", "rem"});
+    if (!measure) {
         return std::nullopt;
     }
-    Json const* const value = memberOf(*object, "value");
-    Json const* const unit = memberOf(*object, "unit");
-    auto const length = value != nullptr ? numberOf(*value) : std::nullopt;
-    auto const* const unitText = unit != nullptr ? std::get_if<std::string>(&unit->data) : nullptr;
-    if (!length || unitText == nullptr) {
-        return std::nullopt;
-    }
-    if (*unitText == "px") {
-        return length;
-    }
-    if (*unitText == "rem") {
-        return *length * kPixelsPerRem;
-    }
-    return std::nullopt;
+    return measure->second == "rem" ? measure->first * kPixelsPerRem : measure->first;
 }
 
 std::optional<Rgba> hexColor(std::string_view text) {
@@ -849,30 +846,45 @@ std::optional<Rgba> colorOf(Json const& json) {
 }
 namespace detail {
 
-std::optional<std::string> checkShadow(Json const& value) {
-    auto const one = [](Json const& layer) {
-        auto const* const object = std::get_if<Json::object_t>(&layer.data);
-        if (object == nullptr) {
-            return false;
-        }
-        Json const* const color = memberOf(*object, "color");
-        if (color == nullptr || !colorOf(*color)) {
-            return false;
-        }
-        return std::ranges::all_of(std::array<std::string_view, 4>{"offsetX", "offsetY", "blur", "spread"},
-                                   [object](std::string_view name) {
-                                       Json const* const length = memberOf(*object, name);
-                                       return length != nullptr && !checkMeasure("dimension", *length);
-                                   });
-    };
-    if (auto const* const layers = std::get_if<Json::array_t>(&value.data)) {
-        if (!layers->empty() && std::ranges::all_of(*layers, one)) {
-            return std::nullopt;
-        }
-    } else if (one(value)) {
+namespace {
+
+/// @brief Reads one layer of a `shadow`: an object of a `color` and the dimensions `offsetX`, `offsetY`, `blur` and
+///        `spread`.
+/// @param layer The layer.
+/// @return The layer with its dimensions in pixels, or nothing when it is not one.
+std::optional<ThemeShadow> shadowLayerOf(Json const& layer) {
+    auto const* const object = std::get_if<Json::object_t>(&layer.data);
+    if (object == nullptr) {
         return std::nullopt;
     }
-    return std::string{"a shadow is an object of a colour and the dimensions offsetX, offsetY, blur and spread"};
+    Json const* const color = memberOf(*object, "color");
+    auto const rgba = color != nullptr ? colorOf(*color) : std::nullopt;
+    auto const length = [object](std::string_view name) -> std::optional<double> {
+        Json const* const member = memberOf(*object, name);
+        return member != nullptr ? pixelsOf(*member) : std::nullopt;
+    };
+    auto const x = length("offsetX");
+    auto const y = length("offsetY");
+    auto const blur = length("blur");
+    auto const spread = length("spread");
+    if (!rgba || !x || !y || !blur || !spread) {
+        return std::nullopt;
+    }
+    return ThemeShadow{.color = *rgba, .offsetX = *x, .offsetY = *y, .blur = *blur, .spread = *spread};
+}
+
+}  // namespace
+
+std::optional<std::string> checkShadow(Json const& value) {
+    auto const* const layers = std::get_if<Json::array_t>(&value.data);
+    bool const valid =
+        layers != nullptr
+            ? !layers->empty() &&
+                  std::ranges::all_of(*layers, [](Json const& layer) { return shadowLayerOf(layer).has_value(); })
+            : shadowLayerOf(value).has_value();
+    return valid ? std::nullopt
+                 : std::optional<std::string>{
+                       "a shadow is an object of a colour and the dimensions offsetX, offsetY, blur and spread"};
 }
 
 std::optional<double> weightOf(Json const& value) {
@@ -1145,31 +1157,11 @@ std::optional<std::string> checkTheme(ThemeIndex const& index, TokenFileLookup c
 namespace detail {
 
 std::optional<ThemeShadow> shadowOf(Json const& json) {
-    Json const* layer = &json;
-    if (auto const* const layers = std::get_if<Json::array_t>(&json.data)) {
-        if (layers->empty()) {
-            return std::nullopt;
-        }
-        layer = &layers->front();
+    auto const* const layers = std::get_if<Json::array_t>(&json.data);
+    if (layers == nullptr) {
+        return shadowLayerOf(json);
     }
-    auto const* const object = std::get_if<Json::object_t>(&layer->data);
-    if (object == nullptr) {
-        return std::nullopt;
-    }
-    Json const* const color = memberOf(*object, "color");
-    auto const rgba = color != nullptr ? colorOf(*color) : std::nullopt;
-    auto const length = [object](std::string_view name) -> std::optional<double> {
-        Json const* const member = memberOf(*object, name);
-        return member != nullptr ? pixelsOf(*member) : std::nullopt;
-    };
-    auto const x = length("offsetX");
-    auto const y = length("offsetY");
-    auto const blur = length("blur");
-    auto const spread = length("spread");
-    if (!rgba || !x || !y || !blur || !spread) {
-        return std::nullopt;
-    }
-    return ThemeShadow{.color = *rgba, .offsetX = *x, .offsetY = *y, .blur = *blur, .spread = *spread};
+    return layers->empty() ? std::nullopt : shadowLayerOf(layers->front());
 }
 
 std::vector<std::string> familiesOf(Json const& json) {

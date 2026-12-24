@@ -408,6 +408,18 @@ TEST_CASE("base rule: an upload is only a file the person just chose", "[ui][cus
                           R"("kind":"button","label":"Attach","onClick")"));
         REQUIRE(refusal);
     }
+    // A drop zone's onDrop receives the dropped file; a drag-and-drop target's onDrop receives a dragged item.
+    SECTION("the dropped file, from a drop zone") {
+        CHECK_FALSE(rule(replaced(baseScreen("custom:mine"), R"("kind":"filePicker","label":"Attach","onPick")",
+                                  R"("kind":"dropZone","onDrop")")));
+    }
+    SECTION("the event of a drop target") {
+        auto const refusal =
+            rule(replaced(replaced(baseScreen("custom:mine"), R"({"kind":"filePicker","label":"Attach","onPick":[)",
+                                   R"({"kind":"text","text":"Attach","drop":{"accepts":"row","onDrop":[)"),
+                          R"("as":"ref"}]})", R"("as":"ref"}]}})"));
+        REQUIRE(refusal);
+    }
     SECTION("the picked file, nested in a seq") {
         auto const refusal =
             rule(replaced(replaced(baseScreen("custom:mine"), R"("onPick":[)", R"("onPick":[{"seq":[)"),

@@ -57,6 +57,15 @@ file side channel, the watcher, and the schemas of every model the catalog names
   `ui-hello` again on each reconnect and calls its `onConnected` listeners.
 - `LocalSource(LocalApp, LocalSetup)` runs a linked application in-process: its models over a `LocalBackend`, its
   bundle answered by a `UiService` in the same process and verified by the same client as a remote one.
+- **An in-process application's models are scoped to its `LocalApp`.** `LocalApp::dispatcher` and `LocalApp::registry`,
+  when set, are the only place a `LocalSource` over it, and `makeLocalServer`'s server, resolve a model or action by id:
+  the bridge's raw calls and bindings, the schemas, `ui-evaluate`. A model registered on one application's pair is
+  never reached by another source in the process, and two applications may register the same model id, each with its
+  own. Unset, each is the process's (`model::detail::defaultDispatcher()`, `defaultRegistry()`), where
+  `BRIDGE_REGISTER_ACTION` and `BRIDGE_REGISTER_MODEL` register, so an application that does not set them is unchanged.
+  Not scoped: the record and effects declarations (`BRIDGE_REGISTER_RECORD`, `BRIDGE_REGISTER_EFFECTS`) and the result
+  slots, which are process-wide and register at static initialisation. A custom `Source` gives its pair through
+  `Transport::dispatcher` and `Transport::registry`.
 - `makeSource(args, apps)` answers the one the arguments name; an `--app` that names no linked application is
   refused, naming the linked ones.
 - `signIn(principal, token, done)` and `signOut(done)` install a session and reload the catalog for it; `poll`
@@ -70,6 +79,13 @@ file side channel, the watcher, and the schemas of every model the catalog names
   each screen the source lists, loaded against the current catalog facts the first time it is asked for after a
   bundle or catalog load, and kept until the next. A document that does not load is answered null and handed to
   `onRefused`. A shell of the application's own mounts with it and the same source.
+- **An in-process source mounts its registry's load.** A source whose bundle a `UiService` in the same process serves
+  (`inProcessBundle()`; `LocalSource`, which keeps the bundle it built) does not load a screen's text again when
+  `ui::servedDocument` answers the registry's document for it: the text is the one the registry loaded and the
+  source's catalog, schemas included, answers every question of that load the same way
+  ([service.md](../ui/service.md#the-registry)). Otherwise it loads the text, so a changed text or a catalog that
+  answers otherwise, a schema the client is answered differently included, is loaded and checked again, and a rule
+  that refuses it reports it as before. A `RemoteSource` always loads.
 
 ## Transports
 
@@ -146,9 +162,12 @@ context handler (`Session::setContextHandler`, `setContextOffered`): it refuses 
 the page shows a busy widget until then. Every reply that fails is reported through `onProblem`. A sign-in or sign-out
 rebuilds the frame and the root and clears the context.
 
-An app document that does not load, or that the interpreter refuses, is reported through `onProblem`, and the
-screens mount without it. A development reload that changes the app document loads and reports it, and the new
-document takes effect at the next frame build (a sign-in or sign-out); the root is not remounted in place.
+Every screen the source lists is loaded when the shell mounts and after each bundle load, through
+`Source::documents`, so an in-process source's registry load stands for it when it would repeat; a screen that does
+not load is reported through `onProblem` then, not when it is first opened, and is left out. An app document that
+does not load, or that the interpreter refuses, is reported through `onProblem`, and the screens mount without it.
+A development reload that changes the app document loads and reports it, and the new document takes effect at the
+next frame build (a sign-in or sign-out); the root is not remounted in place.
 
 The shell sets `{"env": "widthClass"}` from its view backend: before the first mount it writes
 `backend.widthClass()` into the session (`Session::setEnvironmentValue`), then registers the backend's

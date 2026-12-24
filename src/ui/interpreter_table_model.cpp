@@ -182,6 +182,8 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                 units.byDimension.insert(chosen->second.begin(), chosen->second.end());
             }
         }
+        // A document's own tooltip wins over the description's detail, as over its tooltip companion.
+        source.details.push_back(exprs.tooltip ? std::string{} : described.detail);
         shown->push_back(std::move(display));
         displayUnits->push_back(std::move(units));
         cellExprs->push_back(std::move(exprs));
@@ -556,9 +558,9 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     // Held by the table's handlers; a range's reply, which may come after the table is gone, holds it weakly, so it
     // keeps no scope of the screen alive.
     auto const select = std::make_shared<std::function<void(std::vector<Key> const&)>>(selectRows);
-    // While the selection is of the view, the backend marks every row but `except`. A `Ctrl`+click reports the keys
-    // now selected among the rows it holds: each held key absent from the report is left out, each present one is
-    // selected again. A plain click ends the selection of the view.
+    // While the selection is of the view, the backend marks every row but `except`. A `Ctrl`+click reports every key
+    // the backend knows that is now marked: each held key absent from the report is left out, each present one is
+    // selected again. A plain click, a range and Ctrl+A end the selection of the view.
     options.keyMoves = slotProp<KeyMoves>([&model] { return model.keyMoves.get(); });
     options.selectionView = slotProp<std::optional<std::vector<Key>>>([&model]() -> std::optional<std::vector<Key>> {
         auto const& view = model.viewSelection.get();
@@ -1164,9 +1166,12 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
                                                            Bindings const* bindings, std::optional<std::string>& unit,
                                                            detail::ChartAxisKinds& kinds, ChartScale xScale,
                                                            ChartScale yScale) {
-    // A chart is a picture of a few hundred values; a larger set is a table's.
-    static constexpr std::size_t kMaxPoints = 1000;
     FormatContext const& format = scope.formatting();
+    std::string_view const style = series.name("style");
+    // A line or a scatter is reduced to what its pixels show, so it reads many points; each bar, bin and box is drawn,
+    // so those read as many as are drawn. An application type reads its points as a line does.
+    bool const reducible = style.empty() || style == "line" || style == "scatter" || style.contains('.');
+    std::size_t const limit = reducible ? kChartMaxRead : kChartMaxBins;
     ExprPtr const pointsExpr = series.prop("points");
     Value const listed = evalIn(scope, bindings, pointsExpr);
     ValueList const* const list = listed.asList();
@@ -1177,15 +1182,21 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
         }
         return {};
     }
-    std::size_t const first = list->size() > kMaxPoints ? list->size() - kMaxPoints : 0;
+    std::size_t const first = list->size() > limit ? list->size() - limit : 0;
     if (first > 0) {
-        report(pointsExpr->path, "a series draws its last 1000 points");
+        report(pointsExpr->path, reducible ? "a line or scatter series reads its last 100000 points"
+                                           : "a series draws its last 1000 points");
     }
     ExprPtr const yExpr = series.prop("y");
     ExprPtr const xExpr = series.prop("x");
     ExprPtr const labelExpr = series.prop("xLabel");
     ExprPtr const toneExpr = series.prop("tone");
     ExprPtr const noteExpr = series.prop("note");
+    ExprPtr const xToExpr = series.prop("xTo");
+    bool const histogram = style == "histogram";
+    bool const box = style == "box";
+    // The upper edge of the last bin kept, which the next bin may not start below.
+    std::optional<math::Rational> lastEdge;
     std::vector<detail::ChartRawPoint> points;
     for (std::size_t index = first; index < list->size(); ++index) {
         ScopeEnv const env{scope, bindings, &list->at(index)};
@@ -1217,12 +1228,91 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
                 continue;
             }
         }
+        if (histogram && !chartBin(point, *xToExpr, env, kinds, lastEdge)) {
+            continue;
+        }
+        if (box && point.y && !chartBox(point, series, env, unit, yScale)) {
+            continue;
+        }
         point.xLabel = labelExpr ? textOf(evaluate(*labelExpr, env), format) : std::string{};
         point.note = noteExpr ? textOf(evaluate(*noteExpr, env), format) : std::string{};
         point.tone = toneExpr ? chartToneOf(evaluate(*toneExpr, env), toneExpr->path) : std::nullopt;
         points.push_back(std::move(point));
     }
-    return points;
+    if (!reducible || points.size() <= kChartMaxDrawn) {
+        return points;
+    }
+    std::vector<ChartReduceItem> items;
+    items.reserve(points.size());
+    for (detail::ChartRawPoint const& point : points) {
+        items.push_back(ChartReduceItem{.x = point.x, .y = point.y, .marked = point.tone || !point.note.empty()});
+    }
+    std::vector<detail::ChartRawPoint> reduced;
+    for (std::size_t const index : chartReduce(items)) {
+        reduced.push_back(std::move(points.at(index)));
+    }
+    return reduced;
+}
+
+bool ScreenCore::chartBin(detail::ChartRawPoint& point, Expr const& xTo, ScopeEnv const& env,
+                          detail::ChartAxisKinds& kinds, std::optional<math::Rational>& lastEdge) {
+    Value const edge = evaluate(xTo, env);
+    point.xTo = chartPosition(edge, xTo.path, kinds);
+    if (!point.xTo || !point.x) {
+        return false;
+    }
+    if (!(*point.x < *point.xTo)) {
+        report(xTo.path, "a histogram bin's `x` is below its `xTo`; this bin is left out");
+        return false;
+    }
+    if (lastEdge && *point.x < *lastEdge) {
+        report(xTo.path, "a histogram's bins ascend without overlapping; this bin is left out");
+        return false;
+    }
+    if (point.y && point.y->numerator < 0) {
+        report(xTo.path, "a histogram bin's `y` is not below 0; this bin is left out");
+        return false;
+    }
+    lastEdge = point.xTo;
+    return true;
+}
+
+bool ScreenCore::chartBox(detail::ChartRawPoint& point, DocNode const& series, ScopeEnv const& env,
+                          std::optional<std::string>& unit, ChartScale yScale) {
+    std::array<std::optional<math::Rational>, 4> parts;
+    std::array<char const*, 4> const keys = {"low", "q1", "q3", "high"};
+    bool gap = false;
+    for (std::size_t at = 0; at < keys.size(); ++at) {
+        ExprPtr const expr = series.prop(keys.at(at));
+        Value const value = evaluate(*expr, env);
+        if (value.isNull()) {
+            gap = true;
+            continue;
+        }
+        std::optional<math::Rational> const part = chartMagnitude(value, expr->path, unit);
+        if (!part) {
+            return false;
+        }
+        if (yScale == ChartScale::Log && part->numerator <= 0) {
+            report(expr->path, kChartLogRefusal);
+            return false;
+        }
+        parts.at(at) = part;
+    }
+    // A box with a part missing is a gap, as a `null` `y` is.
+    if (gap) {
+        point.y.reset();
+        return true;
+    }
+    auto const& [whiskerLow, boxLow, boxHigh, whiskerHigh] = parts;
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): with no gap, every part and `y` hold a value.
+    if (*whiskerHigh < *boxHigh || *boxHigh < *point.y || *point.y < *boxLow || *boxLow < *whiskerLow) {
+        report(series.prop("y")->path, "a box's `low`, `q1`, `y`, `q3` and `high` ascend; this box is left out");
+        return false;
+    }
+    point.box = detail::ChartRawBox{.low = *whiskerLow, .q1 = *boxLow, .q3 = *boxHigh, .high = *whiskerHigh};
+    // NOLINTEND(bugprone-unchecked-optional-access)
+    return true;
 }
 
 }  // namespace morph::ui::detail

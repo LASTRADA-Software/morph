@@ -22,6 +22,8 @@
 #include <morph/core/executor.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
+#include <morph/ui/author.hpp>
+#include <morph/ui/document.hpp>
 #include <morph/ui/frontend.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/service_client.hpp>
@@ -1038,5 +1040,117 @@ TEST_CASE(
 
     // Not a reference: the host cannot say, so it does not take the request.
     CHECK_FALSE(host.fetchFile(morph::ui::Value{}, 1024, [](std::expected<morph::ui::InlineFile, std::string>) {}));
+    source.close();
+}
+
+namespace {
+
+/// A table over `Paged_List`, whose schema the registry's catalog gives a query member marked `x-table` and the
+/// client, whose process registers no `Paged_Model`, gives none.
+constexpr std::string_view kPaged =
+    R"({"vocab":"ui/1","id":"paged","models":{"pages":{"type":"Paged_Model"}},)"
+    R"("view":{"kind":"table","id":"list","model":"pages","action":"Paged_List","key":{"row":"id"},)"
+    R"("columns":[{"id":"id"},{"id":"name"}]}})";
+
+/// The registry's catalog for `kPaged`: `Paged_List` of `Paged_Model`, with a query member marked `x-table`.
+morph::ui::Catalog pagedCatalog() {
+    morph::ui::Catalog catalog;
+    catalog.model = [](std::string_view typeId) -> std::optional<morph::ui::ModelInfo> {
+        return typeId == "Paged_Model" ? std::optional<morph::ui::ModelInfo>{morph::ui::ModelInfo{}} : std::nullopt;
+    };
+    catalog.action = [](std::string_view actionId) -> std::optional<morph::ui::ActionInfo> {
+        if (actionId != "Paged_List") {
+            return std::nullopt;
+        }
+        morph::ui::ActionInfo info;
+        info.modelType = "Paged_Model";
+        return info;
+    };
+    catalog.schema = [](std::string_view actionId) -> std::optional<std::string> {
+        if (actionId != "Paged_List") {
+            return std::nullopt;
+        }
+        return std::string{R"({"type":"object","properties":{"query":{"type":"object","x-table":true}}})"};
+    };
+    return catalog;
+}
+
+/// `kPaged` beside `probe.other`, registered against `pagedCatalog`.
+std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> pagedBundle() {
+    morph::ui::UiRegistry served{morph::ui::ApplicationInfo{.id = "probe", .version = "1"}, pagedCatalog()};
+    for (auto const& [screenId, text] : {std::pair{"paged", kPaged}, std::pair{"probe.other", probe::kOther}}) {
+        morph::ui::CatalogEntry entry;
+        entry.id = screenId;
+        if (auto added = served.addScreen(std::move(entry), std::string{text}); !added) {
+            return std::unexpected(std::move(added.error()));
+        }
+    }
+    return served.build();
+}
+
+}  // namespace
+
+// Spec rule: an in-process source takes the document its registry loaded when loading the text against the client's
+// catalog would repeat that load, and the client's catalog answers an action's schema as the registration's facts
+// do, byte for byte. Mutation: in Source::documents, never ask inProcessBundle (the document is loaded again, so it
+// is not the bundle's); in author::detail::actionSchema, read `forms::schemaJson<Action>()` instead of the action's
+// description (the two schemas differ).
+TEST_CASE("LocalSource: a screen whose registry load would repeat is taken, not loaded again", "[client][source]") {
+    std::shared_ptr<morph::ui::ServedBundle const> served;
+    auto const bundle =
+        [&served]() -> std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> {
+        morph::ui::UiRegistry registry{morph::ui::ApplicationInfo{.id = "probe", .version = "1"},
+                                       probe::homeFacts().catalog()};
+        morph::ui::CatalogEntry entry;
+        entry.id = "probe.home";
+        if (auto added = registry.addScreen(std::move(entry), std::string{probe::kHome}); !added) {
+            return std::unexpected(std::move(added.error()));
+        }
+        auto built = registry.build();
+        if (built) {
+            served = *built;
+        }
+        return built;
+    };
+    FakeAppContext context;
+    LocalSource source{morph::client::LocalApp{.name = "probe", .bundle = bundle, .setUp = {}, .serverAuthorizer = {}},
+                       LocalSetup{}};
+    REQUIRE(openAndWait(context, source).has_value());
+    REQUIRE(served != nullptr);
+    REQUIRE(served->screens.size() == 1U);
+    std::shared_ptr<morph::ui::Document const> const kept = served->screens.front().document;
+    REQUIRE(kept != nullptr);
+    std::shared_ptr<morph::ui::Document const> const mounted = source.documents()("probe.home");
+    CHECK(mounted == kept);
+
+    // What the registration's facts answer for an action's schema is what the client is answered.
+    std::optional<std::string> const registered = probe::homeFacts().catalog().schema("Probe_Search");
+    REQUIRE(registered.has_value());
+    CHECK(source.catalog().schema("Probe_Search") == registered);
+    source.close();
+}
+
+// Spec rule: a document the registry loaded is mounted only when the client's catalog answers as the registry's did,
+// so a schema rule the mount enforces still refuses a screen the registry's catalog let through. Mutation: in
+// servedDocument, answer the kept document without asking loadRepeats (the table is mounted and nothing reported).
+TEST_CASE("Client shell: a screen whose schema the client answers otherwise is loaded again and refused at mount",
+          "[client][shell]") {
+    FakeAppContext context;
+    morph::ui::testing::RecordingBackend backend;
+    LocalSource source{
+        morph::client::LocalApp{.name = "probe", .bundle = &pagedBundle, .setUp = {}, .serverAuthorizer = {}},
+        LocalSetup{}};
+    ShellLog log;
+    {
+        auto shell = morph::client::mountShell(context, backend, openAndWait(context, source), source, log.options());
+        CHECK(log.mounted == std::vector<std::string>{"probe.other"});
+        CHECK(std::ranges::any_of(log.problems, [](std::string const& problem) {
+            return problem.contains("a table over an action needs a query member marked x-table");
+        }));
+    }
+    std::vector<morph::ui::Refusal> refused;
+    CHECK(source.documents([&refused](morph::ui::Refusal const& refusal) { refused.push_back(refusal); })("paged") ==
+          nullptr);
+    CHECK(refused.size() == 1U);
     source.close();
 }

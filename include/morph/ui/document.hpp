@@ -125,7 +125,8 @@ struct Catalog {
     /// @brief Looks up an action by its id.
     std::function<std::optional<ActionInfo>(std::string_view actionId)> action;
     /// @brief The schema JSON of an action, as `forms::schemaJson<A>()` emits it: what a `form` node builds its form
-    ///        from. Local mode answers it from the action registry, a remote client from the server's `schemas`.
+    ///        from. Local mode answers it from the action registry, a remote client from the server's `schemas`, an
+    ///        authoring registration from the action's type; each reads it through `actionSchemas`.
     ///        Empty: a `form` node is reported and shown as a muted text.
     std::function<std::optional<std::string>(std::string_view actionId)> schema;
     /// @brief The `v-*` view document whose `v-query` is an action, as `views::viewSchemaJson<V>()` emits it: what a
@@ -144,6 +145,24 @@ struct Catalog {
 [[nodiscard]] MORPH_API std::function<std::optional<std::string>(std::string_view)> documentLookup(
     std::map<std::string, std::string, std::less<>> documents);
 
+/// @brief The schema of each action in a model's `{actionType: schema}` document, as `Catalog::schema` answers it.
+///
+/// Each schema is written again as compact JSON from the parsed document, so every reader of the same schema answers
+/// the same bytes whatever spacing or escaping it arrived with. A client reads a model's `schemas` reply through it
+/// and an authoring registration reads an action's own description through it, and `loadRepeats` compares the two
+/// answers byte for byte.
+/// @param schemasDocument The `{actionType: schema}` JSON text.
+/// @return The schemas by action id; empty when the text is not a JSON object.
+[[nodiscard]] MORPH_API std::map<std::string, std::string, std::less<>> actionSchemas(
+    std::string_view schemasDocument);
+
+/// @brief Which application series types (`chart_type.hpp`) a document may name.
+enum class ChartTypes : std::uint8_t {
+    Registered,  ///< Those registered in this process; any other is refused at load, at the series' `style`.
+    Any,  ///< Any name of the form `<application>.<type>`; one not registered here draws as its points unjoined.
+          ///< For a process that draws documents an application it does not link shipped.
+};
+
 /// @brief Options of `loadDocument`.
 struct LoadOptions {
     /// @brief The catalog facts.
@@ -151,6 +170,8 @@ struct LoadOptions {
     /// @brief The forms and functions the document's expressions may use. A document that uses one outside it is
     ///        refused at load, at the expression's path (`checkExpression`). `full()` by default.
     ExpressionProfile profile = ExpressionProfile::full();
+    /// @brief Which application series types a chart may name.
+    ChartTypes chartTypes = ChartTypes::Registered;
 };
 
 /// @brief How a model alias binds its instance (spec 5 §5).
@@ -735,6 +756,14 @@ inline constexpr std::uint8_t kRequired = 2U;
 /// @brief The key's content is a boundary's `error`, where `boundary.error` and `retry` are valid.
 inline constexpr std::uint8_t kBoundaryError = 4U;
 
+/// @brief What decides when the commands under a command-list key run.
+enum class EventClass : std::uint8_t {
+    Press,          ///< A person's press, choice or edit runs them.
+    ChosenFile,     ///< A press runs them, with the file the person just chose as `event`.
+    FormOutcome,    ///< A form's own submit and its outcomes: a press when `submit` is `explicit`, else unattended.
+    ComponentEvent  ///< A custom component's code decides when they run, so they are unattended.
+};
+
 /// @brief One key of a kind.
 struct KeySpec {
     /// @brief The key.
@@ -745,6 +774,10 @@ struct KeySpec {
     std::string_view part = {};  // NOLINT(readability-redundant-member-init): table rows leave it out
     /// @brief `kInner`, `kRequired`, `kBoundaryError`.
     std::uint8_t flags = 0;
+    /// @brief For a `Commands` or `CommandRecord` key, what runs its commands; the custom-screen base rule reads it.
+    ///        A key left without one runs unattended under that rule, so a key added unclassified can only narrow
+    ///        what a custom screen may do.
+    std::optional<EventClass> event = std::nullopt;  // NOLINT(readability-redundant-member-init): rows leave it out
 };
 
 /// @brief The node or part creates a scope.

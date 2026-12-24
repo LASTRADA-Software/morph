@@ -353,6 +353,24 @@ A name with no factory refuses the mount with `no host screen `<name>` is regist
     point.
 - **Open and prefetch.** Choosing an available entry or pin calls `onOpen(id)`, which an application routes to
   `Workspace::open`. Hovering one calls `onPrefetch(id)`, which it routes to `DocumentScreenHost::prefetch`.
+- **Built on first show.** The root (`navigator`) is made with the navigator; everything it holds is made by
+  `build()`, which the constructor calls unless `NavigatorOptions::buildNow` is false. The navigator's state is the
+  entries, the pins, the current entry, the counts (entry and module), the module form and open module, the module
+  words, the search text and whether the search shows, and the custom screens. Every call reads and changes that state
+  whether or not the navigator is built, and its answers (`menuEntries`, `choose`, `badgeOf`, `current`, `pins`,
+  `custom`, `openModule`) never depend on it. Rules:
+  - Before `build()` no widget but the root is made, and no call makes one, except `focusSearch()`, which builds
+    first, since focus needs the field.
+  - `build()` makes the widgets in the order and with the properties the constructor would have made them, then draws
+    the state on them as the calls that set it would have: the current entry is selected, each entry's accessible
+    name is its title, with its count after it while it has one, and a count shows on its badge, each module's count and error marker show, the pins are buttons,
+    the custom screens are rows, the search holds its text and shows as `setSearchShown` last said, and the module
+    form places and hides the sections. A navigator built late and one built at once, given the same calls, agree on
+    every widget's properties, except a count that was set and cleared before the late build, whose hidden badge
+    never held the cleared text.
+  - `build()` is called once; a second call does nothing, and `built()` answers which.
+  - Until it is built the navigator draws nothing, so a host that shows it builds it first: `ShellFrame` does when its
+    sidebar first shows.
 
 ## Design decisions
 

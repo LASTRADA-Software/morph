@@ -2700,6 +2700,90 @@ TEST_CASE("description: companions travel with their column", "[table][descripti
     CHECK(companionColumns(d) == std::vector<std::string>{"lockedBy", "massTip", "massTone", "rowState"});
 }
 
+// Mutations: `detail` added by columnsWithCompanions (the page names massDetail); `detail` left out of
+// companionColumns (massDetail is arranged as a column); `detail` not checked by validateDisplay (the Integer and the
+// missing companion are accepted); the tooltip-and-detail rule dropped (the column with both is accepted).
+TEST_CASE("description: a cell's detail is a companion no page carries", "[table][description][display]") {
+    auto const base = [] {
+        TableDescription d;  // id, mass (detail massDetail), name, massDetail
+        d.id = "samples";
+        d.key = "id";
+        d.columns = {
+            TableColumn{.info = {.id = "id", .kind = ColumnKind::Integer}, .label = "Id"},
+            TableColumn{.info = {.id = "mass", .kind = ColumnKind::Decimal}, .label = "Mass", .detail = "massDetail"},
+            TableColumn{.info = {.id = "name", .kind = ColumnKind::Text}, .label = "Name"},
+            TableColumn{.info = {.id = "massDetail", .kind = ColumnKind::Text}, .shown = false},
+        };
+        return d;
+    };
+    REQUIRE(validateDisplay(base()).has_value());
+    std::vector<std::string> const mass{"mass"};
+    CHECK(columnsWithCompanions(base(), mass) == std::vector<std::string>{"mass"});
+    CHECK(companionColumns(base()) == std::vector<std::string>{"massDetail"});
+
+    auto numeric = base();
+    numeric.columns[1].detail = "id";
+    REQUIRE_FALSE(validateDisplay(numeric).has_value());
+    CHECK(validateDisplay(numeric).error().code == TableErrorCode::SourceContract);
+    CHECK(validateDisplay(numeric).error().column == "id");
+    auto missing = base();
+    missing.columns[1].detail = "nope";
+    REQUIRE_FALSE(validateDisplay(missing).has_value());
+    CHECK(validateDisplay(missing).error().column == "nope");
+    auto both = base();
+    both.columns[1].tooltip = "massDetail";
+    REQUIRE_FALSE(validateDisplay(both).has_value());
+    CHECK(validateDisplay(both).error().code == TableErrorCode::SourceContract);
+    CHECK(validateDisplay(both).error().column == "mass");
+    CHECK(validateDisplay(both).error().message.contains("a tooltip and a detail"));
+
+    // It travels in the description, and a column that names none writes nothing for it.
+    auto const described = describe(base());
+    auto const json = glz::write_json(described).value_or(std::string{});
+    CHECK(json.contains(R"("detail":"massDetail")"));
+    TableDescription back;
+    REQUIRE_FALSE(glz::read_json(back, json));
+    CHECK(back == described);
+    auto plain = base();
+    plain.columns[1].detail.clear();
+    auto const plainJson = glz::write_json(describe(plain)).value_or(std::string{});
+    CHECK_FALSE(plainJson.contains(R"("detail":)"));
+    CHECK(describe(plain).revision != described.revision);
+}
+
+// Mutation: the level rule left out of validateDisplay (a rowTone or rowLock at a level is accepted).
+TEST_CASE("description: a row's tone and lock are base-level columns", "[table][description][display]") {
+    auto const base = [] {
+        TableDescription d;  // id, status, lockedBy; the row's tone is status and its lock lockedBy
+        d.id = "samples";
+        d.key = "id";
+        d.columns = {
+            TableColumn{.info = {.id = "id", .kind = ColumnKind::Integer}, .label = "Id"},
+            TableColumn{.info = {.id = "status", .kind = ColumnKind::Text}, .shown = false},
+            TableColumn{.info = {.id = "lockedBy", .kind = ColumnKind::Text}, .shown = false},
+        };
+        d.rowTone = "status";
+        d.rowLock = "lockedBy";
+        return d;
+    };
+    REQUIRE(validateDisplay(base()).has_value());
+    for (std::size_t const at : {std::size_t{1}, std::size_t{2}}) {
+        auto leveled = base();
+        leveled.columns[at].info.level = "audit";
+        auto const refused = validateDisplay(leveled);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().code == TableErrorCode::SourceContract);
+        CHECK(refused.error().column == leveled.columns[at].info.id);
+        CHECK(refused.error().message.contains("level `audit`"));
+    }
+    // A cell's companion may be at a level: only a row's are bound to the base.
+    auto cellLevel = base();
+    cellLevel.columns.push_back(
+        TableColumn{.info = {.id = "note", .kind = ColumnKind::Text, .level = "audit"}, .shown = false});
+    cellLevel.columns[0].tooltip = "note";
+    CHECK(validateDisplay(cellLevel).has_value());
+}
+
 // Mutation: `Rounding` without glaze meta, which writes 1 for "halfUp".
 TEST_CASE("description: a display travels in the description and changes its revision",
           "[table][description][display]") {

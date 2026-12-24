@@ -231,7 +231,9 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
 
 - **The chart.** `MorphChart` paints the whole chart on one `Canvas`, part of `QtQuick`, which the frontend already
   links: Qt Graphs and Qt Charts are separate modules (a package for every build and the WASM client), and
-  `QtQuick.Shapes` is a QML module to deploy, and a chart of a few hundred points paints in well under a frame.
+  `QtQuick.Shapes` is a QML module to deploy. A series reaches the backend with at most 1000 points, a long line
+  reduced by the interpreter (`interpreter.md`, Large series), so a chart paints at most 4000; the paint time at that
+  size is not measured.
   `ChartImpl` writes the `ChartData` as one `chart` map of numbers and strings (a tone or clip as its index, `-1`
   for no tone, a gap as `gap`; `ticks`, `xTicks`, `lines`, `xLines` and `bands` as lists of maps) and the `summary`
   text; the item draws none of `xTicks`, `xLines` and `bands` when the map lacks the key; the item repaints when either, its size or its scheme
@@ -255,6 +257,16 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
   and at least 1 px, the bars touching and in series order from the left, and where bars overlap the one whose tip is nearer the
   baseline is drawn over the other, the later series over the earlier on a tie. A reference line crosses a bar on top of it. A marked bar's cross is centred
   half a unit beyond its tip, a clipped bar's open triangle on the axis end, and a note beside that place.
+  `stacked` is in the map; a point carries `xTo`, `base` and `box` (`{low, q1, q3, high}`) only where `ChartData`
+  engages them, and a series' `style` is 0 line, 1 bars, 2 histogram, 3 box. Stacked bars are each the whole
+  `0.8 × barSlot` wide, filled from `base` to the value in series order (no reordering by height), a marked one's
+  cross at its middle. A bin is a filled rectangle from `x` to `xTo`, inset half a pixel at each side so touching
+  bins show a 1 px seam, from the baseline to the value, with a bar's marks over its middle. A box, drawn with the
+  bars, is `0.8 × barSlot` wide: its fill in its colour at 15 % opacity and a 1 px outline from `q1` to `q3`, a 2 px
+  median line across it, 1 px whiskers from the box to `low` and `high` each ending in a cap half the box wide; a
+  marked box's cross is on the median, a clipped box's open triangle at the end its whisker reaches. The legend's
+  swatch is the bar-shaped one for a histogram and the same rectangle outlined, not filled, for a box. A bin's
+  `xLabel` is centred under its middle.
   Its content size is 40 units by 8, so a chart in a stretching column is readable before any `sizing`. It is
   `Accessible.Chart`, named by the node's `a11y` name or else the summary; the summary is the description only
   when the name is not, so a screen reader reads it once. `shownText()`, the probe's `textOf`, is the summary. A
@@ -278,6 +290,16 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
   control and moves the control under it, and the field's implicit size takes it in. A text input, select and
   date-time input write both from `setCaption`. A restyle reads `caption` with `labelShown` false to know its
   label is drawn elsewhere. (The property is not `label`: `MorphCheckbox` declares `label` for its own text.)
+- **Parts made on first need.** A part a widget shows only in some states is not an item until the widget first
+  enters one: `MorphField`'s caption, required mark, hint, messages (`messages`) and description are each made the
+  first time the field has a caption, is required, has a hint, has errors, or has a description (a required field
+  makes its description too, since it sizes the room kept under the control); `MorphStack`'s `selectionBar` the
+  first time it is selected and its rules (`dividers`) the first time it is divided; `MorphBadge`'s `remove` button
+  the first time it is removable and its `MorphDashedOutline` the first time it is framed on a dashed surface;
+  `MorphButtonBackground`'s `dashedOutline` the first time the button is drawn dashed. A part
+  once made stays and follows its state with `visible`. So a plain text is two items, its root and its label, and a
+  stack that is neither selected nor divided carries neither part; a screen pays for what it can show, not for every
+  state a widget has. A restyle or a test that looks a part up by name must allow for it not existing.
 - **Controlled inputs** behave as the contract says: the control shows the user's action at once, as Qt Quick does,
   and the mount re-asserts the document's value in a later turn. A read-only check box, select or slider takes
   focus and puts its own state back when the user acts; a read-only text field reports no edit, commit or submit.
@@ -483,14 +505,19 @@ holds, the tapped one toggled. `setCounts` writes
 loaded keeps its content bound at opacity 0 under a mark (`loadMarks`): a rounded bar 3 em wide for `Unloaded`, a
 `!` of the same width for `Failed`, whose tooltip and accessible name say "Could not be loaded", each in the
 column's alignment and neither measured into its width. **Cell accents.** `setCellAccent` writes the row's
-`cellAccents` (`{tone, tooltip, invalid}` by column, the tone -1 for none); the row draws each accented cell's slot
+`cellAccents` (`{tone, tooltip, invalid, detail}` by column, the tone -1 for none); the row draws each accented cell's slot
 (`accentMarks`, item `cellAccent<column>`): the tone's fill at half strength (`cellTint`, `toneBgOf`) over the row's
 background and under the cells, so a cell keeps its tone in a toned or selected row and the selection fill and bar
 show through it (a pinned cell's slot is the pinned backdrop's, over its copy of the background and under the pinned
 cells, so it lies between the same layers); for a tooltip a small accent square at the slot's top end (`moreMark`), a `ToolTip` on
 hover after the style's press-and-hold interval and at once while the cell holds the keyboard focus, and an
 accessible `ToolTip` named by the text, ignored while there is none. An `invalid` cell draws the `!` mark of a failed
-load, with the accent's tooltip as its tooltip and accessible name. **Cell marks and editors.** `setCellMarks`
+load, with the accent's tooltip as its tooltip and accessible name. A cell whose accent has `detail` draws `moreMark`
+too, and its slot's `detailAsk` timer fires the row's `cellDetail` event after the style's press-and-hold interval of
+hover, or at once while the cell holds the keyboard focus. A slot is hovered while the row's own `HoverHandler` puts
+the pointer inside it: the cells drawn over the slot take the hover a handler of the slot's own would wait for, and
+the same `hovered` shows the accent's tooltip; `setOnCellDetail`'s handler is called with the row's key
+and the column. **Cell marks and editors.** `setCellMarks`
 writes the row's `cellMarks` (`{readOnly, modified, error, stale, muted}` by column); the row draws each marked
 cell's slot (`cellMarkSlots`, item `cellMark<column>`): a read-only cell's wash of the scheme's muted colour at 12%
 (`readOnlyWash`), a modified cell's accent square at the slot's top start (`modifiedMark`), an error outline in the
@@ -639,7 +666,9 @@ own `Flickable`, with leading and trailing spacer items standing in for the rows
 by an estimate (`estimatedRowHeight`) that corrects itself toward the real average height of whichever
 rows are actually realized. A document-authored `table` must therefore have an explicit height
 (`Fixed` or `Stretch` sizing) once it is large enough to virtualize — unlike every other table, which
-grows to its content's full height and relies on an ancestor to scroll it.
+grows to its content's full height and relies on an ancestor to scroll it. The range the table reports is bounded by
+its viewport's height and by its window's, so a table without a height realizes no more rows than the window shows;
+it is reported again whenever either height changes, so a window that grows always realizes the rows it now shows.
 
 Two consequences follow directly from only some rows ever being realized:
 

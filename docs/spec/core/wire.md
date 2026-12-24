@@ -12,6 +12,7 @@ carries all request and reply variants, discriminated by a `kind` string field.
   - [Omitted default fields](#omitted-default-fields)
 - [Parsing guarantees and hardening](#parsing-guarantees-and-hardening)
 - [Protocol version negotiation](#protocol-version-negotiation)
+- [Raw JSON bodies](#raw-json-bodies)
 - [Cancelling a call](#cancelling-a-call)
 - [Serving action schemas](#serving-action-schemas)
 - [The UI service's kinds](#the-ui-services-kinds)
@@ -92,7 +93,7 @@ relevant fields. Callers never set `kind` manually.
 | `makeInstances(typeId)` | `"instances"` | Model type id whose live shared primary keys are wanted. |
 | `makeSchemas(typeId)` | `"schemas"` | Model type id whose action descriptions are wanted. See [Serving action schemas](#serving-action-schemas). |
 | `makeDeregister(modelId)` | `"deregister"` | Instance id to destroy. |
-| `makeHello(protocolVersion = kProtocolVersion)` | `"hello"` | Protocol version the sender speaks. See [Protocol version negotiation](#protocol-version-negotiation). |
+| `makeHello(protocolVersion = kProtocolVersion, capabilities = {})` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
 | `makeCancel(targetCallId)` | `"cancel"` | `callId` of the `execute` to stop, stored in `cancelCallId`. The caller assigns the cancel's own `callId` and `session`. See [Cancelling a call](#cancelling-a-call). |
 | `makeOk(callId = 0, body = {}, modelId = 0)` | `"ok"` | Correlation id, serialized result (stored in the `body` field), optional model id (for register-replies). |
 | `makeErr(message, callId = 0)` | `"err"` | Error message, optional correlation id. |
@@ -107,8 +108,8 @@ internally.
 
 | Function | Signature | Notes |
 |---|---|---|
-| `encode` | `std::string encode(const Envelope&, const WireCodecOps& = defaultWireCodecOps())` | Serializes to a single JSON line via `glz::write_json_exclude<detail::EscapingWriteOpts{}>`, leaving out every member that holds its default apart from the identity fields `kind` and `callId`, which are always written — see [Omitted default fields](#omitted-default-fields). Throws `std::runtime_error` on failure (should never happen for valid input). Escapes ASCII control bytes — see [Control bytes in string fields](#control-bytes-in-string-fields). |
-| `decode` | `Envelope decode(std::string_view)` | Deserializes from JSON via `glz::read<{.error_on_unknown_keys = false}>`. Rejects input longer than `kMaxEnvelopeBytes` and throws `std::runtime_error` on an oversized or syntactically malformed envelope. **Ignores unknown/extra keys** (forward compatibility) and **does not reject duplicate JSON keys** — see [Parsing guarantees and hardening](#parsing-guarantees-and-hardening). |
+| `encode` | `std::string encode(const Envelope&, BodyForm, const WireCodecOps& = defaultWireCodecOps())`; `encode(env, ops)` is `encode(env, BodyForm::Escaped, ops)` | Writes `body` in the form asked for, under the rules of [The body form](#the-body-form). Serializes to a single JSON line via `glz::write_json_exclude<detail::EscapingWriteOpts{}>`, leaving out every member that holds its default apart from the identity fields `kind` and `callId`, which are always written — see [Omitted default fields](#omitted-default-fields). Throws `std::runtime_error` on failure (should never happen for valid input). Escapes ASCII control bytes — see [Control bytes in string fields](#control-bytes-in-string-fields). |
+| `decode` | `Envelope decode(std::string_view)` | Reads `body` in either form — see [The body form](#the-body-form). Deserializes from JSON via `glz::read<{.error_on_unknown_keys = false}>`. Rejects input longer than `kMaxEnvelopeBytes` and throws `std::runtime_error` on an oversized or syntactically malformed envelope. **Ignores unknown/extra keys** (forward compatibility) and **does not reject duplicate JSON keys** — see [Parsing guarantees and hardening](#parsing-guarantees-and-hardening). |
 
 glaze reflects the struct's public members, so the JSON object keys are exactly
 the C++ field names (`kind`, `callId`, `typeId`, `contextKey`, `primary`,
@@ -442,7 +443,7 @@ A dedicated `kind` negotiates the protocol version once, before any
 
 | `kind` | Direction | Fields used | Reply |
 |---|---|---|---|
-| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`) | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max}`), or `"err"` |
+| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities}`) listing what the client offers, or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities}`), or `"err"` |
 
 `ServerConfig::minProtocolVersion`/`maxProtocolVersion`, given to the
 `RemoteServer` constructor, set the inclusive range a server advertises; it defaults to `{kProtocolVersion, kProtocolVersion}`
@@ -490,6 +491,301 @@ all. A caller that never calls it gets no handshake and no version check, and
   `kProtocolVersion` bump and a deprecation window); a client outside it gets a
   clear `"protocol version unsupported"` refusal at connect time instead of a
   confusing failure on the first `execute`.
+
+## Raw JSON bodies
+
+`body` has two forms on the wire (`wire::BodyForm`). The **escaped** form is a
+JSON *string* holding the body's text, so the body is escaped on write and
+unescaped on read before the action codec parses it again (see
+[The `body` double-parse hazard](#the-body-double-parse-hazard)). The **raw**
+form writes that JSON text in place, as the value of the `body` key:
+
+```
+escaped:  {"kind":"ok","callId":7,"body":"{\"rows\":[{\"id\":1}]}"}
+raw:      {"kind":"ok","callId":7,"body":{"rows":[{"id":1}]}}
+```
+
+Measured by `morph_bench_wire` on one machine (Release, clang 22, the raw form
+modelled inside the benchmark), for an `ok` reply
+around a 50-row table page of 15,182 payload bytes:
+
+| | wire bytes | encode instructions | decode + parse instructions |
+|---|---|---|---|
+| escaped | 17,122 | 64.9k | 618.6k |
+| raw | 15,214 | 5.0k | 395.9k |
+
+The C++ shape is the same in both forms: `Envelope::body` is a `std::string`
+holding JSON text, or empty for no body. Only its form on the wire differs.
+
+### The body form
+
+Both forms use the same key, `body`, and `decode` reads both on every
+message. A `body` whose JSON value is a string is the escaped form, its
+unescaped text the body; any other value — object, array, number, `true`,
+`false`, `null` — is the raw form, its exact text the body. `decode` reads it
+in one pass (`detail::WireBody`), whichever form it is.
+
+A second key such as `rawBody` is not used: a decoder that does not know it
+ignores it and reads an empty body, a silent wrong answer, where the same key
+gives an old decoder a parse error it reports.
+
+The raw form is a `"hello"` capability, `rawBody`, not `kProtocolVersion` 2,
+for the reason `"cancel"` is one (see
+[Negotiated through `"hello"`, not through a version bump](#negotiated-through-hello-not-through-a-version-bump)):
+nothing is removed or retyped, and a version bump would refuse every client
+announcing version `1` under the default range.
+
+`encode(env, BodyForm)` writes the form asked for, under these rules, each
+tested by name in `tests/test_wire_body_form.cpp`:
+
+- **A string body is always escaped.** A body whose JSON value is a string,
+  such as the result `"abc"` of an action returning `std::string`, is written
+  in the escaped form in either form. Written raw it would read back as the
+  escaped form of `abc`, a different body.
+- **A body that is not exactly one JSON value is always escaped.** The writer
+  validates the body before writing it raw (`detail::writesRaw`) and writes the
+  escaped form when the check fails. Written raw, a body such as
+  `1,"kind":"err"` would add keys to the envelope: a host's faulty
+  `resultToJson` must never be able to change `kind`, `callId` or any other
+  member. The check is one validating pass over the body; the escaped form
+  also walks every byte.
+- **A body with whitespace before or after its value is always escaped.**
+  That whitespace sits between envelope tokens once written raw, and no reader
+  keeps it, so it would not round-trip.
+- **Raw text is kept byte for byte.** The decoder keeps the value's text as it
+  arrived, whitespace inside it included; it never reformats. An event's
+  `payload` is carried the same way (`glz::raw_json`).
+- **The form is chosen per message, not per connection alone.** The rules
+  above can force one message to the escaped form on a raw connection, so a
+  reader never assumes one form for a connection.
+
+`encode(env)` is `encode(env, BodyForm::Escaped)`. A raw envelope is written
+in one allocation: every other member through glaze into a buffer reserved for
+the body as well, then the body's text before the closing brace.
+
+### Selecting the form per connection
+
+- `encode` takes the form as an input, `encode(env, BodyForm)`, where
+  `BodyForm` is a closed `enum class` of `Escaped` and `Raw`, dispatched by a
+  `switch` that lists both. `encode(env)` means `Escaped`.
+- A client lists `rawBody` (`kCapabilityRawBody`) in its `"hello"` request,
+  as a `HelloOffer` in `body` (`makeHello(version, capabilities)`); a server
+  that supports it lists `rawBody` in its reply's `ProtocolRange`. Each side
+  writes the raw form to a connection only after that exchange named it on
+  both sides; until then, and on a connection that never exchanged `"hello"`,
+  both write `Escaped`. A server that predates the offer ignores the request's
+  body and never lists `rawBody`, so neither side writes raw to it.
+- `RemoteServer` keeps the form per connection (`settleBodyForm`), beside the
+  connection's other negotiated state, and ends it with the connection
+  (`closeConnection`). A reconnect is a new connection, so it starts
+  `Escaped` until its own `"hello"`. A later `"hello"` on the same connection
+  settles the form again: one without the offer returns it to `Escaped`. An
+  unscoped message (`ConnectionId` `0`) keeps no form and is always answered
+  escaped. `ServerConfig::rawBody` `false` leaves `rawBody` out of the reply,
+  so every connection stays `Escaped`.
+- The `"hello"` reply itself is written escaped; the form applies to what the
+  server writes after it.
+- An `execute`'s reply is written in the form its connection had when the
+  call was **admitted**, read on the server strand. A call admitted before the
+  `"hello"` replies escaped even when it finishes after the switch. Replies
+  that carry no body, or one only the server builds (`register`, `err`,
+  `schemas`, `instances`, a watch reply, an envelope service's reply), are
+  written escaped.
+- A `changes` event fanned out to many connections is encoded once per form
+  in use among the recipients sent the same topics, so at most twice, never
+  once per recipient (`detail::SharedChanges::events`). A `resync` event is
+  written escaped.
+
+*State and interleaving:* a message written before the switch arrives escaped
+after it; the decoder reads both forms, so no message is misread across the
+switch in either direction. Tested by `tests/test_remote_raw_body.cpp` (each
+rule above by name, the reconnect and the call admitted before the `"hello"`
+among them) and `changes_event_takes_each_recipients_body_form` in
+`tests/test_push_watch.cpp`.
+
+### Empty bodies
+
+An empty `body` is no body, and is written by leaving the key out in both
+forms, as [Omitted default fields](#omitted-default-fields) does. `null` is a
+body: the text `null`, kept as such, never read as empty.
+
+| C++ `body` | escaped form | raw form | decodes to |
+|---|---|---|---|
+| empty | key absent | key absent | empty |
+| `null` | `"body":"null"` | `"body":null` | `null` |
+| `"abc"` (a JSON string) | `"body":"\"abc\""` | escaped, by the string rule | `"abc"` |
+| `{"a":1}` | `"body":"{\"a\":1}"` | `"body":{"a":1}` | `{"a":1}` |
+
+**Decode into a live object.** `decode` builds a new `Envelope` from a
+default-constructed one, so an absent `body` reads as empty and nothing of an
+earlier message survives. A decode into an existing `Envelope` must clear
+`body` when the key is absent; it may not keep the previous text.
+
+**Round trip.** For every body, `decode(encode(env, form))` equals `env` in
+every member, in both forms: a body the raw form cannot carry is written
+escaped. `tests/test_wire_body_form.cpp`'s conformance case feeds the same
+envelopes — every kind, events included, the rows of the table above, and the
+bodies the rules force to the escaped form — through both forms and compares
+the decoded `Envelope`s member by member, with each other and with the
+original. That test is the one owner of the rule that the two forms agree.
+
+### Limits
+
+- **`kMaxEnvelopeBytes` bounds the bytes actually received,** in either form,
+  checked before parsing. A message of exactly the cap decodes; one byte more
+  is refused. The escaped form of a body is longer than its raw form (each `"`
+  and `\` doubles; a control byte becomes six bytes), so a message under the
+  cap raw can exceed it escaped, including when a string body or a failed check
+  forces the escaped form. `encode` does not cap. The cap at its edge, in each
+  form, and a body under it raw and over it escaped, are tested by
+  `wire body forms: kMaxEnvelopeBytes holds at the cap and one past it, in each
+  form`.
+- **Depth: `kMaxRawBodyDepth` = 256, inclusive.** Checking that a body is
+  one JSON value recurses once per level of arrays and objects, so the depth
+  is counted first, in one iterative pass that skips brackets inside strings,
+  before that check runs. `encode` writes a body nested deeper than 256 in the
+  escaped form, whatever form was asked for, so an encoder never writes a raw
+  body past the bound; `decode` must refuse a raw body nested deeper than 256.
+  A body at exactly 256 is written and read raw. An escaped body is one string
+  to the outer parse at any depth; the action codec's own limits still apply
+  to its parse. Tested by `wire body forms: a body nested past
+  kMaxRawBodyDepth is written escaped, and one at it raw` (including a body a
+  million levels deep, under the size cap) and `wire body forms: decode
+  refuses a raw body nested past kMaxRawBodyDepth`.
+- **What decode accepts as a raw body.** Exactly one JSON value; whitespace
+  after it belongs to the envelope and is not kept (`"body":true }` decodes to
+  `true`); an empty value or text that is not one value (`"body":tru}`,
+  `"body":,`) is refused. Tested by `wire body forms: decode drops whitespace
+  after a raw scalar and refuses a raw body that is not one value`.
+
+### morph's transports negotiate on every connect
+
+`SocketBackend` and `QtWebSocketBackend` send `"hello"` on every connect, the
+first included (`Config::helloOnConnect`, default on), offering `rawBody`
+(`Config::rawBody`, default on) and `binaryFrames` (`Config::binaryFrames`,
+default on; see [Binary frames](#binary-frames)). The hello is the first message on the
+connection, ahead of the calls queued for it, so the server reads the offer
+before any call it could answer raw. `negotiateProtocolVersion()` stays for an
+application that wants the answer; it sends a hello of its own, with the same
+offer, and once called the hello is re-sent on every reconnect even with
+`helloOnConnect` off.
+
+- **No latency.** Calls made before the reply go out escaped; the backend
+  switches to the raw form when it reads a reply listing `rawBody`, and only
+  if it offered it.
+- **What the reply teaches.** `"cancel"` (`kCapabilityCancel`) and `rawBody`,
+  both learned from every hello reply and both cleared on disconnect. A
+  backend therefore sends cancels to a server that honours them without the
+  application asking to negotiate.
+- **A legacy server** answers `err "unknown envelope kind: hello"`, which
+  `interpretHelloReply` reads as `LegacyPeer`; such a server logs that error
+  on every connect and every reconnect, and the backend writes escaped. A
+  deployment that wants that log quiet sets `helloOnConnect = false`.
+- **A server outside the client's version range** answers
+  `"protocol version unsupported"`. For the connect's own hello that answer is
+  logged (`logWarn`) and the connection carries on as it would without a
+  hello; it is never a failure of the connection. A `negotiateProtocolVersion`
+  call still rejects with it.
+- **Opting out.** `helloOnConnect = false` sends no hello until
+  `negotiateProtocolVersion`; `rawBody = false` offers nothing, so the backend
+  writes escaped whatever the server lists. Either way the backend reads both
+  forms.
+
+*Cost:* one extra message per connect.
+
+Tests: `QtWebSocketBackend raw body: ...` in `tests/qt/test_qt_websocket.cpp`
+and `SocketBackend raw body: ...` in `tests/net/test_socket_backend.cpp` — the
+hello offers `rawBody` and executes go raw only once the reply names it; they
+stay escaped when the reply does not list it or `rawBody` is off; with
+`helloOnConnect` off no hello is sent; mixed peers (a client without `rawBody`
+against a server with it, the reverse, and both) answer every call. The Qt
+case `a reconnect writes escaped until the new hello reply` covers the
+reconnect.
+
+### Binary frames
+
+The Qt transports convert each message between UTF-8 and `QString`'s UTF-16
+on send and again on receive; a binary WebSocket frame carries the UTF-8 bytes
+as they are and avoids both conversions. Whether a frame is text or binary
+never changes what it carries: one encoded envelope.
+
+- **Negotiated as `binaryFrames`** (`kCapabilityBinaryFrames`), in the same
+  `"hello"` exchange and independent of `rawBody`: a peer lists it when it
+  reads binary frames. A sender writes binary frames to a connection only once
+  the exchange named it on both sides; until then, after a disconnect, and on
+  a connection that never exchanged `"hello"`, it writes text frames.
+- **Every receiver reads both opcodes, always** — `SocketServer`,
+  `SocketBackend`, `QtWebSocketServer`, `QtWebSocketBackend` — whatever was
+  negotiated, and treats a binary message's payload exactly as a text one's.
+- **The same UTF-8 check on both.** RFC 6455 requires a text message to be
+  valid UTF-8 and lets a binary one hold any bytes. Each receiver holds a
+  binary message to the check a text one gets
+  (`wire::detail::isValidUtf8`, the validator the socket transports' frame
+  reader uses for text): the Qt transports close with 1007, as `QWebSocket`
+  does for invalid text, and the socket transports end the connection, as
+  their reader does for invalid text. A message refused as text is refused as
+  binary.
+- **Who sends binary.** The client backends, `QtWebSocketBackend` and
+  `SocketBackend` (`Config::binaryFrames`, default on, offers it), and
+  `QtWebSocketServer`. `SocketServer` lists it, because it reads binary
+  frames, and always writes text frames.
+- **The server's side.** `RemoteServer` lists `binaryFrames` in its reply
+  unless `ServerConfig::binaryFrames` is off — off for a transport that reads
+  text frames only — and, after each `"hello"` on a connection, tells the
+  connection's writer whether the peer reads binary frames
+  (`ConnectionWriter::binaryFrames`). It tells it after the reply is handed
+  over, so the reply itself goes out as text. A writer without that callable
+  writes text frames; one whose callable throws is logged and the connection
+  carries on.
+
+Tests: `QtWebSocketBackend binary frames: ...` and `QtWebSocketServer binary
+frames: ...` (`tests/qt/test_qt_websocket.cpp`) — the offer, binary only after
+both sides named it, text when either did not, a reconnect returning to text,
+a binary reply settling its call, and a binary message that is not UTF-8
+closing with 1007; `RemoteServer binary frames: ...`
+(`tests/test_remote_raw_body.cpp`) — the reply's list, what the writer is told
+after each hello, and a writer whose callable throws; `SocketServer binary
+frames: ...` and `SocketBackend binary frames: ...` (`tests/net/`) for the
+socket transports.
+
+### Closed sets
+
+- `BodyForm` has two values; a new one is a build error at every `switch`.
+- A capability string a peer does not know is ignored; a peer never infers
+  `rawBody` or `binaryFrames` from anything but the string itself.
+- A data frame is text or binary; both carry one envelope. Control frames are
+  handled as before.
+- A raw `body` of any JSON value kind is accepted; which form it is is decided
+  by the string-or-not rule above, never by guessing from its contents.
+
+### Tests
+
+- **Conformance, both forms.** `wire body forms: both forms decode to the
+  envelope encoded, for every kind and every body` (`tests/test_wire_body_form.cpp`)
+  and `changes_event_takes_each_recipients_body_form` (`tests/test_push_watch.cpp`)
+  for events.
+- **The two safety rules.** `wire body forms: a string body is always escaped`,
+  `... a body that is not exactly one JSON value is always escaped`, `... a body
+  built to inject a key cannot change any other member`, and over the server
+  `RemoteServer raw body: a string body and a body that is not one value arrive
+  escaped on a raw connection` (`tests/test_remote_raw_body.cpp`).
+- **Empty bodies and limits.** `wire body forms: an empty body is no key in
+  either form, and null is a body`, `... kMaxEnvelopeBytes holds at the cap and
+  one past it, in each form`.
+- **Selection per connection.** The `RemoteServer raw body: ...` cases: the
+  hello reply lists `rawBody` unless `ServerConfig::rawBody` is off; only a
+  connection whose hello offered it gets raw replies; the form ends with the
+  connection; a call keeps the form it was admitted under.
+- **Transports.** `QtWebSocketBackend raw body: ...` and `SocketBackend raw
+  body: ...`: the hello on connect, raw only after the reply names it, mixed
+  peers (a client without `rawBody` against a server with it, the reverse, and
+  both) answering every call, a reconnect returning to `Escaped` until the
+  new `"hello"` reply, and a server that refuses the hello on connect still
+  answering calls, escaped.
+- **Binary frames.** The cases listed under [Binary frames](#binary-frames).
+
+Not applicable: accessibility — nothing here is shown to a person or operated
+from a keyboard.
 
 ## Cancelling a call
 
@@ -943,7 +1239,7 @@ client.
 | `makeInstances` | `Envelope makeInstances(std::string typeId)` |
 | `makeSchemas` | `Envelope makeSchemas(std::string typeId)` |
 | `makeDeregister` | `Envelope makeDeregister(uint64_t modelId)` |
-| `makeHello` | `Envelope makeHello(uint32_t protocolVersion = kProtocolVersion)` |
+| `makeHello` | `Envelope makeHello(uint32_t protocolVersion = kProtocolVersion, std::vector<std::string> capabilities = {})` |
 | `makeCancel` | `Envelope makeCancel(uint64_t targetCallId)` |
 | `makeEvent` | `Envelope makeEvent(std::string_view topic, std::string payloadJson)` |
 | `readWatchBody` | `std::expected<WatchBody, std::string> readWatchBody(std::string_view)` |
@@ -963,13 +1259,18 @@ client.
 | `interpretHelloReply` | `ProtocolNegotiationResult interpretHelloReply(const Envelope& reply)` | Throws `std::runtime_error` if `reply` is an `"err"` other than `"unknown envelope kind: hello"`. |
 | `helloAdvertises` | `bool helloAdvertises(const Envelope& reply, std::string_view capability)` | `true` only for an `"ok"` whose `ProtocolRange` lists `capability`; never throws on a body it cannot read. |
 | `kCapabilityCancel` | `std::string_view` = `"cancel"` | The capability a server lists when it honours `"cancel"`. |
+| `kCapabilityRawBody` | `std::string_view` = `"rawBody"` | The capability both sides list to write bodies raw; see [Raw JSON bodies](#raw-json-bodies). |
+| `kCapabilityBinaryFrames` | `std::string_view` = `"binaryFrames"` | The capability a peer lists when it reads binary frames; a sender writes them once both sides listed it. See [Binary frames](#binary-frames). |
+| `HelloOffer` | `struct { std::vector<std::string> capabilities; }` | The `body` of a `"hello"` request: what the client offers. |
+| `helloOffers` | `bool helloOffers(const Envelope& hello, std::string_view capability)` | `true` only when the request's `HelloOffer` names `capability`; never throws on a body it cannot read. |
 
 ### Serialization
 
 | Symbol | Signature | Throws |
 |---|---|---|
-| `encode` | `std::string encode(const Envelope&, const WireCodecOps& ops = defaultWireCodecOps())` | `std::runtime_error` on serialisation failure |
-| `WireCodecOps` | `struct { std::function<glz::error_ctx(const Envelope&, std::string&)> writeEnvelope; }` | — the injectable write step; defaults to the real codec. |
+| `encode` | `std::string encode(const Envelope&, BodyForm, const WireCodecOps& ops = defaultWireCodecOps())`, and `encode(const Envelope&, const WireCodecOps& ops = defaultWireCodecOps())` for the escaped form | `std::runtime_error` on serialisation failure |
+| `BodyForm` | `enum class BodyForm : std::uint8_t { Escaped, Raw }` | — the form `body` takes on the wire; see [Raw JSON bodies](#raw-json-bodies). |
+| `WireCodecOps` | `struct { std::function<glz::error_ctx(const Envelope&, BodyForm, std::string&)> writeEnvelope; }` | — the injectable write step; defaults to the real codec. `encode` passes it `Raw` only for a body the raw form can carry. |
 | `defaultWireCodecOps` | `const WireCodecOps& defaultWireCodecOps()` | — a function-local static, so `encode` allocates no `std::function` per call. |
 | `detail::kOmittableEnvelopeKeys` | `constexpr std::array<std::string_view, 13>` | — the envelope keys `encode` leaves out when the member is at its default (everything but `kind` and `callId`). |
 | `detail::defaultValuedKeys` | `std::span<const std::string_view> defaultValuedKeys(const Envelope&, std::array<std::string_view, 13>&)` | — which of those keys this envelope omits; writes into the caller's array so the per-message path allocates nothing. |

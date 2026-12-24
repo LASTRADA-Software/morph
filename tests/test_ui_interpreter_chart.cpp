@@ -356,19 +356,71 @@ TEST_CASE("chart: a series that is not joined says so, and one joined in so many
     CHECK(chartProp(h, "series") == "[a;false;[@0,1;;|@1,2;;],b;true;[@0,3;;]]");
 }
 
-// Mutation: draw every point however many (the first point is then index 0).
-TEST_CASE("chart: a series draws only its last 1000 points, with a report", "[ui][interpreter][chart]") {
+// Mutation: draw every bar however many (the first bar is then index 0).
+TEST_CASE("chart: a bars series draws only its last 1000 points, with a report", "[ui][interpreter][chart]") {
     std::string list = "[";
     for (int index = 0; index < 1005; ++index) {
         list += std::format(R"({}{{ "v": {} }})", index == 0 ? "" : ",", index);
     }
     list += ']';
     Harness h;
-    auto const screen = h.mount(simpleChart(R"({ "lit": )" + list + " }", "[]"));
+    auto const screen = h.mount(std::format(R"({{
+      "vocab": "ui/1", "id": "bars",
+      "view": {{ "kind": "chart", "testId": "chart", "summary": "s",
+                 "series": [ {{ "points": {{ "lit": {} }}, "y": {{ "row": "v" }}, "style": "bars" }} ] }} }})",
+                                            list));
     std::string const series = chartProp(h, "series");
-    CHECK(series.starts_with("[;true;[@5,5;;|@6,6;;|"));
-    CHECK(series.ends_with("|@1004,1004;;]]"));
+    CHECK(series.starts_with("[;false;[@5,5;;|@6,6;;|"));
+    CHECK(series.ends_with("|@1004,1004;;];bars]"));
     CHECK(reported(h, "a series draws its last 1000 points") == 1);
+}
+
+namespace {
+
+// A line series of @p count points of value 0, but for @p spikes, as a literal list.
+std::string flatLine(int count, std::vector<std::pair<int, int>> const& spikes) {
+    std::string list = "[";
+    for (int index = 0; index < count; ++index) {
+        int value = 0;
+        for (auto const& [at, spike] : spikes) {
+            value = at == index ? spike : value;
+        }
+        list += std::format(R"({}{{ "v": {} }})", index == 0 ? "" : ",", value);
+    }
+    return R"({ "lit": )" + list + "] }";
+}
+
+}  // namespace
+
+// Mutation: cut a long line to its last 1000 points (index 0 and the spike at 300 are then gone), or reduce without
+// the runs' extremes (the dip at 1001 is then gone and `yRange` no longer reaches -50).
+TEST_CASE("chart: a line past 1000 points is reduced to its runs' ends and extremes, its axes those of the whole",
+          "[ui][interpreter][chart]") {
+    Harness h;
+    auto const screen = h.mount(simpleChart(flatLine(2000, {{300, 50}, {1001, -50}}), "[]"));
+    std::string const series = chartProp(h, "series");
+    CHECK(series.starts_with("[;true;[@0,0;;|@7,0;;|@8,0;;|"));
+    CHECK(series.contains("|@300,50;;|"));
+    CHECK(series.contains("|@1000,0;;|@1001,-50;;|@1007,0;;|"));
+    CHECK(series.ends_with("|@1999,0;;]]"));
+    CHECK(std::ranges::count(series, '@') == 502);
+    CHECK(reported(h, "points") == 0);
+    Harness whole;
+    auto const extremes = whole.mount(simpleChart(flatLine(3, {{0, 50}, {1, -50}}), "[]"));
+    CHECK(chartProp(h, "yRange") == chartProp(whole, "yRange"));
+    CHECK(chartProp(h, "yTicks") == chartProp(whole, "yTicks"));
+}
+
+// Mutation: read every point of a line however many (index 0 is then read), or read a line's last 1000 only.
+TEST_CASE("chart: a line reads its last 100000 points, with a report", "[ui][interpreter][chart]") {
+    Harness h;
+    auto const screen = h.mount(simpleChart(flatLine(100001, {{0, 9}}), "[]"));
+    std::string const series = chartProp(h, "series");
+    CHECK(series.starts_with("[;true;[@1,0;;|"));
+    CHECK_FALSE(series.contains(",9;;"));
+    // The recording backend writes a position as `std::format` does, and 100000 is shortest as `1e+05`.
+    CHECK(series.ends_with("|@1e+05,0;;]]"));
+    CHECK(reported(h, "a line or scatter series reads its last 100000 points") == 1);
 }
 
 // Mutation: draw the chart from a range that overflowed (a range is then recorded).

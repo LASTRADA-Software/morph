@@ -1264,6 +1264,18 @@ private:
             Widget* row = nullptr;
             std::size_t column = 0;
             CellAccent last;
+            // The key of the row it is attached to, which a detail is held by.
+            std::optional<Key> key;
+        };
+
+        // A cell's detail (`TableSource::details`): asked for once per record its row holds, and held while the row
+        // holds that record and is realized.
+        struct Detail {
+            // Whether the fetch settled: `text` is then the detail, or why it could not be had.
+            bool settled = false;
+            std::string text;
+            // The row's record when the detail was asked for.
+            Value record;
         };
 
         // Where a marked cell's marks are told, as for an accent.
@@ -1367,6 +1379,8 @@ private:
         bool windowedColumns = false;
         std::vector<std::string> fetched;
         std::optional<std::pair<std::optional<std::int64_t>, std::size_t>> counts;
+        // The details asked for, by row key and column (an index into `columns`), of realized rows only.
+        std::map<std::pair<Key, std::size_t>, Detail> details;
 
         // Focus: a row key and a column, held here, and the view row it is at; a key not known yet while the row
         // is not fetched.
@@ -1482,6 +1496,25 @@ private:
 
     // Sets a cell's record, counting a set that changed it.
     void setRecord(reactive::Signal<Value>& signal, Value const& record);
+
+    // The accent the backend is told for a cell: its own, with the detail held for it as its tooltip, or `detail`
+    // set while its column has one, its own tooltip is empty and its value is valid.
+    [[nodiscard]] static CellAccent shownAccent(SourceTable const& table, SourceTable::Accent const& accent);
+
+    // Tells the backend the accent of the cell at @p column of the realized row with @p key, when one is attached.
+    static void tellAccent(SourceTable& table, Key const& key, std::size_t column);
+
+    // The backend asks for a cell's detail: fetched once per record the row holds, for a cell that offers one.
+    void askDetail(SourceTable& table, Key const& key, std::size_t column);
+
+    // A detail's fetch asked under @p record settled with @p text: held and shown, unless the row has since left or
+    // holds another record.
+    static void detailArrived(SourceTable& table, Key const& key, std::size_t column, Value const& record,
+                              std::string text);
+
+    // Forgets the details of @p slot's row asked for under another record than the one it holds now, and tells the
+    // slot's cells whose detail went their accent again. Called during a pass, on a slot not in `table.realized`.
+    static void forgetDetails(SourceTable& table, SourceTable::Realized& slot);
 
     // Gives a slot the row @p ref: its key, its record, its look. Its cells still show the row they showed, until
     // each is rebound; the cells of a row-scoped column (`TableSource::rowScopedCells`) of another key are dropped,

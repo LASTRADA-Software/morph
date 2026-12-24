@@ -4,15 +4,19 @@
 #include <chrono>
 #include <concepts>
 #include <core/platform/Clock.hpp>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 // strand.hpp defines no symbol this header uses. It is kept deliberately:
 // consumers (tests/test_model.cpp among them) reach
@@ -162,6 +166,40 @@ concept ModelIdentityAttachable = requires(M& model, std::string key) {
     { model.attachIdentity(key) } -> std::same_as<void>;
 };
 
+/// @brief Concept satisfied by model types that expose `void decorateLogEntry(journal::LogEntry&)`.
+///
+/// For a framework model whose journal entry carries what only the model knows: `morph::procedure::Procedures`
+/// fills a procedure's `touched` and `commit` fields this way. Called by `IModelHolder::recordIfAttached` on the
+/// instance's strand, just before the entry is appended.
+template <typename M>
+concept LogEntryDecorating = requires(M& model, ::morph::journal::LogEntry& entry) {
+    { model.decorateLogEntry(entry) } -> std::same_as<void>;
+};
+
+/// @brief One shared instance a procedure acquired: what a change event names it by.
+struct AcquiredInstance {
+    /// @brief The model's type id.
+    std::string modelType;
+    /// @brief The instance's id.
+    std::uint64_t instance = 0;
+    /// @brief The instance's key, as `keyToString` writes it.
+    std::string primary;
+};
+
+/// @brief What a finished procedure tells the backend that ran it, for the changes it announces.
+struct ProcedureReport {
+    /// @brief The shared instances the last attempt acquired, in the order it first named them.
+    std::vector<AcquiredInstance> acquired;
+    /// @brief The journal's commit state: empty, `"unknown"` or `"committed"`.
+    std::string commit;
+};
+
+/// @brief Concept satisfied by model types that expose `std::optional<ProcedureReport> takeProcedureReport()`.
+template <typename M>
+concept ProcedureReporting = requires(M& model) {
+    { model.takeProcedureReport() } -> std::same_as<std::optional<ProcedureReport>>;
+};
+
 // ── Conditional mixin ─────────────────────────────────────────────────────────
 
 /// @brief Empty base when `M` does not declare `onBackendChanged()`.
@@ -202,6 +240,14 @@ struct IModelHolder {
     /// Called by `LocalBackend::notifyBackendChanged` through this base-class
     /// virtual — no `dynamic_cast`, no RTTI dependency on this path.
     virtual void onBackendChanged() {}
+
+    /// @brief Takes what the procedure this instance last ran reports, once; empty for any other model.
+    ///
+    /// `ModelHolder<Model>` forwards to `Model::takeProcedureReport` when the model declares it
+    /// (`ProcedureReporting<Model>`). A backend asks on the instance's strand once an execute has finished, whatever
+    /// its outcome.
+    /// @return The report, or empty.
+    [[nodiscard]] virtual std::optional<ProcedureReport> takeProcedureReport() { return std::nullopt; }
 
     /// @brief The gate every action on this instance enters before it runs.
     ///
@@ -341,10 +387,18 @@ struct IModelHolder {
         }
         entry.timestampMs =
             std::chrono::duration_cast<std::chrono::milliseconds>(_wallClock.now().time_since_epoch()).count();
+        onRecording(entry);
         _actionLog->append(std::move(entry));
     }
 
 protected:
+    /// @brief Lets the wrapped model add what only it knows to @p entry before it is appended.
+    ///
+    /// `ModelHolder<Model>` forwards to `Model::decorateLogEntry` when the model declares it
+    /// (`LogEntryDecorating<Model>`); this default does nothing.
+    /// @param entry The entry about to be appended.
+    virtual void onRecording(::morph::journal::LogEntry& entry) { (void)entry; }
+
     /// @brief Forwards @p log/@p contextKey to the wrapped model's own
     ///        `attachActionLog`, if it declares one.
     ///
@@ -430,6 +484,28 @@ protected:
     void onIdentityAttached(const std::string& primaryKey) override {
         if constexpr (ModelIdentityAttachable<Model>) {
             model.attachIdentity(primaryKey);
+        }
+    }
+
+public:
+    /// @brief Forwards to `Model::takeProcedureReport()` iff `Model` declared one matching `ProcedureReporting`.
+    /// @return The report, or empty.
+    [[nodiscard]] std::optional<ProcedureReport> takeProcedureReport() override {
+        if constexpr (ProcedureReporting<Model>) {
+            return model.takeProcedureReport();
+        } else {
+            return std::nullopt;
+        }
+    }
+
+protected:
+    /// @brief Forwards to `Model::decorateLogEntry(entry)` iff `Model` declared one matching
+    ///        `LogEntryDecorating`; no-op otherwise.
+    void onRecording(::morph::journal::LogEntry& entry) override {
+        if constexpr (LogEntryDecorating<Model>) {
+            model.decorateLogEntry(entry);
+        } else {
+            (void)entry;
         }
     }
 };

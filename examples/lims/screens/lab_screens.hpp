@@ -28,6 +28,9 @@ inline constexpr std::string_view kLabReview = "lims.lab.review";
 /// @brief The audit trail: a sample's history, reconstructed from the journal.
 inline constexpr std::string_view kLabAudit = "lims.lab.audit";
 
+/// @brief The e-signature: signing a record on `SigningModel`, and setting the signing password.
+inline constexpr std::string_view kLabESignature = "lims.lab.esignature";
+
 /// @brief The sample list.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labSamplesScreen();
@@ -47,6 +50,10 @@ inline constexpr std::string_view kLabAudit = "lims.lab.audit";
 /// @brief The audit trail.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labAuditScreen();
+
+/// @brief The e-signature.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labESignatureScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

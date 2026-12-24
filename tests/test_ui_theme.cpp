@@ -443,6 +443,45 @@ TEST_CASE("theme: every simple type's shape is checked", "[ui][theme]") {
         "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 2, "unit": "px"}, "spread": {"value": 0, "unit": "px"}})"));
 }
 
+// Mutation: word a type's refusal differently, or check a shadow's later layers or its lengths less strictly than the
+// first layer is read.
+TEST_CASE("theme: a refused token value is named in its type's words", "[ui][theme]") {
+    auto const reason = [](std::string_view type, std::string_view value) {
+        std::string const text =
+            R"({"x": {"$type": ")" + std::string{type} + R"(", "$value": )" + std::string{value} + "}}";
+        auto const tokens = morph::ui::parseTokens(text);
+        return tokens ? std::string{} : tokens.error();
+    };
+    std::string const dimension = "the token `x`: a dimension is an object of a number value and the unit px or rem";
+    std::string const duration = "the token `x`: a duration is an object of a number value and the unit ms or s";
+    std::string const shadow =
+        "the token `x`: a shadow is an object of a colour and the dimensions offsetX, offsetY, blur and spread";
+    CHECK(reason("dimension", R"({"value": 1, "unit": "ms"})") == dimension);
+    CHECK(reason("dimension", "3") == dimension);
+    CHECK(reason("duration", R"({"value": 1, "unit": "rem"})") == duration);
+    CHECK(reason("duration", R"({"unit": "s"})") == duration);
+    CHECK(reason("fontWeight", "0") == "the token `x`: a weight is 1 to 1000");
+    CHECK(reason("fontWeight", "1000.5") == "the token `x`: a weight is 1 to 1000");
+    CHECK(reason("fontWeight", R"("chunky")") == "the token `x`: not a font weight");
+    CHECK(reason("fontWeight", "null") == "the token `x`: not a font weight");
+    CHECK(reason("fontWeight", "1").empty());
+    CHECK(reason("fontWeight", "1000").empty());
+    CHECK(reason("fontWeight", R"("semi-bold")").empty());
+    std::string const layer = R"({"color": "#000000", "offsetX": {"value": 0, "unit": "px"},
+        "offsetY": {"value": 1, "unit": "rem"}, "blur": {"value": 2, "unit": "px"}, "spread": {"value": 0, "unit": "px"}})";
+    std::string const durationLength = R"({"color": "#000000", "offsetX": {"value": 0, "unit": "ms"},
+        "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 2, "unit": "px"}, "spread": {"value": 0, "unit": "px"}})";
+    CHECK(reason("shadow", layer).empty());
+    CHECK(reason("shadow", "[" + layer + "," + layer + "]").empty());
+    CHECK(reason("shadow", "[]") == shadow);
+    CHECK(reason("shadow", durationLength) == shadow);
+    CHECK(reason("shadow", "[" + layer + "," + durationLength + "]") == shadow);
+    CHECK(reason("shadow", "[" + layer + ", 3]") == shadow);
+    CHECK(reason("shadow", R"({"color": "nope", "offsetX": {"value": 0, "unit": "px"},
+        "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 2, "unit": "px"}, "spread": {"value": 0, "unit": "px"}})") ==
+          shadow);
+}
+
 TEST_CASE("theme: declarations and bounds of a token file are checked", "[ui][theme]") {
     auto const reason = [](std::string_view text) {
         auto const tokens = morph::ui::parseTokens(text);

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <core/async/Task.hpp>
 #include <cstdint>
 #include <memory>
+#include <morph/core/coroutine.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/session/session.hpp>
@@ -100,14 +102,20 @@ public:
     /// @brief Every entry recorded against this instance's own identity.
     ///
     /// The read side of the journal, so a model can render an audit trail from
-    /// what it recorded rather than from the store it also wrote to. Empty
-    /// when no log is attached.
+    /// what it recorded rather than from the store it also wrote to. A log
+    /// with an owner answers only there, so the read is asked of the owner and
+    /// the awaiting handler resumes where it was running; it is ordered after
+    /// every entry appended before it. Empty when no log is attached.
     /// @return The entries for this instance's entity key, in append order.
-    [[nodiscard]] std::vector<::morph::journal::LogEntry> entries() const {
+    [[nodiscard]] ::core::async::Task<std::vector<::morph::journal::LogEntry>> entries() const {
         if (!_log) {
-            return {};
+            co_return std::vector<::morph::journal::LogEntry>{};
         }
-        return _log->entries(_entityKey);
+        ::morph::exec::IExecutor* const owner = _log->owner();
+        if (owner == nullptr) {
+            co_return _log->entries(_entityKey);
+        }
+        co_return co_await _log->entries(*owner, _entityKey);
     }
 
     /// @brief Appends a payload this build could not act on at all.
@@ -180,10 +188,18 @@ private:
 
     /// @brief Appends @p entry and flushes, so a crash cannot lose the tail of
     ///        an audit trail whose whole purpose is to survive one.
+    ///
+    /// A log with an owner appends and flushes there, in that order, whatever
+    /// thread the model runs on. Nothing waits for the flush: a flush that
+    /// fails is logged as its completion's unhandled error.
     /// @param entry The entry to append.
     void append(::morph::journal::LogEntry entry) const {
         _log->append(std::move(entry));
-        _log->flush();
+        if (::morph::exec::IExecutor* const owner = _log->owner()) {
+            static_cast<void>(_log->flush(*owner));
+        } else {
+            _log->flush();
+        }
     }
 
     /// @brief Stable identity stamped onto every entry; empty when unset.

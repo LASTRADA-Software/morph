@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <morph/forms/blank_as.hpp>
+#include <morph/table/query.hpp>
 #include <morph/ui/author.hpp>
 #include <optional>
 #include <sstream>
@@ -68,8 +69,11 @@ struct Header {
 
 struct GetHeader {};
 
+// A table over it pages through `query`, the one member its schema marks `x-table`; registration refuses a table over
+// an action without one, as a client's load does.
 struct ListProjects {
     std::int64_t page = 0;
+    morph::table::TableQuery query;
 };
 
 struct UploadFile {
@@ -1213,6 +1217,22 @@ TEST_CASE("every node kind matches its golden", "[ui][author][golden]") {
     if (refusal) {
         FAIL(refusal->message());
     }
+}
+
+// Spec rule: registration's facts answer an action's schema as a client is answered it, so registration refuses a
+// table over an action whose schema marks no member `x-table`, as a client's load does, and accepts one whose schema
+// marks one. Mutation: leave `schema` empty in CatalogFacts::catalog (the unpaged table registers).
+TEST_CASE("registration runs the schema rules a client's load runs", "[ui][author]") {
+    auto const tableOver = [](auto const& table) {
+        return ui::screen("lims.tables", [table](ui::Scope& screen) {
+            auto sample = screen.model<SampleModel>("sample", {.instance = ui::Instance::Private});
+            return table(sample).a11y("Rows");
+        });
+    };
+    auto const unpaged = refusalOf(tableOver([](auto const& sample) { return ui::dataTable<ListResults>(sample); }));
+    REQUIRE(unpaged.has_value());
+    CHECK(unpaged->reason == "a table over an action needs a query member marked x-table");
+    CHECK_FALSE(refusalOf(tableOver([](auto const& sample) { return ui::dataTable<ListProjects>(sample); })));
 }
 
 TEST_CASE("every command matches its golden", "[ui][author][golden]") {

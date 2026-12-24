@@ -1081,6 +1081,42 @@ TEST_CASE("two_watchers_both_receive_caller_included", "[push][watch]") {
     }
 }
 
+TEST_CASE("changes_event_takes_each_recipients_body_form", "[push][watch][raw-body]") {
+    FanRig rig;
+    auto const caller = rig.connect();
+    auto const raw = rig.connect();
+    auto const escaped = rig.connect();
+    auto hello =
+        ::morph::wire::makeHello(::morph::wire::kProtocolVersion, {std::string{::morph::wire::kCapabilityRawBody}});
+    hello.callId = 3;
+    REQUIRE(::morph::wire::decode(rig.server->handleInline(::morph::wire::encode(hello), raw)).kind == "ok");
+    for (auto const cid : {caller, raw, escaped}) {
+        rig.watch(cid, records({"T_FanRow"}));
+    }
+    auto const mid = rig.create(caller);
+
+    CHECK(rig.execute(caller, mid, "T_FanEdit", R"({"id":5})").kind == "ok");
+    rig.flush();
+
+    // One fan-out, sent the same topics: the raw recipient reads the event's
+    // body as a JSON object, the others as an escaped string, and all three
+    // decode to the same changes.
+    auto const framesOf = [&rig](ConnectionId cid) {
+        auto frames = rig.wire(cid).snapshot();
+        REQUIRE(frames.size() == 1U);
+        return frames.front();
+    };
+    CHECK(framesOf(raw).contains(R"("body":{"topic":"changes")"));
+    CHECK(framesOf(escaped).contains(R"("body":"{\"topic\":\"changes\")"));
+    CHECK(framesOf(caller).contains(R"("body":"{\"topic\":\"changes\")"));
+    for (auto const cid : {caller, raw, escaped}) {
+        auto const bodies = rig.wire(cid).changes();
+        REQUIRE(bodies.size() == 1U);
+        REQUIRE(bodies.front().records.size() == 1U);
+        CHECK(keysOf(bodies.front().records.front()) == std::vector<std::string>{"5"});
+    }
+}
+
 TEST_CASE("unwatched_type_posts_nothing", "[push][watch]") {
     FanRig rig;
     auto const caller = rig.connect();

@@ -160,6 +160,89 @@ TEST_CASE("morph::log: a record sink and a text sink replace each other", "[logg
     CHECK(lines == 1);
 }
 
+TEST_CASE(
+    "morph::log: a call field at kMaxLogFieldBytes reaches a record sink whole, and one past it truncated "
+    "with a marker",
+    "[logger][limits]") {
+    constexpr std::size_t kMax = morph::log::kMaxLogFieldBytes;
+    LogGuard const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    std::vector<CopiedRecord> records;
+    morph::log::setRecordSink([&](morph::log::LogRecord const& record) { records.push_back(copied(record)); });
+
+    std::string const atLimit(kMax, 'r');
+    std::string const pastLimit = std::string(kMax, 'p') + "x";
+    std::string const farPast = std::string(kMax, 'f') + std::string(1U << 20U, 'x');
+    morph::log::logError(morph::log::LogFields{.requestId = atLimit, .modelType = atLimit, .actionType = atLimit},
+                         "at");
+    morph::log::logError(morph::log::LogFields{.requestId = pastLimit, .modelType = pastLimit, .actionType = farPast},
+                         "past");
+
+    REQUIRE(records.size() == 2U);
+    CHECK(records[0].requestId == atLimit);
+    CHECK(records[0].modelType == atLimit);
+    CHECK(records[0].actionType == atLimit);
+    std::string const cut = std::string(kMax, 'p') + "...";
+    CHECK(records[1].requestId == cut);
+    CHECK(records[1].modelType == cut);
+    CHECK(records[1].actionType == std::string(kMax, 'f') + "...");
+}
+
+// ── Escaping for text sinks ─────────────────────────────────────────────────────────────────
+
+TEST_CASE("morph::log::setLogger: a custom text sink receives a message's control bytes escaped", "[logger][escape]") {
+    std::string const forged = "login ok\n[ERROR] breach\r\t" + std::string(1, '\x01') + '\x7f';
+    std::string const escaped = R"(login ok\n[ERROR] breach\r\t\x01\x7f)";
+
+    SECTION("installed with setLogger") {
+        LogGuard const guard;
+        morph::log::setLogLevel(morph::log::LogLevel::debug);
+        std::vector<std::string> lines;
+        morph::log::setLogger([&](morph::log::LogLevel /*lvl*/, std::string_view msg) { lines.emplace_back(msg); });
+        morph::log::logError(std::string_view{forged});
+        morph::log::logWarn(morph::log::LogFields{.category = "test.cat"}, "{}", forged);
+        REQUIRE(lines.size() == 2U);
+        CHECK(lines[0] == escaped);
+        CHECK(lines[1] == escaped);
+    }
+    SECTION("installed with ScopedLoggerOverride") {
+        std::vector<std::string> lines;
+        LogGuard const guard{[&](morph::log::LogLevel /*lvl*/, std::string_view msg) { lines.emplace_back(msg); }};
+        morph::log::logError(std::string_view{forged});
+        REQUIRE(lines.size() == 1U);
+        CHECK(lines[0] == escaped);
+    }
+}
+
+TEST_CASE("morph::log::setLogger: a message with no control byte reaches a text sink as the caller's own bytes",
+          "[logger][escape]") {
+    std::string const clean = "plain text with UTF-8: \xc3\xa9";
+    char const* seen = nullptr;
+    std::string text;
+    LogGuard const guard{[&](morph::log::LogLevel /*lvl*/, std::string_view msg) {
+        seen = msg.data();
+        text = std::string{msg};
+    }};
+    morph::log::logError(std::string_view{clean});
+    CHECK(text == clean);
+    // Not copied on the way: the view the sink gets is the caller's.
+    CHECK(seen == clean.data());
+}
+
+TEST_CASE("morph::log::setRecordSink: a record sink receives the message and call fields as written",
+          "[logger][escape]") {
+    LogGuard const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    std::vector<CopiedRecord> records;
+    morph::log::setRecordSink([&](morph::log::LogRecord const& record) { records.push_back(copied(record)); });
+
+    morph::log::logError(morph::log::LogFields{.requestId = "req\n1"}, "line one\nline two");
+
+    REQUIRE(records.size() == 1U);
+    CHECK(records[0].message == "line one\nline two");
+    CHECK(records[0].requestId == "req\n1");
+}
+
 namespace {
 struct LogEntry {
     morph::log::LogLevel level;

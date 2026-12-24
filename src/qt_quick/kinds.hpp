@@ -852,6 +852,12 @@ public:
     /// an invalid value, and the "more here" mark and a tooltip (its accessible description) for a tooltip. Throws
     /// std::logic_error when @p row is not one of this table's rows.
     void setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccent const& accent) override;
+    /// A cell whose accent offers a detail draws the "more here" mark, and asks for the detail after the style's
+    /// press-and-hold interval of hover, or at once while it holds the keyboard focus.
+    void setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) override;
+    /// The cell of @p row in @p column asks for its detail: the `setOnCellDetail` handler is called with the row's
+    /// key.
+    void cellDetailAsked(TableRowImpl const& row, std::size_t column) const;
     /// The window's columns, offsets and widths are pixels: the header and the rows draw these columns only.
     void setColumnWindow(std::span<std::size_t const> columns, std::span<int const> offsets,
                          std::span<int const> widths, int totalWidth, std::size_t pinned) override;
@@ -906,6 +912,10 @@ public:
     void anchorAt(TableRowImpl const& row);
     /// Ctrl+A in `Multiple` mode: every row, or none when every row is selected already.
     void selectAll();
+    /// Whether the selection of the view leaves @p key out, counting the toggles reported since the view was set.
+    [[nodiscard]] bool viewLeavesOut(ui::Key const& key) const;
+    /// Counts a toggle of @p key in the next reports while the selection is of the view; a second toggle undoes it.
+    void toggleInView(ui::Key const& key);
     /// Opens the menu of @p row's cell in @p column, after making the row the selection alone when it is not selected.
     void openCellMenu(TableRowImpl const& row, std::size_t column);
     /// The column MorphTable reports a cell menu's choice with: no header has it.
@@ -984,9 +994,13 @@ private:
     std::unordered_set<ui::Key> _passiveKeys;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onRetry;
+    std::function<void(ui::Key const&, std::size_t)> _onCellDetail;
     std::function<void(std::string)> _onStatusEntry;
     // Engaged while the selection is of the view: every row but these keys is marked, until the next setSelection.
     std::optional<std::unordered_set<ui::Key>> _viewExcept;
+    // The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    // counts them. A key toggled twice is not one.
+    std::unordered_set<ui::Key> _viewToggled;
     std::function<void(int, int)> _onHorizontalRange;
     std::function<void(std::size_t, ui::ColumnMeasure const&)> _onColumnMeasured;
     std::function<void(ui::FocusMove)> _onFocusMove;

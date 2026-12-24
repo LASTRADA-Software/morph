@@ -22,6 +22,10 @@ namespace probe {
 /// @return The facts.
 [[nodiscard]] morph::ui::Catalog searchCatalog();
 
+/// @brief The facts an authoring registration gathers for the answer and the search actions.
+/// @return The facts.
+[[nodiscard]] morph::ui::author::CatalogFacts homeFacts();
+
 /// @brief The query's action.
 struct Answer {};
 

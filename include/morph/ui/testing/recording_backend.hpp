@@ -633,6 +633,8 @@ struct Callbacks {
     std::function<void(std::size_t, HeaderClick)> sort;
     /// @brief From `TableWidget::setOnRetry`.
     Action retry;
+    /// @brief From `TableWidget::setOnCellDetail`: a row's key and a column.
+    std::function<void(Key const&, std::size_t)> cellDetail;
     /// @brief From `TableWidget::setOnFocusOut`: called when focus moves from inside the table to outside it.
     Action focusOut;
     /// @brief The drop handler's predicate, from `Widget::setDropHandler`.
@@ -1907,14 +1909,17 @@ public:
 }
 
 /// @brief A chart point's value: the number, `gap` for none, and the number followed by `↑` or `↓` for a point
-///        clipped at the axis's upper or lower end.
+///        clipped at the axis's upper or lower end. A stacked bar's value is `base..y`, a box's `y{low/q1/q3/high}`.
 /// @param point The point.
 /// @return The text.
 [[nodiscard]] inline std::string formatChartValue(ChartPoint const& point) {
     if (!point.y.has_value()) {
         return "gap";
     }
-    std::string text = std::format("{}", *point.y);
+    std::string text = point.base ? std::format("{}..{}", *point.base, *point.y) : std::format("{}", *point.y);
+    if (point.box) {
+        text += std::format("{{{}/{}/{}/{}}}", point.box->low, point.box->q1, point.box->q3, point.box->high);
+    }
     if (point.clip == ChartClip::Above) {
         text += "↑";
     } else if (point.clip == ChartClip::Below) {
@@ -1923,8 +1928,9 @@ public:
     return text;
 }
 
-/// @brief A chart's series: `[entry,…]`, each entry `label;joined;[point|…]`, followed by `;bars` for a `Bars` series,
-///        and each point `xLabel@x,y;tone;note`, the tone empty for an unmarked point.
+/// @brief A chart's series: `[entry,…]`, each entry `label;joined;[point|…]`, followed by `;bars`, `;histogram` or
+///        `;box` for a series of that style, and each point `xLabel@x,y;tone;note`, the tone empty for an unmarked
+///        point, and `x` as `x..xTo` for a histogram's bin.
 /// @param series The series.
 /// @return The text.
 [[nodiscard]] inline std::string formatChartSeries(std::vector<ChartSeries> const& series) {
@@ -1936,20 +1942,36 @@ public:
         for (ChartPoint const& point : one.points) {
             text += first ? "" : "|";
             first = false;
-            text += formatChartText(point.xLabel) + "@" + std::format("{}", point.x) + "," + formatChartValue(point) +
+            text += formatChartText(point.xLabel) + "@" + std::format("{}", point.x) +
+                    (point.xTo ? std::format("..{}", *point.xTo) : std::string{}) + "," + formatChartValue(point) +
                     ";" + (point.tone.has_value() ? chartToneName(*point.tone) : std::string{}) + ";" +
                     formatChartText(point.note);
         }
-        text += std::string{"]"} + (one.style == ChartStyle::Bars ? ";bars" : "");
+        text += "]";
+        switch (one.style) {
+            case ChartStyle::Bars:
+                text += ";bars";
+                break;
+            case ChartStyle::Histogram:
+                text += ";histogram";
+                break;
+            case ChartStyle::Box:
+                text += ";box";
+                break;
+            case ChartStyle::Line:
+            default:  // -Wswitch-default only: every enumerator is listed.
+                break;
+        }
     }
     return text + "]";
 }
 
 /// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks` and `xTicks`
 ///        (`[text@value,…]`), `barSlot` (a number), `lines` and `xLines` (`[label@value;tone;style,…]`), `bands`
-///        (`[label@from..to;tone,…]`), `series` (as `formatChartSeries` gives it) and `summary`, each set only when
-///        it changed, and `xTicks`, `xLines` and `bands` not until they are first not empty. Numbers are written
-///        shortest-round-trip, so a log is the same on every platform.
+///        (`[label@from..to;tone,…]`), `stacked` (`true` or `false`), `series` (as `formatChartSeries` gives it)
+///        and `summary`, each set only when it changed, and `xTicks`, `xLines`, `bands` and `stacked` not until they
+///        are first not empty or true. Numbers are written shortest-round-trip, so a log is the same on every
+///        platform.
 class FakeChart final : public FakeLeaf<ChartWidget> {
 public:
     using FakeLeaf<ChartWidget>::FakeLeaf;
@@ -1974,6 +1996,9 @@ public:
                             return formatChartText(band.label) + "@" + std::format("{}..{}", band.from, band.to) +
                                    ";" + chartToneName(band.tone);
                         }));
+        if (data.stacked || store().at(id()).props.contains("stacked")) {
+            update("stacked", formatBool(data.stacked));
+        }
         update("series", formatChartSeries(data.series));
         update("summary", formatText(data.summary));
     }
@@ -2724,6 +2749,7 @@ public:
     /// @param keys The selected keys.
     void setSelection(std::vector<Key> const& keys) override {
         _viewExcept.reset();
+        _viewToggled.clear();
         _requested = keys;
         set("selection", marked());
     }
@@ -2755,6 +2781,7 @@ public:
     /// @param except The keys left out.
     void setSelectionView(std::vector<Key> const& except) override {
         _viewExcept = except;
+        _viewToggled.clear();
         set("selection", marked());
     }
 
@@ -3094,7 +3121,8 @@ public:
     }
 
     /// @brief Records a cell's accent, which `RecordingBackend::cellAccent` reads, and the row's property
-    ///        `accent<column>`: the tone's name or `-`, the tooltip, and `invalid` or `valid`, joined by `|`.
+    ///        `accent<column>`: the tone's name or `-`, the tooltip, and `invalid` or `valid`, joined by `|`, then
+    ///        `|detail` for a cell whose detail is not fetched yet.
     /// @param row    One of this table's rows.
     /// @param column The cell's column.
     /// @param accent The accent.
@@ -3107,7 +3135,14 @@ public:
         _accents.insert_or_assign(std::pair{rowId, column}, accent);
         std::string const tone = accent.tone ? std::to_string(static_cast<int>(*accent.tone)) : std::string{"-"};
         store().set(rowId, "accent" + std::to_string(column),
-                    tone + "|" + formatText(accent.tooltip) + "|" + (accent.invalid ? "invalid" : "valid"));
+                    tone + "|" + formatText(accent.tooltip) + "|" + (accent.invalid ? "invalid" : "valid") +
+                        (accent.detail ? "|detail" : ""));
+    }
+
+    /// @brief Stores the handler `RecordingBackend::askCellDetail` calls.
+    /// @param handler The handler.
+    void setOnCellDetail(std::function<void(Key const& key, std::size_t column)> handler) override {
+        callbacks().cellDetail = std::move(handler);
     }
 
     /// @brief Records the column window, which `windowColumns`, `totalWidth` and `pinnedShown` read, and the
@@ -3556,6 +3591,7 @@ public:
     /// @param keys Keys of current rows.
     void select(std::vector<Key> const& keys) {
         _viewExcept.reset();
+        _viewToggled.clear();
         _requested = keys;
         remark();
     }
@@ -3577,6 +3613,23 @@ public:
             _anchor = key;
             return {{key}, SelectionChange::Replace};
         }
+        if (click == RowClick::Toggle && _viewExcept) {
+            // A selection of the view: every key the table knows that is now marked, the clicked one toggled, so
+            // the report leaves no marked key out, realized or not, and no toggle reported before the caller answered.
+            _anchor = key;
+            std::vector<Key> next;
+            for (Key const& known : selectableKeys()) {
+                if ((known == key) == viewLeavesOut(known)) {
+                    next.push_back(known);
+                }
+            }
+            if (auto const found = std::ranges::find(_viewToggled, key); found != _viewToggled.end()) {
+                _viewToggled.erase(found);
+            } else {
+                _viewToggled.push_back(key);
+            }
+            return {next, SelectionChange::Extend};
+        }
         if (click == RowClick::Toggle) {
             _anchor = key;
             std::vector<Key> next = markedKeys();
@@ -3594,6 +3647,11 @@ public:
         auto const [low, high] = std::minmax(first, last);
         return {std::vector<Key>{low, std::next(high)}, SelectionChange::Replace};
     }
+
+    /// @brief Whether the selection is of the view (`setSelectionView`), until the next `setSelection` or a change
+    ///        that replaces it.
+    /// @return Whether it is.
+    [[nodiscard]] bool viewing() const noexcept { return _viewExcept.has_value(); }
 
     /// @brief The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with
     ///        an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released.
@@ -3635,9 +3693,19 @@ public:
     [[nodiscard]] std::vector<Key> allOrNone() const {
         std::vector<Key> const rows = selectableKeys();
         std::vector<Key> const marked = markedKeys();
-        bool const every =
-            std::ranges::all_of(rows, [&marked](Key const& key) { return std::ranges::contains(marked, key); });
+        // With a selection of the view, a key is selected unless the view leaves it out, realized or not.
+        bool const every = std::ranges::all_of(rows, [this, &marked](Key const& key) {
+            return _viewExcept ? !viewLeavesOut(key) : std::ranges::contains(marked, key);
+        });
         return every ? std::vector<Key>{} : rows;
+    }
+
+    /// @brief Whether the selection of the view leaves @p key out, counting the toggles reported since the view was
+    ///        set, which the caller has not answered yet.
+    /// @param key A key.
+    /// @return Whether it is left out; false while the selection is not of the view.
+    [[nodiscard]] bool viewLeavesOut(Key const& key) const {
+        return _viewExcept && (std::ranges::contains(*_viewExcept, key) != std::ranges::contains(_viewToggled, key));
     }
 
     /// @brief The keys of the current data rows, in row order: a heading or a summary row is not one.
@@ -3715,6 +3783,9 @@ private:
     std::optional<std::vector<Key>> _requested;
     // Engaged while the selection is of the view: every row but these keys is marked.
     std::optional<std::vector<Key>> _viewExcept;
+    // The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    // counts them. A key toggled twice is not one.
+    std::vector<Key> _viewToggled;
     // The last marks of each row, by its key.
     std::map<Key, RowMarks> _rowMarks;
     std::map<Key, std::string> _rowTones;
@@ -4518,7 +4589,10 @@ public:
             return;
         }
         auto [keys, change] = table->clicked(key, click);
-        table->select(keys);
+        // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
+        if (change != SelectionChange::Extend || !table->viewing()) {
+            table->select(keys);
+        }
         invoke(record.callbacks.selection, std::move(keys), change);
     }
 
@@ -4832,6 +4906,19 @@ public:
         detail::Record const& record = expectKind(widgetId, "retryTable", {"Table"});
         if (reachable(record)) {
             invoke(record.callbacks.retry);
+        }
+    }
+
+    /// @brief Rests the pointer on a cell of a table, as a user who wants its tooltip does: when the cell's accent
+    ///        offers a detail not fetched yet, the table's `setOnCellDetail` handler is called with the cell.
+    /// @param widgetId The table.
+    /// @param rowKey   The row's key.
+    /// @param column   The cell's column: an index into the table's columns.
+    /// @throws std::logic_error when the widget is not a table, or none of its current rows has @p rowKey.
+    void askCellDetail(int widgetId, Key const& rowKey, std::size_t column) {
+        detail::Record const& record = expectKind(widgetId, "askCellDetail", {"Table"});
+        if (reachable(record) && fakeTable(record).cellAccent(rowKey, column).detail) {
+            invoke(record.callbacks.cellDetail, rowKey, column);
         }
     }
 
@@ -5508,7 +5595,10 @@ private:
             return true;
         }
         auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
-        table->select(keys);
+        // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
+        if (change != SelectionChange::Extend || !table->viewing()) {
+            table->select(keys);
+        }
         invoke(record.callbacks.selection, std::move(keys), change);
         return true;
     }

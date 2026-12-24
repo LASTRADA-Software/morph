@@ -29,10 +29,6 @@ void addStubScreens(morph::ui::author::ScreenRegistry& screens, std::vector<List
 
 namespace stub {
 
-/// @brief The e-signature dialog that approves a worksheet.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen eSignatureScreen();
-
 /// @brief An instrument's record, with its status, tabs and actions.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen instrumentScreen();

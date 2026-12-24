@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <expected>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -45,6 +46,13 @@
 #include "row_windowing.hpp"
 
 namespace morph::ui::detail {
+
+namespace {
+
+// What a cell's tooltip says when its detail's fetch failed, or did not hold the detail as text.
+constexpr std::string_view kDetailUnavailable = "The detail could not be loaded";
+
+}  // namespace
 
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
 void Mounter::readMenuItems(std::vector<MenuItem> const& items, std::vector<MenuEntry>& shown,
@@ -704,7 +712,7 @@ Mounter::SourceTable::Cell Mounter::makeCell(SourceTable& table, SourceTable::Re
         bind(scope, accented->accent, [&table, &accent](CellAccent const& value) {
             accent.last = value;
             if (accent.row != nullptr) {
-                table.widget->setCellAccent(*accent.row, accent.column, value);
+                table.widget->setCellAccent(*accent.row, accent.column, shownAccent(table, accent));
             }
         });
     }
@@ -718,6 +726,121 @@ void Mounter::setRecord(reactive::Signal<Value>& signal, Value const& record) {
     if (signal.peek() != record) {
         ++_stats.cellBinds;
         signal.set(record);
+    }
+}
+
+CellAccent Mounter::shownAccent(SourceTable const& table, SourceTable::Accent const& accent) {
+    CellAccent shown = accent.last;
+    if (!accent.key || accent.column >= table.source.details.size() ||
+        table.source.details.at(accent.column).empty() || !shown.tooltip.empty() || shown.invalid) {
+        return shown;
+    }
+    auto const held = table.details.find(std::pair{*accent.key, accent.column});
+    if (held != table.details.end() && held->second.settled) {
+        shown.tooltip = held->second.text;
+    } else {
+        shown.detail = true;
+    }
+    return shown;
+}
+
+void Mounter::tellAccent(SourceTable& table, Key const& key, std::size_t column) {
+    auto const slot = std::ranges::find(table.realized, std::optional{key}, &SourceTable::Realized::key);
+    if (slot == table.realized.end()) {
+        return;
+    }
+    auto const placed = slot->cells.find(column);
+    if (placed == slot->cells.end()) {
+        return;
+    }
+    SourceTable::Accent const* const accent = placed->second.cell.accent;
+    if (accent != nullptr && accent->row != nullptr && accent->key == key) {
+        table.widget->setCellAccent(*accent->row, column, shownAccent(table, *accent));
+    }
+}
+
+void Mounter::askDetail(SourceTable& table, Key const& key, std::size_t column) {
+    if (table.closing || column >= table.source.details.size() || table.source.details.at(column).empty()) {
+        return;
+    }
+    auto const slot = std::ranges::find(table.realized, std::optional{key}, &SourceTable::Realized::key);
+    if (slot == table.realized.end() || slot->heading || slot->row == nullptr) {
+        return;
+    }
+    // Only a cell that offers a detail is asked for one: its own tooltip, or an invalid value's, wins.
+    auto const placed = slot->cells.find(column);
+    if (placed == slot->cells.end() || placed->second.cell.accent == nullptr ||
+        !shownAccent(table, *placed->second.cell.accent).detail) {
+        return;
+    }
+    auto const [entry, made] = table.details.try_emplace(std::pair{key, column});
+    if (!made) {
+        return;
+    }
+    entry->second.record = slot->row->peek();
+    using Fetched = std::expected<std::vector<FetchedRow>, ::morph::table::TableError>;
+    auto settle = [this, &table, alive = std::weak_ptr{table.alive}, key, column,
+                   record = entry->second.record](std::string text) {
+        if (alive.expired()) {
+            return;
+        }
+        static_cast<void>(runCallback(*_rt, [&] { detailArrived(table, key, column, record, std::move(text)); }));
+    };
+    table.source.rows->fetchRows({key}, {table.source.details.at(column)})
+        .thenDetached([settle, key](Fetched const& found) {
+            std::string text{kDetailUnavailable};
+            if (found) {
+                for (FetchedRow const& row : *found) {
+                    if (row.key != key || row.cells.empty()) {
+                        continue;
+                    }
+                    if (auto const* const held = std::get_if<std::string>(&row.cells.front())) {
+                        text = *held;
+                    } else if (std::holds_alternative<std::monostate>(row.cells.front())) {
+                        text.clear();
+                    }
+                }
+            }
+            settle(std::move(text));
+        })
+        .onErrorDetached([settle](std::exception_ptr const&) { settle(std::string{kDetailUnavailable}); });
+}
+
+void Mounter::detailArrived(SourceTable& table, Key const& key, std::size_t column, Value const& record,
+                            std::string text) {
+    // A fetch asked under another record than the one now held answers for that record, and is dropped.
+    auto const held = table.details.find(std::pair{key, column});
+    if (held == table.details.end() || held->second.settled || held->second.record != record) {
+        return;
+    }
+    held->second.settled = true;
+    held->second.text = std::move(text);
+    tellAccent(table, key, column);
+}
+
+void Mounter::forgetDetails(SourceTable& table, SourceTable::Realized& slot) {
+    if (!slot.key || table.details.empty()) {
+        return;
+    }
+    Key const& key = *slot.key;
+    Value const& record = slot.row->peek();
+    std::vector<std::size_t> gone;
+    for (auto held = table.details.lower_bound(std::pair{key, std::size_t{0}});
+         held != table.details.end() && held->first.first == key;) {
+        if (held->second.record != record) {
+            gone.push_back(held->first.second);
+            held = table.details.erase(held);
+        } else {
+            ++held;
+        }
+    }
+    // Told through the slot itself: during a pass the slot is not among `table.realized` yet.
+    for (std::size_t const column : gone) {
+        auto const placed = slot.cells.find(column);
+        SourceTable::Accent const* const accent = placed == slot.cells.end() ? nullptr : placed->second.cell.accent;
+        if (accent != nullptr && accent->row != nullptr && accent->key == key) {
+            table.widget->setCellAccent(*accent->row, column, shownAccent(table, *accent));
+        }
     }
 }
 
@@ -873,9 +996,18 @@ void Mounter::park(SourceTable& table, SourceTable::Realized& slot, std::size_t 
 
 void Mounter::realizeCell(SourceTable& table, SourceTable::Realized& slot, std::size_t column, Value const& record) {
     if (auto const placed = slot.cells.find(column); placed != slot.cells.end()) {
+        SourceTable::Accent* const accent = placed->second.cell.accent;
+        if (accent != nullptr) {
+            accent->key = slot.key;
+        }
         setRecord(*placed->second.cell.row, record);
         placed->second.fresh = true;
         ++_stats.cellsRebound;
+        // The row it shows changed: a detail held for the row it showed before is not this one's.
+        if (accent != nullptr && accent->row != nullptr && column < table.source.details.size() &&
+            !table.source.details.at(column).empty()) {
+            table.widget->setCellAccent(*accent->row, column, shownAccent(table, *accent));
+        }
         return;
     }
     SourceTable::PoolKey const key = poolOf(table, column);
@@ -902,7 +1034,8 @@ void Mounter::realizeCell(SourceTable& table, SourceTable::Realized& slot, std::
     if (cell.accent != nullptr) {
         cell.accent->row = slot.widget;
         cell.accent->column = column;
-        table.widget->setCellAccent(*slot.widget, column, cell.accent->last);
+        cell.accent->key = slot.key;
+        table.widget->setCellAccent(*slot.widget, column, shownAccent(table, *cell.accent));
     }
     // The marks likewise: a cell rebound to another row re-evaluates them with its content, and this row is told
     // them even when they equal the ones it showed.
@@ -1032,7 +1165,8 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
             bool const shifted = row.index != index;
             row.index = index;
             if (ref && (shifted || updated(index))) {
-                if (row.row->peek() != ref->row) {
+                bool const changed = row.row->peek() != ref->row;
+                if (changed) {
                     ++_stats.rowBinds;
                     row.row->set(ref->row);
                 }
@@ -1040,6 +1174,9 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
                     if (placed.fresh) {
                         setRecord(*placed.cell.row, ref->row);
                     }
+                }
+                if (changed) {
+                    forgetDetails(table, row);
                 }
             }
             next.push_back(std::move(row));
@@ -1095,6 +1232,16 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
         }
     }
     table.realized = std::move(next);
+    // A detail is held only while its row is realized: one scrolled back into view is asked for again.
+    if (!table.details.empty()) {
+        std::unordered_set<Key> present;
+        for (SourceTable::Realized const& row : table.realized) {
+            if (row.key) {
+                present.insert(*row.key);
+            }
+        }
+        std::erase_if(table.details, [&present](auto const& entry) { return !present.contains(entry.first.first); });
+    }
     for (SourceTable::Realized& row : table.realized) {
         if (row.toldIndex != row.index) {
             row.toldIndex = row.index;

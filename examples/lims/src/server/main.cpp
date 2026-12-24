@@ -80,10 +80,14 @@ int main(int argc, char** argv) {
             std::cerr << "lims-server: the screens do not build: " << bundle.error().message() << '\n';
             return 1;
         }
-        // Ignition tests journal through their registration; the other models journal for themselves.
+        // Ignition tests journal through their registration. A sample journals for itself, refusals included, so its
+        // log is attached to each model instance and not to its holder, which would write every action twice; its
+        // audit trail is read back from that log.
         morph::qt::QtExecutor journalOwner;
         lims::attachIgnitionLog(std::make_shared<morph::journal::FileActionLog>(
             journalOwner, std::filesystem::current_path() / "lims_ignition_actions.jsonl"));
+        lims::attachSampleLog(std::make_shared<morph::journal::FileActionLog>(
+            journalOwner, std::filesystem::current_path() / "lims_sample_actions.jsonl"));
         morph::exec::ThreadPoolExecutor chatWorkers{2};
         morph::exec::ThreadPoolExecutor workers{4};
         morph::backend::ServerConfig config;

@@ -1834,6 +1834,10 @@ MorphWidget {
     }
     // A total that grows under an unchanged viewport leaves part of it blank until the range is reported again.
     onTotalRowsChanged: Qt.callLater(root.reportVisibleRange)
+    // The range is bounded by the window's height as well as the viewport's. A table as tall as its content keeps its
+    // viewport's height when the window is resized, so the window's own change reports the range again.
+    readonly property real windowHeight: root.Window.height
+    onWindowHeightChanged: root.reportVisibleRange()
 
     // ── A table over a source ──
 

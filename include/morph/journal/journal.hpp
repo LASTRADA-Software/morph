@@ -18,8 +18,10 @@
 
 #include "../attributes.hpp"
 #include "../core/detail/owned_state.hpp"
+#include "../core/effects.hpp"
 #include "../core/executor.hpp"
 #include "../core/model.hpp"
+#include "../core/procedure_types.hpp"
 #include "../core/registry.hpp"
 #include "action_log.hpp"
 
@@ -311,7 +313,11 @@ private:
 /// @param unstamped   What to do with an entry carrying no fingerprint;
 ///                    defaults to `UnstampedPayloadPolicy::Replay`.
 /// @return A freshly created holder with @p entries replayed against it.
-/// @throws std::runtime_error if @p modelTypeId or any entry's action type is unregistered.
+/// @throws std::runtime_error if @p modelTypeId or any entry's action type is unregistered, or if @p modelTypeId or
+///         any entry names `morph.Procedures`: a procedure's entry records a fact about several instances and about
+///         the store, which no dispatch onto one holder reproduces. Thrown too when a procedure declares
+///         `changesInstanceOf` on @p modelTypeId: its entries do not hold the procedure's changes.
+/// @throws morph::model::EffectsRegistrationError when the registered records and effects are invalid.
 /// @throws SchemaMismatchError if an entry's payload fingerprint disagrees with this
 ///         build's and no migration covers it, or if an unstamped entry is met
 ///         under `UnstampedPayloadPolicy::Refuse`.
@@ -321,6 +327,23 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
     ::morph::model::detail::ActionDispatcher& dispatcher = ::morph::model::detail::defaultDispatcher(),
     const PayloadMigrationRegistry& migrations = defaultPayloadMigrations(),
     UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay) {
+    // Refused before anything is created or dispatched: a procedure's calls are not actions, so its entry cannot be
+    // re-run, and a reconstruction that skipped it would silently lack its changes.
+    auto const refuseProcedures = [](std::string_view typeId) {
+        if (typeId == ::morph::procedure::detail::kProceduresTypeId) {
+            throw std::runtime_error{"journal::replay: " + std::string{typeId} + " entries are not replayable"};
+        }
+    };
+    refuseProcedures(modelTypeId);
+    for (const auto& entry : entries) {
+        refuseProcedures(entry.modelType);
+    }
+    if (auto const changing = ::morph::effects::detail::resolved().proceduresChanging(modelTypeId);
+        !changing.empty()) {
+        throw std::runtime_error{"journal::replay: " + std::string{modelTypeId} + " is changed by the procedure " +
+                                 changing.front() +
+                                 ", which its own entries do not hold; reconstruct it from its store"};
+    }
     auto holder = registry.create(modelTypeId);
     // `registry.create` (via `ModelFactory::create`) auto-attaches the process
     // default action log. Detach it before replaying: reconstruction re-runs the

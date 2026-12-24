@@ -392,12 +392,14 @@ std::string TableImpl::headerBox() const {
 
 void TableImpl::setSelection(std::vector<ui::Key> const& selection) {
     _viewExcept.reset();
+    _viewToggled.clear();
     _selection = selection;
     refresh();
 }
 
 void TableImpl::setSelectionView(std::vector<ui::Key> const& except) {
     _viewExcept = except;
+    _viewToggled.clear();
     refresh();
 }
 
@@ -1667,17 +1669,19 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
     if (click == ui::RowClick::Range) {
         return change(rangeTo(row), ui::SelectionChange::Replace);
     }
-    // A selection of the view: the keys now marked among the rows held, the clicked one toggled.
+    // A selection of the view: every key the table knows that is now marked, realized or not, the clicked one
+    // toggled, and every toggle reported before the caller answered.
     if (_viewExcept) {
         std::vector<ui::Key> next;
-        for (WidgetBase const* const shown : shownChildren()) {
-            auto const key = keyOf(shown);
-            if (key && !isPassive(shown) && !std::ranges::contains(*_viewExcept, *key) && *key != *rowKey) {
-                next.push_back(*key);
+        for (ui::Key const& key : selectableKeys()) {
+            if ((key == *rowKey) == viewLeavesOut(key)) {
+                next.push_back(key);
             }
         }
-        if (std::ranges::contains(*_viewExcept, *rowKey)) {
-            next.push_back(*rowKey);
+        if (auto const found = std::ranges::find(_viewToggled, *rowKey); found != _viewToggled.end()) {
+            _viewToggled.erase(found);
+        } else {
+            _viewToggled.push_back(*rowKey);
         }
         _anchor = *rowKey;
         auto const handler = _onSelectionChange;
@@ -1750,15 +1754,24 @@ std::vector<ui::Key> TableImpl::selectableKeys() const {
 
 std::vector<ui::Key> TableImpl::allOrNone() const {
     std::vector<ui::Key> const keys = selectableKeys();
-    bool const every = std::ranges::all_of(
-        keys, [this](ui::Key const& rowKey) { return std::ranges::find(_selection, rowKey) != _selection.end(); });
+    // With a selection of the view, a key is selected unless the view leaves it out.
+    bool const every = std::ranges::all_of(keys, [this](ui::Key const& rowKey) {
+        return _viewExcept ? !viewLeavesOut(rowKey) : std::ranges::contains(_selection, rowKey);
+    });
     return every ? std::vector<ui::Key>{} : keys;
 }
 
+bool TableImpl::viewLeavesOut(ui::Key const& key) const {
+    return _viewExcept && (std::ranges::contains(*_viewExcept, key) != std::ranges::contains(_viewToggled, key));
+}
+
 bool TableImpl::change(std::vector<ui::Key> next, ui::SelectionChange change) {
-    if (next == _selection) {
+    // A change replaces a selection of the view, even with the keys requested before it.
+    if (!_viewExcept && next == _selection) {
         return true;
     }
+    _viewExcept.reset();
+    _viewToggled.clear();
     _selection = next;
     refresh();
     return report(std::move(next), change);
@@ -1850,6 +1863,11 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
     } else {
         _accents[&base].insert_or_assign(column, accent);
     }
+    // A cell that no longer offers a detail was answered: when it offers one again, for its row's next record, the
+    // focus on it asks again.
+    if (!accent.detail && _detailAsked && _detailAsked->second == column && keyOf(&base) == _detailAsked->first) {
+        _detailAsked.reset();
+    }
     // The cell's own tone wins over its row's: the nearest tone is the one drawn.
     if (auto const* const stack = dynamic_cast<StackImpl*>(&base)) {
         for (auto* const cell : stack->children()) {
@@ -1858,7 +1876,36 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
             }
         }
     }
+    reportBeforeNextFrame();
     refresh();
+}
+
+void TableImpl::setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) {
+    _onCellDetail = std::move(handler);
+}
+
+std::optional<std::pair<ui::Key, std::size_t>> TableImpl::detailDue() const {
+    if (!_onCellDetail || !_focusCell) {
+        return std::nullopt;
+    }
+    WidgetBase const* const row = rowAtView(_focusCell->first);
+    auto const accents = row != nullptr ? _accents.find(row) : _accents.end();
+    if (accents == _accents.end()) {
+        return std::nullopt;
+    }
+    auto const found = accents->second.find(_focusCell->second);
+    if (found == accents->second.end() || !found->second.detail) {
+        return std::nullopt;
+    }
+    std::optional<ui::Key> const key = keyOf(row);
+    if (!key) {
+        return std::nullopt;
+    }
+    std::pair<ui::Key, std::size_t> due{*key, _focusCell->second};
+    if (_detailAsked == due) {
+        return std::nullopt;
+    }
+    return due;
 }
 
 void TableImpl::setColumnWindow(
@@ -2110,6 +2157,19 @@ void TableImpl::reportRanges() {
         WidgetBase* alive = this;
         held.watches.push_back(&alive);
         handler();
+        std::erase(held.watches, &alive);
+        if (alive == nullptr) {
+            return;
+        }
+    }
+    if (std::optional<std::pair<ui::Key, std::size_t>> due = detailDue()) {
+        _detailAsked = due;
+        // A copy: the handler may destroy this table, and then nothing more is reported.
+        auto const handler = _onCellDetail;
+        Context& held = context();
+        WidgetBase* alive = this;
+        held.watches.push_back(&alive);
+        handler(due->first, due->second);
         std::erase(held.watches, &alive);
         if (alive == nullptr) {
             return;
@@ -2374,7 +2434,7 @@ void TableImpl::reportBeforeNextFrame() {
     bool const columnsDue = _onHorizontalRange && _reportedColumns != std::pair{_scrollX, viewport()};
     bool const rowsDue = _onVisibleRange && _reportedRows != rowsInView();
     bool const measuresDue = !grownMeasures().empty();
-    if (!columnsDue && !rowsDue && !measuresDue) {
+    if (!columnsDue && !rowsDue && !measuresDue && !detailDue()) {
         return;
     }
     if (std::ranges::find(context().windowTables, this) == context().windowTables.end()) {

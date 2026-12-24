@@ -27,6 +27,7 @@
 #include "../core/changes.hpp"
 #include "../core/effects.hpp"
 #include "../core/logger.hpp"
+#include "../core/model_facts.hpp"
 #include "../core/model_key.hpp"
 #include "../core/registry.hpp"
 #include "../detail/fixed_string.hpp"
@@ -70,13 +71,15 @@ public:
     using std::logic_error::logic_error;
 };
 
-/// @brief Catalog facts of a model type that its C++ type does not show. Specialise it for a model whose shared
-///        singleton is equivalent to a private instance.
+/// @brief Catalog facts of a model type that its C++ type does not show.
+///
+/// `stateless` defaults to the core fact, `morph::model::ModelFacts<Model>::stateless`, so a model that specialises
+/// the core fact is stateless here too. Specialising this one instead tells the catalog alone.
 /// @tparam Model The model type.
 template <typename Model>
 struct ModelFacts {
     /// @brief Whether a shared singleton is equivalent to a private instance.
-    static constexpr bool stateless = false;
+    static constexpr bool stateless = ::morph::model::ModelFacts<Model>::stateless;
 };
 
 /// @brief Catalog facts of an action that its C++ type does not show. Specialise it for an action whose reply rows
@@ -145,6 +148,11 @@ template <typename Result>
     std::vector<ActionEffect> out;
     out.reserve(declared->size());
     for (auto const& effect : *declared) {
+        // The instances a procedure acquired are known only to the server that ran it, which announces them in its
+        // change event; a caller's catalog has nothing to name.
+        if (effect.kind == ::morph::effects::Kind::ChangesInstanceOf) {
+            continue;
+        }
         std::string_view kind = "none";
         if (effect.kind == ::morph::effects::Kind::Updates) {
             kind = "updates";
@@ -193,6 +201,31 @@ template <typename Result>
     return out;
 }
 
+/// @brief The schema a client is answered for an action: `Action`'s description as its model's `schemas` document
+///        lists it, read through `actionSchemas`.
+/// @tparam Action The action type.
+/// @param actionId The action's id.
+/// @return The schema; empty when the description cannot be produced (an action whose `formRules` no submission could
+///         satisfy), for which a client is answered none either.
+template <typename Action>
+[[nodiscard]] std::optional<std::string> actionSchema(std::string const& actionId) {
+    std::string schema;
+    try {
+        schema = ::morph::model::detail::actionDescription<Action>().schema;
+    } catch (std::exception const&) {
+        return std::nullopt;
+    }
+    // The one-entry document `ActionDispatcher::schemasJson` would write for the action.
+    std::string const document = "{" + ::morph::json::write(actionId).value_or(std::string{"\"\""}) + ":" +
+                                 (schema.empty() ? std::string{"{}"} : schema) + "}";
+    auto schemas = actionSchemas(document);
+    auto const found = schemas.find(actionId);
+    if (found == schemas.end()) {
+        return std::nullopt;
+    }
+    return std::move(found->second);
+}
+
 }  // namespace detail
 
 /// @brief The catalog facts the builders gathered from the model and action types a screen names.
@@ -205,6 +238,8 @@ struct CatalogFacts {
     std::map<std::string, std::string, std::less<>> views;
     /// @brief The `w-*` wizard documents `wizard` nodes build from, by the action of their first step.
     std::map<std::string, std::string, std::less<>> wizards;
+    /// @brief Each action's schema, as a client is answered it (`detail::actionSchema`), by action id.
+    std::map<std::string, std::string, std::less<>> schemas;
 
     /// @brief Adds another set of facts; a fact already present is kept.
     /// @param other The facts to add.
@@ -217,6 +252,7 @@ struct CatalogFacts {
         }
         views.insert(other.views.begin(), other.views.end());
         wizards.insert(other.wizards.begin(), other.wizards.end());
+        schemas.insert(other.schemas.begin(), other.schemas.end());
     }
 
     /// @brief Records a model type.
@@ -239,6 +275,9 @@ struct CatalogFacts {
     void action() {
         model<Model>();
         auto const actionId = std::string{::morph::model::ActionTraits<Action>::typeId()};
+        if (std::optional<std::string> schema = detail::actionSchema<Action>(actionId)) {
+            schemas.emplace(actionId, std::move(*schema));
+        }
         actions.emplace(
             actionId,
             ActionInfo{
@@ -273,6 +312,9 @@ struct CatalogFacts {
             }
             return found->second;
         };
+        // Always present, as a client's is: a lookup present on one side only keeps a client from taking the
+        // registration's load (`loadRepeats`).
+        out.schema = documentLookup(schemas);
         // Left empty without documents, so a bundle that has none serves none.
         if (!views.empty()) {
             out.view = documentLookup(views);
@@ -5569,8 +5611,12 @@ using PointExpression = std::function<AnyHandle(AnyHandle const& point)>;
 
 /// @brief How a `chart` series is drawn.
 enum class SeriesStyle : std::uint8_t {
-    Line,  ///< Points, joined by a line unless `joined` is false.
-    Bars,  ///< A bar from the baseline to each value, beside the other `Bars` series at each position.
+    Line,       ///< Points, joined by a line unless `joined` is false.
+    Bars,       ///< A bar from the baseline to each value, beside the other `Bars` series at each position, or on them
+                ///< in a `stacked` chart.
+    Scatter,    ///< Points placed by `x`, never joined.
+    Histogram,  ///< One bar per bin, from its `x` to its `xTo`; at most one per chart.
+    Box,        ///< One box per point, from `low`, `q1`, `y` (the median), `q3` and `high`; at most one per chart.
 };
 
 /// @brief One series of a `chart`.
@@ -5590,10 +5636,24 @@ struct ChartSeries {
     PointExpression tone;
     /// @brief Text drawn beside the point.
     PointExpression note;
-    /// @brief Whether a line joins the points; a `Bars` series is never joined, whatever this says.
+    /// @brief A `Histogram` bin's upper edge; its lower edge is `x`.
+    PointExpression xTo;
+    /// @brief A `Box` point's lower whisker end.
+    PointExpression low;
+    /// @brief A `Box` point's first quartile.
+    PointExpression q1;
+    /// @brief A `Box` point's third quartile.
+    PointExpression q3;
+    /// @brief A `Box` point's upper whisker end.
+    PointExpression high;
+    /// @brief Whether a line joins the points; only a `Line` series is ever joined, whatever this says.
     bool joined = true;
     /// @brief Whether the series is drawn as a line of points or as bars.
     SeriesStyle style = SeriesStyle::Line;
+    /// @brief An application series type, `<application>.<type>`, registered with `registerChartType`; when not
+    ///        empty it is the series' `style` in place of `style`, and the series gives the keys a `Line` series
+    ///        gives.
+    std::string type;
 };
 
 /// @brief How a chart's reference line is stroked.
@@ -5669,13 +5729,17 @@ struct ChartOptions {
     std::vector<ChartBandOptions> bands;
     /// @brief The vertical reference lines, at most sixteen; a line's absent label draws none.
     std::vector<ReferenceLine> xLines;
+    /// @brief Whether the `Bars` series, two or more, stand on one another at each position.
+    bool stacked = false;
 };
 
-/// @brief A `chart` node: points against linear or logarithmic axes, with reference lines, bands and given ticks.
+/// @brief A `chart` node: points, bars, histograms and box plots against linear or logarithmic axes, with reference
+///        lines, bands and given ticks.
 /// @param options The summary, the series, the lines and the axis.
 /// @return The node.
 [[nodiscard]] inline Node chart(ChartOptions const& options) {
     static constexpr std::array<char const*, 3> kStyles = {"solid", "dashed", "dotted"};
+    static constexpr std::array<char const*, 5> kSeriesStyles = {"line", "bars", "scatter", "histogram", "box"};
     AnyHandle const point = row();
     auto const each = [&point](Json& part, char const* key, PointExpression const& read) {
         if (read) {
@@ -5697,11 +5761,18 @@ struct ChartOptions {
         each(part, "xLabel", one.xLabel);
         each(part, "tone", one.tone);
         each(part, "note", one.note);
+        each(part, "xTo", one.xTo);
+        each(part, "low", one.low);
+        each(part, "q1", one.q1);
+        each(part, "q3", one.q3);
+        each(part, "high", one.high);
         if (!one.joined) {
             detail::put(part, "joined", false);
         }
-        if (one.style == SeriesStyle::Bars) {
-            detail::put(part, "style", "bars");
+        if (!one.type.empty()) {
+            detail::put(part, "style", one.type);
+        } else if (one.style != SeriesStyle::Line) {
+            detail::put(part, "style", std::string{kSeriesStyles.at(static_cast<std::size_t>(one.style))});
         }
         series.push_back(std::move(part));
     }
@@ -5776,6 +5847,9 @@ struct ChartOptions {
     }
     if (!options.xLines.empty()) {
         node.raw("xLines", linesOf(options.xLines));
+    }
+    if (options.stacked) {
+        node.raw("stacked", true);
     }
     return node.done();
 }

@@ -1065,7 +1065,7 @@ ListVerificationsResult SampleModel::execute(const ListVerifications& action) {
     return result;
 }
 
-AuditTrailResult SampleModel::execute(const GetAuditTrail& action) {
+::core::async::Task<AuditTrailResult> SampleModel::execute(GetAuditTrail action) {
     static_cast<void>(action);
     if (!_sampleId.has_value()) {
         throw NotFound{"this handler is not attached to a sample (execute OpenSample first)"};
@@ -1077,7 +1077,8 @@ AuditTrailResult SampleModel::execute(const GetAuditTrail& action) {
     // to open it. `test_verification_audit.cpp` deletes every row the sample
     // has and reconstructs the trail anyway.
     AuditTrailResult trail;
-    for (const auto& entry : _journal.entries()) {
+    std::vector<::morph::journal::LogEntry> const entries = co_await _journal.entries();
+    for (const auto& entry : entries) {
         trail.steps.push_back(auditStepFor(entry));
         auto& step = trail.steps.back();
         step.position = static_cast<std::int64_t>(trail.steps.size()) - 1;
@@ -1085,7 +1086,7 @@ AuditTrailResult SampleModel::execute(const GetAuditTrail& action) {
             trail.states.push_back(step.state);
         }
     }
-    return trail;
+    co_return trail;
 }
 
 void SampleModel::attachOfflineQueue(std::shared_ptr<::morph::offline::IOfflineQueue> queue) {
@@ -1115,6 +1116,14 @@ void SampleModel::onBackendChanged() {
 
 void SampleModel::attachActionLog(std::shared_ptr<::morph::journal::IActionLog> log, std::string entityKey) {
     _journal.attach(std::move(log), std::move(entityKey));
+}
+
+void attachSampleLog(std::shared_ptr<::morph::journal::IActionLog> log) {
+    ::morph::model::detail::defaultRegistry().registerModel<SampleModel>("SampleModel", [log = std::move(log)] {
+        auto holder = std::make_unique<::morph::model::detail::ModelHolder<SampleModel>>();
+        holder->model.attachActionLog(log, {});
+        return holder;
+    });
 }
 
 // The guard's refusals reach the model through these; the template is defined here, out of the header.

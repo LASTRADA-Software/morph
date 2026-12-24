@@ -701,6 +701,8 @@ struct RawAction {
     std::string actionTypeId;
     /// @brief The action's JSON body.
     std::string body;
+    /// @brief The dispatcher it runs through on a local backend.
+    std::shared_ptr<::morph::model::detail::ActionDispatcher> dispatcher;
 };
 
 }  // namespace detail
@@ -764,16 +766,26 @@ public:
     ///                tasks, or on the thread that runs them. Borrowed: it must
     ///                outlive this bridge and every reply still in flight when
     ///                the bridge is destroyed.
+    /// @param dispatcher Where an action sent by id (`executeRaw`, `executeRawOn`) runs on a local backend; null
+    ///                   for the process's (`detail::defaultDispatcher`). Kept for the bridge's life and by each
+    ///                   call made through it.
+    /// @param registry   Where a model bound by id (`bindByType`) is made on a local backend; null for the
+    ///                   process's (`detail::defaultRegistry`). Kept by the bridge and by each binding it makes.
     /// @throws std::invalid_argument if @p backend is null.
     Bridge(std::unique_ptr<::morph::backend::detail::IBackend> backend,
-           ::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND)
-        : _affinity{owner}, _backend{std::shared_ptr<::morph::backend::detail::IBackend>(std::move(backend))} {
+           ::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND,
+           std::shared_ptr<::morph::model::detail::ActionDispatcher> dispatcher = nullptr,
+           std::shared_ptr<::morph::model::detail::ModelRegistryFactory> registry = nullptr)
+        : _affinity{owner},
+          _backend{std::shared_ptr<::morph::backend::detail::IBackend>(std::move(backend))},
+          _byIdDispatcher{dispatcher ? std::move(dispatcher) : processDispatcher()},
+          _byIdRegistry{registry ? std::move(registry) : processRegistry()} {
         if (!_backend) {
             throw std::invalid_argument{"Bridge: the backend is null"};
         }
         _backend->setOwner(_affinity);
         installReconnectHandler(_backend);
-        _backend->setSession(_defaultSession);
+        _backend->setSession(*_defaultSession);
     }
 
     /// @brief Clears the backend's reconnect handler, rejects every call still
@@ -1111,7 +1123,7 @@ public:
     /// @param session The new default. Pass `{}` to clear.
     void setDefaultSession(::morph::session::Context session) {
         note("Bridge::setDefaultSession");
-        _defaultSession = session;
+        _defaultSession = std::make_shared<const ::morph::session::Context>(session);
         _backend->setSession(std::move(session));
     }
 
@@ -1158,7 +1170,7 @@ public:
     /// @return Snapshot of the default `Context`.
     [[nodiscard]] ::morph::session::Context defaultSession() const {
         note("Bridge::defaultSession");
-        return _defaultSession;
+        return *_defaultSession;
     }
 
     /// @brief Installs the verified `Principal` for this `Bridge`.
@@ -1254,7 +1266,7 @@ public:
         }
         auto next = std::move(newBackend);
         next->setOwner(_affinity);
-        next->setSession(_defaultSession);
+        next->setSession(*_defaultSession);
 
         struct Issued {
             std::shared_ptr<detail::HandlerBinding> binding;
@@ -1554,10 +1566,12 @@ private:
     /// @param bodyJson The action's JSON body.
     /// @param sink     The call's sink; its stop source goes on the call.
     /// @return A copyable callable returning the call.
-    static auto rawCallMaker(const detail::HandlerBinding& binding, std::string actionId, std::string bodyJson,
-                             const std::shared_ptr<detail::BridgeSink<std::string>>& sink) {
-        return [action = std::make_shared<detail::RawAction>(detail::RawAction{
-                    .modelTypeId = binding.typeId, .actionTypeId = std::move(actionId), .body = std::move(bodyJson)}),
+    auto rawCallMaker(const detail::HandlerBinding& binding, std::string actionId, std::string bodyJson,
+                      const std::shared_ptr<detail::BridgeSink<std::string>>& sink) const {
+        return [action = std::make_shared<detail::RawAction>(detail::RawAction{.modelTypeId = binding.typeId,
+                                                                               .actionTypeId = std::move(actionId),
+                                                                               .body = std::move(bodyJson),
+                                                                               .dispatcher = _byIdDispatcher}),
                 stop = sink->stopSource] { return makeRawCall(action, stop); };
     }
 
@@ -1585,13 +1599,12 @@ private:
         call.deserializeResult = [](std::string_view json) -> std::shared_ptr<void> {
             return std::make_shared<std::string>(json);
         };
-        auto const& dispatcher = ::morph::model::detail::defaultDispatcher();
-        if (!dispatcher.dispatchesAsync(action->modelTypeId, action->actionTypeId)) {
+        if (!action->dispatcher->dispatchesAsync(action->modelTypeId, action->actionTypeId)) {
             // An unknown pair lands here too, and `dispatch` reports it.
             call.localOp = [](::morph::model::detail::IModelHolder& holder, void* actionPtr) -> std::shared_ptr<void> {
                 auto const& raw = *static_cast<const detail::RawAction*>(actionPtr);
-                return std::make_shared<std::string>(::morph::model::detail::defaultDispatcher().dispatch(
-                    raw.modelTypeId, raw.actionTypeId, holder, raw.body));
+                return std::make_shared<std::string>(
+                    raw.dispatcher->dispatch(raw.modelTypeId, raw.actionTypeId, holder, raw.body));
             };
             call.stopSource = std::move(stopSource);
             call.action = std::move(action);
@@ -1604,24 +1617,24 @@ private:
                                const std::shared_ptr<::morph::exec::detail::TaskResumer>& resumer,
                                ::core::async::StopToken token, ::morph::backend::detail::ActionCall::LocalDone done) {
             auto const& raw = *static_cast<const detail::RawAction*>(actionPtr.get());
-            ::morph::model::detail::defaultDispatcher().dispatchAsync(
-                raw.modelTypeId, raw.actionTypeId, holder, raw.body, resumer, std::move(token),
-                [done = std::move(done)](std::string result, const std::exception_ptr& err) {
-                    if (err) {
-                        done(nullptr, err);
-                        return;
-                    }
-                    // Runs from the coroutine's completion, where an escaping
-                    // throw terminates: a failed allocation fails the call.
-                    std::shared_ptr<void> boxed;
-                    try {
-                        boxed = std::make_shared<std::string>(std::move(result));
-                    } catch (...) {
-                        done(nullptr, std::current_exception());
-                        return;
-                    }
-                    done(std::move(boxed), nullptr);
-                });
+            raw.dispatcher->dispatchAsync(raw.modelTypeId, raw.actionTypeId, holder, raw.body, resumer,
+                                          std::move(token),
+                                          [done = std::move(done)](std::string result, const std::exception_ptr& err) {
+                                              if (err) {
+                                                  done(nullptr, err);
+                                                  return;
+                                              }
+                                              // Runs from the coroutine's completion, where an escaping
+                                              // throw terminates: a failed allocation fails the call.
+                                              std::shared_ptr<void> boxed;
+                                              try {
+                                                  boxed = std::make_shared<std::string>(std::move(result));
+                                              } catch (...) {
+                                                  done(nullptr, std::current_exception());
+                                                  return;
+                                              }
+                                              done(std::move(boxed), nullptr);
+                                          });
         };
         call.stopSource = std::move(stopSource);
         call.action = std::move(action);
@@ -1665,7 +1678,7 @@ public:
         if (!instanceKey.empty() && !onOwner()) {
             throw std::logic_error{"Bridge::bindByType: attach on the owner, not inside an action"};
         }
-        auto binding = makeBindingByType(std::move(typeId), sharing);
+        auto binding = makeBindingByType(std::move(typeId), sharing, _byIdRegistry);
         adoptHandler(binding);
         if (!instanceKey.empty()) {
             attach(binding, std::move(instanceKey));
@@ -1823,16 +1836,19 @@ private:
     }
 
     /// @brief Builds a binding for the model registered as @p typeId, not yet
-    ///        tracked or bound. Its factory resolves @p typeId in the process
-    ///        registry when a local backend binds it; a remote backend sends
-    ///        the id and ignores the factory.
-    /// @param typeId  The model's registered type id.
-    /// @param sharing Whether the binding joins the shared directory, and
-    ///                whether it is a probe.
+    ///        tracked or bound. Its factory resolves @p typeId in @p registry
+    ///        when a local backend binds it; a remote backend sends the id and
+    ///        ignores the factory.
+    /// @param typeId   The model's registered type id.
+    /// @param sharing  Whether the binding joins the shared directory, and
+    ///                 whether it is a probe.
+    /// @param registry The registry the factory resolves the id in; the binding keeps it.
     /// @return The new binding.
-    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(std::string typeId, BindSharing sharing) {
+    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(
+        std::string typeId, BindSharing sharing,
+        const std::shared_ptr<::morph::model::detail::ModelRegistryFactory>& registry) {
         auto binding = std::make_shared<detail::HandlerBinding>();
-        binding->modelFactory = [typeId] { return ::morph::model::detail::defaultRegistry().create(typeId); };
+        binding->modelFactory = [typeId, registry] { return registry->create(typeId); };
         binding->typeId = std::move(typeId);
         binding->shared = sharing == BindSharing::Shared;
         binding->probe = sharing == BindSharing::Probe;
@@ -2337,7 +2353,8 @@ private:
     void dispatchNow(
         detail::HandlerBinding& binding,
         const std::shared_ptr<detail::BridgeSink<typename ::morph::model::ActionTraits<Action>::Result>>& sink,
-        Action action, ::morph::exec::IExecutor* cbExec, bool held, const ::morph::session::Context& session) {
+        Action action, ::morph::exec::IExecutor* cbExec, bool held,
+        const ::morph::backend::detail::SharedSession& session) {
         dispatchWith(
             binding, sink, [&] { return makeActionCall<Model, Action>(std::move(action), sink->stopSource); }, cbExec,
             held, session);
@@ -2360,11 +2377,11 @@ private:
     template <typename R, typename MakeCall>
     void dispatchWith(detail::HandlerBinding& binding, const std::shared_ptr<detail::BridgeSink<R>>& sink,
                       MakeCall&& makeCall, ::morph::exec::IExecutor* cbExec, bool held,
-                      const ::morph::session::Context& session) {
+                      const ::morph::backend::detail::SharedSession& session) {
         // Its own zone, not part of `executeVia`'s: a call that waited for a
         // bind is dispatched later, from the bind's settle.
         MORPH_ZONE("Bridge::dispatchNow");
-        MORPH_ZONE_TEXT(session.requestId);
+        MORPH_ZONE_TEXT(session->requestId);
         note("Bridge::dispatch");
         auto const raw = binding.currentId.load();
         if (raw == 0U) {
@@ -2581,11 +2598,28 @@ private:
 
     static constexpr std::size_t kMinSweepAt = 64;
 
+    /// @brief The process's dispatcher, held without owning it.
+    /// @return It.
+    static std::shared_ptr<::morph::model::detail::ActionDispatcher> processDispatcher() {
+        return {std::shared_ptr<void>{}, &::morph::model::detail::defaultDispatcher()};
+    }
+
+    /// @brief The process's model registry, held without owning it.
+    /// @return It.
+    static std::shared_ptr<::morph::model::detail::ModelRegistryFactory> processRegistry() {
+        return {std::shared_ptr<void>{}, &::morph::model::detail::defaultRegistry()};
+    }
+
     ::morph::exec::detail::OwnerAffinity _affinity;
     std::shared_ptr<::morph::backend::detail::IBackend> _backend;
+    // Where an action sent by id runs and a model bound by id is made, on a local backend.
+    std::shared_ptr<::morph::model::detail::ActionDispatcher> _byIdDispatcher;
+    std::shared_ptr<::morph::model::detail::ModelRegistryFactory> _byIdRegistry;
     std::vector<std::weak_ptr<detail::HandlerBinding>> _handlers;
     std::size_t _sweepAt = kMinSweepAt;
-    ::morph::session::Context _defaultSession;
+    // Shared into every call made under it rather than copied; replaced whole, never changed in place, so a call
+    // keeps the session it was made under.
+    ::morph::backend::detail::SharedSession _defaultSession = std::make_shared<const ::morph::session::Context>();
     ::morph::session::Principal _principal;
     // Client-side execute deadline (see setExecuteDeadline). The scheduler is
     // created lazily and shared with every sink that armed an entry on it, so a

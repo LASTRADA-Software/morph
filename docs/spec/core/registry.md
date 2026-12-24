@@ -2017,7 +2017,12 @@ for every action, which records its result holds.
 - **Declaring.** `BRIDGE_REGISTER_EFFECTS(A, effects...)` is a static registrar
   storing `{Kind, std::type_index?}` per effect under `ActionTraits<A>::typeId()`
   in `detail::mutableEffectsRegistry()`. The effects are
-  `morph::effects::updates<R>`, `changes<R>`, `changesInstance` and `none`. It
+  `morph::effects::updates<R>`, `changes<R>`, `changesInstance`,
+  `changesInstanceOf<M>` and `none`. `changesInstanceOf<M>` is a procedure's
+  alone, on a keyed model that keeps state; `changesInstance` is refused on a
+  procedure ([procedures.md, "Effects"](procedures.md#effects)). Which actions
+  are procedures, the resolution learns from `BRIDGE_REGISTER_PROCEDURE`,
+  which records each one's id in `detail::mutableProcedureActionsRegistry()`. It
   asserts the registration latch, compiles out under `MORPH_CLIENT_ONLY`, and
   defines no specialisation, so a translation unit that does not see it is
   consistent with one that does (the `morph_effects_unseen_links` probe links
@@ -2029,8 +2034,9 @@ for every action, which records its result holds.
   `detail::mutableAddedEffectsRegistry()`, apart from the base declarations.
   It is for code that links two modules and so can name a record the action's
   own module cannot: a write that crosses a module boundary is declared by the
-  composer, not by either side. The effects are `updates<R>`, `changes<R>` and
-  `changesInstance`; `none` is refused at compile time, since an addition adds
+  composer, not by either side. The effects are `updates<R>`, `changes<R>`,
+  `changesInstance` and `changesInstanceOf<M>`, under the same rules as a base
+  declaration; `none` is refused at compile time, since an addition adds
   and `none` adds nothing. Repeating an addition, in any order and from any
   number of translation units, is a no-op, and additions from several
   composers are unioned. Like `BRIDGE_REGISTER_EFFECTS`, it asserts the
@@ -2125,10 +2131,10 @@ for every action, which records its result holds.
   already asserts against, since the read closed the latch) is not in any
   later answer.
 - **Reads.** `effectsOf(id)` is `nullopt` for an action that declared nothing:
-  it reads. `effectsOf` gives each record as its wire name, empty for
-  `changesInstance` and `none`. `recordNamed(name)` points into the resolved
+  it reads. `effectsOf` gives each record as its wire name, the model's type
+  id for `changesInstanceOf`, and empty for `changesInstance` and `none`. `recordNamed(name)` points into the resolved
   copy of the record registry, valid for the life of the process.
 - **Testing.** `detail::resolveForTesting(records, slots, effects,
-  slotConflicts, additions)` runs the same resolution over registries a test builds, so an
+  slotConflicts, additions, changeTimes, reclaims, procedures)` runs the same resolution over registries a test builds, so an
   invalid configuration can be exercised without making the process registry
   invalid for the rest of the suite.

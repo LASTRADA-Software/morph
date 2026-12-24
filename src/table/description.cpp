@@ -104,17 +104,31 @@ std::expected<void, TableError> validateDisplay(TableDescription const& descript
             return refuse(column.info.id,
                           "a measure column shows each cell in its own unit; it takes no `decimals` or `unit`");
         }
-        for (std::string const* const named : {&column.tone, &column.tooltip}) {
+        for (std::string const* const named : {&column.tone, &column.tooltip, &column.detail}) {
             if (!named->empty() && !isCompanion(*named)) {
                 return refuse(*named, "column `" + column.info.id + "` names `" + *named +
                                           "` as a companion; a companion is a `Text` column of the table");
             }
+        }
+        if (!column.tooltip.empty() && !column.detail.empty()) {
+            return refuse(column.info.id, "column `" + column.info.id +
+                                              "` names a tooltip and a detail; a cell's tooltip is one or the other");
         }
     }
     for (std::string const* const named : {&description.rowTone, &description.rowLock}) {
         if (!named->empty() && !isCompanion(*named)) {
             return refuse(*named,
                           "the table names `" + *named + "` as a row's companion; a companion is a `Text` column");
+        }
+        // A row's tone or lock never waits on a level: a row would recolour or unlock under the user's hands when
+        // the level loads.
+        auto const found = std::ranges::find(description.columns, *named,
+                                             [](TableColumn const& column) -> auto const& { return column.info.id; });
+        if (!named->empty() && found != description.columns.end() && !found->info.level.empty()) {
+            return refuse(*named, "the table names `" + *named +
+                                      "` as a row's companion; a row's companion is a "
+                                      "base-level column, and `" +
+                                      *named + "` is at level `" + found->info.level + "`");
         }
     }
     return {};
@@ -168,6 +182,7 @@ std::vector<std::string> companionColumns(TableDescription const& description) {
     for (TableColumn const& column : description.columns) {
         names.insert(column.tone);
         names.insert(column.tooltip);
+        names.insert(column.detail);
     }
     names.insert(description.rowTone);
     names.insert(description.rowLock);

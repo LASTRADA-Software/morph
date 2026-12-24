@@ -52,11 +52,12 @@ load with **no mutex acquisition** (see [Thread safety](#thread-safety)).
 A single `detail::LogState` singleton holds:
 
 - **`sink`** — a `RecordSink` (`std::function<void(const LogRecord&)>`) called
-  for every record that passes the level filter. Default: writes
-  `[LEVEL] sanitizeLogLine(record.message)` to `stderr` (newline/control-char
-  sanitisation, see [Log-injection sanitisation](#log-injection-sanitisation)).
-  A text sink installed with `setLogger` is held here wrapped in a record sink
-  (see [Structured records](#structured-records)). Guarded by `mtx`.
+  for every record that passes the level filter. Default: a text sink writing
+  `[LEVEL] message` to `stderr`, held wrapped as every text sink is, so it
+  receives the escaped message (see
+  [Log-injection sanitisation](#log-injection-sanitisation)). A text sink
+  installed with `setLogger` is held here wrapped in a record sink (see
+  [Structured records](#structured-records)). Guarded by `mtx`.
 - **`minLevel`** — the minimum `LogLevel` to emit, as a
   `std::atomic<LogLevel>`. Default: `warn` (see
   [The default level](#the-default-level)). Read/written lock-free with relaxed
@@ -106,34 +107,35 @@ test harness (`tests/testkit/log_level.hpp`, exposed as `--log-level` and
 
 ## Log-injection sanitisation
 
-A log message is a single logical record, and the default sink emits it as one
-physical line (`[LEVEL] msg\n`). User-controlled text containing a newline could
-otherwise **forge a log line** — a message like `"login ok\n[ERROR] breach"`
-would appear as two lines, the second a fabricated `[ERROR]` record — or corrupt
-a line-oriented log parser with embedded control bytes.
+A log message is a single logical record, and a text sink — the default one
+among them — typically writes it as one physical line (`[LEVEL] msg\n`).
+User-controlled text containing a newline could otherwise **forge a log line** —
+a message like `"login ok\n[ERROR] breach"` would appear as two lines, the
+second a fabricated `[ERROR]` record — or corrupt a line-oriented log parser
+with embedded control bytes.
 
-The default sink defends against this by passing every message through
-`detail::sanitizeLogLine` before writing:
+**Every text sink receives the escaped message.** The one place that escapes is
+the wrapper that holds a text sink as a record sink (`detail::textSink`), which
+`setLogger`, `ScopedLoggerOverride` and the default `stderr` sink all go
+through. It passes the message through `detail::sanitizeLogLine`:
 
 - `\n`, `\r`, `\t` become the C-style escapes `\n`, `\r`, `\t`.
 - Any other control byte (`< 0x20`, or `0x7f` DEL) becomes a `\xHH` escape.
-- Printable text — including non-ASCII UTF-8 continuation bytes (`>= 0x80`) —
-  passes through untouched.
+- Printable text — including non-ASCII UTF-8 bytes (`>= 0x80`) — passes
+  through untouched.
 
-It is a single cheap pass that does **no per-byte escaping work on the common
-(already-clean) path**: it scans for the first byte needing escaping and, if
-there is none, returns a plain copy of the input (one `std::string` allocation,
-no character-by-character rewriting). The escaped result is always a single line,
-so a forged `\n` cannot splice a fake record into the stream.
+Rules, each tested:
 
-**Sanitisation lives in the *default sink*, not in the emit path.** `detail::log`
-still hands the sink the raw `std::string_view`; only the shipped `stderr` sink
-sanitises. A custom sink installed via `setLogger` receives the unsanitised
-message and is responsible for its own escaping (or for routing to a structured
-backend where raw bytes are safe) — `sanitizeLogLine` is a public
-`detail`-namespace helper a custom sink can reuse. This keeps the fast path free
-of forced escaping for sinks that do not need it, while the out-of-the-box
-behaviour is safe.
+- A text sink never receives a control byte (`< 0x20` or `0x7f`) in a message,
+  whatever the message held.
+- A text sink receives a message with no control byte exactly as written: the
+  same bytes, and no copy is made (`detail::isCleanLogLine` is checked first).
+- A record sink receives `message` unescaped, as written. A structured target
+  escapes in its own format, losslessly; escaping first would hand it `\n`
+  where the message held a newline.
+
+A host whose text sink wants raw bytes installs a record sink instead and reads
+`record.level` and `record.message`.
 
 ## Structured records
 
@@ -144,7 +146,7 @@ A sink installed with `setRecordSink` receives each record as a `LogRecord`:
 | `level` | `LogLevel` | The record's level. | never |
 | `time` | `std::chrono::system_clock::time_point` | The wall-clock time the record passed the level filter, read before `mtx` is taken. | never |
 | `category` | `std::string_view` | The subsystem that wrote it (table below). | the record was written without fields: every `logDebug`/`logInfo`/`logWarn`/`logError` call that takes no `LogFields`, the framework's own sites outside the table included |
-| `message` | `std::string_view` | The text, exactly what a `setLogger` sink receives. | the text is empty |
+| `message` | `std::string_view` | The text as written. A `setLogger` sink receives it escaped (see [Log-injection sanitisation](#log-injection-sanitisation)); for text with no control byte that is the same bytes. | the text is empty |
 | `requestId` | `std::string_view` | The call's `Context::requestId` ([session.md](../session/session.md)). | the record is not about a call, or the call carries no request id |
 | `modelType` | `std::string_view` | The call's model type, as its envelope names it. | the record is not about a call, or the envelope names none (a `register` names a `typeId`, not a `modelType`) |
 | `actionType` | `std::string_view` | The call's action type, as its envelope names it. | as `modelType` |
@@ -168,10 +170,27 @@ copied beforehand because that would cost every successful call a copy of each.
 **Call fields are the client's text.** `requestId`, `modelType` and
 `actionType` come from the envelope as the client sent it. On a record from
 admission they are not yet checked; after admission, `modelType` and
-`actionType` name a registered pair. None is sanitised, and their only length
-bound is the envelope cap (`wire::kMaxEnvelopeBytes`): a sink that writes them
-to a line-oriented target must escape them as it escapes `message` (see
+`actionType` name a registered pair. None is escaped: a sink that writes them
+to a line-oriented target must escape them, and `message` too (see
 [Log-injection sanitisation](#log-injection-sanitisation)).
+
+**Call fields are bounded: `kMaxLogFieldBytes` = 256 bytes, inclusive.** A
+record never carries a `requestId`, `modelType` or `actionType` longer than
+256 bytes plus the marker. A field of at most 256 bytes reaches the sink
+unchanged; a longer one reaches it as its first 256 bytes followed by `...`.
+The bound is applied where the record is built (`detail::log`), so it holds
+for every site, including the per-request line written before admission. It
+truncates rather than refuses, as `RemoteServer` already does for the
+undecodable-envelope line (a 256-byte prefix and `...`): the record still
+names the call, and refusing an over-long field at admission would not bound
+the records written before admission. The cut is by bytes, so it can split a
+multi-byte UTF-8 character; a sink that needs valid UTF-8 must not assume it.
+Only an over-long field costs an allocation. `RemoteServer`'s per-request
+`debug` line, whose text names the envelope's `kind`, `typeId`, `modelType` and
+`actionType`, cuts each of them the same way (`detail::boundedField`). Tested
+by `morph::log: a call field at kMaxLogFieldBytes reaches a record sink whole,
+and one past it truncated with a marker` and `RemoteServer: the per-request
+debug log line cuts the client's names to kMaxLogFieldBytes`.
 
 **Categories the framework writes.** A closed list for the framework's sites;
 a host's own records may use any category, or none:
@@ -185,8 +204,10 @@ a host's own records may use any category, or none:
 **Old sinks are unchanged.** `setLogger(std::function<void(LogLevel,
 std::string_view)>)` keeps its signature and its behaviour: it installs a
 record sink that calls the text sink with `record.level` and `record.message`,
-so a text sink receives exactly the level and text it did before structured
-records existed. Installing either kind replaces the other: there is one sink.
+escaped (see [Log-injection sanitisation](#log-injection-sanitisation)). A
+message with no control byte reaches a text sink byte for byte as it did
+before structured records existed; one with a control byte reaches it escaped,
+as it always reached the default sink. Installing either kind replaces the other: there is one sink.
 
 **Threading is unchanged.** A record sink is called the way a text sink is:
 under `mtx`, one call at a time, with the same rules — it must not re-enter
@@ -195,8 +216,8 @@ threads' records can reach the sink out of `time` order.
 
 **What a structured record does not change.** The level filter, the drop
 counter and `noexcept` apply to records as to text: a record sink that throws
-is counted in `droppedLogRecords()` and the record is lost. Sanitisation stays
-in the default sink, so `message` is the raw text (see
+is counted in `droppedLogRecords()` and the record is lost. Escaping is done
+for text sinks only, so a record's `message` is the text as written (see
 [Log-injection sanitisation](#log-injection-sanitisation)).
 
 ## Level helpers
@@ -397,7 +418,10 @@ during static teardown.
 |---|---|---|
 | `detail::levelName` | `constexpr std::string_view levelName(LogLevel) noexcept` | Returns `"DEBUG"`, `"INFO "`, `"WARN "`, `"ERROR"`, `"OFF  "` (padded to 5 chars). Falls back to `"?    "` for any out-of-range enum value. |
 | `detail::Logger` | `using Logger = std::function<void(LogLevel, std::string_view)>` | Text sink function type, what `setLogger` takes. |
-| `detail::sanitizeLogLine` | `std::string sanitizeLogLine(std::string_view)` | Escapes newline/CR/TAB (as `\n`/`\r`/`\t`) and other control bytes (`< 0x20`, `0x7f`) as `\xHH`, leaving printable/UTF-8 text intact. Used by the default sink to prevent log-injection; on already-clean input it does one plain copy with no per-byte escaping work. Reusable by custom sinks. |
+| `kMaxLogFieldBytes` | `inline constexpr std::size_t` = 256 | Longest call field a record carries before it is truncated with `...`; see [Structured records](#structured-records). |
+| `detail::isCleanLogLine` | `constexpr bool isCleanLogLine(std::string_view) noexcept` | Whether the text holds no control byte (`< 0x20`, `0x7f`), so a text sink can be handed it as it is. |
+| `detail::sanitizeLogLine` | `std::string sanitizeLogLine(std::string_view)` | Escapes newline/CR/TAB (as `\n`/`\r`/`\t`) and other control bytes (`< 0x20`, `0x7f`) as `\xHH`, leaving printable/UTF-8 text intact. On already-clean input it returns a plain copy. |
+| `detail::textSink` | `RecordSink textSink(Logger)` | Holds a text sink as a record sink: calls it with the record's level and its message, escaped when the message holds a control byte, the record's own view otherwise. Null for a null text sink. The one place text sinks are escaped. |
 | `detail::log` | `void log(LogLevel, const LogFields&, std::string_view)`, and `void log(LogLevel, std::string_view)` with no fields | Internal emit entry point. First does a **lock-free** `level >= minLevel` check (relaxed atomic load) and returns early if suppressed; only then acquires `mtx` and calls the sink if it is non-null. The sink runs **while `mtx` is held** (see [Thread safety](#thread-safety)). |
 | `detail::logFormat` | `template<typename... Args> void logFormat(LogLevel, const LogFields&, std::format_string<Args...>, Args&&...)`, and the same without `LogFields` | Checks `level >= minLevel` **before** calling `std::format` (lock-free) and returns early if suppressed, so a filtered formatted call pays no formatting/allocation cost. When the level passes, formats via `std::format` and forwards to `detail::log`. |
 
@@ -410,8 +434,8 @@ during static teardown.
 | Sink type | **`std::function<void(const LogRecord&)>`, with `setLogger`'s `std::function<void(LogLevel, std::string_view)>` wrapped into it** | Erases any callable (lambda, function pointer, callable object) without requiring the user to subclass an interface. The cost of a `std::function` invocation is negligible relative to I/O. One slot holding a record sink keeps a single emit path: a text sink is a record sink that reads two fields. |
 | Call fields given by the log site | **`LogFields` passed explicitly, not read from a thread-local** | The sites that know the call hold its envelope; a thread-local current call would be wrong on the server strand, which logs for many calls, and after a Task handler resumes elsewhere. |
 | Thread safety | **Split: lock-free `std::atomic<LogLevel>` for the level, `std::mutex` for the sink** | The level is the per-call hot path, read on every log call; making it an atomic keeps filtering contention-free and lets a suppressed formatted call reject before `std::format`. The sink is a `std::function` that cannot be swapped atomically, so it keeps the mutex — which also serialises sink calls. The default `stderr` sink is independently thread-safe, but serialising keeps arbitrary user sinks' output from interleaving. Consequence: the sink runs under a non-recursive mutex and must not re-enter `morph::log` (see [Thread safety](#thread-safety)). |
-| Default sink | **`std::println(stderr, "[{}] {}", levelName(lvl), sanitizeLogLine(msg))`** | C++23 `std::println` is the modern replacement for `fprintf` — type-safe, no format string mismatch, and it appends a newline automatically. The `[LEVEL]` prefix is concise and grep-friendly. The message is run through `sanitizeLogLine` so a newline/control byte in user-controlled text cannot forge a second log line (see [Log-injection sanitisation](#log-injection-sanitisation)). |
-| Sanitise in the sink, not the emit path | **Only the default sink escapes; `detail::log` passes the raw view** | Keeps the fast path allocation-free for custom sinks that route to structured backends where raw bytes are safe; the out-of-the-box `stderr` sink is still safe by default, and custom sinks can reuse the public `detail::sanitizeLogLine`. |
+| Default sink | **`std::println(stderr, "[{}] {}", levelName(lvl), msg)`, held through `textSink`** | C++23 `std::println` is the modern replacement for `fprintf` — type-safe, no format string mismatch, and it appends a newline automatically. The `[LEVEL]` prefix is concise and grep-friendly. It is a text sink like any other, so it gets the escaped message from the same wrapper (see [Log-injection sanitisation](#log-injection-sanitisation)). |
+| Where escaping happens | **In the wrapper every text sink goes through; record sinks get the text as written** | A text sink is a line-oriented target far more often than not, and leaving each one to escape for itself left every custom sink open to forged lines. A record sink feeds a structured target that escapes in its own format, where pre-escaped text would be wrong. Clean text, the common case, is passed on as the record's own view: no copy. |
 | Format support | **Two overloads per level: `std::string_view` and `std::format_string` + variadic args** | The plain overload avoids forcing `std::format` on callers with a raw string; the variadic overload provides type-safe formatting. `std::format_string`'s `consteval` constructor checks the format args at compile time. |
 | `ScopedLoggerOverride` | **RAII guard with two constructors (snapshot-only and install), deleted copy/move** | The default constructor enables a pattern where test fixtures set up their own logger mid-test and still get automatic restoration. The explicit constructor is the common case. Deleted copy/move prevents double-restore. |
 | No `operator<<` | **`std::format` / `std::print` only** | Consistent with C++23 direction — no iostreams dependency, no ADL pitfalls, no locale contamination. |
@@ -436,12 +460,9 @@ logger is the right tool:
   formatted call are always evaluated even when the message is suppressed
   (only the `std::format` step is skipped). There is no macro or `if constexpr`
   that removes suppressed call sites from the binary.
-- **Only the default sink sanitises.** Newline/control-char escaping
-  (`sanitizeLogLine`) is applied by the shipped `stderr` sink, not by
-  `detail::log`. A custom sink installed via `setLogger` receives the raw
-  message and must sanitise itself (it may reuse `detail::sanitizeLogLine`) if it
-  writes to a line-oriented target — otherwise user-controlled text can inject
-  forged lines through *that* sink. See
+- **A record sink is not escaped.** `message` and the call fields reach a record
+  sink as written. One that writes them to a line-oriented target must escape
+  them itself (it may reuse `detail::sanitizeLogLine`). See
   [Log-injection sanitisation](#log-injection-sanitisation).
 - **`ScopedLoggerOverride` swaps *global* state.** The override replaces the one
   global sink/level, so it isolates only tests that run **serially**. Two tests

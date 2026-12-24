@@ -120,14 +120,20 @@ std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal
     return build(kPlainHome, {});
 }
 
-std::shared_ptr<morph::ui::TourRegistry> toursRegistry() {
+Models ownModels() {
+    Models models;
+    models.dispatcher = std::make_shared<morph::model::detail::ActionDispatcher>();
+    models.registry = std::make_shared<morph::model::detail::ModelRegistryFactory>();
+    return models;
+}
+
+std::shared_ptr<morph::ui::TourRegistry> toursRegistry(Models const& models) {
     auto built = toursBundle();
     if (!built) {
         throw std::runtime_error{built.error().message()};
     }
     auto registry = std::make_shared<morph::ui::TourRegistry>([held = *built] { return held; });
-    morph::ui::registerTours(registry, morph::session::allowAllAuthorizer(), morph::model::detail::defaultDispatcher(),
-                             morph::model::detail::defaultRegistry());
+    morph::ui::registerTours(registry, morph::session::allowAllAuthorizer(), *models.dispatcher, *models.registry);
     return registry;
 }
 

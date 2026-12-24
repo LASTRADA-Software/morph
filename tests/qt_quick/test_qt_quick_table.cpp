@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QKeyCombination>
 #include <QList>
 #include <QObject>
@@ -20,6 +21,7 @@
 #include <QQuickItem>
 #include <QSizeF>
 #include <QStringList>
+#include <QStyleHints>
 #include <QTest>
 #include <QVariant>
 #include <QVariantList>
@@ -2712,6 +2714,59 @@ struct QuickWindowFixture {
 
 }  // namespace
 
+// The rows a table over a source realizes are bounded by the window's height as well as by its viewport's. A table
+// given no height is as tall as its content, so only the window bounds it, and a window that grows must realize the
+// rows it now shows; a stretched table's viewport grows with the window.
+// Mutation: drop MorphTable.qml's report on a change of the window's height (the unstretched table keeps the rows
+// it realized for the smaller window).
+TEST_CASE("qt_quick table window: a table over a source realizes the rows a taller window shows", "[qt_quick]") {
+    bool const stretched = GENERATE(false, true);
+    CAPTURE(stretched);
+    Scene scene;
+    scene.window().resize(1280, 400);
+    auto const rows = std::make_shared<FakeRows>(10'000, 3, scene.owner());
+    std::vector<ui::TableColumn> columns;
+    columns.reserve(3);
+    for (std::size_t index = 0; index < 3; ++index) {
+        columns.push_back(ui::TableColumn{
+            .id = "c" + std::to_string(index), .label = "C" + std::to_string(index), .width = ui::Sizing::fixed(8)});
+    }
+    ui::TableSource source;
+    source.rows = rows;
+    source.ownCell.assign(3, false);
+    source.defaultCellView = [](morph::reactive::Signal<std::size_t> const& column,
+                                morph::reactive::Signal<ui::Value> const& row) {
+        return ui::text(
+            {.text = [&column, &row] { return fieldText(row.get(), "c" + std::to_string(column.get())); }});
+    };
+    source.cellView = [](std::size_t column, morph::reactive::Signal<ui::Value> const& row) {
+        return ui::text({.text = [&row, column] { return fieldText(row.get(), "c" + std::to_string(column)); }});
+    };
+    ui::TableOptions options;
+    if (stretched) {
+        options.common.layout.height = ui::Sizing::stretch();
+    }
+    ui::Mounted const view{scene.runtime(), scene.backend(),
+                           ui::table(std::move(columns), std::move(source), std::move(options))};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(view.root());
+    double const rowHeight = tableItem.property("meanRowHeight").toReal();
+    REQUIRE(rowHeight > 0);
+    int const small = tableItem.property("realizedCount").toInt();
+    INFO("row " << rowHeight << " px, realized " << small << " in a window of 400 px");
+    REQUIRE(small > 0);
+    // The small window bounds what it realizes: its rows and the overscan, not the source's ten thousand.
+    REQUIRE(small < 100);
+
+    scene.window().resize(1280, 1200);
+    scene.settle();
+    int const tall = tableItem.property("realizedCount").toInt();
+    INFO("realized " << tall << " in a window of 1,200 px");
+    CHECK(tall > small);
+    // The table's head and status line take part of the window, so not every row height of it holds a row.
+    CHECK(tall >= static_cast<int>(800.0 / rowHeight));
+}
+
 // Mutation: MorphTable instantiating a cell per column of a realized row (cellItems is 50 × 300).  Gate F2.
 TEST_CASE("qt_quick table window: cells and header cells alive are the windows'", "[qt_quick][heavy]") {
     QuickWindowFixture f{100'000, 300, {.pinned = 2}};
@@ -2927,6 +2982,47 @@ TEST_CASE(
     f.settle();
     CHECK(itemNamed(*f.item(), QStringLiteral("cellAccent0")) == nullptr);
     CHECK(itemNamed(*f.item(), QStringLiteral("failedMark")) == nullptr);
+}
+
+// Mutations: `detail` left out of the row's accents (no slot is drawn for the cell); the row's ask not passed on to
+// the handler (nothing is asked on focus or on hover).
+TEST_CASE("qt_quick table: a cell that offers a detail draws its mark and asks for it on hover and on focus",
+          "[qt_quick][table]") {
+    QuickWindowFixture f{10, 3};
+    auto* const table = dynamic_cast<morph::qt_quick::detail::TableImpl*>(&f.view->root());
+    REQUIRE(table != nullptr);
+    std::vector<std::pair<Key, std::size_t>> asked;
+    table->setOnCellDetail([&asked](Key const& key, std::size_t column) { asked.emplace_back(key, column); });
+    f.accents.set({{{0, 0}, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true}}});
+    f.settle();
+    auto* const slot = itemNamed(*f.item(), QStringLiteral("cellAccent0"));
+    REQUIRE(slot != nullptr);
+    CHECK(itemNamed(*slot, QStringLiteral("moreMark"))->isVisible());
+    CHECK(asked.empty());
+
+    // Focused, it asks at once.
+    f.item()->forceActiveFocus();
+    f.focus.set(CellRef{.key = Key{std::int64_t{0}}, .column = "c0"});
+    f.settle();
+    CHECK(asked.size() == 1);
+    CHECK(asked == std::vector<std::pair<Key, std::size_t>>{{Key{std::int64_t{0}}, std::size_t{0}}});
+
+    // Hovered, it asks once the tooltip's delay has passed, and not before.
+    f.focus.set(CellRef{.key = Key{std::int64_t{1}}, .column = "c1"});
+    f.settle();
+    asked.clear();
+    QTest::mouseMove(&f.scene.window(), QPoint{1, 1});
+    f.settle();
+    // Placed again since the focus moved: the slot is found again.
+    auto* const hovered = itemNamed(*f.item(), QStringLiteral("cellAccent0"));
+    REQUIRE(hovered != nullptr);
+    QTest::mouseMove(&f.scene.window(), Scene::centreOf(*hovered));
+    f.settle();
+    CHECK(asked.empty());
+    QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 200);
+    f.settle();
+    INFO("slot hovered " << hovered->property("hovered").toBool());
+    CHECK(asked == std::vector<std::pair<Key, std::size_t>>{{Key{std::int64_t{0}}, std::size_t{0}}});
 }
 
 // Mutations: a row's height recomputed from its realized cells each pass (it shrinks when the tall cell leaves);

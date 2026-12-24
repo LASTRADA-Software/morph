@@ -4,5 +4,8 @@
   "lims.org.companies": "Gesellschaften",
   "lims.org.companies.title": "Gesellschaften und Standorte",
   "lims.org.sites": "Standorte",
-  "lims.org.users": "Benutzer"
+  "lims.org.users": "Benutzer",
+  "lims.sign.locked": "Signieren ist nach zu vielen falschen Passwörtern gesperrt. Bitten Sie einen Supervisor, es zurückzusetzen.",
+  "lims.sign.noPassword": "Sie haben noch kein Signaturpasswort festgelegt. Legen Sie eines fest, bevor Sie signieren.",
+  "lims.sign.wrongPassword": "Passwort falsch. Noch {$attemptsLeft} Versuche, bevor das Signieren gesperrt wird."
 }

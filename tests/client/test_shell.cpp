@@ -366,9 +366,11 @@ public:
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     /// @param bundle Builds the application's bundle; by default the env screen's.
+    /// @param models The application's own dispatcher and registry; by default the process's.
     explicit DroppingSource(
-        std::function<std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal>()> bundle = &envBundle)
-        : _bundle{std::move(bundle)} {}
+        std::function<std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal>()> bundle = &envBundle,
+        tours::Models models = {})
+        : _bundle{std::move(bundle)}, _models{std::move(models)} {}
     ~DroppingSource() override { close(); }
     DroppingSource(DroppingSource const&) = delete;
     DroppingSource& operator=(DroppingSource const&) = delete;
@@ -382,7 +384,8 @@ protected:
     [[nodiscard]] std::expected<Transport, ui::ConnectError> connect(ui::AppContext& /*context*/) override {
         auto served = _bundle();
         REQUIRE(served.has_value());
-        _service = std::make_shared<ui::UiService>(std::move(*served), morph::model::detail::defaultDispatcher());
+        _service = std::make_shared<ui::UiService>(
+            std::move(*served), _models.dispatcher ? *_models.dispatcher : morph::model::detail::defaultDispatcher());
         _workers = std::make_unique<morph::exec::ThreadPoolExecutor>(1);
         auto made = std::make_unique<HookedBackend>(*_workers);
         connectHook = made->connect;
@@ -390,10 +393,13 @@ protected:
         emitHook = made->emit;
         return Transport{
             .backend = std::move(made),
-            .exchange = [this](morph::wire::Envelope const& request,
-                               std::function<void(ui::ExchangeReply)> const& done) {
-                done(morph::wire::decode(_service->handle(request, *morph::session::allowAllAuthorizer())));
-            }};
+            .exchange =
+                [this](morph::wire::Envelope const& request, std::function<void(ui::ExchangeReply)> const& done) {
+                    done(morph::wire::decode(_service->handle(request, *morph::session::allowAllAuthorizer())));
+                },
+            .serverEvents = false,
+            .dispatcher = _models.dispatcher,
+            .registry = _models.registry};
     }
     void disconnect() override {
         _workers.reset();
@@ -402,6 +408,7 @@ protected:
 
 private:
     std::function<std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal>()> _bundle;
+    tours::Models _models;
     std::shared_ptr<ui::UiService> _service;
     std::unique_ptr<morph::exec::ThreadPoolExecutor> _workers;
 };
@@ -594,10 +601,11 @@ TEST_CASE("Client shell: a reconnect leaves a running tour running", "[client][s
 // shows).
 TEST_CASE("Client shell: a runtime tour added while the client was away is offered after the reconnect",
           "[client][shell][tours]") {
-    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry();
+    tours::Models const models = tours::ownModels();
+    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry(models);
     FakeAppContext context;
     ui::testing::RecordingBackend backend;
-    DroppingSource source{&tours::toursBundle};
+    DroppingSource source{&tours::toursBundle, models};
     std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
     source.open(context,
                 [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
@@ -624,10 +632,11 @@ TEST_CASE("Client shell: a runtime tour added while the client was away is offer
 // never reaches the menu, and one removed never leaves it).
 TEST_CASE("Client shell: a tour added then removed on the server follows in the Tours menu",
           "[client][shell][tours]") {
-    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry();
+    tours::Models const models = tours::ownModels();
+    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry(models);
     FakeAppContext context;
     ui::testing::RecordingBackend backend;
-    DroppingSource source{&tours::toursBundle};
+    DroppingSource source{&tours::toursBundle, models};
     std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
     source.open(context,
                 [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
@@ -656,11 +665,12 @@ TEST_CASE("Client shell: a tour added then removed on the server follows in the 
 // Mutation: skip `setRuntimeTours` in the sync's list handler (the app root never sees the replaced tour, so it keeps
 // running).
 TEST_CASE("Client shell: a running runtime tour replaced on the server ends with a toast", "[client][shell][tours]") {
-    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry();
+    tours::Models const models = tours::ownModels();
+    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry(models);
     REQUIRE(registry->add(tours::runtimeTour("whats-new")).has_value());
     FakeAppContext context;
     ui::testing::RecordingBackend backend;
-    DroppingSource source{&tours::toursBundle};
+    DroppingSource source{&tours::toursBundle, models};
     std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
     source.open(context,
                 [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });

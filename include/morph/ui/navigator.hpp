@@ -86,6 +86,10 @@ struct NavigatorOptions {
     std::string customBrokenMark = "Broken";
     /// @brief What the accessible name of a broken custom entry says.
     std::string customBrokenName = "broken";
+    /// @brief Whether the navigator makes its widgets when it is made. `false` leaves its root empty until the first
+    ///        `build()`, for a host that keeps it hidden at first: until then every call works on the navigator's
+    ///        state alone, and `build()` draws that state as the same calls would have drawn it.
+    bool buildNow = true;
 };
 
 /// @brief The catalog as a list a person opens screens from, with a title search and pinned shortcuts.
@@ -98,6 +102,11 @@ struct NavigatorOptions {
 /// the text, ignoring ASCII case, and the headings of the groups that still show one. `menuEntries` and `choose` give
 /// the same list as a menu, for a frame too narrow for the navigator. Neither copyable nor movable; owned by the owner
 /// thread of its backend.
+///
+/// The root is made with the navigator; what it holds is made by `build()`, at once unless the options say
+/// `buildNow = false`. The entries, the pins, the current entry, the counts, the module form, the search text and the
+/// custom screens are the navigator's state, kept and reported (`menuEntries`, `badgeOf`, `current`) whether or not
+/// it is built; `build()` makes the widgets and draws that state on them.
 ///
 /// Test ids: `navigator`, `navigator_search`, `navigator_pins`, `nav_row_<screen id>`, `nav_<screen id>`,
 /// `nav_content_<screen id>`, `nav_badge_<screen id>`, `pin_<screen id>`, `navigator_group_<module>/<group>` for a
@@ -120,8 +129,19 @@ public:
     /// @return It.
     [[nodiscard]] StackWidget& root() noexcept { return *_root; }
 
-    /// @brief Moves keyboard focus to the search, as the navigator's shortcut does.
-    void focusSearch() { _search->focus(); }
+    /// @brief Moves keyboard focus to the search, as the navigator's shortcut does; builds the navigator first.
+    void focusSearch() {
+        build();
+        _search->focus();
+    }
+
+    /// @brief Makes the navigator's widgets in its root and draws its state on them: the current entry selected, the
+    ///        counts, the pins, the custom screens, the module form and the search text. Does nothing once built.
+    void build();
+
+    /// @brief Whether the widgets are made.
+    /// @return `true` after `build()`, or from the start with `buildNow`.
+    [[nodiscard]] bool built() const noexcept { return _built; }
 
     /// @brief Pins a screen at the end of the pins.
     /// @param screenId The screen id.
@@ -300,8 +320,20 @@ private:
 
     [[nodiscard]] CustomItem const* customItemOf(std::string_view screenId) const;
 
-    // The Custom section, made empty and hidden at construction, after every group.
+    // The Custom section, made empty and hidden by `build`, after every group.
     void makeCustomSection();
+
+    // A custom screen's row in the Custom section, selected when it is the current screen.
+    void makeCustomRow(CustomItem& item);
+
+    // Marks or unmarks the entry of a screen, a catalog entry's or a custom one's, while built.
+    void markSelected(std::string_view screenId, bool selected) const;
+
+    // Draws an entry's count, or its absence, on its badge and its accessible name.
+    static void showBadge(Item const& item);
+
+    // Draws a module's count and its error marker.
+    static void showModuleBadge(Module const& module);
 
     // What one entry of `menuEntries()` opens: a screen, or a submenu's entries; neither for a separator.
     struct MenuSlot {
@@ -368,7 +400,7 @@ private:
     void listEntries();
 
     // The module's row of the collapsed form, hidden until module groups are on.
-    void makeModuleRow(std::string const& moduleName);
+    void makeModuleRow(Module& made);
 
     void makeGroup(Group& group);
 
@@ -426,6 +458,9 @@ private:
     std::vector<std::string> _pins;
     std::string _current;
     std::string _searchText;
+    // What `setSearchShown` last said; nothing until it is called.
+    std::optional<bool> _searchShown;
+    bool _built = false;
     std::function<void()> _onChanged;
 };
 

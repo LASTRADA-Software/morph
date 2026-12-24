@@ -395,8 +395,14 @@ and removes the binding from tracking.
 
 **`setDefaultSession(session)`** / **`defaultSession()`** installs a default
 `morph::session::Context` that is attached to every `executeVia()` call. The
-copy is taken when the call is made: a call held behind a bind or an attach keeps
-the session in force at `execute()`, whatever the default is when it is dispatched.
+default is held as one `shared_ptr<const Context>` and every call made under it
+shares that object rather than copying it, so an execute copies no part of its
+session on the client before a remote backend encodes it. It is `const`, and
+`setDefaultSession` replaces it with a new object rather than changing it, so
+no call can change the session another call reads, and a call held behind a
+bind or an attach keeps the session in force at `execute()`, whatever the
+default is when it is dispatched. A call whose `ActionCall::session` is null
+runs under an empty session.
 `setDefaultSession` also pushes the new session to the active backend via
 `IBackend::setSession`, so every control envelope
 (`register`/`registerShared`/`attach`/`assign`/`deregister`) the backend
@@ -589,8 +595,8 @@ typed calls:
 
 | Seam | What it does |
 |---|---|
-| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the process registry (`defaultRegistry().create`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding, or a `Probe`, is bound at once; a shared one when it is attached. |
-| `executeRaw(binding, actionId, bodyJson, cbExec[, stop])` | Dispatches the action registered as `actionId` with a JSON body on the instance the binding holds, and resolves with the reply's JSON text. |
+| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the bridge's registry (the one given to its constructor, else `defaultRegistry()`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding, or a `Probe`, is bound at once; a shared one when it is attached. |
+| `executeRaw(binding, actionId, bodyJson, cbExec[, stop])` | Dispatches the action registered as `actionId` with a JSON body on the instance the binding holds, and resolves with the reply's JSON text. On a local backend the action runs through the bridge's dispatcher (the one given to its constructor, else `defaultDispatcher()`). |
 | `executeRawOn(binding, instanceKey, actionId, bodyJson, cbExec)` | `executeRaw` on the instance for `instanceKey`: attaches the shared binding to it first, and rejects the call if that attach does not leave the binding there. |
 | `attach(binding, key)` | Attaches or re-points a shared binding to the instance for a canonical key string. Refuses an empty key (`std::invalid_argument`) and a private binding (`std::logic_error`). `attachHandler<Model>`, the typed path, skips the private-binding check, since a typed handler's sharing is fixed by its type, and refuses an empty key without throwing: logged, and recorded as the bind failure of a binding with no instance. |
 | `RawHandler` | RAII: binds through `bindByType` on construction, dispatches through `executeRaw` (`execute`) and `executeRawOn` (`executeOn`), attaches through `attach`, deregisters through `deregisterHandler` on destruction. Non-copyable, non-movable. |
@@ -1059,7 +1065,7 @@ is tolerated, as above.
 
 | Member | Signature | Notes |
 |---|---|---|
-| ctor | `Bridge(unique_ptr<IBackend>, IExecutor& owner)` | `owner` is required: the executor the bridge, its handlers and its backend belong to. Throws `invalid_argument` for a null backend. Tells the backend its owner (`setOwner`), installs a reconnect handler posted to the owner, then pushes the (initially empty) default session via `setSession`. |
+| ctor | `Bridge(unique_ptr<IBackend>, IExecutor& owner, shared_ptr<ActionDispatcher> dispatcher = nullptr, shared_ptr<ModelRegistryFactory> registry = nullptr)` | `owner` is required: the executor the bridge, its handlers and its backend belong to. `dispatcher` and `registry` are where a call and a binding by id resolve on a local backend; each null one is the process's. The bridge keeps them, and so does each raw call and binding by id made through it, so they live as long as anything can still reach them. A typed call and a typed handler never read either: their code is compiled in. Throws `invalid_argument` for a null backend. Tells the backend its owner (`setOwner`), installs a reconnect handler posted to the owner, then pushes the (initially empty) default session via `setSession`. |
 | dtor | `~Bridge()` | On the owner. Clears the active backend's reconnect handler, rejects every call still held for a bind with `BridgeDestroyedError`, then cancels all pending completions with the same error. |
 | `registerHandler<Model>` | `shared_ptr<HandlerBinding> registerHandler()` | Default factory. Issues `IBackend::bindModel` with the owner as delivery executor and returns without waiting; see [Registration readiness](#registration-readiness--the-bind-rule). |
 | `registerHandler(binding)` | `void registerHandler(const shared_ptr<HandlerBinding>&)` | Pre-built binding. Same bind rule. |

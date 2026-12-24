@@ -162,8 +162,8 @@ Every kind of the kind table has a builder whose options struct holds the kind's
 `panel`, `scroll`, `switchOn` with `Case`, `tabs`, `dialog`, `drawer`, `busy`, `forEach`, `table`,
 `dataTable`, `group`, `dateTimeInput`, `slider`, `filePicker`, `colorInput`, `image`, `tree`, `banner`, `badge`, `progress`, `steps`,
 `keyValue`, `emptyState`, `chart`, `splitter`, `collapsible`, `dropZone`, `actionBar`, `customize`, `boundary`, `form`,
-`collection`, `wizard` and `custom`. `chart(ChartOptions{summary, series, lines, yMin, yMax, yPlaces, yLabel, xScale, yScale, xTicks, yTicks, bands, xLines})`
-takes its series as `ChartSeries{label, points, y, x, xLabel, tone, note, joined, style}`, `style` a `SeriesStyle{Line, Bars}` (`Line` by default; a `Bars` series is never joined, and the builder writes `joined` only when it is false, which the loader accepts beside `bars`; `SeriesStyle` pairs with the view's `ChartStyle` as `LineStyle` pairs with `ChartLineStyle`), where each per-point key is a
+`collection`, `wizard` and `custom`. `chart(ChartOptions{summary, series, lines, yMin, yMax, yPlaces, yLabel, xScale, yScale, xTicks, yTicks, bands, xLines, stacked})`
+takes its series as `ChartSeries{label, points, y, x, xLabel, tone, note, xTo, low, q1, q3, high, joined, style}`, `style` a `SeriesStyle{Line, Bars, Scatter, Histogram, Box}` written as `bars`, `scatter`, `histogram` or `box` and not at all for `Line` (`Line` by default; only a `Line` series is joined, and the builder writes `joined` only when it is false, which the loader accepts beside every style; `xTo`, `low`, `q1`, `q3` and `high` are per-point keys written when given, which the loader takes on a `histogram` or `box` series alone; `stacked` is written only when `true`; `SeriesStyle` names the document's `style`, which the lowering maps to the view's `ChartStyle`, `Scatter` to `Line`), where each per-point key is a
 `PointExpression`, a function from the point's element (`row()`) to an expression, and its lines as
 `ReferenceLine{value, label, tone, style}` with a `LineStyle`; `xLines` takes the same `ReferenceLine`s. `xScale` and `yScale` are an `AxisScale{Linear, Log}`, which pairs with the interpreter's `ChartScale` and is written only when `Log`; `xTicks` and `yTicks` take `AxisTick{value, label}`, `bands` takes `ChartBandOptions{from, to, label, tone}`, and each of the three is written only when not empty, so a chart that uses none of them is written without these keys. Children come first, as a `Nodes` list (`{a, b}`, or one node),
 options second. `tabs(tabs, TabsOptions{.selected, .onChoose, .moreLabel, .inset, .pageInset, .stripSurface})` takes `Tab{id, label, children}` pages; `inset` (a spacing step, written as a literal), `pageInset` (the same for the pages, which `inset` pads when it is absent; a page pads its own content inside its scroll, so a bleeding child reaches the node's edges) and `stripSurface` (a surface name) let a tabs node be a page's edge-to-edge root, its strip on that surface across the width.
@@ -315,6 +315,16 @@ which holds neither the UI facts nor which model an action belongs to:
 | An action id and its model type | `ActionTraits<A>::typeId()`, and the model of the handle the action runs through (a query, mutation, form or table) |
 | `calculatedFields`, `secretFields`, `credential` | `ActionFacts<A>`, empty unless the application specialises it |
 | `listFields` | The members glaze writes as a JSON array, when glaze writes the result type of the model's `execute(A)` as a record; absent for any other result |
+| An action's schema | `model::detail::actionDescription<A>().schema`, the text the model's `schemas` document lists for `A` (`{}` when empty), read through `ui::actionSchemas`; absent when the description cannot be produced (an action whose `formRules` no submission could satisfy) |
+
+The `schema` lookup is always present, as a client's is, and answers absent for an action the facts do not hold. Its
+answer for an action is the one a client of the same process is answered for it, byte for byte, so a client can take
+the registration's load instead of loading the screen again ([service.md](service.md#the-registry)); a test asks both
+for the same action and compares them. Because it is present, registration runs the schema rules a client's load runs
+(a table over an action needs one query member marked `x-table`, a form's grid names members of its schema), and a
+screen they refuse is refused at registration rather than at its first mount. The schema is read from the action's
+type, not from the process registry, so a screen registered at static initialisation, before the models, is answered
+the same.
 
 Facts gathered by a screen take precedence over the registry's, and the first fact recorded for an
 id is kept. Because the builders check model and action types at compile time, the catalog's

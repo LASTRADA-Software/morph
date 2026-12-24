@@ -245,6 +245,8 @@ async function main() {
         const browse = await accessibleButton(tab, 'Browse…');
         const [chooser] = await Promise.all([tab.waitForEvent('filechooser', { timeout }), browse.click({ force: true })]);
         await chooser.setFiles({ name: kFileName, mimeType: 'application/octet-stream', buffer: bytes });
+        // The client reads the file after the chooser is answered: an upload pressed before it has the file sends none.
+        console.log(`pick: ${await textMatching(tab, /^Picked \S/)}`);
 
         // Upload: in chunks, with the progress the screen shows reaching 100 %.
         const upload = await accessibleButton(tab, 'Upload');

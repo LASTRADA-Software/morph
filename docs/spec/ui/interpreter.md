@@ -1040,8 +1040,10 @@ position.
   out`; `… does not convert to the unit of the chart's first value …`). A `null` `y` is a gap: the point is kept,
   and no line joins across it. A line whose `value` is `null` is not drawn.
 - **Points.** `points` that is `null` draws as empty without a report (a query still loading); any other value
-  that is not a list draws as empty and is reported. A series draws its last 1000 points, reported once past that:
-  a chart is a picture of a few hundred values, and a larger set is a table's. `xLabel` and `note` show as `textOf`
+  that is not a list draws as empty and is reported. A `line` or `scatter` series reads its last 100000 points, reported once past that
+  (`a line or scatter series reads its last 100000 points`), and draws at most 1000 of them, reduced as [Large
+  series](#large-series) says; a `bars`, `histogram` or `box` series draws its last 1000, reported once past that (`a
+  series draws its last 1000 points`), as each of its points is a bar, a bin or a box of its own. `xLabel` and `note` show as `textOf`
   shows a value, so an `int` needs no `format` call; `null` marks nothing, and a `tone` outside the five names marks
   nothing and is reported once for its path.
 - **The horizontal axis.** Without `x`, point *i* of every series sits at *i*, its element's index, so series of
@@ -1129,10 +1131,195 @@ and this lowering; a backend maps `ChartData`'s positions linearly onto its plot
 - **X lines.** An x line is a vertical `ChartLine` at its position, in its tone and stroke; one whose `value` is
   `null` is not drawn. Its label is its `label`, else empty.
 - **Drawing order.** `view_tree.md`, Chart data, fixes it for every backend: the bands under everything, then the
-  bars, then the lines and x lines, then the `Line` series, then the clipped and marked points.
+  bars, bins and boxes, then the lines and x lines, then the `Line` series, then the clipped and marked points.
 - **The text alternative.** The chart's `summary` is the document's text alone: bands, x lines and ticks add
   nothing to it, as lines and points add nothing. A band or a line that carries a finding a reader needs (a run
   in the action zone) is named in the `summary` by the document, which knows what it means.
+
+#### Series kinds
+
+A series lowers by its `style` ([`document.md`](document.md#charts)) to one `ChartStyle`; the loader has refused every
+other name, so the lowering never meets one.
+
+| `style` | `ChartStyle` | `joined` |
+|---|---|---|
+| `line` | `Line` | the document's, `true` by default |
+| `scatter` | `Line` | always `false` |
+| `bars` | `Bars` | `false` |
+| `histogram` | `Histogram` | `false` |
+| `box` | `Box` | `false` |
+
+**Statistics come from the document.** A chart never computes a statistic: a histogram's bins and counts and a box's
+five numbers are values the document reads, as a control chart's limits are, so what a reader sees is exactly what
+the server decided. `chart_scale.hpp` states the rules a server computes them by, `chartHistogram` and
+`chartBoxStats`, exact in `math::Rational`, so every server that uses them agrees with every other on every
+platform; the chart itself calls neither.
+
+- **The bin rule** (`chartHistogram`). `count` bins of equal `width` from `from`: bin *i* holds the values *v* with
+  `from + i × width ≤ v < from + (i + 1) × width`, and the last bin also holds the value equal to its upper edge, so
+  `[from, from + count × width]` is covered whole and every value in it is counted once. The bin of *v* is
+  `⌊(v − from) ÷ width⌋` computed exactly, so a value on an edge (`10` with bins of 5 from 0) lands in the bin it
+  starts (`[10, 15)`) on every platform. Values below `from` and above the last edge are counted apart, as `below`
+  and `above`. `width` at or below 0, a `count` of 0 or above 1000, and an overflowing quotient return nothing.
+- **The box rule** (`chartBoxStats`). The quartiles are `chartQuantile` at ¼, ½ and ¾: linear interpolation between
+  the closest ranks, Hyndman and Fan's definition 7 (the default of R and of NumPy): over the values sorted ascending
+  and counted from 0, with `h = (n − 1) × p`, the quantile is `x[⌊h⌋] + (h − ⌊h⌋) × (x[⌊h⌋ + 1] − x[⌊h⌋])`. The
+  whiskers follow Tukey: `low` is the least value at or above `q1 − 1.5 × (q3 − q1)` and `high` the greatest at or
+  below `q3 + 1.5 × (q3 − q1)`; every other value is an outlier, listed ascending. No values, or an overflow, return
+  nothing. For `1, 2, 3, 4, 100`: `q1` 2, median 3, `q3` 4, `low` 1, `high` 4, outlier 100.
+
+**Scatter.** A `scatter` series is a `line` series that is never joined: its points are drawn as its series' marker
+where they lie, in document order, and nothing joins them. The loader requires `x`, so a scatter plots one quantity
+against another; a point whose `x` is `null` is left out, as on any series.
+
+**Histogram.** Each point of a `histogram` series is a bin, read in the series' row scope as any point is:
+
+- `x` and `xTo` are read as positions, as a point's `x` is, and count towards the numbers-or-dates rule; a bin whose
+  `x` or `xTo` is `null` is left out without a report.
+- A bin is reported at its `xTo` and left out, each with its own text, when its `x` is not below its `xTo` (`a
+  histogram bin's `x` is below its `xTo``), when it starts below the upper edge of the last bin kept before it (`a
+  histogram's bins ascend without overlapping`), or when its `y` is below 0 (`a histogram bin's `y` is not below 0`).
+  Bins that touch (one's `xTo` equal to the next one's `x`) are kept, and so are bins with a gap between them: the
+  gap is drawn as nothing.
+- A `null` `y` is a gap: the bin is kept and draws no bar.
+- `ChartPoint.x` is the lower edge's position and `ChartPoint.xTo` the upper edge's. Where the points sit at their
+  index because the kinds mixed, bin *i* spans *i* to *i* + 1.
+- The horizontal axis holds both edges of every bin, padded by 5 % as any position is; a bin takes no bar slot. The
+  value axis holds the baseline, 0, with the padding of the baseline's side as for bars.
+- A bin's `y` beyond a fixed end is clipped as a bar's is.
+
+**Box.** Each point of a `box` series is one box plot:
+
+- `low`, `q1`, `q3` and `high` are read beside `y`, the median, as numbers or quantities in the chart's unit. A
+  `null` in any of the five makes the point a gap, which draws nothing. A part that is not a number is reported as a
+  value is and the point is left out. Parts that do not ascend from `low` through `q1`, `y` and `q3` to `high` are
+  reported at `y` (`a box's `low`, `q1`, `y`, `q3` and `high` ascend`) and the point is left out. On a `log` value
+  axis a part at or below 0 is reported as any value there is, and the point is left out.
+- `ChartPoint.y` is the median and `ChartPoint.box` the other four, each as a position on the value axis.
+- The value axis holds every box's `low` and `high`. The positions of a `box` series set `barSlot` as a `bars`
+  series' do, and the horizontal axis holds half a slot beyond the outermost box. A box is `0.8 × barSlot` wide.
+- Beside a fixed `yMin` or `yMax`, each part is drawn clamped to the axis, and `clip` is `Above` when `high` lies
+  above the upper end, else `Below` when `low` lies below the lower end, else `None`.
+
+**Stacked bars.** On a chart with `stacked: true`:
+
+- At each position, the `bars` series are taken in series order: a value at or above 0 starts where the values at or
+  above 0 before it at that position end, and a value below 0 where the values below 0 before it end, each stack
+  starting at 0. A gap adds nothing and draws nothing. Positions are matched exactly: two points share a stack when
+  their `x` values are equal, or, without `x`, their indexes.
+- `ChartPoint.base` is a bar's start and `ChartPoint.y` its end. The value axis holds every end and the baseline, 0,
+  with the padding of the baseline's side as for bars; the places are the widest of the values', so a stack's end
+  shows at the places its parts do.
+- A sum the checked arithmetic cannot hold is reported once (`the chart's values overflow its arithmetic; it draws
+  nothing`) and the chart draws nothing, as any overflow.
+- Beside a fixed end, a bar's start is clamped to the axis and its end is clipped as a bar's tip is.
+- `ChartData.stacked` is set, and `barSlot` is computed as for bars side by side.
+
+**Limits.** A `bars`, `histogram` or `box` series draws its last 1000 points, so a histogram draws its last 1000 bins
+and a box series its last 1000 boxes, reported once past that. The series limit (4), the line, band and tick
+limits are unchanged; a histogram and a box series each count as one series.
+
+#### Large series
+
+A `line` or `scatter` series longer than its pixels can show is reduced to the points that change the picture, never
+cut to its last ones: a load against displacement of thousands of readings keeps its peak wherever it falls. The rule
+is `chartReduce` (`chart_scale.hpp`), its one owner; the lowering applies it to the points it read, in order.
+
+- **The edge.** A series of at most 1000 points (`kChartMaxDrawn`) draws every one; at 1001 it is reduced.
+- **The rule.** The *n* points are divided into 250 runs (`kChartReduceRuns`) of consecutive points, run *r* holding
+  points `⌊r × n ÷ 250⌋` up to but not including `⌊(r + 1) × n ÷ 250⌋`. Each run keeps its first point, its last
+  point, and the first of its least and of its greatest values; so a run keeps at most four, and 250 runs at most
+  1000. A point kept for two reasons is kept once, and the kept points keep their order.
+- **What is never lost.** Wherever they fall, the series also keeps every point a `tone` or a `note` marks, the first
+  point of every run of gaps (so no line joins across a gap that was there), and the first of its least and of its
+  greatest `x`. A reduction therefore never hides a marked point or an extreme, and the axes of a reduced series are
+  the axes of the whole: its least and greatest value and `x` are among the points kept. Marks and gaps are kept
+  beyond the 1000, so a series marked at every point draws every point it read.
+- **Exact and platform-independent.** Run bounds are integer arithmetic and values are compared as exact
+  `Rational`s, ties going to the earlier point, so the same points are kept on every platform and in every backend:
+  the reduction happens before `ChartData` is built, and a backend draws what it is given.
+- **What is read.** A `line` or `scatter` series reads its last 100000 points (`kChartMaxRead`), checked before any
+  point is evaluated, and reports once past that. That bound is the cost of a lowering, which evaluates every point
+  it reads on every change; the 1000 is the cost of a drawing.
+- **Not reduced.** `bars`, `histogram` and `box` series are not reduced: each point is a shape of its own, and leaving
+  one out would leave a gap in the axis. They draw their last 1000.
+- **No report.** A reduction is the drawing of a long series, not a fault in the document, and is not reported;
+  `summary` says what the series shows, as for any chart.
+
+#### Application series types
+
+An application may want a series type the five do not hold (a fitted line over its points, a step line, a lollipop)
+that keeps the chart's axes, theme, legend, text alternative and terminal fallback rather than starting again in a
+`custom` component. **The process that lowers the chart composes it from the chart's built-in shapes** (lines, points,
+bars, bands and marks), by a function the application registers (`chart_type.hpp`). A backend never sees an
+application type and never draws one: it is handed `ChartData` holding built-in series alone, so a type reaches every
+backend at once and an application ships no code per client.
+
+- **The name.** An application type is named `<application>.<type>`: two parts joined by one dot, each an ASCII
+  letter followed by ASCII letters, digits, `_` or `-`, at most 64 bytes in all (`chartTypeName`). No built-in style
+  has a dot, so the two sets never meet, and a name without a dot is a built-in style or refused as one.
+- **Registration.** `registerChartType(name, composer)` registers a type for the rest of the process. It returns
+  false and registers nothing for a name of another form, an empty composer, or a name already registered: a name is
+  unique within the process, so two applications in one process never share one, and the second to register it is
+  told. There is no unregistering; a mounted chart keeps drawing by the composer it loaded against.
+- **Loading.** A series `style` with a dot that is not of the form above is refused at its path (`an application
+  series type is named `<application>.<type>`, …`). With `LoadOptions::chartTypes` `Registered`, the default, a
+  well-formed name not registered in this process is refused at the series' `style` (`the series type `…` is not
+  registered`), never drawn as a line. With `Any`, for a process that draws documents an application it does not
+  link shipped, every well-formed name loads, and one not registered there draws as the fallback (below). An
+  application type reads the keys a `line` series reads: `xTo`, `low`, `q1`, `q3`, `high` and `joined: true` are
+  refused beside it as beside any style but `line`. It counts towards the four series at load.
+- **What it is given.** The series' points are read as a `line`'s are: the last 100000 (`kChartMaxRead`), reduced to
+  1000 by the [Large series](#large-series) rule with extremes and marks kept, each value converted to the chart's
+  unit, on a logarithmic axis every value not above 0 reported and left out, gaps kept as gaps. The composer is given
+  each as a `ChartTypePoint{at, y, xLabel, tone, note}`, all exact: `at` is the point's position as the chart places
+  it (its `x`, or its index where the points sit at their index), `y` its value, none for a gap.
+- **What it returns.** A `ChartComposition`: 1 to 4 `ChartShape{kind, label, points}`, each `Line` (joined, as a
+  `line`), `Points` (unjoined, as a `scatter`) or `Bars` (as a `bars` series), and its points `ChartTypePoint`s in the
+  same terms; and `ChartShapeBand{from, to, label, tone}`s in the chart's unit. A shape's tone or note marks a point as
+  a document's does. The shapes replace the series in drawing order, and the bands join the chart's own.
+- **When it is called.** Once each time the chart recomputes, on the thread that lowers it, after every series, line,
+  band and tick is read (so `at` is known) and before bars are stacked and the axes computed. It is never called for
+  a chart that is not lowered, and a composer must not rely on being called once per change of its points.
+
+**The chart's rules hold for the composed shapes.** The composition is checked whole before any of it is drawn, and
+a composition that breaks a rule is not drawn at all:
+
+- **Series.** The chart draws at most 4 series, a composed shape counting as one: a composition may draw as many as
+  the series before it (as composed) and the document series after it (one each) leave, at least 1.
+- **Bands.** The chart draws at most 8 bands (`kChartMaxBands`), the document's that were drawn counting first. A
+  composed band's `from` is below its `to`.
+- **Labels.** A composition of two or more shapes names each, no two alike, so a legend never shows a nameless
+  entry or two of one name; a single shape without a `label` takes the series' own.
+- **Bars.** A `Bars` shape is drawn on linear axes only and never beside a `histogram` or `box` series (as the loader
+  refuses a `bars` series there), and has at most 1000 points (`kChartMaxBins`). It takes its place in the bar slot,
+  beside the chart's `bars` series, and stacks with them on a `stacked` chart.
+- **Logarithmic axes.** Every composed position on a `log` horizontal axis, and every composed value and band end on
+  a `log` value axis, is above 0.
+- **Large shapes.** A `Line` or `Points` shape of more than 1000 points is reduced by the Large series rule, with its
+  own marks kept; that is a drawing, not a fault, and is not reported.
+- **Everything after.** The composed shapes then go through the lowering as a document's series do: the axes hold
+  their values and positions, a value beyond a fixed end is clipped, places and ticks are computed from them, and an
+  overflow draws the summary alone. They add nothing to `summary`.
+
+**The fallback.** A series whose type is not registered in the lowering process (only possible with
+`ChartTypes::Any`), whose composer throws, or whose composition breaks a rule above is drawn as its points unjoined,
+as a `scatter` series, with its `label`, and why is reported once at its `style` (`the series type `…` is not drawn:
+<the rule>; its points are drawn unjoined`). So a document never fails to show because of its type, and the summary
+stays the text alternative.
+
+**Where it is composed.** The composer runs in the process that lowers the document. Where an application links
+morph and draws its own screens, that is the application. A generic client that draws a bundle shipped by a server
+has no composer of the server's and draws every application type as the fallback, which is why it loads with
+`ChartTypes::Any`.
+
+**What it cannot say.** A type is limited to what the five shapes say on the chart's two linear or logarithmic axes:
+a value per point. A shaded area between two curves (a confidence ribbon) has no shape (a band spans the whole
+width at fixed values), nor has a polar plot (a wind rose), and a type reads only the keys a `line` reads, so a value
+beside `y` (an interval's bounds) is not given to it.
+
+**The text alternative.** No series kind adds to `summary`: the document names what a distribution or a comparison
+shows, which it knows and the chart does not.
 
 ### Trees
 

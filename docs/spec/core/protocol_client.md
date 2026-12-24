@@ -1,0 +1,522 @@
+# The protocol client over a transport — design
+
+**Status: built.** `ProtocolClient` and `ITransport` live in
+`include/morph/core/detail/protocol_client.hpp`; `QtWebSocketBackend` and
+`SocketBackend` both run on it. The tests are in
+`tests/test_protocol_client.cpp`.
+
+## Contents
+
+- [What is shared, and what is not](#what-is-shared-and-what-is-not)
+- [The shape chosen](#the-shape-chosen)
+- [The transport interface](#the-transport-interface)
+- [The client's entry points](#the-clients-entry-points)
+- [Threads](#threads)
+- [What the client owns](#what-the-client-owns)
+- [States and their interleavings](#states-and-their-interleavings)
+- [Rules the client keeps](#rules-the-client-keeps)
+- [The execute-reply switch](#the-execute-reply-switch)
+- [Failure behaviour](#failure-behaviour)
+- [Teardown and lifetime](#teardown-and-lifetime)
+- [Limits](#limits)
+- [Key scope](#key-scope)
+- [Closed sets](#closed-sets)
+- [Platform](#platform)
+- [Tests owed](#tests-owed)
+- [What would change this design](#what-would-change-this-design)
+
+## What is shared, and what is not
+
+`net::SocketBackend` and `qt::QtWebSocketBackend` speak the same protocol to a
+`RemoteServer`. That protocol half is one client, which owns:
+
+- the call-id counter and the pending tables (executes and control calls);
+- the calls held while the socket is down (private binds, `request`s);
+- the `"hello"` sent on each connect, and what its reply teaches (`cancel`,
+  `rawBody`, `binaryFrames`);
+- the stop-to-`cancel` path;
+- the reconnect decision and the backoff arithmetic;
+- the connect, disconnect, reconnect and event handlers;
+- reply routing: events first, then executes, then control calls.
+
+Only the transport differs:
+
+- **Socket:** a core-cpp coroutine dials, upgrades and reads frames on an
+  `exec::IoLoop`.
+- **Qt:** a `QWebSocket` emits signals on the thread it lives on.
+
+Each backend keeps its
+transport and its public surface: constructors, `Config` structs,
+`waitForConnected`, the synchronous verbs (`awaitReply` on the socket backend,
+`std::logic_error` on Qt) and TLS.
+
+`SimulatedRemoteBackend` does **not** use the client. It has no connection,
+no reconnect and no call-id routing: each call hands the server a reply
+callback of its own. It shares only the execute-reply switch (see
+[The execute-reply switch](#the-execute-reply-switch)).
+
+## The shape chosen
+
+One concrete class, `morph::backend::detail::ProtocolClient`, in
+`include/morph/core/detail/protocol_client.hpp`. Its parts:
+
+- It holds no thread and no timer, and it takes no lock except the one that
+  guards the event handler.
+- It is a passive state machine. The transport calls its entry points when
+  something happens, and it calls back into the transport through one small
+  abstract interface, `ITransport`, to write a frame, open a connection or arm
+  a timer.
+
+It lives under `core/detail/` for the reason `reply_router.hpp` does: `net` is
+an optional target, so a `core` header may not include a `net` one, while
+both `net` and `qt` may include `core`.
+
+**Why this shape.** It is the one with the least new surface that keeps both
+threading guarantees:
+
+- **The client runs on whatever thread its transport calls it from.** The Qt
+  shell calls it from the socket's thread, where every Qt verb runs. The
+  socket shell calls it from loop tasks on its `IoLoop`. Each backend keeps
+  its own threading rule, and the client never decides where it runs.
+- **The interface has one direction.** The transport calls concrete methods on
+  the client, so no callbacks are registered and no `std::function` sits in
+  the read path. The client calls the transport through five virtuals.
+- **No template.** A client templated on its transport would put the protocol
+  logic in every includer and make the Qt `.cpp` instantiate it. One virtual
+  call per written frame is negligible beside encoding the envelope.
+
+**Rejected alternatives.**
+
+| Alternative | Why not |
+|---|---|
+| The client runs on an executor of its own, and the transports post to it | The Qt backend's tables belong to the socket's thread and are checked there on every entry. A second thread puts a hop on every reply and needs a lock or a post on every verb. |
+| A transport exposing `setOnText`/`setOnClose`/... callbacks | More surface (registration, clearing, ordering against teardown) for the same calls. A callback installed after the first frame would lose it. |
+| A shared base class both backends derive from | It ties `IBackend`'s public verbs to the protocol core and keeps the per-backend overrides. The verbs differ in threading (posted on one, direct on the other), and that difference belongs in the shell. |
+| Two copies of the protocol, sharing only more free functions | That leaves two pending tables, two queues and two connect sequences. Two copies of one rule drift apart, and no test feeds both the same input; every row of [Rules the client keeps](#rules-the-client-keeps) is a point where they can. |
+
+## The transport interface
+
+```cpp
+namespace morph::backend::detail {
+
+enum class FrameKind : std::uint8_t { Text, Binary };
+
+class ITransport {
+public:
+    virtual ~ITransport() = default;
+    virtual void open() = 0;
+    virtual bool send(std::string frame, FrameKind kind) = 0;
+    virtual void armReconnect(std::chrono::milliseconds delay) = 0;
+    virtual void wake() noexcept = 0;
+    virtual void noteOwner(char const* site) const noexcept = 0;
+};
+
+}  // namespace morph::backend::detail
+```
+
+| Method | Thread | Must |
+|---|---|---|
+| `open()` | owner | Start one connection attempt. Every attempt, successful or not, ends in exactly one `onClosed` call, and a successful one calls `onOpened` first. Never calls the client inline. |
+| `send(frame, kind)` | owner | Write one encoded envelope as a text or binary WebSocket message. Return `false` when the message will not be written (no connection, or it is closing). Never calls the client inline. |
+| `armReconnect(delay)` | owner | Arm a one-shot timer. When it fires, call `onReconnectDue()` on the owner. At most one is armed. The client never arms it while one is pending. |
+| `wake()` | **any** | Arrange for `drainStops()` to run soon on the owner. Must not throw and must not block. Several wakes before a drain may run it once. |
+| `noteOwner(site)` | owner | The debug owner check: Qt's `checkThread`, the loop's `noteOwner`. Free in a release build. |
+
+The frame passed to `send` is the encoded envelope only. WebSocket framing,
+masking, ping/pong and the close handshake stay in the transport, which
+already does them.
+
+## The client's entry points
+
+The transport calls these on the owner thread unless stated otherwise:
+
+| Entry point | Called when |
+|---|---|
+| `onOpened()` | The handshake completed. |
+| `onMessage(std::string_view payload)` | A whole text message, or a binary one that passed the UTF-8 check, arrived. The UTF-8 check on binary messages stays in the transport, because Qt's `QWebSocket` checks text messages itself. |
+| `onClosed()` | An attempt ended, whether it failed to connect or an established connection dropped. The client knows which from its own state (`onOpened` ran or not). |
+| `onReconnectDue()` | The armed timer fired. |
+| `drainStops()` | After a `wake()`. |
+| `close()` | The shell is being destroyed. See [Teardown](#teardown-and-lifetime). |
+
+The verbs are entry points too, all on the owner:
+
+- `execute(...)`
+- `bind(...)`
+- `promote(...)`
+- `instances(...)`
+- `request(...)`
+- `negotiate(...)`
+- `deregister(...)`
+- `cancelPending(...)`
+- `setSession(...)`
+- `setConnectHandler(...)`
+- `setDisconnectHandler(...)`
+- `setReconnectHandler(...)`
+
+The shells map their `IBackend` verbs onto them:
+
+- **Qt** calls them directly.
+- **Socket** posts a task to the loop that calls them through its `Core`.
+
+Two members are safe from any thread:
+
+- `setEventHandler(handler, exec)`, guarded by the client's event mutex;
+- `connectedAnyThread()`, an atomic read for the socket backend's `execute`
+  fast path and `waitForConnected`.
+
+## Threads
+
+The **owner** is the transport's thread:
+
+- for `QtWebSocketBackend`, the thread its `QWebSocket` lives on;
+- for `SocketBackend`, the `IoLoop`'s thread.
+
+The rules:
+
+- Every member of the client is read and written **only on the owner**, except
+  three: the event handler slot (under the event mutex), the `connected`
+  atomic, and each pending execute's stop flag (an `atomic<bool>`).
+- No entry point is ever called off the owner except `setEventHandler`,
+  `connectedAnyThread` and `ITransport::wake`. Each entry point begins with
+  `noteOwner`.
+- A stop callback runs on whichever thread requested the stop. It must only
+  set its call's flag and call `ITransport::wake()`. It touches no table.
+- The table below says where each host-visible callback runs. It must agree
+  with backend.md's "Thread context" and "Connect/disconnect notifications"
+  for both backends:
+
+| Callback | Runs on |
+|---|---|
+| connect handler | owner, inline in `onOpened` |
+| disconnect handler | owner, inline in `onClosed` |
+| reconnect handler | posted to the executor it was installed with; never run inline |
+| event handler | posted to the executor it was installed with, in arrival order |
+| a call's `Completion` continuation | settled on the owner, delivered on the call's `cbExec` |
+| `ActionCall::deserializeResult` | owner, when the matching reply arrives |
+| `ActionCall::serializeBody` | the shell's calling thread (the socket backend serialises before posting) |
+
+**The stop path.** Both backends use one mechanism:
+
+1. The stop callback marks the call and wakes the transport.
+2. The drain, on the owner, sends a `cancel` for each marked call that is
+   still pending.
+
+The Qt backend's `wake()` starts a zero-interval timer on the socket's thread;
+the socket backend's posts the drain to the loop. A stop requested before the
+`"hello"` reply has said whether the server honours `"cancel"` stays marked,
+and the drain that runs once the reply has set the capabilities sends it.
+
+- **Why one path.** It needs one `ITransport` method that is safe off the
+  owner, where posting a cancel per call would need a closure per stop and a
+  weak reference to the client.
+- **Cost.** The drain scans the pending executes, so it is O(pending) per wake,
+  and a burst of stops coalesces into one drain.
+
+## What the client owns
+
+| State | Owner | Touched on |
+|---|---|---|
+| call-id counter | client: one counter for every kind of request, starting at 1 | owner |
+| pending executes | client: a map of `PendingExecute` by call id | owner; drained before any settle |
+| pending control calls | client: one table keyed by the same ids, each entry a `{reply, fail, keepSession}` pair | owner |
+| held calls (private binds and `request`s made while down) | client: one FIFO of `(Envelope, PendingControl)` in the order made | owner |
+| `"hello"`: the offer, `helloOnConnect`, the `negotiate` flag | client | owner |
+| per-connection capabilities: `cancel`, `rawBody` (the body form), `binaryFrames` (the frame kind) | client, cleared on every `onClosed`, learned from each `"hello"` reply | owner |
+| reconnect decision and backoff delay | client | owner |
+| the reconnect **timer** | transport | owner |
+| session stamped on control envelopes | client | owner |
+| connect, disconnect and reconnect handlers | client | owner |
+| event handler and its executor | client | any thread, under the event mutex |
+| socket, framing, TLS, dial and handshake timeouts | transport | owner |
+| connect waiters, synchronous verbs | shell | shell's choice |
+
+**Deregister replies.** A `deregister` files no entry: its reply finds no
+pending id and is dropped, as an unmatched reply is. Nothing reads that reply,
+so an entry for it would only be one more thing to sweep.
+
+**Control entries.** A control entry is a pair of closures, not a struct with
+one nullable state per result type. Each verb builds its own pair, so a new
+verb adds no field to a shared struct.
+
+## States and their interleavings
+
+The client's connection state is one of:
+
+| State | Meaning |
+|---|---|
+| `Idle` | constructed; the shell has not called `start()` |
+| `Connecting` | `open()` called, no `onOpened` yet |
+| `Connected` | `onOpened` ran; no `onClosed` since |
+| `Waiting` | an attempt ended and a reconnect is armed |
+| `Over` | no further attempt will be made; verbs that would hold a call reject it |
+| `Closed` | `close()` ran; every entry point but `close` is a no-op that rejects its call |
+
+Transitions:
+
+- `start()` → `Connecting`.
+- `onOpened` → `Connected`.
+- `onClosed` → `Waiting` or `Over`, by the reconnect rule below.
+- `onReconnectDue` → `Connecting`.
+- `close()` → `Closed`, from any state.
+
+**The reconnect rule.**
+
+- An attempt that never reached the server, on a client that has never been
+  connected, goes to `Over` unless `retryFirstConnect && reconnectEnabled`.
+  In that case it goes to `Waiting` and **keeps** the held calls.
+- Any other ended attempt goes to `Waiting` if `reconnectEnabled`, and to
+  `Over` otherwise.
+- Every move to `Waiting` arms the timer with the current delay, then grows
+  the delay.
+
+**What each operation does in each state:**
+
+| Operation | Idle / Connecting / Waiting | Connected | Over | Closed |
+|---|---|---|---|---|
+| `execute` | rejects `DisconnectedError` | encodes, files, sends | rejects `DisconnectedError` | rejects `DisconnectedError` |
+| private `bind`, `request` | held (FIFO) | encodes, files, sends | rejects `DisconnectedError` | rejects `DisconnectedError` |
+| keyed `bind`, `promote`, `instances`, `negotiate` | rejects `DisconnectedError` | encodes, files, sends | rejects `DisconnectedError` | rejects `DisconnectedError` |
+| `deregister` | dropped (fire-and-forget) | sent | dropped | dropped |
+| `cancelPending(exc)` | rejects held calls with `exc` | sends `cancel` for each pending execute if `cancel` was advertised, then rejects every table and the held calls with `exc` | rejects | no-op |
+| stop requested | flag only; nothing pending to cancel | `cancel` sent on the next drain if advertised and still pending | flag only | flag only |
+| `onMessage` | not called | routed | not called | ignored |
+
+**On `onOpened`, in this order:**
+
+1. Set connected and reset the delay to `initialReconnectDelay`.
+2. File `"hello"` if `helloOnConnect || negotiate`. It goes first, so the
+   server reads the offer before any call it could answer raw or in binary.
+3. Send the held calls in FIFO order.
+4. Run the connect handler.
+5. If this is a reconnect, post the reconnect handler.
+
+**On `onClosed`, in this order:**
+
+1. If the connection had been established, run the disconnect handler once.
+2. Clear the per-connection capabilities.
+3. Reject every pending execute with `DisconnectedAfterSendError`.
+4. Reject every pending control call, and the held calls unless they are
+   kept, with `DisconnectedError`.
+5. Apply the reconnect rule.
+
+**A call in flight across a drop** is settled by step 3 or 4 of the drop it
+was sent before. It is never resent on the next connection.
+
+**A settle that re-enters the client.** Every sweep empties its table before it
+settles anything, so a continuation that files a new call files into an empty
+table and is not swept by the sweep in progress.
+
+## Rules the client keeps
+
+Each row is one rule that both backends observe because they share the
+client, and the reason it was chosen over the alternative a transport could
+reasonably take. Where `backend.md` promises a behaviour, the rule keeps it.
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | A keyed `bind`, `promote` or `instances` made while the connection is down must reject with `DisconnectedError`. | A caller catches one type for every transport-down failure, as it does for `execute`. |
+| 2 | `negotiate` made while the connection is down must reject with `DisconnectedError`. | As row 1. |
+| 3 | A control call's `err` reply must reject with `wire::controlFailure(what, message)`, `"<what> failed: <message>"`, for every control verb. | One prefix rule: the message always names the verb that failed. |
+| 4 | A control envelope that fails to encode must reject with the encoder's exception itself, and file nothing. | The exception keeps its type, and the call never reached the wire, so there is no server failure to word. |
+| 5 | On connect the order is always: `"hello"`, the held calls, the connect handler, then the posted reconnect handler. | The server reads the offer before any call it could answer raw or in binary, and a call the connect handler issues queues behind the calls held before it. |
+| 6 | The disconnect handler runs once per drop of an *established* connection, and never on an attempt that failed to connect. | It reports a connection the host saw go up (backend.md, "Connect/disconnect notifications"). |
+| 7 | A connect or disconnect handler that throws is logged, and the client carries on. | The steps after the handler (held calls, the sweep, the reconnect rule) still have to run, or calls are left unsettled. |
+| 8 | Held private binds and `request`s are sent in one FIFO, in the order made. | A caller sees its calls reach the server in the order it made them, whatever their kind. |
+| 9 | In `Over`, a private `bind` or `request` must reject with `DisconnectedError`, never be held. | No connect will come to send it, so a held call would wait until `cancelPending` or destruction. |
+| 10 | Frames are written in the kind the connection negotiated: binary once `binaryFrames` is agreed both ways, text otherwise, through `send(frame, kind)`. | A binary frame skips the text conversion (see [Platform](#platform)), and an offer the server accepted must be honoured. |
+| 11 | A stop marks its call and wakes the transport; one drain on the owner sends the cancels. | The stop callback runs on any thread and must touch no table (see [Threads](#threads)). |
+| 12 | `deregister` files nothing; its reply is dropped as unmatched. | Nothing reads the reply. |
+| 13 | A null `deserializeResult` rejects its call with a `runtime_error` that names it. | The caller learns which hook is missing; calling the null function would throw `std::bad_function_call`, which names nothing. |
+
+`backend.md` states rules 6 and 9 for every backend; the two specs must agree
+on them.
+
+## The execute-reply switch
+
+The switch over `classifyExecuteReply` is one function in
+`core/detail/reply_router.hpp`, called by the client and by
+`SimulatedRemoteBackend`:
+
+```cpp
+template <class Deserialize>
+void settleExecuteReply(CompletionState<std::shared_ptr<void>>& state, Deserialize const& deserialize,
+                        wire::Envelope const& reply, std::string_view emptyMessage = {});
+```
+
+- `Value`:
+  - A null or empty `deserialize` rejects with `runtime_error`.
+  - Otherwise the result of `deserialize(reply.body)` sets the value.
+  - A throw from `deserialize` rejects with that exception.
+- `Timeout` rejects with `TimeoutError`.
+- `Error` rejects with `wire::executeFailure(reply, emptyMessage)`.
+  - `SimulatedRemoteBackend` passes `"malformed reply"`, the message it gives
+    an `err` reply that carries none.
+  - The client passes nothing.
+- `switch` over the closed `ExecuteReplyKind`. The `default:` arm that
+  `-Wswitch-default` requires does what `Error` does.
+
+The client calls it once. `SimulatedRemoteBackend` calls it from its reply
+callback. One switch serves every backend, and the remote backend has no
+dependency on the client or its transport.
+
+## Failure behaviour
+
+- **Encode fails.** An envelope that fails to encode is rejected through that
+  call's own `Completion` and is never filed. A throw after filing would leave
+  an entry waiting for a reply to a message never sent.
+- **`send` returns `false`.** The call is rejected with `DisconnectedError` and
+  not filed, since every filed execute counts as sent when the table drops.
+  - The Qt transport's `send` returns `true` whenever the socket is open:
+    `QWebSocket` reports a lost write through `disconnected`, which reaches
+    `onClosed`.
+- **Undecodable message.** A message that does not decode as an envelope
+  first sends a `cancel` for every pending execute when the server advertised
+  `"cancel"`, so the server does not run work nobody will read, then rejects
+  every pending call, of both kinds, and every held call, with
+  `runtime_error("protocol error: server sent a message that is not a valid
+  envelope")`. The connection stays up.
+- **Events.**
+  - An `event` envelope is routed before reply matching, through `routeEvent`.
+  - An event whose body does not decode is dropped.
+  - Its handler runs on its executor, so a throw there is that executor's.
+- **The `"hello"` sent on connect.** A refusal of it, or a reply that does not
+  classify, is logged and the connection carries on without capabilities.
+  - A `negotiate` call's refusal rejects that call.
+- **A cancel or deregister that fails to encode or send** is dropped. Both are
+  best effort: nothing waits on either.
+- **Every path settles.** Every call settles exactly once, on every path:
+  reply, drop, `cancelPending`, protocol error, `Over`, and `close()`.
+
+**Host code that throws.**
+
+| Callable | What the client does |
+|---|---|
+| connect / disconnect handler | caught and logged; the client carries on |
+| reconnect handler, event handler | posted; a throw belongs to the executor |
+| `deserializeResult` | caught; rejects its call |
+| a `Completion` continuation | runs on `cbExec`, never inside the client |
+| `ITransport` methods | documented no-throw, except `send` and `open`. A throw from `send` is treated as `false`; a throw from `open` is treated as an attempt that failed at once (`onClosed`). |
+
+## Teardown and lifetime
+
+**Ownership.** The client is held by `shared_ptr`.
+
+- The socket backend's `Core` owns it. Coroutine flows hold the `Core`, so the
+  client outlives the `SocketBackend` object while a flow is suspended.
+- The Qt backend holds it directly.
+
+**Entry points.** Each entry point that can settle a call takes a strong
+reference to the client for its duration. A settle may run a continuation
+inline that destroys the shell, and the client must survive to finish the
+routine. After any settle it reads only its own members.
+
+**`close()`.**
+
+- **What it does.**
+  - It sets `Closed`, clears every handler (the event handler under its mutex)
+    and clears the held calls.
+  - It rejects every pending execute with `DisconnectedAfterSendError`, and
+    every control call and held call with `DisconnectedError`.
+  - It is idempotent.
+- **What it does not do.** It sends nothing and calls no `ITransport` method:
+  - the Qt shell aborts its socket **before** `close()`, so nothing is written;
+  - the socket shell hands its connection to `closeAfterFlush` just before
+    `close()`, so the cancels its owner's `cancelPending` queued are still
+    written, and `close()` adds nothing behind them.
+- **The `wake()` window.** The transport must stay valid for `wake()` until
+  `close()` returns. `close()` destroys every pending entry, and with it every
+  stop callback that could call `wake()`; a stop callback's destructor waits
+  for a callback running on another thread. Every settle — a reply, a drop, a
+  sweep — deregisters the entry's stop callback **before** it settles the
+  call: a continuation run inline may destroy the shell, and `close()` no
+  longer sees an entry already taken out of its table.
+
+**Teardown order in each shell:**
+
+| Shell | Order |
+|---|---|
+| `QtWebSocketBackend::~` | stop timers, disconnect signals, flush, abort, `client->close()`, drain posted events |
+| `SocketBackend::~` | `runAndWait`: mark the core closed, cancel the backoff timer, `closeAfterFlush`, release the `waitForConnected` waiters, `client->close()` |
+
+**Lifetimes of what the client creates.**
+
+| Thing | Ends when |
+|---|---|
+| a pending entry | its reply settles it, or a sweep settles it |
+| a held call | it is sent on a connect, or a sweep rejects it |
+| a stop watch | its entry ends |
+| the armed timer | it fires, or the transport cancels it at teardown |
+| capabilities | the connection drops |
+
+## Limits
+
+| Limit | Value | Edge |
+|---|---|---|
+| call id | `uint64_t`, from 1, never reused within a client | 0 is never issued; a reply with id 0 matches nothing. The counter does not wrap in practice (2^64 requests). |
+| backoff delay | starts at `initialReconnectDelay`; after each arm, `min(delay × backoffMultiplier, maxReconnectDelay)`, truncated to whole milliseconds | It is not validated: a multiplier ≤ 1 holds or shrinks the delay, and a zero delay retries on the next turn of the owner's loop. It resets to `initialReconnectDelay` on `onOpened`. |
+| held calls | unbounded | Bounded only by `Over`, which rejects new ones. |
+| pending calls | unbounded | The server's `LimitPolicy` bounds what it accepts. |
+| message size | the transport's (`QWebSocket`'s, `WsFrameReader`'s) | enforced by the transport; the client sets none |
+
+## Key scope
+
+| Key | Unique within | Two owners |
+|---|---|---|
+| call id | one client (one connection's lifetime and the ones after it) | Two clients each start at 1. That is safe because the server scopes replies per connection. |
+| a `cancel`'s target | the client's own pending executes | A cancel is sent only for an id this client filed and still holds. |
+
+## Closed sets
+
+- **Reply routing.** An incoming envelope is an `event` (handled by its
+  kind), or a reply whose id names a pending execute, or one that names a
+  pending control call. Anything else is dropped: a late reply, a deregister's
+  reply, a cancel's reply, or an id never issued.
+- **Frame kinds.** `FrameKind` has two values, and the transports `switch`
+  over it without a `default`.
+- **Capabilities.** The client reads three capabilities from a `"hello"`
+  reply: `cancel`, `rawBody` and `binaryFrames`. Others are ignored.
+
+## Platform
+
+The client has no platform code. What differs stays in the transports:
+
+- **Qt.** `QWebSocket` validates text messages itself, and the transport
+  checks binary ones with `isValidUtf8` before `onMessage`. The socket
+  transport checks both in `drainFrames`.
+- **Text messages.** Qt converts to and from `QString`, and the socket writes
+  bytes. A binary frame skips the conversion, which is why the kind is chosen
+  per connection.
+
+## Tests owed
+
+- **Client unit tests over a fake transport.** A fake transport records each
+  `send`, `open`, `armReconnect` and `wake`, and calls the entry points
+  directly, so the protocol rules are tested without a real socket.
+  - One test per cell of the state × operation table.
+  - One test per rule in [Rules the client keeps](#rules-the-client-keeps).
+  - The two orders, on connect and on drop.
+  - Re-entry: a continuation that files a call during a sweep, and one that
+    destroys the shell.
+  - Host throws: a connect handler, a disconnect handler and a deserializer
+    that throw.
+  - The reconnect rule's three branches, and the backoff limit's edges
+    (multiplier ≤ 1, zero delay, the cap).
+- **`settleExecuteReply`.** Each arm, a null deserializer, a throwing
+  deserializer, and `emptyMessage`.
+- **Both backends.** Each backend's transport suite runs over the client and
+  checks the rules end to end, through a real connection.
+- **Fails without the fix.** Each new client test is seen failing against a
+  client with its rule removed: drop the FIFO, skip the strong reference, run
+  the disconnect handler on a failed attempt.
+
+## What would change this design
+
+- **A per-transport branch inside the client.** If a client entry point needs
+  a branch on which transport it runs over, beyond what `ITransport` carries,
+  the design is wrong.
+- **A backend that needs a different rule.** If an application needs one
+  backend to keep a rule other than the one in
+  [Rules the client keeps](#rules-the-client-keeps), that rule becomes a
+  client option. If more than one rule needs an option, the shared client is
+  not worth its cost.

@@ -355,6 +355,7 @@ void TableImpl::setRowLabel(ui::Widget& row, std::string_view label) {
 
 void TableImpl::setSelection(std::vector<ui::Key> const& keys) {
     _viewExcept.reset();
+    _viewToggled.clear();
     _requested = keys;
     _requestedSet = {keys.begin(), keys.end()};
     mark();
@@ -362,6 +363,7 @@ void TableImpl::setSelection(std::vector<ui::Key> const& keys) {
 
 void TableImpl::setSelectionView(std::vector<ui::Key> const& except) {
     _viewExcept.emplace(except.begin(), except.end());
+    _viewToggled.clear();
     mark();
 }
 
@@ -563,6 +565,19 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
         throw std::logic_error{"morph::qt_quick: setCellAccent of a widget that is not this table's row"};
     }
     tableRow->setAccent(column, accent);
+}
+
+void TableImpl::setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) {
+    _onCellDetail = std::move(handler);
+}
+
+void TableImpl::cellDetailAsked(TableRowImpl const& row, std::size_t column) const {
+    if (!_onCellDetail || !row.key() || !row.reachable()) {
+        return;
+    }
+    // A copy: the handler may destroy this table.
+    auto const handler = _onCellDetail;
+    handler(*row.key(), column);
 }
 
 void TableImpl::setColumnWindow(
@@ -988,16 +1003,17 @@ void TableImpl::tapped(TableRowImpl const& row, ui::RowClick click) {
                ui::SelectionChange::Replace);
         return;
     }
-    // A selection of the view: the keys now marked among the rows held, the clicked one toggled. The view state
-    // lasts until the caller sets the selection or the view again.
+    // A selection of the view: the keys now marked among the rows held, the clicked one toggled, and every toggle
+    // reported before the caller answered. The view state lasts until the caller sets the selection or the view again.
     if (_viewExcept) {
         std::vector<ui::Key> marked;
         for (ui::Key const& held : rowKeys()) {
-            bool const out = _viewExcept->contains(held);
+            bool const out = viewLeavesOut(held);
             if (held == key ? out : !out) {
                 marked.push_back(held);
             }
         }
+        toggleInView(key);
         _anchor = key;
         if (_onSelectionChange) {
             // A copy: the handler may destroy this table.
@@ -1040,12 +1056,27 @@ void TableImpl::selectAll() {
         return;
     }
     std::vector<ui::Key> keys = rowKeys();
-    // Each of these keys exists, so one that is requested is selected.
-    bool const every = std::ranges::all_of(keys, [this](ui::Key const& key) { return _requestedSet.contains(key); });
+    // Each of these keys exists, so one that is marked is selected: with a selection of the view, every key it does
+    // not leave out.
+    bool const every = std::ranges::all_of(
+        keys, [this](ui::Key const& key) { return _viewExcept ? !viewLeavesOut(key) : _requestedSet.contains(key); });
     select(every ? std::vector<ui::Key>{} : std::move(keys), ui::SelectionChange::Extend);
 }
 
+bool TableImpl::viewLeavesOut(ui::Key const& key) const {
+    return _viewExcept && (_viewExcept->contains(key) != _viewToggled.contains(key));
+}
+
+void TableImpl::toggleInView(ui::Key const& key) {
+    if (_viewToggled.erase(key) == 0) {
+        _viewToggled.insert(key);
+    }
+}
+
 void TableImpl::select(std::vector<ui::Key> next, ui::SelectionChange change) {
+    // A change names the whole selection, so it replaces a selection of the view.
+    _viewExcept.reset();
+    _viewToggled.clear();
     _requested = std::move(next);
     _requestedSet = {_requested.begin(), _requested.end()};
     mark();
@@ -1086,6 +1117,13 @@ TableRowImpl::TableRowImpl(Context& context, ui::ContainerWidget* parent, TableI
     relay().on(QStringLiteral("anchor"), [this](QVariant const&) {
         if (auto* const owner = dynamic_cast<TableImpl*>(container())) {
             owner->anchorAt(*this);
+        }
+    });
+    // A cell whose accent offers a detail wants it, by its column: hovered a while, or focused.
+    relay().on(QStringLiteral("cellDetail"), [this](QVariant const& payload) {
+        qlonglong const column = payload.toMap().value(QStringLiteral("column")).toLongLong();
+        if (auto const* const owner = dynamic_cast<TableImpl const*>(container()); owner != nullptr && column >= 0) {
+            owner->cellDetailAsked(*this, static_cast<std::size_t>(column));
         }
     });
     // A right click, a long press or the menu key on one of the row's cells, by its column.
@@ -1212,7 +1250,8 @@ void TableRowImpl::setAccent(std::size_t column, ui::CellAccent const& accent) {
     if (accent != ui::CellAccent{}) {
         entry = QVariantMap{{QStringLiteral("tone"), accent.tone ? static_cast<int>(*accent.tone) : -1},
                             {QStringLiteral("tooltip"), toQString(accent.tooltip)},
-                            {QStringLiteral("invalid"), accent.invalid}};
+                            {QStringLiteral("invalid"), accent.invalid},
+                            {QStringLiteral("detail"), accent.detail}};
     }
     if (setEntry(_accents, QString::number(column), entry)) {
         writeCellsLater();

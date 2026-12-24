@@ -19,6 +19,7 @@
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/chart_scale.hpp>
+#include <morph/ui/chart_type.hpp>
 #include <morph/ui/control_shape.hpp>
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/detail/chord.hpp>
@@ -53,6 +54,19 @@ std::function<std::optional<std::string>(std::string_view)> documentLookup(
         }
         return found->second;
     };
+}
+
+std::map<std::string, std::string, std::less<>> actionSchemas(std::string_view schemasDocument) {
+    std::map<std::string, std::string, std::less<>> schemas;
+    auto const parsed = parseJson(schemasDocument);
+    auto const* const actions = parsed ? std::get_if<Json::object_t>(&parsed->data) : nullptr;
+    if (actions == nullptr) {
+        return schemas;
+    }
+    for (auto const& [action, schema] : *actions) {
+        schemas.insert_or_assign(action, ::morph::json::write(schema).value_or(std::string{}));
+    }
+    return schemas;
 }
 
 namespace detail {
@@ -130,8 +144,8 @@ constexpr std::array<KeySpec, 12> kButtonKeys = {{{"label", Shape::Expr},
                                                   {"emphasis", Shape::Text},
                                                   {"style", Shape::Text},
                                                   {"selected", Shape::Condition},
-                                                  {"onClick", Shape::Commands},
-                                                  {"onActivate", Shape::Commands},
+                                                  {"onClick", Shape::Commands, {}, 0, EventClass::Press},
+                                                  {"onActivate", Shape::Commands, {}, 0, EventClass::Press},
                                                   {"children", Shape::Nodes},
                                                   {"shape", Shape::Text},
                                                   {"size", Shape::Text},
@@ -152,12 +166,14 @@ constexpr std::array<KeySpec, 17> kTextInputKeys = {{{"value", Shape::Expr},
                                                      {"commitOn", Shape::Text},
                                                      {"label", Shape::Expr},
                                                      {"showLabel", Shape::Flag},
-                                                     {"onChange", Shape::Commands},
-                                                     {"onCommit", Shape::Commands},
-                                                     {"onSubmit", Shape::Commands}}};
+                                                     {"onChange", Shape::Commands, {}, 0, EventClass::Press},
+                                                     {"onCommit", Shape::Commands, {}, 0, EventClass::Press},
+                                                     {"onSubmit", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `checkbox`.
-constexpr std::array<KeySpec, 4> kCheckboxKeys = {
-    {{"label", Shape::Expr}, {"checked", Shape::Expr}, {"onToggle", Shape::Commands}, {"onChange", Shape::Commands}}};
+constexpr std::array<KeySpec, 4> kCheckboxKeys = {{{"label", Shape::Expr},
+                                                   {"checked", Shape::Expr},
+                                                   {"onToggle", Shape::Commands, {}, 0, EventClass::Press},
+                                                   {"onChange", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `select`.
 constexpr std::array<KeySpec, 8> kSelectKeys = {{{"options", Shape::Expr},
                                                  {"selected", Shape::Expr},
@@ -165,8 +181,8 @@ constexpr std::array<KeySpec, 8> kSelectKeys = {{{"options", Shape::Expr},
                                                  {"label", Shape::Expr},
                                                  {"showLabel", Shape::Flag},
                                                  {"onStale", Shape::Text},
-                                                 {"onChoose", Shape::Commands},
-                                                 {"onChange", Shape::Commands}}};
+                                                 {"onChoose", Shape::Commands, {}, 0, EventClass::Press},
+                                                 {"onChange", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `menu`; `label`, `icon` and `emphasis` are a button-style menu's trigger.
 constexpr std::array<KeySpec, 5> kMenuKeys = {{{"items", Shape::Parts, "menuItem"},
                                                {"style", Shape::Text},
@@ -179,7 +195,7 @@ constexpr std::array<KeySpec, 10> kMenuItemKeys = {{{"label", Shape::Expr},
                                                     {"keys", Shape::Text},
                                                     {"checked", Shape::Expr},
                                                     {"enabled", Shape::Condition},
-                                                    {"onClick", Shape::Commands},
+                                                    {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"items", Shape::Parts, "menuItem"},
                                                     {"separator", Shape::Flag},
                                                     {"description", Shape::Expr},
@@ -192,7 +208,7 @@ constexpr std::array<KeySpec, 11> kHeadMenuItemKeys = {{{"id", Shape::Name},
                                                         {"keys", Shape::Text},
                                                         {"checked", Shape::Expr},
                                                         {"enabled", Shape::Condition},
-                                                        {"onClick", Shape::Commands},
+                                                        {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                         {"items", Shape::Parts, "headMenuItem"},
                                                         {"separator", Shape::Flag},
                                                         {"description", Shape::Expr},
@@ -203,12 +219,12 @@ constexpr std::array<KeySpec, 14> kHeadToolKeys = {{{"id", Shape::Name, {}, kReq
                                                     {"label", Shape::Expr, {}, kRequired},
                                                     {"value", Shape::Expr},
                                                     {"placeholder", Shape::Expr},
-                                                    {"onChange", Shape::Commands},
-                                                    {"onSubmit", Shape::Commands},
+                                                    {"onChange", Shape::Commands, {}, 0, EventClass::Press},
+                                                    {"onSubmit", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"options", Shape::Expr},
                                                     {"selected", Shape::Expr},
                                                     {"style", Shape::Text},
-                                                    {"onChoose", Shape::Commands},
+                                                    {"onChoose", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"width", Shape::Expr},
                                                     {"visible", Shape::Condition},
                                                     {"enabled", Shape::Condition}}};
@@ -242,7 +258,7 @@ constexpr std::array<KeySpec, 8> kPanelKeys = {{{"title", Shape::Expr},
                                                 {"padding", Shape::Expr},
                                                 {"collapsible", Shape::Expr},
                                                 {"collapsed", Shape::Expr},
-                                                {"onToggle", Shape::Commands},
+                                                {"onToggle", Shape::Commands, {}, 0, EventClass::Press},
                                                 {"children", Shape::Nodes}}};
 /// @brief The keys of `scroll`.
 constexpr std::array<KeySpec, 2> kScrollKeys = {{{"axis", Shape::Expr}, {"children", Shape::Nodes}}};
@@ -255,7 +271,7 @@ constexpr std::array<KeySpec, 2> kCaseKeys = {
 /// @brief The keys of `tabs`.
 constexpr std::array<KeySpec, 7> kTabsKeys = {{{"tabs", Shape::Parts, "tab"},
                                                {"selected", Shape::Expr},
-                                               {"onChoose", Shape::Commands},
+                                               {"onChoose", Shape::Commands, {}, 0, EventClass::Press},
                                                {"moreLabel", Shape::Expr},
                                                {"inset", Shape::Expr},
                                                {"pageInset", Shape::Expr},
@@ -270,9 +286,9 @@ constexpr std::array<KeySpec, 17> kDialogKeys = {{{"open", Shape::Condition},
                                                   {"description", Shape::Expr},
                                                   {"showErrors", Shape::Text},
                                                   {"children", Shape::Nodes, {}, kInner},
-                                                  {"onDismiss", Shape::Commands},
-                                                  {"default", Shape::Commands, {}, kInner},
-                                                  {"cancel", Shape::Commands, {}, kInner},
+                                                  {"onDismiss", Shape::Commands, {}, 0, EventClass::Press},
+                                                  {"default", Shape::Commands, {}, kInner, EventClass::Press},
+                                                  {"cancel", Shape::Commands, {}, kInner, EventClass::Press},
                                                   {"actions", Shape::Parts, "actionButton", kInner},
                                                   {"side", Shape::Expr},
                                                   {"sheet", Shape::Condition},
@@ -322,17 +338,17 @@ constexpr auto kTableKeys = std::to_array<KeySpec>({{"rows", Shape::Expr},
                                                     {"virtualizeOverscan", Shape::Expr},
                                                     {"selectionMode", Shape::Expr},
                                                     {"selection", Shape::Expr},
-                                                    {"onSelectionChange", Shape::Commands},
+                                                    {"onSelectionChange", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"selectColumn", Shape::Flag},
                                                     {"selectAllLabel", Shape::Expr},
                                                     {"rowLabel", Shape::Expr, {}, kInner},
                                                     {"sort", Shape::Expr},
-                                                    {"onSortChange", Shape::Commands},
+                                                    {"onSortChange", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"maxSortKeys", Shape::Expr},
                                                     {"layout", Shape::Expr},
-                                                    {"onLayoutChange", Shape::Commands},
+                                                    {"onLayoutChange", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"configurable", Shape::Expr},
-                                                    {"onFiltersChange", Shape::Commands},
+                                                    {"onFiltersChange", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"pageSize", Shape::Expr},
                                                     {"page", Shape::Expr},
                                                     {"group", Shape::Part, "group"},
@@ -341,7 +357,7 @@ constexpr auto kTableKeys = std::to_array<KeySpec>({{"rows", Shape::Expr},
                                                     {"rowTone", Shape::Expr, {}, kInner},
                                                     {"rowSpans", Shape::Expr, {}, kInner},
                                                     {"highlightKey", Shape::Expr},
-                                                    {"onActivate", Shape::Commands, {}, kInner},
+                                                    {"onActivate", Shape::Commands, {}, kInner, EventClass::Press},
                                                     {"valign", Shape::Text},
                                                     {"empty", Shape::Nodes},
                                                     {"cellMenu", Shape::Parts, "menuItem", kInner},
@@ -387,11 +403,11 @@ constexpr auto kGridPartKeys = std::to_array<KeySpec>({{"columns", Shape::Parts,
                                                        {"walk", Shape::Text},
                                                        {"appendRows", Shape::Flag},
                                                        {"rowsFixed", Shape::Flag},
-                                                       {"onActivate", Shape::Commands},
+                                                       {"onActivate", Shape::Commands, {}, 0, EventClass::Press},
                                                        {"layout", Shape::Expr},
-                                                       {"onLayoutChange", Shape::Commands},
+                                                       {"onLayoutChange", Shape::Commands, {}, 0, EventClass::Press},
                                                        {"configurable", Shape::Expr},
-                                                       {"onFiltersChange", Shape::Commands},
+                                                       {"onFiltersChange", Shape::Commands, {}, 0, EventClass::Press},
                                                        {"cellMenu", Shape::Parts, "menuItem", kInner},
                                                        {"headerMenu", Shape::Parts, "menuItem"},
                                                        {"headerEnabled", Shape::Condition},
@@ -442,16 +458,16 @@ constexpr std::array<KeySpec, 6> kDateTimeKeys = {{{"value", Shape::Expr},
                                                    {"mode", Shape::Expr},
                                                    {"label", Shape::Expr},
                                                    {"showLabel", Shape::Flag},
-                                                   {"onChange", Shape::Commands},
-                                                   {"onCommit", Shape::Commands}}};
+                                                   {"onChange", Shape::Commands, {}, 0, EventClass::Press},
+                                                   {"onCommit", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `slider`.
 constexpr std::array<KeySpec, 7> kSliderKeys = {{{"value", Shape::Expr},
                                                  {"min", Shape::Expr},
                                                  {"max", Shape::Expr},
                                                  {"step", Shape::Expr},
                                                  {"label", Shape::Expr},
-                                                 {"onChange", Shape::Commands},
-                                                 {"onCommit", Shape::Commands}}};
+                                                 {"onChange", Shape::Commands, {}, 0, EventClass::Press},
+                                                 {"onCommit", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `image`.
 constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequired},
                                                  {"from", Shape::Text},
@@ -461,8 +477,8 @@ constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequ
                                                  {"scale", Shape::Expr},
                                                  {"regions", Shape::Expr},
                                                  {"selectedRegion", Shape::Expr},
-                                                 {"onRegion", Shape::Commands},
-                                                 {"onClick", Shape::Commands}}};
+                                                 {"onRegion", Shape::Commands, {}, 0, EventClass::Press},
+                                                 {"onClick", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `tree`.
 constexpr std::array<KeySpec, 10> kTreeKeys = {{{"rows", Shape::Expr, {}, kRequired},
                                                 {"nested", Shape::Expr, {}, kInner},
@@ -471,22 +487,22 @@ constexpr std::array<KeySpec, 10> kTreeKeys = {{{"rows", Shape::Expr, {}, kRequi
                                                 {"expanded", Shape::Expr},
                                                 {"selected", Shape::Expr},
                                                 {"label", Shape::Expr},
-                                                {"onToggle", Shape::Commands},
-                                                {"onSelect", Shape::Commands},
-                                                {"onMove", Shape::Commands}}};
+                                                {"onToggle", Shape::Commands, {}, 0, EventClass::Press},
+                                                {"onSelect", Shape::Commands, {}, 0, EventClass::Press},
+                                                {"onMove", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `colorInput`.
 constexpr std::array<KeySpec, 6> kColorInputKeys = {{{"value", Shape::Expr},
                                                      {"swatches", Shape::Expr},
                                                      {"label", Shape::Expr},
                                                      {"showLabel", Shape::Flag},
-                                                     {"onChange", Shape::Commands},
-                                                     {"onCommit", Shape::Commands}}};
+                                                     {"onChange", Shape::Commands, {}, 0, EventClass::Press},
+                                                     {"onCommit", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `filePicker`.
 constexpr std::array<KeySpec, 5> kFilePickerKeys = {{{"accept", Shape::Expr},
                                                      {"multiple", Shape::Expr},
                                                      {"mode", Shape::Expr},
                                                      {"label", Shape::Expr},
-                                                     {"onPick", Shape::Commands}}};
+                                                     {"onPick", Shape::Commands, {}, 0, EventClass::ChosenFile}}};
 /// @brief The keys of `banner`.
 constexpr std::array<KeySpec, 8> kBannerKeys = {{{"tone", Shape::Expr},
                                                  {"text", Shape::Expr},
@@ -495,9 +511,10 @@ constexpr std::array<KeySpec, 8> kBannerKeys = {{{"tone", Shape::Expr},
                                                  {"action", Shape::Part, "action"},
                                                  {"actionStyle", Shape::Text},
                                                  {"actionStretch", Shape::Flag},
-                                                 {"onDismiss", Shape::Commands}}};
+                                                 {"onDismiss", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of an `action` part.
-constexpr std::array<KeySpec, 2> kActionKeys = {{{"label", Shape::Expr}, {"onClick", Shape::Commands}}};
+constexpr std::array<KeySpec, 2> kActionKeys = {
+    {{"label", Shape::Expr}, {"onClick", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of an `actionButton` part: a button a screen's head or an overlay's footer shows.
 constexpr std::array<KeySpec, 8> kActionButtonKeys = {{{"id", Shape::Name, {}, kRequired},
                                                        {"label", Shape::Expr, {}, kRequired},
@@ -506,7 +523,7 @@ constexpr std::array<KeySpec, 8> kActionButtonKeys = {{{"id", Shape::Name, {}, k
                                                        {"emphasis", Shape::Text},
                                                        {"enabled", Shape::Condition},
                                                        {"visible", Shape::Condition},
-                                                       {"onClick", Shape::Commands}}};
+                                                       {"onClick", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of a `headBadge` part: a status badge of a screen's head.
 constexpr std::array<KeySpec, 4> kHeadBadgeKeys = {
     {{"tone", Shape::Expr}, {"text", Shape::Expr}, {"icon", Shape::Expr}, {"visible", Shape::Condition}}};
@@ -521,7 +538,7 @@ constexpr std::array<KeySpec, 8> kBadgeKeys = {{{"tone", Shape::Expr},
                                                 {"text", Shape::Expr},
                                                 {"icon", Shape::Expr},
                                                 {"style", Shape::Text},
-                                                {"onRemove", Shape::Commands},
+                                                {"onRemove", Shape::Commands, {}, 0, EventClass::Press},
                                                 {"removeLabel", Shape::Expr},
                                                 {"shape", Shape::Text},
                                                 {"mono", Shape::Flag}}};
@@ -537,7 +554,7 @@ constexpr std::array<KeySpec, 3> kKeyValueKeys = {
 constexpr std::array<KeySpec, 4> kEmptyStateKeys = {
     {{"title", Shape::Expr}, {"text", Shape::Expr}, {"icon", Shape::Expr}, {"action", Shape::Part, "action"}}};
 /// @brief The keys of `chart`.
-constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
+constexpr std::array<KeySpec, 14> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
                                                  {"series", Shape::Parts, "series", kRequired},
                                                  {"lines", Shape::Parts, "line"},
                                                  {"xLines", Shape::Parts, "line"},
@@ -549,18 +566,24 @@ constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kR
                                                  {"yMin", Shape::Expr},
                                                  {"yMax", Shape::Expr},
                                                  {"yPlaces", Shape::Expr},
-                                                 {"yLabel", Shape::Expr}}};
+                                                 {"yLabel", Shape::Expr},
+                                                 {"stacked", Shape::Flag}}};
 /// @brief The keys of a chart's `series` part. The keys read per point are evaluated in the part's row scope, with
 ///        `row` the point's element.
-constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
-                                                 {"y", Shape::Expr, {}, kRequired | kInner},
-                                                 {"x", Shape::Expr, {}, kInner},
-                                                 {"xLabel", Shape::Expr, {}, kInner},
-                                                 {"tone", Shape::Expr, {}, kInner},
-                                                 {"note", Shape::Expr, {}, kInner},
-                                                 {"label", Shape::Expr},
-                                                 {"joined", Shape::Flag},
-                                                 {"style", Shape::Text}}};
+constexpr std::array<KeySpec, 14> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
+                                                  {"y", Shape::Expr, {}, kRequired | kInner},
+                                                  {"x", Shape::Expr, {}, kInner},
+                                                  {"xTo", Shape::Expr, {}, kInner},
+                                                  {"low", Shape::Expr, {}, kInner},
+                                                  {"q1", Shape::Expr, {}, kInner},
+                                                  {"q3", Shape::Expr, {}, kInner},
+                                                  {"high", Shape::Expr, {}, kInner},
+                                                  {"xLabel", Shape::Expr, {}, kInner},
+                                                  {"tone", Shape::Expr, {}, kInner},
+                                                  {"note", Shape::Expr, {}, kInner},
+                                                  {"label", Shape::Expr},
+                                                  {"joined", Shape::Flag},
+                                                  {"style", Shape::Text}}};
 /// @brief The keys of a chart's reference `line` part.
 constexpr std::array<KeySpec, 4> kLineKeys = {
     {{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}, {"tone", Shape::Expr}, {"style", Shape::Text}}};
@@ -580,7 +603,7 @@ constexpr std::array<KeySpec, 6> kCollapsibleKeys = {{{"title", Shape::Expr},
                                                       {"open", Shape::Condition},
                                                       {"header", Shape::Nodes},
                                                       {"children", Shape::Nodes},
-                                                      {"onToggle", Shape::Commands}}};
+                                                      {"onToggle", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `actionBar`; `gap` is read only to refuse it: its gap is the theme's.
 constexpr std::array<KeySpec, 5> kActionBarKeys = {{{"children", Shape::Nodes},
                                                     {"align", Shape::Text},
@@ -588,8 +611,10 @@ constexpr std::array<KeySpec, 5> kActionBarKeys = {{{"children", Shape::Nodes},
                                                     {"gap", Shape::Expr},
                                                     {"wrap", Shape::Flag}}};
 /// @brief The keys of `dropZone`.
-constexpr std::array<KeySpec, 4> kDropZoneKeys = {
-    {{"accept", Shape::Expr}, {"multiple", Shape::Expr}, {"children", Shape::Nodes}, {"onDrop", Shape::Commands}}};
+constexpr std::array<KeySpec, 4> kDropZoneKeys = {{{"accept", Shape::Expr},
+                                                   {"multiple", Shape::Expr},
+                                                   {"children", Shape::Nodes},
+                                                   {"onDrop", Shape::Commands, {}, 0, EventClass::ChosenFile}}};
 /// @brief The keys of `page`: its sheet's size and margins as literal micrometres.
 constexpr std::array<KeySpec, 4> kPageKeys = {{{"width", Shape::Expr, {}, kRequired},
                                                {"height", Shape::Expr, {}, kRequired},
@@ -621,9 +646,9 @@ constexpr std::array<KeySpec, 21> kFormKeys = {{{"model", Shape::Name, {}, kRequ
                                                 {"submit", Shape::Text},
                                                 {"showErrors", Shape::Text},
                                                 {"fields", Shape::ExprRecord, "fields"},
-                                                {"onSubmit", Shape::Commands},
-                                                {"onSuccess", Shape::Commands},
-                                                {"onError", Shape::Commands},
+                                                {"onSubmit", Shape::Commands, {}, 0, EventClass::FormOutcome},
+                                                {"onSuccess", Shape::Commands, {}, 0, EventClass::FormOutcome},
+                                                {"onError", Shape::Commands, {}, 0, EventClass::FormOutcome},
                                                 {"title", Shape::Expr},
                                                 {"submitLabel", Shape::Expr},
                                                 {"showStatus", Shape::Flag},
@@ -643,15 +668,16 @@ constexpr std::array<KeySpec, 8> kCollectionKeys = {{{"model", Shape::Name, {}, 
                                                      {"fieldLayout", Shape::Text},
                                                      {"captionWidth", Shape::Expr}}};
 /// @brief The keys of `custom`.
-constexpr std::array<KeySpec, 3> kCustomKeys = {
-    {{"name", Shape::Text, {}, kRequired}, {"props", Shape::ExprRecord}, {"on", Shape::CommandRecord}}};
+constexpr std::array<KeySpec, 3> kCustomKeys = {{{"name", Shape::Text, {}, kRequired},
+                                                 {"props", Shape::ExprRecord},
+                                                 {"on", Shape::CommandRecord, {}, 0, EventClass::ComponentEvent}}};
 /// @brief The keys of an `a11y` part.
 constexpr std::array<KeySpec, 2> kA11yKeys = {{{"name", Shape::Expr}, {"role", Shape::Text}}};
 /// @brief The keys of a `drag` part.
 constexpr std::array<KeySpec, 1> kDragKeys = {{{"payload", Shape::Expr, {}, kRequired}}};
 /// @brief The keys of a `drop` part.
 constexpr std::array<KeySpec, 3> kDropKeys = {
-    {{"accepts", Shape::Expr}, {"positions", Shape::Expr}, {"onDrop", Shape::Commands}}};
+    {{"accepts", Shape::Expr}, {"positions", Shape::Expr}, {"onDrop", Shape::Commands, {}, 0, EventClass::Press}}};
 
 /// @brief The view node kinds of `ui/1` and the part kinds inside them.
 constexpr auto kKinds = std::to_array<KindSpec>({
@@ -3520,11 +3546,10 @@ private:
     // What a chart's literal keys may be, and the shape of its series and lines. A computed `tone` or `yMin` is
     // checked when it is evaluated, and reported then.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per chart key, in the order the keys are read.
-    static void checkChart(DocNode const& node) {
-        static constexpr std::size_t kMaxSeries = 4;
+    static void checkChart(DocNode const& node, ChartTypes types) {
         std::span<DocNodePtr const> const series = node.partList("series");
         std::string const seriesPath = pointerAppend(node.path, "series");
-        if (series.empty() || series.size() > kMaxSeries) {
+        if (series.empty() || series.size() > kChartMaxSeries) {
             refuse(seriesPath, "a chart draws 1 to 4 series");
         }
         if (node.partList("lines").size() > kChartMaxLines) {
@@ -3540,14 +3565,9 @@ private:
                 refuse(one.path, "`x` is on every series of a chart or on none");
             }
             checkChartTone(one);
-            std::string_view const style = one.name("style");
-            if (!style.empty() && style != "line" && style != "bars") {
-                refuse(pointerAppend(one.path, "style"), "a series `style` is `line` or `bars`");
-            }
-            if (style == "bars" && one.flag("joined")) {
-                refuse(pointerAppend(one.path, "joined"), "a `bars` series is not joined");
-            }
+            checkSeriesStyle(one, types);
         }
+        checkSeriesMix(node);
         for (DocNodePtr const& line : node.partList("lines")) {
             checkChartTone(*line);
             std::string_view const style = line->name("style");
@@ -3571,6 +3591,115 @@ private:
             }
         }
         checkChartAxes(node);
+    }
+
+    // A series' `style` names one of the five or an application type, and the keys beside it are the ones that style
+    // reads; an application type reads a `line`'s.
+    static void checkSeriesStyle(DocNode const& one, ChartTypes types) {
+        static constexpr std::array<std::string_view, 5> kStyles = {"line", "bars", "scatter", "histogram", "box"};
+        static constexpr std::array<char const*, 4> kBoxKeys = {"low", "q1", "q3", "high"};
+        std::string_view const style = one.name("style");
+        if (style.contains('.')) {
+            checkChartType(pointerAppend(one.path, "style"), style, types);
+        } else if (!style.empty() && !listed(kStyles, style)) {
+            refuse(pointerAppend(one.path, "style"),
+                   "a series `style` is `line`, `bars`, `scatter`, `histogram` or `box`");
+        }
+        if (!style.empty() && style != "line" && one.flag("joined")) {
+            refuse(pointerAppend(one.path, "joined"), "a `" + std::string{style} + "` series is not joined");
+        }
+        if (style == "scatter" && one.prop("x") == nullptr) {
+            refuse(one.path, "a `scatter` series places its points by `x`");
+        }
+        if (style == "histogram" && (one.prop("x") == nullptr || one.prop("xTo") == nullptr)) {
+            refuse(one.path, "a `histogram` series gives each bin's lower edge as `x` and its upper edge as `xTo`");
+        }
+        if (style != "histogram" && one.prop("xTo") != nullptr) {
+            refuse(one.prop("xTo")->path, "`xTo` is read by a `histogram` series alone");
+        }
+        for (char const* const key : kBoxKeys) {
+            if (style == "box" && one.prop(key) == nullptr) {
+                refuse(one.path, "a `box` series gives `low`, `q1`, `q3` and `high` beside `y`, its median");
+            }
+            if (style != "box" && one.prop(key) != nullptr) {
+                refuse(one.prop(key)->path, std::string{"`"} + key + "` is read by a `box` series alone");
+            }
+        }
+        if (style == "box") {
+            checkBoxOrder(one);
+        }
+    }
+
+    // An application series type's name: of the form `<application>.<type>`, and registered in this process unless the
+    // loader was told to take any, which then draws an unregistered one as its points unjoined.
+    static void checkChartType(std::string const& path, std::string_view style, ChartTypes types) {
+        if (!chartTypeName(style)) {
+            refuse(path,
+                   "an application series type is named `<application>.<type>`, each part a letter followed by "
+                   "letters, digits, `_` or `-`, at most 64 characters");
+        }
+        switch (types) {
+            case ChartTypes::Registered:
+                if (!chartTypeRegistered(style)) {
+                    refuse(path, "the series type `" + std::string{style} + "` is not registered");
+                }
+                return;
+            case ChartTypes::Any:
+            default:
+                return;
+        }
+    }
+
+    // Literal parts of one box are in ascending order, as every box is.
+    static void checkBoxOrder(DocNode const& one) {
+        std::array<ExprPtr, 5> const parts = {one.prop("low"), one.prop("q1"), one.prop("y"), one.prop("q3"),
+                                              one.prop("high")};
+        std::optional<math::Rational> previous;
+        for (ExprPtr const& part : parts) {
+            std::optional<Number> const number =
+                part && part->kind == ExprKind::Literal ? numeric(part->literal) : std::nullopt;
+            if (!number) {
+                continue;
+            }
+            if (previous && number->value < *previous) {
+                refuse(part->path, "a box's `low`, `q1`, `y`, `q3` and `high` ascend");
+            }
+            previous = number->value;
+        }
+    }
+
+    // Which series styles a chart draws together, and `stacked`, which needs two `bars` series to stack.
+    static void checkSeriesMix(DocNode const& node) {
+        std::size_t bars = 0;
+        DocNode const* histogram = nullptr;
+        DocNode const* box = nullptr;
+        for (DocNodePtr const& part : node.partList("series")) {
+            std::string_view const style = part->name("style");
+            std::string const stylePath = pointerAppend(part->path, "style");
+            if (style == "bars") {
+                ++bars;
+            } else if (style == "histogram") {
+                if (histogram != nullptr) {
+                    refuse(stylePath, "a chart draws at most one `histogram` series");
+                }
+                histogram = part.get();
+            } else if (style == "box") {
+                if (box != nullptr) {
+                    refuse(stylePath, "a chart draws at most one `box` series");
+                }
+                box = part.get();
+            }
+        }
+        if (histogram != nullptr && bars > 0) {
+            refuse(pointerAppend(histogram->path, "style"), "a `histogram` series is not drawn beside `bars` series");
+        }
+        if (box != nullptr && (bars > 0 || histogram != nullptr)) {
+            refuse(pointerAppend(box->path, "style"),
+                   "a `box` series is not drawn beside `bars` or `histogram` series");
+        }
+        if (node.flag("stacked") && bars < 2) {
+            refuse(pointerAppend(node.path, "stacked"), "`stacked` stacks two or more `bars` series");
+        }
     }
 
     // A literal number of a chart's that is not above 0, which a logarithmic axis cannot hold.
@@ -3604,7 +3733,11 @@ private:
                 refuse(pointerAppend(part->path, "style"),
                        "a `bars` series grows from 0, which a logarithmic axis does not hold");
             }
-            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}}) {
+            if ((logX || logY) && part->name("style") == "histogram") {
+                refuse(pointerAppend(part->path, "style"), "a `histogram` series is drawn on linear axes");
+            }
+            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}, std::pair{"low", logY},
+                                             std::pair{"q1", logY}, std::pair{"q3", logY}, std::pair{"high", logY}}) {
                 if (ExprPtr const value = part->prop(key); onLog && notAboveZero(value)) {
                     refuse(value->path, logRefusal);
                 }
@@ -3726,7 +3859,7 @@ private:
             checkTabIds(node);
             checkTabsInset(node);
         } else if (node.kind == "chart") {
-            checkChart(node);
+            checkChart(node, _options->chartTypes);
         } else if (node.kind == "page") {
             checkPage(node);
         } else if (node.kind == "localeScope") {

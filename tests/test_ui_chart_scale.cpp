@@ -3,10 +3,13 @@
 // A chart's axis arithmetic, exact: the padded range of its values, the ticks that label it, and the overflows that
 // leave a chart without either.
 
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <morph/ui/chart_scale.hpp>
 #include <morph/util/rational.hpp>
@@ -234,4 +237,123 @@ TEST_CASE("A chart counts a label's characters as code points", "[ui][chart]") {
     CHECK(ui::chartCodePoints("\xC2\xB5m") == 2);
     CHECK(ui::chartCodePoints("\xE2\x88\x92"
                               "1 SD") == 5);
+}
+
+// Mutation: count the last edge as beyond the bins (15 is then `above`), or compute the bin through `double` (0.3 is
+// then in the bin from 0.2, as (0.3 - 0.1) / 0.1 is 1.9999999999999998 in binary).
+TEST_CASE("A histogram counts each value into the bin it starts, the last bin closed, exactly", "[ui][chart]") {
+    std::vector<math::Rational> const values = {whole(0),  fraction(5, 2, 1),     fraction(49999, 10000, 4),
+                                                whole(5),  fraction(999, 100, 2), whole(10),
+                                                whole(15), fraction(-1, 10, 1),   fraction(151, 10, 1)};
+    std::optional<ui::ChartBins> const bins = ui::chartHistogram(values, whole(0), whole(5), 3);
+    REQUIRE(bins.has_value());
+    CHECK(bins->counts == std::vector<std::int64_t>{3, 2, 2});
+    CHECK(bins->below == 1);
+    CHECK(bins->above == 1);
+    std::vector<math::Rational> const tenths = {fraction(2, 10, 1), fraction(3, 10, 1)};
+    std::optional<ui::ChartBins> const fine = ui::chartHistogram(tenths, fraction(1, 10, 1), fraction(1, 10, 1), 3);
+    REQUIRE(fine.has_value());
+    CHECK(fine->counts == std::vector<std::int64_t>{0, 1, 1});
+}
+
+// Mutation: accept a width of 0 or a count past 1000 (each then counts).
+TEST_CASE("A histogram refuses a width not above 0 and a count outside 1 to 1000", "[ui][chart]") {
+    std::vector<math::Rational> const values = {whole(1)};
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(0), 3).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(-1), 3).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(1), 0).has_value());
+    CHECK(ui::chartHistogram(values, whole(0), whole(1), 1000).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(1), 1001).has_value());
+    CHECK_FALSE(ui::chartHistogram(std::vector<math::Rational>{whole(kMax)}, whole(-kMax), whole(1), 3).has_value());
+}
+
+// Mutation: take the quartiles at the nearest rank (q1 of 1 to 4 is then 1 or 2, not 1.75), or reach the whiskers
+// past 1.5 times the box (100 is then inside).
+TEST_CASE("A box plot takes definition 7 quartiles and Tukey's whiskers, exactly", "[ui][chart]") {
+    std::vector<math::Rational> const four = {whole(4), whole(1), whole(3), whole(2)};
+    std::optional<ui::ChartBoxStats> const interpolated = ui::chartBoxStats(four);
+    REQUIRE(interpolated.has_value());
+    CHECK(interpolated->q1 == fraction(175, 100, 2));
+    CHECK(interpolated->median == fraction(25, 10, 1));
+    CHECK(interpolated->q3 == fraction(325, 100, 2));
+    CHECK(interpolated->low == whole(1));
+    CHECK(interpolated->high == whole(4));
+    CHECK(interpolated->outliers.empty());
+    std::vector<math::Rational> const skewed = {whole(1), whole(2), whole(3), whole(4), whole(100), whole(-6)};
+    std::optional<ui::ChartBoxStats> const stats = ui::chartBoxStats(skewed);
+    REQUIRE(stats.has_value());
+    // Sorted -6 1 2 3 4 100: q1 at h = 1.25 is 1.25, the median 2.5, q3 at h = 3.75 is 3.75; the fences are -2.5 and
+    // 7.5.
+    CHECK(stats->q1 == fraction(125, 100, 2));
+    CHECK(stats->median == fraction(25, 10, 1));
+    CHECK(stats->q3 == fraction(375, 100, 2));
+    CHECK(stats->low == whole(1));
+    CHECK(stats->high == whole(4));
+    CHECK(stats->outliers == std::vector<math::Rational>{whole(-6), whole(100)});
+    std::optional<ui::ChartBoxStats> const one = ui::chartBoxStats(std::vector<math::Rational>{whole(7)});
+    REQUIRE(one.has_value());
+    CHECK(one->low == whole(7));
+    CHECK(one->q1 == whole(7));
+    CHECK(one->high == whole(7));
+    CHECK_FALSE(ui::chartBoxStats(std::vector<math::Rational>{}).has_value());
+}
+
+namespace {
+
+// @p count points placed by index, each of value 0.
+std::vector<ui::ChartReduceItem> flat(std::size_t count) {
+    return std::vector<ui::ChartReduceItem>(count,
+                                            ui::ChartReduceItem{.x = std::nullopt, .y = whole(0), .marked = false});
+}
+
+}  // namespace
+
+// Mutation: reduce from 1000 points on (1000 points then lose some), or keep only each run's ends (the spike and the
+// dip are then lost).
+TEST_CASE("A series of 1000 points keeps them all; past that each run keeps its ends and its extremes",
+          "[ui][chart]") {
+    CHECK(ui::chartReduce(flat(1000)).size() == 1000);
+    std::vector<ui::ChartReduceItem> rising;
+    rising.reserve(1001);
+    for (std::int64_t index = 0; index < 1001; ++index) {
+        rising.push_back(ui::ChartReduceItem{.x = std::nullopt, .y = whole(index), .marked = false});
+    }
+    // Runs of 4 or 5 points, each keeping its first, which is its least, and its last, which is its greatest.
+    std::vector<std::size_t> const kept = ui::chartReduce(rising);
+    CHECK(kept.size() == 500);
+    CHECK(std::vector<std::size_t>(kept.begin(), kept.begin() + 6) == std::vector<std::size_t>{0, 3, 4, 7, 8, 11});
+    CHECK(kept.back() == 1000);
+    std::vector<ui::ChartReduceItem> spiked = flat(2000);
+    spiked.at(502).y = whole(7);
+    spiked.at(503).y = whole(-7);
+    std::vector<std::size_t> const spikes = ui::chartReduce(spiked);
+    // Runs of 8: 496 to 503 keeps 496, 502 (its greatest), 503 (its least and its last).
+    std::vector<std::size_t> near;
+    std::ranges::copy_if(spikes, std::back_inserter(near),
+                         [](std::size_t index) { return index >= 495 && index <= 512; });
+    CHECK(near == std::vector<std::size_t>{495, 496, 502, 503, 504, 511, 512});
+    CHECK(spikes.size() == 501);
+}
+
+// Mutation: drop the marked points, the first gap of a run, or the extremes of `x` (each is then missing).
+TEST_CASE("A reduced series keeps every marked point, the start of every gap and its extremes of x", "[ui][chart]") {
+    std::vector<ui::ChartReduceItem> items = flat(2000);
+    items.at(1201).marked = true;
+    for (std::size_t index = 1505; index <= 1510; ++index) {
+        items.at(index).y = std::nullopt;
+    }
+    std::vector<std::size_t> const kept = ui::chartReduce(items);
+    CHECK(std::ranges::contains(kept, 1201));
+    CHECK(std::ranges::contains(kept, 1505));
+    CHECK_FALSE(std::ranges::contains(kept, 1506));
+    CHECK(kept.size() == 502);
+    // A scatter in no order of x: its greatest x, 2002, is the 1163rd point, inside a run.
+    std::vector<ui::ChartReduceItem> scattered;
+    scattered.reserve(2003);
+    for (std::int64_t index = 0; index < 2003; ++index) {
+        scattered.push_back(ui::ChartReduceItem{.x = whole((index * 31) % 2003), .y = whole(1), .marked = false});
+    }
+    std::vector<std::size_t> const shown = ui::chartReduce(scattered);
+    CHECK(std::ranges::contains(shown, 1163));
+    CHECK(shown.size() == 501);
 }

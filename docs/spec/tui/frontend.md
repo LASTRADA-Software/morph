@@ -110,7 +110,7 @@ width: the terminal does not wrap it, so it has no unbreakable segment to keep w
 | Steps | a row per step: `[ ]` pending, `[>]` active, `[x]` done, `[!]` failed; the current one accented; unlabelled, the marks in one row joined by `─` that fills the width | — |
 | KeyValue | captions, then the values lined up after the widest, or after `captionWidth` cells when the node sets it: a caption and its colon longer than that column are cut with an ellipsis, since a cell row cannot wrap (the probe text keeps the whole caption); stacked, each pair two rows, the caption muted over its value, with no rule, since a rule would cost a row per pair and the muted caption already separates them. A toned value draws in its tone's style, bold; a value with spans draws them as a text's. Each pair is one row, so a caption is always on its value's line | — |
 | EmptyState | the title, the explanation, `[ action ]` | Enter, click on the action |
-| Chart | points and bars in cells, below; its summary, muted and wrapped, when smaller than 20 by 5 cells; content size 40 by 8 | — |
+| Chart | points, bars, bins and boxes in cells, below; its summary, muted and wrapped, when smaller than 20 by 5 cells; content size 40 by 8 | — |
 | Splitter | the panes and a handle between each two; without matching sizes a horizontal splitter places each pane by its width sizing (`layout::distribute` with content as a stretch of weight 1, a percent as a share of the whole width, handles included, and at least one cell), panes of equal weight sharing equally with the cells a division leaves over going to the last; every pane stays within its bounds, a drag included | dragging a handle; the release reports every size |
 | Collapsible | `▾ title` (the title bold) with the header beside it, the body below while open | Enter, Space, click on the title; the header stays live while closed |
 | DropZone | a dashed frame around its children | a paste while it has the focus is a drop (see below) |
@@ -159,6 +159,30 @@ written two cells after the bar's last column on the marker's row when it fits. 
 bar covers alone, their labels over the bars; where bars share a cell the one whose tip is nearer the baseline is in
 front, the later series on a tie. The legend marks a `Bars` series `█`. The labels under the plot are centred under
 the group. Series are told apart by their place in the group and the legend's order, as well as by colour.
+
+**Stacked bars, bins and boxes in cells.** They are laid out with the bars, before the lines, and the lines leave
+their cells alone as they leave a bar's.
+
+- *Stacked bars.* Each bar takes the whole group, `w = max(1, ⌊0.8 × barSlot ÷ (xMax − xMin) × (columns − 1)⌋)`
+  columns from `columnOf(x) − ⌊w ÷ 2⌋`. It spans the eighths of a row from its start to its end, each at
+  `round(8 × c(v))` eighths above the plot's bottom edge, clamped into the plot; a start on the baseline is the
+  baseline's boundary, as a bar's. A bar whose value is not 0 covers at least one eighth. A cell it covers whole is
+  `█`; a cell it covers from the bottom is the lower block of the eighths covered (`▁` to `▇`); a cell it covers from
+  the top is the lower block of the eighths it leaves, with `inverse` set; one it covers in the middle is the lower
+  block up to its top. Where two bars share a cell the later series' glyph is drawn. A marked bar is in its tone with
+  `✕` in the cell holding its middle eighth; a clipped bar's `△` or `▽` is in its end cell; a note is two cells after
+  its last column on that row when it fits.
+- *Bins.* A bin is a bar from `columnOf(x)` across `max(1, columnOf(xTo) − columnOf(x))` columns, grown from the
+  baseline in eighths exactly as a bar is, with a bar's marks and note.
+- *Boxes.* A box is `▒` on every row from `rowOf(q3)` to `rowOf(q1)`, both included, across `w` columns (as a
+  stacked bar's) from `columnOf(x) − ⌊(w − 1) ÷ 2⌋`, the median's row `━` across it; the whiskers are the column
+  `columnOf(x)`: `│` on the rows between the box and the ends, `┬` on `rowOf(high)` and `┴` on `rowOf(low)`, each
+  drawn only where the end lies beyond the box. A marked box is in its tone with `✕` at the centre of its median
+  row; a clipped one has `△` at `rowOf(high)` or `▽` at `rowOf(low)`; a note is two cells after its last column on
+  the median's row.
+
+The legend marks a histogram `█`, as bars, and a box series `▒`. A bin's `xLabel` is centred under
+`columnOf((x + xTo) ÷ 2)`.
 
 A text input, select or date-time input whose caption is shown (`setCaption(label, true)`) draws it on its own row
 above the control, one row taller; without it nothing changes. A radio select's rows, and a dropdown's list, keep

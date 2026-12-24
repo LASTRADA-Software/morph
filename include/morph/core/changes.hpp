@@ -252,21 +252,36 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
     addRecordChange(changes, record, std::move(keys));
 }
 
+/// @brief What `deriveChangesWith` asks for the instances a procedure acquired, for an action that is not one.
+struct NoAcquired {
+    /// @brief Adds nothing.
+    /// @param model The model type a `changesInstanceOf` effect names.
+    /// @param changes Where the instances would be added.
+    void operator()(std::string_view model, Changes& changes) const {
+        static_cast<void>(model);
+        static_cast<void>(changes);
+    }
+};
+
 /// @brief See `morph::effects::deriveChanges`, over given registries, with the instance built only when a
 ///        `changesInstance` effect reports it.
 ///
 /// What an execute that declared no effect pays for asking: one lookup, and no allocation.
 /// @tparam RanOn Callable returning the `InstanceChange` the action ran on.
+/// @tparam Acquired Callable `(std::string_view model, Changes&)` adding the instances of `model` a procedure
+///         acquired.
 /// @param resolved The resolved registries.
 /// @param actionId The action's id.
-/// @param resultJson The action's result as JSON.
+/// @param resultJson The action's result as JSON; empty when there is none, which reports each `updates<R>` as a
+///        whole-type change.
 /// @param ranOn Builds the instance the action ran on; called at most once.
+/// @param acquired Adds a procedure's acquired instances of a model, for each `changesInstanceOf` effect.
 /// @return The changes.
-template <typename RanOn>
+template <typename RanOn, typename Acquired = NoAcquired>
     requires std::is_invocable_r_v<InstanceChange, RanOn&>
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): an id, then a JSON document; swapped, no effects are found.
 [[nodiscard]] Changes deriveChangesWith(Resolved const& resolved, std::string_view actionId,
-                                        std::string_view resultJson, RanOn ranOn) {
+                                        std::string_view resultJson, RanOn ranOn, Acquired acquired = {}) {
     Changes changes;
     auto const* const declared = resolved.effectsView(actionId);
     if (declared == nullptr) {
@@ -303,6 +318,9 @@ template <typename RanOn>
             case Kind::Updates:
                 addUpdatesChange(resolved, actionId, effect.record, parsedResult(), changes);
                 addDerivedChanges(resolved, effect.record, changes);
+                break;
+            case Kind::ChangesInstanceOf:
+                acquired(std::string_view{effect.record}, changes);
                 break;
             default:
                 break;

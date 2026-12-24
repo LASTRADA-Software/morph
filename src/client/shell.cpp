@@ -35,7 +35,6 @@
 #include <morph/ui/mount.hpp>
 #include <morph/ui/navigator.hpp>
 #include <morph/ui/route_history.hpp>
-#include <morph/ui/served_document.hpp>
 #include <morph/ui/service_client.hpp>
 #include <morph/ui/shell_frame.hpp>
 #include <morph/ui/shell_parts.hpp>
@@ -654,6 +653,7 @@ private:
             _session->clear();
             _application->signOut();
         };
+        frame.compact = compactFrame(_backend->widthClass());
         _frame = std::make_unique<ui::ShellFrame>(*_backend, nullptr, std::move(frame));
         _frame->setCompact(compactFrame(_backend->widthClass()));
         // Re-wired on every rebuild, since _frame is replaced here but _application is not: the sink must
@@ -1374,34 +1374,28 @@ private:
 
     // The documents of every screen the catalog lists, loaded against its facts; a screen whose document does not
     // load is reported and left out.
+    // Any application series type is accepted: the server checked each document against the types it registers, and
+    // this process need not link them.
     void loadDocuments(ui::Bundle const& bundle) {
         _documents.clear();
         _generated.clear();
         _appDocument.reset();
         ui::Catalog const catalog = _source->catalog();
         if (auto const app = bundle.documents.find(ui::kAppFile); app != bundle.documents.end()) {
-            auto loaded = ui::loadDocumentText(app->second, ui::LoadOptions{.catalog = catalog});
+            auto loaded = ui::loadDocumentText(app->second,
+                                               ui::LoadOptions{.catalog = catalog, .chartTypes = ui::ChartTypes::Any});
             if (loaded) {
                 _appDocument = std::make_shared<ui::Document const>(std::move(*loaded));
             } else {
                 problem(loaded.error().message());
             }
         }
+        // The source's lookup, so an in-process source's registry load stands for the mount's when it would repeat.
+        auto const documents = _source->documents([this](ui::Refusal const& refusal) { problem(refusal.message()); });
         for (std::string const& screenId : _source->screens()) {
-            if (auto refusal = ui::servedScreenRefusal(screenId)) {
-                problem(refusal->message());
-                continue;
+            if (std::shared_ptr<ui::Document const> document = documents(screenId)) {
+                _documents.emplace(screenId, std::move(document));
             }
-            auto loaded = ui::loadDocumentText(bundle.documents.at(screenId), ui::LoadOptions{.catalog = catalog});
-            if (!loaded) {
-                problem(loaded.error().message());
-                continue;
-            }
-            if (auto refusal = ui::servedDocumentRefusal(screenId, loaded->id)) {
-                problem(refusal->message());
-                continue;
-            }
-            _documents.emplace(screenId, std::make_shared<ui::Document const>(std::move(*loaded)));
         }
     }
 
@@ -1728,8 +1722,10 @@ private:
             }
         }
         reloadApp(changed);
-        ui::ReloadOutcome const outcome = ui::reloadDocuments(
-            changed, *_source->bundle(), ui::LoadOptions{.catalog = _source->catalog()}, _documents, *_host, mounted);
+        ui::ReloadOutcome const outcome =
+            ui::reloadDocuments(changed, *_source->bundle(),
+                                ui::LoadOptions{.catalog = _source->catalog(), .chartTypes = ui::ChartTypes::Any},
+                                _documents, *_host, mounted);
         for (ui::Refusal const& refusal : outcome.refused) {
             problem("reload refused: " + refusal.message());
         }
@@ -1748,7 +1744,8 @@ private:
         if (text == _source->bundle()->documents.end()) {
             return;
         }
-        auto loaded = ui::loadDocumentText(text->second, ui::LoadOptions{.catalog = _source->catalog()});
+        auto loaded = ui::loadDocumentText(
+            text->second, ui::LoadOptions{.catalog = _source->catalog(), .chartTypes = ui::ChartTypes::Any});
         if (!loaded) {
             problem("reload refused: " + loaded.error().message());
             return;

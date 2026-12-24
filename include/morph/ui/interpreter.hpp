@@ -2256,6 +2256,18 @@ struct ChartRawXMarks {
     std::vector<ChartRawLine> lines;
 };
 
+/// @brief A `box` point's whiskers and box as the lowering reads them, in the chart's unit.
+struct ChartRawBox {
+    /// @brief The lower whisker's end.
+    math::Rational low;
+    /// @brief The first quartile.
+    math::Rational q1;
+    /// @brief The third quartile.
+    math::Rational q3;
+    /// @brief The upper whisker's end.
+    math::Rational high;
+};
+
 /// @brief One point of a chart's series as the lowering reads it, before the range is known.
 struct ChartRawPoint {
     /// @brief The element's position in the series' list.
@@ -2270,6 +2282,31 @@ struct ChartRawPoint {
     std::optional<Tone> tone;
     /// @brief The text beside it.
     std::string note;
+    /// @brief A `histogram` bin's upper edge, read as `x` is; none for every other style.
+    std::optional<math::Rational> xTo;
+    /// @brief A stacked bar's start, the end of the bars under it; `y` is then its end. None when not stacked.
+    std::optional<math::Rational> base;
+    /// @brief A `box` point's whiskers and box; none for every other style and for a box with a `null` part.
+    std::optional<ChartRawBox> box;
+    /// @brief A composed point's position on the horizontal axis, which it keeps whether or not the chart is placed by
+    ///        `x`; none for a point read from a document, which sits at its `x` or its index.
+    std::optional<math::Rational> at;
+};
+
+/// @brief One series a chart draws, as the lowering reads it: a document's series, or one shape an application series
+///        type composed from it.
+struct ChartRawSeries {
+    /// @brief The document's series it comes from.
+    DocNode const* part = nullptr;
+    /// @brief How it is drawn: `line`, `scatter`, `bars`, `histogram` or `box`; a series of an application type names
+    ///        that type until it is composed.
+    std::string_view style;
+    /// @brief Its name in the legend; none reads the document series' `label`.
+    std::optional<std::string> label;
+    /// @brief Whether a line joins its points.
+    bool joined = false;
+    /// @brief Its points, in order.
+    std::vector<ChartRawPoint> points;
 };
 
 /// @brief One mounted screen's interpreter: its document, diagnostics, slots and preferences, and the code that
@@ -2715,6 +2752,15 @@ private:
                                                    Bindings const* bindings, std::optional<std::string>& unit,
                                                    detail::ChartAxisKinds& kinds, ChartScale xScale,
                                                    ChartScale yScale);
+    /// A `histogram` point's upper edge read from @p xTo, noting its kind in @p kinds. False, with a report, for a bin
+    /// whose `x` is not below its `xTo`, that starts below @p lastEdge (the last kept bin's upper edge, which a kept
+    /// bin moves to its own), or whose `y` is below 0; false without one for a `null` edge.
+    bool chartBin(detail::ChartRawPoint& point, Expr const& xTo, ScopeEnv const& env, detail::ChartAxisKinds& kinds,
+                  std::optional<math::Rational>& lastEdge);
+    /// A `box` point's whiskers and box read in @p unit beside its median `y`. A `null` part makes the point a gap;
+    /// false, with a report, for parts that are not in ascending order or, on a logarithmic @p yScale, not above 0.
+    bool chartBox(detail::ChartRawPoint& point, DocNode const& series, ScopeEnv const& env,
+                  std::optional<std::string>& unit, ChartScale yScale);
     /// A chart value as an exact magnitude in @p unit, which the first value read fixes; a value that is not a number
     /// or does not convert is reported at @p path and read as none.
     std::optional<math::Rational> chartMagnitude(Value const& value, std::string const& path,
@@ -2752,10 +2798,14 @@ private:
     /// @p positioned, else at its index, clipped to @p range. False, with nothing drawn, when the positions' range,
     /// a bar's half slot beyond the outermost included, overflows.
     [[nodiscard]] static bool chartSeries(ChartData& data, DocNode const& node, RtScope const& scope,
-                                          Bindings const* bindings,
-                                          std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                                          ChartRange const& range, ChartScale yScale, ChartScale xScale,
-                                          detail::ChartRawXMarks& marks);
+                                          Bindings const* bindings, std::vector<detail::ChartRawSeries>& series,
+                                          bool positioned, ChartRange const& range, ChartScale yScale,
+                                          ChartScale xScale, detail::ChartRawXMarks& marks);
+    /// Replaces each series of an application type in @p series by the shapes its composer draws, adding its bands to
+    /// @p bands. A series whose type is not registered here, whose composer throws, or whose composition breaks a
+    /// chart rule is drawn as its points unjoined, and why is reported at its `style`.
+    void chartCompose(std::vector<detail::ChartRawSeries>& series, std::vector<detail::ChartRawBand>& bands,
+                      bool positioned, ChartScale xScale, ChartScale yScale);
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);

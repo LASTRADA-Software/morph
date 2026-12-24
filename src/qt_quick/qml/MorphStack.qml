@@ -69,7 +69,21 @@ MorphWidget {
     Component.onCompleted: {
         if (root.content.children.length > 0)
             root.settleLater()
+        root.makeParts()
     }
+
+    // The selection's bar and the dividers are made the first time the stack is selected or divided: most stacks are
+    // neither, and every stack of a screen would otherwise carry both.
+    property Item selectionBar: null
+    property Item dividers: null
+    function makeParts() {
+        if (root.selectionBar === null && root.selected)
+            root.selectionBar = selectionBarComponent.createObject(root) as Item
+        if (root.dividers === null && root.divided)
+            root.dividers = dividersComponent.createObject(root) as Item
+    }
+    onSelectedChanged: root.makeParts()
+    onDividedChanged: root.makeParts()
 
     // The shown children, in order.
     readonly property var shownItems: {
@@ -527,34 +541,43 @@ MorphWidget {
 
     // The selection's bar: 3 px at the leading edge down the whole height, over the surface's background (z -1) and
     // under the children, with the surface's own leading corners.
-    Rectangle {
-        objectName: "selectionBar"
-        z: -0.5
-        visible: root.selected
-        x: root.LayoutMirroring.enabled ? root.width - width : 0
-        width: 3
-        height: root.height
-        color: root.scheme.accent
-        topLeftRadius: root.LayoutMirroring.enabled ? 0 : root.surfaceRadius
-        bottomLeftRadius: root.LayoutMirroring.enabled ? 0 : root.surfaceRadius
-        topRightRadius: root.LayoutMirroring.enabled ? root.surfaceRadius : 0
-        bottomRightRadius: root.LayoutMirroring.enabled ? root.surfaceRadius : 0
+    Component {
+        id: selectionBarComponent
+
+        Rectangle {
+            objectName: "selectionBar"
+            z: -0.5
+            visible: root.selected
+            x: root.LayoutMirroring.enabled ? root.width - width : 0
+            width: 3
+            height: root.height
+            color: root.scheme.accent
+            topLeftRadius: root.LayoutMirroring.enabled ? 0 : root.surfaceRadius
+            bottomLeftRadius: root.LayoutMirroring.enabled ? 0 : root.surfaceRadius
+            topRightRadius: root.LayoutMirroring.enabled ? root.surfaceRadius : 0
+            bottomRightRadius: root.LayoutMirroring.enabled ? root.surfaceRadius : 0
+        }
     }
 
     // A rule after each shown child but the last, centred in the gap that is left of the rule's own pixel: a
     // horizontal rule below a column's child, a vertical one beside a row's.
-    Repeater {
-        model: root.divided && !root.wrap ? root.shownItems : []
-        delegate: Rectangle {
-            required property Item modelData
-            required property int index
-            parent: root
-            visible: index < root.shownItems.length - 1
-            x: root.axis === 0 ? 0 : layout.x + modelData.x + modelData.width + (root.gapLength - 1) / 2
-            y: root.axis === 0 ? layout.y + modelData.y + modelData.height + (root.gapLength - 1) / 2 : layout.y
-            width: root.axis === 0 ? root.width : 1
-            height: root.axis === 0 ? 1 : layout.height
-            color: root.scheme.divider
+    Component {
+        id: dividersComponent
+
+        Repeater {
+            objectName: "dividers"
+            model: root.divided && !root.wrap ? root.shownItems : []
+            delegate: Rectangle {
+                required property Item modelData
+                required property int index
+                parent: root
+                visible: index < root.shownItems.length - 1
+                x: root.axis === 0 ? 0 : layout.x + modelData.x + modelData.width + (root.gapLength - 1) / 2
+                y: root.axis === 0 ? layout.y + modelData.y + modelData.height + (root.gapLength - 1) / 2 : layout.y
+                width: root.axis === 0 ? root.width : 1
+                height: root.axis === 0 ? 1 : layout.height
+                color: root.scheme.divider
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -65,17 +66,19 @@ inline void throwIfFaultProxyListenFailed(bool listenSucceeded) {
 
 /// @brief Decodes a wire frame's `callId`, or `0` if it doesn't decode.
 ///
-/// Shared by `onClientTextMessage()` (request leg) and
-/// `onUpstreamTextMessage()` (reply leg) — both need "the callId, or 0 for
+/// Shared by `onClientFrame()` (request leg) and
+/// `onUpstreamFrame()` (reply leg) — both need "the callId, or 0 for
 /// an undecodable frame" and neither treats a decode failure as fatal (an
 /// undecodable frame is forwarded unreported/unmatched rather than dropped).
 /// Factoring the try/catch out here collapses both call sites down to a
 /// single branch-free assignment, so this is what's unit-tested directly: a
 /// real trusted server never emits an undecodable reply, so the
 /// reply-side catch block is otherwise unreachable from an integration test.
-/// @param message The raw text frame, as received from either socket.
+/// @tparam Message `QString` or `QByteArray`: a text or a binary frame's payload, which hold the same envelope.
+/// @param message The raw frame, as received from either socket.
 /// @return The decoded `callId`, or `0` if @p message doesn't decode.
-[[nodiscard]] inline std::uint64_t decodeCallIdOrZero(const QString& message) noexcept {
+template <class Message>
+[[nodiscard]] std::uint64_t decodeCallIdOrZero(const Message& message) noexcept {
     try {
         return ::morph::wire::decode(message.toStdString()).callId;
     } catch (const std::exception&) {
@@ -84,10 +87,12 @@ inline void throwIfFaultProxyListenFailed(bool listenSucceeded) {
 }
 
 /// @brief Decodes a request frame's `callId` if it is an `execute`, or `0`.
-/// @param message The raw text frame, as received from the client.
+/// @tparam Message `QString` or `QByteArray`.
+/// @param message The raw frame, as received from the client.
 /// @return The `execute` request's `callId`, or `0` for any other request or
 ///         an undecodable frame.
-[[nodiscard]] inline std::uint64_t executeCallIdOrZero(const QString& message) noexcept {
+template <class Message>
+[[nodiscard]] std::uint64_t executeCallIdOrZero(const Message& message) noexcept {
     try {
         auto const env = ::morph::wire::decode(message.toStdString());
         return env.kind == "execute" ? env.callId : 0;
@@ -207,22 +212,40 @@ public:
     ///        clear.
     void setRequestObserver(std::function<void(std::uint64_t callId, FaultProxy& self)> observer);
 
-private slots:
+private:
     /// @brief Accepts the pending client connection and opens the upstream leg.
     void onClientConnection();
-
-    /// @brief Forwards one client->server frame, reporting it to the observer first.
-    /// @param message The raw frame text.
-    void onClientTextMessage(const QString& message);
 
     /// @brief Flushes frames buffered while the upstream handshake was in flight.
     void onUpstreamConnected();
 
-    /// @brief Applies this reply's rule (if any) and forwards it to the client.
-    /// @param message The raw frame text.
-    void onUpstreamTextMessage(const QString& message);
+    /// @brief One frame as it arrived. It is relayed as the same kind: the two ends negotiate binary frames, and each
+    ///        reads a frame's kind.
+    struct Frame {
+        /// @brief The payload, UTF-8 for a text frame.
+        QByteArray payload;
+        /// @brief Whether it came as a binary frame.
+        bool binary = false;
+    };
 
-private:
+    /// @brief Reports each text and binary frame of @p socket to @p receive.
+    /// @param socket  The socket to read.
+    /// @param receive The member that takes a frame.
+    void relay(QWebSocket* socket, void (FaultProxy::*receive)(const Frame&));
+
+    /// @brief Sends @p frame on @p socket as the kind it arrived as.
+    /// @param socket The socket to write.
+    /// @param frame  The frame.
+    static void send(QWebSocket& socket, const Frame& frame);
+
+    /// @brief Forwards one client->server frame, reporting it to the observer first.
+    /// @param frame The frame.
+    void onClientFrame(const Frame& frame);
+
+    /// @brief Applies this reply's rule (if any) and forwards it to the client.
+    /// @param frame The frame.
+    void onUpstreamFrame(const Frame& frame);
+
     /// @brief The scripted faults armed for one `callId`.
     struct Rule {
         /// @brief Never forward the reply.
@@ -240,9 +263,9 @@ private:
     /// @return The armed rule, or a default (fault-free) one.
     [[nodiscard]] Rule ruleFor(std::uint64_t callId);
 
-    /// @brief Sends @p message to the client leg if one is connected.
-    /// @param message The raw frame text.
-    void sendToClient(const QString& message);
+    /// @brief Sends @p frame to the client leg if one is connected.
+    /// @param frame The frame.
+    void sendToClient(const Frame& frame);
 
     QUrl _upstreamUrl;
     QUrl _url;
@@ -251,7 +274,7 @@ private:
     QWebSocket* _upstreamSocket{nullptr};  // the proxy's own connection to the real server
     bool _upstreamConnected{false};
     std::uint64_t _repliesForwarded{0};
-    std::vector<QString> _upstreamBacklog;  // client frames awaiting the upstream handshake
+    std::vector<Frame> _upstreamBacklog;  // client frames awaiting the upstream handshake
 
     std::mutex _rulesMtx;
     std::unordered_map<std::uint64_t, Rule> _rules;

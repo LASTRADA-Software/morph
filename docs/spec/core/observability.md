@@ -150,7 +150,7 @@ a deployment's transport (e.g. `QtWebSocketServer`) is expected to expose
 | `RemoteServer::dispatchEnvelope`'s `register` branch | `registerCount` | — |
 | `RemoteServer::dispatchEnvelope`'s `deregister` branch | `deregisterCount` | — |
 | `RemoteServer::dispatchExecute` (admission) and `executeFinished` (reply sent) | `executeInFlight` (on admit and again when the reply is delivered) | — |
-| `RemoteServer::admitRemote` / `finishRemote`, on the model's strand | `executeLatencyMs`, `executeErrors` | `beginSpan` once the call holds its instance's action gate, `endSpan` when it finishes |
+| `RemoteServer::startRemote`, `startTaskRemote` / `finishRemote`, on the model's strand | `executeLatencyMs`, `executeErrors` | `beginSpan` once the call holds its instance's action gate, `endSpan` when it finishes |
 | `LocalBackend::registerModel`, `LocalBackend::bindNow` | `registerCount` | — |
 | `LocalBackend::deregisterModel` | `deregisterCount` | — |
 | `LocalBackend::executeInto` (admission) | `executeInFlight` (incremented) | — |
@@ -161,7 +161,7 @@ a deployment's transport (e.g. `QtWebSocketServer`) is expected to expose
 | `RemoteServer::post` | `eventOversize` (once per dropped envelope, on the calling thread) | — |
 | `RemoteServer::dispatchEnvelope` (shutdown check), `dispatchExecute`, on the server strand | `executeRefused` (once per refused execute, tagged `reason`) | — |
 | `LocalBackend::executeInto`, unknown model id | `executeRefused` (`reason` `modelNotFound`) | — |
-| `RemoteServer::admitRemote`, `LocalBackend::admitLocal`, on the model's strand | `executeWaitMs` | — |
+| `RemoteServer::startRemote`, `startTaskRemote`, `LocalBackend::admitLocal`, on the model's strand | `executeWaitMs` | — |
 | `RemoteServer::fanOutEvents`, on the server strand: the fan-out of an execute's changes, a time fact's and an `announce`'s | `fanOutRecipients` (once per fan-out) | — |
 
 `registerCount`/`deregisterCount` count every call, not just successful ones —
@@ -182,20 +182,22 @@ in-flight gauge's paired decrement, by contrast, is centralized so it fires
 exactly once regardless of which path (timeout or dispatch) resolves the call
 first.
 
-`LocalBackend` reads the clock for `executeLatencyMs` only when a metric sink is
-installed at the moment the call starts (`admitLocal`). A call that starts with
-no sink emits no latency sample, even if a sink is installed before it finishes:
-the start reading it would need was never taken. With no sink installed, a
-dispatch costs no clock read. Tracing is decided separately, at `beginSpan`.
+Both backends record a dispatch through one `detail::RunInstruments`, so the
+two agree on every rule below.
 
-`executeWaitMs` needs a reading at admission as well. Both backends take it
-only when a metric sink is installed at admission (`dispatchExecute` after the
-in-flight slot is reserved, `LocalBackend::executeInto`), so a call admitted
-with no sink emits no wait sample. `LocalBackend` emits one only when a sink is
-installed at both readings, since it reads the clock at the start only for a
-sink. The wait covers the post to the model's strand and the time spent queued
-behind the instance's earlier actions at its action gate; it ends before
-`beginSpan`.
+The clock is read for `executeLatencyMs` only when a metric sink is installed
+at the moment the call starts, once it holds its instance's action gate. A
+call that starts with no sink emits no latency sample, even if a sink is
+installed before it finishes: the start reading it would need was never taken.
+With no sink installed, a dispatch costs no clock read. Tracing is decided
+separately, at `beginSpan`.
+
+`executeWaitMs` needs a reading at admission as well, taken only when a metric
+sink is installed then (`dispatchExecute` after the in-flight slot is reserved,
+`LocalBackend::executeInto`). A call emits a wait sample only when a sink is
+installed at both readings. The wait covers the post to the model's strand and
+the time spent queued behind the instance's earlier actions at its action
+gate; it ends before `beginSpan`.
 
 ## Compile-time switch
 

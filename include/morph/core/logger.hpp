@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -53,15 +55,25 @@ struct LogRecord {
     std::chrono::system_clock::time_point time;
     /// @brief The subsystem that wrote it; empty for a record written without `LogFields`.
     std::string_view category;
-    /// @brief The text: exactly what a `setLogger` sink receives.
+    /// @brief The text as written. A `setLogger` sink receives it escaped, which
+    ///        for text with no control byte is the same bytes.
     std::string_view message;
-    /// @brief The call's `Context::requestId`; empty when the record is not about a call or the call has none.
+    /// @brief The call's `Context::requestId`, bounded by `kMaxLogFieldBytes`; empty when the record is not about a
+    ///        call or the call has none.
     std::string_view requestId;
     /// @brief The call's model type; empty when the record is not about a call or its envelope names none.
     std::string_view modelType;
     /// @brief The call's action type; empty when the record is not about a call or its envelope names none.
     std::string_view actionType;
 };
+
+/// @brief Longest call field (`requestId`, `modelType`, `actionType`) a record
+///        carries whole, in bytes, inclusive.
+///
+/// A longer field reaches the sink as its first `kMaxLogFieldBytes` bytes
+/// followed by `...`. The fields come from the client, so without a bound one
+/// envelope could hand every sink a value as long as the envelope cap.
+inline constexpr std::size_t kMaxLogFieldBytes = 256;
 
 /// @brief Sink type for structured records. Installed with `setRecordSink`.
 using RecordSink = std::function<void(const LogRecord&)>;
@@ -89,10 +101,21 @@ constexpr std::string_view levelName(LogLevel level) noexcept {
 /// @brief Text sink function type, what `setLogger` takes.
 using Logger = std::function<void(LogLevel, std::string_view)>;
 
+/// @brief Whether @p msg holds no control byte (`< 0x20`, or `0x7f` DEL), so a
+///        text sink can be handed it as it is.
+/// @param msg The text to check.
+/// @return `true` when `sanitizeLogLine(msg)` would return the same bytes.
+[[nodiscard]] constexpr bool isCleanLogLine(std::string_view msg) noexcept {
+    return std::ranges::none_of(msg, [](char const chr) {
+        auto const byte = static_cast<unsigned char>(chr);
+        return byte < 0x20 || byte == 0x7f;
+    });
+}
+
 /// @brief Escapes newline and control characters so a message cannot forge log
 ///        lines (log injection).
 ///
-/// A message is a single logical record; the default sink emits it as one line.
+/// A message is a single logical record; a text sink emits it as one line.
 /// User-controlled text containing \n, \r, or other C0 control bytes could
 /// otherwise splice a forged `[ERROR] ...` line into the stream or corrupt a
 /// line-oriented log parser. This replaces CR/LF/TAB with their C-style escapes
@@ -144,21 +167,33 @@ inline std::string sanitizeLogLine(std::string_view msg) {
     return out;
 }
 
-/// @brief The record sink that hands a text sink the level and the message.
+/// @brief The record sink that hands a text sink the level and the message,
+///        escaped.
+///
+/// The one place a text sink's message is escaped, so every text sink gets it:
+/// the default one, `setLogger`'s and `ScopedLoggerOverride`'s. A message with
+/// no control byte is passed on as the record's own view, with no copy.
 /// @param logger A text sink; null gives a null record sink.
 /// @return A record sink calling @p logger, or null.
 inline RecordSink textSink(Logger logger) {
     if (!logger) {
         return nullptr;
     }
-    return [logger = std::move(logger)](const LogRecord& record) { logger(record.level, record.message); };
+    return [logger = std::move(logger)](const LogRecord& record) {
+        if (isCleanLogLine(record.message)) {
+            logger(record.level, record.message);
+            return;
+        }
+        std::string const escaped = sanitizeLogLine(record.message);
+        logger(record.level, escaped);
+    };
 }
 
 struct LogState {
-    // One sink for both kinds: a text sink is held wrapped by `textSink`.
-    RecordSink sink = [](const LogRecord& record) {
-        std::println(stderr, "[{}] {}", levelName(record.level), sanitizeLogLine(record.message));
-    };
+    // One sink for both kinds: a text sink is held wrapped by `textSink`, the
+    // default one too, so it is escaped where every text sink is.
+    RecordSink sink = textSink(
+        [](LogLevel level, std::string_view message) { std::println(stderr, "[{}] {}", levelName(level), message); });
     // Atomic so the level check is a lock-free fast path: `logFormat` and `log`
     // can reject a suppressed message without touching `mtx` or formatting it.
     //
@@ -181,6 +216,20 @@ struct LogState {
 
 MORPH_API LogState& logState();
 
+/// @brief @p field, or its first `kMaxLogFieldBytes` bytes and `...` when it is longer.
+/// @param field   A call field.
+/// @param storage Holds the truncated copy; untouched when @p field fits.
+/// @return A view of @p field or of @p storage.
+inline std::string_view boundedField(std::string_view field, std::string& storage) {
+    if (field.size() <= kMaxLogFieldBytes) {
+        return field;
+    }
+    storage.reserve(kMaxLogFieldBytes + 3);
+    storage.assign(field.substr(0, kMaxLogFieldBytes));
+    storage.append("...");
+    return storage;
+}
+
 /// @brief Internal emit entry point used by the public level helpers.
 ///
 /// The sink is invoked while `mtx` is held, so sink calls are serialised. A sink
@@ -202,14 +251,18 @@ inline void log(LogLevel level, const LogFields& fields, std::string_view msg) n
     // any allocation the sink performs (the default one builds a sanitised
     // copy). All three are the logging layer's problem, not the caller's.
     try {
+        // Call fields are the client's text: bounded here, where every record is built.
+        std::string requestId;
+        std::string modelType;
+        std::string actionType;
         // Read before the lock, so waiting for it does not move the record's time.
         LogRecord const record{.level = level,
                                .time = std::chrono::system_clock::now(),
                                .category = fields.category,
                                .message = msg,
-                               .requestId = fields.requestId,
-                               .modelType = fields.modelType,
-                               .actionType = fields.actionType};
+                               .requestId = boundedField(fields.requestId, requestId),
+                               .modelType = boundedField(fields.modelType, modelType),
+                               .actionType = boundedField(fields.actionType, actionType)};
         std::scoped_lock const lock{state.mtx};
         if (state.sink) {
             state.sink(record);
@@ -231,7 +284,8 @@ inline void log(LogLevel level, std::string_view msg) noexcept { log(level, LogF
 /// @brief Replaces the global log sink.
 ///
 /// Thread-safe. The new sink is called for every message whose level meets the
-/// current minimum. Pass a no-op lambda to silence all output.
+/// current minimum, with the message's control bytes escaped (see
+/// `detail::sanitizeLogLine`). Pass a no-op lambda to silence all output.
 /// @param logger New sink function.
 inline void setLogger(std::function<void(LogLevel, std::string_view)> logger) {
     // Wrapped outside the lock: it allocates.
@@ -243,7 +297,8 @@ inline void setLogger(std::function<void(LogLevel, std::string_view)> logger) {
 /// @brief Replaces the global log sink with one that receives structured records.
 ///
 /// Thread-safe. Replaces a sink installed with `setLogger` too: there is one
-/// sink. It is called as a `setLogger` sink is, under the same lock.
+/// sink. It is called as a `setLogger` sink is, under the same lock, with the
+/// record's text as written: a record sink is not escaped.
 /// @param sink New sink, or null to silence all output.
 inline void setRecordSink(RecordSink sink) {
     std::scoped_lock const lock{detail::logState().mtx};

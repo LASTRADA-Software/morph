@@ -10,15 +10,18 @@ import QtQuick
 // two or more series. The bands are painted under everything, translucent in their tone with a solid edge. A series is told apart by
 // its shape as well as its colour, a marked point by a cross no series uses, and a clipped point by an open triangle
 // at the edge it lies beyond, so nothing rests on colour alone. The bars of several series stand side by side at each
-// position, in series order, and are told apart by that place as well as by colour.
+// position, in series order, and are told apart by that place as well as by colour; stacked, they stand on one another.
+// A histogram's bins span their edges, and a box is outlined between its quartiles with its median and whiskers.
 MorphWidget {
     id: root
 
-    // {xMin, xMax, yMin, yMax, barSlot, yLabel, ticks: [{value, text}], xTicks: [{value, text}],
+    // {xMin, xMax, yMin, yMax, barSlot, stacked, yLabel, ticks: [{value, text}], xTicks: [{value, text}],
     //  lines: [{value, label, tone, style}], xLines: [{value, label, tone, style}], bands: [{from, to, label, tone}],
-    //  series: [{label, joined, style, points: [{x, y, gap, clip, xLabel, tone, note}]}]}; tone -1 is none, clip 0
-    //  none, 1 below, 2 above, a line's style 0 solid, 1 dashed, 2 dotted, a series' style 0 line, 1 bars. `xTicks`,
-    //  `xLines` and `bands` may be absent, which draws none.
+    //  series: [{label, joined, style, points: [{x, y, gap, clip, xLabel, tone, note, xTo, base, box}]}]}; tone -1 is
+    //  none, clip 0 none, 1 below, 2 above, a line's style 0 solid, 1 dashed, 2 dotted, a series' style 0 line, 1 bars,
+    //  2 histogram, 3 box. `xTicks`, `xLines`, `bands` and `stacked` may be absent, which draws none; a point's `xTo`
+    //  (a bin's upper edge), `base` (a stacked bar's start) and `box` ({low, q1, q3, high}) are present only where
+    //  they apply.
     property var chart: ({})
     property string summary: ""
 
@@ -181,36 +184,89 @@ MorphWidget {
             }
 
             // The bars, tallest first: of two bars sharing room the one whose tip is
-            // nearer the baseline is drawn over the other, the later series over the earlier on a tie.
+            // nearer the baseline is drawn over the other, the later series over the earlier on a tie. Stacked bars
+            // are each a whole group wide, from their base to their value, in series order. A histogram's bin is a bar
+            // from its `x` to its `xTo`, inset half a pixel each side so two bins that touch are told apart.
+            const stacked = data.stacked === true
             const barSeries = []
             for (let index = 0; index < data.series.length; ++index)
                 if (data.series[index].style === 1)
                     barSeries.push(index)
             const baseline = Math.min(Math.max(0, data.yMin), data.yMax)
-            const groupWidth = Math.max(barSeries.length, 0.8 * data.barSlot * (right - left) / xSpan)
-            const barWidth = groupWidth / Math.max(1, barSeries.length)
+            const across = stacked ? 1 : barSeries.length
+            const groupWidth = Math.max(across, 0.8 * data.barSlot * (right - left) / xSpan)
+            const barWidth = groupWidth / Math.max(1, across)
             // A bar's centre and its tip's side: up for a value above the baseline or beyond the upper end.
-            const barCentre = (index, point) =>
-                px(point.x) - groupWidth / 2 + (barSeries.indexOf(index) + 0.5) * barWidth
-            const barUp = point => point.clip === 2 || (point.clip === 0 && point.y >= baseline)
+            const barCentre = (index, point) => stacked ? px(point.x)
+                : px(point.x) - groupWidth / 2 + (barSeries.indexOf(index) + 0.5) * barWidth
+            const barUp = point => point.clip === 2 || (point.clip === 0 && point.y >= (point.base !== undefined
+                ? point.base : baseline))
             const bars = []
-            for (const index of barSeries) {
+            for (let index = 0; index < data.series.length; ++index) {
+                const style = data.series[index].style
+                if (style !== 1 && style !== 2)
+                    continue
                 for (const point of data.series[index].points) {
                     if (point.gap)
                         continue
                     const tip = py(point.y)
+                    const from = py(point.base !== undefined ? point.base : baseline)
+                    const bin = style === 2
                     bars.push({
-                        x: barCentre(index, point) - barWidth / 2,
-                        top: Math.min(tip, py(baseline)),
-                        height: Math.abs(tip - py(baseline)),
+                        x: bin ? px(point.x) + 0.5 : barCentre(index, point) - barWidth / 2,
+                        width: bin ? Math.max(1, px(point.xTo) - px(point.x) - 1) : barWidth,
+                        top: Math.min(tip, from),
+                        height: Math.abs(tip - from),
                         colour: point.tone >= 0 ? root.toneOf(point.tone) : root.seriesColor(index)
                     })
                 }
             }
-            bars.sort((a, b) => b.height - a.height)
+            if (!stacked)
+                bars.sort((a, b) => b.height - a.height)
             for (const bar of bars) {
                 ctx.fillStyle = bar.colour
-                ctx.fillRect(bar.x, bar.top, barWidth, bar.height)
+                ctx.fillRect(bar.x, bar.top, bar.width, bar.height)
+            }
+
+            // The boxes, with the bars: each as wide as a group of bars, filled at 15 % opacity and outlined 1 px
+            // from `q1` to `q3`, its median a 2 px line across it, its whiskers a 1 px line from the box to `low` and
+            // to `high`, each ending in a cap half the box wide.
+            for (let index = 0; index < data.series.length; ++index) {
+                if (data.series[index].style !== 3)
+                    continue
+                for (const point of data.series[index].points) {
+                    if (point.gap || point.box === undefined)
+                        continue
+                    const colour = point.tone >= 0 ? root.toneOf(point.tone) : root.seriesColor(index)
+                    const centre = px(point.x)
+                    const half = groupWidth / 2
+                    const upper = py(point.box.q3)
+                    const lower = py(point.box.q1)
+                    ctx.globalAlpha = 0.15
+                    ctx.fillStyle = colour
+                    ctx.fillRect(centre - half, upper, groupWidth, lower - upper)
+                    ctx.globalAlpha = 1
+                    ctx.strokeStyle = colour
+                    ctx.lineWidth = 1
+                    // On pixel centres, so each edge is one row or column of device pixels.
+                    ctx.strokeRect(crisp(centre - half), crisp(upper), Math.round(groupWidth), Math.round(lower - upper))
+                    ctx.beginPath()
+                    ctx.moveTo(crisp(centre), py(point.box.high))
+                    ctx.lineTo(crisp(centre), upper)
+                    ctx.moveTo(crisp(centre), lower)
+                    ctx.lineTo(crisp(centre), py(point.box.low))
+                    ctx.moveTo(centre - half / 2, crisp(py(point.box.high)))
+                    ctx.lineTo(centre + half / 2, crisp(py(point.box.high)))
+                    ctx.moveTo(centre - half / 2, crisp(py(point.box.low)))
+                    ctx.lineTo(centre + half / 2, crisp(py(point.box.low)))
+                    ctx.stroke()
+                    // Two pixels on a pixel boundary, so the median is two whole rows.
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.moveTo(centre - half, Math.round(py(point.y)))
+                    ctx.lineTo(centre + half, Math.round(py(point.y)))
+                    ctx.stroke()
+                }
             }
 
             // The reference lines, then their labels: in the gutter when they label the axis, else at their right end.
@@ -255,7 +311,7 @@ MorphWidget {
             for (let index = 0; index < data.series.length; ++index) {
                 const series = data.series[index]
                 const colour = root.seriesColor(index)
-                if (series.style === 1)
+                if (series.style !== 0)
                     continue
                 if (series.joined) {
                     ctx.strokeStyle = colour
@@ -287,10 +343,21 @@ MorphWidget {
                 for (const point of data.series[index].points) {
                     if (point.gap)
                         continue
-                    const isBar = data.series[index].style === 1
-                    const x = isBar ? barCentre(index, point) : px(point.x)
-                    // A bar's cross and note sit half a unit beyond its tip; its triangle is on the axis end.
-                    const y = py(point.y) + (isBar && point.clip === 0 ? (barUp(point) ? -unitH / 2 : unitH / 2) : 0)
+                    const style = data.series[index].style
+                    const isBar = style === 1 || style === 2
+                    const isStacked = point.base !== undefined
+                    let x = isBar ? barCentre(index, point) : px(point.x)
+                    // A bar's cross and note sit half a unit beyond its tip; its triangle is on the axis end. A stacked
+                    // bar's cross is at its middle, a bin's over its middle, a box's on its median or, clipped, at the
+                    // end its whisker reaches.
+                    let y = py(point.y) + (isBar && !isStacked && point.clip === 0 ? (barUp(point) ? -unitH / 2
+                        : unitH / 2) : 0)
+                    if (style === 2)
+                        x = px((point.x + point.xTo) / 2)
+                    if (isStacked && point.clip === 0)
+                        y = (py(point.base) + py(point.y)) / 2
+                    if (style === 3 && point.box !== undefined && point.clip !== 0)
+                        y = py(point.clip === 2 ? point.box.high : point.box.low)
                     const colour = point.tone >= 0 ? root.toneOf(point.tone) : root.seriesColor(index)
                     if (point.clip !== 0) {
                         ctx.strokeStyle = colour
@@ -332,7 +399,7 @@ MorphWidget {
                     for (const point of series.points)
                         if (point.xLabel !== "")
                             labels.push({
-                                x: px(point.x),
+                                x: px(point.xTo !== undefined ? (point.x + point.xTo) / 2 : point.x),
                                 text: point.xLabel,
                                 half: ctx.measureText(point.xLabel).width / 2 + unitW / 2
                             })
@@ -357,9 +424,14 @@ MorphWidget {
                 ctx.textAlign = "left"
                 for (let index = 0; index < data.series.length; ++index) {
                     ctx.fillStyle = root.seriesColor(index)
-                    if (data.series[index].style === 1)
+                    const style = data.series[index].style
+                    if (style === 1 || style === 2) {
                         ctx.fillRect(x, y - 0.4 * unitH, unitW, 0.8 * unitH)
-                    else
+                    } else if (style === 3) {
+                        ctx.strokeStyle = root.seriesColor(index)
+                        ctx.lineWidth = 1
+                        ctx.strokeRect(x + 0.5, y - 0.4 * unitH, unitW - 1, 0.8 * unitH)
+                    } else
                         marker(ctx, index, x + 3, y)
                     ctx.fillStyle = root.scheme.text
                     ctx.fillText(data.series[index].label, x + 3 + unitW, y)

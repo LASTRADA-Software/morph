@@ -38,7 +38,7 @@ constexpr char const* kThemeBase = R"({
     "neutral": { "$root": { "$value": "#363C46" }, "bg": { "$value": "#EEF0F3" }, "border": { "$value": "#C3C9D2" },
                  "dot": { "$value": "#7A828F" } },
     "hover": { "$value": "#F0F3F7" }, "track": { "$value": "#E7EAEE" },
-    "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#C3C9D2" },
+    "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#8A919C" },
     "divider": { "$value": "#EDF0F3" }, "dialogRule": { "$value": "#E6E9ED" },
     "placeholder": { "$value": "#848587" },
     "scrim": { "$value": "#14181F59" },
@@ -107,19 +107,19 @@ constexpr char const* kStandardSurface = R"({
 constexpr char const* kControlSurface = R"({
   "color": { "$type": "color", "surface": { "$value": "#FFF1D6" }, "border": { "$value": "#D19100" },
              "text": { "$value": "#6B4100" },
-             "controlSurface": { "$value": "#FFF1D6" }, "controlBorder": { "$value": "#D19100" } }
+             "controlSurface": { "$value": "#FFF1D6" }, "controlBorder": { "$value": "#A87400" } }
 })";
 
 constexpr char const* kSampleSurface = R"({
   "color": { "$type": "color", "surface": { "$value": "#FFFFFF" }, "border": { "$value": "#9AA2AE" },
              "text": { "$value": "#1C1E21" },
-             "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#9AA2AE" } }
+             "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#7A828F" } }
 })";
 
 constexpr char const* kEmptySurface = R"({
   "color": { "$type": "color", "surface": { "$value": "#F6F7F9" }, "border": { "$value": "#C3C9D2" },
              "text": { "$value": "#5F6673" },
-             "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#C3C9D2" } },
+             "controlSurface": { "$value": "#FFFFFF" }, "controlBorder": { "$value": "#8A919C" } },
   "border": { "style": { "$type": "strokeStyle", "$value": "dashed" } }
 })";
 
@@ -139,7 +139,7 @@ constexpr char const* kDarkHeadSurface = R"({
   "color": { "$type": "color", "surface": { "$value": "#1C1E21" }, "text": { "$value": "#FFFFFF" },
              "accent": { "$value": "#FFFFFF" }, "muted": { "$value": "#C3C9D2" }, "hover": { "$value": "#FFFFFF1F" },
              "selection": { "$value": "#2B2F36" }, "track": { "$value": "#2B2F36" },
-             "controlSurface": { "$value": "#1C1E21" }, "controlBorder": { "$value": "#4D5461" } }
+             "controlSurface": { "$value": "#1C1E21" }, "controlBorder": { "$value": "#6B7280" } }
 })";
 
 // The shell's navigator: the dark rail with its entries' labels in pale grey. A theme's own surface replaces the
