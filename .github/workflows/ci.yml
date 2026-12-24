@@ -244,6 +244,8 @@ jobs:
           if ($pulled -and (Test-Path "$dir\seed.cow")) {
             Get-Item "$dir\seed.cow" | Format-Table Name, Length
           } else {
+            # A pull that breaks off leaves part of the file, which the cache refuses to open.
+            Remove-Item -Force -ErrorAction Ignore "$dir\seed.cow"
             Write-Host "::warning title=compile-cache seed::no seed at $ref; this leg builds cold"
           }
           # The runner ends every process a step started when the step ends, so

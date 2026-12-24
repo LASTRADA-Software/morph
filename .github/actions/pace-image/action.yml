@@ -62,6 +62,8 @@ runs:
         if (cd "$dir" && oras pull "$ref") && [ -f "$dir/seed.cow" ]; then
           ls -l "$dir/seed.cow"
         else
+          # A pull that breaks off leaves part of the file, which the cache refuses to open.
+          rm -f "$dir/seed.cow"
           echo "::warning title=compile-cache seed::no seed at ${ref}; this job builds cold"
         fi
         docker run -d --init --name ci-image \
