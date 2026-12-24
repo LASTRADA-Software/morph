@@ -143,6 +143,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:af40851f888305191f8f10e99865f23df"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of rows.  <br /></td></tr>
 <tr class="memitem:a3004b6a6e1b45444f597139c9b2e1e81" id="r_a3004b6a6e1b45444f597139c9b2e1e81"><td class="memItemLeft">void const *&#160;</td><td class="memItemRight"><a class="el" href="#a3004b6a6e1b45444f597139c9b2e1e81">identity</a> () const override</td></tr>
 <tr class="memdesc:a3004b6a6e1b45444f597139c9b2e1e81"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows vector's address without a level predicate, so a source rebuilt over the same vector has the same identity; this snapshot's address with one, whose cells the predicate also decides.  <br /></td></tr>
+<tr class="memitem:abac8fe3ef77be3e51e5b907a09305ef7" id="r_abac8fe3ef77be3e51e5b907a09305ef7"><td class="memItemLeft"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#abac8fe3ef77be3e51e5b907a09305ef7">cellRules</a> () const override</td></tr>
+<tr class="memdesc:abac8fe3ef77be3e51e5b907a09305ef7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The unit registry the measure members resolve through.  <br /></td></tr>
 <tr class="memitem:a2a8ff1c5a817bb72968f8343241d5f44" id="r_a2a8ff1c5a817bb72968f8343241d5f44"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2a8ff1c5a817bb72968f8343241d5f44">rowId</a> (std::size_t row) const override</td></tr>
 <tr class="memdesc:a2a8ff1c5a817bb72968f8343241d5f44"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key.  <br /></td></tr>
 <tr class="memitem:a443461b2ebae50db593e015e02e47be4" id="r_a443461b2ebae50db593e015e02e47be4"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a443461b2ebae50db593e015e02e47be4">cell</a> (std::size_t row, std::size_t column) const override</td></tr>
@@ -174,7 +176,7 @@ class morph::table::RowsSnapshot&lt; Row &gt;</div><p>A snapshot over a shared, 
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01233">1233</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01242">1242</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aa968fb0bf4082f62624ed5d1a4ff74e3" name="aa968fb0bf4082f62624ed5d1a4ff74e3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa968fb0bf4082f62624ed5d1a4ff74e3">&#9670;&#160;</a></span>RowsSnapshot()</h2>
@@ -238,7 +240,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01242">1242</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01251">1251</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -273,7 +275,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acc7423bfd8cab484be50b5974427d423">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01255">1255</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01264">1264</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -307,7 +309,41 @@ template&lt;typename Row&gt; </div>
 
 <p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01260">1260</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01269">1269</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abac8fe3ef77be3e51e5b907a09305ef7" name="abac8fe3ef77be3e51e5b907a09305ef7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abac8fe3ef77be3e51e5b907a09305ef7">&#9670;&#160;</a></span>cellRules()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const  * <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html">morph::table::RowsSnapshot</a>&lt; Row &gt;::cellRules </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The unit registry the measure members resolve through. </p>
+<dl class="section return"><dt>Returns</dt><dd>Its address; null without one. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#ae0c3aba2b5b3545d29a333690189c063">morph::table::RowSnapshot</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01275">1275</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -347,7 +383,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a374f8c5c016078d9ba5a170668641fac">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01267">1267</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01280">1280</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -392,7 +428,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1fcea8cd9316368f1416e76fbb2ec196">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01273">1273</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01286">1286</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +484,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acb113bf1278cc664abb1463b462feed5">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01287">1287</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01300">1300</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

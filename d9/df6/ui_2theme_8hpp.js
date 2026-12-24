@@ -62,6 +62,7 @@ var ui_2theme_8hpp =
     [ "morph::ui::kMaxThemeIcons", "d9/df6/ui_2theme_8hpp.html#a924af3fbed9de8c7b9862c703533fde9", null ],
     [ "morph::ui::kFrameworkIcons", "d9/df6/ui_2theme_8hpp.html#a6442f61173529de5b999cd3c00fc847f", null ],
     [ "morph::ui::kMaxAliasChain", "d9/df6/ui_2theme_8hpp.html#a6e4b4f213f8422895388c9d7fa8fa591", null ],
+    [ "morph::ui::kMaxResolvedNodes", "d9/df6/ui_2theme_8hpp.html#adbdf35cd4fe5e262904ecf4059950699", null ],
     [ "morph::ui::detail::kPixelsPerRem", "d9/df6/ui_2theme_8hpp.html#aa75d5224e69a0ed975ce8f1494c59cc1", null ],
     [ "morph::ui::detail::kRootMember", "d9/df6/ui_2theme_8hpp.html#a9fcd03fccd6dd446042184f357ffc53d", null ],
     [ "morph::ui::detail::kKnownTokenTypes", "d9/df6/ui_2theme_8hpp.html#a3a0c31d9951cebb8942a8c36e2c4e837", null ],

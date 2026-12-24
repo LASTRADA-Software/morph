@@ -274,6 +274,8 @@ Variables</h2></td></tr>
 <tr class="memdesc:a6442f61173529de5b999cd3c00fc847f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The icon names the built-in components draw: an empty state without an icon of its own, a banner's tone, a chevron that opens and closes, a select's drop-down indicator, a close button, a date input's calendar, an overflow menu's trigger, the compact shell's navigation menu, and the chat panel's Dictate button. A bundle's icon set replaces any of them by name.  <br /></td></tr>
 <tr class="memitem:a6e4b4f213f8422895388c9d7fa8fa591" id="r_a6e4b4f213f8422895388c9d7fa8fa591"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a6e4b4f213f8422895388c9d7fa8fa591">morph::ui::kMaxAliasChain</a> = 64</td></tr>
 <tr class="memdesc:a6e4b4f213f8422895388c9d7fa8fa591"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest chain of aliases a token may resolve through.  <br /></td></tr>
+<tr class="memitem:adbdf35cd4fe5e262904ecf4059950699" id="r_adbdf35cd4fe5e262904ecf4059950699"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#adbdf35cd4fe5e262904ecf4059950699">morph::ui::kMaxResolvedNodes</a> = 65536</td></tr>
+<tr class="memdesc:adbdf35cd4fe5e262904ecf4059950699"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most JSON nodes (every value, member and element counts one) a resolved theme's tokens may hold together, inclusive: an alias inside a composite value copies its target's value, so without it each level of a small file could double the result.  <br /></td></tr>
 <tr class="memitem:aa75d5224e69a0ed975ce8f1494c59cc1" id="r_aa75d5224e69a0ed975ce8f1494c59cc1"><td class="memItemLeft">constexpr double&#160;</td><td class="memItemRight"><a class="el" href="#aa75d5224e69a0ed975ce8f1494c59cc1">morph::ui::detail::kPixelsPerRem</a> = 16.0</td></tr>
 <tr class="memdesc:aa75d5224e69a0ed975ce8f1494c59cc1"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many px a <span class="tt">rem</span> is: the default root font size, which the renderers do not change.  <br /></td></tr>
 <tr class="memitem:a9fcd03fccd6dd446042184f357ffc53d" id="r_a9fcd03fccd6dd446042184f357ffc53d"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a9fcd03fccd6dd446042184f357ffc53d">morph::ui::detail::kRootMember</a> = &quot;$root&quot;</td></tr>
@@ -313,7 +315,7 @@ Variables</h2></td></tr>
 
 <p>Tokens by their dotted path, such as <span class="tt">color.accent</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -331,7 +333,7 @@ Variables</h2></td></tr>
 
 <p>Finds a token file of the bundle by id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -376,7 +378,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00307">307</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00312">312</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +410,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00639">639</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1292,7 +1294,7 @@ template&lt;typename Read&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <code class="param">read</code> returns, or its empty value when the token is absent or of another type. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00616">616</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00621">621</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1711,6 +1713,32 @@ template&lt;typename Read&gt; </div>
 
 </div>
 </div>
+<a id="adbdf35cd4fe5e262904ecf4059950699" name="adbdf35cd4fe5e262904ecf4059950699"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adbdf35cd4fe5e262904ecf4059950699">&#9670;&#160;</a></span>kMaxResolvedNodes</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxResolvedNodes = 65536</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most JSON nodes (every value, member and element counts one) a resolved theme's tokens may hold together, inclusive: an alias inside a composite value copies its target's value, so without it each level of a small file could double the result. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aa75d5224e69a0ed975ce8f1494c59cc1" name="aa75d5224e69a0ed975ce8f1494c59cc1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa75d5224e69a0ed975ce8f1494c59cc1">&#9670;&#160;</a></span>kPixelsPerRem</h2>
 
@@ -1733,7 +1761,7 @@ template&lt;typename Read&gt; </div>
 
 <p>How many px a <span class="tt">rem</span> is: the default root font size, which the renderers do not change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00121">121</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1759,7 +1787,7 @@ template&lt;typename Read&gt; </div>
 
 <p>The member name that holds a group's own token. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1788,7 +1816,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The types the client checks; a token of another <span class="tt">$type</span> the client still knows is accepted unchecked. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1814,7 +1842,7 @@ template&lt;typename Read&gt; </div>
 
 <p>The paths of the set read as a stroke style. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00246">246</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1847,7 +1875,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The keyword tokens of the set. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1876,7 +1904,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The dimension tokens of the set that may not be negative: an inset has no meaning below zero. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1902,7 +1930,7 @@ template&lt;typename Read&gt; </div>
 
 <p>The number tokens of the set that are opacities: below 0 or above 1 draws nothing a theme could mean. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1928,7 +1956,7 @@ template&lt;typename Read&gt; </div>
 
 <p>The closed <span class="tt">ui-theme/1</span> token set, with the <span class="tt">MorphUi</span> defaults: the colour roles, the opacity and the spacing scale (<span class="tt">space.0</span> to <span class="tt">space.5</span>, one per spacing step) the built-in components read, and the semantic sets (<span class="tt">ok</span>, <span class="tt">warn</span>, <span class="tt">err</span>, <span class="tt">info</span> with <span class="tt">bg</span>, <span class="tt">border</span> and <span class="tt">dot</span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00355">355</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00360">360</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1956,7 +1984,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The <span class="tt">$type</span>s the set's kinds are read as. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00652">652</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00657">657</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>

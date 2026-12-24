@@ -442,7 +442,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The size of the <span class="tt">ok</span> reply that carries <code class="param">body</code>, exactly as <span class="tt">wire::encode</span> writes it for a request with the widest call id, computed without writing it: what decides whether a file fits one envelope. </p>
-<p>The reply's frame is measured once by encoding a reply; the body is counted by the escaping <span class="tt">wire::encode</span> applies to a string: a quote, a backslash, backspace, form feed, newline, carriage return and tab take two bytes, every other byte below 0x20 six, and every other byte, non-ASCII and invalid UTF-8 included, one. An empty body is not written at all. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The reply's frame is measured once by encoding a reply; the body is counted by the escaping <span class="tt">wire::encode</span> applies to a string: a quote, a backslash, backspace, form feed, newline, carriage return and tab take two bytes, every other byte below 0x20 six, a byte that does not start a valid UTF-8 sequence three (it is written as U+FFFD), and every other byte one. An empty body is not written at all. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">body</td><td>The reply's body. </td></tr>
   </table>

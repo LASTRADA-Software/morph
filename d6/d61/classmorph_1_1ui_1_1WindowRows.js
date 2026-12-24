@@ -11,6 +11,7 @@ var classmorph_1_1ui_1_1WindowRows =
     [ "filter", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#ae54834eca8917dc8fee19bc6430ef1d6", null ],
     [ "inferring", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#acf372d5502adc18e4aab913222d294f6", null ],
     [ "onInferred", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#ac398e2be5c4970c6a0cd27c62954c6c2", null ],
+    [ "setChannel", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#a4c95808191cdefc80c8048b4a4989fb4", null ],
     [ "release", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#a8ea54696bb03209810deb45844647987", null ],
     [ "retry", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#a49c683ff5ddc89111bb01040fd399184", null ],
     [ "error", "d6/d61/classmorph_1_1ui_1_1WindowRows.html#aad98ad7c50d67e92f89202e459bb4e97", null ],

@@ -189,7 +189,7 @@ member's
 <div class="textblock"><p>The rows of a form's <span class="tt">ObjectArray</span> field as a <span class="tt"><a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html" title="The rows of a table, as the engine reads them.">table::DataSource</a></span>, in the array's order. </p>
 <p>A row's id is its <span class="tt"><a class="el" href="../../d6/dc2/classmorph_1_1forms_1_1RowState.html#acf35d3add4e61c473ee47b71ac110ac5" title="The row&#39;s stable key (not its position).">forms::RowState::key()</a></span>. A cell is its member's encoding as a cell of the column's kind (<span class="tt"><a class="el" href="../../d3/d82/form__rows_8hpp.html#a52aed97651e2ec98472cc4fbe0967d2f" title="A member&#39;s cell: its encoding as a cell of its column&#39;s kind, empty when blank, and,...">detail::memberCell</a></span>), so sorting and filtering follow the table's rules, and the source never writes the array: a grid's order is the view's, never the record's. A change of the field's rows or of a member's draft is taken in at the next turn of the owner, and at once by <span class="tt"><a class="el" href="#a73036696efe9bbfed3a733a8c855233d" title="Takes in the field&#39;s rows as they are now, notifying what changed since they were last taken in....">sync</a></span>, which whatever reads the rows calls first: a draft change of one member notifies <span class="tt">Updated</span> for its row alone, rows added at the end or removed notify <span class="tt">Inserted</span> or <span class="tt">Removed</span>, and any other change of the rows <span class="tt">Reset</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a4b035cdbf2340d0de8d73a8fcc6ed56a" name="a4b035cdbf2340d0de8d73a8fcc6ed56a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4b035cdbf2340d0de8d73a8fcc6ed56a">&#9670;&#160;</a></span>FormRowsSource()</h2>
@@ -275,7 +275,7 @@ member's
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#a400cf26b24189c1757ee0646679655be">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00172">172</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -307,7 +307,7 @@ member's
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#aa505ca2c4569af8c95687acc1b09fe6e">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -344,7 +344,7 @@ member's
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ae85220d392336bdbe83386a4bc95df66">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00180">180</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -381,7 +381,7 @@ member's
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ad3c901aa7a9854a03fdb48bb51a7babb">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00177">177</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -411,7 +411,7 @@ member's
 <p>The form. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00188">188</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -441,7 +441,7 @@ member's
 <p>The collection's path. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, as given. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00185">185</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00192">192</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -471,7 +471,7 @@ member's
 <p>The collection field. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00196">196</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -560,7 +560,7 @@ member's
 <p>Each run's heading record, <span class="tt">{key, count, first, last, items}</span> with its heading key in <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a274e58773d2fecb277b3de5c4c62c6a9" title="The field of a table&#39;s heading entry that holds the heading row&#39;s key; the rest of the entry is the r...">detail::kGroupHeadingField</a></span>, by run index, as of the rows last taken in. </p>
 <dl class="section return"><dt>Returns</dt><dd>They; none while the rows are not grouped. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -590,7 +590,7 @@ member's
 <p>How many times the rows were read whole into a snapshot: once at construction and once per change taken in, whatever reads the rows in between. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00212">212</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>

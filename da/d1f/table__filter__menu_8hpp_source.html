@@ -627,7 +627,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/d1f/table__
 <div class="line"><a id="l00474" name="l00474"></a><span class="lineno">  474</span>    <span class="comment">// earlier search reaches the values whose text contains it, folded.</span></div>
 <div class="line"><a id="l00475" name="l00475"></a><span class="lineno">  475</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> tickedNow(FilterMenuState <span class="keyword">const</span>&amp; state, table::DistinctValue <span class="keyword">const</span>&amp; value);</div>
 <div class="line"><a id="l00476" name="l00476"></a><span class="lineno">  476</span> </div>
-<div class="line"><a id="l00477" name="l00477"></a><span class="lineno">  477</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> readGroup(FilterMenuState&amp; next, table::GroupFilter <span class="keyword">const</span>&amp; group);</div>
+<div class="line"><a id="l00477" name="l00477"></a><span class="lineno">  477</span>    <span class="keywordtype">void</span> readGroup(FilterMenuState&amp; next, table::GroupFilter <span class="keyword">const</span>&amp; group) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l00478" name="l00478"></a><span class="lineno">  478</span> </div>
 <div class="line"><a id="l00479" name="l00479"></a><span class="lineno">  479</span>    <span class="keywordtype">void</span> touch() <span class="keyword">const</span>;</div>
 <div class="line"><a id="l00480" name="l00480"></a><span class="lineno">  480</span> </div>

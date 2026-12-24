@@ -5,6 +5,7 @@ var value_8hpp =
     [ "morph::ui::Quantity", "d8/d23/structmorph_1_1ui_1_1Quantity.html", "d8/d23/structmorph_1_1ui_1_1Quantity" ],
     [ "morph::ui::Value", "da/d54/classmorph_1_1ui_1_1Value.html", "da/d54/classmorph_1_1ui_1_1Value" ],
     [ "morph::ui::Type", "df/d58/structmorph_1_1ui_1_1Type.html", "df/d58/structmorph_1_1ui_1_1Type" ],
+    [ "morph::ui::detail::WholeDocumentOpts", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts.html", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts" ],
     [ "morph::ui::Json", "d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b", null ],
     [ "morph::ui::ValueList", "d6/dda/value_8hpp.html#a5bc161239292773472a840de4f8ffe7e", null ],
     [ "morph::ui::ValueRecord", "d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767", null ],

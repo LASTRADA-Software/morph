@@ -331,6 +331,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a6abd55357e2c7486d976995d7e2a201d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Days since 1970-01-01 of a civil date.  <br /></td></tr>
 <tr class="memitem:a06d38e66abf37444cbc103866070452e" id="r_a06d38e66abf37444cbc103866070452e"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a06d38e66abf37444cbc103866070452e">morph::table::detail::isoDate</a> (std::int64_t days)</td></tr>
 <tr class="memdesc:a06d38e66abf37444cbc103866070452e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date as <span class="tt">YYYY-MM-DD</span>.  <br /></td></tr>
+<tr class="memitem:a312e907efdd4f7063ef36d7e9ce37ff5" id="r_a312e907efdd4f7063ef36d7e9ce37ff5"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a312e907efdd4f7063ef36d7e9ce37ff5">morph::table::detail::exactDecimal</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> value)</td></tr>
+<tr class="memdesc:a312e907efdd4f7063ef36d7e9ce37ff5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A decimal written out to every place its value has, when it has finitely many within <span class="tt"><a class="el" href="../../d1/de8/rational_8hpp.html#a9205dc1c167f522dc22f8422c5749a1d" title="Largest decimal precision the type supports: 10^18 is the greatest power of ten that fits in std::int...">math::kMaxDecimalPlaces</a></span>; else to its own places.  <br /></td></tr>
 <tr class="memitem:a7cd00db0fe638ec4db4b8ab4c66d45eb" id="r_a7cd00db0fe638ec4db4b8ab4c66d45eb"><td class="memItemLeft">MORPH_API std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a7cd00db0fe638ec4db4b8ab4c66d45eb">morph::table::detail::dayOfSeconds</a> (std::int64_t seconds)</td></tr>
 <tr class="memdesc:a7cd00db0fe638ec4db4b8ab4c66d45eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The day a date-time falls on, in UTC.  <br /></td></tr>
 <tr class="memitem:ae934eadbfa2e1b0ad6e57d9ee0fda95b" id="r_ae934eadbfa2e1b0ad6e57d9ee0fda95b"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae934eadbfa2e1b0ad6e57d9ee0fda95b">morph::table::detail::isoDateTime</a> (std::int64_t seconds)</td></tr>
@@ -444,7 +446,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01021">1021</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01030">1030</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -470,7 +472,7 @@ template&lt;typename V&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01072">1072</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01081">1081</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -496,7 +498,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01176">1176</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01185">1185</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -522,7 +524,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01226">1226</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01235">1235</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -625,7 +627,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01587">1587</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01600">1600</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -659,7 +661,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01612">1612</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01625">1625</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1764,6 +1766,40 @@ template&lt;typename Row&gt; </div>
 
 </div>
 </div>
+<a id="a312e907efdd4f7063ef36d7e9ce37ff5" name="a312e907efdd4f7063ef36d7e9ce37ff5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a312e907efdd4f7063ef36d7e9ce37ff5">&#9670;&#160;</a></span>exactDecimal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::table::detail::exactDecimal </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a></td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A decimal written out to every place its value has, when it has finitely many within <span class="tt">math::kMaxDecimalPlaces</span>; else to its own places. </p>
+<p>The text a filter operand takes, so that the exact comparison it feeds matches the value it came from: a product or quotient can carry fewer places than its value needs. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its decimal text. </dd></dl>
+
+</div>
+</div>
 <a id="a7cd00db0fe638ec4db4b8ab4c66d45eb" name="a7cd00db0fe638ec4db4b8ab4c66d45eb"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7cd00db0fe638ec4db4b8ab4c66d45eb">&#9670;&#160;</a></span>dayOfSeconds()</h2>
 
@@ -1926,7 +1962,7 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00802">802</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00811">811</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2356,7 +2392,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The groups; none when the row type declares none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01041">1041</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01050">1050</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2394,7 +2430,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01078">1078</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01087">1087</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2438,7 +2474,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell: an <span class="tt">int64</span>, or text that an integer column reads as invalid when no <span class="tt">int64</span> holds the value (rather than a wrapped negative number). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01110">1110</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01119">1119</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2482,7 +2518,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01125">1125</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01134">1134</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2531,7 +2567,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell; a <span class="tt">MeasureValue</span> whose id <code class="param">units</code> does not hold is a measure of <span class="tt">kUnknownUnit</span>, an invalid cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01146">1146</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01155">1155</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2569,7 +2605,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The readers. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01182">1182</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01191">1191</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2613,7 +2649,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01197">1197</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01206">1206</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2668,7 +2704,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The refused levels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01426">1426</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01439">1439</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2729,7 +2765,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The levels, sorted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01445">1445</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01458">1458</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2808,7 +2844,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The page, or the typed error the client shows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01477">1477</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01490">1490</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2857,7 +2893,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when it is left out. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02507">2507</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02544">2544</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

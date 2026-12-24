@@ -143,6 +143,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aa16caf2cef35aeba99f5c506e909a099"><td class="mdescLeft">&#160;</td><td class="mdescRight">Binds through the wrapped dispatcher.  <br /></td></tr>
 <tr class="memitem:a929059a2e9ada890ae15707756e71386" id="r_a929059a2e9ada890ae15707756e71386"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a929059a2e9ada890ae15707756e71386">replay</a> ()</td></tr>
 <tr class="memdesc:a929059a2e9ada890ae15707756e71386"><td class="mdescLeft">&#160;</td><td class="mdescRight">Re-sends the held calls, oldest first, one at a time; each caller's completion settles with its replay. A call that still cannot reach the server stops the replay and stays held, with every call after it. Nothing happens while a replay is already running.  <br /></td></tr>
+<tr class="memitem:ae8daafab9b719c577d88efaa59ae607f" id="r_ae8daafab9b719c577d88efaa59ae607f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae8daafab9b719c577d88efaa59ae607f">principalChanged</a> ()</td></tr>
+<tr class="memdesc:ae8daafab9b719c577d88efaa59ae607f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rejects every held call with a <span class="tt"><a class="el" href="../../d1/d95/classmorph_1_1model_1_1ActionRefusal.html" title="The exception an action throws to refuse itself with a code the client can word.">model::ActionRefusal</a></span> of <span class="tt"><a class="el" href="#ac76ca3ca4601913a1e4e63369a57a2e3" title="The code of the refusal a held call is rejected with once another principal is signed in.">kPrincipalChangedCode</a></span>: another principal is signed in, or none, and must not send what this one made. Call it before the new session is installed.  <br /></td></tr>
 <tr class="memitem:accc5e1d411667a3e6f05047aa512a254" id="r_accc5e1d411667a3e6f05047aa512a254"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#accc5e1d411667a3e6f05047aa512a254">held</a> () const noexcept</td></tr>
 <tr class="memdesc:accc5e1d411667a3e6f05047aa512a254"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many calls are held.  <br /></td></tr>
 <tr class="memitem:a9264e8a16ec67f36330883f6b031bfd7" id="r_a9264e8a16ec67f36330883f6b031bfd7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9264e8a16ec67f36330883f6b031bfd7">setOnHeld</a> (std::function&lt; void(std::size_t)&gt; observer)</td></tr>
@@ -156,15 +158,21 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
 &#160;</td><td class="memItemRight"><b>Dispatcher</b> (Dispatcher &amp;&amp;)=delete</td></tr>
 <tr class="memitem:a1429a05c44e7e570feb4e15b0b546693 pub_methods_classmorph_1_1ui_1_1Dispatcher" id="r_a1429a05c44e7e570feb4e15b0b546693"><td class="memItemLeft">
 Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher &amp;&amp;)=delete</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:ac76ca3ca4601913a1e4e63369a57a2e3" id="r_ac76ca3ca4601913a1e4e63369a57a2e3"><td class="memItemLeft">static constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#ac76ca3ca4601913a1e4e63369a57a2e3">kPrincipalChangedCode</a> = &quot;morph.offline.principalChanged&quot;</td></tr>
+<tr class="memdesc:ac76ca3ca4601913a1e4e63369a57a2e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The code of the refusal a held call is rejected with once another principal is signed in.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A <span class="tt"><a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html" title="The interpreter&#39;s view of the bridge: binds a model by its type id, privately or to a shared instance...">Dispatcher</a></span> that holds a queued call the server cannot be reached for, and replays it on reconnect. </p>
 <p>A call made with <span class="tt"><a class="el" href="../../df/dd1/structmorph_1_1ui_1_1CallOptions.html#a360fe8bc334291e1df3e62947febca5b" title="The mutation declares &quot;offline&quot;: &quot;queue&quot;: a dispatcher with an offline queue holds a call that cannot...">CallOptions::queueOffline</a></span> goes through the wrapped dispatcher. When it fails with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> it is held, and the completion the caller has stays pending: the mutation stays <span class="tt">pending</span> and its elements <span class="tt">stale</span>. Once anything is held, a later queued call joins the back of the queue without being tried, so the server sees the calls in the order they were made. <span class="tt"><a class="el" href="#a929059a2e9ada890ae15707756e71386" title="Re-sends the held calls, oldest first, one at a time; each caller&#39;s completion settles with its repla...">replay</a></span> re-sends the held calls, oldest first and one at a time, and settles each caller's completion with the replay's reply or failure; a replay that cannot reach the server either stops the replay and stays held for the next one. A call without <span class="tt">queueOffline</span>, and an evaluation, are never held: offline, they fail at once.</p>
 <p>Only a call that was never sent is held. <span class="tt"><a class="el" href="../../d9/d64/structmorph_1_1backend_1_1DisconnectedAfterSendError.html" title="Thrown to a call that was already sent when its transport dropped before the reply arrived: the serve...">backend::DisconnectedAfterSendError</a></span> says the call reached the transport before it dropped, so the server may have applied it: the caller's completion rejects with it, on the first send and on a replay alike, and a replay goes on with the calls behind it. Sending it again could apply it twice.</p>
 <p>A wrapped channel that throws from <span class="tt">execute</span> has failed the call, as one whose completion rejects has: a queued call's caller is told through its completion, <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> holds the call, and during a replay the calls behind it go on.</p>
+<p>A held call belongs to the principal who made it, and a replay goes out under whoever is signed in then. So <span class="tt"><a class="el" href="#ae8daafab9b719c577d88efaa59ae607f" title="Rejects every held call with a model::ActionRefusal of kPrincipalChangedCode: another principal is si...">principalChanged</a></span> rejects every held call instead of keeping it for the next principal, and a call on its way at that moment is rejected, not held, when it turns out not to have reached the server.</p>
 <p>Single-threaded: every call, and <span class="tt"><a class="el" href="#a929059a2e9ada890ae15707756e71386" title="Re-sends the held calls, oldest first, one at a time; each caller&#39;s completion settles with its repla...">replay</a></span>, runs on the owner the replies are delivered on. Held calls keep their channel, and with it the model binding, until they settle. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00045">45</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ad52821e6d32df257af7ff7fbad0dd9c1" name="ad52821e6d32df257af7ff7fbad0dd9c1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad52821e6d32df257af7ff7fbad0dd9c1">&#9670;&#160;</a></span>QueueingDispatcher()</h2>
@@ -202,7 +210,7 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00050">50</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +260,7 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
 
 <p>Implements <a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html#a9766e5fd803e097af301ec552cef981a">morph::ui::Dispatcher</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 
 </div>
 </div>
@@ -281,7 +289,37 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
 
 <p>Re-sends the held calls, oldest first, one at a time; each caller's completion settles with its replay. A call that still cannot reach the server stops the replay and stays held, with every call after it. Nothing happens while a replay is already running. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae8daafab9b719c577d88efaa59ae607f" name="ae8daafab9b719c577d88efaa59ae607f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae8daafab9b719c577d88efaa59ae607f">&#9670;&#160;</a></span>principalChanged()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::QueueingDispatcher::principalChanged </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Rejects every held call with a <span class="tt"><a class="el" href="../../d1/d95/classmorph_1_1model_1_1ActionRefusal.html" title="The exception an action throws to refuse itself with a code the client can word.">model::ActionRefusal</a></span> of <span class="tt"><a class="el" href="#ac76ca3ca4601913a1e4e63369a57a2e3" title="The code of the refusal a held call is rejected with once another principal is signed in.">kPrincipalChangedCode</a></span>: another principal is signed in, or none, and must not send what this one made. Call it before the new session is installed. </p>
+<p>A call whose replay is under way was sent for the principal who made it, and settles with its reply. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 
 </div>
 </div>
@@ -311,7 +349,7 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
 <p>How many calls are held. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 
 </div>
 </div>
@@ -346,7 +384,34 @@ Dispatcher &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Dispatcher
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="ac76ca3ca4601913a1e4e63369a57a2e3" name="ac76ca3ca4601913a1e4e63369a57a2e3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac76ca3ca4601913a1e4e63369a57a2e3">&#9670;&#160;</a></span>kPrincipalChangedCode</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::QueueingDispatcher::kPrincipalChangedCode = &quot;morph.offline.principalChanged&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The code of the refusal a held call is rejected with once another principal is signed in. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d2/de0/queueing__dispatcher_8hpp_source.html">queueing_dispatcher.hpp</a>.</p>
 
 </div>
 </div>

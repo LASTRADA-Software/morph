@@ -139,13 +139,18 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a8f9167814bef6bf3cfab4808ee1dc7b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entry of <code class="param">key</code> valid for <code class="param">snapshot</code> and <code class="param">levels</code>, computing it when there is none.  <br /></td></tr>
 <tr class="memitem:a593f86970b5e743a3f049969a115ed63" id="r_a593f86970b5e743a3f049969a115ed63"><td class="memItemLeft"><a class="el" href="../../d9/d7c/structmorph_1_1table_1_1ViewCacheStats.html">ViewCacheStats</a>&#160;</td><td class="memItemRight"><a class="el" href="#a593f86970b5e743a3f049969a115ed63">stats</a> () const</td></tr>
 <tr class="memdesc:a593f86970b5e743a3f049969a115ed63"><td class="mdescLeft">&#160;</td><td class="mdescRight">The counters.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:abef8147e996305f77fbf2aad531b88d4" id="r_abef8147e996305f77fbf2aad531b88d4"><td class="memItemLeft">static std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#abef8147e996305f77fbf2aad531b88d4">overheadBytes</a> (<a class="el" href="../../d3/d5a/structmorph_1_1table_1_1ViewKey.html">ViewKey</a> const &amp;key) noexcept</td></tr>
+<tr class="memdesc:abef8147e996305f77fbf2aad531b88d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">What an entry under <code class="param">key</code> counts besides its view: the entry itself and the key, which is held twice.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The server's computed views, across its tables, bounded by <span class="tt"><a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html#a22fd7270bed7c642dd07bfc431d48d55" title="The most bytes the cached views hold, across the server&#39;s tables, before the least recently used go....">ViewCacheOptions::maxBytes</a></span>. </p>
 <p>Thread-safe. An entry is found under a mutex and computed outside it, on the calling thread; requests for the same key, snapshot identity and order-level generations while it is computed wait for that computation. The mutex is held for bookkeeping alone: an entry that leaves the cache is released after it.</p>
-<p><span class="tt"><a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html#a22fd7270bed7c642dd07bfc431d48d55" title="The most bytes the cached views hold, across the server&#39;s tables, before the least recently used go....">ViewCacheOptions::maxBytes</a></span> bounds what the entries themselves hold (<span class="tt"><a class="el" href="../../d4/d31/classmorph_1_1table_1_1ViewEntry.html#a07457a734c43f429c85520fe2eddaf66" title="What the entry holds.">ViewEntry::bytes</a></span>), not the snapshots they keep alive: an entry over an old snapshot holds that snapshot's rows until the entry is evicted or found invalid. </p>
+<p><span class="tt"><a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html#a22fd7270bed7c642dd07bfc431d48d55" title="The most bytes the cached views hold, across the server&#39;s tables, before the least recently used go....">ViewCacheOptions::maxBytes</a></span> bounds what the entries themselves hold (<span class="tt"><a class="el" href="../../d4/d31/classmorph_1_1table_1_1ViewEntry.html#a07457a734c43f429c85520fe2eddaf66" title="What the entry holds.">ViewEntry::bytes</a></span>) and what keeping each costs (<span class="tt"><a class="el" href="#abef8147e996305f77fbf2aad531b88d4" title="What an entry under key counts besides its view: the entry itself and the key, which is held twice.">ViewCache::overheadBytes</a></span>), so that views without rows are bounded too. It does not bound the snapshots they keep alive: an entry over an old snapshot holds that snapshot's rows until the entry is evicted or found invalid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a1d909c2095bdc95fe2c162ac4e9003f1" name="a1d909c2095bdc95fe2c162ac4e9003f1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1d909c2095bdc95fe2c162ac4e9003f1">&#9670;&#160;</a></span>Found</h2>
@@ -161,7 +166,7 @@ Public Member Functions</h2></td></tr>
 
 <p>The result of a find. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00157">157</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -197,7 +202,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -245,7 +250,7 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The entry of <code class="param">key</code> valid for <code class="param">snapshot</code> and <code class="param">levels</code>, computing it when there is none. </p>
-<p>An entry whose snapshot has the identity of <code class="param">snapshot</code> and whose every level generation equals <code class="param">levels'</code> is a hit. Any other entry of the key is dropped, unless the request is not at least as new as it in every part (its <code class="param">newness</code> and each order level's generation): such a request computes its view without displacing the entry. A miss joins a running computation of the same key, identity and generations, or computes on the calling thread, calling <span class="tt"><a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html#a52edfc46559ab9246e502858c6be31fd" title="Called on the computing thread at the start of each computation; empty calls nothing.">ViewCacheOptions::onCompute</a></span> first. A failed computation is not cached, and an entry replaces the key's only when it is at least as new. Entries this call evicts or drops are released after the mutex is. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>An entry whose snapshot has the identity and the cell rules of <code class="param">snapshot</code> and whose every level generation equals <code class="param">levels'</code> is a hit. Any other entry of the key is dropped, unless the request is not at least as new as it in every part (its <code class="param">newness</code> and each order level's generation): such a request computes its view without displacing the entry. A miss joins a running computation of the same key, identity and generations, or computes on the calling thread, calling <span class="tt"><a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html#a52edfc46559ab9246e502858c6be31fd" title="Called on the computing thread at the start of each computation; empty calls nothing.">ViewCacheOptions::onCompute</a></span> first. A failed computation is not cached, and an entry replaces the key's only when it is at least as new. Entries this call evicts or drops are released after the mutex is. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">key</td><td>The view's key. </td></tr>
     <tr><td class="paramname">snapshot</td><td>The rows the view is of: the table's pinned source snapshot. </td></tr>
@@ -256,6 +261,42 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The entry, or what the computation refused. </dd></dl>
+
+</div>
+</div>
+<a id="abef8147e996305f77fbf2aad531b88d4" name="abef8147e996305f77fbf2aad531b88d4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abef8147e996305f77fbf2aad531b88d4">&#9670;&#160;</a></span>overheadBytes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::ViewCache::overheadBytes </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/d5a/structmorph_1_1table_1_1ViewKey.html">ViewKey</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What an entry under <code class="param">key</code> counts besides its view: the entry itself and the key, which is held twice. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The view's key. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The bytes. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -285,7 +326,7 @@ Public Member Functions</h2></td></tr>
 <p>The counters. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the cache has done, and the bytes it holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00194">194</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>

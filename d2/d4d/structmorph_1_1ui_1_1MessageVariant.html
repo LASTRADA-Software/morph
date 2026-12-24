@@ -126,18 +126,62 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/d4d/structm
 
 <p><code>#include &lt;<a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
+Public Member Functions</h2></td></tr>
+<tr class="memitem:a436974902d411a9e0694639220474eb6" id="r_a436974902d411a9e0694639220474eb6"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a436974902d411a9e0694639220474eb6">isCatchAll</a> (std::size_t index) const</td></tr>
+<tr class="memdesc:a436974902d411a9e0694639220474eb6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the key for selector <code class="param">index</code> is the catch-all.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:afa869a73f64cccc20e0c686f37aa4e74" id="r_afa869a73f64cccc20e0c686f37aa4e74"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afa869a73f64cccc20e0c686f37aa4e74">keys</a></td></tr>
-<tr class="memdesc:afa869a73f64cccc20e0c686f37aa4e74"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys, one per selector.  <br /></td></tr>
+<tr class="memdesc:afa869a73f64cccc20e0c686f37aa4e74"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys, one per selector, as their text: the quoted key <span class="tt">|*|</span> and the catch-all <span class="tt">*</span> are both <span class="tt">*</span>.  <br /></td></tr>
 <tr class="memitem:abeaa7c6cd11c389482a133bba669c9cd" id="r_abeaa7c6cd11c389482a133bba669c9cd"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d8/d99/structmorph_1_1ui_1_1MessagePart.html">MessagePart</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abeaa7c6cd11c389482a133bba669c9cd">pattern</a></td></tr>
 <tr class="memdesc:abeaa7c6cd11c389482a133bba669c9cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pattern shown when the variant is selected.  <br /></td></tr>
+<tr class="memitem:a49754d0ae19dfc87f60f4f920534e950" id="r_a49754d0ae19dfc87f60f4f920534e950"><td class="memItemLeft">std::vector&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a49754d0ae19dfc87f60f4f920534e950">catchAll</a></td></tr>
+<tr class="memdesc:a49754d0ae19dfc87f60f4f920534e950"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the key at each index is the catch-all <span class="tt">*</span> rather than a literal; an index past its end is a literal.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One variant of a <span class="tt">.match</span>: a key per selector (<span class="tt">*</span> is the catch-all) and its pattern. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00327">327</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a436974902d411a9e0694639220474eb6" name="a436974902d411a9e0694639220474eb6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a436974902d411a9e0694639220474eb6">&#9670;&#160;</a></span>isCatchAll()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::MessageVariant::isCatchAll </td>
+          <td>(</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>index</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the key for selector <code class="param">index</code> is the catch-all. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">index</td><td>The selector's index. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>True for the unquoted <span class="tt">*</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00339">339</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="afa869a73f64cccc20e0c686f37aa4e74" name="afa869a73f64cccc20e0c686f37aa4e74"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afa869a73f64cccc20e0c686f37aa4e74">&#9670;&#160;</a></span>keys</h2>
 
@@ -150,7 +194,7 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The keys, one per selector. </p>
+<p>The keys, one per selector, as their text: the quoted key <span class="tt">|*|</span> and the catch-all <span class="tt">*</span> are both <span class="tt">*</span>. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00329">329</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
 
@@ -171,6 +215,24 @@ Public Attributes</h2></td></tr>
 <p>The pattern shown when the variant is selected. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a49754d0ae19dfc87f60f4f920534e950" name="a49754d0ae19dfc87f60f4f920534e950"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a49754d0ae19dfc87f60f4f920534e950">&#9670;&#160;</a></span>catchAll</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;bool&gt; morph::ui::MessageVariant::catchAll</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the key at each index is the catch-all <span class="tt">*</span> rather than a literal; an index past its end is a literal. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00334">334</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
 
 </div>
 </div>

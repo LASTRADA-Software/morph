@@ -378,7 +378,7 @@ Variables</h2></td></tr>
 <div class="line">    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::array optionalFields{std::string_view{<span class="stringliteral">&quot;moisture&quot;</span>}};</div>
 <div class="line">    [[nodiscard]] <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">validate</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a>(*<span class="keyword">this</span>); }</div>
 <div class="line">};</div>
-<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l04243">forms.hpp:4243</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l04281">forms.hpp:4281</a></div></div>
 <div class="ttc" id="aquery_8hpp_html_ae93ef5c4abccbddcfd26a0a68797030b"><div class="ttname"><a href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">morph::table::validate</a></div><div class="ttdeci">MORPH_API std::expected&lt; TableQuery, TableError &gt; validate(TableQuery query, std::span&lt; ColumnInfo const &gt; columns, QueryLimits const &amp;limits={}, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead={}, std::span&lt; ColumnGroupInfo const &gt; groups={})</div><div class="ttdoc">Checks query against the table&#39;s columns and limits.</div></div>
 </div><!-- fragment --></dd></dl>
 <dl class="section user"><dt>Declaring computed fields</dt><dd>A derived, read-only field is declared with a <span class="tt">static constexpr</span> map from a destination member to its declared input members and a pure derivation: <div class="fragment"><div class="line"><span class="keyword">struct </span>LineItem {</div>
@@ -1557,7 +1557,7 @@ template&lt;typename A&gt; </div>
 
 <p>Rounds every <span class="tt">Quantity</span> member of <code class="param">action</code>, and of every nested aggregate in it, to its <b>declared</b> precision, so the stored value matches the precision the schema advertises via <span class="tt">x-decimalPlaces</span>. </p>
 <p>The walk descends into the shapes the schema describes members of: a nested struct member, each element of a <span class="tt">std::vector</span> of them (a grid's rows), and either of those inside an engaged <span class="tt">std::optional</span> (<span class="tt">detail::forEachNested</span>).</p>
-<p>A wire payload carries each <span class="tt">Quantity</span> with its own runtime <span class="tt">dp</span>, which a client may set to anything. Left alone, the field is stored at the client's <span class="tt">dp</span>, silently contradicting the schema's <span class="tt">x-decimalPlaces</span> (which is the field's compile-time <em>declared</em> precision, <span class="tt">Quantity&lt;U, Dec&gt;::declaredDecimals</span>). Calling this on the decode path — right after <span class="tt">ActionTraits&lt;A&gt;::fromJson</span> and before dispatch — rounds each <span class="tt">Quantity</span> to <span class="tt">declaredPrecision()</span> so the two agree. <span class="tt">atDeclaredPrecision()</span> performs an <b>exact <span class="tt">Rational</span> re-rounding</b> (half away from zero, the rule the decimal formatter uses), so the value a handler stores is the value the form displays — not a finer one hidden behind a coarser tag. An empty <span class="tt">Quantity</span> is left empty; non-<span class="tt">Quantity</span> members are untouched.</p>
+<p>A wire payload carries each <span class="tt">Quantity</span> with its own runtime <span class="tt">dp</span>, which a client may set to anything. Left alone, the field is stored at the client's <span class="tt">dp</span>, silently contradicting the schema's <span class="tt">x-decimalPlaces</span> (which is the field's compile-time <em>declared</em> precision, <span class="tt">Quantity&lt;U, Dec&gt;::declaredDecimals</span>). Calling this on the decode path — right after <span class="tt">ActionTraits&lt;A&gt;::fromJson</span> and before dispatch — rounds each <span class="tt">Quantity</span> to <span class="tt">declaredPrecision()</span> so the two agree. A value one of the field's <span class="tt">x-unitAlternatives</span> states exactly at that unit's own places is kept instead (<span class="tt">detail::storedPrecision</span>): the form accepted it as entered. <span class="tt">atDeclaredPrecision()</span> performs an <b>exact <span class="tt">Rational</span> re-rounding</b> (half away from zero, the rule the decimal formatter uses), so the value a handler stores is the value the form displays — not a finer one hidden behind a coarser tag. An empty <span class="tt">Quantity</span> is left empty; non-<span class="tt">Quantity</span> members are untouched.</p>
 <p>This is the enforcement half of the <span class="tt">x-decimalPlaces</span> contract: the schema advertises the declared precision and the dispatch path stores at that precision, rather than honouring whatever <span class="tt">dp</span> the client sent. Precision beyond the declared amount is therefore <b>discarded, not hidden</b> — that is the point, and it is why the operation normalises rather than rejects: the same call also lands on server-derived <span class="tt">Quantity</span> values (see <span class="tt">recomputeOne</span>), which routinely carry more decimals than the destination field declares. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>Action type (a reflectable aggregate). </td></tr>
@@ -1571,7 +1571,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04065">4065</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04103">4103</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1615,7 +1615,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The path of the first out-of-bounds <span class="tt">Quantity</span> encountered (in declaration order, depth first): its wire name for a top-level member, <span class="tt">nested.mass</span> for a member of a nested struct and <span class="tt">rows[0].share</span> for a member of a vector's element; or <span class="tt">std::nullopt</span> when every <span class="tt">Quantity</span> is within its declared bounds (or the unit declares none). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04202">4202</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04240">4240</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1664,7 +1664,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04216">4216</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04254">4254</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1710,7 +1710,7 @@ itself valid" writes that in its own <span class="tt">validate()</span> alongsid
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no required empty-capable field is empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04243">4243</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04281">4281</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1757,7 +1757,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no declared bound is violated, and trivially <span class="tt">true</span> for an action that declares no <span class="tt">fieldMetadata</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04294">4294</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04332">4332</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1801,7 +1801,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04335">4335</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04373">4373</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1845,7 +1845,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04354">4354</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04392">4392</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1896,7 +1896,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04406">4406</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04444">4444</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>

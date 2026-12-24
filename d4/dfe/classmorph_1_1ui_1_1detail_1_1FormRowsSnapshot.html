@@ -160,6 +160,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:acb113bf1278cc664abb1463b462feed5 pub_methods_classmorph_1_1table_1_1RowSnapshot"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands rows <span class="tt">[first, last)</span> of <code class="param">column</code> to <code class="param">sink</code>.  <br /></td></tr>
 <tr class="memitem:a579273232a741ae71a4c4d46b07eb8b0 pub_methods_classmorph_1_1table_1_1RowSnapshot" id="r_a579273232a741ae71a4c4d46b07eb8b0"><td class="memItemLeft">virtual void const *&#160;</td><td class="memItemRight"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0">identity</a> () const</td></tr>
 <tr class="memdesc:a579273232a741ae71a4c4d46b07eb8b0 pub_methods_classmorph_1_1table_1_1RowSnapshot"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the rows are, as an address: two snapshots with one identity hold the same rows.  <br /></td></tr>
+<tr class="memitem:ae0c3aba2b5b3545d29a333690189c063 pub_methods_classmorph_1_1table_1_1RowSnapshot" id="r_ae0c3aba2b5b3545d29a333690189c063"><td class="memItemLeft">virtual <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *&#160;</td><td class="memItemRight"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#ae0c3aba2b5b3545d29a333690189c063">cellRules</a> () const</td></tr>
+<tr class="memdesc:ae0c3aba2b5b3545d29a333690189c063 pub_methods_classmorph_1_1table_1_1RowSnapshot"><td class="mdescLeft">&#160;</td><td class="mdescRight">What besides the rows decides their cells: the unit registry a measure resolves through. A cache of views compares it beside <span class="tt"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0" title="What the rows are, as an address: two snapshots with one identity hold the same rows.">identity</a></span>, so a view sorted or filtered under one registry is never served for the same rows under its successor.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
@@ -178,7 +180,7 @@ Additional Inherited Members</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The rows of a form's collection as a snapshot: each row's key, its cells and its record. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a89a6173b168fd23d68dcbd2a0239b745" name="a89a6173b168fd23d68dcbd2a0239b745"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a89a6173b168fd23d68dcbd2a0239b745">&#9670;&#160;</a></span>FormRowsSnapshot()</h2>
@@ -234,7 +236,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -267,7 +269,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acc7423bfd8cab484be50b5974427d423">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -305,7 +307,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a374f8c5c016078d9ba5a170668641fac">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -348,7 +350,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1fcea8cd9316368f1416e76fbb2ec196">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +386,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The record. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -414,7 +416,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Every row's cells. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, by row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -444,7 +446,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Every row's record. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, by row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00108">108</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00115">115</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +476,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Every row's key. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, in the array's order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -504,7 +506,7 @@ Additional Inherited Members</h2></td></tr>
 <p>Each run's heading record. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, by run index. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d82/form__rows_8hpp_source.html#l00123">123</a> of file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 
 </div>
 </div>

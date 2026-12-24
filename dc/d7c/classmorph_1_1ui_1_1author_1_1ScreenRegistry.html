@@ -135,6 +135,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ab8bea8edd3c574d9d71de3c9bdabafa5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a screen and keeps its refusal rather than returning it, for registration at static initialisation, where nothing could report it; a server's test asserts <span class="tt"><a class="el" href="#a518f5c77de94de8e16abd89fc4396792" title="The refusals enroll kept.">refusals()</a></span> is empty and <span class="tt"><a class="el" href="#a38b041b02e41c054040e9a6b5545ffac" title="How many enrolments failed without a refusal to keep, because something threw outside the builder.">lost()</a></span> is zero.  <br /></td></tr>
 <tr class="memitem:ad6b47f1c82f5c2c1bcaa6dda541ffaae" id="r_ad6b47f1c82f5c2c1bcaa6dda541ffaae"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad6b47f1c82f5c2c1bcaa6dda541ffaae">enroll</a> (<a class="el" href="../../d4/d0c/classmorph_1_1ui_1_1author_1_1Screen.html">Screen</a> const &amp;screen) noexcept</td></tr>
 <tr class="memdesc:ad6b47f1c82f5c2c1bcaa6dda541ffaae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a screen and keeps its refusal rather than returning it.  <br /></td></tr>
+<tr class="memitem:a737435c63f4ba100a7275605b05fb924" id="r_a737435c63f4ba100a7275605b05fb924"><td class="memTemplParams" colspan="2">template&lt;std::invocable Make&gt; </td></tr>
+<tr class="memitem:a737435c63f4ba100a7275605b05fb924 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a737435c63f4ba100a7275605b05fb924">defer</a> (Make make) noexcept</td></tr>
+<tr class="memdesc:a737435c63f4ba100a7275605b05fb924"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps a screen's factory, which <span class="tt"><a class="el" href="#ab8bea8edd3c574d9d71de3c9bdabafa5" title="Registers a screen and keeps its refusal rather than returning it, for registration at static initial...">enroll</a></span> runs at the first read of the registry rather than now: what <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a64c74fd59d10dad228e7da1ac4bc79bf" title="Enrols a screen into the process&#39;s registry at static initialisation. A refusal is kept in screenRegi...">MORPH_REGISTER_SCREEN</a></span> runs at static initialisation, where making a screen that names an action would resolve the process's registries before every model and action has registered.  <br /></td></tr>
 <tr class="memitem:a38b041b02e41c054040e9a6b5545ffac" id="r_a38b041b02e41c054040e9a6b5545ffac"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a38b041b02e41c054040e9a6b5545ffac">lost</a> () const noexcept</td></tr>
 <tr class="memdesc:a38b041b02e41c054040e9a6b5545ffac"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many enrolments failed without a refusal to keep, because something threw outside the builder.  <br /></td></tr>
 <tr class="memitem:a116e64fb28a0d1a1d0b6cea27d066271" id="r_a116e64fb28a0d1a1d0b6cea27d066271"><td class="memItemLeft"><a class="el" href="../../d2/dc8/structmorph_1_1ui_1_1author_1_1RegisteredScreen.html">RegisteredScreen</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a116e64fb28a0d1a1d0b6cea27d066271">find</a> (std::string_view screenId) const</td></tr>
@@ -150,7 +153,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>The screens of an application, each validated once when it is registered. </p>
 <p>Registration emits a screen's JSON once, loads it with <span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#a76e8aa9369b168da3613fafebbc10f81" title="Parses JSON text as a UI document and runs its load-time validation.">loadDocumentText</a></span> and the registry's catalog — the facts of every model and action the registered screens name, the screen's own first — and then runs <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a627ec0d99a753bf37dfe8004117530bc" title="The accessibility rules of spec 5 §11, which registration runs after the load-time validation.">checkAccessibility</a></span>. A screen that fails is not registered. The load is recorded (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f" title="A catalog that answers as catalog does and writes every question and its answer into record.">recordingCatalog</a></span>), so a <span class="tt"><a class="el" href="../../d0/dc8/classmorph_1_1ui_1_1UiRegistry.html" title="Collects an application&#39;s screens and files and builds the bundle the UI service serves.">UiRegistry</a></span> given the registered screen need not load it again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06564">6564</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06601">6601</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a6805493f95da6d920a650d22a3fb95e0" name="a6805493f95da6d920a650d22a3fb95e0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6805493f95da6d920a650d22a3fb95e0">&#9670;&#160;</a></span>add()</h2>
@@ -184,7 +187,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registered screen, or the first refusal: the builder's, the load-time validation's, an accessibility rule's, or a duplicate id. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06570">6570</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06607">6607</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -227,7 +230,7 @@ template&lt;std::invocable Make&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06612">6612</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06650">6650</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +265,50 @@ template&lt;std::invocable Make&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06625">6625</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06663">6663</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a737435c63f4ba100a7275605b05fb924" name="a737435c63f4ba100a7275605b05fb924"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a737435c63f4ba100a7275605b05fb924">&#9670;&#160;</a></span>defer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;std::invocable Make&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::author::ScreenRegistry::defer </td>
+          <td>(</td>
+          <td class="paramtype">Make</td>          <td class="paramname"><span class="paramname"><em>make</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Keeps a screen's factory, which <span class="tt"><a class="el" href="#ab8bea8edd3c574d9d71de3c9bdabafa5" title="Registers a screen and keeps its refusal rather than returning it, for registration at static initial...">enroll</a></span> runs at the first read of the registry rather than now: what <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a64c74fd59d10dad228e7da1ac4bc79bf" title="Enrols a screen into the process&#39;s registry at static initialisation. A refusal is kept in screenRegi...">MORPH_REGISTER_SCREEN</a></span> runs at static initialisation, where making a screen that names an action would resolve the process's registries before every model and action has registered. </p>
+<p>Never throws; a factory that cannot be kept is counted by <span class="tt"><a class="el" href="#a38b041b02e41c054040e9a6b5545ffac" title="How many enrolments failed without a refusal to keep, because something threw outside the builder.">lost()</a></span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Make</td><td>A callable that returns the <span class="tt"><a class="el" href="../../d4/d0c/classmorph_1_1ui_1_1author_1_1Screen.html" title="A screen definition: an id and the builder that writes the document.">Screen</a></span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">make</td><td>Makes the screen, at the first read. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06675">6675</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +338,7 @@ template&lt;std::invocable Make&gt; </div>
 <p>How many enrolments failed without a refusal to keep, because something threw outside the builder. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06631">6631</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06685">6685</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -328,7 +374,7 @@ template&lt;std::invocable Make&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The screen, or <span class="tt">nullptr</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06636">6636</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06693">6693</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -358,7 +404,7 @@ template&lt;std::invocable Make&gt; </div>
 <p>How many screens are registered. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06647">6647</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06700">6700</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -388,7 +434,7 @@ template&lt;std::invocable Make&gt; </div>
 <p>The refusals <span class="tt"><a class="el" href="#ab8bea8edd3c574d9d71de3c9bdabafa5" title="Registers a screen and keeps its refusal rather than returning it, for registration at static initial...">enroll</a></span> kept. </p>
 <dl class="section return"><dt>Returns</dt><dd>The refusals, in order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06651">6651</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06707">6707</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +464,7 @@ template&lt;std::invocable Make&gt; </div>
 <p>The catalog of every model and action the registered screens name, for a local-mode client. </p>
 <dl class="section return"><dt>Returns</dt><dd>The catalog. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06655">6655</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06714">6714</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

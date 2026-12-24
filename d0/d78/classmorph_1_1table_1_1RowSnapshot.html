@@ -151,6 +151,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:acb113bf1278cc664abb1463b462feed5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands rows <span class="tt">[first, last)</span> of <code class="param">column</code> to <code class="param">sink</code>.  <br /></td></tr>
 <tr class="memitem:a579273232a741ae71a4c4d46b07eb8b0" id="r_a579273232a741ae71a4c4d46b07eb8b0"><td class="memItemLeft">virtual void const *&#160;</td><td class="memItemRight"><a class="el" href="#a579273232a741ae71a4c4d46b07eb8b0">identity</a> () const</td></tr>
 <tr class="memdesc:a579273232a741ae71a4c4d46b07eb8b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the rows are, as an address: two snapshots with one identity hold the same rows.  <br /></td></tr>
+<tr class="memitem:ae0c3aba2b5b3545d29a333690189c063" id="r_ae0c3aba2b5b3545d29a333690189c063"><td class="memItemLeft">virtual <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#ae0c3aba2b5b3545d29a333690189c063">cellRules</a> () const</td></tr>
+<tr class="memdesc:ae0c3aba2b5b3545d29a333690189c063"><td class="mdescLeft">&#160;</td><td class="mdescRight">What besides the rows decides their cells: the unit registry a measure resolves through. A cache of views compares it beside <span class="tt"><a class="el" href="#a579273232a741ae71a4c4d46b07eb8b0" title="What the rows are, as an address: two snapshots with one identity hold the same rows.">identity</a></span>, so a view sorted or filtered under one registry is never served for the same rows under its successor.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
@@ -361,6 +363,38 @@ Protected Member Functions</h2></td></tr>
 <p>Reimplemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a3004b6a6e1b45444f597139c9b2e1e81">morph::table::RowsSnapshot&lt; Row &gt;</a>.</p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01007">1007</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae0c3aba2b5b3545d29a333690189c063" name="ae0c3aba2b5b3545d29a333690189c063"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae0c3aba2b5b3545d29a333690189c063">&#9670;&#160;</a></span>cellRules()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const  * morph::table::RowSnapshot::cellRules </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What besides the rows decides their cells: the unit registry a measure resolves through. A cache of views compares it beside <span class="tt"><a class="el" href="#a579273232a741ae71a4c4d46b07eb8b0" title="What the rows are, as an address: two snapshots with one identity hold the same rows.">identity</a></span>, so a view sorted or filtered under one registry is never served for the same rows under its successor. </p>
+<dl class="section return"><dt>Returns</dt><dd>Null for a snapshot whose cells the rows alone decide. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#abac8fe3ef77be3e51e5b907a09305ef7">morph::table::RowsSnapshot&lt; Row &gt;</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01013">1013</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

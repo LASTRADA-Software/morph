@@ -1827,445 +1827,449 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <div class="line"><a id="l01622" name="l01622"></a><span class="lineno"> 1622</span>        _obligeAll = _obligeAll || input.allChanged;</div>
 <div class="line"><a id="l01623" name="l01623"></a><span class="lineno"> 1623</span>    }</div>
 <div class="line"><a id="l01624" name="l01624"></a><span class="lineno"> 1624</span> </div>
-<div class="line"><a id="l01625" name="l01625"></a><span class="lineno"> 1625</span>    <span class="comment">// A failed job&#39;s sort and filter go back to those of the view shown.</span></div>
-<div class="line"><a id="l01626" name="l01626"></a><span class="lineno"> 1626</span>    <span class="keywordtype">void</span> revert() {</div>
-<div class="line"><a id="l01627" name="l01627"></a><span class="lineno"> 1627</span>        _sort = _appliedSort;</div>
-<div class="line"><a id="l01628" name="l01628"></a><span class="lineno"> 1628</span>        _filterSpec = _appliedFilterSpec;</div>
-<div class="line"><a id="l01629" name="l01629"></a><span class="lineno"> 1629</span>        _filter = _appliedFilter;</div>
-<div class="line"><a id="l01630" name="l01630"></a><span class="lineno"> 1630</span>        <span class="keywordflow">if</span> (_retainedVersion != _appliedRetainedVersion) {</div>
-<div class="line"><a id="l01631" name="l01631"></a><span class="lineno"> 1631</span>            _retained = _appliedRetained;</div>
-<div class="line"><a id="l01632" name="l01632"></a><span class="lineno"> 1632</span>            _retainedVersion = _appliedRetainedVersion;</div>
-<div class="line"><a id="l01633" name="l01633"></a><span class="lineno"> 1633</span>        }</div>
-<div class="line"><a id="l01634" name="l01634"></a><span class="lineno"> 1634</span>        <span class="keywordflow">if</span> (_columnsVersion != _viewColumnsVersion) {</div>
-<div class="line"><a id="l01635" name="l01635"></a><span class="lineno"> 1635</span>            fitToColumns();</div>
-<div class="line"><a id="l01636" name="l01636"></a><span class="lineno"> 1636</span>        }</div>
-<div class="line"><a id="l01637" name="l01637"></a><span class="lineno"> 1637</span>    }</div>
-<div class="line"><a id="l01638" name="l01638"></a><span class="lineno"> 1638</span> </div>
-<div class="line"><a id="l01639" name="l01639"></a><span class="lineno"> 1639</span>    std::expected&lt;void, TableError&gt; runNow(Request kind) {</div>
-<div class="line"><a id="l01640" name="l01640"></a><span class="lineno"> 1640</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
-<div class="line"><a id="l01641" name="l01641"></a><span class="lineno"> 1641</span>        ++_stats.jobs;</div>
-<div class="line"><a id="l01642" name="l01642"></a><span class="lineno"> 1642</span>        Ticket ticket;</div>
-<div class="line"><a id="l01643" name="l01643"></a><span class="lineno"> 1643</span>        detail::ViewJob job{makeInput(kind, ticket)};</div>
-<div class="line"><a id="l01644" name="l01644"></a><span class="lineno"> 1644</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(job.step(kNoDeadline, ::core::async::StopToken{}));</div>
-<div class="line"><a id="l01645" name="l01645"></a><span class="lineno"> 1645</span>        <span class="keywordflow">if</span> (job.failure()) {</div>
-<div class="line"><a id="l01646" name="l01646"></a><span class="lineno"> 1646</span>            recordOwnerStep(began);</div>
-<div class="line"><a id="l01647" name="l01647"></a><span class="lineno"> 1647</span>            giveBack(job.input(), ticket);</div>
-<div class="line"><a id="l01648" name="l01648"></a><span class="lineno"> 1648</span>            revert();</div>
-<div class="line"><a id="l01649" name="l01649"></a><span class="lineno"> 1649</span>            <span class="keywordflow">return</span> std::unexpected(*job.failure());</div>
-<div class="line"><a id="l01650" name="l01650"></a><span class="lineno"> 1650</span>        }</div>
-<div class="line"><a id="l01651" name="l01651"></a><span class="lineno"> 1651</span>        <span class="keyword">auto</span> <span class="keyword">const</span> applied = install(job.input(), job.takeResult(), ticket);</div>
-<div class="line"><a id="l01652" name="l01652"></a><span class="lineno"> 1652</span>        recordOwnerStep(began);</div>
-<div class="line"><a id="l01653" name="l01653"></a><span class="lineno"> 1653</span>        deliver(applied);</div>
-<div class="line"><a id="l01654" name="l01654"></a><span class="lineno"> 1654</span>        <span class="keywordflow">return</span> {};</div>
-<div class="line"><a id="l01655" name="l01655"></a><span class="lineno"> 1655</span>    }</div>
-<div class="line"><a id="l01656" name="l01656"></a><span class="lineno"> 1656</span> </div>
-<div class="line"><a id="l01657" name="l01657"></a><span class="lineno"> 1657</span>    <span class="keywordtype">void</span> start(Request kind) {</div>
-<div class="line"><a id="l01658" name="l01658"></a><span class="lineno"> 1658</span>        _running = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01659" name="l01659"></a><span class="lineno"> 1659</span>        ++_stats.jobs;</div>
-<div class="line"><a id="l01660" name="l01660"></a><span class="lineno"> 1660</span>        _jobStop = ::core::async::StopSource{};</div>
-<div class="line"><a id="l01661" name="l01661"></a><span class="lineno"> 1661</span>        <span class="keyword">auto</span> <span class="keyword">const</span> job = std::make_shared&lt;detail::ViewJob&gt;(makeInput(kind, _runningTicket));</div>
-<div class="line"><a id="l01662" name="l01662"></a><span class="lineno"> 1662</span>        _runningInput = &amp;job-&gt;input();</div>
-<div class="line"><a id="l01663" name="l01663"></a><span class="lineno"> 1663</span>        <span class="keyword">auto</span>* <span class="keyword">const</span> owner = _options.owner;</div>
-<div class="line"><a id="l01664" name="l01664"></a><span class="lineno"> 1664</span>        <span class="keywordflow">if</span> (_options.worker == <span class="keyword">nullptr</span>) {</div>
-<div class="line"><a id="l01665" name="l01665"></a><span class="lineno"> 1665</span>            owner-&gt;<a class="code hl_function" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#aba07ebeefeb8222821085e766887f4a5">post</a>(_alive.guard([<span class="keyword">this</span>, job] { ownerStep(job); }));</div>
-<div class="line"><a id="l01666" name="l01666"></a><span class="lineno"> 1666</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l01667" name="l01667"></a><span class="lineno"> 1667</span>            <span class="comment">// The worker task never names the engine: it holds the job and</span></div>
-<div class="line"><a id="l01668" name="l01668"></a><span class="lineno"> 1668</span>            <span class="comment">// callbacks gated on the engine&#39;s lifetime, which run on the owner.</span></div>
-<div class="line"><a id="l01669" name="l01669"></a><span class="lineno"> 1669</span>            <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> progress = _options.services.progress) {</div>
-<div class="line"><a id="l01670" name="l01670"></a><span class="lineno"> 1670</span>                <span class="keyword">auto</span> report =</div>
-<div class="line"><a id="l01671" name="l01671"></a><span class="lineno"> 1671</span>                    _alive.guard([progress](std::size_t done, std::size_t total) { <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">progress</a>-&gt;progress(done, total); });</div>
-<div class="line"><a id="l01672" name="l01672"></a><span class="lineno"> 1672</span>                job-&gt;onPhase([owner, report = std::move(report)](std::size_t done, std::size_t total) {</div>
-<div class="line"><a id="l01673" name="l01673"></a><span class="lineno"> 1673</span>                    owner-&gt;<a class="code hl_function" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#aba07ebeefeb8222821085e766887f4a5">post</a>([report, done, total] <span class="keyword">mutable</span> { report(done, total); });</div>
-<div class="line"><a id="l01674" name="l01674"></a><span class="lineno"> 1674</span>                });</div>
-<div class="line"><a id="l01675" name="l01675"></a><span class="lineno"> 1675</span>            }</div>
-<div class="line"><a id="l01676" name="l01676"></a><span class="lineno"> 1676</span>            <span class="keyword">auto</span> finished = _alive.guard([<span class="keyword">this</span>, job] { finish(job); });</div>
-<div class="line"><a id="l01677" name="l01677"></a><span class="lineno"> 1677</span>            _options.worker-&gt;post([job, stop = _jobStop.get_token(), owner, finished = std::move(finished)] <span class="keyword">mutable</span> {</div>
-<div class="line"><a id="l01678" name="l01678"></a><span class="lineno"> 1678</span>                static_cast&lt;void&gt;(job-&gt;step(kNoDeadline, stop));</div>
-<div class="line"><a id="l01679" name="l01679"></a><span class="lineno"> 1679</span>                owner-&gt;post(std::move(finished));</div>
-<div class="line"><a id="l01680" name="l01680"></a><span class="lineno"> 1680</span>            });</div>
-<div class="line"><a id="l01681" name="l01681"></a><span class="lineno"> 1681</span>        }</div>
-<div class="line"><a id="l01682" name="l01682"></a><span class="lineno"> 1682</span>        <span class="comment">// Last: the handler may make a request or destroy the engine.</span></div>
-<div class="line"><a id="l01683" name="l01683"></a><span class="lineno"> 1683</span>        setPending(<span class="keyword">true</span>);</div>
-<div class="line"><a id="l01684" name="l01684"></a><span class="lineno"> 1684</span>    }</div>
-<div class="line"><a id="l01685" name="l01685"></a><span class="lineno"> 1685</span> </div>
-<div class="line"><a id="l01686" name="l01686"></a><span class="lineno"> 1686</span>    <span class="keywordtype">void</span> ownerStep(std::shared_ptr&lt;detail::ViewJob&gt; <span class="keyword">const</span>&amp; job) {</div>
-<div class="line"><a id="l01687" name="l01687"></a><span class="lineno"> 1687</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
-<div class="line"><a id="l01688" name="l01688"></a><span class="lineno"> 1688</span>        <span class="keyword">auto</span> <span class="keyword">const</span> stop = _jobStop.get_token();</div>
-<div class="line"><a id="l01689" name="l01689"></a><span class="lineno"> 1689</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> done = job-&gt;step(began + _options.frameBudget, stop);</div>
-<div class="line"><a id="l01690" name="l01690"></a><span class="lineno"> 1690</span>        recordOwnerStep(began);</div>
-<div class="line"><a id="l01691" name="l01691"></a><span class="lineno"> 1691</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> progress = _options.services.progress) {</div>
-<div class="line"><a id="l01692" name="l01692"></a><span class="lineno"> 1692</span>            <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
-<div class="line"><a id="l01693" name="l01693"></a><span class="lineno"> 1693</span>            <span class="keyword">auto</span> <span class="keyword">const</span> [doneUnits, total] = job-&gt;progress();</div>
-<div class="line"><a id="l01694" name="l01694"></a><span class="lineno"> 1694</span>            <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">progress</a>-&gt;progress(doneUnits, total);</div>
-<div class="line"><a id="l01695" name="l01695"></a><span class="lineno"> 1695</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01696" name="l01696"></a><span class="lineno"> 1696</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01697" name="l01697"></a><span class="lineno"> 1697</span>            }</div>
-<div class="line"><a id="l01698" name="l01698"></a><span class="lineno"> 1698</span>        }</div>
-<div class="line"><a id="l01699" name="l01699"></a><span class="lineno"> 1699</span>        <span class="keywordflow">if</span> (!done &amp;&amp; !stop.stop_requested()) {</div>
-<div class="line"><a id="l01700" name="l01700"></a><span class="lineno"> 1700</span>            _options.owner-&gt;post(_alive.guard([<span class="keyword">this</span>, job] { ownerStep(job); }));</div>
-<div class="line"><a id="l01701" name="l01701"></a><span class="lineno"> 1701</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01702" name="l01702"></a><span class="lineno"> 1702</span>        }</div>
-<div class="line"><a id="l01703" name="l01703"></a><span class="lineno"> 1703</span>        finish(job);</div>
-<div class="line"><a id="l01704" name="l01704"></a><span class="lineno"> 1704</span>    }</div>
-<div class="line"><a id="l01705" name="l01705"></a><span class="lineno"> 1705</span> </div>
-<div class="line"><a id="l01706" name="l01706"></a><span class="lineno"> 1706</span>    <span class="keywordtype">void</span> finish(std::shared_ptr&lt;detail::ViewJob&gt; <span class="keyword">const</span>&amp; job) {</div>
-<div class="line"><a id="l01707" name="l01707"></a><span class="lineno"> 1707</span>        _running = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01708" name="l01708"></a><span class="lineno"> 1708</span>        _runningInput = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l01709" name="l01709"></a><span class="lineno"> 1709</span>        <span class="keyword">auto</span> <span class="keyword">const</span>&amp; input = job-&gt;input();</div>
-<div class="line"><a id="l01710" name="l01710"></a><span class="lineno"> 1710</span>        <span class="keywordflow">if</span> (!job-&gt;done() || supersedes(input, _runningTicket)) {</div>
-<div class="line"><a id="l01711" name="l01711"></a><span class="lineno"> 1711</span>            ++_stats.dropped;</div>
-<div class="line"><a id="l01712" name="l01712"></a><span class="lineno"> 1712</span>            giveBack(input, _runningTicket);</div>
-<div class="line"><a id="l01713" name="l01713"></a><span class="lineno"> 1713</span>            afterJob(std::nullopt);</div>
-<div class="line"><a id="l01714" name="l01714"></a><span class="lineno"> 1714</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01715" name="l01715"></a><span class="lineno"> 1715</span>        }</div>
-<div class="line"><a id="l01716" name="l01716"></a><span class="lineno"> 1716</span>        <span class="keywordflow">if</span> (job-&gt;failure()) {</div>
-<div class="line"><a id="l01717" name="l01717"></a><span class="lineno"> 1717</span>            giveBack(input, _runningTicket);</div>
-<div class="line"><a id="l01718" name="l01718"></a><span class="lineno"> 1718</span>            revert();</div>
-<div class="line"><a id="l01719" name="l01719"></a><span class="lineno"> 1719</span>            afterJob(job-&gt;failure());</div>
-<div class="line"><a id="l01720" name="l01720"></a><span class="lineno"> 1720</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01721" name="l01721"></a><span class="lineno"> 1721</span>        }</div>
-<div class="line"><a id="l01722" name="l01722"></a><span class="lineno"> 1722</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
-<div class="line"><a id="l01723" name="l01723"></a><span class="lineno"> 1723</span>        <span class="keyword">auto</span> <span class="keyword">const</span> applied = install(input, job-&gt;takeResult(), _runningTicket);</div>
-<div class="line"><a id="l01724" name="l01724"></a><span class="lineno"> 1724</span>        recordOwnerStep(began);</div>
-<div class="line"><a id="l01725" name="l01725"></a><span class="lineno"> 1725</span>        <span class="keywordflow">if</span> (!deliver(applied)) {</div>
-<div class="line"><a id="l01726" name="l01726"></a><span class="lineno"> 1726</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01727" name="l01727"></a><span class="lineno"> 1727</span>        }</div>
-<div class="line"><a id="l01728" name="l01728"></a><span class="lineno"> 1728</span>        afterJob(std::nullopt);</div>
-<div class="line"><a id="l01729" name="l01729"></a><span class="lineno"> 1729</span>    }</div>
-<div class="line"><a id="l01730" name="l01730"></a><span class="lineno"> 1730</span> </div>
-<div class="line"><a id="l01731" name="l01731"></a><span class="lineno"> 1731</span>    <span class="comment">// After a job returns: starts the work that remains (not after a failure,</span></div>
-<div class="line"><a id="l01732" name="l01732"></a><span class="lineno"> 1732</span>    <span class="comment">// which would only fail again), lays out holds released meanwhile, ends</span></div>
-<div class="line"><a id="l01733" name="l01733"></a><span class="lineno"> 1733</span>    <span class="comment">// `pending()`, and reports the failure. A handler may have started a job</span></div>
-<div class="line"><a id="l01734" name="l01734"></a><span class="lineno"> 1734</span>    <span class="comment">// already; then `pending()` stays true.</span></div>
-<div class="line"><a id="l01735" name="l01735"></a><span class="lineno"> 1735</span>    <span class="keywordtype">void</span> afterJob(std::optional&lt;TableError&gt; error) {</div>
-<div class="line"><a id="l01736" name="l01736"></a><span class="lineno"> 1736</span>        <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
-<div class="line"><a id="l01737" name="l01737"></a><span class="lineno"> 1737</span>        <span class="keywordflow">if</span> (!error &amp;&amp; !_running &amp;&amp; hasWork()) {</div>
-<div class="line"><a id="l01738" name="l01738"></a><span class="lineno"> 1738</span>            <span class="keyword">auto</span> <span class="keyword">const</span> done = schedule();</div>
-<div class="line"><a id="l01739" name="l01739"></a><span class="lineno"> 1739</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01740" name="l01740"></a><span class="lineno"> 1740</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01741" name="l01741"></a><span class="lineno"> 1741</span>            }</div>
-<div class="line"><a id="l01742" name="l01742"></a><span class="lineno"> 1742</span>            <span class="keywordflow">if</span> (!done) {</div>
-<div class="line"><a id="l01743" name="l01743"></a><span class="lineno"> 1743</span>                error = done.error();</div>
-<div class="line"><a id="l01744" name="l01744"></a><span class="lineno"> 1744</span>            }</div>
-<div class="line"><a id="l01745" name="l01745"></a><span class="lineno"> 1745</span>        }</div>
-<div class="line"><a id="l01746" name="l01746"></a><span class="lineno"> 1746</span>        <span class="keywordflow">if</span> (_relayoutPending &amp;&amp; !_running) {</div>
-<div class="line"><a id="l01747" name="l01747"></a><span class="lineno"> 1747</span>            relayout();</div>
-<div class="line"><a id="l01748" name="l01748"></a><span class="lineno"> 1748</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01749" name="l01749"></a><span class="lineno"> 1749</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01750" name="l01750"></a><span class="lineno"> 1750</span>            }</div>
-<div class="line"><a id="l01751" name="l01751"></a><span class="lineno"> 1751</span>        }</div>
-<div class="line"><a id="l01752" name="l01752"></a><span class="lineno"> 1752</span>        <span class="keywordflow">if</span> (!_running) {</div>
-<div class="line"><a id="l01753" name="l01753"></a><span class="lineno"> 1753</span>            setPending(<span class="keyword">false</span>);</div>
-<div class="line"><a id="l01754" name="l01754"></a><span class="lineno"> 1754</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01755" name="l01755"></a><span class="lineno"> 1755</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01756" name="l01756"></a><span class="lineno"> 1756</span>            }</div>
-<div class="line"><a id="l01757" name="l01757"></a><span class="lineno"> 1757</span>        }</div>
-<div class="line"><a id="l01758" name="l01758"></a><span class="lineno"> 1758</span>        <span class="keywordflow">if</span> (error) {</div>
-<div class="line"><a id="l01759" name="l01759"></a><span class="lineno"> 1759</span>            reportError(*error);</div>
-<div class="line"><a id="l01760" name="l01760"></a><span class="lineno"> 1760</span>        }</div>
-<div class="line"><a id="l01761" name="l01761"></a><span class="lineno"> 1761</span>    }</div>
-<div class="line"><a id="l01762" name="l01762"></a><span class="lineno"> 1762</span> </div>
-<div class="line"><a id="l01763" name="l01763"></a><span class="lineno"> 1763</span>    <span class="comment">// ── applying ────────────────────────────────────────────────────────────</span></div>
-<div class="line"><a id="l01764" name="l01764"></a><span class="lineno"> 1764</span> </div>
-<div class="line"><a id="l01765" name="l01765"></a><span class="lineno"> 1765</span>    <span class="comment">// Makes a finished job&#39;s result the shown view. Calls nothing out.</span></div>
-<div class="line"><a id="l01766" name="l01766"></a><span class="lineno"> 1766</span>    [[nodiscard]] Applied install(detail::JobInput <span class="keyword">const</span>&amp; input, detail::JobResult result, Ticket <span class="keyword">const</span>&amp; ticket) {</div>
-<div class="line"><a id="l01767" name="l01767"></a><span class="lineno"> 1767</span>        <span class="comment">// Whether only rows&#39; contents changed since the shown view: a view with retained rows is recomputed whole</span></div>
-<div class="line"><a id="l01768" name="l01768"></a><span class="lineno"> 1768</span>        <span class="comment">// even then, and its updated rows are held as a repair&#39;s are.</span></div>
-<div class="line"><a id="l01769" name="l01769"></a><span class="lineno"> 1769</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> contentsOnly = input.sort == _appliedSort &amp;&amp; input.filter == _appliedFilter &amp;&amp;</div>
-<div class="line"><a id="l01770" name="l01770"></a><span class="lineno"> 1770</span>                                  ticket.epoch == _viewEpoch &amp;&amp; ticket.columnsVersion == _viewColumnsVersion;</div>
-<div class="line"><a id="l01771" name="l01771"></a><span class="lineno"> 1771</span>        _stats.keyBuilds += result.keyBuilds;</div>
-<div class="line"><a id="l01772" name="l01772"></a><span class="lineno"> 1772</span>        _stats.fullSorts += result.fullSort ? 1 : 0;</div>
-<div class="line"><a id="l01773" name="l01773"></a><span class="lineno"> 1773</span>        _stats.subsetSorts += result.subsetSort ? 1 : 0;</div>
-<div class="line"><a id="l01774" name="l01774"></a><span class="lineno"> 1774</span>        _stats.repairs += result.repaired ? 1 : 0;</div>
-<div class="line"><a id="l01775" name="l01775"></a><span class="lineno"> 1775</span>        _stats.filterRuns += result.filtered ? 1 : 0;</div>
-<div class="line"><a id="l01776" name="l01776"></a><span class="lineno"> 1776</span>        _keys = std::move(result.keys);</div>
-<div class="line"><a id="l01777" name="l01777"></a><span class="lineno"> 1777</span>        _keysSnapshot = input.snapshot;</div>
-<div class="line"><a id="l01778" name="l01778"></a><span class="lineno"> 1778</span>        <span class="keywordflow">if</span> (result.sorted != <span class="keyword">nullptr</span>) {</div>
-<div class="line"><a id="l01779" name="l01779"></a><span class="lineno"> 1779</span>            _sortCache = SortCache{.chain = input.sort, .snapshot = input.snapshot, .order = std::move(result.sorted)};</div>
-<div class="line"><a id="l01780" name="l01780"></a><span class="lineno"> 1780</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (_sortCache.snapshot != input.snapshot) {</div>
-<div class="line"><a id="l01781" name="l01781"></a><span class="lineno"> 1781</span>            <span class="comment">// An order of older rows: a repair it missed would merge into it</span></div>
-<div class="line"><a id="l01782" name="l01782"></a><span class="lineno"> 1782</span>            <span class="comment">// as if it were current.</span></div>
-<div class="line"><a id="l01783" name="l01783"></a><span class="lineno"> 1783</span>            _sortCache = {};</div>
-<div class="line"><a id="l01784" name="l01784"></a><span class="lineno"> 1784</span>        }</div>
-<div class="line"><a id="l01785" name="l01785"></a><span class="lineno"> 1785</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.sourceRows&quot;</span>, input.snapshot-&gt;rowCount());</div>
-<div class="line"><a id="l01786" name="l01786"></a><span class="lineno"> 1786</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.viewRows&quot;</span>, result.view.size());</div>
-<div class="line"><a id="l01787" name="l01787"></a><span class="lineno"> 1787</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.keyCacheColumns&quot;</span>,</div>
-<div class="line"><a id="l01788" name="l01788"></a><span class="lineno"> 1788</span>                   std::ranges::count_if(_keys, [](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; keys) { <span class="keywordflow">return</span> keys != <span class="keyword">nullptr</span>; }));</div>
-<div class="line"><a id="l01789" name="l01789"></a><span class="lineno"> 1789</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> columnsChanged = ticket.columnsVersion != _viewColumnsVersion;</div>
-<div class="line"><a id="l01790" name="l01790"></a><span class="lineno"> 1790</span>        <span class="keywordflow">if</span> (columnsChanged) {</div>
-<div class="line"><a id="l01791" name="l01791"></a><span class="lineno"> 1791</span>            _viewColumns = input.columns;</div>
-<div class="line"><a id="l01792" name="l01792"></a><span class="lineno"> 1792</span>            _viewColumnsVersion = ticket.columnsVersion;</div>
-<div class="line"><a id="l01793" name="l01793"></a><span class="lineno"> 1793</span>        }</div>
-<div class="line"><a id="l01794" name="l01794"></a><span class="lineno"> 1794</span>        _viewEpoch = ticket.epoch;</div>
-<div class="line"><a id="l01795" name="l01795"></a><span class="lineno"> 1795</span>        _appliedSort = input.sort;</div>
-<div class="line"><a id="l01796" name="l01796"></a><span class="lineno"> 1796</span>        _appliedFilter = input.filter;</div>
-<div class="line"><a id="l01797" name="l01797"></a><span class="lineno"> 1797</span>        _appliedFilterSpec = _filterSpec;</div>
-<div class="line"><a id="l01798" name="l01798"></a><span class="lineno"> 1798</span>        _appliedRetained = input.retained;</div>
-<div class="line"><a id="l01799" name="l01799"></a><span class="lineno"> 1799</span>        _appliedRetainedVersion = ticket.retainedVersion;</div>
-<div class="line"><a id="l01800" name="l01800"></a><span class="lineno"> 1800</span>        _unmatched = std::move(result.unmatched);</div>
-<div class="line"><a id="l01801" name="l01801"></a><span class="lineno"> 1801</span>        _trueView = std::move(result.view);</div>
-<div class="line"><a id="l01802" name="l01802"></a><span class="lineno"> 1802</span>        <span class="keyword">auto</span> <span class="keyword">const</span> undecidedBefore = _undecided.size();</div>
-<div class="line"><a id="l01803" name="l01803"></a><span class="lineno"> 1803</span>        _undecided = std::move(result.undecided);</div>
-<div class="line"><a id="l01804" name="l01804"></a><span class="lineno"> 1804</span>        _viewSnapshot = input.snapshot;</div>
-<div class="line"><a id="l01805" name="l01805"></a><span class="lineno"> 1805</span>        _relayoutPending = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01806" name="l01806"></a><span class="lineno"> 1806</span>        _viewIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01807" name="l01807"></a><span class="lineno"> 1807</span>        _keyIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01808" name="l01808"></a><span class="lineno"> 1808</span>        Applied out{</div>
-<div class="line"><a id="l01809" name="l01809"></a><span class="lineno"> 1809</span>            .change = std::move(result.change),</div>
-<div class="line"><a id="l01810" name="l01810"></a><span class="lineno"> 1810</span>            .armSettle = <span class="keyword">false</span>,</div>
-<div class="line"><a id="l01811" name="l01811"></a><span class="lineno"> 1811</span>            .undecided = _undecided.size() != undecidedBefore ? std::optional{_undecided.size()} : std::nullopt};</div>
-<div class="line"><a id="l01812" name="l01812"></a><span class="lineno"> 1812</span>        <span class="keywordflow">if</span> (_options.reorder == ReorderPolicy::Deferred) {</div>
-<div class="line"><a id="l01813" name="l01813"></a><span class="lineno"> 1813</span>            <span class="comment">// An ended edit&#39;s token stands for the notifications up to its own</span></div>
-<div class="line"><a id="l01814" name="l01814"></a><span class="lineno"> 1814</span>            <span class="comment">// count: one the shown view had already taken in has no use.</span></div>
-<div class="line"><a id="l01815" name="l01815"></a><span class="lineno"> 1815</span>            std::erase_if(_releaseOnRepair, [&amp;](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry) { <span class="keywordflow">return</span> entry.second &lt;= _viewChangeSeq; });</div>
-<div class="line"><a id="l01816" name="l01816"></a><span class="lineno"> 1816</span>            <span class="keywordflow">if</span> (input.repair || contentsOnly) {</div>
-<div class="line"><a id="l01817" name="l01817"></a><span class="lineno"> 1817</span>                holdUpdatedRows(input);</div>
-<div class="line"><a id="l01818" name="l01818"></a><span class="lineno"> 1818</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l01819" name="l01819"></a><span class="lineno"> 1819</span>                <span class="comment">// A sort, filter or structural change releases every held row.</span></div>
-<div class="line"><a id="l01820" name="l01820"></a><span class="lineno"> 1820</span>                _holds.clear();</div>
-<div class="line"><a id="l01821" name="l01821"></a><span class="lineno"> 1821</span>            }</div>
-<div class="line"><a id="l01822" name="l01822"></a><span class="lineno"> 1822</span>            std::erase_if(_releaseOnRepair, [&amp;](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry) { <span class="keywordflow">return</span> entry.second &lt;= ticket.changeSeq; });</div>
-<div class="line"><a id="l01823" name="l01823"></a><span class="lineno"> 1823</span>        }</div>
-<div class="line"><a id="l01824" name="l01824"></a><span class="lineno"> 1824</span>        _viewChangeSeq = ticket.changeSeq;</div>
-<div class="line"><a id="l01825" name="l01825"></a><span class="lineno"> 1825</span>        <span class="keywordflow">if</span> (!_holds.empty()) {</div>
-<div class="line"><a id="l01826" name="l01826"></a><span class="lineno"> 1826</span>            <span class="keyword">auto</span> displayed = holdLayout(input.previousView);</div>
-<div class="line"><a id="l01827" name="l01827"></a><span class="lineno"> 1827</span>            out.change = <a class="code hl_function" href="../../d6/d59/view__change_8hpp.html#a105451f97cb1a62419cb9e800c802282">diffViews</a>(input.previousView, displayed, input.dirty, input.snapshot-&gt;rowCount(),</div>
-<div class="line"><a id="l01828" name="l01828"></a><span class="lineno"> 1828</span>                                   _options.resetThreshold);</div>
-<div class="line"><a id="l01829" name="l01829"></a><span class="lineno"> 1829</span>            _view = std::move(displayed);</div>
-<div class="line"><a id="l01830" name="l01830"></a><span class="lineno"> 1830</span>            out.armSettle = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01831" name="l01831"></a><span class="lineno"> 1831</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l01832" name="l01832"></a><span class="lineno"> 1832</span>            _view = _trueView;</div>
-<div class="line"><a id="l01833" name="l01833"></a><span class="lineno"> 1833</span>        }</div>
-<div class="line"><a id="l01834" name="l01834"></a><span class="lineno"> 1834</span>        <span class="keywordflow">if</span> (columnsChanged) {</div>
-<div class="line"><a id="l01835" name="l01835"></a><span class="lineno"> 1835</span>            <span class="comment">// Row operations cannot say that the columns changed.</span></div>
-<div class="line"><a id="l01836" name="l01836"></a><span class="lineno"> 1836</span>            out.change.ops.assign(1, ViewOp{.kind = <a class="code hl_enumvalue" href="../../d8/df9/structmorph_1_1table_1_1ViewOp.html#af5f73481cb3344d4b936e6efe69c9149a526d688f37a86d3c3f27d0c5016eb71d">ViewOp::Kind::Reset</a>, .first = 0, .count = 0, .to = 0});</div>
+<div class="line"><a id="l01625" name="l01625"></a><span class="lineno"> 1625</span>    <span class="comment">// A failed job&#39;s sort and filter go back to those of the view shown. Returns whether that changed the request.</span></div>
+<div class="line"><a id="l01626" name="l01626"></a><span class="lineno"> 1626</span>    <span class="keywordtype">bool</span> revert() {</div>
+<div class="line"><a id="l01627" name="l01627"></a><span class="lineno"> 1627</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> changed = _sort != _appliedSort || _filterSpec != _appliedFilterSpec;</div>
+<div class="line"><a id="l01628" name="l01628"></a><span class="lineno"> 1628</span>        _sort = _appliedSort;</div>
+<div class="line"><a id="l01629" name="l01629"></a><span class="lineno"> 1629</span>        _filterSpec = _appliedFilterSpec;</div>
+<div class="line"><a id="l01630" name="l01630"></a><span class="lineno"> 1630</span>        _filter = _appliedFilter;</div>
+<div class="line"><a id="l01631" name="l01631"></a><span class="lineno"> 1631</span>        <span class="keywordflow">if</span> (_retainedVersion != _appliedRetainedVersion) {</div>
+<div class="line"><a id="l01632" name="l01632"></a><span class="lineno"> 1632</span>            _retained = _appliedRetained;</div>
+<div class="line"><a id="l01633" name="l01633"></a><span class="lineno"> 1633</span>            _retainedVersion = _appliedRetainedVersion;</div>
+<div class="line"><a id="l01634" name="l01634"></a><span class="lineno"> 1634</span>        }</div>
+<div class="line"><a id="l01635" name="l01635"></a><span class="lineno"> 1635</span>        <span class="keywordflow">if</span> (_columnsVersion != _viewColumnsVersion) {</div>
+<div class="line"><a id="l01636" name="l01636"></a><span class="lineno"> 1636</span>            fitToColumns();</div>
+<div class="line"><a id="l01637" name="l01637"></a><span class="lineno"> 1637</span>        }</div>
+<div class="line"><a id="l01638" name="l01638"></a><span class="lineno"> 1638</span>        <span class="keywordflow">return</span> changed;</div>
+<div class="line"><a id="l01639" name="l01639"></a><span class="lineno"> 1639</span>    }</div>
+<div class="line"><a id="l01640" name="l01640"></a><span class="lineno"> 1640</span> </div>
+<div class="line"><a id="l01641" name="l01641"></a><span class="lineno"> 1641</span>    std::expected&lt;void, TableError&gt; runNow(Request kind) {</div>
+<div class="line"><a id="l01642" name="l01642"></a><span class="lineno"> 1642</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
+<div class="line"><a id="l01643" name="l01643"></a><span class="lineno"> 1643</span>        ++_stats.jobs;</div>
+<div class="line"><a id="l01644" name="l01644"></a><span class="lineno"> 1644</span>        Ticket ticket;</div>
+<div class="line"><a id="l01645" name="l01645"></a><span class="lineno"> 1645</span>        detail::ViewJob job{makeInput(kind, ticket)};</div>
+<div class="line"><a id="l01646" name="l01646"></a><span class="lineno"> 1646</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(job.step(kNoDeadline, ::core::async::StopToken{}));</div>
+<div class="line"><a id="l01647" name="l01647"></a><span class="lineno"> 1647</span>        <span class="keywordflow">if</span> (job.failure()) {</div>
+<div class="line"><a id="l01648" name="l01648"></a><span class="lineno"> 1648</span>            recordOwnerStep(began);</div>
+<div class="line"><a id="l01649" name="l01649"></a><span class="lineno"> 1649</span>            giveBack(job.input(), ticket);</div>
+<div class="line"><a id="l01650" name="l01650"></a><span class="lineno"> 1650</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(revert());</div>
+<div class="line"><a id="l01651" name="l01651"></a><span class="lineno"> 1651</span>            <span class="keywordflow">return</span> std::unexpected(*job.failure());</div>
+<div class="line"><a id="l01652" name="l01652"></a><span class="lineno"> 1652</span>        }</div>
+<div class="line"><a id="l01653" name="l01653"></a><span class="lineno"> 1653</span>        <span class="keyword">auto</span> <span class="keyword">const</span> applied = install(job.input(), job.takeResult(), ticket);</div>
+<div class="line"><a id="l01654" name="l01654"></a><span class="lineno"> 1654</span>        recordOwnerStep(began);</div>
+<div class="line"><a id="l01655" name="l01655"></a><span class="lineno"> 1655</span>        deliver(applied);</div>
+<div class="line"><a id="l01656" name="l01656"></a><span class="lineno"> 1656</span>        <span class="keywordflow">return</span> {};</div>
+<div class="line"><a id="l01657" name="l01657"></a><span class="lineno"> 1657</span>    }</div>
+<div class="line"><a id="l01658" name="l01658"></a><span class="lineno"> 1658</span> </div>
+<div class="line"><a id="l01659" name="l01659"></a><span class="lineno"> 1659</span>    <span class="keywordtype">void</span> start(Request kind) {</div>
+<div class="line"><a id="l01660" name="l01660"></a><span class="lineno"> 1660</span>        _running = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01661" name="l01661"></a><span class="lineno"> 1661</span>        ++_stats.jobs;</div>
+<div class="line"><a id="l01662" name="l01662"></a><span class="lineno"> 1662</span>        _jobStop = ::core::async::StopSource{};</div>
+<div class="line"><a id="l01663" name="l01663"></a><span class="lineno"> 1663</span>        <span class="keyword">auto</span> <span class="keyword">const</span> job = std::make_shared&lt;detail::ViewJob&gt;(makeInput(kind, _runningTicket));</div>
+<div class="line"><a id="l01664" name="l01664"></a><span class="lineno"> 1664</span>        _runningInput = &amp;job-&gt;input();</div>
+<div class="line"><a id="l01665" name="l01665"></a><span class="lineno"> 1665</span>        <span class="keyword">auto</span>* <span class="keyword">const</span> owner = _options.owner;</div>
+<div class="line"><a id="l01666" name="l01666"></a><span class="lineno"> 1666</span>        <span class="keywordflow">if</span> (_options.worker == <span class="keyword">nullptr</span>) {</div>
+<div class="line"><a id="l01667" name="l01667"></a><span class="lineno"> 1667</span>            owner-&gt;<a class="code hl_function" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#aba07ebeefeb8222821085e766887f4a5">post</a>(_alive.guard([<span class="keyword">this</span>, job] { ownerStep(job); }));</div>
+<div class="line"><a id="l01668" name="l01668"></a><span class="lineno"> 1668</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l01669" name="l01669"></a><span class="lineno"> 1669</span>            <span class="comment">// The worker task never names the engine: it holds the job and</span></div>
+<div class="line"><a id="l01670" name="l01670"></a><span class="lineno"> 1670</span>            <span class="comment">// callbacks gated on the engine&#39;s lifetime, which run on the owner.</span></div>
+<div class="line"><a id="l01671" name="l01671"></a><span class="lineno"> 1671</span>            <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> progress = _options.services.progress) {</div>
+<div class="line"><a id="l01672" name="l01672"></a><span class="lineno"> 1672</span>                <span class="keyword">auto</span> report =</div>
+<div class="line"><a id="l01673" name="l01673"></a><span class="lineno"> 1673</span>                    _alive.guard([progress](std::size_t done, std::size_t total) { <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">progress</a>-&gt;progress(done, total); });</div>
+<div class="line"><a id="l01674" name="l01674"></a><span class="lineno"> 1674</span>                job-&gt;onPhase([owner, report = std::move(report)](std::size_t done, std::size_t total) {</div>
+<div class="line"><a id="l01675" name="l01675"></a><span class="lineno"> 1675</span>                    owner-&gt;<a class="code hl_function" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#aba07ebeefeb8222821085e766887f4a5">post</a>([report, done, total] <span class="keyword">mutable</span> { report(done, total); });</div>
+<div class="line"><a id="l01676" name="l01676"></a><span class="lineno"> 1676</span>                });</div>
+<div class="line"><a id="l01677" name="l01677"></a><span class="lineno"> 1677</span>            }</div>
+<div class="line"><a id="l01678" name="l01678"></a><span class="lineno"> 1678</span>            <span class="keyword">auto</span> finished = _alive.guard([<span class="keyword">this</span>, job] { finish(job); });</div>
+<div class="line"><a id="l01679" name="l01679"></a><span class="lineno"> 1679</span>            _options.worker-&gt;post([job, stop = _jobStop.get_token(), owner, finished = std::move(finished)] <span class="keyword">mutable</span> {</div>
+<div class="line"><a id="l01680" name="l01680"></a><span class="lineno"> 1680</span>                static_cast&lt;void&gt;(job-&gt;step(kNoDeadline, stop));</div>
+<div class="line"><a id="l01681" name="l01681"></a><span class="lineno"> 1681</span>                owner-&gt;post(std::move(finished));</div>
+<div class="line"><a id="l01682" name="l01682"></a><span class="lineno"> 1682</span>            });</div>
+<div class="line"><a id="l01683" name="l01683"></a><span class="lineno"> 1683</span>        }</div>
+<div class="line"><a id="l01684" name="l01684"></a><span class="lineno"> 1684</span>        <span class="comment">// Last: the handler may make a request or destroy the engine.</span></div>
+<div class="line"><a id="l01685" name="l01685"></a><span class="lineno"> 1685</span>        setPending(<span class="keyword">true</span>);</div>
+<div class="line"><a id="l01686" name="l01686"></a><span class="lineno"> 1686</span>    }</div>
+<div class="line"><a id="l01687" name="l01687"></a><span class="lineno"> 1687</span> </div>
+<div class="line"><a id="l01688" name="l01688"></a><span class="lineno"> 1688</span>    <span class="keywordtype">void</span> ownerStep(std::shared_ptr&lt;detail::ViewJob&gt; <span class="keyword">const</span>&amp; job) {</div>
+<div class="line"><a id="l01689" name="l01689"></a><span class="lineno"> 1689</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
+<div class="line"><a id="l01690" name="l01690"></a><span class="lineno"> 1690</span>        <span class="keyword">auto</span> <span class="keyword">const</span> stop = _jobStop.get_token();</div>
+<div class="line"><a id="l01691" name="l01691"></a><span class="lineno"> 1691</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> done = job-&gt;step(began + _options.frameBudget, stop);</div>
+<div class="line"><a id="l01692" name="l01692"></a><span class="lineno"> 1692</span>        recordOwnerStep(began);</div>
+<div class="line"><a id="l01693" name="l01693"></a><span class="lineno"> 1693</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> progress = _options.services.progress) {</div>
+<div class="line"><a id="l01694" name="l01694"></a><span class="lineno"> 1694</span>            <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
+<div class="line"><a id="l01695" name="l01695"></a><span class="lineno"> 1695</span>            <span class="keyword">auto</span> <span class="keyword">const</span> [doneUnits, total] = job-&gt;progress();</div>
+<div class="line"><a id="l01696" name="l01696"></a><span class="lineno"> 1696</span>            <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">progress</a>-&gt;progress(doneUnits, total);</div>
+<div class="line"><a id="l01697" name="l01697"></a><span class="lineno"> 1697</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01698" name="l01698"></a><span class="lineno"> 1698</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01699" name="l01699"></a><span class="lineno"> 1699</span>            }</div>
+<div class="line"><a id="l01700" name="l01700"></a><span class="lineno"> 1700</span>        }</div>
+<div class="line"><a id="l01701" name="l01701"></a><span class="lineno"> 1701</span>        <span class="keywordflow">if</span> (!done &amp;&amp; !stop.stop_requested()) {</div>
+<div class="line"><a id="l01702" name="l01702"></a><span class="lineno"> 1702</span>            _options.owner-&gt;post(_alive.guard([<span class="keyword">this</span>, job] { ownerStep(job); }));</div>
+<div class="line"><a id="l01703" name="l01703"></a><span class="lineno"> 1703</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01704" name="l01704"></a><span class="lineno"> 1704</span>        }</div>
+<div class="line"><a id="l01705" name="l01705"></a><span class="lineno"> 1705</span>        finish(job);</div>
+<div class="line"><a id="l01706" name="l01706"></a><span class="lineno"> 1706</span>    }</div>
+<div class="line"><a id="l01707" name="l01707"></a><span class="lineno"> 1707</span> </div>
+<div class="line"><a id="l01708" name="l01708"></a><span class="lineno"> 1708</span>    <span class="keywordtype">void</span> finish(std::shared_ptr&lt;detail::ViewJob&gt; <span class="keyword">const</span>&amp; job) {</div>
+<div class="line"><a id="l01709" name="l01709"></a><span class="lineno"> 1709</span>        _running = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01710" name="l01710"></a><span class="lineno"> 1710</span>        _runningInput = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l01711" name="l01711"></a><span class="lineno"> 1711</span>        <span class="keyword">auto</span> <span class="keyword">const</span>&amp; input = job-&gt;input();</div>
+<div class="line"><a id="l01712" name="l01712"></a><span class="lineno"> 1712</span>        <span class="keywordflow">if</span> (!job-&gt;done() || supersedes(input, _runningTicket)) {</div>
+<div class="line"><a id="l01713" name="l01713"></a><span class="lineno"> 1713</span>            ++_stats.dropped;</div>
+<div class="line"><a id="l01714" name="l01714"></a><span class="lineno"> 1714</span>            giveBack(input, _runningTicket);</div>
+<div class="line"><a id="l01715" name="l01715"></a><span class="lineno"> 1715</span>            afterJob(std::nullopt);</div>
+<div class="line"><a id="l01716" name="l01716"></a><span class="lineno"> 1716</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01717" name="l01717"></a><span class="lineno"> 1717</span>        }</div>
+<div class="line"><a id="l01718" name="l01718"></a><span class="lineno"> 1718</span>        <span class="keywordflow">if</span> (job-&gt;failure()) {</div>
+<div class="line"><a id="l01719" name="l01719"></a><span class="lineno"> 1719</span>            giveBack(input, _runningTicket);</div>
+<div class="line"><a id="l01720" name="l01720"></a><span class="lineno"> 1720</span>            <span class="comment">// The request is back to the shown view&#39;s, which did not fail: rows changed while the job ran still wait</span></div>
+<div class="line"><a id="l01721" name="l01721"></a><span class="lineno"> 1721</span>            <span class="comment">// for it. The same request again would only fail again, so the work restarts only when it changed.</span></div>
+<div class="line"><a id="l01722" name="l01722"></a><span class="lineno"> 1722</span>            <span class="keywordtype">bool</span> <span class="keyword">const</span> reverted = revert();</div>
+<div class="line"><a id="l01723" name="l01723"></a><span class="lineno"> 1723</span>            afterJob(job-&gt;failure(), reverted);</div>
+<div class="line"><a id="l01724" name="l01724"></a><span class="lineno"> 1724</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01725" name="l01725"></a><span class="lineno"> 1725</span>        }</div>
+<div class="line"><a id="l01726" name="l01726"></a><span class="lineno"> 1726</span>        <span class="keyword">auto</span> <span class="keyword">const</span> began = std::chrono::steady_clock::now();</div>
+<div class="line"><a id="l01727" name="l01727"></a><span class="lineno"> 1727</span>        <span class="keyword">auto</span> <span class="keyword">const</span> applied = install(input, job-&gt;takeResult(), _runningTicket);</div>
+<div class="line"><a id="l01728" name="l01728"></a><span class="lineno"> 1728</span>        recordOwnerStep(began);</div>
+<div class="line"><a id="l01729" name="l01729"></a><span class="lineno"> 1729</span>        <span class="keywordflow">if</span> (!deliver(applied)) {</div>
+<div class="line"><a id="l01730" name="l01730"></a><span class="lineno"> 1730</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01731" name="l01731"></a><span class="lineno"> 1731</span>        }</div>
+<div class="line"><a id="l01732" name="l01732"></a><span class="lineno"> 1732</span>        afterJob(std::nullopt);</div>
+<div class="line"><a id="l01733" name="l01733"></a><span class="lineno"> 1733</span>    }</div>
+<div class="line"><a id="l01734" name="l01734"></a><span class="lineno"> 1734</span> </div>
+<div class="line"><a id="l01735" name="l01735"></a><span class="lineno"> 1735</span>    <span class="comment">// After a job returns: starts the work that remains (not after a failure,</span></div>
+<div class="line"><a id="l01736" name="l01736"></a><span class="lineno"> 1736</span>    <span class="comment">// which would only fail again, unless @p reverted put back another request), lays out holds released meanwhile,</span></div>
+<div class="line"><a id="l01737" name="l01737"></a><span class="lineno"> 1737</span>    <span class="comment">// ends `pending()`, and reports the failure. A handler may have started a job already; then `pending()` stays</span></div>
+<div class="line"><a id="l01738" name="l01738"></a><span class="lineno"> 1738</span>    <span class="comment">// true.</span></div>
+<div class="line"><a id="l01739" name="l01739"></a><span class="lineno"> 1739</span>    <span class="keywordtype">void</span> afterJob(std::optional&lt;TableError&gt; error, <span class="keywordtype">bool</span> reverted = <span class="keyword">false</span>) {</div>
+<div class="line"><a id="l01740" name="l01740"></a><span class="lineno"> 1740</span>        <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
+<div class="line"><a id="l01741" name="l01741"></a><span class="lineno"> 1741</span>        <span class="keywordflow">if</span> ((!error || reverted) &amp;&amp; !_running &amp;&amp; hasWork()) {</div>
+<div class="line"><a id="l01742" name="l01742"></a><span class="lineno"> 1742</span>            <span class="keyword">auto</span> <span class="keyword">const</span> done = schedule();</div>
+<div class="line"><a id="l01743" name="l01743"></a><span class="lineno"> 1743</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01744" name="l01744"></a><span class="lineno"> 1744</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01745" name="l01745"></a><span class="lineno"> 1745</span>            }</div>
+<div class="line"><a id="l01746" name="l01746"></a><span class="lineno"> 1746</span>            <span class="keywordflow">if</span> (!done &amp;&amp; !error) {</div>
+<div class="line"><a id="l01747" name="l01747"></a><span class="lineno"> 1747</span>                error = done.error();</div>
+<div class="line"><a id="l01748" name="l01748"></a><span class="lineno"> 1748</span>            }</div>
+<div class="line"><a id="l01749" name="l01749"></a><span class="lineno"> 1749</span>        }</div>
+<div class="line"><a id="l01750" name="l01750"></a><span class="lineno"> 1750</span>        <span class="keywordflow">if</span> (_relayoutPending &amp;&amp; !_running) {</div>
+<div class="line"><a id="l01751" name="l01751"></a><span class="lineno"> 1751</span>            relayout();</div>
+<div class="line"><a id="l01752" name="l01752"></a><span class="lineno"> 1752</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01753" name="l01753"></a><span class="lineno"> 1753</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01754" name="l01754"></a><span class="lineno"> 1754</span>            }</div>
+<div class="line"><a id="l01755" name="l01755"></a><span class="lineno"> 1755</span>        }</div>
+<div class="line"><a id="l01756" name="l01756"></a><span class="lineno"> 1756</span>        <span class="keywordflow">if</span> (!_running) {</div>
+<div class="line"><a id="l01757" name="l01757"></a><span class="lineno"> 1757</span>            setPending(<span class="keyword">false</span>);</div>
+<div class="line"><a id="l01758" name="l01758"></a><span class="lineno"> 1758</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01759" name="l01759"></a><span class="lineno"> 1759</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01760" name="l01760"></a><span class="lineno"> 1760</span>            }</div>
+<div class="line"><a id="l01761" name="l01761"></a><span class="lineno"> 1761</span>        }</div>
+<div class="line"><a id="l01762" name="l01762"></a><span class="lineno"> 1762</span>        <span class="keywordflow">if</span> (error) {</div>
+<div class="line"><a id="l01763" name="l01763"></a><span class="lineno"> 1763</span>            reportError(*error);</div>
+<div class="line"><a id="l01764" name="l01764"></a><span class="lineno"> 1764</span>        }</div>
+<div class="line"><a id="l01765" name="l01765"></a><span class="lineno"> 1765</span>    }</div>
+<div class="line"><a id="l01766" name="l01766"></a><span class="lineno"> 1766</span> </div>
+<div class="line"><a id="l01767" name="l01767"></a><span class="lineno"> 1767</span>    <span class="comment">// ── applying ────────────────────────────────────────────────────────────</span></div>
+<div class="line"><a id="l01768" name="l01768"></a><span class="lineno"> 1768</span> </div>
+<div class="line"><a id="l01769" name="l01769"></a><span class="lineno"> 1769</span>    <span class="comment">// Makes a finished job&#39;s result the shown view. Calls nothing out.</span></div>
+<div class="line"><a id="l01770" name="l01770"></a><span class="lineno"> 1770</span>    [[nodiscard]] Applied install(detail::JobInput <span class="keyword">const</span>&amp; input, detail::JobResult result, Ticket <span class="keyword">const</span>&amp; ticket) {</div>
+<div class="line"><a id="l01771" name="l01771"></a><span class="lineno"> 1771</span>        <span class="comment">// Whether only rows&#39; contents changed since the shown view: a view with retained rows is recomputed whole</span></div>
+<div class="line"><a id="l01772" name="l01772"></a><span class="lineno"> 1772</span>        <span class="comment">// even then, and its updated rows are held as a repair&#39;s are.</span></div>
+<div class="line"><a id="l01773" name="l01773"></a><span class="lineno"> 1773</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> contentsOnly = input.sort == _appliedSort &amp;&amp; input.filter == _appliedFilter &amp;&amp;</div>
+<div class="line"><a id="l01774" name="l01774"></a><span class="lineno"> 1774</span>                                  ticket.epoch == _viewEpoch &amp;&amp; ticket.columnsVersion == _viewColumnsVersion;</div>
+<div class="line"><a id="l01775" name="l01775"></a><span class="lineno"> 1775</span>        _stats.keyBuilds += result.keyBuilds;</div>
+<div class="line"><a id="l01776" name="l01776"></a><span class="lineno"> 1776</span>        _stats.fullSorts += result.fullSort ? 1 : 0;</div>
+<div class="line"><a id="l01777" name="l01777"></a><span class="lineno"> 1777</span>        _stats.subsetSorts += result.subsetSort ? 1 : 0;</div>
+<div class="line"><a id="l01778" name="l01778"></a><span class="lineno"> 1778</span>        _stats.repairs += result.repaired ? 1 : 0;</div>
+<div class="line"><a id="l01779" name="l01779"></a><span class="lineno"> 1779</span>        _stats.filterRuns += result.filtered ? 1 : 0;</div>
+<div class="line"><a id="l01780" name="l01780"></a><span class="lineno"> 1780</span>        _keys = std::move(result.keys);</div>
+<div class="line"><a id="l01781" name="l01781"></a><span class="lineno"> 1781</span>        _keysSnapshot = input.snapshot;</div>
+<div class="line"><a id="l01782" name="l01782"></a><span class="lineno"> 1782</span>        <span class="keywordflow">if</span> (result.sorted != <span class="keyword">nullptr</span>) {</div>
+<div class="line"><a id="l01783" name="l01783"></a><span class="lineno"> 1783</span>            _sortCache = SortCache{.chain = input.sort, .snapshot = input.snapshot, .order = std::move(result.sorted)};</div>
+<div class="line"><a id="l01784" name="l01784"></a><span class="lineno"> 1784</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (_sortCache.snapshot != input.snapshot) {</div>
+<div class="line"><a id="l01785" name="l01785"></a><span class="lineno"> 1785</span>            <span class="comment">// An order of older rows: a repair it missed would merge into it</span></div>
+<div class="line"><a id="l01786" name="l01786"></a><span class="lineno"> 1786</span>            <span class="comment">// as if it were current.</span></div>
+<div class="line"><a id="l01787" name="l01787"></a><span class="lineno"> 1787</span>            _sortCache = {};</div>
+<div class="line"><a id="l01788" name="l01788"></a><span class="lineno"> 1788</span>        }</div>
+<div class="line"><a id="l01789" name="l01789"></a><span class="lineno"> 1789</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.sourceRows&quot;</span>, input.snapshot-&gt;rowCount());</div>
+<div class="line"><a id="l01790" name="l01790"></a><span class="lineno"> 1790</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.viewRows&quot;</span>, result.view.size());</div>
+<div class="line"><a id="l01791" name="l01791"></a><span class="lineno"> 1791</span>        <a class="code hl_define" href="../../dc/ddc/profiler_8hpp.html#a0df5a516d853ca8936abad0cffdf2608">MORPH_PLOT</a>(<span class="stringliteral">&quot;table.keyCacheColumns&quot;</span>,</div>
+<div class="line"><a id="l01792" name="l01792"></a><span class="lineno"> 1792</span>                   std::ranges::count_if(_keys, [](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; keys) { <span class="keywordflow">return</span> keys != <span class="keyword">nullptr</span>; }));</div>
+<div class="line"><a id="l01793" name="l01793"></a><span class="lineno"> 1793</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> columnsChanged = ticket.columnsVersion != _viewColumnsVersion;</div>
+<div class="line"><a id="l01794" name="l01794"></a><span class="lineno"> 1794</span>        <span class="keywordflow">if</span> (columnsChanged) {</div>
+<div class="line"><a id="l01795" name="l01795"></a><span class="lineno"> 1795</span>            _viewColumns = input.columns;</div>
+<div class="line"><a id="l01796" name="l01796"></a><span class="lineno"> 1796</span>            _viewColumnsVersion = ticket.columnsVersion;</div>
+<div class="line"><a id="l01797" name="l01797"></a><span class="lineno"> 1797</span>        }</div>
+<div class="line"><a id="l01798" name="l01798"></a><span class="lineno"> 1798</span>        _viewEpoch = ticket.epoch;</div>
+<div class="line"><a id="l01799" name="l01799"></a><span class="lineno"> 1799</span>        _appliedSort = input.sort;</div>
+<div class="line"><a id="l01800" name="l01800"></a><span class="lineno"> 1800</span>        _appliedFilter = input.filter;</div>
+<div class="line"><a id="l01801" name="l01801"></a><span class="lineno"> 1801</span>        _appliedFilterSpec = _filterSpec;</div>
+<div class="line"><a id="l01802" name="l01802"></a><span class="lineno"> 1802</span>        _appliedRetained = input.retained;</div>
+<div class="line"><a id="l01803" name="l01803"></a><span class="lineno"> 1803</span>        _appliedRetainedVersion = ticket.retainedVersion;</div>
+<div class="line"><a id="l01804" name="l01804"></a><span class="lineno"> 1804</span>        _unmatched = std::move(result.unmatched);</div>
+<div class="line"><a id="l01805" name="l01805"></a><span class="lineno"> 1805</span>        _trueView = std::move(result.view);</div>
+<div class="line"><a id="l01806" name="l01806"></a><span class="lineno"> 1806</span>        <span class="keyword">auto</span> <span class="keyword">const</span> undecidedBefore = _undecided.size();</div>
+<div class="line"><a id="l01807" name="l01807"></a><span class="lineno"> 1807</span>        _undecided = std::move(result.undecided);</div>
+<div class="line"><a id="l01808" name="l01808"></a><span class="lineno"> 1808</span>        _viewSnapshot = input.snapshot;</div>
+<div class="line"><a id="l01809" name="l01809"></a><span class="lineno"> 1809</span>        _relayoutPending = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01810" name="l01810"></a><span class="lineno"> 1810</span>        _viewIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01811" name="l01811"></a><span class="lineno"> 1811</span>        _keyIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01812" name="l01812"></a><span class="lineno"> 1812</span>        Applied out{</div>
+<div class="line"><a id="l01813" name="l01813"></a><span class="lineno"> 1813</span>            .change = std::move(result.change),</div>
+<div class="line"><a id="l01814" name="l01814"></a><span class="lineno"> 1814</span>            .armSettle = <span class="keyword">false</span>,</div>
+<div class="line"><a id="l01815" name="l01815"></a><span class="lineno"> 1815</span>            .undecided = _undecided.size() != undecidedBefore ? std::optional{_undecided.size()} : std::nullopt};</div>
+<div class="line"><a id="l01816" name="l01816"></a><span class="lineno"> 1816</span>        <span class="keywordflow">if</span> (_options.reorder == ReorderPolicy::Deferred) {</div>
+<div class="line"><a id="l01817" name="l01817"></a><span class="lineno"> 1817</span>            <span class="comment">// An ended edit&#39;s token stands for the notifications up to its own</span></div>
+<div class="line"><a id="l01818" name="l01818"></a><span class="lineno"> 1818</span>            <span class="comment">// count: one the shown view had already taken in has no use.</span></div>
+<div class="line"><a id="l01819" name="l01819"></a><span class="lineno"> 1819</span>            std::erase_if(_releaseOnRepair, [&amp;](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry) { <span class="keywordflow">return</span> entry.second &lt;= _viewChangeSeq; });</div>
+<div class="line"><a id="l01820" name="l01820"></a><span class="lineno"> 1820</span>            <span class="keywordflow">if</span> (input.repair || contentsOnly) {</div>
+<div class="line"><a id="l01821" name="l01821"></a><span class="lineno"> 1821</span>                holdUpdatedRows(input);</div>
+<div class="line"><a id="l01822" name="l01822"></a><span class="lineno"> 1822</span>            } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l01823" name="l01823"></a><span class="lineno"> 1823</span>                <span class="comment">// A sort, filter or structural change releases every held row.</span></div>
+<div class="line"><a id="l01824" name="l01824"></a><span class="lineno"> 1824</span>                _holds.clear();</div>
+<div class="line"><a id="l01825" name="l01825"></a><span class="lineno"> 1825</span>            }</div>
+<div class="line"><a id="l01826" name="l01826"></a><span class="lineno"> 1826</span>            std::erase_if(_releaseOnRepair, [&amp;](<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry) { <span class="keywordflow">return</span> entry.second &lt;= ticket.changeSeq; });</div>
+<div class="line"><a id="l01827" name="l01827"></a><span class="lineno"> 1827</span>        }</div>
+<div class="line"><a id="l01828" name="l01828"></a><span class="lineno"> 1828</span>        _viewChangeSeq = ticket.changeSeq;</div>
+<div class="line"><a id="l01829" name="l01829"></a><span class="lineno"> 1829</span>        <span class="keywordflow">if</span> (!_holds.empty()) {</div>
+<div class="line"><a id="l01830" name="l01830"></a><span class="lineno"> 1830</span>            <span class="keyword">auto</span> displayed = holdLayout(input.previousView);</div>
+<div class="line"><a id="l01831" name="l01831"></a><span class="lineno"> 1831</span>            out.change = <a class="code hl_function" href="../../d6/d59/view__change_8hpp.html#a105451f97cb1a62419cb9e800c802282">diffViews</a>(input.previousView, displayed, input.dirty, input.snapshot-&gt;rowCount(),</div>
+<div class="line"><a id="l01832" name="l01832"></a><span class="lineno"> 1832</span>                                   _options.resetThreshold);</div>
+<div class="line"><a id="l01833" name="l01833"></a><span class="lineno"> 1833</span>            _view = std::move(displayed);</div>
+<div class="line"><a id="l01834" name="l01834"></a><span class="lineno"> 1834</span>            out.armSettle = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01835" name="l01835"></a><span class="lineno"> 1835</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l01836" name="l01836"></a><span class="lineno"> 1836</span>            _view = _trueView;</div>
 <div class="line"><a id="l01837" name="l01837"></a><span class="lineno"> 1837</span>        }</div>
-<div class="line"><a id="l01838" name="l01838"></a><span class="lineno"> 1838</span>        <span class="keywordflow">return</span> out;</div>
-<div class="line"><a id="l01839" name="l01839"></a><span class="lineno"> 1839</span>    }</div>
-<div class="line"><a id="l01840" name="l01840"></a><span class="lineno"> 1840</span> </div>
-<div class="line"><a id="l01841" name="l01841"></a><span class="lineno"> 1841</span>    <span class="comment">// Under `Deferred`, every updated row that was shown, and every row being</span></div>
-<div class="line"><a id="l01842" name="l01842"></a><span class="lineno"> 1842</span>    <span class="comment">// edited, keeps its place; a row whose edit ended before its commit&#39;s</span></div>
-<div class="line"><a id="l01843" name="l01843"></a><span class="lineno"> 1843</span>    <span class="comment">// update arrived does not.</span></div>
-<div class="line"><a id="l01844" name="l01844"></a><span class="lineno"> 1844</span>    <span class="keywordtype">void</span> holdUpdatedRows(detail::JobInput <span class="keyword">const</span>&amp; input) {</div>
-<div class="line"><a id="l01845" name="l01845"></a><span class="lineno"> 1845</span>        std::vector&lt;bool&gt; shown(input.snapshot-&gt;rowCount(), <span class="keyword">false</span>);</div>
-<div class="line"><a id="l01846" name="l01846"></a><span class="lineno"> 1846</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : input.previousView) {</div>
-<div class="line"><a id="l01847" name="l01847"></a><span class="lineno"> 1847</span>            shown[<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a>] = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01848" name="l01848"></a><span class="lineno"> 1848</span>        }</div>
-<div class="line"><a id="l01849" name="l01849"></a><span class="lineno"> 1849</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : input.dirty) {</div>
-<div class="line"><a id="l01850" name="l01850"></a><span class="lineno"> 1850</span>            <span class="keyword">auto</span> key = input.snapshot-&gt;rowId(row);</div>
-<div class="line"><a id="l01851" name="l01851"></a><span class="lineno"> 1851</span>            <span class="keywordflow">if</span> (shown[row] &amp;&amp; !_releaseOnRepair.contains(key)) {</div>
-<div class="line"><a id="l01852" name="l01852"></a><span class="lineno"> 1852</span>                _holds.insert(std::move(key));</div>
-<div class="line"><a id="l01853" name="l01853"></a><span class="lineno"> 1853</span>            }</div>
-<div class="line"><a id="l01854" name="l01854"></a><span class="lineno"> 1854</span>        }</div>
-<div class="line"><a id="l01855" name="l01855"></a><span class="lineno"> 1855</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; editing : _editing) {</div>
-<div class="line"><a id="l01856" name="l01856"></a><span class="lineno"> 1856</span>            _holds.insert(editing);</div>
-<div class="line"><a id="l01857" name="l01857"></a><span class="lineno"> 1857</span>        }</div>
-<div class="line"><a id="l01858" name="l01858"></a><span class="lineno"> 1858</span>    }</div>
-<div class="line"><a id="l01859" name="l01859"></a><span class="lineno"> 1859</span> </div>
-<div class="line"><a id="l01860" name="l01860"></a><span class="lineno"> 1860</span>    <span class="comment">// The true view with every held row put back at its displayed index.</span></div>
-<div class="line"><a id="l01861" name="l01861"></a><span class="lineno"> 1861</span>    [[nodiscard]] std::vector&lt;std::uint32_t&gt; holdLayout(std::span&lt;std::uint32_t const&gt; displayed)<span class="keyword"> const </span>{</div>
-<div class="line"><a id="l01862" name="l01862"></a><span class="lineno"> 1862</span>        std::vector&lt;std::pair&lt;std::size_t, std::uint32_t&gt;&gt; held;  <span class="comment">// (displayed index, row)</span></div>
-<div class="line"><a id="l01863" name="l01863"></a><span class="lineno"> 1863</span>        std::vector&lt;bool&gt; isHeld(_viewSnapshot-&gt;rowCount(), <span class="keyword">false</span>);</div>
-<div class="line"><a id="l01864" name="l01864"></a><span class="lineno"> 1864</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; displayed.size(); ++i) {</div>
-<div class="line"><a id="l01865" name="l01865"></a><span class="lineno"> 1865</span>            <span class="keyword">auto</span> <span class="keyword">const</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a> = displayed[i];</div>
-<div class="line"><a id="l01866" name="l01866"></a><span class="lineno"> 1866</span>            <span class="keywordflow">if</span> (_holds.contains(_viewSnapshot-&gt;rowId(row))) {</div>
-<div class="line"><a id="l01867" name="l01867"></a><span class="lineno"> 1867</span>                held.emplace_back(i, row);</div>
-<div class="line"><a id="l01868" name="l01868"></a><span class="lineno"> 1868</span>                isHeld[<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a>] = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01869" name="l01869"></a><span class="lineno"> 1869</span>            }</div>
-<div class="line"><a id="l01870" name="l01870"></a><span class="lineno"> 1870</span>        }</div>
-<div class="line"><a id="l01871" name="l01871"></a><span class="lineno"> 1871</span>        std::vector&lt;std::uint32_t&gt; out;</div>
-<div class="line"><a id="l01872" name="l01872"></a><span class="lineno"> 1872</span>        out.reserve(_trueView.size() + held.size());</div>
-<div class="line"><a id="l01873" name="l01873"></a><span class="lineno"> 1873</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : _trueView) {</div>
-<div class="line"><a id="l01874" name="l01874"></a><span class="lineno"> 1874</span>            <span class="keywordflow">if</span> (!isHeld[row]) {</div>
-<div class="line"><a id="l01875" name="l01875"></a><span class="lineno"> 1875</span>                out.push_back(row);</div>
-<div class="line"><a id="l01876" name="l01876"></a><span class="lineno"> 1876</span>            }</div>
-<div class="line"><a id="l01877" name="l01877"></a><span class="lineno"> 1877</span>        }</div>
-<div class="line"><a id="l01878" name="l01878"></a><span class="lineno"> 1878</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; [index, row] : held) {</div>
-<div class="line"><a id="l01879" name="l01879"></a><span class="lineno"> 1879</span>            out.insert(out.begin() + <span class="keyword">static_cast&lt;</span>std::ptrdiff_t<span class="keyword">&gt;</span>(std::min(index, out.size())), row);</div>
-<div class="line"><a id="l01880" name="l01880"></a><span class="lineno"> 1880</span>        }</div>
-<div class="line"><a id="l01881" name="l01881"></a><span class="lineno"> 1881</span>        <span class="keywordflow">return</span> out;</div>
-<div class="line"><a id="l01882" name="l01882"></a><span class="lineno"> 1882</span>    }</div>
-<div class="line"><a id="l01883" name="l01883"></a><span class="lineno"> 1883</span> </div>
-<div class="line"><a id="l01884" name="l01884"></a><span class="lineno"> 1884</span>    <span class="comment">// Lays the view out again after holds were released. While a job runs its</span></div>
-<div class="line"><a id="l01885" name="l01885"></a><span class="lineno"> 1885</span>    <span class="comment">// result is about to replace the view, and it was diffed against the view</span></div>
-<div class="line"><a id="l01886" name="l01886"></a><span class="lineno"> 1886</span>    <span class="comment">// as it is now: the release waits for it, and its layout takes it in.</span></div>
-<div class="line"><a id="l01887" name="l01887"></a><span class="lineno"> 1887</span>    <span class="keywordtype">void</span> relayout() {</div>
-<div class="line"><a id="l01888" name="l01888"></a><span class="lineno"> 1888</span>        <span class="keywordflow">if</span> (_running) {</div>
-<div class="line"><a id="l01889" name="l01889"></a><span class="lineno"> 1889</span>            _relayoutPending = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01890" name="l01890"></a><span class="lineno"> 1890</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01891" name="l01891"></a><span class="lineno"> 1891</span>        }</div>
-<div class="line"><a id="l01892" name="l01892"></a><span class="lineno"> 1892</span>        _relayoutPending = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01893" name="l01893"></a><span class="lineno"> 1893</span>        <span class="keyword">auto</span> displayed = _holds.empty() ? _trueView : holdLayout(_view);</div>
-<div class="line"><a id="l01894" name="l01894"></a><span class="lineno"> 1894</span>        <span class="keyword">auto</span> <span class="keyword">const</span> change = <a class="code hl_function" href="../../d6/d59/view__change_8hpp.html#a105451f97cb1a62419cb9e800c802282">diffViews</a>(_view, displayed, {}, _viewSnapshot-&gt;rowCount(), _options.resetThreshold);</div>
-<div class="line"><a id="l01895" name="l01895"></a><span class="lineno"> 1895</span>        _view = std::move(displayed);</div>
-<div class="line"><a id="l01896" name="l01896"></a><span class="lineno"> 1896</span>        _viewIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01897" name="l01897"></a><span class="lineno"> 1897</span>        _keyIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01898" name="l01898"></a><span class="lineno"> 1898</span>        deliver(Applied{.change = change, .armSettle = <span class="keyword">false</span>, .undecided = std::nullopt});</div>
-<div class="line"><a id="l01899" name="l01899"></a><span class="lineno"> 1899</span>    }</div>
-<div class="line"><a id="l01900" name="l01900"></a><span class="lineno"> 1900</span> </div>
-<div class="line"><a id="l01901" name="l01901"></a><span class="lineno"> 1901</span>    <span class="comment">// ── calling out ─────────────────────────────────────────────────────────</span></div>
-<div class="line"><a id="l01902" name="l01902"></a><span class="lineno"> 1902</span> </div>
-<div class="line"><a id="l01903" name="l01903"></a><span class="lineno"> 1903</span>    <span class="comment">// Arms the settle timer and publishes the change. Returns `false` when a</span></div>
-<div class="line"><a id="l01904" name="l01904"></a><span class="lineno"> 1904</span>    <span class="comment">// handler destroyed the engine; the caller then returns at once.</span></div>
-<div class="line"><a id="l01905" name="l01905"></a><span class="lineno"> 1905</span>    <span class="keywordtype">bool</span> deliver(Applied <span class="keyword">const</span>&amp; applied) {</div>
-<div class="line"><a id="l01906" name="l01906"></a><span class="lineno"> 1906</span>        <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
-<div class="line"><a id="l01907" name="l01907"></a><span class="lineno"> 1907</span>        <span class="keywordflow">if</span> (applied.armSettle &amp;&amp; _options.scheduleSettle) {</div>
-<div class="line"><a id="l01908" name="l01908"></a><span class="lineno"> 1908</span>            <span class="keyword">auto</span> <span class="keyword">const</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a51c08f9013a6b4946675d220b02229c4">seq</a> = _changeSeq;</div>
-<div class="line"><a id="l01909" name="l01909"></a><span class="lineno"> 1909</span>            <span class="keyword">auto</span> <span class="keyword">const</span> scheduler = _options.scheduleSettle;</div>
-<div class="line"><a id="l01910" name="l01910"></a><span class="lineno"> 1910</span>            scheduler(_options.settle, _alive.guard([<span class="keyword">this</span>, seq] {</div>
-<div class="line"><a id="l01911" name="l01911"></a><span class="lineno"> 1911</span>                if (seq == _changeSeq) {</div>
-<div class="line"><a id="l01912" name="l01912"></a><span class="lineno"> 1912</span>                    settleNow();</div>
-<div class="line"><a id="l01913" name="l01913"></a><span class="lineno"> 1913</span>                }</div>
-<div class="line"><a id="l01914" name="l01914"></a><span class="lineno"> 1914</span>            }));</div>
-<div class="line"><a id="l01915" name="l01915"></a><span class="lineno"> 1915</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01916" name="l01916"></a><span class="lineno"> 1916</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01917" name="l01917"></a><span class="lineno"> 1917</span>            }</div>
-<div class="line"><a id="l01918" name="l01918"></a><span class="lineno"> 1918</span>        }</div>
-<div class="line"><a id="l01919" name="l01919"></a><span class="lineno"> 1919</span>        <span class="keywordflow">if</span> (!applied.change.empty() &amp;&amp; _onViewChange) {</div>
-<div class="line"><a id="l01920" name="l01920"></a><span class="lineno"> 1920</span>            <span class="comment">// A copy: the handler may replace itself or destroy the engine.</span></div>
-<div class="line"><a id="l01921" name="l01921"></a><span class="lineno"> 1921</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onViewChange;</div>
-<div class="line"><a id="l01922" name="l01922"></a><span class="lineno"> 1922</span>            handler(applied.change);</div>
-<div class="line"><a id="l01923" name="l01923"></a><span class="lineno"> 1923</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
-<div class="line"><a id="l01924" name="l01924"></a><span class="lineno"> 1924</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01925" name="l01925"></a><span class="lineno"> 1925</span>            }</div>
-<div class="line"><a id="l01926" name="l01926"></a><span class="lineno"> 1926</span>        }</div>
-<div class="line"><a id="l01927" name="l01927"></a><span class="lineno"> 1927</span>        <span class="keywordflow">if</span> (applied.undecided &amp;&amp; _onUndecidedChange) {</div>
-<div class="line"><a id="l01928" name="l01928"></a><span class="lineno"> 1928</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onUndecidedChange;</div>
-<div class="line"><a id="l01929" name="l01929"></a><span class="lineno"> 1929</span>            handler(*applied.undecided);</div>
+<div class="line"><a id="l01838" name="l01838"></a><span class="lineno"> 1838</span>        <span class="keywordflow">if</span> (columnsChanged) {</div>
+<div class="line"><a id="l01839" name="l01839"></a><span class="lineno"> 1839</span>            <span class="comment">// Row operations cannot say that the columns changed.</span></div>
+<div class="line"><a id="l01840" name="l01840"></a><span class="lineno"> 1840</span>            out.change.ops.assign(1, ViewOp{.kind = <a class="code hl_enumvalue" href="../../d8/df9/structmorph_1_1table_1_1ViewOp.html#af5f73481cb3344d4b936e6efe69c9149a526d688f37a86d3c3f27d0c5016eb71d">ViewOp::Kind::Reset</a>, .first = 0, .count = 0, .to = 0});</div>
+<div class="line"><a id="l01841" name="l01841"></a><span class="lineno"> 1841</span>        }</div>
+<div class="line"><a id="l01842" name="l01842"></a><span class="lineno"> 1842</span>        <span class="keywordflow">return</span> out;</div>
+<div class="line"><a id="l01843" name="l01843"></a><span class="lineno"> 1843</span>    }</div>
+<div class="line"><a id="l01844" name="l01844"></a><span class="lineno"> 1844</span> </div>
+<div class="line"><a id="l01845" name="l01845"></a><span class="lineno"> 1845</span>    <span class="comment">// Under `Deferred`, every updated row that was shown, and every row being</span></div>
+<div class="line"><a id="l01846" name="l01846"></a><span class="lineno"> 1846</span>    <span class="comment">// edited, keeps its place; a row whose edit ended before its commit&#39;s</span></div>
+<div class="line"><a id="l01847" name="l01847"></a><span class="lineno"> 1847</span>    <span class="comment">// update arrived does not.</span></div>
+<div class="line"><a id="l01848" name="l01848"></a><span class="lineno"> 1848</span>    <span class="keywordtype">void</span> holdUpdatedRows(detail::JobInput <span class="keyword">const</span>&amp; input) {</div>
+<div class="line"><a id="l01849" name="l01849"></a><span class="lineno"> 1849</span>        std::vector&lt;bool&gt; shown(input.snapshot-&gt;rowCount(), <span class="keyword">false</span>);</div>
+<div class="line"><a id="l01850" name="l01850"></a><span class="lineno"> 1850</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : input.previousView) {</div>
+<div class="line"><a id="l01851" name="l01851"></a><span class="lineno"> 1851</span>            shown[<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a>] = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01852" name="l01852"></a><span class="lineno"> 1852</span>        }</div>
+<div class="line"><a id="l01853" name="l01853"></a><span class="lineno"> 1853</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : input.dirty) {</div>
+<div class="line"><a id="l01854" name="l01854"></a><span class="lineno"> 1854</span>            <span class="keyword">auto</span> key = input.snapshot-&gt;rowId(row);</div>
+<div class="line"><a id="l01855" name="l01855"></a><span class="lineno"> 1855</span>            <span class="keywordflow">if</span> (shown[row] &amp;&amp; !_releaseOnRepair.contains(key)) {</div>
+<div class="line"><a id="l01856" name="l01856"></a><span class="lineno"> 1856</span>                _holds.insert(std::move(key));</div>
+<div class="line"><a id="l01857" name="l01857"></a><span class="lineno"> 1857</span>            }</div>
+<div class="line"><a id="l01858" name="l01858"></a><span class="lineno"> 1858</span>        }</div>
+<div class="line"><a id="l01859" name="l01859"></a><span class="lineno"> 1859</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; editing : _editing) {</div>
+<div class="line"><a id="l01860" name="l01860"></a><span class="lineno"> 1860</span>            _holds.insert(editing);</div>
+<div class="line"><a id="l01861" name="l01861"></a><span class="lineno"> 1861</span>        }</div>
+<div class="line"><a id="l01862" name="l01862"></a><span class="lineno"> 1862</span>    }</div>
+<div class="line"><a id="l01863" name="l01863"></a><span class="lineno"> 1863</span> </div>
+<div class="line"><a id="l01864" name="l01864"></a><span class="lineno"> 1864</span>    <span class="comment">// The true view with every held row put back at its displayed index.</span></div>
+<div class="line"><a id="l01865" name="l01865"></a><span class="lineno"> 1865</span>    [[nodiscard]] std::vector&lt;std::uint32_t&gt; holdLayout(std::span&lt;std::uint32_t const&gt; displayed)<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l01866" name="l01866"></a><span class="lineno"> 1866</span>        std::vector&lt;std::pair&lt;std::size_t, std::uint32_t&gt;&gt; held;  <span class="comment">// (displayed index, row)</span></div>
+<div class="line"><a id="l01867" name="l01867"></a><span class="lineno"> 1867</span>        std::vector&lt;bool&gt; isHeld(_viewSnapshot-&gt;rowCount(), <span class="keyword">false</span>);</div>
+<div class="line"><a id="l01868" name="l01868"></a><span class="lineno"> 1868</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; displayed.size(); ++i) {</div>
+<div class="line"><a id="l01869" name="l01869"></a><span class="lineno"> 1869</span>            <span class="keyword">auto</span> <span class="keyword">const</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a> = displayed[i];</div>
+<div class="line"><a id="l01870" name="l01870"></a><span class="lineno"> 1870</span>            <span class="keywordflow">if</span> (_holds.contains(_viewSnapshot-&gt;rowId(row))) {</div>
+<div class="line"><a id="l01871" name="l01871"></a><span class="lineno"> 1871</span>                held.emplace_back(i, row);</div>
+<div class="line"><a id="l01872" name="l01872"></a><span class="lineno"> 1872</span>                isHeld[<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">row</a>] = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01873" name="l01873"></a><span class="lineno"> 1873</span>            }</div>
+<div class="line"><a id="l01874" name="l01874"></a><span class="lineno"> 1874</span>        }</div>
+<div class="line"><a id="l01875" name="l01875"></a><span class="lineno"> 1875</span>        std::vector&lt;std::uint32_t&gt; out;</div>
+<div class="line"><a id="l01876" name="l01876"></a><span class="lineno"> 1876</span>        out.reserve(_trueView.size() + held.size());</div>
+<div class="line"><a id="l01877" name="l01877"></a><span class="lineno"> 1877</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span> row : _trueView) {</div>
+<div class="line"><a id="l01878" name="l01878"></a><span class="lineno"> 1878</span>            <span class="keywordflow">if</span> (!isHeld[row]) {</div>
+<div class="line"><a id="l01879" name="l01879"></a><span class="lineno"> 1879</span>                out.push_back(row);</div>
+<div class="line"><a id="l01880" name="l01880"></a><span class="lineno"> 1880</span>            }</div>
+<div class="line"><a id="l01881" name="l01881"></a><span class="lineno"> 1881</span>        }</div>
+<div class="line"><a id="l01882" name="l01882"></a><span class="lineno"> 1882</span>        <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; [index, row] : held) {</div>
+<div class="line"><a id="l01883" name="l01883"></a><span class="lineno"> 1883</span>            out.insert(out.begin() + <span class="keyword">static_cast&lt;</span>std::ptrdiff_t<span class="keyword">&gt;</span>(std::min(index, out.size())), row);</div>
+<div class="line"><a id="l01884" name="l01884"></a><span class="lineno"> 1884</span>        }</div>
+<div class="line"><a id="l01885" name="l01885"></a><span class="lineno"> 1885</span>        <span class="keywordflow">return</span> out;</div>
+<div class="line"><a id="l01886" name="l01886"></a><span class="lineno"> 1886</span>    }</div>
+<div class="line"><a id="l01887" name="l01887"></a><span class="lineno"> 1887</span> </div>
+<div class="line"><a id="l01888" name="l01888"></a><span class="lineno"> 1888</span>    <span class="comment">// Lays the view out again after holds were released. While a job runs its</span></div>
+<div class="line"><a id="l01889" name="l01889"></a><span class="lineno"> 1889</span>    <span class="comment">// result is about to replace the view, and it was diffed against the view</span></div>
+<div class="line"><a id="l01890" name="l01890"></a><span class="lineno"> 1890</span>    <span class="comment">// as it is now: the release waits for it, and its layout takes it in.</span></div>
+<div class="line"><a id="l01891" name="l01891"></a><span class="lineno"> 1891</span>    <span class="keywordtype">void</span> relayout() {</div>
+<div class="line"><a id="l01892" name="l01892"></a><span class="lineno"> 1892</span>        <span class="keywordflow">if</span> (_running) {</div>
+<div class="line"><a id="l01893" name="l01893"></a><span class="lineno"> 1893</span>            _relayoutPending = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01894" name="l01894"></a><span class="lineno"> 1894</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01895" name="l01895"></a><span class="lineno"> 1895</span>        }</div>
+<div class="line"><a id="l01896" name="l01896"></a><span class="lineno"> 1896</span>        _relayoutPending = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01897" name="l01897"></a><span class="lineno"> 1897</span>        <span class="keyword">auto</span> displayed = _holds.empty() ? _trueView : holdLayout(_view);</div>
+<div class="line"><a id="l01898" name="l01898"></a><span class="lineno"> 1898</span>        <span class="keyword">auto</span> <span class="keyword">const</span> change = <a class="code hl_function" href="../../d6/d59/view__change_8hpp.html#a105451f97cb1a62419cb9e800c802282">diffViews</a>(_view, displayed, {}, _viewSnapshot-&gt;rowCount(), _options.resetThreshold);</div>
+<div class="line"><a id="l01899" name="l01899"></a><span class="lineno"> 1899</span>        _view = std::move(displayed);</div>
+<div class="line"><a id="l01900" name="l01900"></a><span class="lineno"> 1900</span>        _viewIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01901" name="l01901"></a><span class="lineno"> 1901</span>        _keyIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01902" name="l01902"></a><span class="lineno"> 1902</span>        deliver(Applied{.change = change, .armSettle = <span class="keyword">false</span>, .undecided = std::nullopt});</div>
+<div class="line"><a id="l01903" name="l01903"></a><span class="lineno"> 1903</span>    }</div>
+<div class="line"><a id="l01904" name="l01904"></a><span class="lineno"> 1904</span> </div>
+<div class="line"><a id="l01905" name="l01905"></a><span class="lineno"> 1905</span>    <span class="comment">// ── calling out ─────────────────────────────────────────────────────────</span></div>
+<div class="line"><a id="l01906" name="l01906"></a><span class="lineno"> 1906</span> </div>
+<div class="line"><a id="l01907" name="l01907"></a><span class="lineno"> 1907</span>    <span class="comment">// Arms the settle timer and publishes the change. Returns `false` when a</span></div>
+<div class="line"><a id="l01908" name="l01908"></a><span class="lineno"> 1908</span>    <span class="comment">// handler destroyed the engine; the caller then returns at once.</span></div>
+<div class="line"><a id="l01909" name="l01909"></a><span class="lineno"> 1909</span>    <span class="keywordtype">bool</span> deliver(Applied <span class="keyword">const</span>&amp; applied) {</div>
+<div class="line"><a id="l01910" name="l01910"></a><span class="lineno"> 1910</span>        <span class="keyword">auto</span> <span class="keyword">const</span> alive = _alive.token();</div>
+<div class="line"><a id="l01911" name="l01911"></a><span class="lineno"> 1911</span>        <span class="keywordflow">if</span> (applied.armSettle &amp;&amp; _options.scheduleSettle) {</div>
+<div class="line"><a id="l01912" name="l01912"></a><span class="lineno"> 1912</span>            <span class="keyword">auto</span> <span class="keyword">const</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a51c08f9013a6b4946675d220b02229c4">seq</a> = _changeSeq;</div>
+<div class="line"><a id="l01913" name="l01913"></a><span class="lineno"> 1913</span>            <span class="keyword">auto</span> <span class="keyword">const</span> scheduler = _options.scheduleSettle;</div>
+<div class="line"><a id="l01914" name="l01914"></a><span class="lineno"> 1914</span>            scheduler(_options.settle, _alive.guard([<span class="keyword">this</span>, seq] {</div>
+<div class="line"><a id="l01915" name="l01915"></a><span class="lineno"> 1915</span>                if (seq == _changeSeq) {</div>
+<div class="line"><a id="l01916" name="l01916"></a><span class="lineno"> 1916</span>                    settleNow();</div>
+<div class="line"><a id="l01917" name="l01917"></a><span class="lineno"> 1917</span>                }</div>
+<div class="line"><a id="l01918" name="l01918"></a><span class="lineno"> 1918</span>            }));</div>
+<div class="line"><a id="l01919" name="l01919"></a><span class="lineno"> 1919</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01920" name="l01920"></a><span class="lineno"> 1920</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01921" name="l01921"></a><span class="lineno"> 1921</span>            }</div>
+<div class="line"><a id="l01922" name="l01922"></a><span class="lineno"> 1922</span>        }</div>
+<div class="line"><a id="l01923" name="l01923"></a><span class="lineno"> 1923</span>        <span class="keywordflow">if</span> (!applied.change.empty() &amp;&amp; _onViewChange) {</div>
+<div class="line"><a id="l01924" name="l01924"></a><span class="lineno"> 1924</span>            <span class="comment">// A copy: the handler may replace itself or destroy the engine.</span></div>
+<div class="line"><a id="l01925" name="l01925"></a><span class="lineno"> 1925</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onViewChange;</div>
+<div class="line"><a id="l01926" name="l01926"></a><span class="lineno"> 1926</span>            handler(applied.change);</div>
+<div class="line"><a id="l01927" name="l01927"></a><span class="lineno"> 1927</span>            <span class="keywordflow">if</span> (alive.expired()) {</div>
+<div class="line"><a id="l01928" name="l01928"></a><span class="lineno"> 1928</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01929" name="l01929"></a><span class="lineno"> 1929</span>            }</div>
 <div class="line"><a id="l01930" name="l01930"></a><span class="lineno"> 1930</span>        }</div>
-<div class="line"><a id="l01931" name="l01931"></a><span class="lineno"> 1931</span>        <span class="keywordflow">return</span> !alive.expired();</div>
-<div class="line"><a id="l01932" name="l01932"></a><span class="lineno"> 1932</span>    }</div>
-<div class="line"><a id="l01933" name="l01933"></a><span class="lineno"> 1933</span> </div>
-<div class="line"><a id="l01934" name="l01934"></a><span class="lineno"> 1934</span>    <span class="keywordtype">void</span> setPending(<span class="keywordtype">bool</span> value) {</div>
-<div class="line"><a id="l01935" name="l01935"></a><span class="lineno"> 1935</span>        <span class="keywordflow">if</span> (_pending == value) {</div>
-<div class="line"><a id="l01936" name="l01936"></a><span class="lineno"> 1936</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01937" name="l01937"></a><span class="lineno"> 1937</span>        }</div>
-<div class="line"><a id="l01938" name="l01938"></a><span class="lineno"> 1938</span>        _pending = value;</div>
-<div class="line"><a id="l01939" name="l01939"></a><span class="lineno"> 1939</span>        <span class="keywordflow">if</span> (_onPending) {</div>
-<div class="line"><a id="l01940" name="l01940"></a><span class="lineno"> 1940</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onPending;</div>
-<div class="line"><a id="l01941" name="l01941"></a><span class="lineno"> 1941</span>            handler(value);</div>
-<div class="line"><a id="l01942" name="l01942"></a><span class="lineno"> 1942</span>        }</div>
-<div class="line"><a id="l01943" name="l01943"></a><span class="lineno"> 1943</span>    }</div>
-<div class="line"><a id="l01944" name="l01944"></a><span class="lineno"> 1944</span> </div>
-<div class="line"><a id="l01945" name="l01945"></a><span class="lineno"> 1945</span>    <span class="keywordtype">void</span> reportError(<a class="code hl_struct" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> <span class="keyword">const</span>&amp; error)<span class="keyword"> const </span>{</div>
-<div class="line"><a id="l01946" name="l01946"></a><span class="lineno"> 1946</span>        <span class="keywordflow">if</span> (_onError) {</div>
-<div class="line"><a id="l01947" name="l01947"></a><span class="lineno"> 1947</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onError;</div>
-<div class="line"><a id="l01948" name="l01948"></a><span class="lineno"> 1948</span>            handler(error);</div>
-<div class="line"><a id="l01949" name="l01949"></a><span class="lineno"> 1949</span>        }</div>
-<div class="line"><a id="l01950" name="l01950"></a><span class="lineno"> 1950</span>    }</div>
-<div class="line"><a id="l01951" name="l01951"></a><span class="lineno"> 1951</span> </div>
-<div class="line"><a id="l01952" name="l01952"></a><span class="lineno"> 1952</span>    <span class="keywordtype">void</span> recordOwnerStep(std::chrono::steady_clock::time_point began) {</div>
-<div class="line"><a id="l01953" name="l01953"></a><span class="lineno"> 1953</span>        <span class="keyword">auto</span> <span class="keyword">const</span> micros = <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(</div>
-<div class="line"><a id="l01954" name="l01954"></a><span class="lineno"> 1954</span>            std::chrono::duration_cast&lt;std::chrono::microseconds&gt;(std::chrono::steady_clock::now() - began).count());</div>
-<div class="line"><a id="l01955" name="l01955"></a><span class="lineno"> 1955</span>        _stats.maxOwnerStepMicros = std::max(_stats.maxOwnerStepMicros, micros);</div>
-<div class="line"><a id="l01956" name="l01956"></a><span class="lineno"> 1956</span>        ++_stats.ownerSteps;</div>
-<div class="line"><a id="l01957" name="l01957"></a><span class="lineno"> 1957</span>    }</div>
-<div class="line"><a id="l01958" name="l01958"></a><span class="lineno"> 1958</span> </div>
-<div class="line"><a id="l01959" name="l01959"></a><span class="lineno"> 1959</span>    <span class="keywordtype">void</span> indexView()<span class="keyword"> const </span>{</div>
-<div class="line"><a id="l01960" name="l01960"></a><span class="lineno"> 1960</span>        <span class="keywordflow">if</span> (_viewIndexValid) {</div>
-<div class="line"><a id="l01961" name="l01961"></a><span class="lineno"> 1961</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01962" name="l01962"></a><span class="lineno"> 1962</span>        }</div>
-<div class="line"><a id="l01963" name="l01963"></a><span class="lineno"> 1963</span>        _viewIndex.assign(_viewSnapshot-&gt;rowCount(), kAbsent);</div>
-<div class="line"><a id="l01964" name="l01964"></a><span class="lineno"> 1964</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; _view.size(); ++i) {</div>
-<div class="line"><a id="l01965" name="l01965"></a><span class="lineno"> 1965</span>            _viewIndex[_view[i]] = <span class="keyword">static_cast&lt;</span>std::uint32_t<span class="keyword">&gt;</span>(i);</div>
+<div class="line"><a id="l01931" name="l01931"></a><span class="lineno"> 1931</span>        <span class="keywordflow">if</span> (applied.undecided &amp;&amp; _onUndecidedChange) {</div>
+<div class="line"><a id="l01932" name="l01932"></a><span class="lineno"> 1932</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onUndecidedChange;</div>
+<div class="line"><a id="l01933" name="l01933"></a><span class="lineno"> 1933</span>            handler(*applied.undecided);</div>
+<div class="line"><a id="l01934" name="l01934"></a><span class="lineno"> 1934</span>        }</div>
+<div class="line"><a id="l01935" name="l01935"></a><span class="lineno"> 1935</span>        <span class="keywordflow">return</span> !alive.expired();</div>
+<div class="line"><a id="l01936" name="l01936"></a><span class="lineno"> 1936</span>    }</div>
+<div class="line"><a id="l01937" name="l01937"></a><span class="lineno"> 1937</span> </div>
+<div class="line"><a id="l01938" name="l01938"></a><span class="lineno"> 1938</span>    <span class="keywordtype">void</span> setPending(<span class="keywordtype">bool</span> value) {</div>
+<div class="line"><a id="l01939" name="l01939"></a><span class="lineno"> 1939</span>        <span class="keywordflow">if</span> (_pending == value) {</div>
+<div class="line"><a id="l01940" name="l01940"></a><span class="lineno"> 1940</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01941" name="l01941"></a><span class="lineno"> 1941</span>        }</div>
+<div class="line"><a id="l01942" name="l01942"></a><span class="lineno"> 1942</span>        _pending = value;</div>
+<div class="line"><a id="l01943" name="l01943"></a><span class="lineno"> 1943</span>        <span class="keywordflow">if</span> (_onPending) {</div>
+<div class="line"><a id="l01944" name="l01944"></a><span class="lineno"> 1944</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onPending;</div>
+<div class="line"><a id="l01945" name="l01945"></a><span class="lineno"> 1945</span>            handler(value);</div>
+<div class="line"><a id="l01946" name="l01946"></a><span class="lineno"> 1946</span>        }</div>
+<div class="line"><a id="l01947" name="l01947"></a><span class="lineno"> 1947</span>    }</div>
+<div class="line"><a id="l01948" name="l01948"></a><span class="lineno"> 1948</span> </div>
+<div class="line"><a id="l01949" name="l01949"></a><span class="lineno"> 1949</span>    <span class="keywordtype">void</span> reportError(<a class="code hl_struct" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> <span class="keyword">const</span>&amp; error)<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l01950" name="l01950"></a><span class="lineno"> 1950</span>        <span class="keywordflow">if</span> (_onError) {</div>
+<div class="line"><a id="l01951" name="l01951"></a><span class="lineno"> 1951</span>            <span class="keyword">auto</span> <span class="keyword">const</span> handler = _onError;</div>
+<div class="line"><a id="l01952" name="l01952"></a><span class="lineno"> 1952</span>            handler(error);</div>
+<div class="line"><a id="l01953" name="l01953"></a><span class="lineno"> 1953</span>        }</div>
+<div class="line"><a id="l01954" name="l01954"></a><span class="lineno"> 1954</span>    }</div>
+<div class="line"><a id="l01955" name="l01955"></a><span class="lineno"> 1955</span> </div>
+<div class="line"><a id="l01956" name="l01956"></a><span class="lineno"> 1956</span>    <span class="keywordtype">void</span> recordOwnerStep(std::chrono::steady_clock::time_point began) {</div>
+<div class="line"><a id="l01957" name="l01957"></a><span class="lineno"> 1957</span>        <span class="keyword">auto</span> <span class="keyword">const</span> micros = <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(</div>
+<div class="line"><a id="l01958" name="l01958"></a><span class="lineno"> 1958</span>            std::chrono::duration_cast&lt;std::chrono::microseconds&gt;(std::chrono::steady_clock::now() - began).count());</div>
+<div class="line"><a id="l01959" name="l01959"></a><span class="lineno"> 1959</span>        _stats.maxOwnerStepMicros = std::max(_stats.maxOwnerStepMicros, micros);</div>
+<div class="line"><a id="l01960" name="l01960"></a><span class="lineno"> 1960</span>        ++_stats.ownerSteps;</div>
+<div class="line"><a id="l01961" name="l01961"></a><span class="lineno"> 1961</span>    }</div>
+<div class="line"><a id="l01962" name="l01962"></a><span class="lineno"> 1962</span> </div>
+<div class="line"><a id="l01963" name="l01963"></a><span class="lineno"> 1963</span>    <span class="keywordtype">void</span> indexView()<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l01964" name="l01964"></a><span class="lineno"> 1964</span>        <span class="keywordflow">if</span> (_viewIndexValid) {</div>
+<div class="line"><a id="l01965" name="l01965"></a><span class="lineno"> 1965</span>            <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l01966" name="l01966"></a><span class="lineno"> 1966</span>        }</div>
-<div class="line"><a id="l01967" name="l01967"></a><span class="lineno"> 1967</span>        _viewIndexValid = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01968" name="l01968"></a><span class="lineno"> 1968</span>    }</div>
-<div class="line"><a id="l01969" name="l01969"></a><span class="lineno"> 1969</span> </div>
-<div class="line"><a id="l01970" name="l01970"></a><span class="lineno"> 1970</span>    <span class="keywordtype">void</span> indexKeys()<span class="keyword"> const </span>{</div>
-<div class="line"><a id="l01971" name="l01971"></a><span class="lineno"> 1971</span>        <span class="keywordflow">if</span> (_keyIndexValid) {</div>
-<div class="line"><a id="l01972" name="l01972"></a><span class="lineno"> 1972</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l01973" name="l01973"></a><span class="lineno"> 1973</span>        }</div>
-<div class="line"><a id="l01974" name="l01974"></a><span class="lineno"> 1974</span>        _keyIndex.clear();</div>
-<div class="line"><a id="l01975" name="l01975"></a><span class="lineno"> 1975</span>        _keyIndex.reserve(_view.size());</div>
-<div class="line"><a id="l01976" name="l01976"></a><span class="lineno"> 1976</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; _view.size(); ++i) {</div>
-<div class="line"><a id="l01977" name="l01977"></a><span class="lineno"> 1977</span>            _keyIndex.emplace(_viewSnapshot-&gt;rowId(_view[i]), i);</div>
-<div class="line"><a id="l01978" name="l01978"></a><span class="lineno"> 1978</span>        }</div>
-<div class="line"><a id="l01979" name="l01979"></a><span class="lineno"> 1979</span>        _keyIndexValid = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01980" name="l01980"></a><span class="lineno"> 1980</span>    }</div>
-<div class="line"><a id="l01981" name="l01981"></a><span class="lineno"> 1981</span> </div>
-<div class="line"><a id="l01982" name="l01982"></a><span class="lineno"> 1982</span>    <span class="keyword">struct </span>SortCache {</div>
-<div class="line"><a id="l01983" name="l01983"></a><span class="lineno"> 1983</span>        <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> chain;</div>
-<div class="line"><a id="l01984" name="l01984"></a><span class="lineno"> 1984</span>        std::shared_ptr&lt;RowSnapshot const&gt; snapshot;</div>
-<div class="line"><a id="l01985" name="l01985"></a><span class="lineno"> 1985</span>        std::shared_ptr&lt;std::vector&lt;std::uint32_t&gt; <span class="keyword">const</span>&gt; order;</div>
-<div class="line"><a id="l01986" name="l01986"></a><span class="lineno"> 1986</span>    };</div>
-<div class="line"><a id="l01987" name="l01987"></a><span class="lineno"> 1987</span> </div>
-<div class="line"><a id="l01988" name="l01988"></a><span class="lineno"> 1988</span>    std::shared_ptr&lt;DataSource&gt; _source;</div>
-<div class="line"><a id="l01989" name="l01989"></a><span class="lineno"> 1989</span>    <a class="code hl_struct" href="../../dd/deb/structmorph_1_1table_1_1EngineOptions.html">EngineOptions</a> _options;</div>
-<div class="line"><a id="l01990" name="l01990"></a><span class="lineno"> 1990</span>    <span class="comment">// requested state: what the next job computes</span></div>
-<div class="line"><a id="l01991" name="l01991"></a><span class="lineno"> 1991</span>    std::vector&lt;ColumnInfo&gt; _columns;</div>
-<div class="line"><a id="l01992" name="l01992"></a><span class="lineno"> 1992</span>    std::shared_ptr&lt;RowSnapshot const&gt; _snapshot;</div>
-<div class="line"><a id="l01993" name="l01993"></a><span class="lineno"> 1993</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _sort;</div>
-<div class="line"><a id="l01994" name="l01994"></a><span class="lineno"> 1994</span>    <a class="code hl_struct" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> _filterSpec;</div>
-<div class="line"><a id="l01995" name="l01995"></a><span class="lineno"> 1995</span>    std::shared_ptr&lt;CompiledFilter const&gt; _filter;</div>
-<div class="line"><a id="l01996" name="l01996"></a><span class="lineno"> 1996</span>    std::uint64_t _columnsVersion = 0;</div>
-<div class="line"><a id="l01997" name="l01997"></a><span class="lineno"> 1997</span>    std::uint64_t _epoch = 0;</div>
-<div class="line"><a id="l01998" name="l01998"></a><span class="lineno"> 1998</span>    std::vector&lt;RowId&gt; _retained;</div>
-<div class="line"><a id="l01999" name="l01999"></a><span class="lineno"> 1999</span>    std::uint64_t _retainedVersion = 0;</div>
-<div class="line"><a id="l02000" name="l02000"></a><span class="lineno"> 2000</span>    <span class="comment">// applied state: what the shown view was computed from</span></div>
-<div class="line"><a id="l02001" name="l02001"></a><span class="lineno"> 2001</span>    std::vector&lt;ColumnInfo&gt; _viewColumns;</div>
-<div class="line"><a id="l02002" name="l02002"></a><span class="lineno"> 2002</span>    std::shared_ptr&lt;RowSnapshot const&gt; _viewSnapshot;</div>
-<div class="line"><a id="l02003" name="l02003"></a><span class="lineno"> 2003</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _appliedSort;</div>
-<div class="line"><a id="l02004" name="l02004"></a><span class="lineno"> 2004</span>    <a class="code hl_struct" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> _appliedFilterSpec;</div>
-<div class="line"><a id="l02005" name="l02005"></a><span class="lineno"> 2005</span>    std::shared_ptr&lt;CompiledFilter const&gt; _appliedFilter;</div>
-<div class="line"><a id="l02006" name="l02006"></a><span class="lineno"> 2006</span>    std::uint64_t _viewColumnsVersion = 0;</div>
-<div class="line"><a id="l02007" name="l02007"></a><span class="lineno"> 2007</span>    std::uint64_t _viewEpoch = 0;</div>
-<div class="line"><a id="l02008" name="l02008"></a><span class="lineno"> 2008</span>    std::uint64_t _viewChangeSeq = 0;       <span class="comment">// notifications the view took in</span></div>
-<div class="line"><a id="l02009" name="l02009"></a><span class="lineno"> 2009</span>    std::vector&lt;std::uint32_t&gt; _view;       <span class="comment">// displayed</span></div>
-<div class="line"><a id="l02010" name="l02010"></a><span class="lineno"> 2010</span>    std::vector&lt;std::uint32_t&gt; _trueView;   <span class="comment">// sorted and filtered, without holds</span></div>
-<div class="line"><a id="l02011" name="l02011"></a><span class="lineno"> 2011</span>    std::vector&lt;std::uint32_t&gt; _undecided;  <span class="comment">// neither admitted nor rejected, source rows ascending</span></div>
-<div class="line"><a id="l02012" name="l02012"></a><span class="lineno"> 2012</span>    std::vector&lt;RowId&gt; _appliedRetained;</div>
-<div class="line"><a id="l02013" name="l02013"></a><span class="lineno"> 2013</span>    std::uint64_t _appliedRetainedVersion = 0;</div>
-<div class="line"><a id="l02014" name="l02014"></a><span class="lineno"> 2014</span>    std::vector&lt;std::uint32_t&gt; _unmatched;  <span class="comment">// retained rows of the view the filter rejects, source rows ascending</span></div>
-<div class="line"><a id="l02015" name="l02015"></a><span class="lineno"> 2015</span>    <span class="comment">// caches, valid for `_keysSnapshot`</span></div>
-<div class="line"><a id="l02016" name="l02016"></a><span class="lineno"> 2016</span>    std::shared_ptr&lt;RowSnapshot const&gt; _keysSnapshot;</div>
-<div class="line"><a id="l02017" name="l02017"></a><span class="lineno"> 2017</span>    <span class="comment">// Mutable: a values list completes the text columns it reads, which changes what is cached and nothing a caller</span></div>
-<div class="line"><a id="l02018" name="l02018"></a><span class="lineno"> 2018</span>    <span class="comment">// sees.</span></div>
-<div class="line"><a id="l02019" name="l02019"></a><span class="lineno"> 2019</span>    <span class="keyword">mutable</span> std::vector&lt;std::shared_ptr&lt;KeyColumn const&gt;&gt; _keys;</div>
-<div class="line"><a id="l02020" name="l02020"></a><span class="lineno"> 2020</span>    SortCache _sortCache;</div>
-<div class="line"><a id="l02021" name="l02021"></a><span class="lineno"> 2021</span>    <span class="keyword">mutable</span> std::vector&lt;std::uint32_t&gt; _viewIndex;</div>
-<div class="line"><a id="l02022" name="l02022"></a><span class="lineno"> 2022</span>    <span class="keyword">mutable</span> <span class="keywordtype">bool</span> _viewIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02023" name="l02023"></a><span class="lineno"> 2023</span>    <span class="keyword">mutable</span> std::unordered_map&lt;RowId, std::size_t&gt; _keyIndex;</div>
-<div class="line"><a id="l02024" name="l02024"></a><span class="lineno"> 2024</span>    <span class="keyword">mutable</span> <span class="keywordtype">bool</span> _keyIndexValid = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02025" name="l02025"></a><span class="lineno"> 2025</span>    <span class="comment">// pending work</span></div>
-<div class="line"><a id="l02026" name="l02026"></a><span class="lineno"> 2026</span>    std::vector&lt;std::uint32_t&gt; _notifiedRows;  <span class="comment">// updated, not yet absorbed</span></div>
-<div class="line"><a id="l02027" name="l02027"></a><span class="lineno"> 2027</span>    <span class="keywordtype">bool</span> _notified = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02028" name="l02028"></a><span class="lineno"> 2028</span>    <span class="keywordtype">bool</span> _notifiedStructural = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02029" name="l02029"></a><span class="lineno"> 2029</span>    <span class="keywordtype">bool</span> _notifiedReset = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02030" name="l02030"></a><span class="lineno"> 2030</span>    <span class="keywordtype">bool</span> _flushScheduled = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02031" name="l02031"></a><span class="lineno"> 2031</span>    std::uint64_t _changeSeq = 0;       <span class="comment">// notifications received</span></div>
-<div class="line"><a id="l02032" name="l02032"></a><span class="lineno"> 2032</span>    std::uint64_t _absorbedSeq = 0;     <span class="comment">// notifications absorbed</span></div>
-<div class="line"><a id="l02033" name="l02033"></a><span class="lineno"> 2033</span>    std::vector&lt;std::uint32_t&gt; _dirty;  <span class="comment">// rows changed since `_keysSnapshot`</span></div>
-<div class="line"><a id="l02034" name="l02034"></a><span class="lineno"> 2034</span>    <span class="keywordtype">bool</span> _obligeAll = <span class="keyword">false</span>;            <span class="comment">// every row is owed a `Changed`</span></div>
-<div class="line"><a id="l02035" name="l02035"></a><span class="lineno"> 2035</span>    <span class="comment">// deferred reorder</span></div>
-<div class="line"><a id="l02036" name="l02036"></a><span class="lineno"> 2036</span>    std::unordered_set&lt;RowId&gt; _holds;</div>
-<div class="line"><a id="l02037" name="l02037"></a><span class="lineno"> 2037</span>    std::unordered_set&lt;RowId&gt; _editing;</div>
-<div class="line"><a id="l02038" name="l02038"></a><span class="lineno"> 2038</span>    std::unordered_map&lt;RowId, std::uint64_t&gt; _releaseOnRepair;  <span class="comment">// ended edits, by the notification count then</span></div>
-<div class="line"><a id="l02039" name="l02039"></a><span class="lineno"> 2039</span>    <span class="keywordtype">bool</span> _relayoutPending = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02040" name="l02040"></a><span class="lineno"> 2040</span>    <span class="comment">// execution</span></div>
-<div class="line"><a id="l02041" name="l02041"></a><span class="lineno"> 2041</span>    <span class="keywordtype">bool</span> _pending = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02042" name="l02042"></a><span class="lineno"> 2042</span>    <span class="keywordtype">bool</span> _running = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l02043" name="l02043"></a><span class="lineno"> 2043</span>    <a class="code hl_struct" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html">detail::JobInput</a> <span class="keyword">const</span>* _runningInput = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l02044" name="l02044"></a><span class="lineno"> 2044</span>    Ticket _runningTicket;</div>
-<div class="line"><a id="l02045" name="l02045"></a><span class="lineno"> 2045</span>    ::core::async::StopSource _jobStop;</div>
-<div class="line"><a id="l02046" name="l02046"></a><span class="lineno"> 2046</span>    std::function&lt;void(<a class="code hl_struct" href="../../d8/d7d/structmorph_1_1table_1_1ViewChange.html">ViewChange</a> <span class="keyword">const</span>&amp;)&gt; _onViewChange;</div>
-<div class="line"><a id="l02047" name="l02047"></a><span class="lineno"> 2047</span>    std::function&lt;void(std::size_t)&gt; _onUndecidedChange;</div>
-<div class="line"><a id="l02048" name="l02048"></a><span class="lineno"> 2048</span>    std::function&lt;void(<span class="keywordtype">bool</span>)&gt; _onPending;</div>
-<div class="line"><a id="l02049" name="l02049"></a><span class="lineno"> 2049</span>    std::function&lt;void(<a class="code hl_struct" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> <span class="keyword">const</span>&amp;)&gt; _onError;</div>
-<div class="line"><a id="l02050" name="l02050"></a><span class="lineno"> 2050</span>    <a class="code hl_struct" href="../../de/d18/structmorph_1_1table_1_1EngineStats.html">EngineStats</a> _stats;</div>
-<div class="line"><a id="l02051" name="l02051"></a><span class="lineno"> 2051</span>    async::CallbackScope _alive;</div>
-<div class="line"><a id="l02052" name="l02052"></a><span class="lineno"> 2052</span>};</div>
+<div class="line"><a id="l01967" name="l01967"></a><span class="lineno"> 1967</span>        _viewIndex.assign(_viewSnapshot-&gt;rowCount(), kAbsent);</div>
+<div class="line"><a id="l01968" name="l01968"></a><span class="lineno"> 1968</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; _view.size(); ++i) {</div>
+<div class="line"><a id="l01969" name="l01969"></a><span class="lineno"> 1969</span>            _viewIndex[_view[i]] = <span class="keyword">static_cast&lt;</span>std::uint32_t<span class="keyword">&gt;</span>(i);</div>
+<div class="line"><a id="l01970" name="l01970"></a><span class="lineno"> 1970</span>        }</div>
+<div class="line"><a id="l01971" name="l01971"></a><span class="lineno"> 1971</span>        _viewIndexValid = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01972" name="l01972"></a><span class="lineno"> 1972</span>    }</div>
+<div class="line"><a id="l01973" name="l01973"></a><span class="lineno"> 1973</span> </div>
+<div class="line"><a id="l01974" name="l01974"></a><span class="lineno"> 1974</span>    <span class="keywordtype">void</span> indexKeys()<span class="keyword"> const </span>{</div>
+<div class="line"><a id="l01975" name="l01975"></a><span class="lineno"> 1975</span>        <span class="keywordflow">if</span> (_keyIndexValid) {</div>
+<div class="line"><a id="l01976" name="l01976"></a><span class="lineno"> 1976</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l01977" name="l01977"></a><span class="lineno"> 1977</span>        }</div>
+<div class="line"><a id="l01978" name="l01978"></a><span class="lineno"> 1978</span>        _keyIndex.clear();</div>
+<div class="line"><a id="l01979" name="l01979"></a><span class="lineno"> 1979</span>        _keyIndex.reserve(_view.size());</div>
+<div class="line"><a id="l01980" name="l01980"></a><span class="lineno"> 1980</span>        <span class="keywordflow">for</span> (std::size_t i = 0; i &lt; _view.size(); ++i) {</div>
+<div class="line"><a id="l01981" name="l01981"></a><span class="lineno"> 1981</span>            _keyIndex.emplace(_viewSnapshot-&gt;rowId(_view[i]), i);</div>
+<div class="line"><a id="l01982" name="l01982"></a><span class="lineno"> 1982</span>        }</div>
+<div class="line"><a id="l01983" name="l01983"></a><span class="lineno"> 1983</span>        _keyIndexValid = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01984" name="l01984"></a><span class="lineno"> 1984</span>    }</div>
+<div class="line"><a id="l01985" name="l01985"></a><span class="lineno"> 1985</span> </div>
+<div class="line"><a id="l01986" name="l01986"></a><span class="lineno"> 1986</span>    <span class="keyword">struct </span>SortCache {</div>
+<div class="line"><a id="l01987" name="l01987"></a><span class="lineno"> 1987</span>        <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> chain;</div>
+<div class="line"><a id="l01988" name="l01988"></a><span class="lineno"> 1988</span>        std::shared_ptr&lt;RowSnapshot const&gt; snapshot;</div>
+<div class="line"><a id="l01989" name="l01989"></a><span class="lineno"> 1989</span>        std::shared_ptr&lt;std::vector&lt;std::uint32_t&gt; <span class="keyword">const</span>&gt; order;</div>
+<div class="line"><a id="l01990" name="l01990"></a><span class="lineno"> 1990</span>    };</div>
+<div class="line"><a id="l01991" name="l01991"></a><span class="lineno"> 1991</span> </div>
+<div class="line"><a id="l01992" name="l01992"></a><span class="lineno"> 1992</span>    std::shared_ptr&lt;DataSource&gt; _source;</div>
+<div class="line"><a id="l01993" name="l01993"></a><span class="lineno"> 1993</span>    <a class="code hl_struct" href="../../dd/deb/structmorph_1_1table_1_1EngineOptions.html">EngineOptions</a> _options;</div>
+<div class="line"><a id="l01994" name="l01994"></a><span class="lineno"> 1994</span>    <span class="comment">// requested state: what the next job computes</span></div>
+<div class="line"><a id="l01995" name="l01995"></a><span class="lineno"> 1995</span>    std::vector&lt;ColumnInfo&gt; _columns;</div>
+<div class="line"><a id="l01996" name="l01996"></a><span class="lineno"> 1996</span>    std::shared_ptr&lt;RowSnapshot const&gt; _snapshot;</div>
+<div class="line"><a id="l01997" name="l01997"></a><span class="lineno"> 1997</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _sort;</div>
+<div class="line"><a id="l01998" name="l01998"></a><span class="lineno"> 1998</span>    <a class="code hl_struct" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> _filterSpec;</div>
+<div class="line"><a id="l01999" name="l01999"></a><span class="lineno"> 1999</span>    std::shared_ptr&lt;CompiledFilter const&gt; _filter;</div>
+<div class="line"><a id="l02000" name="l02000"></a><span class="lineno"> 2000</span>    std::uint64_t _columnsVersion = 0;</div>
+<div class="line"><a id="l02001" name="l02001"></a><span class="lineno"> 2001</span>    std::uint64_t _epoch = 0;</div>
+<div class="line"><a id="l02002" name="l02002"></a><span class="lineno"> 2002</span>    std::vector&lt;RowId&gt; _retained;</div>
+<div class="line"><a id="l02003" name="l02003"></a><span class="lineno"> 2003</span>    std::uint64_t _retainedVersion = 0;</div>
+<div class="line"><a id="l02004" name="l02004"></a><span class="lineno"> 2004</span>    <span class="comment">// applied state: what the shown view was computed from</span></div>
+<div class="line"><a id="l02005" name="l02005"></a><span class="lineno"> 2005</span>    std::vector&lt;ColumnInfo&gt; _viewColumns;</div>
+<div class="line"><a id="l02006" name="l02006"></a><span class="lineno"> 2006</span>    std::shared_ptr&lt;RowSnapshot const&gt; _viewSnapshot;</div>
+<div class="line"><a id="l02007" name="l02007"></a><span class="lineno"> 2007</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _appliedSort;</div>
+<div class="line"><a id="l02008" name="l02008"></a><span class="lineno"> 2008</span>    <a class="code hl_struct" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> _appliedFilterSpec;</div>
+<div class="line"><a id="l02009" name="l02009"></a><span class="lineno"> 2009</span>    std::shared_ptr&lt;CompiledFilter const&gt; _appliedFilter;</div>
+<div class="line"><a id="l02010" name="l02010"></a><span class="lineno"> 2010</span>    std::uint64_t _viewColumnsVersion = 0;</div>
+<div class="line"><a id="l02011" name="l02011"></a><span class="lineno"> 2011</span>    std::uint64_t _viewEpoch = 0;</div>
+<div class="line"><a id="l02012" name="l02012"></a><span class="lineno"> 2012</span>    std::uint64_t _viewChangeSeq = 0;       <span class="comment">// notifications the view took in</span></div>
+<div class="line"><a id="l02013" name="l02013"></a><span class="lineno"> 2013</span>    std::vector&lt;std::uint32_t&gt; _view;       <span class="comment">// displayed</span></div>
+<div class="line"><a id="l02014" name="l02014"></a><span class="lineno"> 2014</span>    std::vector&lt;std::uint32_t&gt; _trueView;   <span class="comment">// sorted and filtered, without holds</span></div>
+<div class="line"><a id="l02015" name="l02015"></a><span class="lineno"> 2015</span>    std::vector&lt;std::uint32_t&gt; _undecided;  <span class="comment">// neither admitted nor rejected, source rows ascending</span></div>
+<div class="line"><a id="l02016" name="l02016"></a><span class="lineno"> 2016</span>    std::vector&lt;RowId&gt; _appliedRetained;</div>
+<div class="line"><a id="l02017" name="l02017"></a><span class="lineno"> 2017</span>    std::uint64_t _appliedRetainedVersion = 0;</div>
+<div class="line"><a id="l02018" name="l02018"></a><span class="lineno"> 2018</span>    std::vector&lt;std::uint32_t&gt; _unmatched;  <span class="comment">// retained rows of the view the filter rejects, source rows ascending</span></div>
+<div class="line"><a id="l02019" name="l02019"></a><span class="lineno"> 2019</span>    <span class="comment">// caches, valid for `_keysSnapshot`</span></div>
+<div class="line"><a id="l02020" name="l02020"></a><span class="lineno"> 2020</span>    std::shared_ptr&lt;RowSnapshot const&gt; _keysSnapshot;</div>
+<div class="line"><a id="l02021" name="l02021"></a><span class="lineno"> 2021</span>    <span class="comment">// Mutable: a values list completes the text columns it reads, which changes what is cached and nothing a caller</span></div>
+<div class="line"><a id="l02022" name="l02022"></a><span class="lineno"> 2022</span>    <span class="comment">// sees.</span></div>
+<div class="line"><a id="l02023" name="l02023"></a><span class="lineno"> 2023</span>    <span class="keyword">mutable</span> std::vector&lt;std::shared_ptr&lt;KeyColumn const&gt;&gt; _keys;</div>
+<div class="line"><a id="l02024" name="l02024"></a><span class="lineno"> 2024</span>    SortCache _sortCache;</div>
+<div class="line"><a id="l02025" name="l02025"></a><span class="lineno"> 2025</span>    <span class="keyword">mutable</span> std::vector&lt;std::uint32_t&gt; _viewIndex;</div>
+<div class="line"><a id="l02026" name="l02026"></a><span class="lineno"> 2026</span>    <span class="keyword">mutable</span> <span class="keywordtype">bool</span> _viewIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02027" name="l02027"></a><span class="lineno"> 2027</span>    <span class="keyword">mutable</span> std::unordered_map&lt;RowId, std::size_t&gt; _keyIndex;</div>
+<div class="line"><a id="l02028" name="l02028"></a><span class="lineno"> 2028</span>    <span class="keyword">mutable</span> <span class="keywordtype">bool</span> _keyIndexValid = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02029" name="l02029"></a><span class="lineno"> 2029</span>    <span class="comment">// pending work</span></div>
+<div class="line"><a id="l02030" name="l02030"></a><span class="lineno"> 2030</span>    std::vector&lt;std::uint32_t&gt; _notifiedRows;  <span class="comment">// updated, not yet absorbed</span></div>
+<div class="line"><a id="l02031" name="l02031"></a><span class="lineno"> 2031</span>    <span class="keywordtype">bool</span> _notified = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02032" name="l02032"></a><span class="lineno"> 2032</span>    <span class="keywordtype">bool</span> _notifiedStructural = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02033" name="l02033"></a><span class="lineno"> 2033</span>    <span class="keywordtype">bool</span> _notifiedReset = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02034" name="l02034"></a><span class="lineno"> 2034</span>    <span class="keywordtype">bool</span> _flushScheduled = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02035" name="l02035"></a><span class="lineno"> 2035</span>    std::uint64_t _changeSeq = 0;       <span class="comment">// notifications received</span></div>
+<div class="line"><a id="l02036" name="l02036"></a><span class="lineno"> 2036</span>    std::uint64_t _absorbedSeq = 0;     <span class="comment">// notifications absorbed</span></div>
+<div class="line"><a id="l02037" name="l02037"></a><span class="lineno"> 2037</span>    std::vector&lt;std::uint32_t&gt; _dirty;  <span class="comment">// rows changed since `_keysSnapshot`</span></div>
+<div class="line"><a id="l02038" name="l02038"></a><span class="lineno"> 2038</span>    <span class="keywordtype">bool</span> _obligeAll = <span class="keyword">false</span>;            <span class="comment">// every row is owed a `Changed`</span></div>
+<div class="line"><a id="l02039" name="l02039"></a><span class="lineno"> 2039</span>    <span class="comment">// deferred reorder</span></div>
+<div class="line"><a id="l02040" name="l02040"></a><span class="lineno"> 2040</span>    std::unordered_set&lt;RowId&gt; _holds;</div>
+<div class="line"><a id="l02041" name="l02041"></a><span class="lineno"> 2041</span>    std::unordered_set&lt;RowId&gt; _editing;</div>
+<div class="line"><a id="l02042" name="l02042"></a><span class="lineno"> 2042</span>    std::unordered_map&lt;RowId, std::uint64_t&gt; _releaseOnRepair;  <span class="comment">// ended edits, by the notification count then</span></div>
+<div class="line"><a id="l02043" name="l02043"></a><span class="lineno"> 2043</span>    <span class="keywordtype">bool</span> _relayoutPending = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02044" name="l02044"></a><span class="lineno"> 2044</span>    <span class="comment">// execution</span></div>
+<div class="line"><a id="l02045" name="l02045"></a><span class="lineno"> 2045</span>    <span class="keywordtype">bool</span> _pending = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02046" name="l02046"></a><span class="lineno"> 2046</span>    <span class="keywordtype">bool</span> _running = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l02047" name="l02047"></a><span class="lineno"> 2047</span>    <a class="code hl_struct" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html">detail::JobInput</a> <span class="keyword">const</span>* _runningInput = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l02048" name="l02048"></a><span class="lineno"> 2048</span>    Ticket _runningTicket;</div>
+<div class="line"><a id="l02049" name="l02049"></a><span class="lineno"> 2049</span>    ::core::async::StopSource _jobStop;</div>
+<div class="line"><a id="l02050" name="l02050"></a><span class="lineno"> 2050</span>    std::function&lt;void(<a class="code hl_struct" href="../../d8/d7d/structmorph_1_1table_1_1ViewChange.html">ViewChange</a> <span class="keyword">const</span>&amp;)&gt; _onViewChange;</div>
+<div class="line"><a id="l02051" name="l02051"></a><span class="lineno"> 2051</span>    std::function&lt;void(std::size_t)&gt; _onUndecidedChange;</div>
+<div class="line"><a id="l02052" name="l02052"></a><span class="lineno"> 2052</span>    std::function&lt;void(<span class="keywordtype">bool</span>)&gt; _onPending;</div>
+<div class="line"><a id="l02053" name="l02053"></a><span class="lineno"> 2053</span>    std::function&lt;void(<a class="code hl_struct" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> <span class="keyword">const</span>&amp;)&gt; _onError;</div>
+<div class="line"><a id="l02054" name="l02054"></a><span class="lineno"> 2054</span>    <a class="code hl_struct" href="../../de/d18/structmorph_1_1table_1_1EngineStats.html">EngineStats</a> _stats;</div>
+<div class="line"><a id="l02055" name="l02055"></a><span class="lineno"> 2055</span>    async::CallbackScope _alive;</div>
+<div class="line"><a id="l02056" name="l02056"></a><span class="lineno"> 2056</span>};</div>
 </div>
-<div class="line"><a id="l02053" name="l02053"></a><span class="lineno"> 2053</span> </div>
-<div class="line"><a id="l02054" name="l02054"></a><span class="lineno"> 2054</span><span class="comment">// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)</span></div>
-<div class="line"><a id="l02055" name="l02055"></a><span class="lineno"> 2055</span> </div>
-<div class="line"><a id="l02056" name="l02056"></a><span class="lineno"> 2056</span>}  <span class="comment">// namespace morph::table</span></div>
-<div class="ttc" id="aauthor_8hpp_html_a292c3d313d58e373d98df98e63251768"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a292c3d313d58e373d98df98e63251768">morph::ui::author::column</a></div><div class="ttdeci">Node column(Nodes const &amp;children, ContainerOptions const &amp;options={})</div><div class="ttdoc">A column node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l04153">author.hpp:4153</a></div></div>
-<div class="ttc" id="aauthor_8hpp_html_a438bb476c49ef646b43bf5e61462f3aa"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">morph::ui::author::row</a></div><div class="ttdeci">Handle&lt; T &gt; row()</div><div class="ttdoc">The innermost row, {&quot;row&quot;: &quot;&quot;}.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01360">author.hpp:1360</a></div></div>
-<div class="ttc" id="aauthor_8hpp_html_a51c08f9013a6b4946675d220b02229c4"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a51c08f9013a6b4946675d220b02229c4">morph::ui::author::seq</a></div><div class="ttdeci">Command seq(Commands const &amp;steps)</div><div class="ttdoc">seq: steps in order; a failed step stops the rest.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03501">author.hpp:3501</a></div></div>
-<div class="ttc" id="aauthor_8hpp_html_a9455ce8c87326d04e834bd6ea179a136"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">morph::ui::author::progress</a></div><div class="ttdeci">Node progress(AnyHandle const &amp;value, AnyHandle const &amp;label={})</div><div class="ttdoc">A progress node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l05423">author.hpp:5423</a></div></div>
-<div class="ttc" id="aauthor_8hpp_html_ae4dab94624ec422c5d37979c14794111"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae4dab94624ec422c5d37979c14794111">morph::ui::author::group</a></div><div class="ttdeci">Node group(Nodes const &amp;children, GroupOptions const &amp;options)</div><div class="ttdoc">A group node: a labelled set of inputs, a fieldset with a legend.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l04176">author.hpp:4176</a></div></div>
-<div class="ttc" id="aclassmorph_1_1table_1_1ChangeListener_html"><div class="ttname"><a href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">morph::table::ChangeListener</a></div><div class="ttdoc">Receives a DataSource&#39;s change notifications, on the owner thread.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01260">data_source.hpp:1260</a></div></div>
+<div class="line"><a id="l02057" name="l02057"></a><span class="lineno"> 2057</span> </div>
+<div class="line"><a id="l02058" name="l02058"></a><span class="lineno"> 2058</span><span class="comment">// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)</span></div>
+<div class="line"><a id="l02059" name="l02059"></a><span class="lineno"> 2059</span> </div>
+<div class="line"><a id="l02060" name="l02060"></a><span class="lineno"> 2060</span>}  <span class="comment">// namespace morph::table</span></div>
+<div class="ttc" id="aauthor_8hpp_html_a292c3d313d58e373d98df98e63251768"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a292c3d313d58e373d98df98e63251768">morph::ui::author::column</a></div><div class="ttdeci">Node column(Nodes const &amp;children, ContainerOptions const &amp;options={})</div><div class="ttdoc">A column node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l04180">author.hpp:4180</a></div></div>
+<div class="ttc" id="aauthor_8hpp_html_a438bb476c49ef646b43bf5e61462f3aa"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a438bb476c49ef646b43bf5e61462f3aa">morph::ui::author::row</a></div><div class="ttdeci">Handle&lt; T &gt; row()</div><div class="ttdoc">The innermost row, {&quot;row&quot;: &quot;&quot;}.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01385">author.hpp:1385</a></div></div>
+<div class="ttc" id="aauthor_8hpp_html_a51c08f9013a6b4946675d220b02229c4"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a51c08f9013a6b4946675d220b02229c4">morph::ui::author::seq</a></div><div class="ttdeci">Command seq(Commands const &amp;steps)</div><div class="ttdoc">seq: steps in order; a failed step stops the rest.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03528">author.hpp:3528</a></div></div>
+<div class="ttc" id="aauthor_8hpp_html_a9455ce8c87326d04e834bd6ea179a136"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a9455ce8c87326d04e834bd6ea179a136">morph::ui::author::progress</a></div><div class="ttdeci">Node progress(AnyHandle const &amp;value, AnyHandle const &amp;label={})</div><div class="ttdoc">A progress node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l05460">author.hpp:5460</a></div></div>
+<div class="ttc" id="aauthor_8hpp_html_ae4dab94624ec422c5d37979c14794111"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae4dab94624ec422c5d37979c14794111">morph::ui::author::group</a></div><div class="ttdeci">Node group(Nodes const &amp;children, GroupOptions const &amp;options)</div><div class="ttdoc">A group node: a labelled set of inputs, a fieldset with a legend.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l04203">author.hpp:4203</a></div></div>
+<div class="ttc" id="aclassmorph_1_1table_1_1ChangeListener_html"><div class="ttname"><a href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">morph::table::ChangeListener</a></div><div class="ttdoc">Receives a DataSource&#39;s change notifications, on the owner thread.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01266">data_source.hpp:1266</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1ColumnLayout_html_a03303026ef91f9abb8903ea0ddf692af"><div class="ttname"><a href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html#a03303026ef91f9abb8903ea0ddf692af">morph::table::ColumnLayout::setUnit</a></div><div class="ttdeci">bool setUnit(std::string const &amp;columnId, std::string const &amp;dimension, std::optional&lt; std::string &gt; unit)</div><div class="ttdoc">Sets or clears the unit a column shows one of its dimensions in.</div><div class="ttdef"><b>Definition</b> <a href="#l00305">engine.hpp:305</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1ColumnLayout_html_a05bb85ef9f08f6c64270051df5edf8cb"><div class="ttname"><a href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html#a05bb85ef9f08f6c64270051df5edf8cb">morph::table::ColumnLayout::setPinned</a></div><div class="ttdeci">void setPinned(std::size_t n)</div><div class="ttdoc">Pins the first n visible columns.</div><div class="ttdef"><b>Definition</b> <a href="#l00241">engine.hpp:241</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1ColumnLayout_html_a06efc8baeb785a807004f38472821fdf"><div class="ttname"><a href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html#a06efc8baeb785a807004f38472821fdf">morph::table::ColumnLayout::pinned</a></div><div class="ttdeci">std::size_t pinned() const noexcept</div><div class="ttdoc">How many of the first columns of visible() are pinned.</div><div class="ttdef"><b>Definition</b> <a href="#l00248">engine.hpp:248</a></div></div>
@@ -2292,7 +2296,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2ab2c231ed768220e7100484b25662be"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2ab2c231ed768220e7100484b25662be">morph::table::Engine::Engine</a></div><div class="ttdeci">Engine(std::shared_ptr&lt; DataSource &gt; source, EngineOptions options={})</div><div class="ttdoc">Builds the engine; the initial view is every row in source order.</div><div class="ttdef"><b>Definition</b> <a href="#l01116">engine.hpp:1116</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2aee6d86055e42b601883539cb024b50"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2aee6d86055e42b601883539cb024b50">morph::table::Engine::filter</a></div><div class="ttdeci">FilterSpec const &amp; filter() const noexcept</div><div class="ttdoc">The current filter.</div><div class="ttdef"><b>Definition</b> <a href="#l01226">engine.hpp:1226</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2df2021d41b02af22cb31248695a040f"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2df2021d41b02af22cb31248695a040f">morph::table::Engine::viewSnapshot</a></div><div class="ttdeci">std::shared_ptr&lt; RowSnapshot const &gt; const &amp; viewSnapshot() const noexcept</div><div class="ttdoc">The snapshot the view&#39;s rows index.</div><div class="ttdef"><b>Definition</b> <a href="#l01296">engine.hpp:1296</a></div></div>
-<div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2f780d174d199fdac4f27be906f4def3"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2f780d174d199fdac4f27be906f4def3">morph::table::Engine::distinctValues</a></div><div class="ttdeci">std::expected&lt; DistinctValues, TableError &gt; distinctValues(DistinctRequest const &amp;request) const</div><div class="ttdoc">The distinct values of a column over the rows the engine&#39;s other filters leave: client mode&#39;s distinc...</div><div class="ttdef"><b>Definition</b> <a href="../../dd/def/query_8hpp_source.html#l00913">query.hpp:913</a></div></div>
+<div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2f780d174d199fdac4f27be906f4def3"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2f780d174d199fdac4f27be906f4def3">morph::table::Engine::distinctValues</a></div><div class="ttdeci">std::expected&lt; DistinctValues, TableError &gt; distinctValues(DistinctRequest const &amp;request) const</div><div class="ttdoc">The distinct values of a column over the rows the engine&#39;s other filters leave: client mode&#39;s distinc...</div><div class="ttdef"><b>Definition</b> <a href="../../dd/def/query_8hpp_source.html#l00922">query.hpp:922</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a2fd23315acdf697a2d268c7e72773a5d"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2fd23315acdf697a2d268c7e72773a5d">morph::table::Engine::pending</a></div><div class="ttdeci">bool pending() const noexcept</div><div class="ttdoc">Whether a computation is in flight.</div><div class="ttdef"><b>Definition</b> <a href="#l01309">engine.hpp:1309</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a3d36929f8efc214283c0048e40798547"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a3d36929f8efc214283c0048e40798547">morph::table::Engine::onViewChange</a></div><div class="ttdeci">void onViewChange(std::function&lt; void(ViewChange const &amp;)&gt; handler)</div><div class="ttdoc">Sets the receiver of view changes, called on the owner after the view changed.</div><div class="ttdef"><b>Definition</b> <a href="#l01314">engine.hpp:1314</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1Engine_html_a3ef18afad089f0893d572f77ff3b2e09"><div class="ttname"><a href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a3ef18afad089f0893d572f77ff3b2e09">morph::table::Engine::undecidedRowCount</a></div><div class="ttdeci">std::size_t undecidedRowCount() const noexcept</div><div class="ttdoc">Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row.</div><div class="ttdef"><b>Definition</b> <a href="#l01301">engine.hpp:1301</a></div></div>
@@ -2326,9 +2330,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <div class="ttc" id="aclassmorph_1_1table_1_1detail_1_1ViewJob_html_abc0c1cbc2ea489dc13285287965fae49"><div class="ttname"><a href="../../dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#abc0c1cbc2ea489dc13285287965fae49">morph::table::detail::ViewJob::takeResult</a></div><div class="ttdeci">JobResult takeResult()</div><div class="ttdoc">Moves the result out. Valid once done(); the input stays readable.</div><div class="ttdef"><b>Definition</b> <a href="#l00710">engine.hpp:710</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1detail_1_1ViewJob_html_ae13c3a2c0894c68729e76202b8d64cec"><div class="ttname"><a href="../../dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#ae13c3a2c0894c68729e76202b8d64cec">morph::table::detail::ViewJob::ViewJob</a></div><div class="ttdeci">ViewJob(JobInput input)</div><div class="ttdoc">Prepares a job.</div><div class="ttdef"><b>Definition</b> <a href="#l00659">engine.hpp:659</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1detail_1_1ViewJob_html_ae2fcd7533b7b8a9dcd99e5b1fefd1e8c"><div class="ttname"><a href="../../dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#ae2fcd7533b7b8a9dcd99e5b1fefd1e8c">morph::table::detail::ViewJob::done</a></div><div class="ttdeci">bool done() const noexcept</div><div class="ttdoc">Whether every phase has run.</div><div class="ttdef"><b>Definition</b> <a href="#l00698">engine.hpp:698</a></div></div>
-<div class="ttc" id="aclassmorph_1_1ui_1_1author_1_1Node_html_a87acc9ab19dccaacf805f599c6268e4e"><div class="ttname"><a href="../../d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#a87acc9ab19dccaacf805f599c6268e4e">morph::ui::author::Node::id</a></div><div class="ttdeci">Node id(Element const &amp;element) const</div><div class="ttdoc">The element id, by which relations read its values.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l02107">author.hpp:2107</a></div></div>
+<div class="ttc" id="aclassmorph_1_1ui_1_1author_1_1Node_html_a87acc9ab19dccaacf805f599c6268e4e"><div class="ttname"><a href="../../d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#a87acc9ab19dccaacf805f599c6268e4e">morph::ui::author::Node::id</a></div><div class="ttdeci">Node id(Element const &amp;element) const</div><div class="ttdoc">The element id, by which relations read its values.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l02132">author.hpp:2132</a></div></div>
 <div class="ttc" id="adata__source_8hpp_html"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html">data_source.hpp</a></div><div class="ttdoc">The rows a table engine reads, and the services it is given.</div></div>
-<div class="ttc" id="adata__source_8hpp_html_a10320e4ce150b1a05ff84dc40354c9f9"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html#a10320e4ce150b1a05ff84dc40354c9f9">morph::table::detail::checkGroups</a></div><div class="ttdeci">std::optional&lt; TableError &gt; checkGroups(std::span&lt; ColumnInfo const &gt; columns, std::span&lt; ColumnGroupInfo const &gt; groups)</div><div class="ttdoc">Checks a source&#39;s declared groups against its columns.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01311">data_source.hpp:1311</a></div></div>
+<div class="ttc" id="adata__source_8hpp_html_a10320e4ce150b1a05ff84dc40354c9f9"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html#a10320e4ce150b1a05ff84dc40354c9f9">morph::table::detail::checkGroups</a></div><div class="ttdeci">std::optional&lt; TableError &gt; checkGroups(std::span&lt; ColumnInfo const &gt; columns, std::span&lt; ColumnGroupInfo const &gt; groups)</div><div class="ttdoc">Checks a source&#39;s declared groups against its columns.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01317">data_source.hpp:1317</a></div></div>
 <div class="ttc" id="adata__source_8hpp_html_a4a7e9135a12a5a0a2cab8b8e91867ef5"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">morph::table::Cell</a></div><div class="ttdeci">std::variant&lt; std::monostate, std::int64_t, math::Rational, double, std::string, bool, QuantityCell, Unloaded, Measure &gt; Cell</div><div class="ttdoc">One cell as a data source hands it out.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00126">data_source.hpp:126</a></div></div>
 <div class="ttc" id="adata__source_8hpp_html_a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11">morph::table::TableErrorCode::SourceContract</a></div><div class="ttdeci">@ SourceContract</div><div class="ttdoc">The source broke its contract: an unloaded cell in a base-level column.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00164">data_source.hpp:164</a></div></div>
 <div class="ttc" id="adata__source_8hpp_html_a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09"><div class="ttname"><a href="../../dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09">morph::table::TableErrorCode::ServiceFailed</a></div><div class="ttdeci">@ ServiceFailed</div><div class="ttdoc">An injected service (collator, date parser, comparator) threw.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00163">data_source.hpp:163</a></div></div>
@@ -2360,9 +2364,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <div class="ttc" id="asort_8hpp_html_a951cf5337c6ab959d755abbd71e1fdab"><div class="ttname"><a href="../../d4/d54/sort_8hpp.html#a951cf5337c6ab959d755abbd71e1fdab">morph::table::Deadline</a></div><div class="ttdeci">std::chrono::steady_clock::time_point Deadline</div><div class="ttdoc">A deadline for one step of work; kNoDeadline runs to completion.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d54/sort_8hpp_source.html#l00085">sort.hpp:85</a></div></div>
 <div class="ttc" id="asort_8hpp_html_ad444bc69959fb15c6d4e666208f5b698"><div class="ttname"><a href="../../d4/d54/sort_8hpp.html#ad444bc69959fb15c6d4e666208f5b698">morph::table::sortRows</a></div><div class="ttdeci">std::vector&lt; std::uint32_t &gt; sortRows(std::vector&lt; std::uint32_t &gt; rows, RowOrder order)</div><div class="ttdoc">Sorts rows by order in one call.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d54/sort_8hpp_source.html#l01110">sort.hpp:1110</a></div></div>
 <div class="ttc" id="asort_8hpp_html_afc0b811b9f4059e9a19412519725d50a"><div class="ttname"><a href="../../d4/d54/sort_8hpp.html#afc0b811b9f4059e9a19412519725d50a">morph::table::buildKeys</a></div><div class="ttdeci">void buildKeys(RowSnapshot const &amp;snapshot, std::size_t column, ColumnInfo const &amp;info, Services const &amp;services, std::size_t first, std::size_t last, KeyColumn &amp;out)</div><div class="ttdoc">Builds the keys of rows [first, last) of one column into out.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d54/sort_8hpp_source.html#l00849">sort.hpp:849</a></div></div>
-<div class="ttc" id="astructmorph_1_1exec_1_1IExecutor_html"><div class="ttname"><a href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">morph::exec::IExecutor</a></div><div class="ttdoc">Abstract executor interface.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/d76/executor_8hpp_source.html#l00122">executor.hpp:122</a></div></div>
+<div class="ttc" id="astructmorph_1_1exec_1_1IExecutor_html"><div class="ttname"><a href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">morph::exec::IExecutor</a></div><div class="ttdoc">Abstract executor interface.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/d76/executor_8hpp_source.html#l00123">executor.hpp:123</a></div></div>
 <div class="ttc" id="astructmorph_1_1exec_1_1IExecutor_html_aba07ebeefeb8222821085e766887f4a5"><div class="ttname"><a href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#aba07ebeefeb8222821085e766887f4a5">morph::exec::IExecutor::post</a></div><div class="ttdeci">virtual void post(std::function&lt; void()&gt; task)=0</div><div class="ttdoc">Schedules task for asynchronous execution.</div></div>
-<div class="ttc" id="astructmorph_1_1table_1_1ColumnGroupInfo_html"><div class="ttname"><a href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">morph::table::ColumnGroupInfo</a></div><div class="ttdoc">A declared group of columns, filtered together.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01232">data_source.hpp:1232</a></div></div>
+<div class="ttc" id="astructmorph_1_1table_1_1ColumnGroupInfo_html"><div class="ttname"><a href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">morph::table::ColumnGroupInfo</a></div><div class="ttdoc">A declared group of columns, filtered together.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01238">data_source.hpp:1238</a></div></div>
 <div class="ttc" id="astructmorph_1_1table_1_1ColumnInfo_html"><div class="ttname"><a href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">morph::table::ColumnInfo</a></div><div class="ttdoc">A column&#39;s identity and kind.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00133">data_source.hpp:133</a></div></div>
 <div class="ttc" id="astructmorph_1_1table_1_1ColumnKeys_html"><div class="ttname"><a href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html">morph::table::ColumnKeys</a></div><div class="ttdoc">A column whose keys something reads, and the parts of them it reads.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d54/sort_8hpp_source.html#l00349">sort.hpp:349</a></div></div>
 <div class="ttc" id="astructmorph_1_1table_1_1ColumnKeys_html_a4b702ddccceeef5fffd79aacc4c32118"><div class="ttname"><a href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html#a4b702ddccceeef5fffd79aacc4c32118">morph::table::ColumnKeys::column</a></div><div class="ttdeci">std::size_t column</div><div class="ttdoc">The column&#39;s index.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d54/sort_8hpp_source.html#l00351">sort.hpp:351</a></div></div>

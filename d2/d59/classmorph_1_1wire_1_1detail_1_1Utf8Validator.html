@@ -136,7 +136,7 @@ Public Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Incremental UTF-8 validator for RFC 6455 §5.6's requirement that a text message's payload be valid UTF-8, which every morph receiver applies to a binary message too. Incremental because a multi-byte sequence can straddle a fragment boundary, so validating each fragment in isolation would reject legal input. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00015">15</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00017">17</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a2e91e6da081b5bdeb72e76467bc984f9" name="a2e91e6da081b5bdeb72e76467bc984f9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2e91e6da081b5bdeb72e76467bc984f9">&#9670;&#160;</a></span>feed()</h2>
@@ -170,7 +170,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> as soon as a byte cannot extend valid UTF-8; once it returns <span class="tt">false</span> the validator must not be fed further. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00021">21</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00023">23</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
 
 </div>
 </div>
@@ -200,7 +200,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the bytes fed so far end on a sequence boundary. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> if no multi-byte sequence was left dangling &ndash; call at the end of a (possibly reassembled) message. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../dd/de2/utf8__validator_8hpp_source.html">utf8_validator.hpp</a>.</p>
 
 </div>
 </div>

@@ -11,6 +11,7 @@ var classmorph_1_1backend_1_1SynchronousBackendAdapter =
     [ "registerModelWithContext", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#affe768fa0142e236fd463b34988b93a4", null ],
     [ "assignPrimary", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#a7f758a230dcadfbc2bc2f3c50c6dbc92", null ],
     [ "listInstances", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#ac58600a44e035674059eb6d37dc81765", null ],
+    [ "instances", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#ae798c12ffb1776cecd636f490131bbb8", null ],
     [ "deregisterModel", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#ae493b39c8e6166f99773b78e64b36d92", null ],
     [ "execute", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#aafb4d0e18ddaaeb54ce98d28e20551f2", null ],
     [ "executeInto", "df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html#a51f7e0d9f73b69766d6ad786f82d36a4", null ],

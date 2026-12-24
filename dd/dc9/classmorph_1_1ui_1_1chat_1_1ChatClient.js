@@ -11,6 +11,7 @@ var classmorph_1_1ui_1_1chat_1_1ChatClient =
     [ "onDraft", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ad2f1e1fdbf13434b379b46130158638a", null ],
     [ "send", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ad6e2a1b18275ee4536c2188b8437dfec", null ],
     [ "cancel", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ac0aa0145cf2c56293d9494020fcb5dad", null ],
+    [ "forget", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a419a4fa8e89023a6097d289b8b080b0a", null ],
     [ "end", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a5da4f6ce56ca33cafe23491511bb8155", null ],
     [ "selectConversation", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#acaa663c883d4af787d19fe19b3ac7761", null ],
     [ "deliverEvent", "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a2056e37bf110dcd7792d46b45f02a7e9", null ],

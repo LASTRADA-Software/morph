@@ -142,7 +142,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a server gives a table's actions for one dispatch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a1595b8ac34fc632cba39ebe4c5adb26e" name="a1595b8ac34fc632cba39ebe4c5adb26e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1595b8ac34fc632cba39ebe4c5adb26e">&#9670;&#160;</a></span>work</h2>
@@ -158,7 +158,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where a reply is built, off the model's strand; null builds it on the strand. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -176,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The server's view cache; null computes every view for its request. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -194,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>A serial executor a <span class="tt"><a class="el" href="../../da/dcb/row__selection_8hpp.html#a3fd7778d09c9b2fdadfb2f39aa4e7cdc" title="Turns a selection into keys, for the caller.">resolve</a></span>'s completion belongs to: where it settles and its handlers run, so a Task handler awaiting it from any strand finds one owner. Null runs <span class="tt"><a class="el" href="../../da/dcb/row__selection_8hpp.html#a3fd7778d09c9b2fdadfb2f39aa4e7cdc" title="Turns a selection into keys, for the caller.">resolve</a></span> where it is called. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00079">79</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +212,7 @@ Public Attributes</h2></td></tr>
 
 <p>Keeps <span class="tt"><a class="el" href="#a8116c0232680b727b29a586c417dd444" title="A serial executor a resolve&#39;s completion belongs to: where it settles and its handlers run,...">settle</a></span> alive while a <span class="tt"><a class="el" href="../../da/dcb/row__selection_8hpp.html#a3fd7778d09c9b2fdadfb2f39aa4e7cdc" title="Turns a selection into keys, for the caller.">resolve</a></span>'s work is queued on <span class="tt"><a class="el" href="#a1595b8ac34fc632cba39ebe4c5adb26e" title="Where a reply is built, off the model&#39;s strand; null builds it on the strand.">work</a></span>, which may outlive the server; the server closes <span class="tt"><a class="el" href="#a8116c0232680b727b29a586c417dd444" title="A serial executor a resolve&#39;s completion belongs to: where it settles and its handlers run,...">settle</a></span> when it goes, so a delivery that comes later is dropped. Null when nothing does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +230,7 @@ Public Attributes</h2></td></tr>
 
 <p>An action's input schema by its id, as the server serves it: what a table's description checks its columns' edit actions against. Empty when the server offers none; an action it does not know answers an empty text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>

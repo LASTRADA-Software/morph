@@ -230,12 +230,16 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/d8d/compone
 <div class="line"><a id="l00105" name="l00105"></a><span class="lineno"><a class="line" href="../../d8/d36/classmorph_1_1qt__quick_1_1Components.html#a28e697510742f4cff9566c0a38489e80">  105</a></span>    [[nodiscard]] std::vector&lt;ComponentFailure&gt; <span class="keyword">const</span>&amp; <a class="code hl_function" href="../../d8/d36/classmorph_1_1qt__quick_1_1Components.html#a28e697510742f4cff9566c0a38489e80">failures</a>() const noexcept;</div>
 <div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
 <div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>private:</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    struct State;</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    std::unique_ptr&lt;State&gt; _state;</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>};</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    struct State;<span class="comment"></span></div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span><span class="comment">    /// @brief Deletes the host components compiled for @p name in every live engine.</span></div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span><span class="comment">    /// @param name The component&#39;s name.</span></div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    <span class="keywordtype">void</span> forgetHostCompiled(std::<span class="keywordtype">string</span> const&amp; name);</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span> </div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>    std::unique_ptr&lt;State&gt; _state;</div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>};</div>
 </div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span> </div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>}  <span class="comment">// namespace morph::qt_quick</span></div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span> </div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>}  <span class="comment">// namespace morph::qt_quick</span></div>
 <div class="ttc" id="aclassmorph_1_1qt__quick_1_1Components_html_a18b1edebdd3c3506a789d706af401cd5"><div class="ttname"><a href="../../d8/d36/classmorph_1_1qt__quick_1_1Components.html#a18b1edebdd3c3506a789d706af401cd5">morph::qt_quick::Components::~Components</a></div><div class="ttdeci">~Components()</div><div class="ttdoc">Releases the compiled components and the contained engine.</div></div>
 <div class="ttc" id="aclassmorph_1_1qt__quick_1_1Components_html_a28e697510742f4cff9566c0a38489e80"><div class="ttname"><a href="../../d8/d36/classmorph_1_1qt__quick_1_1Components.html#a28e697510742f4cff9566c0a38489e80">morph::qt_quick::Components::failures</a></div><div class="ttdeci">std::vector&lt; ComponentFailure &gt; const &amp; failures() const noexcept</div><div class="ttdoc">Every failure reported so far, oldest first.</div></div>
 <div class="ttc" id="aclassmorph_1_1qt__quick_1_1Components_html_a29c8d1d614212dcac71ca545038b00d5"><div class="ttname"><a href="../../d8/d36/classmorph_1_1qt__quick_1_1Components.html#a29c8d1d614212dcac71ca545038b00d5">morph::qt_quick::Components::load</a></div><div class="ttdeci">std::expected&lt; QQmlComponent *, ComponentFailure &gt; load(QQmlEngine &amp;engine, std::string const &amp;name, int minVersion=0)</div><div class="ttdoc">Compiles a registered component, or says why it cannot be used.</div></div>

@@ -29,6 +29,7 @@ var classmorph_1_1forms_1_1FieldState =
     [ "retryOptions", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a160092d6c1408ac1e74ca3df2afcbf1a", null ],
     [ "optionsPending", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a280dac63d846754dbf0fdff8ec4ebda3", null ],
     [ "switchUnit", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a043ae2850ae00664b3d38a5da357e208", null ],
+    [ "showAtPlaces", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a39d7242d99241aebbb743351602da67e", null ],
     [ "members", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#ada2fd82ccc91e8ddbc939bb4ae8801e3", null ],
     [ "member", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#ac2b984391ff1574831a5b3d93b6673ae", null ],
     [ "rows", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a3758a55db261e057199c56a8439b65bc", null ],
@@ -41,6 +42,7 @@ var classmorph_1_1forms_1_1FieldState =
     [ "encodesLike", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a6ebe793d7ce68ee492bfda712681698a", null ],
     [ "edit", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a1f68cd19e65acef2f9753761c79c83b1", null ],
     [ "load", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a4106fb400b0a55f2238086fdb4f5202b", null ],
+    [ "keepWire", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a679b2953bf99462224fba63af0050459", null ],
     [ "clear", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a86ce70ebf447bb108613a635eb0f4012", null ],
     [ "start", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#ac0c9dff0072c420a9542b7ce0333e19b", null ]
 ];

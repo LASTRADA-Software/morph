@@ -215,6 +215,8 @@ void&#160;</td><td class="memItemRight"><b>clear</b> ()</td></tr>
 <tr class="memdesc:a991b82c65d0e85d5c6199ce7eb574363"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops every cache entry: <span class="tt">signOut</span> and a principal change (spec 5 §5, "Isolation"). <br /></td></tr>
 <tr class="memitem:aeefff92eac995b68a0009bd381c37f22" id="r_aeefff92eac995b68a0009bd381c37f22"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aeefff92eac995b68a0009bd381c37f22">backendChanged</a> (std::string const &amp;backend)</td></tr>
 <tr class="memdesc:aeefff92eac995b68a0009bd381c37f22"><td class="mdescLeft">&#160;</td><td class="mdescRight">Carries out a committed backend switch (spec 6 §9), in one batch: every mounted screen's <span class="tt">onBackendChange</span> runs first, then every entry is marked stale and the mounted queries refetch, and <span class="tt">{"env": "backend"}</span> becomes <code class="param">backend</code>. A query on a private alias therefore never fetches before its screen has recovered from the switch.  <br /></td></tr>
+<tr class="memitem:a3bc79c03e15244b8c2646af218eb5eb4" id="r_a3bc79c03e15244b8c2646af218eb5eb4"><td class="memItemLeft">std::weak_ptr&lt; void const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3bc79c03e15244b8c2646af218eb5eb4">lifetime</a> () const noexcept</td></tr>
+<tr class="memdesc:a3bc79c03e15244b8c2646af218eb5eb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">A token that expires when this session is destroyed, for a completion that may outlive it.  <br /></td></tr>
 <tr class="memitem:a97446299853d8c608f0c7d455f0b00de" id="r_a97446299853d8c608f0c7d455f0b00de"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a97446299853d8c608f0c7d455f0b00de">attachScreen</a> (<a class="el" href="../../d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html">detail::ScreenCore</a> &amp;screen)</td></tr>
 <tr class="memdesc:a97446299853d8c608f0c7d455f0b00de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a mounted screen or app document, whose <span class="tt">onBackendChange</span> a backend switch runs.  <br /></td></tr>
 <tr class="memitem:a905b9074abc8f1eb529c8bdf2f9be2be" id="r_a905b9074abc8f1eb529c8bdf2f9be2be"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a905b9074abc8f1eb529c8bdf2f9be2be">detachScreen</a> (<a class="el" href="../../d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html">detail::ScreenCore</a> &amp;screen)</td></tr>
@@ -1502,6 +1504,36 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a3bc79c03e15244b8c2646af218eb5eb4" name="a3bc79c03e15244b8c2646af218eb5eb4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3bc79c03e15244b8c2646af218eb5eb4">&#9670;&#160;</a></span>lifetime()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::weak_ptr&lt; void const  &gt; morph::ui::Session::lifetime </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A token that expires when this session is destroyed, for a completion that may outlive it. </p>
+<dl class="section return"><dt>Returns</dt><dd>The token. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01006">1006</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a97446299853d8c608f0c7d455f0b00de" name="a97446299853d8c608f0c7d455f0b00de"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a97446299853d8c608f0c7d455f0b00de">&#9670;&#160;</a></span>attachScreen()</h2>
 
@@ -1533,7 +1565,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01006">1006</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01010">1010</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1568,7 +1600,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01010">1010</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01014">1014</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1676,7 +1708,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The number of entries in the cache. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01029">1029</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01033">1033</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1706,7 +1738,7 @@ Static Public Member Functions</h2></td></tr>
 <p>A fresh instance token for a private alias: what the cache key holds for its instance. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, unique in the session. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01033">1033</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01037">1037</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1736,7 +1768,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether the newest write to a document source was made by a user event (spec 5 §6, <span class="tt">source: "user"</span>). </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01037">1037</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01041">1041</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1765,7 +1797,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Records a write to a document source. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01040">1040</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01044">1044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -2103,7 +2135,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01095">1095</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01099">1099</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -2138,7 +2170,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01099">1099</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01103">1103</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

@@ -137,7 +137,7 @@ Public Attributes</h2></td></tr>
 <p>A worker whose queue is empty may spin on an atomic for a short time before it sleeps on the condition variable. A task posted during the spin is taken with no system call on either side: the poster does not notify, and the worker never slept.</p>
 <p>A pool never lets as many workers spin as there are processors it may run on (<span class="tt">detail::usableProcessors()</span>, read when the pool is constructed): one processor is always left to the threads that post and to the one that destroys the pool. On one processor no worker spins at all, since a spinner would hold the only processor until the scheduler preempts it, and the task it waits for cannot be posted meanwhile. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00217">217</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="af0bfcbfd82d3c9b23f8b718f369ed406" name="af0bfcbfd82d3c9b23f8b718f369ed406"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af0bfcbfd82d3c9b23f8b718f369ed406">&#9670;&#160;</a></span>spinBeforeSleep</h2>
@@ -152,7 +152,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 <p>How long one worker spins after the queue empties, before it sleeps. Zero disables spinning: a worker sleeps the moment it finds nothing to do, which is the right choice for a battery-sensitive application. A worker burns at most this much CPU after each task that leaves the queue empty, and none while the pool is idle. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00224">224</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>
@@ -169,7 +169,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 <p>How many workers may spin at once. The others sleep at once, so a pool of many workers costs one spinning core, not all of them. Zero also disables spinning. The pool lowers it to one less than the processors it may run on. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00229">229</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>
@@ -186,7 +186,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 <p>Test seam: called on a worker after its spin ends and while it still counts as spinning, the window in which a <span class="tt">post()</span> expects that worker to take the task and does not notify. Leave empty outside tests. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>

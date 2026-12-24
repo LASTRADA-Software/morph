@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d9/d0f/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a22fd7270bed7c642dd07bfc431d48d55" id="r_a22fd7270bed7c642dd07bfc431d48d55"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a22fd7270bed7c642dd07bfc431d48d55">maxBytes</a> = 64U &lt;&lt; 20U</td></tr>
-<tr class="memdesc:a22fd7270bed7c642dd07bfc431d48d55"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bytes the cached views hold, across the server's tables, before the least recently used go. It counts the views, their order keys and their lookups, not the snapshots the views keep alive.  <br /></td></tr>
+<tr class="memdesc:a22fd7270bed7c642dd07bfc431d48d55"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bytes the cached views hold, across the server's tables, before the least recently used go. It counts the views, their order keys and their lookups, and each view's key and entry, not the snapshots the views keep alive.  <br /></td></tr>
 <tr class="memitem:a52edfc46559ab9246e502858c6be31fd" id="r_a52edfc46559ab9246e502858c6be31fd"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a52edfc46559ab9246e502858c6be31fd">onCompute</a></td></tr>
 <tr class="memdesc:a52edfc46559ab9246e502858c6be31fd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on the computing thread at the start of each computation; empty calls nothing.  <br /></td></tr>
 </table>
@@ -150,9 +150,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The most bytes the cached views hold, across the server's tables, before the least recently used go. It counts the views, their order keys and their lookups, not the snapshots the views keep alive. </p>
+<p>The most bytes the cached views hold, across the server's tables, before the least recently used go. It counts the views, their order keys and their lookups, and each view's key and entry, not the snapshots the views keep alive. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00036">36</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00037">37</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -170,7 +170,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called on the computing thread at the start of each computation; empty calls nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00038">38</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html#l00039">39</a> of file <a class="el" href="../../d3/dab/table_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>

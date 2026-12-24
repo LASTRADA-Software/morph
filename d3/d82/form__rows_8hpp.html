@@ -156,6 +156,8 @@ Classes</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a9d93ab0a257faa21da2edc6b5f267059" id="r_a9d93ab0a257faa21da2edc6b5f267059"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9d93ab0a257faa21da2edc6b5f267059">morph::ui::detail::columnKindOf</a> (<a class="el" href="../../d5/dc9/field__model_8hpp.html#a0ab75baf4b2fd216b784dc38dc98eaed">forms::FieldKind</a> kind) noexcept</td></tr>
 <tr class="memdesc:a9d93ab0a257faa21da2edc6b5f267059"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column kind a member of a form's row type sorts and filters as.  <br /></td></tr>
+<tr class="memitem:aaef9a984c80cb1a4182214a7828fbe2a" id="r_aaef9a984c80cb1a4182214a7828fbe2a"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a>&#160;</td><td class="memItemRight"><a class="el" href="#aaef9a984c80cb1a4182214a7828fbe2a">morph::ui::detail::columnKindOf</a> (<a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html">forms::FieldSpec</a> const &amp;spec) noexcept</td></tr>
+<tr class="memdesc:aaef9a984c80cb1a4182214a7828fbe2a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column kind a member of a form's row type sorts and filters as, by its kind and its JSON type: a slider over a <span class="tt">number</span> takes fractions and is a <span class="tt"><a class="el" href="../../dc/d71/structmorph_1_1ui_1_1detail_1_1Number.html" title="A number taken apart for arithmetic: its exact value, whether it is an int, and its unit.">Number</a></span>; every other member is as <span class="tt"><a class="el" href="#a9d93ab0a257faa21da2edc6b5f267059" title="The column kind a member of a form&#39;s row type sorts and filters as.">columnKindOf</a></span> of its kind says.  <br /></td></tr>
 <tr class="memitem:a52aed97651e2ec98472cc4fbe0967d2f" id="r_a52aed97651e2ec98472cc4fbe0967d2f"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">table::Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a52aed97651e2ec98472cc4fbe0967d2f">morph::ui::detail::memberCell</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const &amp;field, <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> kind)</td></tr>
 <tr class="memdesc:a52aed97651e2ec98472cc4fbe0967d2f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A member's cell: its encoding as a cell of its column's kind, empty when blank, and, when the draft does not encode, the draft's text, which a column of any kind but <span class="tt"><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a></span> reads as an invalid cell.  <br /></td></tr>
 <tr class="memitem:ae939d21d19fdc3b408603d8aee4737ae" id="r_ae939d21d19fdc3b408603d8aee4737ae"><td class="memItemLeft">MORPH_API <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">table::Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae939d21d19fdc3b408603d8aee4737ae">morph::ui::detail::perRowCell</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const &amp;field)</td></tr>
@@ -173,7 +175,7 @@ Variables</h2></td></tr>
 <p class="definition">Definition in file <a class="el" href="../../d3/d82/form__rows_8hpp_source.html">form_rows.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a9d93ab0a257faa21da2edc6b5f267059" name="a9d93ab0a257faa21da2edc6b5f267059"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9d93ab0a257faa21da2edc6b5f267059">&#9670;&#160;</a></span>columnKindOf()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a9d93ab0a257faa21da2edc6b5f267059">&#9670;&#160;</a></span>columnKindOf() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -203,6 +205,40 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Integer</span> for an integer or a slider, <span class="tt">Decimal</span> for a decimal or a quantity, <span class="tt">Number</span> for a plain number, <span class="tt">Date</span> and <span class="tt">DateTime</span> for dates, <span class="tt">Bool</span> for a Boolean, <span class="tt">Text</span> for every other kind. </dd></dl>
+
+</div>
+</div>
+<a id="aaef9a984c80cb1a4182214a7828fbe2a" name="aaef9a984c80cb1a4182214a7828fbe2a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaef9a984c80cb1a4182214a7828fbe2a">&#9670;&#160;</a></span>columnKindOf() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API table::ColumnKind morph::ui::detail::columnKindOf </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html">forms::FieldSpec</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>spec</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The column kind a member of a form's row type sorts and filters as, by its kind and its JSON type: a slider over a <span class="tt">number</span> takes fractions and is a <span class="tt">Number</span>; every other member is as <span class="tt">columnKindOf</span> of its kind says. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">spec</td><td>The member. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The column kind. </dd></dl>
 
 </div>
 </div>

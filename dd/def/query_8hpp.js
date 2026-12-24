@@ -87,6 +87,7 @@ var query_8hpp =
     [ "morph::table::detail::civilDate", "dd/def/query_8hpp.html#aa8af29f3dfc1a6f5e6c95036bc2b1a10", null ],
     [ "morph::table::detail::daysOf", "dd/def/query_8hpp.html#a6abd55357e2c7486d976995d7e2a201d", null ],
     [ "morph::table::detail::isoDate", "dd/def/query_8hpp.html#a06d38e66abf37444cbc103866070452e", null ],
+    [ "morph::table::detail::exactDecimal", "dd/def/query_8hpp.html#a312e907efdd4f7063ef36d7e9ce37ff5", null ],
     [ "morph::table::detail::dayOfSeconds", "dd/def/query_8hpp.html#a7cd00db0fe638ec4db4b8ab4c66d45eb", null ],
     [ "morph::table::detail::isoDateTime", "dd/def/query_8hpp.html#ae934eadbfa2e1b0ad6e57d9ee0fda95b", null ],
     [ "morph::table::detail::bucketDays", "dd/def/query_8hpp.html#a4ea79ca71a0eb961af72d424321a3dcd", null ],

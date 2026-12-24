@@ -158,7 +158,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a975e483cdc7a0f3f50f42aec42379d88" id="r_a975e483cdc7a0f3f50f42aec42379d88"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a975e483cdc7a0f3f50f42aec42379d88">back</a> ()</td></tr>
 <tr class="memdesc:a975e483cdc7a0f3f50f42aec42379d88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns to the previous step, its values as they were; nothing is submitted.  <br /></td></tr>
 <tr class="memitem:a583be7cb84947b9e6f095f1125ef1dc2" id="r_a583be7cb84947b9e6f095f1125ef1dc2"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a583be7cb84947b9e6f095f1125ef1dc2">resolved</a> (std::string_view path) const</td></tr>
-<tr class="memdesc:a583be7cb84947b9e6f095f1125ef1dc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value an earlier successful submission resolved: its body's member, or its reply's, the reply winning when both have one. <a class="el" href="../../d1/db1/structmorph_1_1forms_1_1Not.html" title="Compound condition: the nested condition does not hold. Nests to any depth, and is usable directly as...">Not</a> tracked.  <br /></td></tr>
+<tr class="memdesc:a583be7cb84947b9e6f095f1125ef1dc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value the last successful submission of its action resolved: its body's member, or its reply's, the reply winning when both have one. <a class="el" href="../../d1/db1/structmorph_1_1forms_1_1Not.html" title="Compound condition: the nested condition does not hold. Nests to any depth, and is usable directly as...">Not</a> tracked.  <br /></td></tr>
 <tr class="memitem:a869682ace818f1df60ef9808074e7c7c" id="r_a869682ace818f1df60ef9808074e7c7c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a869682ace818f1df60ef9808074e7c7c">setFormat</a> (<a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> locale, std::string const &amp;datePattern, std::string const &amp;dateTimePattern)</td></tr>
 <tr class="memdesc:a869682ace818f1df60ef9808074e7c7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the number locale and the date patterns every step reads (<span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#af8e56e5805129b4ce748be40fb6f4ccd" title="Replaces the number locale and the date patterns the form reads, so a mounted form follows a change o...">FormSession::setFormat</a></span>).  <br /></td></tr>
 <tr class="memitem:a2f3de044ca1a7800125fe45da7c9b192" id="r_a2f3de044ca1a7800125fe45da7c9b192"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2f3de044ca1a7800125fe45da7c9b192">setTranslations</a> (<a class="el" href="../../d8/d22/render_2i18n_8hpp.html#a6022e390d39cf81cd37bba36b5f65283">render::TranslationProvider</a> const &amp;translations, std::string const &amp;bcp47)</td></tr>
@@ -173,7 +173,7 @@ Public Member Functions</h2></td></tr>
 <p>A step is <b>done</b> while its current body is the one whose submission last succeeded: editing a done step makes it not done until that body succeeds. A reply that refuses a field (<span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#aeb01c04cd09be266cfbafca0c9380139" title="Whether a successful reply saved the record: one whose errors member names a field of this form refus...">FormSession::saves</a></span>) is no success. Next moves on from a done step without submitting; from a step that is ready but not done it submits and moves on once that submission succeeds. Back always returns, keeping every step's values. Entering a step applies its prefill from the resolved values as JSON values (programmatic, so it submits nothing by itself); a step left ready and not done by its prefill submits once in automatic mode.</p>
 <p>Non-copyable and non-movable: the steps' submitters point into it. Destroy a view of it before the session. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00141">141</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a059eb26c3701699739ac842b35e0ad22" name="a059eb26c3701699739ac842b35e0ad22"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a059eb26c3701699739ac842b35e0ad22">&#9670;&#160;</a></span>WizardSession()</h2>
@@ -239,7 +239,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00152">152</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +270,7 @@ Public Member Functions</h2></td></tr>
 <p>The wizard model. </p>
 <dl class="section return"><dt>Returns</dt><dd>The model. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -300,7 +300,7 @@ Public Member Functions</h2></td></tr>
 <p>The current step. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its index. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00191">191</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -330,7 +330,7 @@ Public Member Functions</h2></td></tr>
 <p>How many steps there are. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count; at least one. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -372,7 +372,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00201">201</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -414,7 +414,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -444,7 +444,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether Back is possible. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> past the first step. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00216">216</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +474,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether Next is possible. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the current step is not the last, and is done, or ready with no submission in flight. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00220">220</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -504,7 +504,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the current step is the last. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> on the last step. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00229">229</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -533,7 +533,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Moves on: at once from a done step; from a ready step after submitting its body and that submission succeeding. Does nothing while <span class="tt"><a class="el" href="#ab6d476d7433973e50431a61e5474a0bd" title="Whether Next is possible. Tracked.">canNext()</a></span> is false. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -562,7 +562,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Returns to the previous step, its values as they were; nothing is submitted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -589,7 +589,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>A value an earlier successful submission resolved: its body's member, or its reply's, the reply winning when both have one. <a class="el" href="../../d1/db1/structmorph_1_1forms_1_1Not.html" title="Compound condition: the nested condition does not hold. Nests to any depth, and is usable directly as...">Not</a> tracked. </p>
+<p>A value the last successful submission of its action resolved: its body's member, or its reply's, the reply winning when both have one. <a class="el" href="../../d1/db1/structmorph_1_1forms_1_1Not.html" title="Compound condition: the nested condition does not hold. Nests to any depth, and is usable directly as...">Not</a> tracked. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">path</td><td><span class="tt">&lt;ActionType&gt;.&lt;member&gt;</span>. </td></tr>
@@ -598,7 +598,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The member's JSON, or <span class="tt">std::nullopt</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -644,7 +644,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00267">267</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00269">269</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +684,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -714,7 +714,7 @@ Public Member Functions</h2></td></tr>
 <p>The wizard's title, resolved through the translations (<span class="tt">&lt;id&gt;.<a class="el" href="#a29d366ad2e27be254420fa2c7acdf40e" title="The wizard&#39;s title, resolved through the translations (&lt;id&gt;.title). Tracked.">title</a></span>). Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The title. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>
@@ -756,7 +756,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00295">295</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d49/wizard_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../d9/d49/wizard_8hpp_source.html">wizard.hpp</a>.</p>
 
 </div>
 </div>

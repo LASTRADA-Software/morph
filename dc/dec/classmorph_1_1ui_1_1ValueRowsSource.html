@@ -170,6 +170,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a67e78a709296c71be9d1cc1ae929c4a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The run a source row belongs to: its index among the runs of adjacent rows whose <span class="tt">by</span> is the same element as their run's first row's, in source order.  <br /></td></tr>
 <tr class="memitem:a6331c940dac725f6feaa369d81cdd0f0" id="r_a6331c940dac725f6feaa369d81cdd0f0"><td class="memItemLeft">std::span&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6331c940dac725f6feaa369d81cdd0f0">runRecords</a> () const noexcept</td></tr>
 <tr class="memdesc:a6331c940dac725f6feaa369d81cdd0f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Each run's heading record <span class="tt">{key, count, first, last, items}</span>, with its heading key in <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a274e58773d2fecb277b3de5c4c62c6a9" title="The field of a table&#39;s heading entry that holds the heading row&#39;s key; the rest of the entry is the r...">detail::kGroupHeadingField</a></span>, by run index, as <span class="tt">TableView::runs</span> holds them.  <br /></td></tr>
+<tr class="memitem:a8978aca64345ed1db0f4dd758063ec22" id="r_a8978aca64345ed1db0f4dd758063ec22"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8978aca64345ed1db0f4dd758063ec22">onHeadings</a> (std::function&lt; void()&gt; handler)</td></tr>
+<tr class="memdesc:a8978aca64345ed1db0f4dd758063ec22"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what is called at the end of an <span class="tt"><a class="el" href="#a67d4e5f0e92dd175a7694dc29c1b3380" title="Takes a new list: matched to the held rows by key, then by the cells of the columns in use.">assign</a></span> that changed a run's heading record and moved no run. The source's own change names rows, and a view that shows none of them says nothing of it, though it shows the heading.  <br /></td></tr>
 <tr class="memitem:a757fa42475bc242833e5ce8824066fa1" id="r_a757fa42475bc242833e5ce8824066fa1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a757fa42475bc242833e5ce8824066fa1">use</a> (std::string_view column)</td></tr>
 <tr class="memdesc:a757fa42475bc242833e5ce8824066fa1"><td class="mdescLeft">&#160;</td><td class="mdescRight">A sort, a filter or a values list began to read <code class="param">column:</code> its cells are derived when this is its first use, and a <span class="tt">Reset</span> is notified so the engine reads them.  <br /></td></tr>
 <tr class="memitem:abc6a091967258120903898523f80631c" id="r_abc6a091967258120903898523f80631c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#abc6a091967258120903898523f80631c">unuse</a> (std::string_view column)</td></tr>
@@ -562,6 +564,41 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8978aca64345ed1db0f4dd758063ec22" name="a8978aca64345ed1db0f4dd758063ec22"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8978aca64345ed1db0f4dd758063ec22">&#9670;&#160;</a></span>onHeadings()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::ValueRowsSource::onHeadings </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void()&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets what is called at the end of an <span class="tt"><a class="el" href="#a67d4e5f0e92dd175a7694dc29c1b3380" title="Takes a new list: matched to the held rows by key, then by the cells of the columns in use.">assign</a></span> that changed a run's heading record and moved no run. The source's own change names rows, and a view that shows none of them says nothing of it, though it shows the heading. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">handler</td><td>The handler, called on the owner after the listeners; empty: none. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01065">1065</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a757fa42475bc242833e5ce8824066fa1" name="a757fa42475bc242833e5ce8824066fa1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a757fa42475bc242833e5ce8824066fa1">&#9670;&#160;</a></span>use()</h2>
 
@@ -694,7 +731,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Cells derived so far: a row's field read, or its <span class="tt">sortBy</span> run, for a column in use. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01080">1080</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01086">1086</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>

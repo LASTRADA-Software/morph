@@ -12,6 +12,7 @@ var classmorph_1_1ui_1_1ValueRowsSource =
     [ "setGroup", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ab6b9e8406f27d622f20159d1ae2f2ba6", null ],
     [ "runOf", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a67e78a709296c71be9d1cc1ae929c4a0", null ],
     [ "runRecords", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a6331c940dac725f6feaa369d81cdd0f0", null ],
+    [ "onHeadings", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a8978aca64345ed1db0f4dd758063ec22", null ],
     [ "use", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a757fa42475bc242833e5ce8824066fa1", null ],
     [ "unuse", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#abc6a091967258120903898523f80631c", null ],
     [ "cellsHeld", "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a4617c85c4e4622f6224e42c9dd32b559", null ],

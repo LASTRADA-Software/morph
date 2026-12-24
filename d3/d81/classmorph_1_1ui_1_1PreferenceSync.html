@@ -133,15 +133,15 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a5ea034b128b8890ab09a14d499507feb" id="r_a5ea034b128b8890ab09a14d499507feb"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5ea034b128b8890ab09a14d499507feb">load</a> (<a class="el" href="../../da/d97/classmorph_1_1ui_1_1Screen.html">Screen</a> &amp;screen, <a class="el" href="../../d7/d9f/classmorph_1_1async_1_1CallbackScope.html">async::CallbackScope</a> const &amp;scope, std::function&lt; void(std::expected&lt; <a class="el" href="../../de/dea/structmorph_1_1ui_1_1PreferencesLoaded.html">PreferencesLoaded</a>, std::string &gt;)&gt; done={})</td></tr>
 <tr class="memdesc:a5ea034b128b8890ab09a14d499507feb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads <code class="param">screen's</code> stored choices, in one call for all its points, and sets each that fits.  <br /></td></tr>
 <tr class="memitem:aba9bcb9f657ad246c9b4ee50edc631a7" id="r_aba9bcb9f657ad246c9b4ee50edc631a7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aba9bcb9f657ad246c9b4ee50edc631a7">changed</a> (std::string const &amp;screen, std::string const &amp;point, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
-<tr class="memdesc:aba9bcb9f657ad246c9b4ee50edc631a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Stores the user's choice at a point.  <br /></td></tr>
+<tr class="memdesc:aba9bcb9f657ad246c9b4ee50edc631a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Stores the user's choice at a point. A store that answers it did not keep the choice (<span class="tt">stored</span> false) is a refusal, told to <span class="tt">onError</span> as a failed write is.  <br /></td></tr>
 <tr class="memitem:aacaab2f9f2a19b7785f696e40b79d625" id="r_aacaab2f9f2a19b7785f696e40b79d625"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aacaab2f9f2a19b7785f696e40b79d625">reset</a> (std::string const &amp;screen, std::string const &amp;point)</td></tr>
 <tr class="memdesc:aacaab2f9f2a19b7785f696e40b79d625"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets the stored choice at a point, or at every point of a screen this sync has loaded.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Talks to the server's preferences model (<span class="tt">morph.preferences</span>) for one application, through the interpreter's <span class="tt"><a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html" title="The interpreter&#39;s view of the bridge: binds a model by its type id, privately or to a shared instance...">Dispatcher</a></span>. </p>
-<p>An application's <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html" title="What the application answers for the commands a document cannot carry out alone (spec 6)....">InterpreterHost</a></span> holds one, calls <span class="tt"><a class="el" href="#a5ea034b128b8890ab09a14d499507feb" title="Loads screen&#39;s stored choices, in one call for all its points, and sets each that fits.">load</a></span> after it mounts a screen, and forwards <span class="tt">preferenceChanged</span> to <span class="tt"><a class="el" href="#aba9bcb9f657ad246c9b4ee50edc631a7" title="Stores the user&#39;s choice at a point.">changed</a></span> and <span class="tt">resetPrefs</span> to <span class="tt"><a class="el" href="#aacaab2f9f2a19b7785f696e40b79d625" title="Forgets the stored choice at a point, or at every point of a screen this sync has loaded.">reset</a></span>. No call names a person: the server keys every entry by the verified session's principal. All calls are made on the runtime's owner, where their replies arrive. </p>
+<p>An application's <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html" title="What the application answers for the commands a document cannot carry out alone (spec 6)....">InterpreterHost</a></span> holds one, calls <span class="tt"><a class="el" href="#a5ea034b128b8890ab09a14d499507feb" title="Loads screen&#39;s stored choices, in one call for all its points, and sets each that fits.">load</a></span> after it mounts a screen, and forwards <span class="tt">preferenceChanged</span> to <span class="tt"><a class="el" href="#aba9bcb9f657ad246c9b4ee50edc631a7" title="Stores the user&#39;s choice at a point. A store that answers it did not keep the choice (stored false) i...">changed</a></span> and <span class="tt">resetPrefs</span> to <span class="tt"><a class="el" href="#aacaab2f9f2a19b7785f696e40b79d625" title="Forgets the stored choice at a point, or at every point of a screen this sync has loaded.">reset</a></span>. No call names a person: the server keys every entry by the verified session's principal. All calls are made on the runtime's owner, where their replies arrive. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00048">48</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="af474a1aad2afd5b47ef903c1f3679d19" name="af474a1aad2afd5b47ef903c1f3679d19"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af474a1aad2afd5b47ef903c1f3679d19">&#9670;&#160;</a></span>PreferenceSync()</h2>
@@ -185,7 +185,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -223,7 +223,7 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Loads <code class="param">screen's</code> stored choices, in one call for all its points, and sets each that fits. </p>
-<p>A point with no stored entry keeps the document's default. A stored entry that does not parse as the point's type, or that the point refuses (<span class="tt"><a class="el" href="../../da/d97/classmorph_1_1ui_1_1Screen.html#a358ee252db4282b6200239b61bbf2258" title="Sets the user&#39;s choice at a customization point, as the preferences store loaded or the user made it....">Screen::setPreference</a></span>), is ignored, so a new document version never breaks on an old choice. A screen with no points makes no call and reports at once. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>A point with no stored entry keeps the document's default. A stored entry that does not parse as the point's type, or that the point refuses (<span class="tt"><a class="el" href="../../da/d97/classmorph_1_1ui_1_1Screen.html#a358ee252db4282b6200239b61bbf2258" title="Sets the user&#39;s choice at a customization point, as the preferences store loaded or the user made it....">Screen::setPreference</a></span>), is ignored, so a new document version never breaks on an old choice. A point the user changed (<span class="tt"><a class="el" href="#aba9bcb9f657ad246c9b4ee50edc631a7" title="Stores the user&#39;s choice at a point. A store that answers it did not keep the choice (stored false) i...">changed</a></span>) or reset (<span class="tt"><a class="el" href="#aacaab2f9f2a19b7785f696e40b79d625" title="Forgets the stored choice at a point, or at every point of a screen this sync has loaded.">reset</a></span>) while the load was in flight is ignored too: the user's newer choice stays. A screen with no points makes no call and reports at once. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">screen</td><td>The mounted screen. Borrowed until the reply is delivered or <code class="param">scope</code> stops. </td></tr>
     <tr><td class="paramname">scope</td><td>Gates the delivery: stop or destroy it with the screen, and nothing touches the screen after. </td></tr>
@@ -232,7 +232,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -268,7 +268,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Stores the user's choice at a point. </p>
+<p>Stores the user's choice at a point. A store that answers it did not keep the choice (<span class="tt">stored</span> false) is a refusal, told to <span class="tt">onError</span> as a failed write is. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">screen</td><td>The screen's id. </td></tr>
@@ -278,7 +278,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
 
 </div>
 </div>
@@ -318,7 +318,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/db0/preference__sync_8hpp_source.html#l00147">147</a> of file <a class="el" href="../../df/db0/preference__sync_8hpp_source.html">preference_sync.hpp</a>.</p>
 
 </div>
 </div>

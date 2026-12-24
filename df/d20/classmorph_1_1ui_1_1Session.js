@@ -39,6 +39,7 @@ var classmorph_1_1ui_1_1Session =
     [ "setAppScope", "df/d20/classmorph_1_1ui_1_1Session.html#a3cb678b90e9b7031ac55e9e07dcd160f", null ],
     [ "clear", "df/d20/classmorph_1_1ui_1_1Session.html#a991b82c65d0e85d5c6199ce7eb574363", null ],
     [ "backendChanged", "df/d20/classmorph_1_1ui_1_1Session.html#aeefff92eac995b68a0009bd381c37f22", null ],
+    [ "lifetime", "df/d20/classmorph_1_1ui_1_1Session.html#a3bc79c03e15244b8c2646af218eb5eb4", null ],
     [ "attachScreen", "df/d20/classmorph_1_1ui_1_1Session.html#a97446299853d8c608f0c7d455f0b00de", null ],
     [ "detachScreen", "df/d20/classmorph_1_1ui_1_1Session.html#a905b9074abc8f1eb529c8bdf2f9be2be", null ],
     [ "tableSaveFailed", "df/d20/classmorph_1_1ui_1_1Session.html#af4d4b1174fe5c4679c432b8dd9d569e6", null ],

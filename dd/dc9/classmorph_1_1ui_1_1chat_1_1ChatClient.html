@@ -161,6 +161,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ad6e2a1b18275ee4536c2188b8437dfec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a turn, and selects its conversation. Refused locally while a turn runs, as the server would.  <br /></td></tr>
 <tr class="memitem:ac0aa0145cf2c56293d9494020fcb5dad" id="r_ac0aa0145cf2c56293d9494020fcb5dad"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac0aa0145cf2c56293d9494020fcb5dad">cancel</a> ()</td></tr>
 <tr class="memdesc:ac0aa0145cf2c56293d9494020fcb5dad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks the server to stop the running turn.  <br /></td></tr>
+<tr class="memitem:a419a4fa8e89023a6097d289b8b080b0a" id="r_a419a4fa8e89023a6097d289b8b080b0a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a419a4fa8e89023a6097d289b8b080b0a">forget</a> ()</td></tr>
+<tr class="memdesc:a419a4fa8e89023a6097d289b8b080b0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets what this client was showing, without asking the server: its conversations, its running turn and its dictation. Its conversations are filed by screen and record, not by person, so a change of session forgets them whatever the server offers.  <br /></td></tr>
 <tr class="memitem:a5da4f6ce56ca33cafe23491511bb8155" id="r_a5da4f6ce56ca33cafe23491511bb8155"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5da4f6ce56ca33cafe23491511bb8155">end</a> (std::function&lt; void()&gt; done)</td></tr>
 <tr class="memdesc:a5da4f6ce56ca33cafe23491511bb8155"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is asking.  <br /></td></tr>
 <tr class="memitem:acaa663c883d4af787d19fe19b3ac7761" id="r_acaa663c883d4af787d19fe19b3ac7761"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#acaa663c883d4af787d19fe19b3ac7761">selectConversation</a> (std::string screenId, std::string identity)</td></tr>
@@ -502,6 +504,35 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a419a4fa8e89023a6097d289b8b080b0a" name="a419a4fa8e89023a6097d289b8b080b0a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a419a4fa8e89023a6097d289b8b080b0a">&#9670;&#160;</a></span>forget()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::chat::ChatClient::forget </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Forgets what this client was showing, without asking the server: its conversations, its running turn and its dictation. Its conversations are filed by screen and record, not by person, so a change of session forgets them whatever the server offers. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a5da4f6ce56ca33cafe23491511bb8155" name="a5da4f6ce56ca33cafe23491511bb8155"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5da4f6ce56ca33cafe23491511bb8155">&#9670;&#160;</a></span>end()</h2>
 
@@ -533,7 +564,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00175">175</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -573,7 +604,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -608,7 +639,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -637,7 +668,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Tells the client its connection was replaced. A running turn ended with the old connection, since a new one has new instance ids; what was shown stays, and the conversation goes on from the next turn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -667,7 +698,7 @@ Public Member Functions</h2></td></tr>
 <p>What the selected conversation shows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its entries, oldest first. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00269">269</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -697,7 +728,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a turn is running, in any conversation. </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether one is. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>

@@ -165,6 +165,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:af07b8b4746bca26e20d639e2eca47edf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The window fetched a row: its modified marks end, and so do the drafts its row commits settled. A cell still stale is left as it is: its commit has not replied, so the row fetched does not hold it yet.  <br /></td></tr>
 <tr class="memitem:a1642f6dfdbbf9b463e107af27781d8e9" id="r_a1642f6dfdbbf9b463e107af27781d8e9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1642f6dfdbbf9b463e107af27781d8e9">rowAbsent</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row)</td></tr>
 <tr class="memdesc:a1642f6dfdbbf9b463e107af27781d8e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fetch that named a row returned none: it was deleted, or no longer matches the filter. Its drafts, errors, modified marks and the row commits not yet sent go; one in flight settles as it would and leaves nothing behind.  <br /></td></tr>
+<tr class="memitem:a0d5d451ad77d6d61e2cc537b5f278201" id="r_a0d5d451ad77d6d61e2cc537b5f278201"><td class="memItemLeft"><a id="a0d5d451ad77d6d61e2cc537b5f278201" name="a0d5d451ad77d6d61e2cc537b5f278201"></a>
+void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
+<tr class="memdesc:a0d5d451ad77d6d61e2cc537b5f278201"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table shows other rows, whose keys mean other records: every row goes as <span class="tt"><a class="el" href="#a1642f6dfdbbf9b463e107af27781d8e9" title="A fetch that named a row returned none: it was deleted, or no longer matches the filter....">rowAbsent</a></span> lets one go. <br /></td></tr>
 <tr class="memitem:ad9ba48871786f72c498b990a443fa803" id="r_ad9ba48871786f72c498b990a443fa803"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad9ba48871786f72c498b990a443fa803">moveRow</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;from, <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;destination)</td></tr>
 <tr class="memdesc:ad9ba48871786f72c498b990a443fa803"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key changed: its drafts, errors, modified marks and row commits move to the new key. Where the new key holds a cell of its own, the new key's is kept.  <br /></td></tr>
 <tr class="memitem:aad884cd686890576af2d1f738cfb7b3f" id="r_aad884cd686890576af2d1f738cfb7b3f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aad884cd686890576af2d1f738cfb7b3f">keepColumns</a> (std::span&lt; std::string const &gt; columns)</td></tr>
@@ -771,7 +774,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00311">311</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>

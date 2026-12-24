@@ -17,7 +17,9 @@ var grid__sources_8hpp =
     ] ],
     [ "morph::ui::formatOf", "d0/d01/grid__sources_8hpp.html#a28fd956aa76b3e7c111b2488a07cbffa", null ],
     [ "morph::ui::detail::applyUnitOverlay", "d0/d01/grid__sources_8hpp.html#aaf80b1ae3a8d8d713881d73137cde7c0", null ],
-    [ "morph::ui::detail::fieldText", "d0/d01/grid__sources_8hpp.html#ab9fb9e2d1909f020e82011a635cb7b45", null ],
+    [ "morph::ui::detail::fieldText", "d0/d01/grid__sources_8hpp.html#a89b23f4bf00e18a7898e8a060a1727de", null ],
+    [ "morph::ui::detail::copiedText", "d0/d01/grid__sources_8hpp.html#ad32d072cd290cbf78d527eaa271cfd4e", null ],
+    [ "morph::ui::detail::pasteField", "d0/d01/grid__sources_8hpp.html#ace9721a765f5be1654460a53130bc21d", null ],
     [ "morph::ui::makeFormGrid", "d0/d01/grid__sources_8hpp.html#a7ec85f1975df4cb3e0c1ce7f5ed1708d", null ],
     [ "morph::ui::formGrid", "d0/d01/grid__sources_8hpp.html#a02af0d20263e8e93f90f82fce580fa0e", null ]
 ];

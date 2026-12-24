@@ -166,7 +166,7 @@ Public Attributes</h2></td></tr>
 <div class="textblock"><p>Records a dictated clip from the device's microphone. </p>
 <p>Each <span class="tt"><a class="el" href="#ae11933cb1f810ba222edfecb2dc664c4" title="Starts recording, asking for permission first where the platform does. Answers through onStarted.">start</a></span> ends in exactly one of: <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with an error, when recording could not begin (nothing follows); or <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span>, possibly preceded by <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with success. A <span class="tt"><a class="el" href="#a4bba53631acb85cc16ad91be9147c489" title="Ends the clip; onClip follows.">stop</a></span> before recording began cancels the start, and is answered by <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span> with an error. The callbacks run on the thread that owns the recorder. The interface sits in the UI layer, so what drives it is tested without a toolkit. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a502ba3f1c7229bd57c9c9b32011b7178" name="a502ba3f1c7229bd57c9c9b32011b7178"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a502ba3f1c7229bd57c9c9b32011b7178">&#9670;&#160;</a></span>unavailable()</h2>
@@ -277,7 +277,7 @@ Public Attributes</h2></td></tr>
 
 <p>Recording began, or why it did not. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +295,7 @@ Public Attributes</h2></td></tr>
 
 <p>The seconds recorded so far, as they pass. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 
 </div>
 </div>
@@ -313,7 +313,7 @@ Public Attributes</h2></td></tr>
 
 <p>The clip as WAV bytes, or why there is none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 
 </div>
 </div>

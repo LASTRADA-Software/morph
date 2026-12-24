@@ -184,6 +184,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a82fb03c59e4b13dd5b1148b719e1ad10"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell's draft. Untracked.  <br /></td></tr>
 <tr class="memitem:a6d9ce5b4d8be5311f2057a8084a873e7" id="r_a6d9ce5b4d8be5311f2057a8084a873e7"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6d9ce5b4d8be5311f2057a8084a873e7">text</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
 <tr class="memdesc:a6d9ce5b4d8be5311f2057a8084a873e7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell's text: a display column's value, a draft while blank or not encoding, else the value at the field's places. Tracked.  <br /></td></tr>
+<tr class="memitem:ab7b42629be69a68d1a05299c4b29ed4f" id="r_ab7b42629be69a68d1a05299c4b29ed4f"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab7b42629be69a68d1a05299c4b29ed4f">copied</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
+<tr class="memdesc:ab7b42629be69a68d1a05299c4b29ed4f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell's text for the clipboard (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ad32d072cd290cbf78d527eaa271cfd4e" title="A field&#39;s text for the clipboard, which pasteField reads back as the same value: the text of fieldTex...">detail::copiedText</a></span>). Tracked.  <br /></td></tr>
+<tr class="memitem:af0f69b1ad9864cbc1928db41bc9b54be" id="r_af0f69b1ad9864cbc1928db41bc9b54be"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af0f69b1ad9864cbc1928db41bc9b54be">pasted</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string text) override</td></tr>
+<tr class="memdesc:af0f69b1ad9864cbc1928db41bc9b54be"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes pasted text into the cell's field (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ace9721a765f5be1654460a53130bc21d" title="Writes pasted text into a field as the draft its kind takes: an option by its literal,...">detail::pasteField</a></span>); does nothing for a cell with none.  <br /></td></tr>
 <tr class="memitem:ac30210977a56bc7385878d7352bb15cc" id="r_ac30210977a56bc7385878d7352bb15cc"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac30210977a56bc7385878d7352bb15cc">error</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
 <tr class="memdesc:ac30210977a56bc7385878d7352bb15cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the cell's value is refused: its draft does not encode, or the last submission refused it. Tracked.  <br /></td></tr>
 <tr class="memitem:a2a2bbf34f5f82fd733c25db0028a5784" id="r_a2a2bbf34f5f82fd733c25db0028a5784"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2a2bbf34f5f82fd733c25db0028a5784">write</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string draft) override</td></tr>
@@ -192,6 +196,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a6847d5057db7ca1121e268c09f5be656"><td class="mdescLeft">&#160;</td><td class="mdescRight">An edit is meant: the form's derived values follow (<span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a8d16af5d4e5a98999c7b7ab5e7bce554" title="An edit was committed (a grid&#39;s cell): with a round in flight its replies are marked stale,...">forms::FormSession::noteCommit</a></span>), then the observer <span class="tt"><a class="el" href="#a40f83bc40601c925746f1520c5b6a836" title="Calls observer at the end of each committed: a test seam.">onCommitted</a></span> gave is told.  <br /></td></tr>
 <tr class="memitem:a491ba7d491c181ac4d0adc479a4e8640" id="r_a491ba7d491c181ac4d0adc479a4e8640"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a491ba7d491c181ac4d0adc479a4e8640">editorOpened</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) override</td></tr>
 <tr class="memdesc:a491ba7d491c181ac4d0adc479a4e8640"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor opened: its field fetches its options from now on (<span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#adf06297e52754e1ac35c70135875bf48" title="What an editor of the field runs as it opens: a Choice member of a collection row fetches its options...">forms::FieldState::openOptions</a></span>).  <br /></td></tr>
+<tr class="memitem:aa2f7d92a53730be548379a863d34e6b2" id="r_aa2f7d92a53730be548379a863d34e6b2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa2f7d92a53730be548379a863d34e6b2">editorCancelled</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string kept) override</td></tr>
+<tr class="memdesc:aa2f7d92a53730be548379a863d34e6b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor closed without a commit: its field goes back to the unit it was entered in when the editor opened, then to the draft it had then, so a unit switched in the editor does not reread the draft.  <br /></td></tr>
+<tr class="memitem:a906134216403edbb3a35a0a22de79bac" id="r_a906134216403edbb3a35a0a22de79bac"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a906134216403edbb3a35a0a22de79bac">copyCell</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;from, <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;destination, std::string_view column) override</td></tr>
+<tr class="memdesc:a906134216403edbb3a35a0a22de79bac"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is entered in, the target switched to that unit first.  <br /></td></tr>
 <tr class="memitem:a37284f97d8b492db5a2090fd8c5e1f3c" id="r_a37284f97d8b492db5a2090fd8c5e1f3c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a37284f97d8b492db5a2090fd8c5e1f3c">deriveFailed</a> () const override</td></tr>
 <tr class="memdesc:a37284f97d8b492db5a2090fd8c5e1f3c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the form's derived values are the last ones loaded before a failure. Tracked.  <br /></td></tr>
 <tr class="memitem:abf823edaa8acdf5db2fca044090b938a" id="r_abf823edaa8acdf5db2fca044090b938a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#abf823edaa8acdf5db2fca044090b938a">recalculate</a> () override</td></tr>
@@ -249,8 +257,8 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <tr class="memdesc:a90f77803f893a9e4e309769c8153746d pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A data row's cell content as a grid draws it, before its marks: its text, and its error as an accent.  <br /></td></tr>
 <tr class="memitem:a86ac1220c653647bbe5b3d7b9b4cd7bd pub_methods_classmorph_1_1ui_1_1GridSource" id="r_a86ac1220c653647bbe5b3d7b9b4cd7bd"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a86ac1220c653647bbe5b3d7b9b4cd7bd">cellView</a> (std::string const &amp;column, <a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; const &amp;row)</td></tr>
 <tr class="memdesc:a86ac1220c653647bbe5b3d7b9b4cd7bd pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A data row's cell as a grid draws it: <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a90f77803f893a9e4e309769c8153746d" title="A data row&#39;s cell content as a grid draws it, before its marks: its text, and its error as an accent.">cellContent</a></span> with the cell's marks.  <br /></td></tr>
-<tr class="memitem:a3e2cddba9cbb101459aca5c35b8128c3 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_a3e2cddba9cbb101459aca5c35b8128c3"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a3e2cddba9cbb101459aca5c35b8128c3">editorCancelled</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string kept)</td></tr>
-<tr class="memdesc:a3e2cddba9cbb101459aca5c35b8128c3 pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor closed without a commit (Escape): the cell goes back to what it held when the editor opened. The default writes the draft it had then.  <br /></td></tr>
+<tr class="memitem:a05c3f67878d1d1375027a6597c4f588d pub_methods_classmorph_1_1ui_1_1GridSource" id="r_a05c3f67878d1d1375027a6597c4f588d"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a05c3f67878d1d1375027a6597c4f588d">editorClosed</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column)</td></tr>
+<tr class="memdesc:a05c3f67878d1d1375027a6597c4f588d pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor closed with its draft unchanged: neither a commit nor <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a3e2cddba9cbb101459aca5c35b8128c3" title="A cell&#39;s editor closed without a commit (Escape): the cell goes back to what it held when the editor ...">editorCancelled</a></span> follows. A source that holds the open cell apart lets it go. The default does nothing.  <br /></td></tr>
 <tr class="memitem:abd689ce79a5c2ced3e10a7022885cf87 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_abd689ce79a5c2ced3e10a7022885cf87"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#abd689ce79a5c2ced3e10a7022885cf87">refusal</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const</td></tr>
 <tr class="memdesc:abd689ce79a5c2ced3e10a7022885cf87 pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why typing on a read-only cell is refused, where the source can say more than that it is read-only.  <br /></td></tr>
 <tr class="memitem:ad3213de40deace3c61eb4899610881d1 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_ad3213de40deace3c61eb4899610881d1"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad3213de40deace3c61eb4899610881d1">focusRow</a> (std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; const &amp;key)</td></tr>
@@ -270,7 +278,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <div class="textblock"><p>A grid of a form's <span class="tt">ObjectArray</span> field: its rows are the field's, and each cell is a member's field. </p>
 <p>Every row of a form is fetched, so <span class="tt"><a class="el" href="#ab9dda64fbbb85acef289145315537e19" title="The key at a view position; the field&#39;s rows are taken in first.">keyAt</a></span> is never empty below <span class="tt"><a class="el" href="#a7360bde7e0e2920a1b86b4b332954aeb" title="The rows of the view; the field&#39;s rows are taken in first.">rowCount</a></span>. A cell's text is its draft while blank or not encoding, else its value shown at the places its field takes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3b13490ccb62821cfa503cacb0c0606c" name="a3b13490ccb62821cfa503cacb0c0606c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3b13490ccb62821cfa503cacb0c0606c">&#9670;&#160;</a></span>FormGridSource()</h2>
@@ -452,7 +460,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#aba74d748cea6a88b04027ac761caa1a6">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00349">349</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -577,7 +585,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row; null for one the field does not hold. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00370">370</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -809,7 +817,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a15609a1970454853976455b123a3cb5e">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00405">405</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -917,6 +925,93 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7fc66277f23d61c73ae43ce7ed31dd91">morph::ui::GridSource</a>.</p>
+
+</div>
+</div>
+<a id="ab7b42629be69a68d1a05299c4b29ed4f" name="ab7b42629be69a68d1a05299c4b29ed4f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab7b42629be69a68d1a05299c4b29ed4f">&#9670;&#160;</a></span>copied()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::FormGridSource::copied </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The cell's text for the clipboard (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ad32d072cd290cbf78d527eaa271cfd4e" title="A field&#39;s text for the clipboard, which pasteField reads back as the same value: the text of fieldTex...">detail::copiedText</a></span>). Tracked. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#aa85bac09b8f923e4002256bf8d4df656">morph::ui::GridSource</a>.</p>
+
+</div>
+</div>
+<a id="af0f69b1ad9864cbc1928db41bc9b54be" name="af0f69b1ad9864cbc1928db41bc9b54be"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af0f69b1ad9864cbc1928db41bc9b54be">&#9670;&#160;</a></span>pasted()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::FormGridSource::pasted </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Writes pasted text into the cell's field (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ace9721a765f5be1654460a53130bc21d" title="Writes pasted text into a field as the draft its kind takes: an option by its literal,...">detail::pasteField</a></span>); does nothing for a cell with none. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">text</td><td>The text. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#afe460481e15c0b103a076389b7d76fcb">morph::ui::GridSource</a>.</p>
 
 </div>
 </div>
@@ -1076,6 +1171,99 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 </div>
 </div>
+<a id="aa2f7d92a53730be548379a863d34e6b2" name="aa2f7d92a53730be548379a863d34e6b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa2f7d92a53730be548379a863d34e6b2">&#9670;&#160;</a></span>editorCancelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::FormGridSource::editorCancelled </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>kept</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A cell's editor closed without a commit: its field goes back to the unit it was entered in when the editor opened, then to the draft it had then, so a unit switched in the editor does not reread the draft. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">kept</td><td>The draft the cell had when its editor opened. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a3e2cddba9cbb101459aca5c35b8128c3">morph::ui::GridSource</a>.</p>
+
+</div>
+</div>
+<a id="a906134216403edbb3a35a0a22de79bac" name="a906134216403edbb3a35a0a22de79bac"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a906134216403edbb3a35a0a22de79bac">&#9670;&#160;</a></span>copyCell()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::FormGridSource::copyCell </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>from</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>destination</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Writes into one cell what another cell of its column holds: the draft, in the unit the first cell is entered in, the target switched to that unit first. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">from</td><td>The row whose cell is copied. </td></tr>
+    <tr><td class="paramname">destination</td><td>The row whose cell takes it. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the cell's unit or draft changed. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#adfdef76ea5f98aaaf899cee82e77649f">morph::ui::GridSource</a>.</p>
+
+</div>
+</div>
 <a id="a37284f97d8b492db5a2090fd8c5e1f3c" name="a37284f97d8b492db5a2090fd8c5e1f3c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a37284f97d8b492db5a2090fd8c5e1f3c">&#9670;&#160;</a></span>deriveFailed()</h2>
 
@@ -1104,7 +1292,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a72bbb4b8fb1f9609c8367bfb6ffc240a">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00418">418</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00476">476</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1135,7 +1323,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a950d1e27dca2267dfe2d6adaaf50750d">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00421">421</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00479">479</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1167,7 +1355,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a072248c08b05b3b2e697aa7de656c886">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00483">483</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1199,7 +1387,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a140b253d562e0af1285cee7f142afe73">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00487">487</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1436,7 +1624,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00464">464</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00522">522</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1581,7 +1769,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7080400d60aa9a5328e3bb45eaf6b34d">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00485">485</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00543">543</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1618,7 +1806,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a410dbf5436cdb89aae1024abd8ed1403">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00489">489</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00547">547</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1748,7 +1936,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <p>How many cells of the grid's columns are modified. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00507">507</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1834,7 +2022,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <p>The grid's columns. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, as given. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00521">521</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

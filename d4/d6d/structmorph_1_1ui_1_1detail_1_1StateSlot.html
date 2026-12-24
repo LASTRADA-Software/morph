@@ -136,11 +136,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0612173285899aeebc42aff2975f2f4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The scope that declares it, where its init is evaluated.  <br /></td></tr>
 <tr class="memitem:a3a82f61bc83b893299bbe4033bfc9654" id="r_a3a82f61bc83b893299bbe4033bfc9654"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a3a82f61bc83b893299bbe4033bfc9654">initializing</a> = false</td></tr>
 <tr class="memdesc:a3a82f61bc83b893299bbe4033bfc9654"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set while the init is evaluated, so a cyclic read gives <span class="tt">null</span> instead of recursing.  <br /></td></tr>
+<tr class="memitem:a02fd251a55af9972c329977dfad0788b" id="r_a02fd251a55af9972c329977dfad0788b"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a02fd251a55af9972c329977dfad0788b">previews</a> = 0</td></tr>
+<tr class="memdesc:a02fd251a55af9972c329977dfad0788b"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many <span class="tt">download</span> previews into this state were sent; a reply is written only when it answers the latest, so of two previews the later one wins whatever order they arrive in.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One state declaration at run time. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01440">1440</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01457">1457</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ad71fc9b1813a07e8cf6238e1ea11c4fa" name="ad71fc9b1813a07e8cf6238e1ea11c4fa"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad71fc9b1813a07e8cf6238e1ea11c4fa">&#9670;&#160;</a></span>decl</h2>
@@ -156,7 +158,7 @@ Public Attributes</h2></td></tr>
 
 <p>The declaration. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01442">1442</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01459">1459</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -174,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value, made when the init is evaluated. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01444">1444</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01461">1461</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -192,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>The scope that declares it, where its init is evaluated. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01446">1446</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01463">1463</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -210,7 +212,25 @@ Public Attributes</h2></td></tr>
 
 <p>Set while the init is evaluated, so a cyclic read gives <span class="tt">null</span> instead of recursing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01448">1448</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01465">1465</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a02fd251a55af9972c329977dfad0788b" name="a02fd251a55af9972c329977dfad0788b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a02fd251a55af9972c329977dfad0788b">&#9670;&#160;</a></span>previews</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t morph::ui::detail::StateSlot::previews = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How many <span class="tt">download</span> previews into this state were sent; a reply is written only when it answers the latest, so of two previews the later one wins whatever order they arrive in. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01468">1468</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

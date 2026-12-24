@@ -1006,6 +1006,7 @@ var hierarchy =
     [ "morph::ui::detail::TableView", "d5/da8/structmorph_1_1ui_1_1detail_1_1TableView.html", null ],
     [ "morph::ui::detail::TransferState", "da/d6d/structmorph_1_1ui_1_1detail_1_1TransferState.html", null ],
     [ "morph::ui::detail::VisibleRange", "d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange.html", null ],
+    [ "morph::ui::detail::WholeDocumentOpts", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts.html", null ],
     [ "morph::ui::Dialog", "d2/dc0/structmorph_1_1ui_1_1Dialog.html", null ],
     [ "morph::ui::Dispatcher", "d5/d80/classmorph_1_1ui_1_1Dispatcher.html", [
       [ "morph::ui::BridgeDispatcher", "db/d70/classmorph_1_1ui_1_1BridgeDispatcher.html", null ],

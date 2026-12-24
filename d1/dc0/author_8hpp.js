@@ -222,6 +222,7 @@ var author_8hpp =
     [ "morph::ui::author::detail::actionSchema", "d1/dc0/author_8hpp.html#aa28ffa5458ce9e59bfab56a0abe49b1c", null ],
     [ "morph::ui::author::detail::scalarAssignable", "d1/dc0/author_8hpp.html#ab13870992c29b475b13e03451c43659f", null ],
     [ "morph::ui::author::detail::assignable", "d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792", null ],
+    [ "morph::ui::author::detail::documentInteger", "d1/dc0/author_8hpp.html#aeee8070e15b492a11add57c0a8e28efc", null ],
     [ "morph::ui::author::detail::scalarValue", "d1/dc0/author_8hpp.html#a7d201d7fe7345e2f64ab488400a3ea97", null ],
     [ "morph::ui::author::detail::literalValue", "d1/dc0/author_8hpp.html#ac2f4741871e8f90d7727c01c5bd0d7d3", null ],
     [ "morph::ui::author::detail::put", "d1/dc0/author_8hpp.html#a9753d7d12b28d1660b701f90a6a745aa", null ],

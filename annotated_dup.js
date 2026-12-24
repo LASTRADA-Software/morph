@@ -873,7 +873,8 @@ var annotated_dup =
           [ "TypedForEach", "df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach.html", "df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach" ],
           [ "UploadsBusy", "d3/d38/structmorph_1_1ui_1_1detail_1_1UploadsBusy.html", null ],
           [ "ValueRowsSnapshot", "dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html", "dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot" ],
-          [ "VisibleRange", "d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange.html", "d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange" ]
+          [ "VisibleRange", "d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange.html", "d4/dda/structmorph_1_1ui_1_1detail_1_1VisibleRange" ],
+          [ "WholeDocumentOpts", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts.html", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts" ]
         ] ],
         [ "testing", null, [
           [ "detail", null, [

@@ -172,12 +172,12 @@ constexpr&#160;</td><td class="memItemRight"><b>Rational</b> () noexcept=default
 <tr class="memdesc:accfa4dfaaa11bd421cc62f0941d71d31"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wire-codec entry (Glaze read side): rebuilds through the canonicalising constructor, clamping what it cannot represent.  <br /></td></tr>
 <tr class="memitem:a7338c559da93d37a286f222ce825931c" id="r_a7338c559da93d37a286f222ce825931c"><td class="memItemLeft"><a class="el" href="../../d7/dbe/structmorph_1_1math_1_1Rational_1_1Wire.html">Wire</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7338c559da93d37a286f222ce825931c">getWire</a> () const noexcept</td></tr>
 <tr class="memdesc:a7338c559da93d37a286f222ce825931c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wire-codec exit (Glaze write side).  <br /></td></tr>
-<tr class="memitem:a8a83e92772a48f91ca907964ca737a2e" id="r_a8a83e92772a48f91ca907964ca737a2e"><td class="memItemLeft">constexpr void&#160;</td><td class="memItemRight"><a class="el" href="#a8a83e92772a48f91ca907964ca737a2e">addAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
-<tr class="memdesc:a8a83e92772a48f91ca907964ca737a2e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">+=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
-<tr class="memitem:a3485b333f3ebde4dc1a8585fcfa60d89" id="r_a3485b333f3ebde4dc1a8585fcfa60d89"><td class="memItemLeft">constexpr void&#160;</td><td class="memItemRight"><a class="el" href="#a3485b333f3ebde4dc1a8585fcfa60d89">subAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
-<tr class="memdesc:a3485b333f3ebde4dc1a8585fcfa60d89"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">-=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
-<tr class="memitem:adadc2f3ea8383373abbf421f1ab4aa1f" id="r_adadc2f3ea8383373abbf421f1ab4aa1f"><td class="memItemLeft">constexpr void&#160;</td><td class="memItemRight"><a class="el" href="#adadc2f3ea8383373abbf421f1ab4aa1f">mulAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
-<tr class="memdesc:adadc2f3ea8383373abbf421f1ab4aa1f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">*=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
+<tr class="memitem:aeeb2ed225381d0ae11ff900d0ee067c3" id="r_aeeb2ed225381d0ae11ff900d0ee067c3"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#aeeb2ed225381d0ae11ff900d0ee067c3">addAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
+<tr class="memdesc:aeeb2ed225381d0ae11ff900d0ee067c3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">+=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
+<tr class="memitem:a77a61a064a2c4f7d9364376ea3dacf26" id="r_a77a61a064a2c4f7d9364376ea3dacf26"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a77a61a064a2c4f7d9364376ea3dacf26">subAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
+<tr class="memdesc:a77a61a064a2c4f7d9364376ea3dacf26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">-=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
+<tr class="memitem:a04f5416021fd455ef0d550d33b8a8530" id="r_a04f5416021fd455ef0d550d33b8a8530"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a04f5416021fd455ef0d550d33b8a8530">mulAssignChecked</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) noexcept</td></tr>
+<tr class="memdesc:a04f5416021fd455ef0d550d33b8a8530"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies <span class="tt">*=</span>'s arithmetic, having already proven it cannot overflow.  <br /></td></tr>
 <tr class="memitem:a66020f6610fa0dfb334141d802b92c5e" id="r_a66020f6610fa0dfb334141d802b92c5e"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a66020f6610fa0dfb334141d802b92c5e">addWouldOverflow</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) const noexcept</td></tr>
 <tr class="memdesc:a66020f6610fa0dfb334141d802b92c5e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <span class="tt">*this + rhs</span> would overflow any intermediate or the result.  <br /></td></tr>
 <tr class="memitem:ac04f8b3f23a7594b31117af5502fdd14" id="r_ac04f8b3f23a7594b31117af5502fdd14"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#ac04f8b3f23a7594b31117af5502fdd14">subWouldOverflow</a> (const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;rhs) const noexcept</td></tr>
@@ -387,7 +387,7 @@ Public Attributes</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>A canonical <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html" title="Exact rational number with a runtime decimal-precision tag.">Rational</a>, or an error (NotFinite / Overflow). </dd></dl>
 <dl class="section note"><dt>Note</dt><dd><span class="tt">noexcept</span> but not <span class="tt">constexpr</span> — uses <span class="tt">std::frexp</span> / <span class="tt">std::isfinite</span>. Rounds the input's exact binary value half away from zero, so the result is the same on every platform: <span class="tt">0.695</span> to 2 places is <span class="tt">69/100</span>, because the <span class="tt">double</span> is <span class="tt">0.69499999999999995…</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01816">1816</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01858">1858</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -428,7 +428,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A canonical <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html" title="Exact rational number with a runtime decimal-precision tag.">Rational</a>, or an error (NotFinite / Overflow). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01821">1821</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01863">1863</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -469,7 +469,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A canonical <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html" title="Exact rational number with a runtime decimal-precision tag.">Rational</a>, or an error (NotFinite / Overflow). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01826">1826</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01868">1868</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -727,7 +727,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rounded floating-point reading. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01831">1831</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01873">1873</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -1076,8 +1076,8 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a8a83e92772a48f91ca907964ca737a2e" name="a8a83e92772a48f91ca907964ca737a2e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8a83e92772a48f91ca907964ca737a2e">&#9670;&#160;</a></span>addAssignChecked()</h2>
+<a id="aeeb2ed225381d0ae11ff900d0ee067c3" name="aeeb2ed225381d0ae11ff900d0ee067c3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeeb2ed225381d0ae11ff900d0ee067c3">&#9670;&#160;</a></span>addAssignChecked()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1086,7 +1086,7 @@ Public Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void morph::math::Rational::addAssignChecked </td>
+          <td class="memname">bool morph::math::Rational::addAssignChecked </td>
           <td>(</td>
           <td class="paramtype">const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span></td><td>)</td>
           <td></td>
@@ -1094,7 +1094,7 @@ Public Attributes</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1106,13 +1106,14 @@ Public Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span>, with <span class="tt">*this</span> unchanged, when the exact numerator is <span class="tt">INT64_MIN</span>, which the canonical form clamps and so cannot hold exactly. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01009">1009</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01012">1012</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a3485b333f3ebde4dc1a8585fcfa60d89" name="a3485b333f3ebde4dc1a8585fcfa60d89"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3485b333f3ebde4dc1a8585fcfa60d89">&#9670;&#160;</a></span>subAssignChecked()</h2>
+<a id="a77a61a064a2c4f7d9364376ea3dacf26" name="a77a61a064a2c4f7d9364376ea3dacf26"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a77a61a064a2c4f7d9364376ea3dacf26">&#9670;&#160;</a></span>subAssignChecked()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1121,7 +1122,7 @@ Public Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void morph::math::Rational::subAssignChecked </td>
+          <td class="memname">bool morph::math::Rational::subAssignChecked </td>
           <td>(</td>
           <td class="paramtype">const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span></td><td>)</td>
           <td></td>
@@ -1129,7 +1130,7 @@ Public Attributes</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1141,13 +1142,14 @@ Public Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span>, with <span class="tt">*this</span> unchanged, when the exact numerator is <span class="tt">INT64_MIN</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01013">1013</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01025">1025</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
-<a id="adadc2f3ea8383373abbf421f1ab4aa1f" name="adadc2f3ea8383373abbf421f1ab4aa1f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adadc2f3ea8383373abbf421f1ab4aa1f">&#9670;&#160;</a></span>mulAssignChecked()</h2>
+<a id="a04f5416021fd455ef0d550d33b8a8530" name="a04f5416021fd455ef0d550d33b8a8530"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a04f5416021fd455ef0d550d33b8a8530">&#9670;&#160;</a></span>mulAssignChecked()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1156,7 +1158,7 @@ Public Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void morph::math::Rational::mulAssignChecked </td>
+          <td class="memname">bool morph::math::Rational::mulAssignChecked </td>
           <td>(</td>
           <td class="paramtype">const <a class="el" href="#aef9b384b28e72f3e5c2ed6902ab0d8c2">Rational</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span></td><td>)</td>
           <td></td>
@@ -1164,7 +1166,7 @@ Public Attributes</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1176,8 +1178,9 @@ Public Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span>, with <span class="tt">*this</span> unchanged, when the exact numerator is <span class="tt">INT64_MIN</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01017">1017</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01038">1038</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -1213,7 +1216,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> if the addition cannot be performed exactly. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01022">1022</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01055">1055</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -1249,7 +1252,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> if the subtraction cannot be performed exactly. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01035">1035</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01068">1068</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>
@@ -1285,7 +1288,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> if the product cannot be represented. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01052">1052</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/de8/rational_8hpp_source.html#l01085">1085</a> of file <a class="el" href="../../d1/de8/rational_8hpp_source.html">rational.hpp</a>.</p>
 
 </div>
 </div>

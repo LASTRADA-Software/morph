@@ -14,6 +14,7 @@ var classmorph_1_1table_1_1CellEdits =
     [ "rowEdited", "d3/d63/classmorph_1_1table_1_1CellEdits.html#aec578b0c58ff0d2feadce9fcc44f6a59", null ],
     [ "rowFetched", "d3/d63/classmorph_1_1table_1_1CellEdits.html#af07b8b4746bca26e20d639e2eca47edf", null ],
     [ "rowAbsent", "d3/d63/classmorph_1_1table_1_1CellEdits.html#a1642f6dfdbbf9b463e107af27781d8e9", null ],
+    [ "forgetRows", "d3/d63/classmorph_1_1table_1_1CellEdits.html#a0d5d451ad77d6d61e2cc537b5f278201", null ],
     [ "moveRow", "d3/d63/classmorph_1_1table_1_1CellEdits.html#ad9ba48871786f72c498b990a443fa803", null ],
     [ "keepColumns", "d3/d63/classmorph_1_1table_1_1CellEdits.html#aad884cd686890576af2d1f738cfb7b3f", null ],
     [ "errorCount", "d3/d63/classmorph_1_1table_1_1CellEdits.html#ab257031d3feafa7562bc3a3089861729", null ],

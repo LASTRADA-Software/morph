@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d5/d48/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:af63aa3d2a0a47370d4a0c46b00e93995" id="r_af63aa3d2a0a47370d4a0c46b00e93995"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">ModelChannel</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af63aa3d2a0a47370d4a0c46b00e93995">channel</a></td></tr>
-<tr class="memdesc:af63aa3d2a0a47370d4a0c46b00e93995"><td class="mdescLeft">&#160;</td><td class="mdescRight">The model's channel.  <br /></td></tr>
+<tr class="memdesc:af63aa3d2a0a47370d4a0c46b00e93995"><td class="mdescLeft">&#160;</td><td class="mdescRight">The model's channel; null reads nothing until <span class="tt"><a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a4c95808191cdefc80c8048b4a4989fb4" title="Reads another instance of the model from now on: every fetch in flight is stopped,...">WindowRows::setChannel</a></span> gives one.  <br /></td></tr>
 <tr class="memitem:a10b79e901412b723bd9b349626244fbd" id="r_a10b79e901412b723bd9b349626244fbd"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a10b79e901412b723bd9b349626244fbd">table</a></td></tr>
 <tr class="memdesc:a10b79e901412b723bd9b349626244fbd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table's id: its actions are <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>.&lt;id&gt;</span> and <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>.&lt;id&gt;.describe</span>. Empty with <span class="tt"><a class="el" href="#a9fc7d61cb57eb748a4d469d56c5b6eb0" title="A typed list action&#39;s id, sent in place of Table.&lt;id&gt;: its reply is a Page&lt;Row&gt;, read with readTypedP...">action</a></span>.  <br /></td></tr>
 <tr class="memitem:a9fc7d61cb57eb748a4d469d56c5b6eb0" id="r_a9fc7d61cb57eb748a4d469d56c5b6eb0"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a9fc7d61cb57eb748a4d469d56c5b6eb0">action</a></td></tr>
@@ -156,7 +156,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How a <span class="tt"><a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html" title="A table&#39;s rows over a server&#39;s pages: a table::PageWindow of generic rows, the table&#39;s description an...">WindowRows</a></span> reaches its table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01358">1358</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01365">1365</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="af63aa3d2a0a47370d4a0c46b00e93995" name="af63aa3d2a0a47370d4a0c46b00e93995"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af63aa3d2a0a47370d4a0c46b00e93995">&#9670;&#160;</a></span>channel</h2>
@@ -170,9 +170,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The model's channel. </p>
+<p>The model's channel; null reads nothing until <span class="tt"><a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a4c95808191cdefc80c8048b4a4989fb4" title="Reads another instance of the model from now on: every fetch in flight is stopped,...">WindowRows::setChannel</a></span> gives one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01360">1360</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01367">1367</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +190,7 @@ Public Attributes</h2></td></tr>
 
 <p>The table's id: its actions are <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>.&lt;id&gt;</span> and <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>.&lt;id&gt;.describe</span>. Empty with <span class="tt"><a class="el" href="#a9fc7d61cb57eb748a4d469d56c5b6eb0" title="A typed list action&#39;s id, sent in place of Table.&lt;id&gt;: its reply is a Page&lt;Row&gt;, read with readTypedP...">action</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01362">1362</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01369">1369</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -208,7 +208,7 @@ Public Attributes</h2></td></tr>
 
 <p>A typed list action's id, sent in place of <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>.&lt;id&gt;</span>: its reply is a <span class="tt"><a class="el" href="../../d4/d59/structmorph_1_1ui_1_1Page.html" title="A sheet of fixed physical size, drawn on the paper surface and displayed scaled down,...">Page</a>&lt;<a class="el" href="../../d7/da8/structmorph_1_1ui_1_1Row.html" title="Children laid out left to right.">Row</a>&gt;</span>, read with <span class="tt"><a class="el" href="../../df/dca/table__rows_8hpp.html#a39b22ce640372936d81474fcb4edf1be" title="A typed list action&#39;s reply (Page&lt;Row&gt;&#39;s JSON: rows, total, totalKind, offset, indices) as a generic ...">readTypedPage</a></span>. Empty for a model's table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01365">1365</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01372">1372</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +226,7 @@ Public Attributes</h2></td></tr>
 
 <p>With <span class="tt"><a class="el" href="#a9fc7d61cb57eb748a4d469d56c5b6eb0" title="A typed list action&#39;s id, sent in place of Table.&lt;id&gt;: its reply is a Page&lt;Row&gt;, read with readTypedP...">action</a></span>: the request member the query is written into, the one its schema marks <span class="tt">x-table</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01367">1367</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01374">1374</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +244,7 @@ Public Attributes</h2></td></tr>
 
 <p>With <span class="tt"><a class="el" href="#a9fc7d61cb57eb748a4d469d56c5b6eb0" title="A typed list action&#39;s id, sent in place of Table.&lt;id&gt;: its reply is a Page&lt;Row&gt;, read with readTypedP...">action</a></span>: the columns whose kind the first reply with rows decides, by the members of their id (<span class="tt"><a class="el" href="../../df/dca/table__rows_8hpp.html#a13cf54548780c61c3c353ba2ea86182d" title="A column&#39;s kind from the members its rows hold under its id.">detail::inferredJsonKind</a></span>). Their kind in the description is a placeholder until then, and stays what that reply made it for the rows' life. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01371">1371</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01378">1378</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +262,7 @@ Public Attributes</h2></td></tr>
 
 <p>The records watched for the window's life: a model's table its <span class="tt">&lt;model type&gt;.&lt;id&gt;</span>, a typed list action each record its catalog entry names. None: a reconnect or <span class="tt">resync</span> of the session drops the pages, as a record watch's change of every row does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01375">1375</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01382">1382</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,7 +280,7 @@ Public Attributes</h2></td></tr>
 
 <p>The node's <span class="tt"><a class="el" href="#a6ec2aa9641fa15e673d22568513fcf2f" title="The node&#39;s body: the query&#39;s fixed part. A query record in it gives the query&#39;s other members.">body</a></span>: the query's fixed part. A <span class="tt">query</span> record in it gives the query's other members. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01377">1377</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01384">1384</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +298,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows per page. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01379">1379</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01386">1386</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +316,7 @@ Public Attributes</h2></td></tr>
 
 <p>Pages held at most. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01381">1381</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01388">1388</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -334,7 +334,7 @@ Public Attributes</h2></td></tr>
 
 <p>Keys one keyed fetch asks for at most. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01383">1383</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01390">1390</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -352,7 +352,7 @@ Public Attributes</h2></td></tr>
 
 <p>Columns a page holds at most. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01385">1385</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01392">1392</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -370,7 +370,7 @@ Public Attributes</h2></td></tr>
 
 <p>Sends no query until <span class="tt">release</span>, so a stored sort and filter can be applied first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01387">1387</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01394">1394</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
