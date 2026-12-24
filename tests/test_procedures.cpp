@@ -502,7 +502,10 @@ inline core::async::Task<int> mixed(const PtMixed& action, ProcedureContext& con
         auto const* origin = morph::session::currentOrigin();
         probe().note("origin " + (origin == nullptr ? std::string{"none"} : origin->kind));
     });
-    throw std::runtime_error{"apply broke"};
+    if (action.id != 0) {
+        throw std::runtime_error{"apply broke"};
+    }
+    co_return 0;
 }
 
 inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureContext& /*context*/) {
