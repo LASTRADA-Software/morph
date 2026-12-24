@@ -807,8 +807,8 @@ void CustomScreenController::fallBack(std::string const& screenId, std::string c
                 }
                 // Another tab already showed the base and was focused instead, which leaves this tab on the removed
                 // screen: it closes, through its guard as any close does.
-                ScreenHandle const* const handle = _model->handleOf(tab);
-                if (*opened == tab || handle == nullptr || DocumentScreenHost::screenIdOf(*handle) != screenId) {
+                ScreenHandle const* const shown = _model->handleOf(tab);
+                if (*opened == tab || shown == nullptr || DocumentScreenHost::screenIdOf(*shown) != screenId) {
                     return;
                 }
                 _model->close(tab, guarded([staysOpen](bool closed) {
