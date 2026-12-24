@@ -5,6 +5,7 @@
 #include <chrono>
 #include <exception>
 #include <functional>
+#include <latch>
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
@@ -596,12 +597,17 @@ TEST_CASE("morph::backend::LocalBackend: executeWaitMs covers the time a call qu
         }
     });
 
-    // Both are admitted before the first finishes, so the second waits on the
-    // instance's strand for at least the first one's run.
+    // The first call runs until 40 ms after the second was admitted, so the
+    // second waits on the instance's strand for at least that long, however late
+    // it was admitted after the first one started.
+    std::latch release{1};
     std::atomic<int> done{0};
-    backend.execute(mid, pendingCall([] { std::this_thread::sleep_for(std::chrono::milliseconds(40)); }), &cbExec)
-        .then([&](const std::shared_ptr<void>&) { done.fetch_add(1); });
+    backend.execute(mid, pendingCall([&release] { release.wait(); }), &cbExec).then([&](const std::shared_ptr<void>&) {
+        done.fetch_add(1);
+    });
     backend.execute(mid, pendingCall([] {}), &cbExec).then([&](const std::shared_ptr<void>&) { done.fetch_add(1); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    release.count_down();
     REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return done.load() == 2; }));
 
     std::scoped_lock const lock{sampleMtx};
