@@ -199,7 +199,8 @@ std::vector<std::size_t> TableImpl::columnOrder() const {
     std::vector<std::size_t> order;
     if (!_arranged) {
         order.resize(_columns.size());
-        std::ranges::iota(order, std::size_t{0});
+        // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
+        std::iota(order.begin(), order.end(), std::size_t{0});
         return order;
     }
     order.reserve(_window.size());

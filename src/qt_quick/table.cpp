@@ -882,7 +882,8 @@ void TableImpl::planSpans() {
             columns = std::max(columns, row->children().size());
         }
         order.resize(columns);
-        std::ranges::iota(order, std::size_t{0});
+        // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
+        std::iota(order.begin(), order.end(), std::size_t{0});
     }
     std::vector<QVariantList> plans(rows.size());
     std::vector<QVariantList> coveredColumns(rows.size());
