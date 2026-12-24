@@ -2737,6 +2737,9 @@ TEST_CASE("SocketBackend: a client deadline stops the server's Task handler", "[
     morph::bridge::Bridge bridge{std::move(backendPtr), owner};
     bridge.setExecuteDeadline(std::chrono::milliseconds{100});
     morph::bridge::BridgeHandler<ScParkModel> handler{bridge, &owner};
+    // Bound first: a deadline that runs out before the model is registered ends a call that was never sent.
+    spinUntil(owner, [&] { return handler.isBound(); });
+    REQUIRE(handler.isBound());
 
     std::atomic<bool> timedOut{false};
     handler.execute(ScPark{}).then([](int) {}).onError([&](const std::exception_ptr& error) {
@@ -2785,6 +2788,9 @@ TEST_CASE("SocketBackend: without a negotiated cancel, a deadline leaves the ser
     morph::bridge::Bridge bridge{std::move(backendPtr), owner};
     bridge.setExecuteDeadline(std::chrono::milliseconds{50});
     morph::bridge::BridgeHandler<ScParkModel> handler{bridge, &owner};
+    // Bound first: a deadline that runs out before the model is registered ends a call that was never sent.
+    spinUntil(owner, [&] { return handler.isBound(); });
+    REQUIRE(handler.isBound());
 
     std::atomic<bool> failed{false};
     handler.execute(ScPark{}).then([](int) {}).onError([&](const std::exception_ptr&) { failed = true; });
