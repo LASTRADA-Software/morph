@@ -326,8 +326,11 @@ inline core::async::Task<PtFlags> afterCommit(const PtAfterCommit& action, Proce
 inline core::async::Task<PtFlags> many(const PtMany& action, ProcedureContext& context) {
     // One key twice is one lease: 1 + 15 = 16 instances.
     auto [same, again] = co_await context.acquire<PtAccount, PtAccount>(action.base, action.base);
-    bool const oneInstance = co_await same.call([](PtAccount& account) { return &account; }) ==
-                             co_await again.call([](PtAccount& account) { return &account; });
+    // One await per statement: the operands of one expression may both start before either is awaited, and the two
+    // handles share one lease, which takes one call at a time.
+    PtAccount const* const first = co_await same.call([](PtAccount& account) { return &account; });
+    PtAccount const* const second = co_await again.call([](PtAccount& account) { return &account; });
+    bool const oneInstance = first == second;
     for (std::int64_t offset = 1; offset < 16; ++offset) {
         static_cast<void>(co_await context.acquire<PtAccount>(action.base + offset));
     }
@@ -1410,7 +1413,8 @@ TEST_CASE("a stop after the commit point is deferred: the remaining calls run, t
     REQUIRE(*queued->value == 113);
 }
 
-TEST_CASE("~Bridge on LocalBackend and RemoteServer teardown leave no account a suspended procedure acquired",
+// The name starts with a word: a leading `~` makes Catch2 run every case but this one when it is asked for by name.
+TEST_CASE("LocalBackend's ~Bridge and RemoteServer teardown leave no account a suspended procedure acquired",
           "[procedure]") {
     SECTION("LocalBackend") {
         Local env;
