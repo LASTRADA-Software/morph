@@ -5076,11 +5076,11 @@ namespace detail {
     }
     if (options.virtualizeThreshold != 2000) {
         // The largest count, for never, is written as the largest document integer, which is as far out of reach.
-        node.raw("virtualizeThreshold", static_cast<std::int64_t>(std::min<std::size_t>(
+        node.raw("virtualizeThreshold", static_cast<std::int64_t>(std::min<std::uint64_t>(
                                             options.virtualizeThreshold, std::numeric_limits<std::int64_t>::max())));
     }
     if (options.virtualizeOverscan != 10) {
-        node.raw("virtualizeOverscan", static_cast<std::int64_t>(std::min<std::size_t>(
+        node.raw("virtualizeOverscan", static_cast<std::int64_t>(std::min<std::uint64_t>(
                                            options.virtualizeOverscan, std::numeric_limits<std::int64_t>::max())));
     }
     return node.put("sort", options.sort)
