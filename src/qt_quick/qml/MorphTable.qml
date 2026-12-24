@@ -999,6 +999,20 @@ MorphWidget {
     property Item revealTarget: null
     property bool revealScrolling: false
 
+    // The view index of a realized row, or -1. The place of a row comes from this and the row heights, not from its
+    // item: after the realized rows change, the items stay where they were until the next layout.
+    function realizedIndexOf(row: Item): int {
+        let at = root.realizedFirst
+        for (let i = 0; i < body.children.length; ++i) {
+            const item = body.children[i]
+            if (item === row)
+                return at
+            if (item.visible && item.height > 0)
+                ++at
+        }
+        return -1
+    }
+
     // A virtualized table over rows scrolls its own viewport to show the focused row whole. The scroll realizes the
     // rows beyond it, so the next arrow has a row to move to. What the scroll realizes can still move the row or
     // resize the viewport -- rows measured for the first time, the viewport's height settling -- so the row stays
@@ -1006,14 +1020,21 @@ MorphWidget {
     function revealRow(row: Item) {
         if (!root.virtualized || root.sourceRows)
             return
-        const top = row.mapToItem(flick.contentItem, 0, 0).y
+        const index = root.realizedIndexOf(row)
+        if (index < 0) {
+            root.revealTarget = null
+            return
+        }
+        const top = root.heightBefore(index)
+        const height = root.measured[index] ?? row.height
         let target = flick.contentY
         if (top < flick.contentY)
             target = top
-        else if (top + row.height > flick.contentY + flick.height)
-            target = Math.max(0, top + row.height - flick.height)
+        else if (top + height > flick.contentY + flick.height)
+            target = Math.max(0, top + height - flick.height)
         if (Math.abs(target - flick.contentY) < 0.5) {
-            root.revealTarget = null
+            // A height still estimated can move the row once it is measured, so the row stays the target until then.
+            root.revealTarget = root.measured[index] === undefined ? row : null
             return
         }
         root.revealTarget = row

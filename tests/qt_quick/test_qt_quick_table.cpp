@@ -2379,6 +2379,48 @@ TEST_CASE("qt_quick table: the keys walk a virtualized table past its viewport, 
     CHECK(focusedRow(scene, *flick).inView);
 }
 
+// Mutation: take the focused row's place from its item in MorphTable.qml's revealRow, not from the row heights.
+// Between a change of the realized rows and the layout after it the item is still where it was, and the scroll goes
+// there.
+TEST_CASE("qt_quick table: a paged row is in view whether its table is asked before or after the layout",
+          "[qt_quick]") {
+    Scene scene;
+    std::vector<VirtualRow> many;
+    many.reserve(500);
+    for (std::int64_t index = 0; index < 500; ++index) {
+        many.push_back(VirtualRow{.id = index, .name = "row-" + std::to_string(index)});
+    }
+    ui::Mounted const mounted{
+        scene.runtime(), scene.backend(),
+        ui::table<VirtualRow>(
+            {{.label = "Name"}}, [&many] -> std::vector<VirtualRow> const& { return many; },
+            [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+            {.virtualize = {.threshold = 5, .overscan = 1}, .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    auto* const flick = Scene::itemOf(mounted.root()).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    scene.key(Qt::Key_Tab);
+    REQUIRE(focusedRow(scene, *flick).inView);
+    auto const page = [&](Qt::Key key, int press) {
+        QTest::keyClick(&scene.window(), key);
+        // Only what is posted runs here, so the table's deferred calls come before the layout.
+        for (int turn = 0; turn < 8; ++turn) {
+            static_cast<void>(scene.owner().runOne());
+            QCoreApplication::sendPostedEvents();
+        }
+        scene.settle();
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("press " << press << ": focus on " << at.key.toStdString());
+        CHECK(at.inView);
+    };
+    for (int press = 1; press <= 40; ++press) {
+        page(Qt::Key_PageDown, press);
+    }
+    for (int press = 1; press <= 40; ++press) {
+        page(Qt::Key_PageUp, press);
+    }
+}
+
 namespace {
 
 // A row 3 in 4 of whose names run to five lines, so the rows' heights differ.

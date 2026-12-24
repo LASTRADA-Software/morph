@@ -689,7 +689,9 @@ Two consequences follow directly from only some rows ever being realized:
   viewport (`revealRow`), and the scroll realizes the rows past it, so the next arrow or PageDown has somewhere to go.
   What the scroll realizes can move that row again (rows measured for the first time, the viewport's height
   settling), so the row is revealed again after each realization, remeasure or height change until a pass finds it
-  whole; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that.
+  whole and measured; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that. The place of
+  the row must come from its view index and the row heights, never from its item: after the realized rows change, the
+  items stay at their old places until the next layout, while the spacers have already moved.
   Home and End first scroll to the table's top or bottom, which realizes its first or last rows.
 - **A row keeps the height it was last measured at**, and one never measured counts as the mean of those that were
   (`estimatedRowHeight`). Every position (`heightBefore`, `rowAt`, the spacers, the viewport's anchor, the last row
