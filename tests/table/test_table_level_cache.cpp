@@ -1224,7 +1224,9 @@ TEST_CASE("level cache: an order that overran the bound stays refused when the l
           "[table][levels]") {
     constexpr std::int64_t kKeys = 200;
     auto const valueOf = [](RowId const& key) {
-        bool const large = key == RowId{std::int64_t{0}} || key == RowId{std::int64_t{1}};
+        // Read in place: gcc 15 warns (-Wfree-nonheap-object) about destroying a RowId made here to compare with.
+        auto const* const number = std::get_if<std::int64_t>(&key);
+        bool const large = number != nullptr && (*number == 0 || *number == 1);
         return std::vector<Cell>{Cell{std::string(large ? 30'000 : 1'000, 'v')}};
     };
     auto const set = std::make_shared<std::vector<RowId> const>(keys(kKeys));
