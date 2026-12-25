@@ -4235,7 +4235,7 @@ TEST_CASE("qt_quick containers: the More menu is chosen from and closed with the
     REQUIRE(popup != nullptr);
     std::size_t hidden = 0;
     for (QQuickItem const* const button : Scene::itemsOf(root, "QQuickTabButton")) {
-        hidden += button->isVisible() ? 0 : 1;
+        hidden += button->isVisible() ? 0U : 1U;
     }
     REQUIRE(hidden >= 1);
 
