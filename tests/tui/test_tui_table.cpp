@@ -2132,7 +2132,7 @@ struct TuiGridFixture : TuiGridOver<morph::test::grid::GridFixture> {
 struct TuiModelGridFixture : TuiGridOver<morph::test::grid::ModelGridFixture> {
     TuiModelGridFixture()
         // NOLINTNEXTLINE(readability-static-accessed-through-instance): another fixture's is not static
-        : TuiGridOver{[](morph::test::grid::ModelGridFixture const& f) { return f.tableColumns(); },
+        : TuiGridOver{[](morph::test::grid::ModelGridFixture const& source) { return source.tableColumns(); },
                       std::vector<std::int64_t>{1, 2}} {}
 };
 

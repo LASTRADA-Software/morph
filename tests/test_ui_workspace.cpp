@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -17,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ui_interpreter_support.hpp"
@@ -1782,4 +1784,51 @@ TEST_CASE("workspace model: an onRecord that throws leaves the opens and closes 
     CHECK(model.order().size() == 1);
     CHECK(model.active().get() == model.order().front());
     CHECK(records >= 3);
+}
+
+// Mutations: `setHeadPlacement` leaving the open pages as they were; the head row put above the shell's chrome, or
+// left at the end of the page; a page without a head given an empty row.
+TEST_CASE("workspace: a head placement changed later moves every open page's head", "[ui][workspace]") {
+    using morph::ui::HeadPlacement;
+    Harness harness;
+    Host host{harness, std::nullopt};
+    bool const withChrome = GENERATE(false, true);
+    CAPTURE(withChrome);
+    WorkspaceOptions options = catalog();
+    if (withChrome) {
+        options.chrome = [](morph::ui::WorkspaceTabId, std::string_view) -> morph::ui::Node {
+            morph::ui::Text text{.text = "chrome"};
+            text.common.testId = "chrome";
+            return morph::ui::text(std::move(text));
+        };
+    }
+    Workspace shell{harness.runtime, harness.backend, host, std::move(options)};
+    REQUIRE(shell.open("home", {}) == 0U);
+    REQUIRE(shell.open("headed", {}) == 1U);
+    harness.settle();
+    // What each page holds, in order, by test id.
+    auto const pages = [&] {
+        std::vector<std::vector<std::string>> held;
+        for (int const slot : harness.backend.all("Slot")) {
+            std::vector<std::string>& ids = held.emplace_back();
+            for (int const child : harness.backend.children(slot)) {
+                ids.push_back(harness.backend.prop(child, "testId"));
+            }
+        }
+        return held;
+    };
+    using Pages = std::vector<std::vector<std::string>>;
+    Pages const inPage = withChrome ? Pages{{"chrome", "head_block", "home"}, {"chrome", "head_block", "body"}}
+                                    : Pages{{"head_block", "home"}, {"head_block", "body"}};
+    REQUIRE(pages() == inPage);
+
+    shell.setHeadPlacement(HeadPlacement::External);
+    harness.settle();
+    CHECK(pages() == (withChrome ? Pages{{"chrome", "home"}, {"chrome", "body"}} : Pages{{"home"}, {"body"}}));
+
+    shell.setHeadPlacement(HeadPlacement::InPage);
+    shell.setHeadPlacement(HeadPlacement::InPage);  // the same place again changes nothing
+    harness.settle();
+    CHECK(pages() == inPage);
+    CHECK(harness.text("head_subtitle") == "Editing");
 }

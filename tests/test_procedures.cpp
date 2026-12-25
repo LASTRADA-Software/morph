@@ -1393,6 +1393,76 @@ TEST_CASE("a procedure's acquired instances reach their watchers after success a
     REQUIRE(rig.told(caller).empty());
 }
 
+namespace {
+
+/// A log that keeps a failure and refuses a success.
+class SuccessRefusingLog final : public morph::journal::IActionLog {
+public:
+    void append(morph::journal::LogEntry entry) override {
+        if (entry.outcome == morph::journal::Outcome::Succeeded) {
+            throw std::runtime_error{"the log is full"};
+        }
+    }
+    void flush() override {}
+    [[nodiscard]] std::vector<morph::journal::LogEntry> entries(std::string_view /*entityKey*/ = {}) const override {
+        return {};
+    }
+};
+
+}  // namespace
+
+// Mutations: in `LocalBackend::finishLocal`, announce nothing; in `announceProcedure`, return when the procedure
+// failed (the second and third events are missing).
+TEST_CASE("a local backend posts the instances a procedure acquired to its event handler", "[procedure][effects]") {
+    Local env;
+    std::vector<std::vector<std::string>> told;
+    env.backend->setEventHandler(
+        [&told](morph::wire::EventBody const& event) {
+            REQUIRE(event.topic == morph::wire::kChangesTopic);
+            auto const body = morph::wire::readChangesBody(event.payload.str);
+            REQUIRE(body);
+            REQUIRE(body->records.empty());
+            std::vector<std::string> primaries;
+            for (auto const& topic : body->instances) {
+                REQUIRE(topic.modelType == "PT_Account");
+                primaries.push_back(topic.primary);
+            }
+            told.push_back(std::move(primaries));
+        },
+        &env.exec);
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const run = [&env](auto completion) {
+        auto const outcome = watch(std::move(completion));
+        REQUIRE(pumpUntil(env.exec, [&] { return outcome->done(); }));
+        return outcome->error == nullptr;
+    };
+
+    REQUIRE(run(procedures.execute(proc_test::PtTransfer{.from = 212, .to = 211, .amount = 1})));
+    REQUIRE(told == std::vector<std::vector<std::string>>{{"212", "211"}});
+
+    // Failed before the commit point, and one that declares no effects: nothing to tell.
+    REQUIRE_FALSE(run(procedures.execute(proc_test::PtFail{.id = 211, .where = 0})));
+    REQUIRE(run(procedures.execute(proc_test::PtOrdered{.first = 211, .second = 212})));
+    REQUIRE(told.size() == 1);
+
+    REQUIRE_FALSE(run(procedures.execute(proc_test::PtFail{.id = 211, .where = 1})));
+    REQUIRE(told.size() == 2);
+    REQUIRE(told.back() == std::vector<std::string>{"211"});
+
+    // It ran and committed; only its journal entry was refused.
+    {
+        morph::journal::ScopedActionLog const scoped{std::make_shared<SuccessRefusingLog>()};
+        BridgeHandler<Procedures> logged{*env.bridge, &env.exec};
+        REQUIRE_FALSE(run(logged.execute(proc_test::PtTransfer{.from = 211, .to = 213, .amount = 1})));
+    }
+    REQUIRE(told.size() == 3);
+    REQUIRE(told.back() == std::vector<std::string>{"211", "213"});
+
+    env.backend->setEventHandler(nullptr, nullptr);
+    REQUIRE(run(procedures.execute(proc_test::PtTransfer{.from = 212, .to = 211, .amount = 1})));
+    REQUIRE(told.size() == 3);
+}
+
 // ── Admission and authorisation ──────────────────────────────────────────────
 
 TEST_CASE("maxLiveModels refuses a new shared instance before constructing it, on both paths that create one",

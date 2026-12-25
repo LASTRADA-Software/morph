@@ -3,6 +3,7 @@
 // A `form` whose schema comes from data: a definition record a query or a state holds, its fields sent as the
 // `DefinitionValues` member `into` names.
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cstdint>
@@ -286,4 +287,107 @@ TEST_CASE("definition form: `into` must name a DefinitionValues member",
                                     morph::ui::LoadOptions{.catalog = definitionCatalog()});
     REQUIRE_FALSE(loaded);
     CHECK_THAT(loaded.error().message(), Catch::Matchers::ContainsSubstring("is not a DefinitionValues"));
+}
+
+namespace {
+
+struct Record {
+    std::string_view what;
+    std::string_view members;  // The definition record's members, as JSON.
+    std::string_view says;     // What the report holds; empty for a record that builds the form.
+};
+
+constexpr std::string_view kNamesDefinition = "names its `definition` by a text of 1 to";
+constexpr std::string_view kNamesVersion = "gives its `version` as a whole number";
+constexpr std::string_view kNamesSchema = "gives its `schema` as a record or JSON text";
+constexpr std::string_view kNamesKind = "of a kind a definition form does not take";
+constexpr std::string_view kNamesOrder = "keeps no property order";
+
+constexpr std::array kRecords{
+    Record{"no id", R"("version":1,"schema":{"properties":{"a":{"type":"string"}}})", kNamesDefinition},
+    Record{"a number id", R"("definition":1,"version":1,"schema":{"properties":{"a":{"type":"string"}}})",
+           kNamesDefinition},
+    Record{"an empty id", R"("definition":"","version":1,"schema":{"properties":{"a":{"type":"string"}}})",
+           kNamesDefinition},
+    Record{"no version", R"("definition":"d","schema":{"properties":{"a":{"type":"string"}}})", kNamesVersion},
+    Record{"a text version", R"("definition":"d","version":"1","schema":{"properties":{"a":{"type":"string"}}})",
+           kNamesVersion},
+    Record{"a version below 0", R"("definition":"d","version":-1,"schema":{"properties":{"a":{"type":"string"}}})",
+           kNamesVersion},
+    Record{"a version past 32 bits",
+           R"("definition":"d","version":4294967296,"schema":{"properties":{"a":{"type":"string"}}})", kNamesVersion},
+    Record{"the largest version",
+           R"("definition":"d","version":4294967295,"schema":{"properties":{"a":{"type":"string"}}})", ""},
+    Record{"no schema", R"("definition":"d","version":1)", kNamesSchema},
+    Record{"a number schema", R"("definition":"d","version":1,"schema":3)", kNamesSchema},
+    Record{"one property needs no order", R"("definition":"d","version":1,"schema":{"properties":{"a":{}}})", ""},
+    Record{"two in order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"x-order":1},"b":{"x-order":0}}})", ""},
+    Record{"a property that is no schema", R"("definition":"d","version":1,"schema":{"properties":{"a":true,"b":{}}})",
+           "must be a JSON object"},
+    Record{"an object inside without order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"type":"object","properties":)"
+           R"({"x":{"type":"string"},"y":{"type":"string"}}}}})",
+           kNamesKind},
+    Record{"rows without order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"type":"array","items":)"
+           R"({"type":"object","properties":{"x":{"type":"string"},"y":{"type":"string"}}}}}})",
+           kNamesKind},
+    Record{"rows in order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"type":"array","items":{"type":"object",)"
+           R"("properties":{"x":{"type":"string","x-order":0},"y":{"type":"string","x-order":1}}}}}})",
+           ""},
+    Record{"a named schema without order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"type":"object","properties":)"
+           R"({"x":{"type":"string"},"y":{"type":"string"}}}},"properties":{"a":{"$ref":"#/$defs/P"}}})",
+           kNamesKind},
+    Record{"an unused named schema without order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"type":"object","properties":)"
+           R"({"x":{"type":"string"},"y":{"type":"string"}}}},"properties":{"a":{"type":"string"}}})",
+           kNamesOrder},
+    Record{"an unused named schema in order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"type":"object","properties":)"
+           R"({"x":{"type":"string"}}},"Q":{"anyOf":[{"type":"null"}]}},"properties":{"a":{"type":"string"}}})",
+           ""},
+    Record{"an unused named choice of schemas without order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"anyOf":[{"type":"object","properties":)"
+           R"({"x":{"type":"string"},"y":{"type":"string"}}}]}},"properties":{"a":{"type":"string"}}})",
+           kNamesOrder},
+    Record{"an unused named list of objects without order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"type":"array","items":{"type":"object",)"
+           R"("properties":{"x":{"type":"string"},"y":{"type":"string"}}}}},"properties":{"a":{"type":"string"}}})",
+           kNamesOrder},
+    Record{"a named schema in order",
+           R"("definition":"d","version":1,"schema":{"$defs":{"P":{"type":"object","properties":)"
+           R"({"x":{"type":"string"}}}},"properties":{"a":{"$ref":"#/$defs/P"}}})",
+           ""},
+    Record{"a nullable object without order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"anyOf":[{"type":"object","properties":)"
+           R"({"x":{"type":"string"},"y":{"type":"string"}}},{"type":"null"}]}}})",
+           kNamesKind},
+    Record{"a nullable object in order",
+           R"("definition":"d","version":1,"schema":{"properties":{"a":{"oneOf":[{"type":"object","properties":)"
+           R"({"x":{"type":"string"}}},{"type":"null"}]}}})",
+           ""},
+};
+
+}  // namespace
+
+// Mutations: in `runtimeDefinition`, accept an empty id; in `everyPropertyOrdered`, skip `$defs`, the branches of a
+// nullable object, or the items of an array.
+TEST_CASE("definition form: each way a record gives no definition, or loses the order of its fields, is reported",
+          "[ui][interpreter][forms][definition-values]") {
+    for (Record const& record : kRecords) {
+        INFO(record.what);
+        Harness h{definitionCatalog()};
+        auto const screen = h.mount(resultScreen({}, R"({ "lit": { )" + std::string{record.members} + " } }"));
+        std::string const said = h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message();
+        INFO(said);
+        if (record.says.empty()) {
+            CHECK_THAT(said, !Catch::Matchers::ContainsSubstring("the form's `schema`"));
+            CHECK_THAT(said, !Catch::Matchers::ContainsSubstring(std::string{kNamesOrder}));
+        } else {
+            CHECK_THAT(said, Catch::Matchers::ContainsSubstring(std::string{record.says}));
+        }
+    }
 }

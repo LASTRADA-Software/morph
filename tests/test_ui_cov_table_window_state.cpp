@@ -367,9 +367,11 @@ TEST_CASE("cov window state: a description that fits the filter away drops the v
         table::GenericPage page = morph::ui::testing::pageAt(h.described.revision, 0, 1, 1, h.columns);
         page.viewRevision = "membership-under-c3";
         h.replyPage(glz::write_json(page).value_or(""));
-        // Retaining asks for the view again; the reply gives it its revision back.
+        // Retaining asks for the view again; the reply, which finds the row where it was, gives it its
+        // revision back.
         REQUIRE(rows->retain(std::vector<table::RowId>{id(7)}) == ui::RetainResult::Retained);
         h.settle();
+        page.indices = {0};
         h.replyPage(glz::write_json(page).value_or(""));
         auto const before = rows->selectView();
         REQUIRE(before.has_value());

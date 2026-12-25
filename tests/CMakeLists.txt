@@ -39,6 +39,7 @@ set(MORPH_TABLE_TEST_SOURCES
     table/test_table_view_change.cpp
     table/test_table_engine.cpp
     table/test_table_changes.cpp
+    table/test_table_bounds.cpp
     table/test_table_query.cpp
     table/test_table_selection.cpp
     table/test_table_columns.cpp
@@ -193,6 +194,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_chat_protocol.cpp
     test_chat_screen_tools.cpp
     test_chat_service.cpp
+    test_chat_service_steps.cpp
     test_chat_transcription.cpp
     test_chat_dictation_audio.cpp
     test_chat_propose_screen.cpp
@@ -200,6 +202,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_chat_conversations.cpp
     test_chat_context.cpp
     test_chat_client.cpp
+    test_chat_client_steps.cpp
     test_chat_panel.cpp
     compile_checks/chat_headers_after_config.cpp
     compile_checks/chat_headers_after_screen_tools.cpp
@@ -272,6 +275,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_cov_f_forms_session.cpp
     forms/test_forms_derive.cpp
     forms/test_forms_definition_values.cpp
+    forms/test_forms_definition_check.cpp
     test_forms_boolean_anyof_wire.cpp
     test_forms_dom_access.cpp
     test_forms_exact_bounds.cpp
@@ -374,6 +378,10 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_date_pattern.cpp
     test_ui_document.cpp
     test_ui_interpreter_control.cpp
+    test_ui_interpreter_boundary.cpp
+    test_ui_interpreter_state_paths.cpp
+    test_ui_interpreter_wrong_values.cpp
+    test_ui_interpreter_gestures.cpp
     test_ui_interpreter_dialogs.cpp
     test_ui_interpreter_writes.cpp
     test_ui_interpreter_relations.cpp
@@ -385,8 +393,11 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_interpreter_commands.cpp
     test_ui_document_page.cpp
     test_ui_interpreter_chart.cpp
+    test_ui_interpreter_chart_values.cpp
     test_ui_chart_scale.cpp
     test_ui_stretch_columns.cpp
+    test_ui_document_near_misses.cpp
+    test_ui_document_near_misses_2.cpp
     test_ui_document_rules.cpp
     test_ui_interpreter_gallery.cpp
     test_ui_interpreter_edges.cpp
@@ -394,6 +405,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_expression_edges.cpp
     test_ui_theme_values.cpp
     test_ui_author.cpp
+    test_ui_author_options.cpp
     test_ui_author_forms.cpp
     test_ui_width_class.cpp
     test_ui_theme.cpp
@@ -426,6 +438,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_cov_d_host.cpp
     test_ui_cov_d_shell_frame.cpp
     test_ui_recording_backend.cpp
+    test_ui_recording_backend_user.cpp
     test_ui_frontend.cpp
     test_ui_cov_e_conformance_faults.cpp
     test_ui_cov_e_recording_backend.cpp
@@ -462,6 +475,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_custom_screen_rules.cpp
     test_ui_custom_screen_checks.cpp
     test_ui_custom_screens.cpp
+    test_ui_custom_screens_requests.cpp
     test_ui_json_source.cpp
     test_ui_json_patch.cpp
     test_ui_host_drafts.cpp
@@ -492,7 +506,15 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_cov_c_ui_document_tables.cpp
     ui_table_model_support.cpp
     test_ui_table_follows.cpp
+    test_ui_table_gestures.cpp
+    test_ui_table_edit_gestures.cpp
+    test_ui_table_filter_gestures.cpp
+    test_ui_table_bulk_gestures.cpp
+    test_ui_filter_menu_stored.cpp
+    test_ui_grid_field_copies.cpp
+    test_ui_table_steps.cpp
     test_ui_grid_gestures.cpp
+    test_ui_grid_wrong_values.cpp
     test_ui_table_model_window_rows.cpp
     test_ui_table_model_table_catalog.cpp
     test_ui_table_model_model_table.cpp
@@ -512,6 +534,8 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_cov_grid_keys.cpp
     test_ui_cov_h_table_dialogs.cpp
     test_ui_cov_h_table_state.cpp
+    test_ui_table_state_steps.cpp
+    test_ui_random_use.cpp
     test_ui_cov_grid_unknown.cpp
     test_ui_cov_j_grid_source.cpp
     test_ui_cov_grid_paste.cpp
@@ -565,6 +589,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_interpreter_models.cpp
     test_ui_interpreter_table.cpp
     test_ui_interpreter_targets.cpp
+    test_ui_interpreter_element_values.cpp
     test_ui_locale_table.cpp
 )
 
@@ -622,6 +647,9 @@ function(morph_add_unit_test_binary target)
         MORPH_UI_MESSAGES_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/messages.json"
         MORPH_UI_EXPRESSIONS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/expressions.json"
         MORPH_UI_DOCUMENTS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/documents.json")
+    set_source_files_properties(test_ui_random_use.cpp PROPERTIES
+        COMPILE_DEFINITIONS MORPH_UI_RANDOM_USE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/random_use.json"
+    )
 
     # The shipped surfaces of the Qt Quick theme, which the contrast check reads.
     target_compile_definitions(${target} PRIVATE
