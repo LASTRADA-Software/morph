@@ -10,6 +10,7 @@
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <glaze/json/patch.hpp>
+#include <limits>
 #include <morph/ui/json_patch.hpp>
 #include <morph/ui/value.hpp>
 #include <morph/util/json_write.hpp>
@@ -294,8 +295,8 @@ template <class Integer>
         return false;
     }
     // The bounds are powers of two, which a double holds exactly.
-    constexpr double kBelow = std::is_signed_v<Integer> ? -9223372036854775808.0 : 0.0;
-    constexpr double kAbove = std::is_signed_v<Integer> ? 9223372036854775808.0 : 18446744073709551616.0;
+    constexpr auto kBelow = static_cast<double>(std::numeric_limits<Integer>::min());
+    constexpr double kAbove = 2.0 * static_cast<double>(Integer{1} << (std::numeric_limits<Integer>::digits - 1));
     if (real < kBelow || real >= kAbove) {
         return false;
     }
@@ -328,8 +329,10 @@ template <class Integer>
         [](auto const& one, auto const& two) {
             using One = std::decay_t<decltype(one)>;
             using Two = std::decay_t<decltype(two)>;
-            constexpr bool oneWhole = std::is_same_v<One, std::uint64_t> || std::is_same_v<One, std::int64_t>;
-            constexpr bool twoWhole = std::is_same_v<Two, std::uint64_t> || std::is_same_v<Two, std::int64_t>;
+            constexpr bool oneWhole =
+                std::disjunction_v<std::is_same<One, std::uint64_t>, std::is_same<One, std::int64_t>>;
+            constexpr bool twoWhole =
+                std::disjunction_v<std::is_same<Two, std::uint64_t>, std::is_same<Two, std::int64_t>>;
             if constexpr (oneWhole && twoWhole) {
                 return std::cmp_equal(one, two);
             } else if constexpr (oneWhole && std::is_same_v<Two, double>) {

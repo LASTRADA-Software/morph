@@ -1749,15 +1749,13 @@ void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& t
     if (fetch.query == _window.query()) {
         // A reply to a query of another retained set names that set's view, and its rows' marks are of that set.
         if (stamp == _retainStamp) {
-            if (!page->viewRevision.empty()) {
-                _viewRevision = page->viewRevision;
-            }
             heardUnmatched(*page);
         }
         for (table::RowId const& key : page->keys) {
             _outOfView.erase(key);
         }
     }
+    std::string const viewRevision = stamp == _retainStamp ? page->viewRevision : std::string{};
     auto const size = std::max<std::int64_t>(_options.pageSize, 1);
     auto const index = fetch.request.offset / size;
     auto const before = slotsOfPage(index);
@@ -1767,6 +1765,9 @@ void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& t
     }
     if (_window.accept(fetch, std::move(*page))) {
         _error.reset();
+        if (!viewRevision.empty()) {
+            _viewRevision = viewRevision;
+        }
         auto const change = pageChange(index, rowsBefore, before, _heldPages);
         for (auto const& slot : before) {
             if (slot) {
@@ -1819,9 +1820,6 @@ void WindowRows::rowsArrived(table::RowsFetch const& fetch, std::string const& t
     std::vector<table::RowId> absent;
     if (fetch.query == _window.query()) {
         if (stamp == _retainStamp) {
-            if (!page->viewRevision.empty()) {
-                _viewRevision = page->viewRevision;
-            }
             heardUnmatched(*page);
         }
         std::unordered_set<table::RowId> const answered(page->keys.begin(), page->keys.end());
@@ -1835,7 +1833,15 @@ void WindowRows::rowsArrived(table::RowsFetch const& fetch, std::string const& t
         }
     }
     auto const revision = _window.revision();
+    std::string const viewRevision =
+        fetch.query == _window.query() && stamp == _retainStamp ? page->viewRevision : std::string{};
+    // The revision a selection of the view is made under is that of the rows shown: a reply the window did not take
+    // in, as it is late or tells of rows that moved, names a view the user has not seen.
+    bool const counted = !page->total || (page->total == _window.total() && page->totalKind == _window.totalKind());
     auto const replaced = _window.patch(fetch, std::move(*page));
+    if (!viewRevision.empty() && counted && _window.revision() == revision) {
+        _viewRevision = viewRevision;
+    }
     heldUnmatched();
     table::ViewChange change;
     for (auto const index : replaced) {

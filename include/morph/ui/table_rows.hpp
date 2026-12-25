@@ -1985,7 +1985,7 @@ private:
     // The pages the mount has been told of, so one the window evicts is reported as changed places.
     std::set<std::int64_t> _heldPages;
     std::vector<RowsFlight> _rowsFlights;
-    // The latest reply's `viewRevision`: the membership a selection of the view names.
+    // The `viewRevision` of the latest reply the window took in: the membership a selection of the view names.
     std::string _viewRevision;
     // Keys a keyed reply asked for and left out of the view, until a reply holds them again or the filter changes.
     std::unordered_set<table::RowId> _outOfView;

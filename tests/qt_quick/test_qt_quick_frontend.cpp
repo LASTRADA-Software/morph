@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QObject>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -466,4 +467,46 @@ TEST_CASE("qt_quick frontend: the shell reads the window's width class, and hear
     qt_quick::Frontend frontend{argCount(), argValues(), std::move(config)};
     CHECK(frontend.run(source) == 0);
     CHECK(heard == std::vector<std::string>{"medium", "compact"});
+}
+
+namespace {
+
+// A shell that marks an object for deletion as it goes, as QML does with a repeater's delegates.
+class LeavingShell final : public ui::MountedShell {
+public:
+    LeavingShell(ui::AppContext& context, std::vector<std::string>& log) : _log{&log} {
+        context.executor().post([&context] { context.quit(0); });
+    }
+    ~LeavingShell() override {
+        auto left = std::make_unique<QObject>();
+        QObject::connect(left.get(), &QObject::destroyed, [log = _log] { log->emplace_back("what was left"); });
+        left.release()->deleteLater();
+    }
+    LeavingShell(LeavingShell const&) = delete;
+    LeavingShell& operator=(LeavingShell const&) = delete;
+    LeavingShell(LeavingShell&&) = delete;
+    LeavingShell& operator=(LeavingShell&&) = delete;
+
+private:
+    std::vector<std::string>* _log;
+};
+
+}  // namespace
+
+// Mutation: drop `flushDeletions` from Frontend::run: the object outlives the engine and the theme it draws with.
+TEST_CASE("qt_quick frontend: what the shell marked for deletion goes before the engine", "[qt_quick][frontend]") {
+    std::vector<std::string> ignored;
+    std::vector<std::string> log;
+    RecordingSource source{ignored};
+    qt_quick::FrontendConfig config;
+    config.onEngine = [&log](QQmlEngine& engine, QQuickWindow&) {
+        QObject::connect(&engine, &QObject::destroyed, [&log] { log.emplace_back("the engine"); });
+    };
+    config.mountShell = [&log](ui::AppContext& context, ui::IViewBackend&,
+                               std::expected<ui::Bundle, ui::ConnectError>) -> std::unique_ptr<ui::MountedShell> {
+        return std::make_unique<LeavingShell>(context, log);
+    };
+    qt_quick::Frontend frontend{argCount(), argValues(), std::move(config)};
+    CHECK(frontend.run(source) == 0);
+    CHECK(log == std::vector<std::string>{"what was left", "the engine"});
 }

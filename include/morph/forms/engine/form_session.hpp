@@ -206,14 +206,18 @@ public:
     /// @return A lookup reading each named field's encoding.
     [[nodiscard]] RuleLookup lookup() const;
 
-    /// @brief Fetches a Choice's options through the fetcher, once per `(optionsAction, request)` for the session's
-    ///        life: a second ask for a pair joins the fetch in flight or takes its reply. A failed fetch is not kept,
-    ///        so the next ask fetches again; a fetcher that throws is a fetch that failed with what it threw, and
-    ///        every ask waiting on it is rejected.
+    /// @brief Fetches a Choice's options through the fetcher, once per `(optionsAction, request)` until
+    ///        `forgetChoices`: a second ask for a pair joins the fetch in flight or takes its reply. A failed fetch is
+    ///        not kept, so the next ask fetches again; a fetcher that throws is a fetch that failed with what it
+    ///        threw, and every ask waiting on it is rejected.
     /// @param action  The options action.
     /// @param request The request body.
     /// @return The reply, delivered on the runtime's owner.
     [[nodiscard]] async::Completion<std::string> sharedChoices(std::string const& action, std::string request);
+
+    /// @brief Drops the options replies kept for `sharedChoices`, so that the next ask for a pair fetches again. A
+    ///        fetch in flight stays: it is as new as one started now.
+    void forgetChoices();
 
 private:
     // One shared options fetch: its reply once it arrived, and who waits for it until then.
@@ -564,15 +568,26 @@ public:
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
     void forgetWire();
 
-    /// @brief Adds every list of numbers in this field, its members and its rows that encodes, with the list it holds.
-    /// @param out Receives the fields and their lists.
+    /// @brief Adds every scalar whose text follows the session's format, in this field, its members and its rows: a
+    ///        list of numbers, and an instant.
+    /// @param out Receives the fields.
     /// @param instants Whether an instant is added too.
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
-    void collectRespelled(std::vector<std::pair<FieldState*, detail::engine::Json>>& out, bool instants);
+    void collectRespelled(std::vector<FieldState*>& out, bool instants);
 
-    /// @brief Writes the draft of a list again from the list it held, in the session's current format.
-    /// @param value The list, a JSON array.
-    void showList(detail::engine::Json const& value);
+    /// @brief What @p text says in this field, read in the session's current format.
+    /// @param text A draft of this field.
+    /// @return The value; `nullopt` for a blank text and one that is no value.
+    [[nodiscard]] std::optional<detail::engine::Json> readAs(std::string const& text) const;
+
+    /// @brief The draft that says @p value in the session's current format.
+    /// @param value A value `readAs` returned.
+    /// @return The text.
+    [[nodiscard]] std::string spelled(detail::engine::Json const& value) const;
+
+    /// @brief Writes the draft again from the value it said, in the session's current format.
+    /// @param value The value `readAs` returned for it.
+    void showSpelled(detail::engine::Json const& value);
 
     /// @brief Blanks the draft, the unit, the engagement, the members and the rows.
     // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
@@ -586,9 +601,12 @@ public:
 
 private:
     // Each draft is written with its length first, so no draft can be read as the end of another. A computed or
-    // derived member writes a fixed mark in its place.
+    // derived member writes a fixed mark in its place, and a text that follows the session's format the value it says.
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's cells are fields.
     void appendSnapshot(std::string& out) const;
+
+    // Whether the text follows the session's format: a list of numbers, and an instant where @p instants is set.
+    [[nodiscard]] bool respells(bool instants) const noexcept;
 
     [[nodiscard]] std::string resolveSlot(i18n::FieldSlot slot, std::string const& literal) const;
 

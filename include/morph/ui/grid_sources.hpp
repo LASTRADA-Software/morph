@@ -1592,7 +1592,7 @@ private:
         bool dirty = false;
         table::HeldDraft held;
         std::size_t unit = 0;        // the unit the field was entered in
-        std::uint64_t landings = 0;  // `CellEdits::landings` of the cell then
+        std::uint64_t landings = 0;  // `CellEdits::landing` of the cell then, its count
         bool written = false;        // whether its draft was written since
     };
     // Puts back what the cell held when its editor opened, as far as no answer of the server came meanwhile.

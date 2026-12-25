@@ -10,6 +10,7 @@
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <morph/forms/schema_compare.hpp>
+#include <morph/ui/value.hpp>
 #include <morph/util/json_write.hpp>
 #include <optional>
 #include <set>
@@ -1105,6 +1106,10 @@ std::expected<Dom, std::string> parse(std::string_view text, std::string_view wh
     Dom dom{};
     if (auto const error = glz::read<kWholeSchema>(dom, text)) {
         return std::unexpected(std::string{which} + " schema is not JSON: " + glz::format_error(error, text));
+    }
+    // The parser takes the end of the text for the end of a value it is inside.
+    if (ui::detail::nestingOf(text).open > 0) {
+        return std::unexpected(std::string{which} + " schema is not JSON: the text ends inside an object or array");
     }
     if (!isObject(dom) || !Comparer::describesObject(dom)) {
         return std::unexpected(std::string{which} + " schema is not an object schema");

@@ -498,16 +498,16 @@ namespace detail {
 /// @brief The levels @p query needs: `order` for the columns it sorts and filters, `display` for the columns it
 ///        names.
 ///
-/// `order` is the levels of the columns `apply` builds keys for: every sort key's column, and the columns the
-/// compiled filter reads. The filter is compiled here as `apply` compiles it, so a filtered column without an entry,
-/// a group without an `include` entry, and a group's column on which none of its entries compiles add nothing: a
-/// filter that reads no cell of a level does not need it. A filter that does not compile adds nothing either, since
-/// `apply` refuses the query; a group filter naming a declared group is compiled through @p groups. A `distinct`
-/// request adds the level of the column, or of every column of the group, it lists, which is read for every
-/// candidate row. `display` is the levels of `query.columns`, or of every column @p mayRead allows when
-/// `columns` is absent: a caller that does not say what it shows is taken to show everything. Both are sorted,
-/// without duplicates, and never hold the base level; a level may be in both. No row is read. Called on the query
-/// `validate` returned; a name that is no column is skipped.
+/// `order` is the levels of the columns `apply` builds keys for: every sort key's column, and the columns the compiled
+/// filter reads. The filter is compiled here as `apply` compiles it, so a filtered column without an entry, a group
+/// without an `include` entry, and a group's column on which none of its entries compiles add nothing: a filter that
+/// reads no cell of a level does not need it. A filter that does not compile adds nothing either, since `apply`
+/// refuses the query; a group filter naming a declared group is compiled through @p groups. A `distinct` request reads
+/// every filter but its own (`detail::withoutOwnFilter`), and adds the level of the column, or of every column of the
+/// group, it lists, which is read for every candidate row. `display` is the levels of `query.columns`, or of every
+/// column @p mayRead allows when `columns` is absent: a caller that does not say what it shows is taken to show
+/// everything. Both are sorted, without duplicates, and never hold the base level; a level may be in both. No row is
+/// read. Called on the query `validate` returned; a name that is no column is skipped.
 /// @param query    The validated query.
 /// @param columns  The table's columns.
 /// @param mayRead  Whether the caller may read a column; empty allows every column.

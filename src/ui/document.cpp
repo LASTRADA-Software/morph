@@ -3318,10 +3318,13 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion): a document is a tree of nodes.
     [[nodiscard]] static std::size_t nodesNamed(DocNode const& node, std::string_view name) {
         std::size_t count = node.id == name ? 1 : 0;
-        for (auto const& [key, children] : node.children) {
-            static_cast<void>(key);
-            for (DocNodePtr const& child : children) {
-                count += nodesNamed(*child, name);
+        // A part holds nodes too: a switch's cases, a tab.
+        for (auto const* const nested : {&node.children, &node.parts}) {
+            for (auto const& [key, children] : *nested) {
+                static_cast<void>(key);
+                for (DocNodePtr const& child : children) {
+                    count += nodesNamed(*child, name);
+                }
             }
         }
         return count;

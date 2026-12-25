@@ -1285,7 +1285,7 @@ struct LevelsNeeded {
   entries compiles (as `compileFilter` decides it, with `services`, so by the column's kind and the operand), and
   the column or group of a distinct request. A group without an `include` entry, or a group's column on which no
   entry compiles, reads no cell and adds no level; nor does a filter that does not compile, since `apply` refuses
-  its query.
+  its query. A distinct request reads every filter but its own, so its own adds nothing, whether it compiles or not.
 - `display` is the levels of the columns in `query.columns`, or of every column the caller may read when
   `columns` is absent: a client that does not say what it shows is assumed to show everything.
 - Both are sorted, without duplicates, and never hold the base level. A level may be in both.
@@ -2932,6 +2932,9 @@ take the selection as every row of the table.
   anyway; the view cache keeps it with the entry, and the retained rows merged into a reply are added to it. An
   edit that leaves every row in or out of the view as it was, the session's own previous action included,
   leaves the revision as it was; an edit that brings a row in or takes one out changes it.
+  A client's selection of the view names the revision of the rows its table shows: a keyed reply that is late, or
+  that tells of rows the table has yet to fetch, does not lend its revision to the rows still shown, so an action
+  over them is refused rather than run on rows the user has not seen.
 - **Resolving.** An action of the table's model takes a `table::RowSelection<&Model::designs>` member, and its
   Task handler ([`../core/coroutines.md`](../core/coroutines.md#task-handlers)) awaits
   `resolve(*this, selection, context, policy)`. `resolve` calls the table's function on that model for the

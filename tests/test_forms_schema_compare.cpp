@@ -1440,6 +1440,14 @@ TEST_CASE("compareSchemas: malformed input names which side is at fault", "[form
     }
 }
 
+// Mutation: drop the check of the text's open brackets (the schema is compared without what was cut off).
+TEST_CASE("compareSchemas: a schema cut short is refused", "[forms][schema-compare]") {
+    auto const good = object(prop("a", R"({"type":"string"})"));
+    auto const refused = compareSchemas(good.substr(0, good.size() - 1), good, Direction::Input);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == "the old schema is not JSON: the text ends inside an object or array");
+}
+
 TEST_CASE("compareSchemas: a root is an object schema by its properties, its type or its reference",
           "[forms][schema-compare]") {
     auto const* const properties = R"({"properties":{"a":{"type":"string"}}})";

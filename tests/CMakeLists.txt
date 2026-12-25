@@ -69,6 +69,8 @@ set(MORPH_TABLE_TEST_SOURCES
     table/test_table_cov_f_levels.cpp
     table/test_table_cov_f_engine.cpp
     table/test_table_cov_f_edits.cpp
+    table/test_table_edit_steps.cpp
+    table/test_table_level_queries.cpp
     table/test_table_cov_f_selection.cpp
     table/test_table_cov_f_description.cpp
     table/test_table_state.cpp
@@ -311,6 +313,8 @@ set(MORPH_FORMS_TEST_SOURCES
     test_forms_engine_model.cpp
     test_forms_engine_values.cpp
     test_forms_engine_session.cpp
+    test_forms_engine_edits.cpp
+    test_forms_engine_steps.cpp
     test_forms_engine_nested.cpp
     test_forms_engine_choice.cpp
     test_forms_engine_handler_submitter.cpp
@@ -426,6 +430,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_cov_e_conformance_faults.cpp
     test_ui_cov_e_recording_backend.cpp
     test_ui_cov_e_interpreter.cpp
+    test_ui_session_watch_set.cpp
     test_ui_cov_f_interpreter.cpp
     test_ui_spotlight_recording.cpp
     test_ui_common.cpp
@@ -465,6 +470,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_custom_screen_sync.cpp
     test_ui_custom_screen_chrome.cpp
     test_ui_custom_screen_controller.cpp
+    test_ui_custom_screen_updates.cpp
     test_ui_custom_screen_versions.cpp
     test_ui_host_vocabulary.cpp
     test_ui_tours_document.cpp
@@ -486,6 +492,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_cov_c_ui_document_tables.cpp
     ui_table_model_support.cpp
     test_ui_table_follows.cpp
+    test_ui_grid_gestures.cpp
     test_ui_table_model_window_rows.cpp
     test_ui_table_model_table_catalog.cpp
     test_ui_table_model_model_table.cpp
@@ -517,6 +524,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_cov_g_action_table_view.cpp
     test_ui_cov_g_table_points.cpp
     test_ui_cov_g_model_grid.cpp
+    test_ui_model_grid_unsent.cpp
     test_ui_cov_g_model_table_binds.cpp
     test_ui_cov_g_typed_table.cpp
     test_ui_cov_g_model_grid_values.cpp

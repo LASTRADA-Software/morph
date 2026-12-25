@@ -2293,6 +2293,8 @@ void Session::removeExtraWatch(std::string const& record) {
     if (_extraWatch.erase(record) == 0 || !_options.watcher || _recordRefs.contains(record)) {
         return;
     }
+    // A watch that failed waits to be asked for again; sent now, it would hold the record for nobody.
+    _watchRecords.erase(record);
     sendWatch(wire::kUnwatchKind, wire::WatchBody{.records = {record}, .instances = {}, .replace = false});
 }
 

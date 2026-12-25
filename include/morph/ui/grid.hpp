@@ -906,7 +906,7 @@ public:
 
     /// @brief Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to
     ///        undo it stands: until the grid's next change, or `GridOptions::undoHold` after the deletion, whichever
-    ///        comes first. Once the offer ends it does nothing.
+    ///        comes first. Once the offer ends it does nothing, and so it does while the grid's rows cannot be edited.
     void undo();
 
     /// @brief Which row operations the grid offers now. Tracked.

@@ -1024,8 +1024,12 @@ std::string orderColumnOf(TableQuery const& query, std::span<ColumnInfo const> c
             return key.column;
         }
     }
-    if (!query.filters.empty()) {
-        if (auto const filter = compileFilterGuarded(query.filters, columns, services, groups)) {
+    FilterSpec filters = query.filters;
+    if (query.distinct) {
+        withoutOwnFilter(filters, *query.distinct);
+    }
+    if (!filters.empty()) {
+        if (auto const filter = compileFilterGuarded(filters, columns, services, groups)) {
             for (auto const column : filter->columnsUsed()) {
                 if (columns[column].level == level) {
                     return columns[column].id;

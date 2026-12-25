@@ -34,6 +34,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -131,6 +132,10 @@ async::Completion<std::string> SessionCore::sharedChoices(std::string const& act
         })
         .onError(fail);
     return std::move(completion);
+}
+
+void SessionCore::forgetChoices() {
+    std::erase_if(*_fetches, [](auto const& entry) { return entry.second->reply.has_value(); });
 }
 
 }  // namespace morph::forms::detail::engine
@@ -373,6 +378,10 @@ void FieldState::openOptions() {
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's cells are fields.
 void FieldState::reloadOptions() {
     if (_optionsQuery != nullptr && !_optionsQuery->pending()) {
+        if (inRow()) {
+            // The rows share one reply: without this the refetch would be answered with the one it has.
+            _core->forgetChoices();
+        }
         _optionsQuery->refetch();
     }
     for (auto const& entry : _members) {
@@ -473,16 +482,9 @@ void FieldState::forgetWire() {
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
-void FieldState::collectRespelled(std::vector<std::pair<FieldState*, detail::engine::Json>>& out, bool instants) {
-    bool const list = _spec->kind == FieldKind::Array && _spec->itemType == "number";
-    bool const instant = _spec->kind == FieldKind::DateTime || _spec->kind == FieldKind::EpochDateTime;
-    if (list || (instants && instant)) {
-        Encoding const& encoding = _encoded.peek();
-        if (encoding.has_value() && encoding->has_value()) {
-            if (auto dom = detail::engine::parseJson((*encoding)->json)) {
-                out.emplace_back(this, *std::move(dom));
-            }
-        }
+void FieldState::collectRespelled(std::vector<FieldState*>& out, bool instants) {
+    if (respells(instants)) {
+        out.push_back(this);
     }
     for (auto const& entry : _members) {
         entry->collectRespelled(out, instants);
@@ -494,9 +496,22 @@ void FieldState::collectRespelled(std::vector<std::pair<FieldState*, detail::eng
     }
 }
 
-void FieldState::showList(detail::engine::Json const& value) {
-    _text.set(decodeScalar(*_spec, value, _core->values()));
+bool FieldState::respells(bool instants) const noexcept {
+    bool const list = _spec->kind == FieldKind::Array && _spec->itemType == "number";
+    bool const instant = _spec->kind == FieldKind::DateTime || _spec->kind == FieldKind::EpochDateTime;
+    return list || (instants && instant);
 }
+
+std::optional<detail::engine::Json> FieldState::readAs(std::string const& text) const {
+    Encoding const encoding = encodeScalar(*_spec, text, 0, _core->values(), std::nullopt);
+    return encoding.has_value() && encoding->has_value() ? detail::engine::parseJson((*encoding)->json) : std::nullopt;
+}
+
+std::string FieldState::spelled(detail::engine::Json const& value) const {
+    return decodeScalar(*_spec, value, _core->values());
+}
+
+void FieldState::showSpelled(detail::engine::Json const& value) { _text.set(spelled(value)); }
 
 FieldState* FieldState::member(std::string_view name) const noexcept {
     auto const found = std::ranges::find_if(_members, [&](auto const& entry) { return entry->spec().name == name; });
@@ -766,7 +781,16 @@ void FieldState::appendSnapshot(std::string& out) const {
         out += "=;";
         return;
     }
-    std::string const& text = _text.peek();
+    std::string text = _text.peek();
+    if (respells(true)) {
+        // What the text says, not how: a change of the format writes the text again and is no edit.
+        _core->runtime().untracked([&] {
+            Encoding const encoding = encodeScalar(*_spec, text, 0, _core->values(), std::nullopt);
+            if (encoding.has_value() && encoding->has_value()) {
+                text = (*encoding)->json;
+            }
+        });
+    }
     out += std::to_string(text.size());
     out += ':';
     out += text;
@@ -1071,21 +1095,38 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
 void FormSession::setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
                             std::optional<int> displayOffsetMinutes) {
     bool const moved = displayOffsetMinutes.value_or(options().displayOffsetMinutes) != options().displayOffsetMinutes;
-    std::vector<std::pair<FieldState*, detail::engine::Json>> lists;
+    std::vector<FieldState*> targets;
+    // Drafts and recorded texts, each with the value it was read as, in the order they are written again.
+    std::vector<std::pair<FieldState*, detail::engine::Json>> drafts;
+    std::vector<std::tuple<FieldState const*, std::string*, detail::engine::Json>> recorded;
     runtime().untracked([&] {
         for (auto const& field : _fields) {
-            field->collectRespelled(lists, moved);
+            field->collectRespelled(targets, moved);
+        }
+        // NOLINTNEXTLINE(misc-const-correctness): `drafts` keeps it to write to.
+        for (FieldState* const target : targets) {
+            for (LoadedCells* const cells : {&_loadedCells, &_sentCells}) {
+                auto const cell = cells->find(target->path());
+                if (cell == cells->end()) {
+                    continue;
+                }
+                if (auto value = target->readAs(cell->second.text)) {
+                    recorded.emplace_back(target, &cell->second.text, *std::move(value));
+                }
+            }
+            if (auto value = target->readAs(target->draft())) {
+                drafts.emplace_back(target, *std::move(value));
+            }
         }
     });
-    std::vector<FieldState*> targets;
-    targets.reserve(lists.size());
-    for (auto const& entry : lists) {
-        targets.push_back(entry.first);
-    }
-    writeKeepingLoaded(targets, [&] {
+    writeKeepingLoaded({}, [&] {
         _core->setFormat(locale, std::move(datePattern), std::move(dateTimePattern), displayOffsetMinutes);
-        for (auto const& [field, value] : lists) {
-            field->showList(value);
+        for (auto const& [field, value] : drafts) {
+            field->showSpelled(value);
+        }
+        // Reverting a field after the change writes what the record holds in the new format.
+        for (auto const& [field, text, value] : recorded) {
+            *text = field->spelled(value);
         }
     });
 }

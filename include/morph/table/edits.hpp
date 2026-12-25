@@ -264,12 +264,23 @@ public:
     /// @param held   What to hold.
     void restoreDraft(RowId const& row, std::string_view column, HeldDraft held);
 
-    /// @brief How many times an answer of the server landed on a cell: a reply to a commit of it, or a fetch of its
-    ///        row that ended its modified mark. What an editor read before a landing is out of date after it.
+    /// @brief What the server's answers made of a cell. What an editor read before a landing is out of date after it.
+    struct Landing {
+        /// @brief How many answers landed on the cell: a reply to a commit of it, or a fetch of its row that ended its
+        ///        modified mark.
+        std::uint64_t count = 0;
+        /// @brief Whether the last reply to a commit of the cell saved it.
+        bool saved = false;
+        /// @brief Why the last reply refused the cell, though a newer draft has no error of it; nothing when it did
+        ///        not, or named another cell.
+        std::optional<std::string> refused;
+    };
+
+    /// @brief The answers of the server that landed on a cell.
     /// @param row    The row's key.
     /// @param column The column's id.
-    /// @return The count, from 0.
-    [[nodiscard]] std::uint64_t landings(RowId const& row, std::string_view column) const;
+    /// @return What they made of it; a count of 0 before the first.
+    [[nodiscard]] Landing landing(RowId const& row, std::string_view column) const;
 
     /// @brief Whether a cell is modified: from its row commit's success until the row is next fetched.
     /// @param row    The row's key.
@@ -415,7 +426,7 @@ private:
     std::function<void(RowId const&, bool)> _rowSettled;
     std::optional<std::vector<std::string>> _kept;  // the last `keepColumns`, or every column before one
     std::uint64_t _nextFlight = 0;
-    std::unordered_map<RowId, std::map<std::string, std::uint64_t, std::less<>>> _landings;
+    std::unordered_map<RowId, std::map<std::string, Landing, std::less<>>> _landings;
     async::CallbackScope _alive;
 };
 

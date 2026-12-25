@@ -607,6 +607,20 @@ MorphWidget {
         root.measuredHeight = Math.max(own, root.backgroundItem ? root.backgroundItem.implicitHeight : 0)
         cells.implicitWidth = table.columnsWidth
         cells.implicitHeight = root.measuredHeight
+        root.placeDown(placed)
+        if (JSON.stringify(marks) !== JSON.stringify(root.loadMarks))
+            root.loadMarks = marks
+        if (JSON.stringify(accents) !== JSON.stringify(root.accentMarks))
+            root.accentMarks = accents
+        if (JSON.stringify(marked) !== JSON.stringify(root.cellMarkSlots))
+            root.cellMarkSlots = marked
+        root.placeBackdrop()
+    }
+
+    // Places cells over a source down the row, by the height it has now: what a height the table gave it asks for, since
+    // nothing across the row or in the cells' own sizes follows it.
+    function placeDown(placed: var) {
+        const insetY = Theme.tableCellPaddingY
         const space = Math.max(0, (root.height > 0 ? root.height : root.measuredHeight) - 2 * insetY)
         for (const cell of placed) {
             const down = cell.measuredIndex < root.columns.length ? root.columns[cell.measuredIndex].valign : 2
@@ -617,12 +631,15 @@ MorphWidget {
             const spare = deep - cell.height
             cell.y = insetY + (down === 3 ? spare : down === 2 ? Math.floor(spare / 2) : 0)
         }
-        if (JSON.stringify(marks) !== JSON.stringify(root.loadMarks))
-            root.loadMarks = marks
-        if (JSON.stringify(accents) !== JSON.stringify(root.accentMarks))
-            root.accentMarks = accents
-        if (JSON.stringify(marked) !== JSON.stringify(root.cellMarkSlots))
-            root.cellMarkSlots = marked
+    }
+    function placeDownAgain() {
+        const placed = []
+        for (let i = 0; i < cells.children.length; ++i) {
+            const cell = cells.children[i]
+            if (cell !== root.pinnedBackdrop && cell.measuredIndex !== undefined && root.table.columnSlot(cell.measuredIndex))
+                placed.push(cell)
+        }
+        root.placeDown(placed)
         root.placeBackdrop()
     }
 
@@ -756,8 +773,12 @@ MorphWidget {
     // A height change while placing is the placing's own (the row's implicit height follows its cells), and the
     // placing already reads the new height; placing again for it would only repeat the pass.
     onHeightChanged: {
-        if (root.table && root.table.sourceRows && !root.placing)
+        if (!root.table || !root.table.sourceRows || root.placing)
+            return
+        if (root.heading)
             root.place()
+        else
+            root.placeDownAgain()
     }
 
     Connections {
@@ -769,7 +790,13 @@ MorphWidget {
             root.placeForTable()
         }
     }
-    onWidthsChanged: placeForTable()
+    // With the column window's own changes, over a source: the table works its widths out again for each of them.
+    onWidthsChanged: {
+        if (root.overSource)
+            root.schedulePlace()
+        else
+            root.placeForTable()
+    }
     onHeadingChanged: {
         placeForTable()
         recount()

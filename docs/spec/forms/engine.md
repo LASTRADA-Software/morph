@@ -289,9 +289,11 @@ it. A view mounted on it is destroyed first.
   built form. The number locale is read by every field's encoding, so each re-encodes its draft at once and the body
   follows; the drafts keep the text as typed, so `1,5` typed under a comma locale reads as an error once the locale
   switches to a point. A list of numbers is written again from the list it held, since its separator follows the locale
-  and the old text would read as another list. The date inputs' `pattern` is read tracked and follows. The screen's
+  and the old text would read as another list; an instant is written again in the new display zone. What the form
+  recorded for such a field at the load is written again with it, so a revert after the change gives the value the
+  record holds, and the change is no edit. The date inputs' `pattern` is read tracked and follows. The screen's
   interpreter keeps an effect per form, collection and wizard that applies the session's current formatting, and holds
-  the facts it applied, because the number locale is a set of views into them. The display zone is read once, at build.
+  the facts it applied, because the number locale is a set of views into them.
 - **Texts follow the screen.** `setTranslations(provider, bcp47)` on a `FormSession` (and so on a `WizardSession`'s
   steps and a `CollectionSession`'s editor) replaces the catalogue and the locale of a built form. A field's `label()`,
   `help()` and `placeholder()`, `groupTitle(i)`, a wizard's `title()` and `stepTitle(i)`, and the error messages

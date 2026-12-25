@@ -495,8 +495,13 @@ LevelsNeeded levelsNeeded(TableQuery const& query, std::span<ColumnInfo const> c
     for (auto const& key : query.sort) {
         add(order, key.column);
     }
-    if (!query.filters.empty()) {
-        if (auto const filter = compileFilterGuarded(query.filters, columns, services, groups)) {
+    FilterSpec filters = query.filters;
+    if (query.distinct) {
+        // A values list is not narrowed by its own filter, which may be one that does not compile.
+        detail::withoutOwnFilter(filters, *query.distinct);
+    }
+    if (!filters.empty()) {
+        if (auto const filter = compileFilterGuarded(filters, columns, services, groups)) {
             for (auto const column : filter->columnsUsed()) {
                 if (!columns[column].level.empty()) {
                     order.push_back(columns[column].level);

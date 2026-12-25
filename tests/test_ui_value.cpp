@@ -223,6 +223,18 @@ TEST_CASE("ui value: each part of an exact value takes part in equality and deco
     CHECK(*decimal == Value{dec(3, 2, 1)});
 }
 
+// Mutation: drop the check of `nesting.open` in `parseJson` (a document cut short reads as a smaller one).
+TEST_CASE("ui value: JSON that ends inside an object or array is refused", "[ui][value]") {
+    for (std::string_view const cut :
+         {"[1,2", "[1,2,", "[[1]", R"({"a":1)", R"({"a")", R"({"a":[1])", R"({"a":{"b":1})", R"([{"a":"]"})"}) {
+        INFO(cut);
+        auto const refused = parseJson(cut);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().starts_with("not JSON: "));
+    }
+    CHECK(parseJson(R"([{"a":"["}, "\"]"])").has_value());
+}
+
 // Mutation: drop the nesting check in parseJson -> the over-deep text is parsed, and on a 1 MB stack a few hundred
 // levels overflow it.
 TEST_CASE("ui value: JSON nested deeper than the bound is refused before it is parsed", "[ui][value]") {

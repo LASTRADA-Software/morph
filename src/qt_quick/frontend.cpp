@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QMetaObject>
@@ -12,6 +13,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
+#include <QScopeGuard>
 #include <QString>
 #include <QVariant>
 #include <QVariantList>
@@ -177,6 +179,15 @@ int Frontend::run(ui::AppSource& source) {
         qputenv("QV4_GC_TIMELIMIT", "0");
     }
     QQmlEngine engine;
+    // Runs before the engine goes, while the tasks of the executor stay undone. What QML has only marked for deletion,
+    // a repeater's delegates among it, would outlive the engine's theme and report each colour it can no longer read;
+    // an animation that stops with it tells Qt's timer in an event of its own, without which the next application of
+    // the process would find that timer gone.
+    auto const flushDeletions = qScopeGuard([&anchor] {
+        QCoreApplication::removePostedEvents(&anchor);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCoreApplication::sendPostedEvents();
+    });
     QQuickWindow window;
     window.setTitle(detail::toQString(_config.title));
     window.resize(1024, 768);

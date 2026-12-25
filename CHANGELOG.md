@@ -1079,6 +1079,26 @@ API surface).
 
 ### Fixed
 
+- **A table's values list whose own filter does not apply** loads its levels and
+  its order, as the list without that filter does, instead of staying marked
+  incomplete.
+- **Select all over a view the server changed** selects the rows of the view it
+  counted, not of an older one.
+- **A grid that became read-only** takes no Undo of a removed row. Escape from a
+  cell keeps the server's refusal of its last commit when the refusal came while
+  the cell was open again.
+- **Reverting a form field after the display zone or format changed** writes the
+  loaded value in the new format, and the change alone does not mark the field
+  edited.
+- **JSON text that ends inside an object or array** is refused by a document
+  value and by the schema comparison, instead of being read up to where it ends.
+- **An update of a custom screen** lists a new panel once, without listing a part
+  of it again when the copy holds an element between the two.
+- **A watch given up after its request failed** is not asked for again.
+- **A wide Qt Quick table over a source** measures each cell a few times as it
+  opens, not once for each width its columns are given.
+- **A Qt Quick application that closes** deletes what its last screen left before
+  its theme goes, so nothing is reported about colours that are no longer there.
 - **A key that is no key of its type is refused.** `attach`, `assign` and a
   procedure's `acquire` answer `invalid primary key for <type>` for a text that
   does not decode to the model's key and encode back to the same text, and an

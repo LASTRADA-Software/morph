@@ -559,7 +559,7 @@ void ModelGridSource::noteOpened(CellRef const& cell) {
                          .dirty = std::ranges::contains(_dirty, cell),
                          .held = _edits->heldDraft(cell.key, cell.column),
                          .unit = draftUnit(cell.key, cell.column),
-                         .landings = _edits->landings(cell.key, cell.column),
+                         .landings = _edits->landing(cell.key, cell.column).count,
                          .written = false};
     }
 }
@@ -571,16 +571,15 @@ void ModelGridSource::putBack(Opened opened) {
     if (!opened.written) {
         return;
     }
-    if (_edits->landings(key, column) != opened.landings) {
-        std::optional<std::string> refused = _edits->error(key, column);
-        if (!refused && !_edits->modified(key, column)) {
+    if (table::CellEdits::Landing landing = _edits->landing(key, column); landing.count != opened.landings) {
+        if (landing.saved && !_edits->modified(key, column)) {
             // Saved and fetched: the row's value is the newer one.
             _edits->clearDraft(key, column);
             return;
         }
         // Refused, the draft carries the reason; saved, it shows until the row's fetch.
-        opened.held.settled = !refused;
-        opened.held.error = std::move(refused);
+        opened.held.settled = landing.saved;
+        opened.held.error = std::move(landing.refused);
     }
     _edits->restoreDraft(key, column, std::move(opened.held));
 }

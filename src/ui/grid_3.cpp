@@ -51,7 +51,8 @@ void GridController::deleteRows() {
 void GridController::undo() {
     commit();
     letGo();
-    if (!_undoOffered) {
+    // Rows are not put back into a grid that became read-only after they were removed.
+    if (!_undoOffered || fixedRows()) {
         return;
     }
     std::size_t const before = _rt->untracked([&] { return _source->heldRows(); });

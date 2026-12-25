@@ -226,13 +226,13 @@ void CellEdits::restoreDraft(RowId const& row, std::string_view column, HeldDraf
     }
 }
 
-std::uint64_t CellEdits::landings(RowId const& row, std::string_view column) const {
+CellEdits::Landing CellEdits::landing(RowId const& row, std::string_view column) const {
     auto const found = _landings.find(row);
     if (found == _landings.end()) {
-        return 0;
+        return {};
     }
     auto const cell = found->second.find(column);
-    return cell == found->second.end() ? 0 : cell->second;
+    return cell == found->second.end() ? Landing{} : cell->second;
 }
 
 bool CellEdits::modified(RowId const& row, std::string_view column) const {
@@ -258,7 +258,7 @@ void CellEdits::rowFetched(RowId const& row) {
             continue;
         }
         cell->second.modified = false;
-        ++_landings[row][cell->first];
+        ++_landings[row][cell->first].count;
         if (cell->second.settled) {
             cell->second.draft.reset();
             cell->second.settled = false;
@@ -327,8 +327,10 @@ void CellEdits::moveRow(RowId const& from, RowId const& destination) {
         auto moved = std::move(found->second);
         _landings.erase(found);
         auto& target = _landings[destination];
-        for (auto const& [column, count] : moved) {
-            target[column] += count;
+        for (auto& [column, landing] : moved) {
+            Landing& onto = target[column];
+            landing.count += onto.count;
+            onto = std::move(landing);
         }
     }
     if (auto const found = _rowQueues.find(from); found != _rowQueues.end()) {
@@ -534,13 +536,17 @@ void CellEdits::landErrors(RowEditRequest const& request, std::vector<std::optio
     }
     for (std::size_t at = 0; at < request.cells.size(); ++at) {
         EditCell const& cell = request.cells.at(at);
-        if (dropped(cell.column) || (at < drafts.size() && draft(request.row, cell.column) != drafts.at(at))) {
+        if (dropped(cell.column)) {
             continue;
         }
-        if (auto const found = landed.find(cell.column); found != landed.end()) {
-            _errors[request.row].insert_or_assign(cell.column, found->second);
-        } else if (general) {
-            _errors[request.row].insert_or_assign(cell.column, *general);
+        auto const found = landed.find(cell.column);
+        std::optional<std::string> const& refused = _landings[request.row][cell.column].refused =
+            found != landed.end() ? std::optional{found->second} : general;
+        if (at < drafts.size() && draft(request.row, cell.column) != drafts.at(at)) {
+            continue;
+        }
+        if (refused) {
+            _errors[request.row].insert_or_assign(cell.column, *refused);
         } else {
             eraseError(request.row, cell.column);
         }
@@ -590,7 +596,10 @@ void CellEdits::settleRow(std::uint64_t flightId, std::expected<void, std::vecto
     }
     if (!settled.discard) {
         for (EditCell const& cell : settled.request.cells) {
-            ++_landings[row][cell.column];
+            Landing& landing = _landings[row][cell.column];
+            ++landing.count;
+            landing.saved = outcome.has_value() || std::ranges::contains(settled.saved, cell.column);
+            landing.refused.reset();
         }
         if (outcome) {
             for (std::size_t at = 0; at < settled.request.cells.size(); ++at) {

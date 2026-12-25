@@ -753,7 +753,8 @@ where the session, the client environment, queries, mutations or the message cat
 
 `ui::Refusal` is the document id, a JSON Pointer (RFC 6901) into the document, and the reason;
 `message()` prints `document <id> at <path>: <reason>`. A refusal from inside an expression points
-at the expression node. Text that is not JSON (`loadDocumentText`) is refused at the root, and so is text nested deeper than 64
+at the expression node. Text that is not JSON (`loadDocumentText`), text that ends inside
+an object or array included, is refused at the root, and so is text nested deeper than 64
 objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs.
 
 ## Warnings

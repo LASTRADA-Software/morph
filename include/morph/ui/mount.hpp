@@ -851,10 +851,11 @@ private:
         } else if constexpr (std::is_same_v<Spec, Image>) {
             return static_cast<bool>(spec.onRegion) || static_cast<bool>(spec.onClick);
         } else {
-            return std::is_same_v<Spec, TextInput> || std::is_same_v<Spec, Button> || std::is_same_v<Spec, Checkbox> ||
-                   std::is_same_v<Spec, Select> || std::is_same_v<Spec, Menu> || std::is_same_v<Spec, DateTimeInput> ||
-                   std::is_same_v<Spec, Slider> || std::is_same_v<Spec, FilePicker> || std::is_same_v<Spec, Table> ||
-                   std::is_same_v<Spec, Tabs> || std::is_same_v<Spec, ColorInput> || std::is_same_v<Spec, Tree>;
+            return std::disjunction_v<
+                std::is_same<Spec, TextInput>, std::is_same<Spec, Button>, std::is_same<Spec, Checkbox>,
+                std::is_same<Spec, Select>, std::is_same<Spec, Menu>, std::is_same<Spec, DateTimeInput>,
+                std::is_same<Spec, Slider>, std::is_same<Spec, FilePicker>, std::is_same<Spec, Table>,
+                std::is_same<Spec, Tabs>, std::is_same<Spec, ColorInput>, std::is_same<Spec, Tree>>;
         }
     }
 

@@ -288,19 +288,17 @@ struct SchemaField {
 ///        same order.
 void addElements(Walked const& base, Json& baseJson, Walked const& layout, FieldVersion const& known,
                  std::vector<LayoutAddition>& added, std::vector<std::string>& paths) {
+    // The places of the elements that come. What one holds comes with it, an element the copy has elsewhere too.
     std::set<std::string, std::less<>> coming;
     for (Element const& element : base.elements) {
-        if (layout.byId.contains(element.id)) {
+        if (coming.contains(element.parentPath)) {
+            coming.insert(element.path);
             continue;
         }
-        if (coming.contains(element.parent)) {
-            coming.insert(element.id);
+        if (layout.byId.contains(element.id) || forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
             continue;
         }
-        if (forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
-            continue;
-        }
-        coming.insert(element.id);
+        coming.insert(element.path);
         paths.push_back(element.path);
         added.push_back(LayoutAddition{.kind = LayoutItemKind::Element,
                                        .key = element.id,
