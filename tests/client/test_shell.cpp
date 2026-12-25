@@ -1334,7 +1334,8 @@ TEST_CASE("sending_from_the_panel_carries_the_open_screen", "[client][chat]") {
     CHECK(body->text == "add ignition test");
 }
 
-// Mutation: send the end of chat after the sign-out's reload.
+// Mutation: send the end of chat after the sign-out's reload; or sign out only once it was answered (a sign-out made
+// while the connection is down never completes).
 TEST_CASE("signing_out_sends_end_of_chat_first", "[client][chat]") {
     ChatRig rig;
     auto const button = rig.backend.find("Button", "testId", "shell_signOut");
@@ -1344,10 +1345,8 @@ TEST_CASE("signing_out_sends_end_of_chat_first", "[client][chat]") {
     static_cast<void>(pumpUntil(rig.context.owner(), [] { return false; }, std::chrono::milliseconds{20}));
     REQUIRE_FALSE(rig.source.kinds.empty());
     CHECK(rig.source.kinds.front() == ui::chat::kEndKind);
-    // Nothing else goes until the server has answered it.
-    CHECK(rig.source.kinds.size() == 1);
+    // Its answer is not waited for: without a connection it may never come.
     REQUIRE(rig.source.pendingEnd);
-    rig.source.pendingEnd(morph::wire::makeOk(0));
     CHECK(pumpUntil(rig.context.owner(), [&] { return rig.source.kinds.size() > 1; }));
 }
 

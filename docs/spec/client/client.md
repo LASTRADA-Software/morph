@@ -231,9 +231,10 @@ passes as `DocumentScreenHostOptions::application`; a shell of the application's
 there itself. An empty mapper is `std::invalid_argument`.
 
 - `signIn(reply)` maps the reply and hands the principal and token to `signedIn`; `signOut()` calls `signedOut`.
-- `uploadFor` reads the picked file from disk and sends it through the source's file store; `download` fetches a
-  file by reference and saves it in the downloads directory under the suggested name, else its own, keeping only
-  the name's last component so a file never lands outside the directory.
+- `uploadFor` reads the picked file from disk and sends it through the source's file store; `download` fetches a file
+  by reference and saves it in the downloads directory, beside a file already there and never over it (`report
+  (1).csv`), with nothing left under the name when the write fails, under the suggested name, else its own, keeping
+  only the name's last component so a file never lands outside the directory.
 - `readFile` reads a picked file a document moves inline: its size first, refusing one over the cap without
   reading it. `saveFile` saves inline bytes in the downloads directory, as `download` saves a fetched file.
 - **Paths and names are UTF-8.** A picked path and a suggested name are converted to a `std::filesystem::path`, and
@@ -301,10 +302,9 @@ path. In the WebAssembly build the client therefore moves a file's bytes, not it
   WebAssembly does not place a mirrored item on every load (it logs a "null geometry" and keeps an element no click
   reaches), so the test loads the page again, up to three times, until every button it clicks is placed. The WASM
   workflow runs it on every change to the client.
-- **Not covered.** A `filePicker`'s `accept` and `multiple` are not carried to the backend by the view tree, so the
-  browser's chooser takes any file, one at a time. A file dropped onto a `dropZone` reports whatever Qt for
-  WebAssembly gives its `DropArea`: reading the event's `File`s into the table is not wired, so a drop reports no
-  token.
+- **Not covered.** A `filePicker` has no way to name the files it takes, so the browser's chooser takes any file, one
+  at a time. A file dropped onto a `dropZone` reports whatever Qt for WebAssembly gives its `DropArea`: reading the
+  event's `File`s into the table is not wired, so a drop reports no token.
 
 ## MCP on stdio
 
