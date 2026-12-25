@@ -566,6 +566,7 @@ public:
 
     /// @brief Adds every list of numbers in this field, its members and its rows that encodes, with the list it holds.
     /// @param out Receives the fields and their lists.
+    /// @param instants Whether an instant is added too.
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
     void collectRespelled(std::vector<std::pair<FieldState*, detail::engine::Json>>& out, bool instants);
 

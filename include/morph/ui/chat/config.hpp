@@ -116,6 +116,7 @@ struct ConfigOpts : glz::opts {
     /// Glaze's option, by its name: refuses text after the document other than whitespace.
     bool validate_trailing_whitespace = true;
 };
+/// @brief The one set of options every configuration is read with.
 inline constexpr ConfigOpts kConfigOpts{{glz::opts{.null_terminated = false, .error_on_unknown_keys = true}}};
 
 struct ConfigFile {

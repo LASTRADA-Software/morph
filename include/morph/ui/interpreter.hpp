@@ -2002,6 +2002,7 @@ private:
 /// @param scope    The scope.
 /// @param bindings The names bound here; may be `nullptr`.
 /// @param expr     The expression; `nullptr` evaluates to `null`.
+/// @param row      The row a `row` name reads; `nullptr` outside a row.
 /// @return The value.
 [[nodiscard]] MORPH_API Value evalIn(RtScope const& scope, Bindings const* bindings, ExprPtr const& expr,
                                      Value const* row = nullptr);
@@ -2564,10 +2565,15 @@ public:
     /// @param reason What.
     void report(std::string_view path, std::string_view reason);
 
-    /// The element @p command names in @p scope, looked up along its parents and in the other cells of the table row
-    /// it is in. Reports the command and gives `nullptr` for one that is not shown there: a cell scrolled away.
+    /// @brief The element a command names, looked up along the scope's parents and in the other cells of the table row
+    ///        it is in. Reports the command when the element is not shown there: a cell scrolled away.
+    /// @param command The command.
+    /// @param scope   The scope it runs in.
+    /// @return The element; `nullptr` when it is not shown.
     [[nodiscard]] ElementState* elementOf(Command const& command, RtScope const& scope);
-    /// The boundary a command of @p ctx retries: the one it was lowered in, else its scope's.
+    /// @brief The boundary a command retries: the one it was lowered in, else its scope's.
+    /// @param ctx What the command runs with.
+    /// @return The boundary; `nullptr` when there is none around it.
     [[nodiscard]] static BoundaryRuntime* boundaryOf(CommandCtx const& ctx);
 
     /// @brief The next slot id: the interpreter numbers every bound property of the document.
@@ -2606,9 +2612,14 @@ public:
     /// @param element The element.
     /// @return True when it is such a group.
     [[nodiscard]] static bool touchedWithin(ElementState const& element);
-    /// Marks an input the user changed: `edited`, unless its draft shows what its bound value does again.
+    /// @brief Marks an input the user changed: `edited`, unless its draft shows what its bound value does again.
+    /// @param element The input.
     void noteEdited(ElementState& element) const;
-    /// Registers when a list of @p node's children is shown, for the readiness of what it holds.
+    /// @brief Registers when a list of a node's children is shown, for the readiness of what it holds.
+    /// @param ctx   Where the node is lowered.
+    /// @param node  The node.
+    /// @param part  The list's name.
+    /// @param shown Whether it is shown. A tracked read.
     static void partShown(LowerCtx const& ctx, DocNode const& node, std::string_view part,
                           std::function<bool()> shown);
 

@@ -631,7 +631,6 @@ template <typename PayloadOf>
 inline constexpr bool ProducesInProcessPayload = false;
 
 /// @brief `true` for an `InProcessPayload`.
-/// @tparam Action The action type.
 template <typename Action>
 inline constexpr bool ProducesInProcessPayload<InProcessPayload<Action>> = true;
 
