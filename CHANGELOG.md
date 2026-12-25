@@ -1079,6 +1079,124 @@ API surface).
 
 ### Fixed
 
+- **A key that is no key of its type is refused.** `attach`, `assign` and a
+  procedure's `acquire` answer `invalid primary key for <type>` for a text that
+  does not decode to the model's key and encode back to the same text, and an
+  empty key is refused there too. `BridgeHandler::instances()` leaves out a key
+  it cannot read instead of failing.
+- **Calls around a reconnect.** `Bridge` re-binds before a call made between the
+  reconnect and its posted handler, repeats an `attach` the drop interrupted,
+  and asks again for a bind the server refused as full or throttled
+  (`IBackend::reconnectCount`). An instance a late `attach` or `register` reply
+  names is released. A request over the envelope limit fails alone, with
+  `std::length_error`, instead of ending the connection.
+- **An `execute` the server never ran** (`server busy`, `rate limited`,
+  `server shutting down`) settles with `wire::NotRunError`, and a queueing
+  dispatcher queues it.
+- **A server's reply always comes.** A result too large to send, an undecodable
+  message and a throwing metric sink or transport no longer leave a call
+  waiting or hold its instance.
+- **An action that ran and could not be journaled** still announces its changes
+  and counts as its instance's first success.
+- **A local procedure announces what it changed**, as one on a server does, and
+  `RemoteServer::stopTimers()` ends the timers of procedures too.
+- **Qt transports:** `QtWebSocketBackendConfig::handshakeTimeout` (10 s) ends an
+  attempt whose server never answers the upgrade; a failed accept is retried;
+  `sendTimeout` counts time without progress, so a slow reader of a large frame
+  keeps its connection, and covers unread pongs.
+- **`ws://[::1]:port`** connects: the brackets of an IPv6 address are not part of
+  the address dialled.
+- **The journal:** `replay()` and `undoLast()` tell a model its own key through
+  a new `primary` argument, replay a payload recorded in process without the
+  wire gates (`LogEntry::inProcess`), and coalesce consecutive occurrences only.
+  A write that fails names the entries it lost.
+- **Queues on disk:** an unreadable file is never truncated, file names outside
+  the Windows code page work, and an item whose attempts are spent is not
+  replayed again after a failed removal.
+- **Forms** save an unedited amount exactly as it was loaded, keep an edit of an
+  automatic form for the record it was made on, load a record that lands during
+  a submission, and ask for a Choice's options again for each row opened.
+- **Screens:** a mutation, an upload and a form go to the instance they were
+  started on; a collection and a wizard start over when their alias names
+  another instance; `retry` works after a mutation; a `cellMenu` command
+  reaches its row's cells; an input follows a language change.
+- **Editable tables** keep a draft's unit, their unsent edits across a new
+  description, and every row's state when a reply moves several keys at once.
+  On the terminal, keys and the wheel reach every row of a windowed table.
+- **Forms agree with the server** on an `equals` against a plain optional
+  member's default (`blankEquals` in the schema), on derived members, on a list
+  of numbers, an instant with a fraction and an amount of fewer places than
+  declared, and on what a computed field may hold. An epoch field checks its
+  number's bounds, and a definition's form the length of a value.
+- **A form keeps what the person typed:** a refusal marks the value that was
+  sent and not one typed since, a unit switch and a new number format keep the
+  draft, a wizard's Next and a collection's editor stay on an edit made while
+  the save ran, and a `prefill` loads again only when its value changed.
+- **A wizard's later steps and a collection's editor** send nothing and ask for
+  no options before they are opened (`FormSessionOptions::held`,
+  `FormSession::release`).
+- **Choices** in a list's row panels get their options, a radio group offers
+  "Try again" after a failed fetch, and a read-only list's rows can no longer
+  be added or removed.
+- **An internal failure's text is no longer shown** by a form or a collection:
+  a general sentence stands in and the text goes to the log.
+- **Filters:** Apply no longer deletes or widens a filter the menu cannot show;
+  a view of more than 100,000 rows shows its rows; copying a whole view works
+  with a small server `maxLimit`.
+- **The terminal** acts only on a press on what a control draws, takes the
+  keypad, `Ctrl+Shift+=` and chords on dialogs, keeps marks beside the value,
+  scrolls long text sideways, commits a field before it is hidden, moves the
+  focus with the shown page, and moves a splitter's handles from the keyboard
+  (`MenuEntry::place` keeps an open menu's highlight on its entry).
+- **Qt Quick** scrolls a page, a dialog and a drawer to the focused control and
+  a tall table's focused cell, keeps a pinned cell's marks in place, and takes
+  the first character typed with AltGr.
+- **Documents** with a chain of more than 64 names, a dialog whose `ready` reads
+  itself through its content, a form deriving through an action with effects, or
+  names declared on a grid of a form are refused when they load.
+- **A download never overwrites a file**, and leaves nothing behind when it fails.
+- **The client** recovers a sign-in or sign-out whose reload failed on the next
+  reconnect, ends the session at once when the connection is down, asks again
+  for schemas and permitted actions it could not get, and opens the screen
+  chosen last when an earlier one's document arrives late. A sign-out empties
+  the query cache, the tables' stored arrangements and the texts of the person
+  who left.
+- **Exception texts** of a failed upload, save, chat message or custom screen
+  are logged and replaced by a sentence on the screen.
+- **Custom screens:** the source view asks before it throws edited text away,
+  the version panel takes additions that name each other and keeps what the
+  base moved out of a dropped container, a list longer than `maxListed` says so,
+  and the base rule and the permission check see a form's `derive` action, a
+  grid's `onSelectionChange` and nested commands.
+- **Chat:** a turn survives a reconnect, a lost end event and a retried hello; a
+  message that was refused stays in the input; an answer cut off by the token
+  limit or the context window is an error; a draft's own actions get their
+  tools, and an action that is only previewed gets none that runs it.
+- **Stored table arrangements** are saved again after a reconnect, keep filters
+  on absent columns, are kept apart per dialog and component, and are not
+  replaced by the defaults when they cannot be loaded.
+- **Uploads:** `abort` and a throwing host settle the transfer, an upload named
+  only in a submenu, a watch or a handler gets its own, and its body is read
+  when the upload starts. `filePicker` no longer takes `accept` and `multiple`,
+  which nothing read.
+- **Screens that open screens:** `close: self` and `return` act on the instance
+  that ran them, a screen may return from its `onMount`, a close waits for a
+  mutation a `watch` started, and a `CloseGuard`, `saveFailed` or `onRecord`
+  that throws no longer leaves a tab that cannot be closed.
+- **The shell** shows a module's and the inbox's counts through a refresh, keeps
+  the chosen scope over a failed read, counts dialogs and drawers when the scope
+  changes, and answers a confirmation another one replaces.
+- **Watches and inputs:** `source: "user"` sees every write of the person, a
+  text taken back or a `set` leaves an input clean, `focus` runs after the
+  commands around it have shown its target, and a component's fallback reads its
+  `props`.
+- **Tours** list what was added between the first read and the watch, and refuse
+  a text that names a missing message inside an expression.
+- **Charts** place a box's whiskers outside the box, draw boxes on a logarithmic
+  axis, and keep reference lines and end labels inside the plot.
+- **`ui::testing::RecordingBackend`** refuses what a person cannot do: a region
+  of a picture still loading, a tab that is not drawn, a slider value outside
+  its range or equal to the one shown.
 - **Stretch children share by weight in every container.** A panel, collapsible,
   scroll, slot, tab page, dialog and drawer now give stretch-height children a
   share of their height by weight from zero on Qt Quick, as a stack does, and a
