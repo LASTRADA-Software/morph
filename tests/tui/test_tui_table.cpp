@@ -3,6 +3,7 @@
 #include <libunicode/convert.h>
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <core/tui/InputEvent.hpp>
@@ -17,6 +18,7 @@
 #include <morph/ui/backend.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/view.hpp>
+#include <new>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -1313,6 +1315,11 @@ TEST_CASE("tui table: a span follows its column when columns are hidden or moved
     made.rows.clear();
 }
 
+/// Ends a widget made in storage of the test's own.
+struct EndInPlace {
+    void operator()(TextImpl* text) const noexcept { std::destroy_at(text); }
+};
+
 // Mutation: a destroyed cell's column kept until its row is laid out (the heading is taken for a pooled cell and gets
 // no place).
 TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn", "[tui][table]") {
@@ -1323,26 +1330,19 @@ TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn
     table->setColumnWindow(std::vector<std::size_t>{0}, std::vector<int>{0}, std::vector<int>{20}, 20, 0);
     auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
     table->setRowIndex(*row, 0);
-    auto pooled = harness.make<TextImpl>(row.get());
+    // One place for both widgets, as an allocator may use a freed block again.
+    alignas(TextImpl) std::array<std::byte, sizeof(TextImpl)> place{};
+    auto const make = [&] {
+        std::unique_ptr<TextImpl, EndInPlace> text{::new (static_cast<void*>(place.data()))
+                                                       TextImpl{harness.context()}};
+        morph::tui::detail::attach(harness.context(), row.get(), *text);
+        return text;
+    };
+    auto pooled = make();
     table->setCellColumn(*row, *pooled, std::nullopt);
     static_cast<void>(harness.draw());
-    void const* const address = pooled.get();
     pooled.reset();
-    // The allocator decides where the next widget goes: the ones made elsewhere are kept until one takes the place.
-    std::vector<std::unique_ptr<TextImpl>> elsewhere;
-    std::unique_ptr<TextImpl> heading;
-    for (int attempt = 0; attempt < 4096; ++attempt) {
-        auto made = harness.make<TextImpl>(row.get());
-        if (static_cast<void const*>(made.get()) == address) {
-            heading = std::move(made);
-            break;
-        }
-        elsewhere.push_back(std::move(made));
-    }
-    elsewhere.clear();
-    if (heading == nullptr) {
-        SKIP("this allocator does not use a freed address again");
-    }
+    auto heading = make();
     table->setRowHeading(*row);
     heading->setText("Group one");
     static_cast<void>(harness.draw());

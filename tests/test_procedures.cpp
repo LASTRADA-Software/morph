@@ -1759,7 +1759,9 @@ TEST_CASE("an instance that arrives after the stop is given back", "[procedure]"
     CHECK_THROWS_AS(attaching.result(), core::async::OperationCancelled);
     CHECK_FALSE(lease.referenced);
 
-    host->attached(morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = nullptr}, nullptr);
+    // The host drops the callback once it called it, as a backend does.
+    std::exchange(host->attached, nullptr)(
+        morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = nullptr}, nullptr);
     CHECK(host->released == std::vector<std::uint64_t>{9});
 }
 
@@ -1778,7 +1780,8 @@ TEST_CASE("an instance a stopped acquire created is settled as failed before it 
     REQUIRE(host->attached);
     stop.request_stop();
     auto const created = std::make_shared<morph::backend::detail::HydrationState>();
-    host->attached(morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = created}, nullptr);
+    std::exchange(host->attached, nullptr)(
+        morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = created}, nullptr);
     CHECK(created->phase.load() == morph::backend::detail::Hydration::poisoned);
     CHECK(host->released == std::vector<std::uint64_t>{9});
 }
