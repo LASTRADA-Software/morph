@@ -208,7 +208,8 @@ public:
 private:
     static constexpr std::size_t kTables = 2;
 
-    std::size_t below(std::size_t end) { return std::uniform_int_distribution<std::size_t>{0, end - 1}(_random); }
+    // Not a std distribution, whose numbers differ between standard libraries.
+    std::size_t below(std::size_t end) { return _random() % end; }
 
     static table::TableStateKey keyOf(std::size_t at) {
         return table::TableStateKey{.application = "app",

@@ -12,12 +12,12 @@
 #include <morph/testing/owner_probe_recorder.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/value.hpp>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ui_dump_support.hpp"
 #include "ui_interpreter_support.hpp"
 
 namespace {
@@ -289,10 +289,7 @@ std::string documentOf(Element const& element) {
 }
 
 // The screen without the numbers of its widgets, which a part built again has new ones of.
-std::string shown(Harness const& h) {
-    static std::regex const numbers{"#[0-9]+"};
-    return std::regex_replace(h.backend.dump(), numbers, "#");
-}
+std::string shown(Harness const& h) { return morph::ui::testing::withoutNumbers(h.backend.dump()); }
 
 }  // namespace
 

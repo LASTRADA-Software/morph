@@ -146,7 +146,8 @@ class Queries {
 public:
     explicit Queries(std::uint32_t seed) : _random{seed} {}
 
-    std::size_t below(std::size_t end) { return std::uniform_int_distribution<std::size_t>{0, end - 1}(_random); }
+    // Not a std distribution, whose numbers differ between standard libraries.
+    std::size_t below(std::size_t end) { return _random() % end; }
 
     TableQuery next() {
         TableQuery query;

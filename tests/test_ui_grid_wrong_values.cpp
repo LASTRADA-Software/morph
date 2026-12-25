@@ -9,13 +9,13 @@
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/testing/recording_backend.hpp>
 #include <morph/ui/value.hpp>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "grid_test_support.hpp"
+#include "ui_dump_support.hpp"
 #include "ui_table_support.hpp"
 
 namespace {
@@ -114,10 +114,7 @@ ui::Value valueOf(std::string_view json) {
 }
 
 // The screen without the numbers of its widgets, which a part built again has new ones of.
-std::string shown(TableHarness const& h) {
-    static std::regex const numbers{"#[0-9]+"};
-    return std::regex_replace(h.backend.dump(), numbers, "#");
-}
+std::string shown(TableHarness const& h) { return morph::ui::testing::withoutNumbers(h.backend.dump()); }
 
 }  // namespace
 

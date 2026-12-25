@@ -116,7 +116,8 @@ public:
     }
 
 private:
-    std::size_t below(std::size_t end) { return std::uniform_int_distribution<std::size_t>{0, end - 1}(_random); }
+    // Not a std distribution, whose numbers differ between standard libraries.
+    std::size_t below(std::size_t end) { return _random() % end; }
     std::int64_t pick(std::int64_t end) { return static_cast<std::int64_t>(below(static_cast<std::size_t>(end))); }
 
     void rarer(std::int64_t row, std::string const& column) {

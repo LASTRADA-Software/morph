@@ -44,7 +44,8 @@ class Documents {
 public:
     explicit Documents(std::uint32_t seed) : _random{seed} {}
 
-    std::size_t below(std::size_t end) { return std::uniform_int_distribution<std::size_t>{0, end - 1}(_random); }
+    // Not a std distribution, whose numbers differ between standard libraries.
+    std::size_t below(std::size_t end) { return _random() % end; }
 
     // A document of elements drawn from one set of ids, so a base and a copy share some of them.
     std::string next(bool copy) {
@@ -53,7 +54,9 @@ public:
         for (int id = 0; id < 24; ++id) {
             _free.push_back(id);
         }
-        std::ranges::shuffle(_free, _random);
+        for (std::size_t left = _free.size(); left > 1; --left) {
+            std::swap(_free.at(left - 1), _free.at(below(left)));
+        }
         std::string out = R"({"vocab":"ui/1","id":"doc","models":{"m":{"type":"M"}})";
         if (copy && below(4) != 0) {
             out += R"(,"knownVersion":")" + version() + "\"";
@@ -124,7 +127,8 @@ private:
         if (below(2) == 0) {
             std::string fields;
             for (std::string_view const field : {"kept", "since2", "with/slash", "gone", "gone~too"}) {
-                if (below(3) == 0) {
+                // A base names no field that is gone: it would not load.
+                if (below(3) == 0 && (_copy || !field.starts_with("gone"))) {
                     fields += (fields.empty() ? "" : ",") + ("\"" + std::string{field} + "\"") + R"(:{"hidden":true})";
                 }
             }

@@ -14,12 +14,12 @@
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/value.hpp>
 #include <random>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ui_dump_support.hpp"
 #include "ui_table_support.hpp"
 
 namespace {
@@ -120,9 +120,12 @@ public:
     // The table alone, without the numbers of its widgets.
     [[nodiscard]] std::string text() {
         // A row whose tone, label or merged cells went is written with none, and one that never had them with nothing.
-        static std::regex const numbers{"#[0-9]+| tone=none| rowSpans=none| label=(?= )"};
         REQUIRE(_h.probe.count(morph::reactive::detail::site::kEffectThrew) == 0);
-        std::string const all = std::regex_replace(_h.backend.dump(), numbers, "");
+        std::string all = morph::ui::testing::withoutNumbers(_h.backend.dump());
+        for (std::string_view const none : {" tone=none", " rowSpans=none"}) {
+            all = morph::ui::testing::replaced(std::move(all), none, "");
+        }
+        all = morph::ui::testing::replaced(std::move(all), " label= ", " ");
         std::size_t const start = all.find("Table ");
         REQUIRE(start != std::string::npos);
         std::size_t const line = all.rfind('\n', start) + 1;
