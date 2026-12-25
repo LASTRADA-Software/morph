@@ -220,8 +220,11 @@ private:
         std::map<std::string, std::uint64_t, std::less<>> privateIds;
         /// A registration under way: the model type, the key of a shared instance, and the connection it is made on.
         using Registration = std::tuple<std::string, std::optional<std::string>, std::uint64_t>;
-        std::map<Registration, std::vector<std::function<void(std::expected<std::uint64_t, std::string>)>>>
-            registering;
+        /// The calls one registration answers.
+        using Waiting = std::vector<std::function<void(std::expected<std::uint64_t, std::string>)>>;
+        // Weak: the registration's reply holds them, and they hold this state. A reply that never comes drops them,
+        // and the next call registers again.
+        std::map<Registration, std::weak_ptr<Waiting>> registering;
         std::map<std::pair<std::string, std::string>, std::uint64_t> sharedIds;
 
         // The schemas of every model a permitted action belongs to, gathered for one tool list.
@@ -606,21 +609,23 @@ private:
             }
             // Calls that arrive before the instance is registered wait for that one registration.
             Registration const which{type, key, generation};
+            auto const held = std::make_shared<Waiting>();
             {
                 std::scoped_lock const lock{self->mutex};
-                auto& waiting = self->registering[which];
-                waiting.push_back(std::move(then));
-                if (waiting.size() > 1) {
+                auto& underWay = self->registering[which];
+                if (auto const joined = underWay.lock()) {
+                    joined->push_back(std::move(then));
                     return;
                 }
+                held->push_back(std::move(then));
+                underWay = held;
             }
-            auto const settle = [self, which](std::expected<std::uint64_t, std::string> const& outcome) {
-                std::vector<std::function<void(std::expected<std::uint64_t, std::string>)>> waiting;
+            auto const settle = [self, which, held](std::expected<std::uint64_t, std::string> const& outcome) {
+                Waiting waiting;
                 {
                     std::scoped_lock const lock{self->mutex};
-                    if (auto held = self->registering.extract(which); !held.empty()) {
-                        waiting = std::move(held.mapped());
-                    }
+                    self->registering.erase(which);
+                    waiting = std::exchange(*held, {});
                 }
                 for (auto const& each : waiting) {
                     each(outcome);
