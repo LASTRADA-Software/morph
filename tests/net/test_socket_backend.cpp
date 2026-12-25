@@ -3699,9 +3699,13 @@ TEST_CASE(
             });
         auto const request = fake.receiveEnvelope();
         REQUIRE(request.kind == "execute");
-        std::string const body = valid ? std::string{R"({"echoed":7})"} : std::string{"{\"echoed\":\"\xC3(\"}"};
-        fake.sendFrame(morph::net::detail::WsOpcode::kBinary,
-                       morph::wire::encode(morph::wire::makeOk(request.callId, body)));
+        std::string reply = morph::wire::encode(morph::wire::makeOk(
+            request.callId, valid ? std::string{R"({"echoed":7})"} : std::string{R"({"echoed":"@@"})"}));
+        if (!valid) {
+            // `encode` never writes bytes that are not UTF-8, so they are put in afterwards.
+            reply.replace(reply.find("@@"), 2, "\xC3(");
+        }
+        fake.sendFrame(morph::net::detail::WsOpcode::kBinary, reply);
         spinUntil(owner, [&] { return !result.empty() || !error.empty(); });
         if (valid) {
             CHECK(result == R"({"echoed":7})");
