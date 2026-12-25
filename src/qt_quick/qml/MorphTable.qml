@@ -651,16 +651,15 @@ MorphWidget {
         if (shape !== root.windowShape) {
             root.windowShape = shape
             ++root.windowEpoch
-            windowSettle.restart()
         }
     }
-    // Whether the cells of the column window have had the time to take their content and widths since it last changed.
-    // Until then a cell reused from another column still measures what it held there, so a row that then measures
-    // shorter has not had its content changed, and keeps its height (`layoutRows`).
-    readonly property bool windowSettled: !windowSettle.running
+    // Whether every realized row has been measured over the cells it holds now for a while. A cell reused from another
+    // column still measures what it held there when its row is first measured over it, so until then a row that
+    // measures shorter has not had its content changed, and keeps its height (`layoutRows`).
+    readonly property bool cellsSettled: !cellsSettle.running
     Timer {
-        id: windowSettle
-        interval: 100
+        id: cellsSettle
+        interval: 250
     }
     property int pinnedShown: 0
     // For tests and assistive technology: the window's size, its first scrolled column, and the header cells alive.
@@ -2175,20 +2174,22 @@ MorphWidget {
         }
         const heights = {}
         let sum = 0
+        let measuredAnew = false
         let changed = rows.length !== Object.keys(root.rowHeights).length
         for (const row of rows) {
             const measured = row.measuredHeight + row.spanExtra
-            // Measured shorter over the same cells once the window has settled, one's content changed, so nothing of the
+            // Measured shorter over the same cells once they have settled, one's content changed, so nothing of the
             // height before is kept. Shorter because a cell scrolled out, it keeps it.
             const floor = row.keptEpoch < 0 ? 0
                         : row.keptEpoch !== row.measuredEpoch ? row.keptHeight
-                        : root.windowSettled && measured < row.keptMeasured - 0.01
+                        : root.cellsSettled && measured < row.keptMeasured - 0.01
                           && row.measuredCells === row.keptCells ? 0 : row.keptFloor
             const height = Math.max(floor, measured)
             const known = root.rowHeights[row.viewRow]
             if (known === undefined || Math.abs(known - height) > 0.01)
                 changed = true
             heights[row.viewRow] = height
+            measuredAnew = measuredAnew || row.keptEpoch !== row.measuredEpoch || row.measuredCells !== row.keptCells
             row.keptEpoch = row.measuredEpoch
             row.keptMeasured = measured
             row.keptCells = row.measuredCells
@@ -2196,6 +2197,8 @@ MorphWidget {
             row.keptFloor = floor
             sum += height
         }
+        if (measuredAnew)
+            cellsSettle.restart()
         root.rowHeights = heights
         root.meanRowHeight = rows.length > 0 ? sum / rows.length : root.estimatedRowHeight
         for (const row of rows) {

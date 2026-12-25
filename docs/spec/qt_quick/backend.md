@@ -481,8 +481,8 @@ and fits the stretch columns to the viewport (`tableMeasure().shrinkFloor` is 8 
 counted in `rowMeasures`, or the one-line height when every column keeps one line, which measures nothing.
 `layoutRows`, once per event loop turn, sets each realized row's height to what it measures, but no lower than the
 height it had when the column window (`windowColumns`: its columns or their widths, counted in `windowEpoch`) last
-changed; a row that measures shorter over the same cells once the window has settled (`windowSettled`, 100 ms without
-a change: until then a reused cell may still measure what it held in another column) takes what it measures, since a
+changed; a row that measures shorter over the same cells once they have settled (`cellsSettled`, 250 ms in which
+no row was measured over other cells: until then a reused cell may still measure what it held in another column) takes what it measures, since a
 cell's content changed, and one given another key keeps nothing, so a row measured while it still held another record's cells settles to its own
 height (a row that left is forgotten). A height measured before the mount
 first lays the columns out (`arranged` false, the row's `measuredEpoch` -1) must never be kept as that floor: it was
