@@ -296,7 +296,7 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
         double step;
         double limit;
     };
-    std::vector<Scroll> const scrolls{
+    std::vector<Scroll> const vertical{
         {.name = "F3: vertical, 20 rows/s",
          .flickable = flick,
          .property = "contentY",
@@ -312,6 +312,8 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
          .property = "contentY",
          .step = bottom / kFrames,
          .limit = bottom},
+    };
+    std::vector<Scroll> const horizontal{
         {.name = "F4: horizontal, 10 columns/s",
          .flickable = hflick,
          .property = "contentX",
@@ -323,15 +325,20 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
          .step = columnWidth * 100.0 / 60.0,
          .limit = right},
     };
-    for (Scroll const& scroll : scrolls) {
-        watchdog.step(scroll.name, seconds{120});
-        printFrames(scroll.name, kSurface,
-                    scrollFrames(harness, *scroll.flickable, scroll.property, scroll.step, kFrames, scroll.limit));
-        scroll.flickable->setProperty(scroll.property, 0.0);
-        static_cast<void>(harness.frame());
-    }
+    auto const timeScrolls = [&](std::vector<Scroll> const& scrolls) {
+        for (Scroll const& scroll : scrolls) {
+            watchdog.step(scroll.name, seconds{120});
+            printFrames(scroll.name, kSurface,
+                        scrollFrames(harness, *scroll.flickable, scroll.property, scroll.step, kFrames, scroll.limit));
+            scroll.flickable->setProperty(scroll.property, 0.0);
+            static_cast<void>(harness.frame());
+        }
+    };
+    timeScrolls(vertical);
 
-    // F5: memory per realized row, from the growth when a taller window realizes more rows.
+    // F5: memory per realized row, from the growth when a taller window realizes more rows. It comes before the
+    // sideways scrolls: a realized row keeps the height of the tallest cell it has held, and a column scrolled past
+    // holds a text that wraps to more than a window's height, so after them a few rows fill either window.
     watchdog.step("F5: resize to 1,600 px", seconds{120});
     auto const memoryMounted = bench::processBytes();
     harness.scene.window().resize(1280, 1600);
@@ -350,6 +357,15 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
         perRow);
     static_cast<void>(std::fflush(stdout));
     recordF5(kSurface, realized, realizedTaller, perRow);
+    // The scrolls below are timed over as many rows as the ones above.
+    harness.scene.window().resize(1280, 800);
+    harness.scene.settle();
+    REQUIRE(tableItem->property("realizedCount").toInt() == realized);
+
+    std::println(
+        "\nF4, as F3\n\n"
+        "| scroll | frames | p50 ms | p10-p90 ms | p99 ms | frames over 16.6 ms |\n|---|---:|---:|---:|---:|---:|");
+    timeScrolls(horizontal);
     watchdog.step("teardown", seconds{300});
 }
 
