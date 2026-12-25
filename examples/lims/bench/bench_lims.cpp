@@ -360,6 +360,23 @@ void benchPublishFlow(World const& world, std::size_t samples) {
     results.write(world, samples, "flow: submit and publish a sample", names);
 }
 
+/// Opens @p module in the navigator unless the entry of @p screen shows already, outside any step's time: a hidden
+/// entry takes no click.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the module, then the screen it lists, as `NavigatorStop` has them.
+void openModuleOf(ScreenHarness& harness, std::string_view module, std::string_view screen) {
+    auto const entryShown = [&harness, entry = "nav_" + std::string{screen}] {
+        auto const shell = harness.find("Row", "shell");
+        auto const button = harness.find("Button", entry);
+        return shell && button && harness.shownUnder(*shell, *button);
+    };
+    if (!entryShown()) {
+        harness.click("nav_module_" + std::string{module});
+        static_cast<void>(settle(harness, Clock::now()));
+    }
+    INFO("navigator entry of " << screen);
+    REQUIRE(entryShown());
+}
+
 /// Walk the navigator from one screen to the next, which unmounts one and mounts the other inside one shell.
 void benchNavigationFlow(World const& world, std::size_t samples) {
     FlowResults results;
@@ -370,10 +387,9 @@ void benchNavigationFlow(World const& world, std::size_t samples) {
             PumpMode::Precise};
         static_cast<void>(settle(harness, Clock::now()));
         Flow flow{harness, names};
-        for (std::string_view const target :
-             {lims::screens::kCompanies, lims::screens::kAccess, lims::screens::kIgnition, lims::screens::kAbout,
-              lims::screens::kRegister}) {
-            std::string const id{target};
+        for (auto const& [module, screen] : lims::bench::kNavigatorWalk) {
+            std::string const id{screen};
+            openModuleOf(harness, module, id);
             flow.step(
                 "open " + id, [&] { harness.click("nav_" + id); },
                 [&harness, id] { return harness.mounted().back() == id; });
