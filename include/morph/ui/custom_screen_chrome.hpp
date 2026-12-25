@@ -62,6 +62,10 @@ struct CustomScreenChromeOptions {
     /// @brief Called after the custom screens listed, or whether they are offered, changed, so the shell lists its
     ///        navigator's Custom section again; may be empty.
     std::function<void()> onListChanged;
+    /// @brief As `CustomScreenControllerOptions::onOpenedInPlace`; may be empty.
+    std::function<void(WorkspaceTabId)> onOpenedInPlace;
+    /// @brief As `CustomScreenControllerOptions::navigations`; may be empty.
+    std::function<std::uint64_t()> navigations;
     /// @brief Where the overlays are made; null makes each a backend root.
     ContainerWidget* overlayParent = nullptr;
 };
@@ -174,6 +178,10 @@ public:
     /// @return The entries, in the list's order.
     [[nodiscard]] std::vector<NavigatorCustomEntry> navigatorEntries() const;
 
+    /// @brief What the navigator says under the entries: that more screens are stored than the server lists.
+    /// @return The text; empty while the list is whole.
+    [[nodiscard]] std::string navigatorNote() const;
+
     /// @brief Opens a custom screen: fetches its document into the cache when it is not there, then opens it as a tab
     ///        through `openTab`. A broken one opens its source view instead, since it is never mounted.
     /// @param screenId The custom screen's id.
@@ -240,6 +248,8 @@ private:
         std::unique_ptr<reactive::Signal<std::optional<ShownRefusal>>> refusal;
         std::unique_ptr<reactive::Signal<std::string>> status;
         std::unique_ptr<reactive::Signal<bool>> busy;
+        // Whether closing was asked for once while edits would be lost; the next ask closes.
+        bool closeAsked = false;
         std::optional<Mounted> view;
     };
 
@@ -289,6 +299,8 @@ private:
     void refuse(std::string pointer, std::string reason);
     void moveToRefusal();
     void closeSourceLater();
+    // Closes the source view as the person asks to: the first ask over unsaved edits says so instead.
+    void askCloseSource();
     void closeSaveAsLater();
     void closeRemoveLater();
     void failSaveAs(WorkspaceTabId tab, std::string const& reason);
@@ -298,6 +310,8 @@ private:
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     CustomScreenController _controller;
     std::uint64_t _lastRemove = 0;
+    // Raised by each source view asked for, opened or closed: a source that arrives for an older one opens nothing.
+    std::uint64_t _sourceAsked = 0;
     std::uint64_t _lastSaveAs = 0;
     // The overlays, last: their bindings read everything above.
     std::unique_ptr<Source> _source;

@@ -80,6 +80,10 @@ struct LayoutRemoval {
     std::string form;
     /// @brief A field's form: the action it binds.
     std::string action;
+    /// @brief The ids of the elements that go with a dropped element though the base did not lose them: those inside
+    ///        it that the base still has, moved elsewhere, and those the person added. Dropping the element drops
+    ///        them, and no later change names them.
+    std::vector<std::string> holds;
 };
 
 /// @brief What changed in a base screen since the version a person's copy of it knows.

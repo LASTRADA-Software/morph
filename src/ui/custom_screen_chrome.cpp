@@ -128,6 +128,8 @@ CustomScreenChrome::CustomScreenChrome(CustomScreenChromeOptions options)
           .openTab = _options.openTab,
           .onOutcome = [this](CustomScreenOutcome const& outcome) { notify(describe(outcome), outcome.tone); },
           .onListChanged = _options.onListChanged,
+          .onOpenedInPlace = _options.onOpenedInPlace,
+          .navigations = _options.navigations,
       }} {}
 
 CustomScreenChrome::~CustomScreenChrome() {
@@ -217,11 +219,16 @@ Node CustomScreenChrome::toolsRow(WorkspaceTabId tab, std::string const& screenI
 }
 
 void CustomScreenChrome::showSource(WorkspaceTabId tab) {
-    _controller.source(tab, guarded([this, tab](CustomScreenSource const& source) { openSource(source, tab); }));
+    _controller.source(tab, guarded([this, tab, asked = ++_sourceAsked](CustomScreenSource const& source) {
+                           if (asked == _sourceAsked) {
+                               openSource(source, tab);
+                           }
+                       }));
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one dialog, built in reading order.
 void CustomScreenChrome::openSource(CustomScreenSource const& shown, std::optional<WorkspaceTabId> tab) {
+    ++_sourceAsked;
     _source.reset();
     // A check still running for the view this one replaces answers nothing to it.
     _controller.dropSourceAnswers();
@@ -245,9 +252,11 @@ void CustomScreenChrome::openSource(CustomScreenSource const& shown, std::option
     dialog.sheet = Prop<bool>{true};
     dialog.title = Prop<std::string>{"Source of " + _controller.titleOf(source->screenId)};
     if (source->readOnly) {
-        dialog.description = Prop<std::string>{std::string{"Read only: this server does not store custom screens."}};
+        dialog.description =
+            Prop<std::string>{std::string{shown.notMine ? "Read only: this screen is not yours."
+                                                        : "Read only: this server does not store custom screens."}};
     }
-    dialog.onDismiss = guarded([this] { closeSourceLater(); });
+    dialog.onDismiss = guarded([this] { askCloseSource(); });
     dialog.common.testId = "source_dialog";
 
     Column body;
@@ -257,6 +266,9 @@ void CustomScreenChrome::openSource(CustomScreenSource const& shown, std::option
     input.onChange = [source](std::string changed) {
         source->text->set(std::move(changed));
         source->refusal->set(std::nullopt);
+        if (std::exchange(source->closeAsked, false)) {
+            source->status->set(std::string{});
+        }
     };
     input.mode = TextInputMode::Multiline;
     input.mono = true;
@@ -306,7 +318,7 @@ void CustomScreenChrome::openSource(CustomScreenSource const& shown, std::option
                                                 guarded([this] { saveFromSource(); }), Prop<bool>{true}, notBusy));
     }
     actions.children.push_back(
-        chromeButton("source_close", "Close", ButtonEmphasis::Normal, guarded([this] { closeSourceLater(); })));
+        chromeButton("source_close", "Close", ButtonEmphasis::Normal, guarded([this] { askCloseSource(); })));
     body.children.push_back(ui::actionBar(std::move(actions)));
     dialog.child = ui::column(std::move(body));
 
@@ -343,7 +355,18 @@ void CustomScreenChrome::moveToRefusal() {
     }
 }
 
+void CustomScreenChrome::askCloseSource() {
+    Source* const source = _source.get();
+    if (source != nullptr && !source->readOnly && source->text->peek() != source->opened &&
+        !std::exchange(source->closeAsked, true)) {
+        source->status->set(std::string{"Your edits are not saved. Close again to drop them."});
+        return;
+    }
+    closeSourceLater();
+}
+
 void CustomScreenChrome::closeSourceLater() {
+    ++_sourceAsked;
     Source const* const shown = _source.get();
     // Posted: this runs inside a handler of the dialog it destroys.
     _options.runtime->owner().post(guarded([this, shown] {
@@ -382,25 +405,32 @@ void CustomScreenChrome::preview(std::function<void(bool drafted)> const& done) 
         source->busy->set(true);
         source->status->set(std::string{"Checking…"});
     });
-    _controller.preview(*source->tab, source->text->peek(),
-                        guarded([this, done](CustomScreenCheckResult const& result) {
-                            switch (result.status) {
-                                case CustomScreenCheckStatus::Done:
-                                    closeSourceLater();
-                                    finish(done, true);
-                                    return;
-                                case CustomScreenCheckStatus::Refused:
-                                    refuse(result.refusal.pointer, result.refusal.reason);
-                                    finish(done, false);
-                                    return;
-                                case CustomScreenCheckStatus::Dropped:
-                                default:
-                                    // The view that asked is gone, or the tab's draft changed: nothing here is the
-                                    // answer's.
-                                    finish(done, false);
-                                    return;
-                            }
-                        }));
+    _controller.preview(
+        *source->tab, source->text->peek(),
+        guarded([this, done, view = _sourceAsked](CustomScreenCheckResult const& result) {
+            switch (result.status) {
+                case CustomScreenCheckStatus::Done:
+                    closeSourceLater();
+                    finish(done, true);
+                    return;
+                case CustomScreenCheckStatus::Refused:
+                    refuse(result.refusal.pointer, result.refusal.reason);
+                    finish(done, false);
+                    return;
+                case CustomScreenCheckStatus::Dropped:
+                default:
+                    // The view that asked is gone, or the tab's draft changed: the answer is not
+                    // used, and a view still open may ask again.
+                    if (_source != nullptr && view == _sourceAsked) {
+                        _options.runtime->batch([shown = _source.get()] {
+                            shown->busy->set(false);
+                            shown->status->set(std::string{"The draft changed meanwhile. Press Preview again."});
+                        });
+                    }
+                    finish(done, false);
+                    return;
+            }
+        }));
 }
 
 std::optional<std::string> CustomScreenChrome::draftOf(WorkspaceTabId tab) const { return _controller.draftOf(tab); }
@@ -592,6 +622,10 @@ std::vector<NavigatorCustomEntry> CustomScreenChrome::navigatorEntries() const {
     return _controller.navigatorEntries();
 }
 
+std::string CustomScreenChrome::navigatorNote() const {
+    return _controller.listTruncated() ? std::string{"More are stored than are listed."} : std::string{};
+}
+
 bool CustomScreenChrome::isBroken(std::string_view screenId) const { return _controller.isBroken(screenId); }
 
 void CustomScreenChrome::openCustom(std::string const& screenId, ParamMap params,
@@ -608,8 +642,11 @@ void CustomScreenChrome::openCustom(std::string const& screenId, ParamMap params
 }
 
 void CustomScreenChrome::showStoredSource(std::string const& screenId) {
-    _controller.storedSource(screenId,
-                             guarded([this](CustomScreenSource const& source) { openSource(source, std::nullopt); }));
+    _controller.storedSource(screenId, guarded([this, asked = ++_sourceAsked](CustomScreenSource const& source) {
+                                 if (asked == _sourceAsked) {
+                                     openSource(source, std::nullopt);
+                                 }
+                             }));
 }
 
 void CustomScreenChrome::saveFromSource() {

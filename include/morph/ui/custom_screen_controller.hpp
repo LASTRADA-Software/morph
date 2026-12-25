@@ -84,6 +84,8 @@ struct CustomScreenSource {
     /// @brief Whether it may not be edited or saved: custom screens are not offered, or the stored screen is not the
     ///        person's own.
     bool readOnly = false;
+    /// @brief Whether it is read only because another person saved it.
+    bool notMine = false;
     /// @brief Whether it is a stored custom screen's text (`storedSource`) rather than a tab's.
     bool stored = false;
     /// @brief The checks' refusal of the stored document, for a broken screen.
@@ -148,6 +150,12 @@ struct CustomScreenControllerOptions {
     std::function<void(CustomScreenOutcome const&)> onOutcome;
     /// @brief Called after the custom screens listed, or whether they are offered, changed; may be empty.
     std::function<void()> onListChanged;
+    /// @brief Called after a screen took the place of the one in a tab (open as, save as, the base of a removed
+    ///        screen), with the tab that shows it now; may be empty.
+    std::function<void(WorkspaceTabId)> onOpenedInPlace;
+    /// @brief Counts what the host opened: a custom screen whose document arrives after the count moved is not opened
+    ///        over what the person chose since. Empty counts only what the controller opens.
+    std::function<std::uint64_t()> navigations;
 };
 
 /// @brief The headless controller of custom screens over one workspace: what each tab holds and the commands over it,
@@ -358,6 +366,10 @@ public:
     void applyLayoutChoices(std::string const& screenId, LayoutChoices choices,
                             std::function<void(CustomScreenCheckResult)> done);
 
+    /// @brief Tells the controller that `titleOf` answers differently now, as after a language change: what a view
+    ///        draws from `openAsChoices` is computed anew.
+    void titlesChanged();
+
     /// @brief The entries **Open as** offers on a screen: the base, then each listed custom screen of that base.
     ///        Empty while custom screens are not offered, for a base that takes no params, and when none is listed.
     ///        A tracked read of the list and the offer.
@@ -370,7 +382,18 @@ public:
     /// @return The entries, in the list's order.
     [[nodiscard]] std::vector<NavigatorCustomEntry> navigatorEntries() const;
 
+    /// @brief Whether the server left screens out of the list because there were more than it answers.
+    /// @return True when it did.
+    [[nodiscard]] bool listTruncated() const noexcept { return _listed.truncated; }
+
 private:
+    // Keeps in each tab's state what the list says of the custom screen it shows.
+    void keepBases();
+    // The base of the screen `tab` shows: the listed one, or the one kept when the list no longer has the screen.
+    [[nodiscard]] std::string baseFor(WorkspaceTabId tab, std::string const& screenId) const;
+    // Tells the host that `tab` shows a screen that took another's place.
+    void openedInPlace(WorkspaceTabId tab) const;
+
     // What is kept per tab. @c generation changes with every draft mounted or ended, so an answer can tell whether the
     // tab still holds the draft it was asked about. @c pending holds while a save is in flight. @c seen holds once the
     // model held the tab, so a state made while the tab was opening is not taken for a closed tab's.
@@ -378,6 +401,12 @@ private:
         std::unique_ptr<reactive::Signal<std::string>> message;
         std::unique_ptr<reactive::Signal<bool>> pending;
         std::string draftText;
+        // The base and the title of the custom screen the tab shows, as last listed: a draft outlives its screen.
+        std::string screenId;
+        std::string base;
+        std::string title;
+        // Raised by each `openAs`: only the choice made last replaces the screen.
+        std::uint64_t replacing = 0;
         std::uint64_t generation = 0;
         bool seen = false;
     };
@@ -423,6 +452,8 @@ private:
 
     CustomScreenControllerOptions _options;
     WorkspaceModel* _model = nullptr;
+    // Raised by each `openCustom`.
+    std::uint64_t _opening = 0;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     std::unique_ptr<reactive::Signal<bool>> _offered;
     // Bumped on each list, so a binding that reads `_listed` follows it.

@@ -57,6 +57,24 @@ using detail::EventClass;
     return std::nullopt;
 }
 
+/// @brief Whether a node reads what an event key holds in the scope the node itself opens, as the loader checks it.
+/// @param kind The node or part kind.
+/// @param key  As `classifyEvent`'s.
+/// @return False for a key read in the scope around the node.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the node's kind, then its key.
+[[nodiscard]] bool readsOwnScope(std::string_view kind, std::string_view key) {
+    std::string_view const name = key.substr(0, key.find('.'));
+    for (bool const part : {false, true}) {
+        detail::KindSpec const* const spec = detail::findKind(kind, part);
+        for (detail::KeySpec const& entry : spec == nullptr ? std::span<detail::KeySpec const>{} : spec->keys) {
+            if (entry.key == name) {
+                return (entry.flags & detail::kInner) != 0;
+            }
+        }
+    }
+    return false;
+}
+
 // NOLINTBEGIN(misc-no-recursion): view nodes, command lists and JSON nest; parseJson bounds the depth at 64.
 
 /// @brief Everything a document can cause that the base rule compares, each as a capability string, with the JSON
@@ -177,15 +195,17 @@ private:
     }
 
     void node(DocNode const& view) {
+        // The names open around the node, which its chords and the events it reads outside its own scope resolve in.
+        Table const none{};
+        Table const& outer = _open.empty() ? none : *_open.back();
+        for (auto const& [chord, commands] : view.keys) {
+            static_cast<void>(chord);
+            walk(commands, {}, outer);
+        }
         if (view.scope) {
             enter(*view.scope);
         }
-        Table const& table = *_open.back();
-        events(view, table);
-        for (auto const& [chord, commands] : view.keys) {
-            static_cast<void>(chord);
-            walk(commands, {}, table);
-        }
+        events(view, outer, _open.empty() ? none : *_open.back());
         for (auto const& [key, children] : view.children) {
             static_cast<void>(key);
             for (DocNodePtr const& child : children) {
@@ -203,9 +223,9 @@ private:
         }
     }
 
-    /// @brief Notes the commands of each of @p view's event keys under what runs them. @p table is the names open
-    ///        at @p view.
-    void events(DocNode const& view, Table const& table) {
+    /// @brief Notes the commands of each of @p view's event keys under what runs them. @p outer is the names open
+    ///        around @p view, and @p inner those open inside it.
+    void events(DocNode const& view, Table const& outer, Table const& inner) {
         // A form that submits itself runs its submit commands and chains without a press.
         // Its submit mode, when it names none, is the action schema's, which is automatic unless the schema says
         // otherwise, and no catalog is at hand here.
@@ -214,10 +234,11 @@ private:
         if (autoForm) {
             autoTrigger = "form-auto:" + _aliases.resolve(view.name("model")) + "/" + std::string{view.name("action")};
         }
-        // A fixed grid calls `onSelectionChange` after every change of its selection, a `set` of the bound state the
-        // document makes on its own included, so its commands run without a press; a table over rows calls it on a
-        // person's gesture only.
-        bool const fixedGrid = view.kind == "table" && !view.partList("layoutRows").empty();
+        // A fixed grid and the grid of a form call `onSelectionChange` after every change of its selection, a `set` of
+        // the bound state the document makes on its own included, so its commands run without a press; a table over
+        // rows calls it on a person's gesture only.
+        bool const fixedGrid =
+            view.kind == "table" && (!view.partList("layoutRows").empty() || !view.name("form").empty());
         for (auto const& [key, commands] : view.events) {
             std::string trigger;
             bool picked = false;
@@ -244,7 +265,7 @@ private:
                 // be allowed by a base that has the same key with the same commands.
                 trigger = "event:" + view.kind + "." + key;
             }
-            walk(commands, trigger, table, picked);
+            walk(commands, trigger, readsOwnScope(view.kind, key) ? inner : outer, picked);
         }
     }
 
