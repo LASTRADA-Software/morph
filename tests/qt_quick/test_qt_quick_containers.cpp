@@ -3443,6 +3443,33 @@ TEST_CASE("qt_quick containers: a scrollable page whose content cannot be narrow
     CHECK_FALSE(fitBar->isVisible());
 }
 
+// Mutation (QML): a drop zone or a grid without `contentMinimumWidth` (the page's content stays as wide as the page,
+// and what does not fit is drawn past its edge, out of reach).
+TEST_CASE("qt_quick containers: a page scrolls sideways for a drop zone or a grid that cannot be narrower",
+          "[qt_quick]") {
+    Scene scene;
+    scene.window().resize(300, 300);
+    auto slot = scene.backend().createSlot(nullptr);
+    slot->setScrollable(true);
+    std::unique_ptr<ui::ContainerWidget> holder;
+    bool const zone = GENERATE(true, false);
+    CAPTURE(zone);
+    if (zone) {
+        holder = scene.backend().createDropZone(slot.get());
+    } else {
+        auto grid = scene.backend().createGrid(slot.get());
+        grid->setColumns(1);
+        holder = std::move(grid);
+    }
+    WideRow const wide{scene, holder.get(), "row"};
+    scene.settle();
+    auto const* const flick = Scene::itemOf(*slot).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const minimum = Scene::itemOf(*wide.row).property("contentMinimumWidth").toDouble();
+    REQUIRE(minimum > 300);
+    CHECK(flick->property("contentWidth").toDouble() >= minimum - 1);
+}
+
 // Mutation: leave the page slot content-sized (it is centred in the page area and the strip is spread from the top),
 // pad the pages from outside the scroll (the bar sits `pageInset` in from the node's edge), or leave the page
 // unscrollable.

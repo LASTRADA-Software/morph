@@ -4213,3 +4213,83 @@ TEST_CASE("qt_quick table: a click or a drag on a tour's dimmed area does nothin
     CHECK(moves == 1);
     CHECK(selections == 1);
 }
+
+// Mutation (QML): the filter button without a Return handler of its own (the header takes the key and sorts).
+TEST_CASE("qt_quick table: Enter on a header's filter button opens the filter and sorts nothing",
+          "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    table.table->setColumns(
+        {{.label = "Name", .width = ui::Sizing::fixed(12), .sortable = true, .filterable = true}, {.label = "Mass"}});
+    std::vector<std::size_t> filters;
+    int sorts = 0;
+    table.table->setOnFilter([&filters](std::size_t column) { filters.push_back(column); });
+    table.table->setOnSort([&sorts](std::size_t /*column*/, ui::HeaderClick /*click*/) { ++sorts; });
+    scene.settle();
+    QQuickItem* const button = itemNamed(Scene::itemOf(*table.table), QStringLiteral("filter0"));
+    REQUIRE(button != nullptr);
+    button->forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Return);
+    CHECK(filters == std::vector<std::size_t>{0});
+    CHECK(sorts == 0);
+    headerOf(*table.table, 0).forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Return);
+    CHECK(sorts == 1);
+    CHECK(filters.size() == 1);
+}
+
+// Mutation (QML): nothing following the focus inside the table (the header takes it out of sight, and Enter sorts by
+// what the person cannot see).
+TEST_CASE("qt_quick table: a header that takes the focus outside the viewport is scrolled into it",
+          "[qt_quick][table]") {
+    Scene scene;
+    scene.window().resize(400, 300);
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    std::vector<ui::TableColumn> columns;
+    for (int at = 0; at < 8; ++at) {
+        columns.push_back({.label = "Column " + std::to_string(at), .width = ui::Sizing::fixed(20), .sortable = true});
+    }
+    table.table->setColumns(columns);
+    table.table->setOnSort([](std::size_t /*column*/, ui::HeaderClick /*click*/) {});
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*table.table);
+    auto const inView = [&item](QQuickItem const& header) {
+        qreal const left = header.mapToItem(&item, QPointF{0, 0}).x();
+        return left >= -1 && left + header.width() <= item.width() + 1;
+    };
+    QQuickItem& last = headerOf(*table.table, 7);
+    REQUIRE_FALSE(inView(last));
+    last.forceActiveFocus(Qt::TabFocusReason);
+    scene.settle();
+    CHECK(inView(last));
+    QQuickItem& first = headerOf(*table.table, 0);
+    first.forceActiveFocus(Qt::BacktabFocusReason);
+    scene.settle();
+    CHECK(inView(first));
+}
+
+// Mutation: `TableImpl` letting a focused row go without giving the focus to another (the window's content item has
+// it, and the arrows and the page's chords do nothing).
+TEST_CASE("qt_quick table: the focus of a row that is removed goes to a row that is still shown",
+          "[qt_quick][table]") {
+    Scene scene;
+    morph::reactive::Signal<std::vector<VirtualRow>> rows{scene.runtime(), mixedRows(5)};
+    ui::Mounted const mounted{
+        scene.runtime(), scene.backend(),
+        ui::table<VirtualRow>(
+            {{.label = "Name"}}, [&rows] { return rows.get(); }, [](VirtualRow const& row) { return ui::Key{row.id}; },
+            virtualRowCell, {.selectionMode = ui::SelectionMode::Single})};
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(mounted.root());
+    item.forceActiveFocus(Qt::TabFocusReason);
+    scene.key(Qt::Key_Down);
+    scene.key(Qt::Key_Down);
+    QQuickItem const* const row = scene.window().activeFocusItem();
+    REQUIRE(row != nullptr);
+    REQUIRE((row != &item && item.isAncestorOf(row)));
+    rows.mutate([](std::vector<VirtualRow>& all) { all.erase(all.begin(), all.begin() + 3); });
+    scene.settle();
+    QQuickItem const* const focused = scene.window().activeFocusItem();
+    REQUIRE(focused != nullptr);
+    CHECK((focused == &item || item.isAncestorOf(focused)));
+}
