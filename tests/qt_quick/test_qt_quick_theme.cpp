@@ -461,6 +461,29 @@ TEST_CASE("qt_quick theme: a bundle's theme index applies its base and its surfa
     // A bundle without a theme restores the defaults.
     CHECK(morph::qt_quick::applyBundleTheme(scene.engine(), {}).empty());
     CHECK(theme->property("accent").value<QColor>() == QColor{"#1565c0"});
+    // So does it for a surface the bundle had styled, by a theme that names none.
+    CHECK(sidebar->property("surface").value<QColor>() == QColor{"#1f2430"});
+    CHECK(sidebar->property("accent").value<QColor>() != QColor{"#aa0055"});
+}
+
+// Mutation: let a backend's end write null to its engine's text measure while another backend lives.
+TEST_CASE("qt_quick theme: a backend's end leaves the text widths of another in its engine", "[qt_quick][engines]") {
+    Scene scene;
+    auto* const theme = scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+    REQUIRE(theme != nullptr);
+    {
+        QQuickItem page;
+        page.setParentItem(scene.window().contentItem());
+        morph::qt_quick::Backend const other{scene.engine(), page, {}};
+        REQUIRE(theme->property("textMeasure").value<QObject*>() != nullptr);
+    }
+    REQUIRE(theme->property("textMeasure").value<QObject*>() != nullptr);
+    auto text = scene.backend().createText(nullptr);
+    text->setText("several words that wrap");
+    scene.settle();
+    qreal const least = Scene::itemOf(*text).property("contentMinimumWidth").toReal();
+    CHECK(least > 0);
+    CHECK(least < Scene::itemOf(*text).implicitWidth());
 }
 
 // Mutation: skip `$root` in the token reader (warnBg keeps its default, and the tone's text colour goes with it).

@@ -1523,9 +1523,13 @@ constexpr std::string_view kSecondScreen = R"({
   "view": { "kind": "text", "testId": "second", "text": "Second" } })";
 
 /// Two screens of one module, with a search over both, a count of the module, and an inbox opening one of them.
-std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> searchBundle() {
+/// @param width Whether the screen "probe.width", the search's first hit, is served.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> searchBundleOf(bool width) {
     ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}, probe::searchCatalog()};
     for (auto const& [id, text] : {std::pair{"probe.width", kWidthScreen}, std::pair{"probe.second", kSecondScreen}}) {
+        if (!width && std::string_view{id} == "probe.width") {
+            continue;
+        }
         ui::CatalogEntry entry;
         entry.id = id;
         entry.title = id;
@@ -1563,7 +1567,48 @@ std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> searchBundle
     return served.build();
 }
 
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> searchBundle() { return searchBundleOf(true); }
+
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> searchBundleWithoutFirst() {
+    return searchBundleOf(false);
+}
+
 }  // namespace
+
+// Mutation: activate the tab that was active before the hits when the first of them is refused.
+TEST_CASE("Client shell: Shift Enter activates the first hit that opened when the first hit is refused",
+          "[client][shell][parts]") {
+    FakeAppContext context;
+    ui::testing::RecordingBackend backend;
+    client::LocalSource source{client::LocalApp{.name = "probe", .bundle = &searchBundleWithoutFirst},
+                               client::LocalSetup{}};
+    std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
+    source.open(context,
+                [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
+    REQUIRE(pumpUntil(context.owner(), [&opened] { return opened.has_value(); }));
+    REQUIRE(opened->has_value());
+    {
+        auto const shell = client::mountShell(context, backend, std::move(*opened), source,
+                                              client::ShellOptions{.startScreen = "probe.second", .onProblem = {}});
+        REQUIRE(pumpUntil(context.owner(), [&backend] { return !tabCaptions(backend).empty(); }));
+        auto const search = backend.find("TextInput", "testId", "shell_search");
+        REQUIRE(search.has_value());
+        backend.edit(*search, "s");
+        REQUIRE(pumpUntil(context.owner(),
+                          [&backend] { return backend.find("Text", "testId", "shell_search_busy").has_value(); }));
+        context.clock().advance(std::chrono::milliseconds{ui::kSearchPause});
+        REQUIRE(pumpUntil(context.owner(), [&backend] {
+            return backend.find("Button", "testId", "shell_search_hit_0_1").has_value();
+        }));
+        CHECK(backend.press(*search, "Shift+Enter"));
+        REQUIRE(pumpUntil(context.owner(), [&backend] { return tabCaptions(backend).contains(','); }));
+        auto const bars = backend.all("Tabs");
+        REQUIRE_FALSE(bars.empty());
+        CAPTURE(tabCaptions(backend));
+        CHECK(backend.prop(bars.front(), "selected") == "1");
+    }
+    source.close();
+}
 
 // Mutation: openTargets opens each hit once, so the last one opened stays the active tab.
 TEST_CASE("Client shell: Shift Enter opens every hit and the first one is the active tab", "[client][shell][parts]") {
@@ -1748,6 +1793,43 @@ TEST_CASE("a_development_reload_refuses_a_forged_id_and_the_chat_panels_id", "[c
                    "reload refused: document morph.chat at /: the catalog lists the id `morph.chat`"));
     CHECK(shown(rig.backend, "doc") != "impostor");
     CHECK(rig.backend.find("TextInput", "testId", "chat_input").has_value());
+}
+
+namespace {
+
+/// The screen "lims.x" over the search catalogue; with @p button, a button enabled by the permission for
+/// `Probe_Search`, which no other document names.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> permissionBundle(bool button) {
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}, probe::searchCatalog()};
+    ui::CatalogEntry entry;
+    entry.id = "lims.x";
+    std::string const text =
+        button ? R"({"vocab":"ui/1","id":"lims.x","models":{"probe":{"type":"Probe_Model"}},)"
+                 R"("mutations":{"find":{"model":"probe","action":"Probe_Search"}},)"
+                 R"("view":{"kind":"button","testId":"find","label":"Find","enabled":{"can":"find"}}})"
+               : limsDocument("lims.x", "honest");
+    if (auto added = served.addScreen(std::move(entry), text); !added) {
+        return std::unexpected(std::move(added.error()));
+    }
+    return served.build();
+}
+
+}  // namespace
+
+// Mutation: take the documents of a development reload without the permitted actions that came with them: the button
+// is disabled until the next sign-in.
+TEST_CASE("a_development_reload_brings_the_permissions_of_its_documents", "[client][shell][dev-reload]") {
+    ChatRig rig{true, [] { return permissionBundle(false); }, "lims.x", true};
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] { return shown(rig.backend, "doc") == "honest"; }));
+    auto bundle = permissionBundle(true);
+    INFO((bundle ? std::string{} : bundle.error().message()));
+    REQUIRE(bundle.has_value());
+    rig.source.redeploy(std::move(*bundle));
+    REQUIRE(pumpUntil(rig.context.owner(), [&rig] {
+        rig.context.clock().advance(std::chrono::seconds{1});
+        return rig.backend.find("Button", "testId", "find").has_value();
+    }));
+    CHECK(rig.backend.prop(*rig.backend.find("Button", "testId", "find"), "enabled") == "true");
 }
 
 // Mutation: drop the chat panel's id check in tryMount. The control clicks the same button aimed at another screen's

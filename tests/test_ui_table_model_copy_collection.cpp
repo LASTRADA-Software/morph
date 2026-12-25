@@ -245,6 +245,46 @@ TEST_CASE("display unit: the header menu writes the layout's units", "[ui][table
     CHECK(readJson(*screen, R"({"ref":"t.layout.units"})") == "null");
 }
 
+// Mutation: copy the display units when the table is mounted: the cell shows kg until the table is mounted again.
+TEST_CASE("display unit: the cells follow the unit the header menu chose", "[ui][table][config]") {
+    TableHarness h;
+    auto const screen = h.mount(doc(kTable));
+    replyDescribe(h, kindsDescription());
+    std::vector<std::string> const columns = lastQuery(h).columns.value_or(std::vector<std::string>{});
+    std::string names;
+    std::string cells;
+    for (std::string const& column : columns) {
+        std::string const comma = names.empty() ? "" : ",";
+        names += comma + '"' + column + '"';
+        cells += comma + (column == "weight" ? R"([15,10,"kg"])" : column == "id" ? "1" : "null");
+    }
+    h.reply(oldestOpen(h, "Table.samples"), R"({"revision":")" + morph::table::describe(kindsDescription()).revision +
+                                                R"(","columns":[)" + names + R"(],"keys":[1],"rows":[[)" + cells +
+                                                R"(]],"total":1,"offset":0})");
+    int const table = h.byTestId("Table", "t");
+    std::string const before = morph::ui::testing::cellText(h, 1, "weight");
+    REQUIRE(before.contains("kg"));
+    chooseMenu(h, table, 6, {"Display unit", "mass: g"});
+    CHECK(morph::ui::testing::cellText(h, 1, "weight").contains("1500"));
+    CHECK_FALSE(morph::ui::testing::cellText(h, 1, "weight").contains("kg"));
+    chooseMenu(h, table, 6, {"Display unit", "mass: g"});
+    CHECK(morph::ui::testing::cellText(h, 1, "weight") == before);
+}
+
+// Mutation: hand the filter menu a copy of the formatting the table was mounted with: "1.500" is one and a half.
+TEST_CASE("filter menu: a condition is read in the language of the moment", "[ui][table][config]") {
+    TableHarness h;
+    auto const screen = mountDescribed(h, kindsDescription(), doc(kTable));
+    int const table = h.byTestId("Table", "t");
+    h.session.setLocale("de");
+    h.settle();
+    clickFilter(h, table, 5);
+    chooseOption(h, "table_filter_op_1", "=");
+    typeInto(h, "table_filter_operand_1", "1.500,5");
+    pressButton(h, "table_filter_apply");
+    CHECK(readJson(*screen, R"({"ref":"t.filters.columns.dec.include"})") == R"([{"eq":"1500.5"}])");
+}
+
 // Mutation: the entry labelled with the reply's `text`.
 
 TEST_CASE("filter menu: the values list labels by the column's display", "[ui][table][config]") {

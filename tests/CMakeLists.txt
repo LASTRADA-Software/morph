@@ -485,6 +485,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_cov_c_ui_document_grids.cpp
     test_cov_c_ui_document_tables.cpp
     ui_table_model_support.cpp
+    test_ui_table_follows.cpp
     test_ui_table_model_window_rows.cpp
     test_ui_table_model_table_catalog.cpp
     test_ui_table_model_model_table.cpp

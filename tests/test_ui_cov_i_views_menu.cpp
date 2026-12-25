@@ -3,10 +3,13 @@
 // The saved view a table is arranged from: when the menu calls it modified, and what applying it again or saving it
 // under no name does.
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <memory>
 #include <morph/table/filter.hpp>
 #include <morph/table/state_store.hpp>
+#include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
 #include <utility>
@@ -125,4 +128,33 @@ TEST_CASE("covi views menu: a view saved under no name is not saved", "[covi][ui
         }
     }
     CHECK(saves == 0);
+}
+
+// Mutation: read the path against the views of the moment: with B added before it, the place of "Set as default" is
+// that of "Remove view", which takes B away.
+TEST_CASE("covi views menu: an entry of a menu opened before the views changed is the entry it showed",
+          "[covi][ui][table][state]") {
+    auto const store = std::make_shared<RecordingTableStateStore>(storeExecutor());
+    TableHarness h{store};
+    seedViews(h, *store);
+    auto const screen = h.mount(kNine);
+    int const table = h.backend.all("Table").front();
+    chooseMenu(h, table, std::nullopt, {"Views", "A"});
+    chooseMenu(h, table, std::nullopt, {"Views", "Save view…"});
+    h.backend.edit(h.byTestId("TextInput", "table_view_name"), "B");
+    h.settle();
+    std::vector<morph::ui::MenuEntry> const shown = menuOf(h, table, std::nullopt);
+    auto const views = std::ranges::find(shown, "Views", &morph::ui::MenuEntry::label);
+    REQUIRE(views != shown.end());
+    auto const entry = std::ranges::find(views->items, "Set as default", &morph::ui::MenuEntry::label);
+    REQUIRE(entry != views->items.end());
+    h.backend.click(h.byTestId("Button", "table_view_save"));
+    h.settle();
+    h.backend.chooseShownMenu(
+        table, std::nullopt,
+        {static_cast<std::size_t>(views - shown.begin()), static_cast<std::size_t>(entry - views->items.begin())});
+    h.settle();
+    std::vector<std::string> const labels = labelsOf(entryOf(menuOf(h, table, std::nullopt), "Views").items);
+    CHECK(std::ranges::contains(labels, "A"));
+    CHECK(std::ranges::contains(labels, "B"));
 }

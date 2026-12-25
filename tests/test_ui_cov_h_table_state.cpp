@@ -497,3 +497,36 @@ TEST_CASE("cov h state client: every call settles when the dispatcher throws, an
     auto const completed = watch(h, std::move(completion));
     CHECK(completed.failure == "execute threw");
 }
+
+// Mutation: answer a load from the kept copy whatever is on its way (the table opens with the arrangement before the
+// change, and its next save mixes the two); forget a change the store refused (nothing is sent on `retry`).
+TEST_CASE("cov h state session: a change not saved yet is what a table opened again shows, and is sent again",
+          "[covh][ui][state]") {
+    RowsFixture h;
+    auto store = std::make_shared<ScriptedStore>(h.owner);
+    TableStates states{store, h.owner, nullptr, 500ms};
+    states.keep(kKey, storedSortedBy("name"));
+    states.changed(kKey, sortedBy("id"), StateParts::Sort);
+    h.settle();
+    REQUIRE(store->saved.size() == 1);
+    auto const shown = [&] {
+        auto const outcome = watch(h, states.load(kKey));
+        REQUIRE(outcome.value.has_value());
+        REQUIRE(outcome.value->has_value());
+        return (*outcome.value)->json;
+    };
+    CHECK(shown().contains("\"id\""));  // its save is not answered yet
+    store->saves.at(0).reject(std::make_exception_ptr(std::runtime_error{"disconnected"}));
+    h.settle();
+    CHECK(shown().contains("\"id\""));
+    CHECK(store->saved.size() == 1);
+    states.retry();  // the connection is back
+    h.settle();
+    REQUIRE(store->saved.size() == 2);
+    CHECK(store->saved.back().contains("\"id\""));
+    store->saves.at(1).resolve(table::SaveResult{.outcome = table::SaveOutcome::Saved, .revision = "2", .reason = {}});
+    h.settle();
+    states.retry();
+    h.settle();
+    CHECK(store->saved.size() == 2);
+}

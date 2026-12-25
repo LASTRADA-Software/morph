@@ -3125,6 +3125,27 @@ TEST_CASE("qt_quick table: a cell that offers a detail draws its mark and asks f
     CHECK(asked == std::vector<std::pair<Key, std::size_t>>{{Key{std::int64_t{0}}, std::size_t{0}}});
 }
 
+// Mutation: draw a cell's tooltip with the attached ToolTip, whose content item reads markup.
+TEST_CASE("qt_quick table: a cell's tooltip shows markup as the characters it is", "[qt_quick][table]") {
+    QuickWindowFixture f{10, 3};
+    f.accents.set({{{0, 0}, ui::CellAccent{.tone = {}, .tooltip = "<b>4.2</b>", .invalid = false}}});
+    f.settle();
+    auto* const slot = itemNamed(*f.item(), QStringLiteral("cellAccent0"));
+    REQUIRE(slot != nullptr);
+    QTest::mouseMove(&f.scene.window(), QPoint{1, 1});
+    f.settle();
+    QTest::mouseMove(&f.scene.window(), Scene::centreOf(*slot));
+    f.settle();
+    QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 200);
+    f.settle();
+    auto const* const tip = slot->findChild<QObject*>(QStringLiteral("lazyTip"));
+    REQUIRE(tip != nullptr);
+    auto const* const content = tip->property("contentItem").value<QObject*>();
+    REQUIRE(content != nullptr);
+    CHECK(content->property("text").toString() == QStringLiteral("<b>4.2</b>"));
+    CHECK(content->property("textFormat").toInt() == static_cast<int>(Qt::PlainText));
+}
+
 // Mutations: a row's height recomputed from its realized cells each pass (it shrinks when the tall cell leaves);
 // measuring a table whose columns are all wrap:false (rowMeasures grows).
 TEST_CASE("qt_quick table: a row's height only grows while it is realized", "[qt_quick][heavy]") {
@@ -3216,6 +3237,25 @@ TEST_CASE("qt_quick table window: the select-all box selects the view through th
     f.scene.click(*box);
     REQUIRE_FALSE(f.ranges.empty());
     CHECK(f.ranges.back() == std::tuple{std::size_t{0}, std::size_t{99'999}, ui::SelectionChange::Extend});
+}
+
+// Mutation: leave the focus on a row's select box after its click, or leave it inside a row whose slot is given to
+// another key: Space then ticks a row the person never pointed at.
+TEST_CASE("qt_quick table window: the focus does not stay in a row that the window gives to another key",
+          "[qt_quick]") {
+    QuickWindowFixture f{100'000, 30, {.selection = ui::SelectionMode::Multiple, .selectColumn = true}};
+    QQuickItem* const row = f.item()->property("rowsHolder").value<QQuickItem*>()->childItems().value(3);
+    REQUIRE(row != nullptr);
+    auto* const box = itemNamed(*row, QStringLiteral("selectBox"));
+    REQUIRE(box != nullptr);
+    f.scene.click(*box);
+    CHECK(f.item()->hasActiveFocus());
+    box->forceActiveFocus(Qt::TabFocusReason);
+    f.scene.settle();
+    f.scrollRows(5'000);
+    f.settle();
+    f.settle();
+    CHECK_FALSE(box->hasActiveFocus());
 }
 
 // Mutation: Shift with an arrow over a source handled by the realized rows (no range reaches the mount).
@@ -3478,10 +3518,10 @@ namespace {
 // A grid of two specimens (`morph::test::grid::kSpecimens`) between two text inputs, `before` and `after`, on Qt
 // Quick. Its columns are every member in schema order: label 0, mass 1, volume 2, density 3, limit 4, note 5.
 struct QuickGrid {
-    QuickGrid() {
+    explicit QuickGrid(std::string_view schema = morph::test::grid::kSpecimens) {
         form = std::make_unique<morph::forms::FormSession>(
-            scene.runtime(), morph::test::formsengine::modelOf("Lims_RecordSpecimens", morph::test::grid::kSpecimens),
-            server.submitter(), server.fetcher(),
+            scene.runtime(), morph::test::formsengine::modelOf("Lims_RecordSpecimens", schema), server.submitter(),
+            server.fetcher(),
             morph::forms::FormSessionOptions{.locale = ui::localeFacts("de").numeric, .bcp47 = "de"});
         form->prefill(R"({"sampleId":1,"specimens":[{},{}]})");
         std::vector<ui::GridColumn> columns;
@@ -3576,6 +3616,53 @@ TEST_CASE("qt_quick grid: typing on a focused cell opens its editor, Tab walks a
     QQuickItem const* const focused = g.scene.window().activeFocusItem();
     REQUIRE(focused != nullptr);
     CHECK(focused->objectName() == QStringLiteral("after"));
+}
+
+// Mutation: pass over a cell's `stale` and `muted` when the row's cells are laid out.
+TEST_CASE("qt_quick grid: a stale cell and a muted one are drawn fainter than the others", "[qt_quick][grid]") {
+    QuickGrid g;
+    QQuickItem& row = g.rowAt(0);
+    auto const opacity = [&g](int column) { return g.cellAt(0, column).opacity(); };
+    REQUIRE(opacity(0) == 1.0);
+    auto const mark = [](bool stale, bool muted) {
+        return QVariantMap{{QStringLiteral("readOnly"), false},
+                           {QStringLiteral("modified"), false},
+                           {QStringLiteral("error"), false},
+                           {QStringLiteral("stale"), stale},
+                           {QStringLiteral("muted"), muted}};
+    };
+    QVariant const plain = row.property("cellMarks");
+    row.setProperty("cellMarks",
+                    QVariantMap{{QStringLiteral("0"), mark(true, false)}, {QStringLiteral("1"), mark(false, true)}});
+    g.scene.settle();
+    CHECK(opacity(0) < 1.0);
+    CHECK(opacity(1) < 1.0);
+    CHECK(opacity(5) == 1.0);
+    row.setProperty("cellMarks", plain);
+    g.scene.settle();
+    CHECK(opacity(0) == 1.0);
+    CHECK(opacity(1) == 1.0);
+}
+
+// Mutation: ask only the editor's own chords for Tab: Qt moves the focus on, out of the grid.
+TEST_CASE("qt_quick grid: Tab in the editor of a select, a date and a check box walks to the next cell",
+          "[qt_quick][grid]") {
+    QuickGrid g{R"({"type":"object","properties":{"specimens":{"type":"array","items":{"type":"object","properties":{
+      "state":{"type":["string","null"],"enum":["open","closed",null],"x-order":0},
+      "day":{"type":["string","null"],"format":"date","x-order":1},
+      "kept":{"type":["boolean","null"],"x-order":2},
+      "note":{"type":["string","null"],"x-order":3}}}}}})"};
+    auto& table = g.named(QStringLiteral("grid"));
+    for (auto const& [column, next] :
+         {std::pair{"state", "day"}, std::pair{"day", "kept"}, std::pair{"kept", "note"}}) {
+        CAPTURE(column);
+        g.grid.grid->focusCell(morph::test::grid::at(1, column));
+        g.scene.settle();
+        table.forceActiveFocus();
+        g.scene.key(Qt::Key_F2);
+        g.scene.key(Qt::Key_Tab);
+        CHECK(g.grid.grid->focus() == morph::test::grid::at(1, next));
+    }
 }
 
 // Mutation: refuse a one-character key name other than a letter or a digit (the row chords match nothing), or take

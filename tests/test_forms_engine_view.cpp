@@ -545,6 +545,36 @@ TEST_CASE("formView: opening a Choice whose options fetch failed fetches them ag
     }
 }
 
+// Mutation: draw a radio choice without the button that asks again: a group is never opened, so its options stay out.
+TEST_CASE("formView: a radio Choice whose options fetch failed offers to fetch them again", "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{
+      "mode":{"type":["integer","null"],"x-widget":"radio","x-order":0,
+      "x-optionsAction":"ListModes","x-optionValue":"id","x-optionLabel":"name"}}})";
+    Harness harness;
+    harness.server.optionsWith([](morph::test::formsengine::Call const&) { return std::nullopt; });
+    RecordingBackend backend;
+    auto const form = harness.session("Probe", kSchema);
+    ui::Mounted const view{harness.rt, backend, morph::forms::formView(*form)};
+    harness.settle();
+    auto const group = backend.find("Select", "testId", "field_mode");
+    auto const again = backend.find("Button", "testId", "retry_mode");
+    REQUIRE(group.has_value());
+    REQUIRE(again.has_value());
+    REQUIRE(backend.prop(*group, "style") == "Radio");
+    CHECK(backend.prop(*again, "visible") == "false");
+    harness.server.rejectFetch(0, "the connection is closed");
+    harness.settle();
+    CHECK(backend.prop(*again, "visible") == "true");
+    harness.server.optionsWith([](morph::test::formsengine::Call const&) {
+        return std::optional<std::string>{R"([{"id":1,"name":"Fast"},{"id":2,"name":"Slow"}])"};
+    });
+    backend.click(*again);
+    harness.settle();
+    CHECK(harness.server.fetches().size() == 2);
+    CHECK(backend.prop(*group, "options") == R"(["1":Fast,"2":Slow])");
+    CHECK(backend.prop(*again, "visible") == "false");
+}
+
 TEST_CASE("formView: a date-time control's draft and instant convert in the display zone", "[forms-engine][view]") {
     namespace engine = morph::forms::detail::engine;
     CHECK_FALSE(engine::draftInstant("2024-02-30", true, 0).has_value());

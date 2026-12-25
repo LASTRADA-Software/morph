@@ -225,6 +225,28 @@ TEST_CASE("rows table: before the backend reports a range, a page of focus is th
     CHECK(h.backend.focusCell(table).first == 10);  // Virtualization::overscan
 }
 
+// Mutation: move the focus by one place whatever row is there: Down from the last row of a group rests on the next
+// group's heading.
+TEST_CASE("rows table: the focus passes over a group's heading", "[ui][table]") {
+    TableHarness h;
+    auto const screen = h.mount(rowsDoc(
+        R"([{"id":"a","name":"x"},{"id":"b","name":"x"},{"id":"c","name":"y"},{"id":"d","name":"y"}])",
+        R"(,"group":{"by":{"row":"name"},"heading":{"kind":"text","text":{"fn":"format","args":["{0}",{"row":"count"}]}}})"));
+    int const table = tableOf(h);
+    auto const move = [&](morph::ui::FocusMove step) {
+        h.backend.focusMove(table, step);
+        h.settle();
+        return h.backend.focusCell(table).first;
+    };
+    // The view's rows: the heading of x, a, b, the heading of y, c, d.
+    CHECK(move(morph::ui::FocusMove::First) == 1);
+    CHECK(move(morph::ui::FocusMove::Down) == 2);
+    CHECK(move(morph::ui::FocusMove::Down) == 4);
+    CHECK(move(morph::ui::FocusMove::Up) == 2);
+    CHECK(move(morph::ui::FocusMove::Up) == 1);
+    CHECK(move(morph::ui::FocusMove::Up) == 1);
+}
+
 // Mutation: `setGroup` given an empty unit table (1 kg and 1000 g are two runs).
 
 TEST_CASE("value rows source: a group's quantities are compared through the screen's units", "[ui][table]") {

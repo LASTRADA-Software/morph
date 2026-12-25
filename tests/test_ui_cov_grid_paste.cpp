@@ -332,3 +332,28 @@ TEST_CASE("cov grid rows: with every row filtered away the grid has no focused c
     f.grid->press("Ctrl+-");
     CHECK(f.form->field("specimens").rows().size() == 2);
 }
+
+// Mutation: write a choice's pasted text as its value when no options were fetched, and leave it at that: the label
+// stays the draft, and the body would send "Copper" for grade 7.
+TEST_CASE("cov grid paste: an option's label pasted before the options are fetched becomes its value",
+          "[ui][grid][cov]") {
+    constexpr std::string_view kGrades = R"({"type":"object","title":"Grades","properties":{
+      "rows":{"type":"array","title":"Rows","x-order":0,"items":{"type":"object","properties":{
+        "grade":{"type":["integer","null"],"title":"Grade","x-optionsAction":"Lims_ListGrades",
+                 "x-optionValue":"id","x-optionLabel":"name"}}}}}})";
+    std::vector<morph::ui::GridColumn> columns;
+    columns.push_back(morph::ui::GridColumn{.id = "grade", .label = "Grade", .field = "grade", .value = {}});
+    GridFixture f{morph::test::grid::GridSpec{.schema = std::string{kGrades},
+                                              .body = R"({"rows":[{},{}]})",
+                                              .array = "rows",
+                                              .columns = std::move(columns),
+                                              .options = {}}};
+    f.h.server.optionsWith([](auto const&) {
+        return std::optional<std::string>{R"([{"id":3,"name":"Steel"},{"id":7,"name":"Copper"}])"};
+    });
+    f.grid->focusCell(at(1, "grade"));
+    f.grid->paste("Copper\n9\n");
+    f.h.settle();
+    CHECK(f.json("rows[0].grade") == "7");
+    CHECK_FALSE(f.form->field("rows[0].grade").error().peek().has_value());
+}

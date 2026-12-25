@@ -1007,6 +1007,32 @@ TEST_CASE("qt_quick containers: a drag cannot take a splitter pane past its maxi
     CHECK(queueItem.width() <= (20 * unit) + 0.6);
 }
 
+// Mutation: share the room by weight once: what the first pane's bound gives back is left blank after the last pane,
+// and what it takes pushes the last pane past the edge.
+TEST_CASE("qt_quick containers: what a bounded stretch pane leaves or takes is shared by the others", "[qt_quick]") {
+    struct Bounds {
+        int room;
+        std::optional<int> least;
+        std::optional<int> most;
+        int first;
+    };
+    auto const& c = GENERATE(values<Bounds>({{100, std::nullopt, 20, 20}, {60, 40, std::nullopt, 40}}));
+    CAPTURE(c.room);
+    Scene scene;
+    auto splitter = scene.backend().createSplitter(nullptr, ui::Axis::Horizontal);
+    splitter->setLayout({.width = ui::Sizing::fixed(c.room), .height = ui::Sizing::fixed(10)});
+    auto first = scene.backend().createStack(splitter.get(), ui::Axis::Vertical);
+    auto second = scene.backend().createStack(splitter.get(), ui::Axis::Vertical);
+    first->setLayout({.width = ui::Sizing::stretch(), .minWidth = c.least, .maxWidth = c.most});
+    second->setLayout({.width = ui::Sizing::stretch()});
+    scene.settle();
+    QQuickItem const& whole = Scene::itemOf(*splitter);
+    QQuickItem const& last = Scene::itemOf(*second);
+    qreal const unit = whole.width() / c.room;
+    CHECK(std::abs(Scene::itemOf(*first).width() - (c.first * unit)) < 1);
+    CHECK(std::abs(last.mapToItem(&whole, QPointF{last.width(), 0}).x() - whole.width()) < 1);
+}
+
 // A bar `pinned` writes is a padded column on the `bar` surface in a divided column: it is filled with the surface
 // colour and a hairline in the divider colour separates it from the content.
 TEST_CASE("qt_quick containers: a pinned bar is drawn on the bar surface with a rule above it", "[qt_quick]") {

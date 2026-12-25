@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <memory>
 #include <morph/ui/route_history.hpp>
 #include <morph/ui/testing/memory_history.hpp>
 #include <optional>
@@ -123,6 +124,29 @@ TEST_CASE("An open that destroys its route history is safe", "[ui][route-history
     history->shown("a");
     REQUIRE(memory.back());
     CHECK_FALSE(history.has_value());
+}
+
+// Mutation: call the member itself: what the callback captured ends with the history, while the callback still runs.
+TEST_CASE("An open that destroys its route history keeps its captures until it returns", "[ui][route-history]") {
+    MemoryHistory memory;
+    std::optional<RouteHistory> history;
+    bool held = false;
+    auto token = std::make_shared<int>(1);
+    std::weak_ptr<int> const watched = token;
+    history.emplace(memory, [&history, &held, &watched, token](std::string const&) {
+        // Read before the history goes: without a copy of the callback these captures go with it.
+        bool& out = held;
+        std::weak_ptr<int> const& seen = watched;
+        history.reset();
+        out = !seen.expired();
+    });
+    token.reset();
+    history->shown("start");
+    history->shown("a");
+    REQUIRE(memory.back());
+    CHECK_FALSE(history.has_value());
+    CHECK(held);
+    CHECK(watched.expired());
 }
 
 // Mutation: replace on every shown during a pop (the redirect overwrites the entry it was redirected from).
