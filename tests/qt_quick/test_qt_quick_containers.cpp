@@ -2393,9 +2393,9 @@ TEST_CASE("qt_quick containers: tabs that do not fit go into a More menu that ch
     REQUIRE(popup != nullptr);
     CHECK(popup->property("visible").toBool());
     QQuickItem* entry = nullptr;
-    auto const* const menuContent = popup->property("contentItem").value<QQuickItem*>();
+    auto* const menuContent = popup->property("contentItem").value<QQuickItem*>();
     REQUIRE(menuContent != nullptr);
-    for (QQuickItem* const candidate : menuContent->childItems()) {
+    for (QQuickItem* const candidate : Scene::itemsOf(*menuContent, "QQuickItemDelegate")) {
         if (candidate->objectName() == QStringLiteral("moreEntry") &&
             candidate->property("text").toString() == QStringLiteral("Audit trail")) {
             entry = candidate;

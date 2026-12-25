@@ -23,12 +23,15 @@ MorphWidget {
     Accessible.ignored: root.accessibleName === ""
 
     // What the content asks for at this width, in pixels.
-    readonly property real contentHeight: column.implicitHeight
+    readonly property real contentHeight: column.naturalHeight
     onContentHeightChanged: root.fire("content", root.contentHeight)
 
-    ColumnLayout {
+    // As tall as its content, so the children are packed at the top of a taller region; one that stretches takes the
+    // region's whole height.
+    MorphShareColumn {
         id: column
-        anchors.fill: parent
+        width: parent.width
+        height: column.stretches ? parent.height : column.naturalHeight
         spacing: 0
     }
 

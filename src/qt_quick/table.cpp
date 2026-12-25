@@ -26,6 +26,7 @@
 
 #include "qt_quick/kinds.hpp"
 #include "qt_quick/settler.hpp"
+#include "qt_quick/table_accessible.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -135,7 +136,15 @@ TableImpl::TableImpl(Context& context, ui::ContainerWidget* parent)
                                       Q_ARG(QVariant, shown));
         }
     });
+    relay().on(QStringLiteral("cellFocus"), [this](QVariant const&) {
+        if (item() != nullptr) {
+            reportFocusCell(*item());
+        }
+    });
     relay().on(QStringLiteral("menuChoose"), [this](QVariant const& payload) {
+        if (!reachable()) {
+            return;
+        }
         QVariantMap const map = payload.toMap();
         qlonglong const column = map.value(QStringLiteral("column")).toLongLong();
         std::vector<std::size_t> path;
@@ -231,7 +240,15 @@ TableImpl::TableImpl(Context& context, ui::ContainerWidget* parent)
         }
         std::optional<int> units;
         if (QVariant const width = map.value(QStringLiteral("width")); width.isValid() && !width.isNull()) {
-            double const unit = read("measureUnit").toDouble();
+            // The mount turns the units back with the column's own unit, a monospace column's being the monospace
+            // face's.
+            bool const mono = read("columns")
+                                  .toList()
+                                  .value(static_cast<qsizetype>(column))
+                                  .toMap()
+                                  .value(QStringLiteral("role"))
+                                  .toInt() == static_cast<int>(ui::TextRole::Mono);
+            double const unit = read(mono ? "measureMonoUnit" : "measureUnit").toDouble();
             double const content = width.toDouble() - read("measurePadding").toDouble();
             units = unit > 0 ? std::max(1, static_cast<int>(std::lround(content / unit))) : 1;
         }
@@ -283,6 +300,9 @@ void TableImpl::setSelectionMode(ui::SelectionMode mode) {
 
 void TableImpl::setRowKey(ui::Widget& row, ui::Key const& key) {
     if (auto* const tableRow = dynamic_cast<TableRowImpl*>(&row)) {
+        if (tableRow->key() && *tableRow->key() != key) {
+            takeFocusFrom(tableRow->item());
+        }
         tableRow->setKey(key);
         mark(*tableRow);
     }
@@ -428,7 +448,12 @@ void TableImpl::openCellMenu(TableRowImpl const& row, std::size_t column) {
     // A row already selected keeps the selection, so the menu acts on every selected row.
     if (_mode != ui::SelectionMode::None && !marked(row)) {
         _anchor = key;
+        // The selection's handler may destroy this table.
+        QPointer<QQuickItem> const alive{item()};
         select({key}, ui::SelectionChange::Replace);
+        if (alive == nullptr) {
+            return;
+        }
     }
     auto const entries = _cellMenu;
     QVariantList const shown = menuEntries(entries(key, column));
@@ -635,6 +660,9 @@ void TableImpl::setFocusCell(std::size_t viewRow, std::size_t column) {
     if (item() != nullptr) {
         QMetaObject::invokeMethod(item(), "showFocusCell", Qt::DirectConnection);
     }
+    if (item() != nullptr) {
+        reportFocusCell(*item());
+    }
 }
 
 void TableImpl::setOnFocusMove(std::function<void(ui::FocusMove)> handler) { _onFocusMove = std::move(handler); }
@@ -654,6 +682,20 @@ void TableImpl::setOnFocusOut(std::function<void()> onFocusOut) {
     write("reportsFocusOut", static_cast<bool>(_onFocusOut));
 }
 
+// Focus on @p inside, or on anything in it, goes to the table.
+void TableImpl::takeFocusFrom(QQuickItem const* inside) {
+    QQuickWindow const* const window = item() != nullptr ? item()->window() : nullptr;
+    if (inside == nullptr || window == nullptr) {
+        return;
+    }
+    for (QQuickItem const* at = window->activeFocusItem(); at != nullptr; at = at->parentItem()) {
+        if (at == inside) {
+            item()->forceActiveFocus(Qt::OtherFocusReason);
+            return;
+        }
+    }
+}
+
 // The editor is placed as a cell of its column is, over the cell, which is covered while it is open; the row's
 // `editorColumn` says which column and `editorItem` the editor, whose own popups the table's focus watch counts as
 // inside the table. An editor that holds the focus when it closes gives it back to the table, so the next key reaches
@@ -667,15 +709,7 @@ void TableImpl::setCellEditor(ui::Widget& row, std::size_t column, ui::Widget* e
     ItemBase* const shown = editor != nullptr ? baseOf(*editor) : nullptr;
     if (shown == nullptr) {
         QPointer<QQuickItem> const closing = _editors.take(tableRow);
-        QQuickWindow const* const window = item() != nullptr ? item()->window() : nullptr;
-        bool held = false;
-        for (QQuickItem const* at = window != nullptr ? window->activeFocusItem() : nullptr;
-             at != nullptr && closing != nullptr; at = at->parentItem()) {
-            held = held || at == closing.data();
-        }
-        if (held && item() != nullptr) {
-            item()->forceActiveFocus(Qt::OtherFocusReason);
-        }
+        takeFocusFrom(closing.data());
     } else if (shown->item() != nullptr) {
         _editors.insert(tableRow, QPointer<QQuickItem>{shown->item()});
     }
@@ -746,6 +780,10 @@ void TableImpl::setOnSelectRange(
 void TableImpl::setCounts(std::optional<std::int64_t> rows, std::size_t columns) {
     write("accessibleRowCount", static_cast<qlonglong>(rows.value_or(-1)));
     write("accessibleColumnCount", static_cast<int>(columns));
+}
+
+void TableImpl::setHighlightedRow(std::optional<std::size_t> viewRow) {
+    write("highlightedRow", viewRow ? static_cast<int>(*viewRow) : -1);
 }
 
 void TableImpl::scrollToRow(std::size_t viewRow) {
@@ -826,7 +864,39 @@ void TableImpl::adopted(ItemBase& child) {
 
 void TableImpl::moved() { rowsChanged(); }
 
+// A row that goes with the keyboard focus in it leaves the focus in the table: on the row that takes its place, or in
+// a table that holds only part of its rows on the table itself, since the row may only have been scrolled away.
+void TableImpl::passFocusOn(ItemBase const& leaving) {
+    if (item() == nullptr || leaving.item() == nullptr || leaving.item()->window() == nullptr) {
+        return;
+    }
+    QQuickItem const* at = leaving.item()->window()->activeFocusItem();
+    while (at != nullptr && at != leaving.item()) {
+        at = at->parentItem();
+    }
+    if (at == nullptr) {
+        return;
+    }
+    QQuickItem* next = nullptr;
+    if (!read("virtualized").toBool()) {
+        bool passed = false;
+        for (ItemBase const* const row : children()) {
+            if (row == &leaving) {
+                passed = true;
+            } else if (row->item() != nullptr && row->item()->isVisible() && !passive(*row)) {
+                next = row->item();
+                if (passed) {
+                    break;
+                }
+            }
+        }
+    }
+    QMetaObject::invokeMethod(item(), "keepFocus", Qt::DirectConnection,
+                              Q_ARG(QVariant, QVariant::fromValue<QObject*>(next)));
+}
+
 void TableImpl::releasing(ItemBase& child) noexcept {
+    passFocusOn(child);
     _spans.erase(&child);
     _editors.remove(dynamic_cast<TableRowImpl const*>(&child));
     // The widget hides its item as it goes, which has the next settle count the rows again and rescan its cells'
@@ -874,7 +944,16 @@ void TableImpl::planSpans() {
     if (overSource) {
         std::erase_if(rows, [](TableRowImpl const* row) { return !row->viewRow().has_value(); });
         std::ranges::sort(rows, {}, [](TableRowImpl const* row) { return row->viewRow().value_or(0); });
-        order = _columnOrder;
+        // By every visible column, not by the ones realized now: a span's first column may be scrolled away from the
+        // rest of it.
+        for (QVariant const& column : read("visibleColumns").toList()) {
+            order.push_back(static_cast<std::size_t>(column.toULongLong()));
+        }
+        if (order.empty()) {
+            order.resize(static_cast<std::size_t>(read("columns").toList().size()));
+            // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
+            std::iota(order.begin(), order.end(), std::size_t{0});
+        }
     }
     if (order.empty()) {
         std::size_t columns = 0;
@@ -882,7 +961,8 @@ void TableImpl::planSpans() {
             columns = std::max(columns, row->children().size());
         }
         order.resize(columns);
-        std::ranges::iota(order, std::size_t{0});
+        // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
+        std::iota(order.begin(), order.end(), std::size_t{0});
     }
     std::vector<QVariantList> plans(rows.size());
     std::vector<QVariantList> coveredColumns(rows.size());
@@ -1304,7 +1384,21 @@ void TableRowImpl::setAccent(std::size_t column, ui::CellAccent const& accent) {
                             {QStringLiteral("invalid"), accent.invalid},
                             {QStringLiteral("detail"), accent.detail}};
     }
-    if (setEntry(_accents, QString::number(column), entry)) {
+    // A detail offered anew is asked for anew: the turn tells it from the one offered before, which the cell may still
+    // be waiting for.
+    QString const place = QString::number(column);
+    if (accent.detail) {
+        QVariantMap const before = _accents.value(place).toMap();
+        if (!before.value(QStringLiteral("detail")).toBool()) {
+            ++_detailTurn;
+        }
+        QVariantMap map = entry.toMap();
+        map.insert(QStringLiteral("turn"), before.value(QStringLiteral("detail")).toBool()
+                                               ? before.value(QStringLiteral("turn"))
+                                               : QVariant{_detailTurn});
+        entry = map;
+    }
+    if (setEntry(_accents, place, entry)) {
         writeCellsLater();
     }
 }

@@ -122,6 +122,8 @@ MorphWidget {
     // draws, `[firstRow, rowCount, firstPosition, positionCount]` in view rows and visible places, empty for none.
     property bool selectsCells: false
     property var cellRect: []
+    // The view row a linked view highlights, neither selected nor focused; -1 for none. C++ writes it.
+    property int highlightedRow: -1
 
     // Reports a rectangle by its corners' view rows and visible places.
     function selectCells(anchorRow: int, anchorPosition: int, focusRow: int, focusPosition: int) {
@@ -152,6 +154,16 @@ MorphWidget {
 
     // The column whose cells lie under `x`, in the rows' coordinates; -1 for none.
     function columnAtX(x: real): int {
+        if (root.arranged) {
+            // The pinned columns come first in the window, and one scrolled under them is not the one that shows.
+            for (let at = 0; at < root.windowColumns.length; ++at) {
+                const entry = root.windowColumns[at]
+                const left = root.lead + entry.offset + (at < root.pinnedShown ? root.scrollX : 0)
+                if (x >= left && x < left + entry.width)
+                    return entry.column
+            }
+            return -1
+        }
         for (let column = 0; column < root.columns.length; ++column) {
             const box = root.columnBox(column)
             if (box !== null && root.placeOf(column) >= 0 && x >= box.x && x < box.x + box.width)
@@ -169,25 +181,66 @@ MorphWidget {
         const places = root.visibleColumns.length > 0 ? root.visibleColumns.length : root.columns.length
         if (places === 0)
             return -1
-        const first = root.columnBox(root.columnAtPlace(0))
-        return first !== null && x < first.x ? 0 : places - 1
+        // The first column may be scrolled out of the window: then a point left of the first scrolled column drawn is on
+        // its side.
+        const firstDrawn = root.columnBox(root.columnAtPlace(0))
+                           ?? root.columnBox(root.windowColumns[root.pinnedShown]?.column ?? -1)
+        return firstDrawn !== null && x < firstDrawn.x ? 0 : places - 1
     }
 
-    // The rectangle `cellRect` names, in the rows' coordinates; null while it is empty or none of its columns is
-    // drawn.
-    function cellRectBox(): var {
+    // Where the header draws a run of columns, `count` of them from the visible place `first` on: a run of scrolled
+    // columns starts where it comes out from under the pinned ones; `left` is -1 for a run not drawn.
+    function runSpan(first: int, count: int): var {
+        let left = -1
+        let right = -1
+        let pinned = false
+        for (let column = 0; column < root.columns.length; ++column) {
+            const place = root.placeOf(column)
+            const box = root.columnBox(column)
+            if (!box || place < first || place >= first + count)
+                continue
+            left = left < 0 ? box.x : Math.min(left, box.x)
+            right = Math.max(right, box.x + box.width)
+            pinned = pinned || root.isPinned(column)
+        }
+        if (!pinned)
+            left = left < 0 ? -1 : Math.max(left, root.pinnedCover)
+        return left < 0 || right <= left ? {"left": -1, "right": -1} : {"left": left, "right": right}
+    }
+    // Whether `column` is drawn among the pinned columns.
+    function isPinned(column: int): bool {
+        return root.arranged && (root.windowPlaces[column] ?? root.pinnedShown) < root.pinnedShown
+    }
+    // Where the scrolled columns come out from under the pinned ones and the strip before them, in the rows' and the
+    // header's coordinates; 0 without a pinned column, as nothing is covered then.
+    readonly property real pinnedCover: root.arranged && root.pinnedShown > 0
+                                        ? root.lead + root.scrollX + root.pinnedEdge : 0
+
+    // Gives the table the focus a click in it asks for, unless something in it has the focus.
+    function takeFocus() {
+        if (!root.encloses(root.Window.activeFocusItem))
+            root.forceActiveFocus(Qt.MouseFocusReason)
+    }
+
+    // The part of the rectangle `cellRect` names over the scrolled columns, or over the pinned ones, in the rows'
+    // coordinates; null while it is empty or none of those columns is drawn. The scrolled part ends where it passes
+    // under the pinned columns.
+    function cellRectBox(pinned: bool): var {
         if (root.cellRect.length !== 4)
             return null
         let left = Infinity
         let right = -Infinity
         for (let place = root.cellRect[2]; place < root.cellRect[2] + root.cellRect[3]; ++place) {
-            const box = root.columnBox(root.columnAtPlace(place))
-            if (box !== null) {
+            const column = root.columnAtPlace(place)
+            const box = root.columnBox(column)
+            if (box !== null && root.isPinned(column) === pinned) {
                 left = Math.min(left, box.x)
                 right = Math.max(right, box.x + box.width)
             }
         }
-        if (left > right)
+        if (!pinned && root.pinnedShown > 0)
+            left = Math.max(left, root.pinnedCover)
+        if (left >= right)
             return null
         const top = root.rowTop(root.cellRect[0])
         return {"x": left, "y": top, "width": right - left,
@@ -203,8 +256,26 @@ MorphWidget {
         return filterable && root.filteredColumns[String(column)] === true ? label + ", filtered" : label
     }
 
+    // Whether a press at @p x in the header @p label is that header's own: not on its resize edge or its filter button,
+    // not where the pinned columns cover it, and not under the `⋯`.
+    function headerTakes(label: Item, x: real, pinned: bool, edge: Item, filterButton: Item): bool {
+        if ((edge.visible && x >= edge.x) || (filterButton.visible && x >= filterButton.x))
+            return false
+        const at = label.mapToItem(headerArea, x, 0).x
+        if (tableMenuButton.visible && at >= tableMenuButton.x)
+            return false
+        return pinned || at >= root.pinnedCover
+    }
+    // `ui::TextRole::Mono`, as C++ writes a column's role.
+    readonly property int kMonoRole: 6
+    // The units a column's width is counted in: a monospace column's are the monospace face's.
+    function unitOf(column: int): real {
+        return root.columns[column]?.role === root.kMonoRole ? root.measureMonoUnit : root.measureUnit
+    }
+
     // The keys of a focused header: Shift with Enter or Space extends the sort, Ctrl+Shift with Left or Right moves
-    // the column a place, Shift+F10 or the menu key opens its menu.
+    // the column a place, Alt+Shift with Left or Right narrows or widens it by a unit and Alt+Shift with Backspace gives
+    // it its declared width again, Shift+F10 or the menu key opens its menu.
     function headerKey(event: var, column: int, sortable: bool): bool {
         const mods = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
         if (root.copies && event.key === Qt.Key_C && mods === Qt.ControlModifier) {
@@ -224,9 +295,19 @@ MorphWidget {
             const count = root.visibleColumns.length > 0 ? root.visibleColumns.length : root.columns.length
             const target = event.key === Qt.Key_Left ? place - 1 : place + 1
             if (place >= 0 && target >= 0 && target < count) {
-                root.movedHeader = column
                 root.fire("columnMove", {"column": column, "position": target})
             }
+            return true
+        }
+        if (root.resizable && mods === (Qt.AltModifier | Qt.ShiftModifier)
+                && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_Backspace)) {
+            const box = root.columnBox(column)
+            if (event.key === Qt.Key_Backspace)
+                root.fire("columnResize", {"column": column, "width": null})
+            else if (box !== null)
+                root.fire("columnResize", {"column": column,
+                                           "width": Math.max(1, box.width + (event.key === Qt.Key_Left ? -1 : 1)
+                                                                            * root.unitOf(column))})
             return true
         }
         if (root.hasMenu && ((event.key === Qt.Key_F10 && mods === Qt.ShiftModifier) || event.key === Qt.Key_Menu)) {
@@ -236,26 +317,43 @@ MorphWidget {
         return false
     }
 
-    // The column a header key just moved, or -1. Its header is made again when the order changes, which drops the
-    // focus; the focus goes to the new header, for the next key, unless something else has taken it meanwhile.
-    property int movedHeader: -1
-    function refocusMovedHeader() {
-        if (root.movedHeader < 0)
-            return
-        Qt.callLater(() => {
-            const column = root.movedHeader
-            root.movedHeader = -1
-            const focused = root.Window.activeFocusItem
-            // The focus a destroyed header leaves falls to a focus scope inside the table or around it; focus taken
-            // elsewhere meanwhile is left where it is.
-            if (column < 0 || (focused && !root.encloses(focused) && !root.enclosedBy(focused)))
+    // The column of the header that held the focus when the headers were made again, and its visible place; -1 for none.
+    // The headers are made again when the columns or the window over them change, which drops the focus; it goes to the
+    // column's new header, or to the one now at its place when the column is hidden, for the next key.
+    property int lostHeader: -1
+    property int lostPlace: -1
+    // Whether the focus is being put back, which scrolls nothing.
+    property bool restoringFocus: false
+    function headerRemoved(header: Item, column: int) {
+        for (let at = root.Window.activeFocusItem; at; at = at.parent) {
+            if (at === header) {
+                root.lostHeader = column
+                root.lostPlace = root.headerPlaces[column] ?? -1
+                Qt.callLater(root.refocusHeader)
                 return
-            const header = root.headerItem(column)
-            if (header)
-                header.forceActiveFocus(Qt.TabFocusReason)
-        })
+            }
+        }
     }
-    onVisibleColumnsChanged: root.refocusMovedHeader()
+    // Each column's visible place when its header was last given one.
+    property var headerPlaces: ({})
+    function refocusHeader() {
+        const lost = root.lostHeader
+        root.lostHeader = -1
+        const focused = root.Window.activeFocusItem
+        // The focus a destroyed header leaves falls to a focus scope inside the table or around it; focus taken
+        // elsewhere meanwhile is left where it is.
+        if (lost < 0 || (focused && !root.encloses(focused) && !root.enclosedBy(focused)))
+            return
+        const last = (root.visibleColumns.length > 0 ? root.visibleColumns.length : root.columns.length) - 1
+        const column = root.placeOf(lost) >= 0 ? lost : root.columnAtPlace(Math.max(0, Math.min(root.lostPlace, last)))
+        const header = column >= 0 ? root.headerItem(column) : null
+        root.restoringFocus = true
+        if (header && header.activeFocusOnTab)
+            header.forceActiveFocus(Qt.TabFocusReason)
+        else if (root.sourceRows)
+            root.forceActiveFocus(Qt.OtherFocusReason)
+        root.restoringFocus = false
+    }
 
     // Whether `item` is the table or one of its items.
     function encloses(item: Item): bool {
@@ -338,20 +436,14 @@ MorphWidget {
             menuPlacement.place(configMenu, configMenu.anchorItem)
     }
 
-    // The drop of a header dragged to @p x in the header's own coordinates: a move to the place of the header there.
+    // The drop of a header let go at @p sceneX: a move to the place of the column drawn there.
     function dropHeader(column: int, sceneX: real) {
-        for (let other = 0; other < root.columns.length; ++other) {
-            const item = root.headerItem(other)
-            if (!item || other === column || !item.visible)
-                continue
-            const at = item.mapFromItem(null, sceneX, 0)
-            if (at.x >= 0 && at.x < item.width) {
-                const place = root.placeOf(other)
-                if (place >= 0)
-                    root.fire("columnMove", {"column": column, "position": place})
-                return
-            }
-        }
+        const other = root.columnAtX(headerArea.mapFromItem(null, sceneX, 0).x)
+        if (other < 0 || other === column)
+            return
+        const place = root.placeOf(other)
+        if (place >= 0)
+            root.fire("columnMove", {"column": column, "position": place})
     }
     // Whether the user can select several rows; C++ writes it with the selection mode.
     property bool multiple: false
@@ -495,13 +587,51 @@ MorphWidget {
                     break
                 }
             }
-            // Focus in an open cell editor's own popup (a dropdown's list, a date picker) stays in the table; any
-            // other popup or dialog is outside it.
-            if (!within && focused && root.inEditorPopup(focused))
+            // Focus in an open cell editor's own popup (a dropdown's list, a date picker) or in the table's own header
+            // or cell menu stays in the table; any other popup or dialog is outside it.
+            if (!within && focused && (root.inEditorPopup(focused) || root.popupHolds(configMenu, focused, 0)))
                 within = true
             if (root.focusWithin && !within)
                 root.fire("focusOut", undefined)
             root.focusWithin = within
+        }
+    }
+    // A header, or a control in a cell, that takes the focus outside the table's own viewport is scrolled into it. The
+    // rows themselves are revealed as they are focused (`revealRow`, `showFocusCell`).
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() {
+            const focused = root.Window.activeFocusItem
+            if (focused && focused !== root && !root.restoringFocus && focused.visible)
+                root.revealControl(focused)
+        }
+    }
+    function revealControl(focused: Item) {
+        let inRows = false
+        let inHeader = false
+        let pinned = false
+        let isRow = false
+        for (let at = focused; at !== root; at = at.parent) {
+            if (!at)
+                return
+            const item = /** @type {any} */ (at)
+            inRows = inRows || at === flick.contentItem
+            inHeader = inHeader || at === headerArea
+            isRow = isRow || (at === focused && item.table === root)
+            pinned = pinned || item.pinned === true || (item.measuredIndex !== undefined && root.isPinned(item.measuredIndex))
+        }
+        if (isRow || !(inRows || inHeader))
+            return
+        if (hflick.interactive && !pinned) {
+            const left = focused.mapToItem(hflick.contentItem, 0, 0).x
+            const cover = root.pinnedCover > 0 ? root.lead + root.pinnedEdge : 0
+            const room = Math.max(1, hflick.width - cover - (inHeader ? root.menuReserve : 0))
+            hflick.contentX = Math.max(0, Math.min(Theme.revealedAt(hflick.contentX, room, left - cover, focused.width),
+                                                   hflick.contentWidth - hflick.width))
+        }
+        if (inRows && root.virtualized) {
+            const top = focused.mapToItem(flick.contentItem, 0, 0).y
+            flick.contentY = Math.max(0, Theme.revealedAt(flick.contentY, flick.height, top, focused.height))
         }
     }
     readonly property Item content: root.sourceRows ? rowsPlane : body
@@ -517,12 +647,20 @@ MorphWidget {
     property int windowEpoch: 0
     property string windowShape: ""
     onWindowColumnsChanged: {
-        root.refocusMovedHeader()
         const shape = root.windowColumns.map(entry => entry.column + ":" + Math.round(entry.width)).join(",")
         if (shape !== root.windowShape) {
             root.windowShape = shape
             ++root.windowEpoch
+            windowSettle.restart()
         }
+    }
+    // Whether the cells of the column window have had the time to take their content and widths since it last changed.
+    // Until then a cell reused from another column still measures what it held there, so a row that then measures
+    // shorter has not had its content changed, and keeps its height (`layoutRows`).
+    readonly property bool windowSettled: !windowSettle.running
+    Timer {
+        id: windowSettle
+        interval: 100
     }
     property int pinnedShown: 0
     // For tests and assistive technology: the window's size, its first scrolled column, and the header cells alive.
@@ -558,10 +696,6 @@ MorphWidget {
     readonly property real oneLineRowHeight: root.estimatedRowHeight
     // Each realized row's height by view row, and the mean of them, which a row not realized counts as.
     property var rowHeights: ({})
-    // By view row: the `windowEpoch` each height was last measured in, and the height it had when the column window
-    // last changed, under which it does not go while the window stays.
-    property var rowHeightEpochs: ({})
-    property var rowHeightFloors: ({})
     property real meanRowHeight: root.estimatedRowHeight
     // Test-only: how many cell heights the rows have measured for their own heights.
     property int rowMeasures: 0
@@ -863,7 +997,6 @@ MorphWidget {
     }
 
     onColumnsChanged: {
-        root.refocusMovedHeader()
         root.cachesReset = true
         root.toldWidths = []
         root.settleLater()
@@ -900,8 +1033,10 @@ MorphWidget {
     // A Tab stop: the focus goes on to the current row, or the first one.
     activeFocusOnTab: true
     onActiveFocusChanged: {
-        if (activeFocus && !root.sourceRows)
+        if (activeFocus && !root.sourceRows && !root.restoringFocus)
             root.focusRow(root.shownRows().includes(root.currentRow) ? root.currentRow : root.shownRows()[0])
+        if (activeFocus && root.sourceRows)
+            root.fire("cellFocus", undefined)
     }
 
     // Spanning cells: C++ resolves which row spans which columns (`spanPlan` on the origin row), and here the
@@ -978,6 +1113,20 @@ MorphWidget {
             row.forceActiveFocus(Qt.TabFocusReason)
             root.revealRow(row)
         }
+    }
+
+    // Called by C++ as the row that holds the focus goes: the focus goes to `row`, or to the table for null. Nothing
+    // scrolls.
+    function keepFocus(row: var) {
+        root.restoringFocus = true
+        const next = row as Item
+        if (next) {
+            root.currentRow = next
+            next.forceActiveFocus(Qt.OtherFocusReason)
+        } else {
+            root.forceActiveFocus(Qt.OtherFocusReason)
+        }
+        root.restoringFocus = false
     }
 
     // Home or End pressed in a virtualized table while the row it goes to is not realized yet; 0 for none.
@@ -1115,6 +1264,9 @@ MorphWidget {
             return false
         // Shift extends a selection only where it can hold several rows; in `Single` it moves the current row alone.
         const extend = shifted && root.multiple
+        // With no row to go to, Shift changes nothing: the selection stays as it is.
+        if (extend && next === at)
+            return true
         if (extend && at >= 0)
             rows[at].fire("anchor", undefined)
         root.focusRow(rows[next])
@@ -1208,20 +1360,7 @@ MorphWidget {
                     required property int index
                     required property var modelData
                     objectName: "band" + index
-                    readonly property var span: {
-                        let left = -1
-                        let right = -1
-                        for (let column = 0; column < root.columns.length; ++column) {
-                            const place = root.placeOf(column)
-                            const box = root.columnBox(column)
-                            if (!box || place < bandCell.modelData.first
-                                    || place >= bandCell.modelData.first + bandCell.modelData.count)
-                                continue
-                            left = left < 0 ? box.x : Math.min(left, box.x)
-                            right = Math.max(right, box.x + box.width)
-                        }
-                        return {"left": left, "right": right}
-                    }
+                    readonly property var span: root.runSpan(bandCell.modelData.first, bandCell.modelData.count)
                     visible: span.left >= 0
                     x: span.left
                     y: bandCell.modelData.level * root.headerLineHeight
@@ -1252,20 +1391,7 @@ MorphWidget {
                     id: groupCell
                     required property int index
                     required property var modelData
-                    readonly property var span: {
-                        let left = -1
-                        let right = -1
-                        for (let column = 0; column < root.columns.length; ++column) {
-                            const place = root.placeOf(column)
-                            const box = root.columnBox(column)
-                            if (!box || place < groupCell.modelData.first
-                                    || place >= groupCell.modelData.first + groupCell.modelData.count)
-                                continue
-                            left = left < 0 ? box.x : Math.min(left, box.x)
-                            right = Math.max(right, box.x + box.width)
-                        }
-                        return {"left": left, "right": right}
-                    }
+                    readonly property var span: root.runSpan(groupCell.modelData.first, groupCell.modelData.count)
                     visible: span.left >= 0
                     x: span.left
                     y: root.bandsHeight
@@ -1283,8 +1409,9 @@ MorphWidget {
                         text: groupCell.modelData.label
                         elide: Text.ElideRight
                     }
-                    ToolButton {
+                    MorphSmallButton {
                         id: groupFilter
+                        scheme: root.scheme
                         objectName: "groupFilter" + groupCell.index
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -1297,8 +1424,19 @@ MorphWidget {
             }
 
             // The table's menu: the `⋯` at the header's trailing end.
-            ToolButton {
+            // It lies over whichever header is scrolled there, so it is drawn on the surface.
+            Rectangle {
+                visible: tableMenuButton.visible
+                x: tableMenuButton.x
+                y: tableMenuButton.y
+                z: 2
+                width: tableMenuButton.width
+                height: tableMenuButton.height
+                color: root.scheme.surface
+            }
+            MorphSmallButton {
                 id: tableMenuButton
+                scheme: root.scheme
                 objectName: "tableMenuButton"
                 visible: root.hasMenu && root.showHeader
                 x: hflick.contentX + hflick.width - width
@@ -1313,6 +1451,9 @@ MorphWidget {
 
             Row {
                 id: header
+                // The strip stands beside the pinned columns, over what scrolls under them.
+                x: root.arranged && root.pinnedShown > 0 ? root.scrollX : 0
+                z: root.arranged && root.pinnedShown > 0 ? 1 : 0
                 y: root.groupRowHeight
                 // Once the columns are windowed, the header cells are placed in the header area, not in this row, which
                 // would otherwise have nothing to size to and leave the select-all box half above the table.
@@ -1324,6 +1465,16 @@ MorphWidget {
                     visible: root.selectColumn || root.selectsCells
                     width: root.lead
                     height: parent.height
+
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: root.arranged && root.pinnedShown > 0
+                        color: root.scheme.surface
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.AllButtons
+                        }
+                    }
 
                     CheckBox {
                         id: selectAllBox
@@ -1368,6 +1519,8 @@ MorphWidget {
                 Repeater {
                     id: headerLabels
                     model: root.arranged ? [] : root.columns
+                    onItemAdded: index => root.headerPlaces[index] = root.placeOf(index)
+                    onItemRemoved: (index, item) => root.headerRemoved(item, index)
 
                     // A sortable column's header is a Tab stop, and a click, Enter or Space on it asks to sort by
                     // the column; the table shows the sort it is given, never one of its own.
@@ -1394,7 +1547,7 @@ MorphWidget {
                             id: headerLabelSort
                             enabled: headerLabel.modelData.sortable === true
                             onTapped: {
-                                if (headerEdge.visible && headerLabelSort.point.position.x >= headerEdge.x)
+                                if (!root.headerTakes(headerLabel, headerLabelSort.point.position.x, true, headerEdge, headerFilter))
                                     return
                                 // In a table that selects cells a Ctrl-click selects the column's cells and sorts
                                 // nothing; a plain click and a Shift-click sort.
@@ -1411,26 +1564,31 @@ MorphWidget {
                         }
                         // In a table that selects cells, a Ctrl-click selects the column's cells.
                         TapHandler {
+                            id: headerLabelCells
                             enabled: root.selectsCells
                             acceptedModifiers: Qt.ControlModifier
-                            onTapped: root.selectColumnCells(headerLabel.index)
+                            onTapped: {
+                                if (!root.headerTakes(headerLabel, headerLabelCells.point.position.x, true, headerEdge, headerFilter))
+                                    return
+                                root.takeFocus()
+                                root.selectColumnCells(headerLabel.index)
+                            }
                         }
-                        DragHandler {
+                        MorphReleaseDrag {
                             id: headerMove
                             enabled: root.movable
                             yAxis.enabled: false
                             target: null
-                            onActiveChanged: {
-                                if (!active)
-                                    root.dropHeader(headerLabel.index, centroid.scenePosition.x)
-                            }
+                            onDropped: root.dropHeader(headerLabel.index, headerMove.releasedAtScene.x)
                         }
                         MorphTableHeaderEdge {
                             id: headerEdge
                             column: headerLabel.index
                             table: root
                         }
-                        ToolButton {
+                        MorphSmallButton {
+                            id: headerFilter
+                            scheme: root.scheme
                             objectName: "filter" + headerLabel.index
                             visible: headerLabel.modelData.filterable === true
                             anchors.right: parent.right
@@ -1458,6 +1616,12 @@ MorphWidget {
             Repeater {
                 id: windowHeader
                 model: root.arranged ? root.windowColumns : []
+                onItemAdded: (index, item) => {
+                    const column = root.windowColumns[index]?.column
+                    if (column !== undefined)
+                        root.headerPlaces[column] = root.placeOf(column)
+                }
+                onItemRemoved: (index, item) => root.headerRemoved(item, item.shownColumn)
 
                 Label {
                     id: windowLabel
@@ -1466,6 +1630,7 @@ MorphWidget {
                     readonly property var column: root.columns[modelData.column] ?? ({"label": "", "align": 1,
                                                                                        "sortable": false})
                     readonly property bool pinned: index < root.pinnedShown
+                    readonly property int shownColumn: modelData.column
                     objectName: "header" + modelData.column
                     x: root.lead + modelData.offset + (pinned ? root.scrollX : 0)
                     y: root.groupRowHeight
@@ -1489,7 +1654,7 @@ MorphWidget {
                         id: windowLabelSort
                         enabled: windowLabel.column.sortable === true
                         onTapped: {
-                            if (windowEdge.visible && windowLabelSort.point.position.x >= windowEdge.x)
+                            if (!root.headerTakes(windowLabel, windowLabelSort.point.position.x, windowLabel.pinned, windowEdge, windowFilter))
                                 return
                             // In a table that selects cells a Ctrl-click selects the column's cells and sorts nothing;
                             // a plain click and a Shift-click sort.
@@ -1500,31 +1665,43 @@ MorphWidget {
                         }
                     }
                     TapHandler {
+                        id: windowLabelMenu
                         acceptedButtons: Qt.RightButton
                         enabled: root.hasMenu
-                        onTapped: root.fire("menu", windowLabel.modelData.column)
+                        onTapped: {
+                            if (windowLabel.pinned
+                                    || windowLabel.x + windowLabelMenu.point.position.x >= root.pinnedCover)
+                                root.fire("menu", windowLabel.modelData.column)
+                        }
                     }
                     // In a table that selects cells, a Ctrl-click selects the column's cells.
                     TapHandler {
+                        id: windowLabelCells
                         enabled: root.selectsCells
                         acceptedModifiers: Qt.ControlModifier
-                        onTapped: root.selectColumnCells(windowLabel.modelData.column)
+                        onTapped: {
+                            if (!root.headerTakes(windowLabel, windowLabelCells.point.position.x, windowLabel.pinned, windowEdge, windowFilter))
+                                return
+                            root.takeFocus()
+                            root.selectColumnCells(windowLabel.modelData.column)
+                        }
                     }
-                    DragHandler {
+                    MorphReleaseDrag {
+                        id: windowMove
                         enabled: root.movable
                         yAxis.enabled: false
                         target: null
-                        onActiveChanged: {
-                            if (!active)
-                                root.dropHeader(windowLabel.modelData.column, centroid.scenePosition.x)
-                        }
+                        onDropped: root.dropHeader(windowLabel.modelData.column, windowMove.releasedAtScene.x)
                     }
                     MorphTableHeaderEdge {
                         id: windowEdge
                         column: windowLabel.modelData.column
                         table: root
+                        covered: !windowLabel.pinned && windowLabel.x + windowLabel.width <= root.pinnedCover
                     }
-                    ToolButton {
+                    MorphSmallButton {
+                        id: windowFilter
+                        scheme: root.scheme
                         objectName: "filter" + windowLabel.modelData.column
                         visible: windowLabel.column.filterable === true
                         anchors.right: parent.right
@@ -1538,11 +1715,16 @@ MorphWidget {
                     background: Rectangle {
                         visible: windowLabel.pinned
                         color: root.scheme.surface
+                        // A press on a pinned header stops here, not at the filter button or the edge of one beneath.
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.AllButtons
+                        }
                     }
                     topPadding: Theme.tableCellPaddingY
                     bottomPadding: Theme.tableCellPaddingY
                     leftPadding: Theme.tableCellPaddingX
-                    rightPadding: Theme.tableCellPaddingX
+                    rightPadding: Theme.tableCellPaddingX + (windowFilter.visible ? Theme.targetHeight : 0)
                     horizontalAlignment: column.align === 3 ? Text.AlignRight
                                                             : column.align === 2 ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
@@ -1579,8 +1761,10 @@ MorphWidget {
                 if (!root.restoring && !root.sourceRows)
                     root.anchorAt(flick.contentY)
                 // A scroll the table did not make for a key (the wheel, the bar, a drag) ends the reveal.
-                if (!root.restoring && !root.revealScrolling)
+                if (!root.restoring && !root.revealScrolling) {
                     root.revealTarget = null
+                    root.revealRowIndex = -1
+                }
                 root.reportVisibleRange()
             }
             // The viewport's own size decides how many rows it shows, so the first layout and a resize report
@@ -1625,7 +1809,7 @@ MorphWidget {
 
                 // A mouse drag from one cell to another selects the rectangle they span, reported on release. A touch
                 // drag is left to the Flickables, so a long grid still scrolls under a finger.
-                DragHandler {
+                MorphReleaseDrag {
                     id: cellDrag
                     enabled: root.selectsCells
                     target: null
@@ -1633,34 +1817,41 @@ MorphWidget {
                     // The mouse drag is the selection's: the scrolling Flickables around the rows do not take it over.
                     grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfSameType
                                      | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-                    onActiveChanged: {
-                        if (cellDrag.active)
-                            return
-                        const from = cellDrag.centroid.pressPosition
-                        const to = cellDrag.centroid.position
-                        root.selectCells(root.rowAtY(from.y), root.placeAtX(from.x),
-                                         root.rowAtY(to.y), root.placeAtX(to.x))
+                    onDropped: {
+                        root.takeFocus()
+                        root.selectCells(root.rowAtY(cellDrag.pressedAt.y), root.placeAtX(cellDrag.pressedAt.x),
+                                         root.rowAtY(cellDrag.releasedAt.y), root.placeAtX(cellDrag.releasedAt.x))
                     }
                 }
             }
 
-            // The selected cells: a wash in the selection's colour with its outline, over the rows they span. It
-            // sits beside the rows plane, not in it, so the plane holds only rows.
-            Rectangle {
-                id: cellSelectionBox
+            // The selected cells: a wash in the selection's colour with its outline, over the rows they span, one over the
+            // scrolled columns and one over the pinned ones. They sit beside the rows plane, not in it, so the plane
+            // holds only rows.
+            CellSelection {
                 objectName: "cellSelection"
-                readonly property var box: root.cellRectBox()
-                visible: root.selectsCells && box !== null
-                z: 2
-                x: box !== null ? box.x : 0
-                y: box !== null ? box.y : 0
-                width: box !== null ? box.width : 0
-                height: box !== null ? box.height : 0
-                color: Qt.alpha(Theme.themeScheme.selection, 0.5)
-                border.width: 2
-                border.color: Theme.themeScheme.accent
+                box: root.selectsCells ? root.cellRectBox(false) : null
+            }
+            CellSelection {
+                objectName: "cellSelectionPinned"
+                box: root.selectsCells ? root.cellRectBox(true) : null
             }
         }
+    }
+
+    // A part of the selected cells.
+    component CellSelection: Rectangle {
+        id: selection
+        property var box: null
+        visible: selection.box !== null
+        z: 2
+        x: selection.box !== null ? selection.box.x : 0
+        y: selection.box !== null ? selection.box.y : 0
+        width: selection.box !== null ? selection.box.width : 0
+        height: selection.box !== null ? selection.box.height : 0
+        color: Qt.alpha(Theme.themeScheme.selection, 0.5)
+        border.width: 2
+        border.color: Theme.themeScheme.accent
     }
 
     // The status line, under the rows and outside the sideways scroll. A polite live region: its text is announced
@@ -1702,8 +1893,10 @@ MorphWidget {
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }
-        Button {
+        MorphSmallButton {
             objectName: "retry"
+            scheme: root.scheme
+            ghost: false
             visible: root.retryShown
             text: "Retry"
             onClicked: root.fire("retry", undefined)
@@ -1711,8 +1904,10 @@ MorphWidget {
         // The status line's choices: each reports its id.
         Repeater {
             model: root.statusEntries
-            delegate: Button {
+            delegate: MorphSmallButton {
                 required property var modelData
+                scheme: root.scheme
+                ghost: false
                 objectName: "statusEntry_" + modelData.id
                 text: modelData.label
                 onClicked: root.fire("statusEntry", modelData.id)
@@ -1906,7 +2101,14 @@ MorphWidget {
         root.revealAgainLater()
     }
     // A total that grows under an unchanged viewport leaves part of it blank until the range is reported again.
-    onTotalRowsChanged: Qt.callLater(root.reportVisibleRange)
+    onTotalRowsChanged: {
+        // A range starts at a row of the view: one the view no longer has starts none.
+        if (root.anchorRowIndex >= root.totalRows)
+            root.anchorRowIndex = -1
+        // The rows that left hold no height any more.
+        root.scheduleRows()
+        Qt.callLater(root.reportVisibleRange)
+    }
     // The range is bounded by the window's height as well as the viewport's. A table as tall as its content keeps its
     // viewport's height when the window is resized, so the window's own change reports the range again.
     readonly property real windowHeight: root.Window.height
@@ -1972,27 +2174,29 @@ MorphWidget {
                 rows.push(row)
         }
         const heights = {}
-        const epochs = {}
-        const floors = {}
         let sum = 0
         let changed = rows.length !== Object.keys(root.rowHeights).length
         for (const row of rows) {
-            const epoch = root.rowHeightEpochs[row.viewRow]
-            const floor = epoch === undefined || epoch < 0 ? 0
-                        : epoch !== row.measuredEpoch ? root.rowHeights[row.viewRow]
-                        : root.rowHeightFloors[row.viewRow]
-            const height = Math.max(floor, row.measuredHeight + row.spanExtra)
+            const measured = row.measuredHeight + row.spanExtra
+            // Measured shorter over the same cells once the window has settled, one's content changed, so nothing of the
+            // height before is kept. Shorter because a cell scrolled out, it keeps it.
+            const floor = row.keptEpoch < 0 ? 0
+                        : row.keptEpoch !== row.measuredEpoch ? row.keptHeight
+                        : root.windowSettled && measured < row.keptMeasured - 0.01
+                          && row.measuredCells === row.keptCells ? 0 : row.keptFloor
+            const height = Math.max(floor, measured)
             const known = root.rowHeights[row.viewRow]
             if (known === undefined || Math.abs(known - height) > 0.01)
                 changed = true
             heights[row.viewRow] = height
-            epochs[row.viewRow] = row.measuredEpoch
-            floors[row.viewRow] = floor
+            row.keptEpoch = row.measuredEpoch
+            row.keptMeasured = measured
+            row.keptCells = row.measuredCells
+            row.keptHeight = height
+            row.keptFloor = floor
             sum += height
         }
         root.rowHeights = heights
-        root.rowHeightEpochs = epochs
-        root.rowHeightFloors = floors
         root.meanRowHeight = rows.length > 0 ? sum / rows.length : root.estimatedRowHeight
         for (const row of rows) {
             row.y = root.rowTop(row.viewRow)
@@ -2002,7 +2206,14 @@ MorphWidget {
             root.scheduleSpans()
         const target = root.rowTop(anchor) + into
         if (Math.abs(target - flick.contentY) >= 0.5)
-            flick.contentY = target
+            root.scrollOwn(target)
+        // The row last asked for is brought into view again until it is measured and nothing moves it any more.
+        if (root.revealRowIndex >= 0) {
+            const reveal = root.revealRowIndex
+            root.scrollToRow(reveal)
+            if (!changed && heights[reveal] !== undefined)
+                root.revealRowIndex = -1
+        }
         // The realized range was worked out from the heights known then. Rows measured since move where the viewport
         // ends, so the range is reported again from these; once the heights stop changing, so do the reports.
         if (changed)
@@ -2038,14 +2249,25 @@ MorphWidget {
         root.settingOffset = false
     }
 
-    // Called by C++: brings a view row into view, as little as it takes.
+    // The view row last scrolled to and not measured in place yet, or -1: a row is placed from the mean height until it
+    // is measured, so it is revealed again by `layoutRows`. A scroll the table did not make forgets it.
+    property int revealRowIndex: -1
+    // Scrolls down the rows without forgetting the row to reveal.
+    function scrollOwn(y: real) {
+        const scrolling = root.revealScrolling
+        root.revealScrolling = true
+        flick.contentY = y
+        root.revealScrolling = scrolling
+    }
+    // Called by C++: brings a view row into view, as little as it takes. One taller than the view shows its top.
     function scrollToRow(viewRow: var) {
         const top = root.rowTop(viewRow)
         const bottom = top + (root.rowHeights[viewRow] ?? root.meanRowHeight)
+        root.revealRowIndex = viewRow
         if (top < flick.contentY)
-            flick.contentY = top
+            root.scrollOwn(top)
         else if (bottom > flick.contentY + flick.height)
-            flick.contentY = Math.max(0, bottom - flick.height)
+            root.scrollOwn(Math.max(0, Math.min(top, bottom - flick.height)))
     }
 
     // Puts view row `viewRow` at the top of the view.
@@ -2053,19 +2275,35 @@ MorphWidget {
         flick.contentY = root.rowTop(viewRow)
     }
 
+    // Asks `ancestor` to scroll the focused row into view when it scrolls. The parameter is untyped because an ancestor
+    // is any item, and only some of them have `revealRect`.
+    function revealIn(ancestor: var) {
+        if (typeof ancestor.revealRect !== "function")
+            return
+        const at = flick.contentItem.mapToItem(root, 0, root.rowTop(root.focusedRowIndex))
+        ancestor.revealRect(root, 0, at.y, root.width, root.rowHeights[root.focusedRowIndex] ?? root.meanRowHeight)
+    }
+
     // Called by C++ when focus moves: the focused row and its column come into view.
     function showFocusCell() {
         if (root.focusedRowIndex < 0)
             return
         root.scrollToRow(root.focusedRowIndex)
+        // A table as tall as its rows scrolls none of them itself: the scrolls around it bring the row into view.
+        if (root.activeFocus) {
+            for (let up = root.parent; up; up = up.parent)
+                root.revealIn(up)
+        }
         const place = root.windowPlaces[root.focusedColumnIndex]
         if (place === undefined || place < root.pinnedShown)
             return
         const entry = root.windowColumns[place]
+        // A column wider than the room shows its start.
+        const start = Math.max(0, entry.offset - root.pinnedEdge)
         if (entry.offset - hflick.contentX < root.pinnedEdge)
-            hflick.contentX = Math.max(0, entry.offset - root.pinnedEdge)
+            hflick.contentX = start
         else if (entry.offset + entry.width - hflick.contentX > root.columnViewport)
-            hflick.contentX = entry.offset + entry.width - root.columnViewport
+            hflick.contentX = Math.min(start, entry.offset + entry.width - root.columnViewport)
     }
 
     // Where a range over a source starts: the view row last clicked or toggled, or the one Shift with an arrow
@@ -2120,7 +2358,10 @@ MorphWidget {
         }
         // Printable text on the focused cell opens its editor with the text.
         if (root.takesText && root.focusedRowIndex >= 0 && event.text.length > 0
-                && (mods & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
+                && ((mods & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
+                    // AltGr, as Windows reports it.
+                    || (mods & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                       === (Qt.ControlModifier | Qt.AltModifier))
                 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127) {
             root.fire("text", event.text)
             return true
@@ -2229,15 +2470,30 @@ MorphWidget {
             root.barItem.policy = Qt.binding(() => hflick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded)
             // The rows' own vertical bar: a virtualized table scrolls inside `flick`, which has no other way to be
             // dragged. The minimum size keeps the handle grabbable however many rows there are.
-            const vertical = root.bar.createObject(flick, {
+            // It is the table's child, at the edge of the view, because `flick` is as wide as the columns and its own
+            // edge may be scrolled out of sight.
+            const vertical = root.bar.createObject(root, {
                 orientation: Qt.Vertical,
                 minimumSize: 0.08,
                 visible: Qt.binding(() => root.virtualized && flick.contentHeight > flick.height),
                 scheme: Qt.binding(() => root.scheme)
             }) as ScrollBar
+            vertical.x = Qt.binding(() => vertical.mirrored ? 0 : hflick.width - vertical.width)
+            vertical.y = Qt.binding(() => flick.y)
+            vertical.height = Qt.binding(() => flick.height)
             vertical.policy = ScrollBar.AlwaysOn
             flick.ScrollBar.vertical = vertical
         }
+    }
+
+    // A table the user cannot use keeps no menu open.
+    onEnabledChanged: {
+        if (!root.enabled)
+            configMenu.close()
+    }
+    onVisibleChanged: {
+        if (!root.visible)
+            configMenu.close()
     }
 
     MorphPopupPlacement {
@@ -2299,7 +2555,7 @@ MorphWidget {
             if (visible)
                 root.placeMenu()
         }
-        onOpened: entryColumn.forceActiveFocus()
+        onOpened: entryColumn.focusEntry()
         onClosed: {
             // A cell's menu gives the focus back to the table, which holds it for its cells.
             if (root.menuColumn === -2)
@@ -2316,6 +2572,26 @@ MorphWidget {
             spacing: 0
             objectName: "configMenuEntries"
             focus: true
+            // The entry the keys are on has the focus, so assistive technology hears each move; the keys it does not
+            // take come up here. With no entry to be on, the list has it.
+            function focusEntry() {
+                for (const entry of entryColumn.children) {
+                    if (/** @type {any} */ (entry).takeFocus?.())
+                        return
+                }
+                entryColumn.forceActiveFocus()
+            }
+            Connections {
+                target: configMenu
+                function onCurrentChanged() {
+                    if (configMenu.visible)
+                        entryColumn.focusEntry()
+                }
+                function onLevelChanged() {
+                    if (configMenu.visible)
+                        Qt.callLater(entryColumn.focusEntry)
+                }
+            }
             Accessible.role: Accessible.PopupMenu
             Accessible.name: root.menuColumn >= 0 ? (root.columns[root.menuColumn]?.label ?? "")
                              : root.menuColumn === -2 ? "Cell options" : "Table options"
@@ -2350,6 +2626,13 @@ MorphWidget {
                     required property int index
                     required property var modelData
                     readonly property bool checkable: modelData.checked === true || modelData.checked === false
+                    // Takes the focus when the keys are on this entry.
+                    function takeFocus(): bool {
+                        if (menuEntry.index !== configMenu.current || !entryButton.enabled)
+                            return false
+                        entryButton.forceActiveFocus()
+                        return true
+                    }
                     spacing: 0
                     Layout.fillWidth: true
 
@@ -2360,17 +2643,24 @@ MorphWidget {
                     ItemDelegate {
                         id: entryButton
                         objectName: "menuEntry" + menuEntry.index
+                        readonly property color ink: menuEntry.modelData.heading === true ? Theme.cardScheme.muted
+                                                     : entryButton.enabled ? Theme.cardScheme.text : Theme.disabledText
+                        background: Rectangle {
+                            radius: Theme.radiusControl
+                            color: entryButton.highlighted || entryButton.hovered || entryButton.down
+                                   ? Theme.cardScheme.hover : "transparent"
+                        }
                         visible: menuEntry.modelData.separator !== true
                         Layout.fillWidth: true
                         font: menuEntry.modelData.heading === true ? Theme.overlineFont : Theme.bodyFont
                         text: root.menuEntryText(menuEntry.modelData)
                               + (menuEntry.modelData.keys ? "    " + menuEntry.modelData.keys : "")
                         icon.source: Theme.iconSourceIn(menuEntry.modelData.icon ? menuEntry.modelData.icon : "",
-                                                        entryButton.palette.text)
+                                                        entryButton.ink)
                         icon.color: "transparent"
                         contentItem: MorphPlainContent {
                             control: entryButton
-                            color: entryButton.palette.text
+                            color: entryButton.ink
                             alignment: Qt.AlignLeft
                         }
                         enabled: configMenu.choosable(menuEntry.modelData)
@@ -2399,7 +2689,7 @@ MorphWidget {
                         visible: menuEntry.modelData.separator !== true && !!menuEntry.modelData.description
                         text: menuEntry.modelData.description ? menuEntry.modelData.description : ""
                         font: Theme.bodyFont
-                        color: root.scheme.muted
+                        color: Theme.cardScheme.muted
                         leftPadding: Theme.spaceOf(3)
                         bottomPadding: Theme.spaceOf(1)
                         Layout.fillWidth: true

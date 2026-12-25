@@ -51,7 +51,7 @@ MorphOverlay {
         // up to the cap. The drawer is always the full window height: it is a full-height side panel.
         width: root.widthKind === 1
             ? Math.min(root.widthAmount * Theme.unitWidth, (Overlay.overlay?.width ?? Infinity) - 4 * Theme.unitWidth)
-            : Math.min(Math.max(drawerBody.content.implicitWidth + drawer.leftPadding + drawer.rightPadding, 30 * Theme.unitWidth),
+            : Math.min(Math.max(Math.max(drawerBody.content.implicitWidth, drawerBody.footer.implicitWidth) + drawer.leftPadding + drawer.rightPadding, 30 * Theme.unitWidth),
                        (Overlay.overlay?.width ?? Infinity) - 4 * Theme.unitWidth)
         height: Overlay.overlay ? Overlay.overlay.height : 0
         // Drawn as the theme's card whatever surface encloses the node, as its content's colours are (the C++ side

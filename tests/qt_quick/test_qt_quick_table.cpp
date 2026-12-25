@@ -2496,11 +2496,12 @@ TEST_CASE("qt_quick table: a virtualized table scrolls with a vertical bar sized
                                   {.virtualize = {.threshold = 5, .overscan = 3},
                                    .common = {.layout = {.height = ui::Sizing::stretch(1)}}})};
     scene.settle();
-    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    QQuickItem& tableItem = Scene::itemOf(mounted.root());
     auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
     REQUIRE(flick != nullptr);
-    auto const bars = Scene::itemsOf(*flick, "QQuickScrollBar");
-    INFO("scroll bars under the flickable: " << bars.size());
+    auto bars = Scene::itemsOf(tableItem, "QQuickScrollBar");
+    bars.removeIf([](QQuickItem const* bar) { return bar->property("orientation").toInt() != Qt::Vertical; });
+    INFO("vertical scroll bars of the table: " << bars.size());
     REQUIRE(bars.size() == 1);
     QQuickItem const* const vertical = bars.front();
     CHECK(vertical->isVisible());

@@ -178,7 +178,11 @@ Context::~Context() {
     // The theme belongs to the engine and may outlive this context: it must not keep a measure that is gone.
     if (auto* const theme = _engine->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"))) {
         if (theme->property("textMeasure").value<QObject*>() == _textMeasure.get()) {
-            theme->setProperty("textMeasure", QVariant::fromValue<QObject*>(nullptr));
+            // Every context of the engine measures alike, so one that lives on lends the theme its own.
+            auto const other =
+                std::ranges::find_if(contexts(), [this](Context const* live) { return live->_engine == _engine; });
+            QObject* const measure = other != contexts().end() ? (*other)->_textMeasure.get() : nullptr;
+            theme->setProperty("textMeasure", QVariant::fromValue<QObject*>(measure));
         }
     }
     if (_rootsRelay != nullptr) {
@@ -190,6 +194,32 @@ Context::~Context() {
 }
 
 QObject* Context::themeObject(char const* name) const { return themeObjectOf(*_engine, name); }
+
+void Context::setOverlayOpen(ContainerCore const& overlay, bool open) {
+    std::erase(_overlays, &overlay);
+    if (open) {
+        _overlays.push_back(&overlay);
+    }
+}
+
+bool Context::behindOverlay(ItemBase const& widget) const {
+    auto const shown = [](ContainerCore const* overlay) {
+        auto const* const base = dynamic_cast<ItemBase const*>(overlay);
+        return base != nullptr && base->read("shown").toBool();
+    };
+    auto const top = std::ranges::find_last_if(_overlays, shown);
+    if (top.empty()) {
+        return false;
+    }
+    for (ItemBase const* at = &widget; at != nullptr;) {
+        ContainerCore const* const around = at->container();
+        if (around == top.front() || dynamic_cast<ContainerCore const*>(at) == top.front()) {
+            return false;
+        }
+        at = dynamic_cast<ItemBase const*>(around);
+    }
+    return true;
+}
 
 void Context::widthChanged(double units) {
     std::string next = ui::widthClassOf(units);

@@ -1141,10 +1141,12 @@ TEST_CASE("qt_quick widgets: a colour input refuses text that is not a colour an
     CHECK(base(*input).shownText() == "#ff0000");
     CHECK(item.property("refusal").toString().isEmpty());
 
-    auto const refusals = itemsNamed(item, QStringLiteral("refusal"));
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    // It reads as the field's own message.
+    auto const refusals = itemsNamed(item, QStringLiteral("messages"));
     REQUIRE(refusals.size() == 1);
     QQuickItem const* const refusal = refusals.front();
-    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    CHECK(refusal->property("text").toString() == QStringLiteral("not a colour: `#12`"));
     CHECK(events.size() == 1);
     CHECK(item.property("refusal").toString() == QStringLiteral("not a colour: `#12`"));
     CHECK(refusal->isVisible());

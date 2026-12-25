@@ -23,6 +23,12 @@ MorphWidget {
     property real zoom: 1
     // Each `{id, x, y, width, height, label}`, in image pixels.
     property var regions: []
+    // Whether a press outside the regions does something; C++ writes it with the handler. The picture is then a control
+    // itself: a Tab stop that Enter and Space press.
+    property bool clickable: false
+    // Whether a press on a region does something; C++ writes it with the handler.
+    property bool regionsPressable: false
+    readonly property bool pressable: root.clickable && root.shown
     // The id of the region drawn highlighted, or empty.
     property string selectedRegion: ""
 
@@ -52,13 +58,38 @@ MorphWidget {
         root.fire("press", [(px - root.offsetX) / root.factor, (py - root.offsetY) / root.factor])
     }
 
+    // Presses the picture itself, as Enter, Space or assistive technology does.
+    function pressPicture() {
+        if (root.pressable)
+            root.fire("click", undefined)
+    }
+    function ownKey(event: var): bool {
+        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space
+        if (!enter || !root.pressable || !root.activeFocus || !root.plainKey(event))
+            return false
+        root.pressPicture()
+        return true
+    }
+    activeFocusOnTab: root.pressable
+    Accessible.onPressAction: root.pressPicture()
+    // The focus ring, over the picture.
+    Rectangle {
+        objectName: "focusRing"
+        z: 1
+        anchors.fill: parent
+        visible: root.pressable && root.activeFocus
+        color: "transparent"
+        border.width: 2
+        border.color: root.scheme.focus
+    }
+
     // Reports a region as Enter or Space on it would.
     function activate(regionId: string): void {
         root.fire("region", regionId)
     }
 
     defaultName: alt
-    defaultRole: Accessible.Graphic
+    defaultRole: root.pressable ? Accessible.Button : Accessible.Graphic
     Accessible.ignored: alt === ""
     // A width or natural-size picture is as wide as it is drawn, whatever its container's width; the others take the
     // container's.
@@ -77,6 +108,13 @@ MorphWidget {
         height: root.drawnHeight
         visible: root.shown
         source: root.phase === "ready" ? root.sourceUrl : ""
+        // A picture whose header could be read and whose pixels cannot be decoded has failed.
+        onStatusChanged: {
+            if (picture.status === Image.Error && root.phase === "ready") {
+                root.failure = "the picture could not be decoded"
+                root.phase = "failed"
+            }
+        }
         asynchronous: true
         cache: false
         fillMode: root.fit === 1 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
@@ -96,17 +134,34 @@ MorphWidget {
 
     MouseArea {
         anchors.fill: parent
-        enabled: root.shown
-        onClicked: mouse => root.press(mouse.x, mouse.y)
+        // A picture nothing listens to leaves the press to what it lies on, such as a tree's row.
+        enabled: root.shown && (root.clickable || root.regionsPressable)
+        // The topmost region under the press takes the focus, or a picture that is a control, before it is reported.
+        onClicked: mouse => {
+            for (let at = regionItems.count - 1; at >= 0; --at) {
+                const region = regionItems.itemAt(at)
+                if (region && region.visible && region.contains(region.mapFromItem(root, mouse.x, mouse.y))) {
+                    region.forceActiveFocus(Qt.MouseFocusReason)
+                    root.press(mouse.x, mouse.y)
+                    return
+                }
+            }
+            if (root.pressable)
+                root.forceActiveFocus(Qt.MouseFocusReason)
+            root.press(mouse.x, mouse.y)
+        }
     }
 
     Repeater {
-        model: root.shown ? root.regions : []
+        id: regionItems
+        // The count, not the list: regions sent again keep their items, and the focus.
+        model: root.shown ? root.regions.length : 0
 
         Rectangle {
             id: region
-            required property var modelData
             required property int index
+            readonly property var modelData: root.regions[index] ?? ({"id": "", "x": 0, "y": 0, "width": 0, "height": 0,
+                                                                      "label": ""})
             objectName: "region"
             x: root.offsetX + modelData.x * root.factor
             y: root.offsetY + modelData.y * root.factor
@@ -121,9 +176,9 @@ MorphWidget {
             Accessible.role: Accessible.Button
             Accessible.name: modelData.label !== "" ? modelData.label : modelData.id
             Accessible.onPressAction: root.activate(modelData.id)
-            Keys.onReturnPressed: root.activate(modelData.id)
-            Keys.onEnterPressed: root.activate(modelData.id)
-            Keys.onSpacePressed: root.activate(modelData.id)
+            Keys.onReturnPressed: event => root.enterPresses(event, () => root.activate(region.modelData.id))
+            Keys.onEnterPressed: event => root.enterPresses(event, () => root.activate(region.modelData.id))
+            Keys.onSpacePressed: event => root.enterPresses(event, () => root.activate(region.modelData.id))
         }
     }
 }

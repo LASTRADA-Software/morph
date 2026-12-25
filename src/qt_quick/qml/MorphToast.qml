@@ -48,6 +48,8 @@ MorphWidget {
         property string text: ""
         property int tone: 0
 
+        // Placed in the window's own coordinates, wherever the widget that shows it stands.
+        parent: root.Overlay.overlay
         x: (popup.Overlay.overlay?.width ?? 0) - width - Theme.unitWidth
         y: (popup.Overlay.overlay?.height ?? 0) - height - Theme.unitHeight
         modal: false
@@ -94,7 +96,12 @@ MorphWidget {
                 textFormat: Text.PlainText
                 font: Theme.bodyFont
                 text: popup.text
+                color: root.scheme.text
                 wrapMode: Text.Wrap
+                // A longer message wraps inside the window: a gap to its edge at either side, the toast's own padding and
+                // the icon taken off.
+                Layout.maximumWidth: Math.max(Theme.unitWidth, (popup.Overlay.overlay?.width ?? Infinity)
+                                                               - 6 * Theme.unitWidth - Theme.bodyPixels)
             }
         }
     }

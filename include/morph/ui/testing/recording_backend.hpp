@@ -4789,6 +4789,22 @@ public:
         }
     }
 
+    /// @brief Chooses an entry of a menu that was opened before, by its place in the entries that `menuOf` returned
+    ///        then: what the menu holds by now is not asked for, as an open menu is not redrawn.
+    /// @param widgetId The table.
+    /// @param column   The column, or none for the table's menu.
+    /// @param path     The entry's index at each level, separators and headings counted; not empty.
+    /// @throws std::logic_error when the widget is not a table, or the column's header is not drawn.
+    void chooseShownMenu(int widgetId, std::optional<std::size_t> column, std::vector<std::size_t> path) {
+        detail::Record const& record = expectKind(widgetId, "chooseShownMenu", {"Table"});
+        if (column) {
+            static_cast<void>(shownHeader(record, widgetId, *column, "chooseShownMenu"));
+        }
+        if (reachable(record)) {
+            invoke(fakeTable(record).onMenu(), column, std::move(path));
+        }
+    }
+
     /// @brief Opens a cell's menu as a right click on the cell would: in a table that selects, a row that is not
     ///        selected becomes the selection alone, reported as `Replace`; then the entries are asked for, which
     ///        focuses the cell.

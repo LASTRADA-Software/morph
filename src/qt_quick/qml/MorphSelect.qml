@@ -15,6 +15,22 @@ MorphField {
     // The option shown as chosen, or -1.
     property int marked: -1
 
+    // Whether the drop-down's list is open, and the option highlighted in it.
+    readonly property bool listOpen: combo.popup.visible
+    readonly property int highlightedOption: combo.highlightedIndex
+    // Moves the open list's highlight to option `index`: new options keep it on the option it was on.
+    function highlight(index: int) {
+        for (let steps = root.options.length; steps > 0 && combo.highlightedIndex !== index; --steps) {
+            const before = combo.highlightedIndex
+            if (before < index)
+                combo.incrementCurrentIndex()
+            else
+                combo.decrementCurrentIndex()
+            if (combo.highlightedIndex === before)
+                return
+        }
+    }
+
     // Shows option `index` as chosen, or none for -1.
     function mark(index: int) {
         root.marked = index
@@ -37,17 +53,46 @@ MorphField {
 
     control: root.segmented ? segments : root.radio ? radios : combo
     accessibleItem: control
+    // A radio group's focus is on an option: the marked one, else the first.
+    focusTarget: root.radio && radioButtons.count > 0 ? radioButtons.itemAt(Math.max(0, root.marked)) ?? radios : control
     // A drop-down the document names no name reads the option it shows; a radio group or a segmented control is a
     // group of its options (Qt has no radio-group role).
     defaultName: root.radio || root.segmented ? "" : combo.displayText
     defaultRole: root.radio || root.segmented ? Accessible.Grouping : Accessible.ComboBox
 
-    // Left and Right on a segmented select choose the previous or the next option, and stop at the ends.
+    // Left and Right on a segmented select choose the previous or the next option, and stop at the ends; with none
+    // marked, Right chooses the first and Left the last.
     function step(by: int): bool {
-        const next = root.marked + by
-        if (root.marked < 0 || next < 0 || next >= root.options.length)
+        const next = root.marked >= 0 ? root.marked + by : by > 0 ? 0 : root.options.length - 1
+        if (next < 0 || next >= root.options.length)
             return root.marked >= 0
         root.choose(next)
+        return true
+    }
+
+    // The drop-down's keys. The chords come first: the widget's own, and an ancestor's for a letter, which would search
+    // the options, and for Return or Enter on a closed list, which else opens it.
+    function comboKey(event: var): bool {
+        if (root.takeControlChord(event))
+            return true
+        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+        if (enter && !combo.popup.visible) {
+            if (!root.plainKey(event))
+                return false
+            if (!root.takeAncestorChord(event))
+                combo.popup.open()
+            return true
+        }
+        const held = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+        if (event.text === "" || event.text < " " || event.text === "\u007f")
+            return false
+        if (held === Qt.NoModifier)
+            return event.key !== Qt.Key_Space && root.takeAncestorChord(event)
+        // No search for a letter with a modifier; what is around the field may still take it.
+        for (let at = root.parent; at; at = at.parent) {
+            if (/** @type {any} */ (at).ownKey?.(event))
+                break
+        }
         return true
     }
 
@@ -64,7 +109,7 @@ MorphField {
         rightPadding: 0
         // The widget's own chords come before the control's handling of the key.
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+        Keys.onPressed: event => event.accepted = root.comboKey(event)
         width: root.controlWidth
         palette.buttonText: root.scheme.text
         palette.text: root.scheme.text
@@ -205,7 +250,7 @@ MorphField {
         visible: root.radio
         // The widget's own chords come before the control's handling of the key.
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+        Keys.onPressed: event => event.accepted = root.takeControlChord(event)
         width: root.controlWidth
         Accessible.role: root.accessibleRole
         Accessible.name: root.accessibleName
@@ -214,13 +259,16 @@ MorphField {
 
         Repeater {
             id: radioButtons
-            model: root.options
+            // The count, not the list: options sent again with new labels keep their buttons, and the focus.
+            model: root.options.length
 
             RadioButton {
                 id: radioButton
                 font: Theme.bodyFont
                 required property int index
-                required property string modelData
+                readonly property string modelData: root.options[index] ?? ""
+                // No wider than the field: a longer label is cut with an ellipsis.
+                width: Math.min(implicitWidth, radios.width)
                 text: modelData
                 // The style's indicator, with its border in the field's tone while it has one.
                 indicator: Rectangle {
@@ -230,11 +278,10 @@ MorphField {
                     x: radioButton.leftPadding
                     y: radioButton.topPadding + (radioButton.availableHeight - height) / 2
                     radius: width / 2
-                    color: radioButton.down ? radioButton.palette.light : radioButton.palette.base
+                    color: radioButton.down ? root.scheme.hover : root.scheme.controlSurface
                     border.width: radioButton.visualFocus ? 2 : 1
                     border.color: root.shownTone !== 0 ? root.toneOf(root.shownTone)
-                                                       : radioButton.visualFocus ? radioButton.palette.highlight
-                                                                                 : radioButton.palette.mid
+                                                       : radioButton.visualFocus ? root.scheme.focus : root.scheme.controlBorder
 
                     Rectangle {
                         x: (parent.width - width) / 2
@@ -242,7 +289,7 @@ MorphField {
                         width: 20
                         height: 20
                         radius: width / 2
-                        color: radioButton.palette.text
+                        color: root.scheme.text
                         visible: radioButton.checked
                     }
                 }
@@ -251,7 +298,7 @@ MorphField {
                     text: radioButton.text
                     textFormat: Text.PlainText
                     font: radioButton.font
-                    color: radioButton.palette.windowText
+                    color: root.scheme.text
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -270,8 +317,17 @@ MorphField {
         objectName: "segments"
         visible: root.segmented
         activeFocusOnTab: root.segmented
-        width: root.widthKind === 2 ? root.controlWidth : implicitWidth
-        implicitWidth: segmentRow.implicitWidth + 4
+        width: root.widthKind === 2 ? root.controlWidth : Math.min(implicitWidth, root.controlWidth)
+        // From the segments' own widths, which the row does not follow while they are shared out.
+        implicitWidth: {
+            let wide = 4
+            for (let at = 0; at < segmentButtons.count; ++at)
+                wide += segmentButtons.itemAt(at)?.implicitWidth ?? 0
+            return wide
+        }
+        // Whether the segments share the track's width: a stretched control's equally, and one narrower than its
+        // segments ask for, each in proportion.
+        readonly property bool squeezed: width < implicitWidth
         implicitHeight: Theme.touchTargets ? Theme.targetHeight : Theme.targetHeight - 8
         radius: Theme.radiusControl
         color: root.scheme.track
@@ -279,10 +335,12 @@ MorphField {
         border.color: root.shownTone !== 0 ? root.toneOf(root.shownTone) : root.scheme.focus
         Accessible.role: root.accessibleRole
         Accessible.name: root.accessibleName
-        Accessible.description: root.accessibleDescription
+        // The focus stays on the group as the choice moves, so the group says it.
+        Accessible.description: [root.options[root.marked] ?? "", root.accessibleDescription].filter(line => line !== "")
+                                                                                             .join("\n")
         Accessible.ignored: !root.segmented
         Keys.onPressed: event => {
-            if (root.takeOwnChord(event))
+            if (root.takeControlChord(event))
                 event.accepted = true
             // The keypad flag is not a modifier: macOS sets it on every arrow key.
             else if (event.key === Qt.Key_Left && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier)
@@ -309,9 +367,10 @@ MorphField {
                     readonly property bool marked: index === root.marked
                     focusPolicy: Qt.NoFocus
                     height: segmentRow.height
-                    // A stretched control shares its width equally among its segments.
                     width: root.widthKind === 2 && root.options.length > 0
-                           ? (segments.width - 4) / root.options.length : implicitWidth
+                           ? (segments.width - 4) / root.options.length
+                           : segments.squeezed ? implicitWidth * Math.max(0, segments.width - 4) / (segments.implicitWidth - 4)
+                                               : implicitWidth
                     leftPadding: Theme.spaceOf(3)
                     rightPadding: Theme.spaceOf(3)
                     topPadding: 0
@@ -332,7 +391,11 @@ MorphField {
                     Accessible.name: modelData
                     Accessible.checked: marked
                     Accessible.ignored: !root.segmented
-                    onClicked: root.choose(index)
+                    // The group takes the focus before the choice is reported, so an edit elsewhere is committed first.
+                    onClicked: {
+                        segments.forceActiveFocus(Qt.MouseFocusReason)
+                        root.choose(index)
+                    }
                 }
             }
         }

@@ -14,8 +14,6 @@ MorphField {
     property string value: ""
     // The preset colours, each `{color, label}`.
     property var swatches: []
-    // The message under the hex field while its text is not a colour; empty shows none.
-    property string refusal: ""
     // Whether the user edited the text since it was last committed.
     property bool edited: false
     // The hex field, which C++ writes the text of.
@@ -42,9 +40,29 @@ MorphField {
 
     control: body
     accessibleItem: field
+    focusTarget: field
     defaultRole: Accessible.EditableText
-    // The refusal reads with the field's description.
-    announcedUnit: refusal
+
+    // Reports the typed text once.
+    function commitEdit() {
+        if (!root.edited)
+            return
+        root.edited = false
+        root.fire("edit", field.text)
+    }
+    // What was typed before the field became read-only is reported as it does, or the field would go on showing a
+    // value it has not.
+    onReadOnlyChanged: {
+        if (root.readOnly)
+            root.commitEdit()
+    }
+    // Return or Enter reports the text; it goes on to the ancestors' chords unless the text was refused.
+    function enterPressed(event: var) {
+        if (root.takeOwnChord(event))
+            return
+        root.commitEdit()
+        event.accepted = root.refusal !== ""
+    }
 
     ColumnLayout {
         id: body
@@ -73,14 +91,16 @@ MorphField {
                 Layout.fillWidth: true
                 // The widget's own chords come before the control's handling of the key.
                 Keys.priority: Keys.BeforeItem
-                Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+                Keys.onPressed: event => event.accepted = root.takeControlChord(event)
+                Keys.onReturnPressed: event => root.enterPressed(event)
+                Keys.onEnterPressed: event => root.enterPressed(event)
                 color: root.scheme.text
                 placeholderText: "#rrggbb"
                 placeholderTextColor: root.scheme.placeholderText
                 leftPadding: Theme.inputPaddingX
                 rightPadding: Theme.inputPaddingX
                 background: MorphInputBackground {
-                    tone: root.refusal !== "" ? 4 : root.shownTone
+                    tone: root.shownTone
                     scheme: root.scheme
                     focused: field.activeFocus
                     readOnly: root.readOnly
@@ -90,25 +110,8 @@ MorphField {
                 Accessible.name: root.accessibleName
                 Accessible.description: root.accessibleDescription
                 onTextEdited: root.edited = true
-                onEditingFinished: {
-                    if (!root.edited || root.readOnly)
-                        return
-                    root.edited = false
-                    root.fire("edit", text)
-                }
+                onEditingFinished: root.commitEdit()
             }
-        }
-
-        Label {
-            textFormat: Text.PlainText
-            font: Theme.bodyFont
-            id: refusalLabel
-            objectName: "refusal"
-            Layout.fillWidth: true
-            visible: root.refusal !== ""
-            text: root.refusal
-            color: root.scheme.error
-            wrapMode: Text.Wrap
         }
 
         Flow {
@@ -131,8 +134,14 @@ MorphField {
                     enabled: !root.readOnly
                     focusPolicy: Qt.StrongFocus
                     hoverEnabled: true
-                    ToolTip.visible: hovered
-                    ToolTip.text: root.swatchName(modelData)
+                    MorphLazyTip {
+                        shown: swatch.hovered
+                        text: root.swatchName(swatch.modelData)
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onPressed: event => event.accepted = root.takeControlChord(event)
+                    Keys.onReturnPressed: event => root.enterPresses(event, () => root.pickSwatch(swatch.modelData.color))
+                    Keys.onEnterPressed: event => root.enterPresses(event, () => root.pickSwatch(swatch.modelData.color))
                     background: Rectangle {
                         radius: Theme.spaceOf(1)
                         color: swatch.modelData.color

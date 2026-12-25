@@ -23,8 +23,37 @@ MorphWidget {
     implicitHeight: column.implicitHeight
     activeFocusOnTab: true
     focusTarget: root
-    Accessible.role: Accessible.Tree
-    Accessible.name: root.label
+    defaultRole: Accessible.Tree
+    defaultName: root.label
+    // The focus stays on the tree as the arrow keys move from row to row, so the tree says which row they are on.
+    Accessible.description: [root.focusedIndex >= 0 && root.focusedIndex < root.rows.length
+                             ? root.rowText(root.focusedIndex) + ", " + root.placeText(root.focusedIndex) : "",
+                             root.accessibleDescription].filter(line => line !== "").join("\n")
+
+    // What `item` says: its accessible name, else its text, else what the items in it say. Untyped, because a row's
+    // content is any item.
+    function textOf(item: var): string {
+        if (!item || !item.visible)
+            return ""
+        for (const own of [item["accessibleName"], item["text"]]) {
+            if (typeof own === "string" && own !== "")
+                return own
+        }
+        const said = []
+        for (const child of item.children) {
+            const text = root.textOf(child)
+            if (text !== "")
+                said.push(text)
+        }
+        return said.join(" ")
+    }
+    function rowText(index: int): string {
+        return root.revision >= 0 && index < column.children.length ? root.textOf(column.children[index]) : ""
+    }
+    // The level and the place among the rows.
+    function placeText(index: int): string {
+        return qsTr("level %1, %2 of %3").arg(root.rows[index].depth + 1).arg(index + 1).arg(root.rows.length)
+    }
 
     // A scroll around the tree follows the focused item, which is the tree whatever row has the focus, so the focused
     // row is revealed here. Once the turn is over: the scroll has then followed the tree, and new rows have a place.
@@ -68,11 +97,12 @@ MorphWidget {
             height: chrome.rowItem ? chrome.rowItem.height : 0
             visible: chrome.rowItem !== null
             Accessible.role: Accessible.TreeItem
+            Accessible.name: root.rowText(chrome.index)
             Accessible.selected: chrome.index === root.selectedIndex
+            Accessible.focused: root.activeFocus && chrome.index === root.focusedIndex
             // The level and the place among the rows, read to assistive technology as the description: Qt Quick has
             // no tree item level or set position of its own.
-            Accessible.description: qsTr("level %1, %2 of %3").arg(chrome.modelData.depth + 1).arg(chrome.index + 1)
-                                                                .arg(root.rows.length)
+            Accessible.description: root.placeText(chrome.index)
             // Qt 6.8's Accessible has no `expandable` or `expanded`, so they are set where they exist rather than
             // declared, which would stop the tree loading there.
             Component.onCompleted: {
