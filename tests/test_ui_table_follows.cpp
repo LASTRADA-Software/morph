@@ -70,8 +70,8 @@ TEST_CASE("model table: highlightKey that comes to the same key again does not l
         for (std::size_t at = 0; at < h.dispatcher.calls.size(); ++at) {
             count +=
                 h.dispatcher.calls[at].action == "Table.samples" && morph::ui::testing::queryOf(h, at).keys.has_value()
-                    ? 1
-                    : 0;
+                    ? 1U
+                    : 0U;
         }
         return count;
     };
