@@ -152,11 +152,12 @@ QQuickItem* descendantNamed(QQuickItem const* root, QString const& name) {
     return nullptr;
 }
 
-// The texts of the first body row the table shows, left to right, joined by '|': the cells at the least vertical
-// position below the header.
+// The texts of the first body row the table shows, left to right, joined by '|': the cells whose middle is the least
+// below the header. A row centres its cells, so a button and a text of one row, of different heights, share their
+// middle and not their top.
 std::string firstRow(QQuickItem const* table) {
     struct Cell {
-        double y;
+        double y;  // the middle of the cell
         double x;
         std::string text;
     };
@@ -174,7 +175,7 @@ std::string firstRow(QQuickItem const* table) {
             name == QStringLiteral("retry") || text.toString().isEmpty()) {
             continue;
         }
-        cells.push_back({.y = at.y(), .x = at.x(), .text = text.toString().toStdString()});
+        cells.push_back({.y = at.y() + item->height() / 2, .x = at.x(), .text = text.toString().toStdString()});
     }
     double top = 1.0e18;
     for (Cell const& cell : cells) {

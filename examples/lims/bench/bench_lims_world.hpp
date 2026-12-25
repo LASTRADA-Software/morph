@@ -11,6 +11,7 @@
 #endif
 
 #include <Lightweight/SqlConnection.hpp>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +43,7 @@
 #include "lims/lab/models/sample_model.hpp"
 #include "lims/org/models/org_model.hpp"
 #include "lims_screens.hpp"
+#include "lims_shell_parts.hpp"
 #include "lims_test_support.hpp"
 #include "testkit/db_fixture.hpp"
 
@@ -49,6 +51,22 @@ namespace lims::bench {
 
 /// The login the benchmarks run as: the scenario's first supervisor.
 inline constexpr std::string_view kUser = "anna";
+
+/// One stop of the walk through the navigator: a screen, and the module whose group lists its entry.
+struct NavigatorStop {
+    std::string_view module;  ///< The module's id; empty for the group of the screens that belong to none.
+    std::string_view screen;  ///< The screen's id.
+};
+
+/// The walk both benchmarks time, from the register screen and back to it. The navigator shows one module's entries at
+/// a time, so a stop in another module opens that module first, as a user does.
+inline constexpr std::array<NavigatorStop, 5> kNavigatorWalk{{
+    {.module = "org", .screen = lims::screens::kCompanies},
+    {.module = "org", .screen = lims::screens::kAccess},
+    {.module = "", .screen = lims::screens::kIgnition},
+    {.module = "shell", .screen = lims::screens::kAbout},
+    {.module = "", .screen = lims::screens::kRegister},
+}};
 
 /// Where the database lives for this process.
 struct Store {

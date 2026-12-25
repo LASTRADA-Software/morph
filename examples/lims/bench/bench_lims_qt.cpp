@@ -369,6 +369,21 @@ private:
     std::vector<std::vector<double>> _frames;
 };
 
+/// Opens @p module in the navigator unless the entry of @p screen shows already, outside any step's time: a hidden
+/// entry takes no click.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the module, then the screen it lists, as `NavigatorStop` has them.
+void openModuleOf(QtRig& rig, std::string_view module, std::string_view screen) {
+    std::string const entry = "nav_" + std::string{screen};
+    if (!rig.require(entry).isVisible()) {
+        rig.click("nav_module_" + std::string{module});
+        static_cast<void>(rig.settle(Clock::now()));
+        // The entries are laid out by the frame, and a click goes to where the entry is.
+        static_cast<void>(rig.frame());
+    }
+    INFO("navigator entry of " << screen);
+    REQUIRE(rig.require(entry).isVisible());
+}
+
 void benchNavigationFlow(World const& world, std::size_t samples) {
     FlowResults results;
     for (int run = 0; run < kWarmup + kFlowRuns; ++run) {
@@ -376,10 +391,9 @@ void benchNavigationFlow(World const& world, std::size_t samples) {
         static_cast<void>(rig.settle(Clock::now()));
         static_cast<void>(rig.frame());
         Flow flow{rig};
-        for (std::string_view const target :
-             {lims::screens::kCompanies, lims::screens::kAccess, lims::screens::kIgnition, lims::screens::kAbout,
-              lims::screens::kRegister}) {
-            std::string const id{target};
+        for (auto const& [module, screen] : lims::bench::kNavigatorWalk) {
+            std::string const id{screen};
+            openModuleOf(rig, module, id);
             flow.step(
                 "open " + id, [&] { rig.click("nav_" + id); }, [&rig, id] { return rig.mounted().back() == id; });
         }
