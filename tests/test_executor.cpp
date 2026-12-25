@@ -182,6 +182,20 @@ TEST_CASE("morph::exec::ThreadPoolExecutor with a spin spins after a task and th
     REQUIRE(spins.load() > 0);
 }
 
+// Mutation: add the spin to the clock's time without saturating (the deadline wraps into the past, and the worker
+// sleeps after its first look at the clock).
+TEST_CASE("morph::exec::ThreadPoolExecutor spins on with the longest spin there is", "[executor][pool-spin]") {
+    requireSpinners(1);
+    morph::exec::PoolOptions options;
+    options.spinBeforeSleep = std::chrono::microseconds::max();
+    options.maxSpinners = 1;
+    morph::exec::ThreadPoolExecutor pool{1, options};
+    std::atomic<bool> ran{false};
+    pool.post([&] { ran.store(true); });
+    REQUIRE(waitFor([&] { return ran.load(); }));
+    CHECK_FALSE(waitFor([&] { return pool.sleepingWorkers() == 1; }, 50ms));
+}
+
 TEST_CASE("morph::exec::ThreadPoolExecutor lets at most maxSpinners workers spin", "[executor][pool-spin]") {
     requireSpinners(2);
     std::atomic<int> inSpinGap{0};

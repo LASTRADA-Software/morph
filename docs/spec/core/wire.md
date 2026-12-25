@@ -1260,7 +1260,9 @@ client.
 | `makeOk` | `Envelope makeOk(uint64_t callId = 0, std::string body = {}, uint64_t modelId = 0)` |
 | `makeErr` | `Envelope makeErr(std::string message, uint64_t callId = 0)` |
 | `makeRefusalErr` | `Envelope makeRefusalErr(const model::ActionRefusal& refusal, uint64_t callId = 0)` |
-| `executeFailure` | `std::exception_ptr executeFailure(const Envelope& env, std::string ifEmpty = {})` — the exception a failed `execute` settles with: an `ActionRefusal` when `env.refusal` is set, else a `std::runtime_error` |
+| `executeFailure` | `std::exception_ptr executeFailure(const Envelope& env, std::string ifEmpty = {})` — the exception a failed `execute` settles with: an `ActionRefusal` when `env.refusal` is set, a `NotRunError` when `saysNotRun(env.message)`, else a `std::runtime_error` |
+| `NotRunError` | A `std::runtime_error`: the server refused the `execute` before it ran, because of its own condition, and the same call may succeed later. |
+| `saysNotRun` | `constexpr bool saysNotRun(std::string_view message) noexcept` — `true` for `server busy`, `rate limited` and `server shutting down` |
 
 ### Protocol version negotiation types
 

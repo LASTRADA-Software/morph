@@ -82,7 +82,8 @@ constexpr std::string_view kPublicAddress = "https://api.anthropic.com";
                                            {"content", result.text},
                                            {"is_error", result.isError}});
     }
-    if (!message.text.empty()) {
+    // The provider refuses a text block with nothing visible in it.
+    if (message.text.find_first_not_of(" \t\r\n\v\f") != std::string::npos) {
         blocks.emplace_back(Json::object_t{{"type", "text"}, {"text", message.text}});
     }
     for (chat::ToolCall const& call : message.calls) {
@@ -320,10 +321,20 @@ private:
             }
             content.push_back(block);
         }
-        // A call cut off by the limit usually still parses, as a partial object, so this is what catches it.
-        if (_stopReason == "max_tokens" && !response.calls.empty()) {
+        bool const cutOff = _stopReason == "max_tokens" || _stopReason == "model_context_window_exceeded";
+        // A call cut off by a limit usually still parses, as a partial object, so this is what catches it.
+        if (cutOff && !response.calls.empty()) {
             fail("the model's answer was cut off by its token limit");
             return;
+        }
+        if (cutOff) {
+            // Into the conversation too, so that a question about the rest is answered knowing what is missing.
+            constexpr std::string_view kCut = "\n\n[The answer was cut off by the model's token limit.]";
+            response.text += kCut;
+            if (!_cancelled.load() && _sink.text) {
+                _sink.text(std::string{kCut});
+            }
+            content.emplace_back(Json::object_t{{"type", "text"}, {"text", kCut.substr(2)}});
         }
         response.opaque = ui::detail::writeMessage(Json(std::move(content)));
         _ended = true;

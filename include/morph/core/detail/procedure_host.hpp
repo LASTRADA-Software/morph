@@ -113,17 +113,36 @@ private:
 /// @brief A host's timers, made on first use under the host's own lock.
 class LazyTimeouts {
 public:
-    /// @return The scheduler, made now if this is the first call.
+    /// @return The scheduler, made now if this is the first call; a stopped one once `stop()` has run.
     [[nodiscard]] std::shared_ptr<::morph::async::detail::TimeoutScheduler> get() {
         std::scoped_lock const lock{_mtx};
         if (!_scheduler) {
             _scheduler = std::make_shared<::morph::async::detail::TimeoutScheduler>();
+            if (_stopped) {
+                _scheduler->stop();
+            }
         }
         return _scheduler;
     }
 
+    /// @brief Ends the timers: drops every pending one, waits for a callback still running, and arms none
+    ///        afterwards. Idempotent; from any thread.
+    void stop() {
+        std::shared_ptr<::morph::async::detail::TimeoutScheduler> held;
+        {
+            std::scoped_lock const lock{_mtx};
+            _stopped = true;
+            held = _scheduler;
+        }
+        // Outside the lock, so a procedure asking for the scheduler never waits for a running callback.
+        if (held) {
+            held->stop();
+        }
+    }
+
 private:
     std::mutex _mtx;
+    bool _stopped = false;
     std::shared_ptr<::morph::async::detail::TimeoutScheduler> _scheduler;
 };
 

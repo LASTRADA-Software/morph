@@ -174,10 +174,11 @@ private:
 
         /// Arms @p handle's timer, unless the scheduler has closed.
         void arm(Handle handle, ::core::platform::SteadyTimePoint deadline, std::function<void()> callback) {
-            ::morph::exec::detail::noteOwner("TimeoutScheduler::schedule", loop.loop(), loop.runningHere());
+            // First: a closed scheduler that owned its loop may have freed it while this task was still queued.
             if (closed) {
                 return;
             }
+            ::morph::exec::detail::noteOwner("TimeoutScheduler::schedule", loop.loop(), loop.runningHere());
             auto [slot, inserted] = pending.try_emplace(
                 handle, Entry{.owner = this, .handle = handle, .id = {}, .callback = std::move(callback)});
             if (inserted) {
@@ -187,6 +188,10 @@ private:
 
         /// Retires @p handle's timer and releases its callback, if still pending.
         void disarm(Handle handle) {
+            // First, as in `arm`: a closed scheduler has nothing pending, and its loop may be gone.
+            if (closed) {
+                return;
+            }
             ::morph::exec::detail::noteOwner("TimeoutScheduler::cancel", loop.loop(), loop.runningHere());
             auto node = pending.extract(handle);
             if (node.empty()) {

@@ -135,6 +135,9 @@ public:
         _reconnectExec = exec;
     }
 
+    /// Counts reconnects once the test sets `reconnects`, as a socket backend does.
+    [[nodiscard]] std::optional<std::uint64_t> reconnectCount() const noexcept override { return reconnects; }
+
     /// Fires the installed reconnect handler on the executor it was given.
     void fireReconnect() const {
         if (_reconnect && _reconnectExec != nullptr) {
@@ -151,9 +154,13 @@ public:
     void resolveBind() { resolveFirst(*_binds); }
     /// Settles the oldest held bind with a failure.
     void rejectBind(const std::string& what = "bind refused") {
+        rejectBind(std::make_exception_ptr(std::runtime_error{what}));
+    }
+    /// Settles the oldest held bind with @p failure.
+    void rejectBind(std::exception_ptr failure) {
         auto held = std::move(_binds->front());
         _binds->erase(_binds->begin());
-        held.promise.reject(std::make_exception_ptr(std::runtime_error{what}));
+        held.promise.reject(std::move(failure));
     }
     /// Settles the oldest held promote with its instance.
     void resolvePromote() {
@@ -174,6 +181,8 @@ public:
     GateReply promoteMode = GateReply::Hold;
     // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test double the test steers directly.
     bool throwOnExecute = false;
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test double the test steers directly.
+    std::optional<std::uint64_t> reconnects;
 
     struct Held {
         ::morph::exec::detail::ModelId id;

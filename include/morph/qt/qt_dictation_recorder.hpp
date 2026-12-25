@@ -39,6 +39,9 @@ struct DictationInput {
     /// @brief Whatever keeps the device open. Released on the recorder's thread, once control is back in its event
     ///        loop after a recording ended, never from inside the device's own `readyRead`.
     std::shared_ptr<void> keepAlive;
+    /// @brief Connects a loss of the device, such as an unplugged microphone, to `lost`, within `context`; the
+    ///        recorder calls it once, when the recording begins. Empty for an input that cannot tell.
+    std::function<void(QObject& context, std::function<void()> lost)> watchLoss = {};
 };
 
 /// @brief Opens an audio input, or says why it cannot.
@@ -95,11 +98,16 @@ private:
     void read();
     void tick();
     void finish();
+    void lost();
+    // Ends the take: neither its device nor itself is released before control is back in the event loop.
+    void release();
 
     QtDictationOptions _options;
     // Whether `unavailable` can ask the system, which it cannot do for an input the caller supplied.
     bool _usesSystemInput;
     std::unique_ptr<Take> _take;
+    // Tells of microphones that come and go; made for the system's input alone.
+    std::unique_ptr<QObject> _devices;
     // Tells a permission answer for a start that was stopped from one for the current start.
     std::uint64_t _generation = 0;
     // Expires with the recorder, so an answer that arrives later finds nothing to call.

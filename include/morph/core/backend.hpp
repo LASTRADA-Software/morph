@@ -24,6 +24,8 @@
 
 #include "../attributes.hpp"
 #include "../session/session.hpp"
+#include "../util/json_write.hpp"
+#include "changes.hpp"
 #include "completion.hpp"
 #include "detail/instance_directory.hpp"
 #include "detail/owner_affinity.hpp"
@@ -529,6 +531,13 @@ struct IBackend {
         (void)exec;
     }
 
+    /// @brief How many times this backend has re-established its transport, for a caller that must not use an id of an
+    ///        earlier connection before the posted reconnect handler has run.
+    ///
+    /// Moves before the first message can be sent on the new connection, and is safe to read from any thread.
+    /// @return The count, or `std::nullopt` from a backend that does not count its reconnects.
+    [[nodiscard]] virtual std::optional<std::uint64_t> reconnectCount() const noexcept { return std::nullopt; }
+
     /// @brief Installs a callback invoked for each server-initiated event the
     ///        backend receives.
     ///
@@ -995,6 +1004,12 @@ public:
         });
     }
 
+    /// @brief The wrapped backend's count.
+    /// @return See `IBackend::reconnectCount`.
+    [[nodiscard]] std::optional<std::uint64_t> reconnectCount() const noexcept override {
+        return _inner->reconnectCount();
+    }
+
     /// @brief Queues the installation on the wrapped backend.
     /// @param handler Callable posted to @p exec once per event; `nullptr` clears.
     /// @param exec    Executor the handler is posted to.
@@ -1243,6 +1258,7 @@ public:
     void unbind() {
         std::scoped_lock const lock{_mtx};
         _owner = nullptr;
+        _unbound = true;
         _attach = nullptr;
         _release = nullptr;
     }
@@ -1255,19 +1271,19 @@ public:
     }
 
     void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
-        ::morph::exec::IExecutor* owner = nullptr;
-        {
-            std::scoped_lock const lock{_mtx};
-            owner = _owner;
-        }
-        if (owner == nullptr) {
-            done({}, std::make_exception_ptr(std::logic_error{
-                         "procedure: a LocalBackend acquires a keyed instance on its owner, and this one has none "
-                         "until it is installed in a Bridge"}));
+        std::unique_lock lock{_mtx};
+        if (_owner == nullptr) {
+            bool const gone = _unbound;
+            lock.unlock();
+            done({}, gone ? std::make_exception_ptr(::core::async::OperationCancelled{})
+                          : std::make_exception_ptr(std::logic_error{
+                                "procedure: a LocalBackend acquires a keyed instance on its owner, and this one has "
+                                "none until it is installed in a Bridge"}));
             return;
         }
-        owner->post([self = shared_from_this(), typeId = std::move(typeId), primary = std::move(primary),
-                     factory = std::move(factory), done = std::move(done)]() mutable {
+        // Under the lock: `unbind` waits for the post, so the owner is not posted to once the backend is gone.
+        _owner->post([self = shared_from_this(), typeId = std::move(typeId), primary = std::move(primary),
+                      factory = std::move(factory), done = std::move(done)]() mutable {
             Attach attach;
             {
                 std::scoped_lock const lock{self->_mtx};
@@ -1319,11 +1335,54 @@ public:
 private:
     std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
     ::morph::procedure::detail::LazyTimeouts _timeouts;
-    mutable std::mutex _mtx;
+    // Recursive: an inline owner runs the posted directory work, which reads the callbacks, inside the post.
+    mutable std::recursive_mutex _mtx;
     ::morph::exec::IExecutor* _owner = nullptr;
+    // `unbind` has run: the backend is gone, rather than not installed yet.
+    bool _unbound = false;
     Attach _attach;
     Release _release;
     ::morph::procedure::ProcedureOptions _options;
+};
+
+/// @brief `LocalBackend`'s event handler and the executor it is posted to, shared with the runs that announce a
+///        procedure's changes.
+///
+/// The lock is held across the post, so once `set` returns the executor it replaced is not touched again. Recursive,
+/// because an inline executor runs the handler in the post, and a handler may replace itself.
+class LocalEvents {
+public:
+    /// @brief Replaces the handler and its executor.
+    /// @param handler Callable posted to @p exec once per event; empty clears.
+    /// @param exec    Executor the handler is posted to; borrowed until the next `set`.
+    void set(std::function<void(::morph::wire::EventBody)> handler, ::morph::exec::IExecutor* exec) {
+        auto next =
+            handler ? std::make_shared<std::function<void(::morph::wire::EventBody)>>(std::move(handler)) : nullptr;
+        std::scoped_lock const lock{_mtx};
+        _handler.swap(next);
+        _exec = exec;
+    }
+
+    /// @brief Whether an event would reach a handler.
+    /// @return True while one is installed.
+    [[nodiscard]] bool installed() const {
+        std::scoped_lock const lock{_mtx};
+        return _handler != nullptr && _exec != nullptr;
+    }
+
+    /// @brief Posts @p event to the handler; dropped when none is installed. From any thread.
+    /// @param event The event.
+    void deliver(::morph::wire::EventBody event) {
+        std::scoped_lock const lock{_mtx};
+        if (_handler && _exec != nullptr) {
+            _exec->post([handler = _handler, event = std::move(event)]() mutable { (*handler)(std::move(event)); });
+        }
+    }
+
+private:
+    mutable std::recursive_mutex _mtx;
+    std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _handler;
+    ::morph::exec::IExecutor* _exec = nullptr;
 };
 
 /// @brief One dispatch's instrumentation on `LocalBackend` and `RemoteServer` alike: its wait for the action gate,
@@ -1451,6 +1510,7 @@ public:
     /// nothing, since nothing else could run the strands.
     ~LocalBackend() override {
         note("LocalBackend::~LocalBackend");
+        _events->set(nullptr, nullptr);
         _procedures->unbind();
         auto runs = std::exchange(_taskRuns, {});
         _strands->teardown([&runs] {
@@ -1467,33 +1527,17 @@ public:
     /// @param exec    Executor the handler is posted to. Borrowed: it must outlive the installation.
     void setEventHandler(std::function<void(::morph::wire::EventBody)> handler,
                          ::morph::exec::IExecutor* exec) override {
-        std::scoped_lock const lock{_eventMutex};
-        _eventHandler =
-            handler ? std::make_shared<std::function<void(::morph::wire::EventBody)>>(std::move(handler)) : nullptr;
-        _eventExec = exec;
+        _events->set(std::move(handler), exec);
     }
 
     /// @brief Test seam: delivers @p event as if a server had sent it.
     ///
-    /// A local backend has no server and produces no events itself; this lets
-    /// a test drive the client's event path without one. Thread-safe. The
-    /// handler is posted to the executor given to `setEventHandler`; with no
+    /// The only event a local backend produces itself is the `changes` of a finished procedure (see
+    /// `finishLocal`); this lets a test drive the client's event path without a server.
+    /// Thread-safe. The handler is posted to the executor given to `setEventHandler`; with no
     /// handler installed the event is dropped.
     /// @param event The event to deliver.
-    void deliverEvent(::morph::wire::EventBody event) {
-        std::shared_ptr<std::function<void(::morph::wire::EventBody)>> handler;
-        ::morph::exec::IExecutor* exec = nullptr;
-        {
-            std::scoped_lock const lock{_eventMutex};
-            handler = _eventHandler;
-            exec = _eventExec;
-        }
-        if (!handler || exec == nullptr) {
-            return;
-        }
-        exec->post(
-            [handler = std::move(handler), event = std::move(event)]() mutable { (*handler)(std::move(event)); });
-    }
+    void deliverEvent(::morph::wire::EventBody event) { _events->deliver(std::move(event)); }
 
     LocalBackend(const LocalBackend&) = delete;
     LocalBackend& operator=(const LocalBackend&) = delete;
@@ -1581,6 +1625,7 @@ public:
         // A no-op unless `mid` is live, has never held a directory key, and the
         // key is free — `InstanceDirectory::promote` holds all the guards and
         // the reasons for them.
+        ::morph::model::detail::defaultRegistry().requireKey(typeId, primary);
         (void)_instances.promote(mid, detail::DirectoryKey{typeId, std::string{primary}});
     }
 
@@ -1766,6 +1811,7 @@ public:
                 run.stopSource = std::make_shared<::core::async::StopSource>();
             }
             run.procedures = _procedures;
+            run.events = _events;
             auto shared = std::make_shared<LocalRun>(std::move(run));
             rememberTaskRun(shared);
             _strands->post(mid,
@@ -1859,11 +1905,13 @@ private:
             _instances.insertPrivate(mid, std::move(holder));
             next = mid;
         } else {
+            ::morph::model::detail::defaultRegistry().requireKey(request.typeId, request.primary);
             detail::DirectoryKey dirKey{request.typeId, request.primary};
             if (auto const attached = _instances.attach(dirKey)) {
                 next = *attached;
             } else {
                 auto [mid, holder] = createHolder(std::move(request.factory));
+                holder->attachIdentity(request.primary);
                 journalUnder(*holder, request.contextKey.empty() ? request.primary : request.contextKey);
                 _instances.insertShared(mid, std::move(holder), std::move(dirKey));
                 next = mid;
@@ -1892,6 +1940,7 @@ private:
             return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
         }
         auto [mid, holder] = createHolder(std::move(factory));
+        holder->attachIdentity(primary);
         journalUnder(*holder, primary);
         _instances.insertShared(mid, holder, std::move(dirKey));
         return {.mid = mid, .holder = std::move(holder), .created = _instances.find(mid)->hydration};
@@ -2049,6 +2098,8 @@ private:
         std::shared_ptr<::morph::exec::detail::ModelStrands> strands;
         // The procedures' host a Task run starts under; null for an ordinary run.
         std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedures;
+        // Where a procedure's changes are announced; null for an ordinary run.
+        std::shared_ptr<detail::LocalEvents> events;
         std::shared_ptr<RunShared> shared;
         std::uint64_t admittedEpoch = 0;
         ::morph::exec::detail::ModelId mid{};
@@ -2159,12 +2210,19 @@ private:
         // docs/spec/core/shared_instances.md's Failure modes section says
         // must not happen. Only the *first* action settles it; `settle` is
         // a single compare-exchange and ignores every later call.
-        if (run.hydration) {
-            run.hydration->settle(succeeded);
+        //
+        // An action that ran and only could not be recorded committed, so it hydrated its instance; one refused
+        // before the model was called settles nothing.
+        std::optional<std::string> const unrecorded = ::morph::model::detail::resultOfUnrecorded(error);
+        bool const reachedModel = !run.holder->takeRefusedBeforeModel();
+        if (run.hydration && reachedModel) {
+            run.hydration->settle(succeeded || unrecorded.has_value());
         }
-        // In process nothing watches instances, so what a procedure reports is only taken, which keeps it from
-        // the journal entry of a later execute on the same instance.
-        static_cast<void>(run.holder->takeProcedureReport());
+        // Taken whether or not it is announced, which keeps it from the journal entry of a later execute on the same
+        // instance.
+        if (auto const procedure = run.holder->takeProcedureReport(); procedure && run.events) {
+            announceProcedure(run, *procedure, succeeded, unrecorded);
+        }
         run.instruments.end(succeeded, run.modelTypeId, run.actionTypeId);
 #ifndef MORPH_OBSERVABILITY_DISABLED
         auto const inFlightAfterDec = run.shared->inFlight.fetch_sub(1, std::memory_order_relaxed) - 1;
@@ -2179,6 +2237,55 @@ private:
             run.sink->settleException(error);
         }
         run.holder->actionGate().leave();
+    }
+
+    /// Delivers what a finished procedure changed as a `changes` event, as a server does, for the parts its caller
+    /// cannot apply from the reply: the instances it acquired, and, when it failed after its commit point began or
+    /// could not be recorded, its declared records too. A failure here is logged and goes no further.
+    static void announceProcedure(LocalRun const& run, ::morph::model::detail::ProcedureReport const& procedure,
+                                  bool succeeded, std::optional<std::string> const& unrecorded) {
+        bool const committed = succeeded || unrecorded.has_value();
+        if ((!committed && procedure.commit.empty()) || !run.events->installed()) {
+            return;
+        }
+        try {
+            auto changes = ::morph::effects::detail::deriveChangesWith(
+                ::morph::effects::detail::resolved(), run.actionTypeId,
+                unrecorded ? std::string_view{*unrecorded} : std::string_view{},
+                [&run] {
+                    return ::morph::effects::InstanceChange{
+                        .modelType = std::string{run.modelTypeId}, .instance = run.mid.v, .primary = {}};
+                },
+                [&procedure](std::string_view model, ::morph::effects::Changes& into) {
+                    for (auto const& acquired : procedure.acquired) {
+                        if (acquired.modelType == model) {
+                            ::morph::effects::detail::addInstanceChange(
+                                into, ::morph::effects::InstanceChange{.modelType = acquired.modelType,
+                                                                       .instance = acquired.instance,
+                                                                       .primary = acquired.primary});
+                        }
+                    }
+                });
+            if (succeeded) {
+                // The caller applies these from the reply; sent as well, they would refetch its screens twice.
+                changes.records.clear();
+            }
+            if (changes.empty()) {
+                return;
+            }
+            ::morph::wire::ChangesBody body;
+            body.records = std::move(changes.records);
+            for (auto& change : changes.instances) {
+                body.instances.push_back(::morph::wire::InstanceTopic{.modelType = std::move(change.modelType),
+                                                                      .primary = std::move(change.primary),
+                                                                      .instance = change.instance});
+            }
+            run.events->deliver(::morph::wire::EventBody{
+                .topic = std::string{::morph::wire::kChangesTopic},
+                .payload = glz::raw_json{::morph::json::write(body).value_or(std::string{})}});
+        } catch (const std::exception& exc) {
+            ::morph::log::logError("[LocalBackend] changes of {} not announced: {}", run.actionTypeId, exc.what());
+        }
     }
 
     /// Records @p run among the Task runs the destructor stops, sweeping the
@@ -2229,10 +2336,9 @@ private:
     // The Task runs `cancelPending` and the destructor stop. Weak, so a
     // finished run is not kept. Owner-only.
     std::vector<std::weak_ptr<LocalRun>> _taskRuns;
-    // The event handler and its executor. `deliverEvent` may be called from any thread, so both sit behind a mutex.
-    std::mutex _eventMutex;
-    std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _eventHandler;
-    ::morph::exec::IExecutor* _eventExec = nullptr;
+    // The event handler and its executor. Shared with the Task runs, which may outlive the backend; cleared by the
+    // destructor.
+    std::shared_ptr<detail::LocalEvents> _events = std::make_shared<detail::LocalEvents>();
     std::size_t _taskRunsCompactAt = kPendingCompactFloor;
     // What the procedures that run here acquire through. Shared with their runs, which may outlive the backend; it
     // forgets the backend in the destructor.

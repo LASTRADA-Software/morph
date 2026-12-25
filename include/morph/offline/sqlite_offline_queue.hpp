@@ -3,11 +3,13 @@
 #pragma once
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <chrono>
 #include <climits>
 #include <core/platform/Clock.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -139,10 +141,7 @@ private:
 /// `std::system_error` for a character the code page cannot hold.
 /// @param path Path to convert.
 /// @return The path's UTF-8 encoding.
-inline std::string utf8Path(const std::filesystem::path& path) {
-    std::u8string const bytes = path.u8string();
-    return {bytes.begin(), bytes.end()};
-}
+inline std::string utf8Path(const std::filesystem::path& path) { return ::morph::core::utf8Path(path); }
 
 /// @brief The path a UTF-8 file name from SQLite names.
 /// @param utf8 A NUL-terminated UTF-8 file name, as `sqlite3_db_filename` returns.
@@ -272,14 +271,12 @@ public:
     ///        branch below without needing a real OS-level failure.
     /// @param synchronous `PRAGMA synchronous` level; see `Synchronous`.
     ///        Defaults to `normal`.
-    /// @param busyTimeout How long a statement waits out a lock another
-    ///        connection holds before returning `SQLITE_BUSY`. Defaults to
-    ///        `kBusyTimeoutMillis`. One owner running every statement makes
-    ///        `SQLITE_BUSY` unreachable for a single instance, so the timeout
-    ///        only matters when something else has the database open — but
-    ///        when it does, the wait happens on the owner and holds up every
-    ///        other caller of this instance, a Qt GUI thread included. Pass `0` to restore
-    ///        fail-fast.
+    /// @param busyTimeout How long a statement waits out a lock another connection holds before returning
+    ///        `SQLITE_BUSY`. Defaults to `kBusyTimeoutMillis`. One owner running every statement makes `SQLITE_BUSY`
+    ///        unreachable for a single instance, so the timeout only matters when something else has the database open
+    ///        — but when it does, the wait happens on the owner and holds up every other caller of this instance, a Qt
+    ///        GUI thread included. Pass `0` to restore fail-fast; a negative value is `0`, and one above `INT_MAX`
+    ///        milliseconds is that many.
     /// @param wallClock Clock the `enqueued_at` column is stamped from; the
     ///        system clock by default. Borrowed, so it must outlive the queue.
     /// @throws SqliteOfflineQueueError if the database cannot be opened, the
@@ -341,15 +338,17 @@ private:
             // rethrowing, the same discipline the open-failure branch above
             // already applies to its own failure path.
             try {
-                // FIRST, before anything that can return SQLITE_BUSY. Converting a
-                // database to WAL needs an exclusive lock, so with a second
-                // connection open `PRAGMA journal_mode=WAL` is itself a BUSY
-                // candidate -- issued after the timeout it waits, issued before it
-                // fails instantly with "database is locked" (measured: 12ms to
-                // throw without, a full 1001ms wait with a 1000ms timeout set
-                // first). Setting it last, as an earlier revision did, left the
-                // multi-opener case it was added for failing exactly as before.
-                execOrThrow(("PRAGMA busy_timeout=" + std::to_string(_busyTimeout.count()) + ";").c_str());
+                // FIRST, before anything that can return SQLITE_BUSY. Converting a database to WAL
+                // needs an exclusive lock, so with a second connection open `PRAGMA
+                // journal_mode=WAL` is itself a BUSY candidate -- issued after the timeout it
+                // waits, issued before it fails instantly with "database is locked" (measured: 12ms
+                // to throw without, a full 1001ms wait with a 1000ms timeout set first). Setting it
+                // last, as an earlier revision did, left the multi-opener case it was added for
+                // failing exactly as before. Clamped to what the pragma can hold: SQLite reads a
+                // larger number as 0, no wait at all.
+                auto const wait = std::clamp<std::chrono::milliseconds::rep>(_busyTimeout.count(), 0,
+                                                                             std::numeric_limits<int>::max());
+                execOrThrow(("PRAGMA busy_timeout=" + std::to_string(wait) + ";").c_str());
 
                 // Before journal_mode, and unconditional. SQLite's default for the
                 // rollback journal is already FULL; it is WAL that lowers it to

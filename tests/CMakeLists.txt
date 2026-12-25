@@ -207,6 +207,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_async_delay.cpp
     test_bridge_remote.cpp
     test_remote_extra.cpp
+    test_server_call_outcomes.cpp
     test_execute_refusal_metrics.cpp
     test_remote_server_strand.cpp
     test_remote_connection_scope.cpp
@@ -369,6 +370,8 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_date_pattern.cpp
     test_ui_document.cpp
     test_ui_interpreter_control.cpp
+    test_ui_interpreter_dialogs.cpp
+    test_ui_interpreter_writes.cpp
     test_ui_interpreter_relations.cpp
     test_ui_interpreter_calculation.cpp
     test_ui_interpreter_permissions.cpp
@@ -552,6 +555,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_table_row_span.cpp
     test_ui_interpreter_models.cpp
     test_ui_interpreter_table.cpp
+    test_ui_interpreter_targets.cpp
     test_ui_locale_table.cpp
 )
 

@@ -587,16 +587,19 @@ public:
                                : nullptr},
           _settle{std::make_shared<::morph::exec::OwnerStrand>(workerPool)},
           _views{::morph::table::makeViewCache(_config.views)},
-          _tableRuntime{.work = _config.tableWork != nullptr ? _config.tableWork.get() : &workerPool,
-                        .views = _views.get(),
-                        .settle = _settle.get(),
-                        .settleKeep = _settle,
-                        .schemaOf = [&dispatcher](std::string_view action) {
-                            // A description names an edit action by its id alone: the first model registering the id
-                            // serves its schema.
-                            std::vector<std::string> const models = dispatcher.modelsOf(action);
-                            return models.empty() ? std::string{} : dispatcher.actionSchema(models.front(), action);
-                        }} {
+          _tableRuntime{
+              .work = _config.tableWork != nullptr ? _config.tableWork.get() : &workerPool,
+              .views = _views.get(),
+              .settle = _settle.get(),
+              .settleKeep =
+                  std::make_shared<std::pair<std::shared_ptr<void const>, std::shared_ptr<void const>> const>(_settle,
+                                                                                                              _views),
+              .schemaOf = [&dispatcher](std::string_view action) {
+                  // A description names an edit action by its id alone: the first model registering the id
+                  // serves its schema.
+                  std::vector<std::string> const models = dispatcher.modelsOf(action);
+                  return models.empty() ? std::string{} : dispatcher.actionSchema(models.front(), action);
+              }} {
         // The first read of the record and effects registries: an invalid
         // declaration fails the server's construction rather than its first
         // successful execute, whose changes are derived from them.
@@ -1155,7 +1158,8 @@ public:
     /// pool can be destroyed under that post (see `docs/spec/core/backend.md`, "Lifetime & ownership").
     ///
     /// From then on no timer fires: an execute still running gets no `timeout` reply, a `drainedWithin()` deadline
-    /// does not elapse, a coalescing window does not close and a reported instant is not rechecked. Everything else
+    /// does not elapse, a coalescing window does not close, a reported instant is not rechecked, and a procedure's
+    /// wait for a gate or between two attempts ends only by its gate or its stop. Everything else
     /// the server does is unchanged. Idempotent; callable from any thread.
     void stopTimers() {
         ::morph::async::detail::TimeoutScheduler* held = nullptr;
@@ -1171,6 +1175,7 @@ public:
         if (held != nullptr) {
             held->stop();
         }
+        _procedureTimeouts->stop();
     }
 
 private:
@@ -1242,8 +1247,10 @@ private:
         ::morph::effects::ChangeTimeSource source;
         /// The instant the model last reported; empty while none is pending or an ask is in flight.
         std::optional<::morph::time::DateTime> next;
-        /// The instant most recently fanned out; a report at or before it is the model's own clock running ahead
-        /// of the server's, and is ignored, so one instant never fires twice.
+        /// The instant that was waited for when the ask in flight began; it still fires if it passes meanwhile.
+        std::optional<::morph::time::DateTime> waited;
+        /// The instant most recently fanned out; a report at or before it that the server's clock has also passed is
+        /// the model's own clock running behind the server's, and is ignored, so one instant never fires twice.
         std::optional<::morph::time::DateTime> fired;
         /// An ask is running on a model strand.
         bool asking{false};
@@ -1422,7 +1429,7 @@ private:
             return;
         }
         fact.asking = true;
-        fact.next.reset();
+        fact.waited = std::exchange(fact.next, std::nullopt);
         _strands->post(nextOpaqueId(), [self = shared_from_this(), index, source = fact.source] {
             std::optional<::morph::time::DateTime> reported;
             try {
@@ -1448,7 +1455,17 @@ private:
         noteOwner("RemoteServer::timeFactAnswered");
         TimeFact& fact = _timeFacts.at(index);
         fact.asking = false;
-        if (reported && fact.fired && *reported <= *fact.fired) {
+        auto const waited = std::exchange(fact.waited, std::nullopt);
+        if (waited && (!reported || *waited < *reported) && *waited <= now()) {
+            // The instant came while the model was being asked, and the model, whose answer lies after its own now,
+            // no longer names it. Its fan-out asks for the following one.
+            fact.askAgain = false;
+            fact.next = waited;
+            fireTimeFact(index);
+            return;
+        }
+        // Only one the clock has passed too: after the clock is set back, a fired instant comes a second time.
+        if (reported && fact.fired && *reported <= *fact.fired && *reported <= now()) {
             ::morph::log::logWarn("[timeFacts] {} reported an instant it already reported; ignored",
                                   fact.source.action);
             reported.reset();
@@ -1479,10 +1496,16 @@ private:
             return;
         }
         std::uint64_t const wake = ++fact.wake;
-        fact.timer = strandTimer().schedule(
-            std::min(remaining, _config.clockRecheck), [this, weak = weak_from_this(), index, wake] {
-                postFromTimer(weak, [index, wake](RemoteServer& self) { self.timeFactWoke(index, wake); });
-            });
+        try {
+            fact.timer = strandTimer().schedule(
+                std::min(remaining, _config.clockRecheck), [this, weak = weak_from_this(), index, wake] {
+                    postFromTimer(weak, [index, wake](RemoteServer& self) { self.timeFactWoke(index, wake); });
+                });
+        } catch (const std::exception& exc) {
+            // The first timer makes a thread and its loop, which a process out of either cannot. The instant stays,
+            // and the next change that names the reporter's records waits for it again.
+            ::morph::log::logError("[timeFacts] {}'s instant is not waited for: {}", fact.source.action, exc.what());
+        }
     }
 
     /// @brief Reads the clock after a sleep, and fires the instant if it has come, or waits on.
@@ -1519,7 +1542,14 @@ private:
         }
         _servicesBound = true;
         for (const auto& service : _config.services) {
-            service->bound(weak_from_this());
+            // One service's failure must not leave the ones after it without their server.
+            try {
+                service->bound(weak_from_this());
+            } catch (const std::exception& exc) {
+                ::morph::log::logError("[service] a service did not take its server: {}", exc.what());
+            } catch (...) {
+                ::morph::log::logError("[service] a service did not take its server");
+            }
         }
     }
 
@@ -1643,6 +1673,8 @@ private:
                 found->second.writer.binaryFrames(binary);
             } catch (const std::exception& exc) {
                 ::morph::log::logWarn("[RemoteServer] connection {}: binaryFrames threw: {}", cid, exc.what());
+            } catch (...) {
+                ::morph::log::logWarn("[RemoteServer] connection {}: binaryFrames threw", cid);
             }
         }
     }
@@ -1779,12 +1811,10 @@ private:
     /// A private instance's topic has no watch: it is sent to the scope that
     /// holds the instance, and kept.
     ///
-    /// A record registered with `morph::record::privateKeys` is sent without
-    /// its keys unless @p cid is @p caller or its watch's principal is
-    /// @p callerPrincipal, which must be a verified one: keys name rows the
-    /// writer's principal may see, and a principal that filters rows
-    /// differently must not learn them. Without keys, the recipient refetches
-    /// every entry holding the record.
+    /// A record registered with `morph::record::privateKeys` is sent without its keys unless its watch's principal is
+    /// @p callerPrincipal, or, where neither was verified, @p cid is @p caller: keys name rows the writer's principal
+    /// may see, and a principal that filters rows differently must not learn them. Without keys, the recipient
+    /// refetches every entry holding the record.
     /// @param cid             Recipient.
     /// @param share           The topics `fanOut` chose for it; narrowed in place.
     /// @param records         The fan-out's record changes, which @p share indexes.
@@ -1835,7 +1865,11 @@ private:
                 dropped = true;
                 continue;
             }
-            bool const writer = cid == caller || (!callerPrincipal.empty() && watch->principal == callerPrincipal);
+            // A connection may have signed in as someone else since the call was admitted, so it stands for the
+            // writer only while neither side has a verified principal to compare.
+            bool const writer = callerPrincipal.empty() && watch->principal.empty()
+                                    ? cid == caller
+                                    : watch->principal == callerPrincipal;
             pick.withKeys = change.keys.has_value() && !keysHidden(change.record, writer);
             share.records.at(keptRecords++) = pick;
         }
@@ -2303,11 +2337,18 @@ private:
             return;
         }
         std::uint64_t const waiterId = ++_nextDrainWaiter;
-        // The expiry is posted back, since the waiters are strand state and the timer fires on its I/O loop.
-        auto const handle = strandTimer().schedule(deadline, [this, weak = weak_from_this(), waiterId] {
-            postFromTimer(weak, [waiterId](RemoteServer& self) { self.expireDrainWaiter(waiterId); });
-        });
-        _drainWaiters.push_back(DrainWaiter{.id = waiterId, .promise = promise, .timer = handle});
+        // Filed before its timer: the first timer makes a thread and its loop, which a process out of either cannot,
+        // and the caller must be told that instead of waiting without a deadline.
+        _drainWaiters.push_back(DrainWaiter{.id = waiterId, .promise = promise, .timer = 0});
+        try {
+            // The expiry is posted back, since the waiters are strand state and the timer fires on its I/O loop.
+            _drainWaiters.back().timer = strandTimer().schedule(deadline, [this, weak = weak_from_this(), waiterId] {
+                postFromTimer(weak, [waiterId](RemoteServer& self) { self.expireDrainWaiter(waiterId); });
+            });
+        } catch (...) {
+            _drainWaiters.pop_back();
+            promise->reject(std::current_exception());
+        }
     }
 
     /// @brief Answers `false` to the drain waiter @p waiterId, if it is still
@@ -2368,6 +2409,18 @@ private:
 
         CallSettle(std::function<void(std::string)> sender, CallTag call)
             : reply{std::move(sender)}, tag{std::move(call)} {}
+
+        /// Hands @p msg to the caller. A throw, a transport write that failed, is logged and dropped: the bookkeeping
+        /// that follows a reply must run whether or not it could be written.
+        void answer(std::string msg) const {
+            try {
+                reply(std::move(msg));
+            } catch (const std::exception& exc) {
+                ::morph::log::logError("[execute] a reply was not written: {}", exc.what());
+            } catch (...) {
+                ::morph::log::logError("[execute] a reply was not written");
+            }
+        }
     };
 
     /// Ends one admitted execute's bookkeeping once its reply has been sent:
@@ -2512,9 +2565,14 @@ private:
         /// @param server  The server, held weakly: a procedure's state does not keep it.
         /// @param strands Its model strands.
         /// @param timeout Its acquire timeout.
+        /// @param timers  The timers its procedures wait on, which `stopTimers()` ends.
         ProcedureHost(std::weak_ptr<RemoteServer> server, std::shared_ptr<::morph::exec::detail::ModelStrands> strands,
-                      std::chrono::milliseconds timeout)
-            : _server{std::move(server)}, _strands{std::move(strands)}, _timeout{timeout} {}
+                      std::chrono::milliseconds timeout,
+                      std::shared_ptr<::morph::procedure::detail::LazyTimeouts> timers)
+            : _server{std::move(server)},
+              _strands{std::move(strands)},
+              _timeout{timeout},
+              _timeouts{std::move(timers)} {}
 
         void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
             static_cast<void>(factory);
@@ -2547,7 +2605,7 @@ private:
         }
 
         [[nodiscard]] std::shared_ptr<::morph::async::detail::TimeoutScheduler> timeouts() override {
-            return _timeouts.get();
+            return _timeouts->get();
         }
 
         [[nodiscard]] std::chrono::milliseconds acquireTimeout() const override { return _timeout; }
@@ -2556,15 +2614,15 @@ private:
         std::weak_ptr<RemoteServer> _server;
         std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
         std::chrono::milliseconds _timeout;
-        ::morph::procedure::detail::LazyTimeouts _timeouts;
+        std::shared_ptr<::morph::procedure::detail::LazyTimeouts> _timeouts;
     };
 
     /// @brief The procedures' host, made by the first Task handler that starts. On a model strand.
     /// @return The host.
     [[nodiscard]] std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedureHost() {
         std::call_once(_procedureHostOnce, [this] {
-            _procedureHost =
-                std::make_shared<ProcedureHost>(weak_from_this(), _strands, _config.procedures.acquireTimeout);
+            _procedureHost = std::make_shared<ProcedureHost>(weak_from_this(), _strands,
+                                                             _config.procedures.acquireTimeout, _procedureTimeouts);
         });
         return _procedureHost;
     }
@@ -2577,6 +2635,9 @@ private:
     /// @return The reference, with the hydration state when this call created the instance.
     /// @throws morph::procedure::ProcedureLimitError if creating it would exceed `LimitPolicy::maxLiveModels`.
     ::morph::procedure::detail::SharedRef attachForProcedure(std::string const& typeId, std::string const& primary) {
+        if (primary.empty()) {
+            throw ::morph::model::detail::RequestError("acquire requires a primary key");
+        }
         detail::DirectoryKey dirKey{typeId, primary};
         if (auto const attached = _instances.attach(dirKey)) {
             return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
@@ -2873,6 +2934,9 @@ private:
     ///                       never releases it.
     void acquireSharedInstance(const ::morph::wire::Envelope& env, const std::function<void(std::string)>& reply,
                                ConnectionId cid, ::morph::exec::detail::ModelId releaseCurrent) {
+        // Before the directory: a text that is not a key of the type would be listed to every client of the type,
+        // none of which could read it.
+        _registry.requireKey(env.typeId, env.primary);
         detail::DirectoryKey dirKey{env.typeId, env.primary};
         if (attachExisting(dirKey, env, reply, cid)) {
             // A same-key re-attach lands on the exact mid attachExisting just
@@ -2949,10 +3013,12 @@ private:
     /// and never updates it — so an instance evicted from its key as poisoned
     /// stays ineligible even though the directory no longer files it anywhere.
     /// @param env Decoded request; uses `typeId`, `primary`, `modelId`.
+    /// @throws morph::model::detail::RequestError if `primary` is not a key of the type.
     void applyAssign(const ::morph::wire::Envelope& env) {
         if (env.primary.empty()) {
             return;
         }
+        _registry.requireKey(env.typeId, env.primary);
         // A no-op unless the instance is live, has never held a directory key,
         // and the key is free -- `InstanceDirectory::promote` holds the guards.
         (void)_instances.promote(::morph::exec::detail::ModelId{env.modelId},
@@ -3034,7 +3100,8 @@ private:
                                "[dispatchMessage] undecodable envelope from connection {}: {} ({} bytes, "
                                "payload prefix: {}{})",
                                cid, error, msg.size(), preview, msg.size() > kLogPayloadPreviewBytes ? "..." : "");
-        reply(::morph::wire::encode(::morph::wire::makeErr(error)));
+        // With the id the message shows near its start, so the call it was meant for is answered: `0` matches none.
+        reply(::morph::wire::encode(::morph::wire::makeErr(error, ::morph::wire::detail::peekCallId(msg))));
     }
 
     /// @brief Dispatches one decoded envelope, or replies to one that did not
@@ -3176,6 +3243,9 @@ private:
                 if (env.typeId.empty()) {
                     throw ::morph::model::detail::RequestError("attach requires a typeId");
                 }
+                if (env.primary.empty()) {
+                    throw ::morph::model::detail::RequestError("attach requires a primary key");
+                }
                 stampVerifiedPrincipal(env, cid);
                 if (!_authorizer->authorizeRegister(env.session, env.typeId)) {
                     reply(::morph::wire::encode(
@@ -3292,7 +3362,11 @@ private:
                 // Type-level gate, as for `instances`/`schemas`. A deregister
                 // names no type, so both ids are empty; it lets a verifying
                 // authorizer refuse a caller with no valid token outright.
-                if (!_authorizer->authorize(env.session, {}, {})) {
+                //
+                // A connection giving up a reference it holds passes neither check: it may have signed in as someone
+                // else, or out, since it took the reference, and nobody else can release it.
+                bool const givesUpOwn = cid != 0 && scopeHolds(mid, cid);
+                if (!givesUpOwn && !_authorizer->authorize(env.session, {}, {})) {
                     reply(::morph::wire::encode(
                         ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
                     return;
@@ -3302,7 +3376,8 @@ private:
                 // all; an ownership-enforcing authorizer rejects a caller tearing
                 // down an instance it does not own.
                 if (const auto* inst = _instances.find(mid);
-                    inst != nullptr && !_authorizer->authorizeInstance(env.session, {}, {}, mid.v, inst->owner)) {
+                    !givesUpOwn && inst != nullptr &&
+                    !_authorizer->authorizeInstance(env.session, {}, {}, mid.v, inst->owner)) {
                     reply(::morph::wire::encode(
                         ::morph::wire::makeErr(std::string{::morph::wire::kUnauthorizedMessage}, env.callId)));
                     return;
@@ -3578,7 +3653,7 @@ private:
                 limits.executeTimeout, [this, weak = weak_from_this(), settle, callId, stopSource]() mutable {
                     if (!settle->finished.test_and_set()) {
                         postFromTimer(weak, [tag = settle->tag](RemoteServer& server) { server.callFinished(tag); });
-                        settle->reply(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+                        settle->answer(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
                     }
                     stopSource->request_stop();
                 });
@@ -3692,7 +3767,7 @@ private:
         void complete(std::string msg) const {
             if (!settle->finished.test_and_set()) {
                 self->_strand.postTask([server = self, tag = settle->tag] { server->callFinished(tag); });
-                settle->reply(std::move(msg));
+                settle->answer(std::move(msg));
             }
         }
     };
@@ -3811,6 +3886,18 @@ private:
     static void finishRemote(RemoteRun& run, std::string result, const std::exception_ptr& error) {
         MORPH_ZONE("RemoteServer::finishRemote");
         MORPH_ZONE_TEXT(run.env.session.requestId);
+        // Left on every exit, last: the metric sink and the reply below are host code, and a gate kept after a throw
+        // would hold back every later execute on the instance.
+        struct LeaveGate {
+            ::morph::model::detail::ActionGate& gate;
+            explicit LeaveGate(::morph::model::detail::ActionGate& held) : gate{held} {}
+            LeaveGate(const LeaveGate&) = delete;
+            LeaveGate& operator=(const LeaveGate&) = delete;
+            LeaveGate(LeaveGate&&) = delete;
+            LeaveGate& operator=(LeaveGate&&) = delete;
+            // NOLINTNEXTLINE(bugprone-exception-escape): an action the gate starts must not throw, as `enter` says.
+            ~LeaveGate() { gate.leave(); }
+        } const leaveGate{run.holder->actionGate()};
         auto& self = *run.self;
         if (self._executeTimeouts) {
             self._executeTimeouts->cancel(run.timeoutHandle);
@@ -3821,8 +3908,13 @@ private:
         // to this instance's key, and an attacher reaching the directory while
         // the outcome is known but unrecorded is handed an instance whose first
         // action has already failed. See shared_instances.md's Failure modes.
-        if (run.hydration) {
-            run.hydration->settle(succeeded);
+        //
+        // An action that ran and only could not be recorded committed: its instance is hydrated and its changes go
+        // out, while its caller still gets the failure. One refused before the model was called settles nothing.
+        std::optional<std::string> const unrecorded = ::morph::model::detail::resultOfUnrecorded(error);
+        bool const reachedModel = !run.holder->takeRefusedBeforeModel();
+        if (run.hydration && reachedModel) {
+            run.hydration->settle(succeeded || unrecorded.has_value());
         }
         // Before `complete`: whichever of this path and the timeout replies, the caller never sees the reply before
         // this dispatch's instrumentation is recorded.
@@ -3832,16 +3924,31 @@ private:
         auto const procedure = run.holder->takeProcedureReport();
         if (succeeded) {
             postChanges(run, result, procedure);
-            run.complete(
-                ::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result)), run.bodyForm));
+            run.complete(encodeResult(run, std::move(result)));
         } else {
-            if (procedure && !procedure->commit.empty()) {
+            if (unrecorded) {
+                postChanges(run, *unrecorded, procedure);
+            } else if (procedure && !procedure->commit.empty()) {
                 postChanges(run, std::string_view{}, procedure);
             }
             run.complete(
                 ::morph::wire::encode(self.failureReply(error, run.env.callId, callFields(kLogError, run.env))));
         }
-        run.holder->actionGate().leave();
+    }
+
+    /// Encodes the `ok` reply of @p run, or an `err` with its `callId` when that reply would pass
+    /// `wire::kMaxEnvelopeBytes`: a client drops its connection, and every other call on it, for a longer one.
+    static std::string encodeResult(RemoteRun const& run, std::string result) {
+        std::string encoded =
+            ::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result)), run.bodyForm);
+        if (encoded.size() <= ::morph::wire::kMaxEnvelopeBytes) {
+            return encoded;
+        }
+        ::morph::log::logError(callFields(kLogError, run.env),
+                               "[execute] the reply of {} is {} bytes, past {}; not sent", run.env.actionType,
+                               encoded.size(), ::morph::wire::kMaxEnvelopeBytes);
+        return ::morph::wire::encode(
+            ::morph::wire::makeErr("the action ran, but its result is too large to send", run.env.callId));
     }
 
     // The server strand. Declared before every member its tasks touch, and
@@ -3972,6 +4079,10 @@ private:
     std::unique_ptr<::morph::async::detail::TimeoutScheduler> _strandTimer;
     // Guards the creation of `_strandTimer` and `_timersStopped` against `stopTimers()` on another thread.
     std::mutex _timerMutex;
+    // The timers of the procedures' waits. Made with the server, so `stopTimers()` finds them from any thread; shared
+    // with the procedures' host, which a running procedure holds.
+    std::shared_ptr<::morph::procedure::detail::LazyTimeouts> const _procedureTimeouts =
+        std::make_shared<::morph::procedure::detail::LazyTimeouts>();
     // Set by `stopTimers()` and never cleared: a `_strandTimer` made afterwards is made stopped.
     bool _timersStopped{false};
     // Numbers each coalescing window, so a window's late close cannot send a
@@ -4389,8 +4500,9 @@ private:
     /// @brief The event handler and the entry point the connection's writer
     ///        calls, shared with that writer so the server can outlive the backend.
     ///
-    /// The writer runs on the server strand and `setEventHandler` on the
-    /// backend's owner, so both sit behind a mutex.
+    /// The writer runs on the server strand and `setEventHandler` on the backend's owner, so both sit behind a mutex,
+    /// held across the post: once a replaced handler's `set` returns, its executor is not touched again. Recursive,
+    /// because an inline executor runs the handler in the post, and a handler may replace itself.
     struct EventInbox {
         /// @brief Replaces the handler and its executor.
         /// @param next   New handler; empty clears it.
@@ -4405,23 +4517,17 @@ private:
         /// @brief Decodes one envelope the server wrote and posts an event to the handler.
         /// @param frame The encoded envelope. Anything that is not a well-formed event is dropped.
         void receive(const std::string& frame) {
-            std::shared_ptr<std::function<void(::morph::wire::EventBody)>> current;
-            ::morph::exec::IExecutor* target = nullptr;
-            {
-                std::scoped_lock const lock{mutex};
-                current = handler;
-                target = exec;
-            }
-            if (!current || target == nullptr) {
-                return;
-            }
             // By kind: an event's `callId` is not a reply's.
             static_cast<void>(detail::routeEvent(::morph::wire::decode(frame), [&](::morph::wire::EventBody event) {
-                target->post([current, event = std::move(event)]() mutable { (*current)(std::move(event)); });
+                std::scoped_lock const lock{mutex};
+                if (handler && exec != nullptr) {
+                    exec->post(
+                        [current = handler, event = std::move(event)]() mutable { (*current)(std::move(event)); });
+                }
             }));
         }
 
-        std::mutex mutex;
+        std::recursive_mutex mutex;
         std::shared_ptr<std::function<void(::morph::wire::EventBody)>> handler;
         ::morph::exec::IExecutor* exec = nullptr;
     };

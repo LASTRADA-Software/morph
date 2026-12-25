@@ -486,8 +486,9 @@ a model may filter rows per principal. A record registered with
 `morph::record::privateKeys` therefore reaches every recipient other than the
 caller's own principal as a whole-type change, without keys, and every entry
 holding it refetches through the read path, where row filtering and
-`secretFields` are enforced. The keys are kept for the calling connection and
-for watches whose verified principal is the caller's; two connections with no
+`secretFields` are enforced. The keys are kept for watches whose verified
+principal is the caller's, and, while neither the caller nor the watch has a
+verified principal, for the calling connection alone; two connections with no
 verified principal do not count as the same principal.
 
 ### Role-based policy
@@ -555,7 +556,10 @@ method:
   destroying the instance. A `false` from either replies `err "unauthorized"`
   and the instance is left intact. The stamp is what makes the ownership
   comparison sound: without it, a caller could write the owner's name into
-  `principal` and release the owner's instance with any token, or none.
+  `principal` and release the owner's instance with any token, or none. A
+  connection giving up a reference it holds passes neither check: it may have
+  signed in as someone else, or out, since it took the reference, and nobody
+  else can release it.
 - **On an unscoped `attach` naming an instance to give up** — after
   `authorizeRegister`, `RemoteServer` consults `authorizeInstance(session, {},
   {}, modelId, ownerPrincipal)` for the instance named, as `deregister` does,

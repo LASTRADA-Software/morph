@@ -106,7 +106,7 @@ public:
         while (ran < maxSteps && runOne()) {
             ++ran;
         }
-        if (ran == maxSteps) {
+        if (ran == maxSteps && pending() != 0) {
             throw std::runtime_error(
                 "StepExecutor::runAll: exceeded maxSteps -- a task is likely re-posting "
                 "indefinitely; use runOne() to step through and find it");

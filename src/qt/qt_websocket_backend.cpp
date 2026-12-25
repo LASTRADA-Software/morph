@@ -4,7 +4,10 @@
 #include <QEventLoop>
 #include <QThread>
 #include <QTimer>
+#include <algorithm>
 #include <cassert>
+#include <chrono>
+#include <limits>
 #include <memory>
 #include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/wire.hpp>
@@ -29,6 +32,12 @@ std::pair<::morph::async::Completion<T>, StateOf<T>> completionOn(::morph::exec:
     return {::morph::async::Completion<T>{state, exec}, state};
 }
 
+/// @p delay as the interval a `QTimer` takes: at most `INT_MAX` milliseconds, about 24 days, so a delay meant as
+/// "practically never" is not cut to a short one.
+std::chrono::milliseconds timerInterval(std::chrono::milliseconds delay) {
+    return std::clamp(delay, std::chrono::milliseconds{0}, std::chrono::milliseconds{std::numeric_limits<int>::max()});
+}
+
 }  // namespace
 
 QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::ActionDispatcher& /*dispatcher*/,
@@ -38,6 +47,7 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
 #endif
                                        Config cfg)
     : _serverUrl{std::move(serverUrl)},
+      _handshakeTimeout{cfg.handshakeTimeout},
       _client{std::make_shared<::morph::backend::detail::ProtocolClient>(
           static_cast<::morph::backend::detail::ITransport&>(*this),
           ::morph::backend::detail::ProtocolClientConfig::from(cfg, "QtWebSocketBackend"))} {
@@ -48,12 +58,21 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
 #endif
     _reconnectTimer.setSingleShot(true);
     QObject::connect(&_reconnectTimer, &QTimer::timeout, [this] { _client->onReconnectDue(); });
+    _handshakeTimer.setSingleShot(true);
+    // The abort ends the attempt through `disconnected`, like a refused one.
+    QObject::connect(&_handshakeTimer, &QTimer::timeout, [this] { _socket.abort(); });
     _cancelWake.setSingleShot(true);
     _cancelWake.setInterval(0);
     QObject::connect(&_cancelWake, &QTimer::timeout, [this] { _client->drainStops(); });
-    QObject::connect(&_socket, &QWebSocket::connected, [this] { _client->onOpened(); });
-    // Every attempt ends here once, the failed ones included.
-    QObject::connect(&_socket, &QWebSocket::disconnected, [this] { _client->onClosed(); });
+    QObject::connect(&_socket, &QWebSocket::connected, [this] {
+        _handshakeTimer.stop();
+        _client->onOpened();
+    });
+    // Every attempt ends here once, the failed ones included, except one `open` finds refused at once.
+    QObject::connect(&_socket, &QWebSocket::disconnected, [this] {
+        _handshakeTimer.stop();
+        _client->onClosed();
+    });
     QObject::connect(&_socket, &QWebSocket::textMessageReceived,
                      [this](const QString& msg) { _client->onMessage(msg.toStdString()); });
     // A binary message carries an envelope too, held to the UTF-8 check a text
@@ -72,6 +91,7 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
 // NOLINTNEXTLINE(bugprone-exception-escape): settling a sent call's completion reaches a `bad_weak_ptr` throw in the analysis; a failure in teardown has no recovery, so terminating is the outcome.
 QtWebSocketBackend::~QtWebSocketBackend() {
     _reconnectTimer.stop();
+    _handshakeTimer.stop();
     _cancelWake.stop();
     // No slot may reach the client once its owner is going.
     _socket.disconnect();
@@ -89,7 +109,27 @@ QtWebSocketBackend::~QtWebSocketBackend() {
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::ExcludeSocketNotifiers);
 }
 
-void QtWebSocketBackend::open() { _socket.open(_serverUrl); }
+void QtWebSocketBackend::open() {
+    if (_handshakeTimeout.count() > 0) {
+        // Qt bounds the TCP connect and nothing after it: a peer that accepts and never answers the upgrade would
+        // hold the attempt for ever.
+        _handshakeTimer.start(timerInterval(_handshakeTimeout));
+    }
+    _socket.open(_serverUrl);
+    if (_socket.state() == QAbstractSocket::UnconnectedState) {
+        // Refused before it began (a scheme that is not ws or wss, no TLS support): QWebSocket reports an error and
+        // never `disconnected`. Queued, because the client is not called back from inside its own `open`.
+        _handshakeTimer.stop();
+        QMetaObject::invokeMethod(
+            &_socket,
+            [this] {
+                if (_client->state() == ::morph::backend::detail::ProtocolClient::State::Connecting) {
+                    _client->onClosed();
+                }
+            },
+            Qt::QueuedConnection);
+    }
+}
 
 bool QtWebSocketBackend::send(std::string frame, ::morph::backend::detail::FrameKind kind) {
     if (_socket.state() != QAbstractSocket::ConnectedState) {
@@ -104,9 +144,7 @@ bool QtWebSocketBackend::send(std::string frame, ::morph::backend::detail::Frame
     return true;
 }
 
-void QtWebSocketBackend::armReconnect(std::chrono::milliseconds delay) {
-    _reconnectTimer.start(static_cast<int>(delay.count()));
-}
+void QtWebSocketBackend::armReconnect(std::chrono::milliseconds delay) { _reconnectTimer.start(timerInterval(delay)); }
 
 void QtWebSocketBackend::wake() noexcept {
     // The member-name overload, not a functor: it allocates nothing, and the
@@ -203,6 +241,10 @@ void QtWebSocketBackend::cancelPending(const std::exception_ptr& exc) { _client-
 
 void QtWebSocketBackend::setReconnectHandler(std::function<void()> handler, ::morph::exec::IExecutor* exec) {
     _client->setReconnectHandler(std::move(handler), exec);
+}
+
+std::optional<std::uint64_t> QtWebSocketBackend::reconnectCount() const noexcept {
+    return _client->reconnectsAnyThread();
 }
 
 void QtWebSocketBackend::setConnectHandler(const std::function<void()>& handler) {

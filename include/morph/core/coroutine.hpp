@@ -222,8 +222,13 @@ public:
     ///         true once the timer is armed.
     template <typename Promise>
     bool await_suspend(std::coroutine_handle<Promise> awaiting) {
-        // Copied before `armed` is published: from then on a stop may resume
-        // the coroutine and free this awaiter with its frame.
+        // Copied before `armed` is published: from then on a stop may resume the coroutine and free
+        // this awaiter with its frame. A wait of its own each time: one that ended has its outcome.
+        if (_shared->outcome.load() != Outcome::Pending) {
+            auto fresh = std::make_shared<Shared>();
+            fresh->scheduler = _shared->scheduler;
+            _shared = std::move(fresh);
+        }
         auto shared = _shared;
         auto const duration = _duration;
         shared->continuation = awaiting;

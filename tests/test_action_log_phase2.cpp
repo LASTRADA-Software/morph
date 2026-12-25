@@ -1708,3 +1708,34 @@ TEST_CASE("FileActionLog::rotate: an unsupported directory fsync warns for each 
 
     std::filesystem::remove_all(sealedDir);
 }
+
+// Mutation: roll back only the entry that failed and forget the ones before it (the flush succeeds, and an outbox
+// marks their rows relayed though the file does not hold them).
+TEST_CASE("FileActionLog::append: a short write takes the unflushed entries before it along, and flush says so",
+          "[action_log][phase2][file][fault-injection]") {
+    TempFile const tmp{"file_fault_append_short_write_unflushed"};
+    auto shouldFail = std::make_shared<bool>(false);
+    morph::core::FileIoOps ioOps;
+    ioOps.fwrite = [shouldFail](const void* buffer, std::size_t size, std::FILE* file) {
+        return std::fwrite(buffer, 1, *shouldFail ? size - 1 : size, file);
+    };
+    auto const entry = [](std::string key) {
+        auto made = makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10");
+        made.idempotencyKey = std::move(key);
+        return made;
+    };
+    FileActionLog log{morph::testing::storageOwner(), tmp.path, ioOps};
+    log.append(entry("row-1"));
+    log.flush();
+    log.append(entry("row-2"));
+    *shouldFail = true;
+    CHECK_THROWS_AS(log.append(entry("row-3")), std::runtime_error);
+    *shouldFail = false;
+    CHECK_THROWS_AS(log.flush(), std::runtime_error);
+    log.append(entry("row-2"));  // its key is not taken for recorded
+    log.flush();
+    auto const entries = log.entries();
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].idempotencyKey == "row-1");
+    CHECK(entries[1].idempotencyKey == "row-2");
+}

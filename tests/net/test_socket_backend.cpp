@@ -701,12 +701,12 @@ TEST_CASE("SocketBackend: a shared bind with a primary reaches the server's regi
     REQUIRE(backendA.waitForConnected());
     REQUIRE(backendB.waitForConnected());
 
-    auto midA = morph::testing::bindShared(backendA, "SbCounterModel", nullptr, "sb-shared-key-1");
+    auto midA = morph::testing::bindShared(backendA, "SbCounterModel", nullptr, "9001");
     REQUIRE(midA.v != 0U);
     // The second caller naming the same primary reaches the same instance
     // rather than creating a new one -- confirms this actually went through
     // the server's shared directory, not just that some instance came back.
-    auto midB = morph::testing::bindShared(backendB, "SbCounterModel", nullptr, "sb-shared-key-1");
+    auto midB = morph::testing::bindShared(backendB, "SbCounterModel", nullptr, "9001");
     REQUIRE(midB.v == midA.v);
 }
 
@@ -740,18 +740,18 @@ TEST_CASE("SocketBackend: a re-point to an empty primary deregisters the instanc
 
     // A *shared* instance, so its release is externally observable via
     // listInstances -- unlike a private one, which never enters the directory.
-    auto shared = morph::testing::bindShared(backend, "SbCounterModel", nullptr, "handoff-key");
+    auto shared = morph::testing::bindShared(backend, "SbCounterModel", nullptr, "9002");
     REQUIRE(shared.v != 0U);
 
     // current != 0, empty primary: give up the shared instance for a fresh
     // private one.
     REQUIRE_NOTHROW(morph::testing::bindAttach(backend, "SbCounterModel", nullptr, "", shared));
 
-    // The instance held under "handoff-key" must be released.
+    // The instance held under "9002" must be released.
     bool released = false;
     for (int i = 0; i < 100 && !released; ++i) {
         auto keys = backend.listInstances("SbCounterModel");
-        released = std::ranges::find(keys, "handoff-key") == keys.end();
+        released = std::ranges::find(keys, "9002") == keys.end();
         if (!released) {
             std::this_thread::sleep_for(std::chrono::milliseconds{10});
         }
@@ -790,10 +790,10 @@ TEST_CASE("SocketBackend: assignPrimary files a live instance a second client ca
 
     auto midA = backendA.registerModel("SbCounterModel", nullptr);
     REQUIRE(midA.v != 0U);
-    REQUIRE_NOTHROW(backendA.assignPrimary(midA, "SbCounterModel", "sb-assigned-key-1"));
+    REQUIRE_NOTHROW(backendA.assignPrimary(midA, "SbCounterModel", "9003"));
 
-    auto midB = morph::testing::bindAttach(backendB, "SbCounterModel", nullptr, "sb-assigned-key-1",
-                                           morph::exec::detail::ModelId{0});
+    auto midB =
+        morph::testing::bindAttach(backendB, "SbCounterModel", nullptr, "9003", morph::exec::detail::ModelId{0});
     REQUIRE(midB.v == midA.v);
 }
 
@@ -1871,7 +1871,7 @@ TEST_CASE(
             .bindModel(morph::backend::detail::BindRequest{.typeId = "SbCounterModel",
                                                            .factory = nullptr,
                                                            .contextKey = {},
-                                                           .primary = "shared-key",
+                                                           .primary = "9004",
                                                            .current = {}},
                        callerExec)
             .thenDetached([&](morph::exec::detail::ModelId mid) {
@@ -1886,7 +1886,7 @@ TEST_CASE(
             .bindModel(morph::backend::detail::BindRequest{.typeId = "SbCounterModel",
                                                            .factory = nullptr,
                                                            .contextKey = {},
-                                                           .primary = "shared-key",
+                                                           .primary = "9004",
                                                            .current = {}},
                        callerExec)
             .thenDetached(observe);
@@ -1901,7 +1901,7 @@ TEST_CASE(
             .bindModel(morph::backend::detail::BindRequest{.typeId = "SbCounterModel",
                                                            .factory = nullptr,
                                                            .contextKey = {},
-                                                           .primary = "repoint-key",
+                                                           .primary = "9005",
                                                            .current = current},
                        callerExec)
             .thenDetached(observe);
@@ -1914,12 +1914,12 @@ TEST_CASE(
         REQUIRE(mid.v != 0U);
         backend
             .promoteModel(
-                morph::backend::detail::PromoteRequest{.mid = mid, .typeId = "SbCounterModel", .primary = "promoted"},
+                morph::backend::detail::PromoteRequest{.mid = mid, .typeId = "SbCounterModel", .primary = "9006"},
                 callerExec)
             .thenDetached(observe);
         REQUIRE(drainUntil(callerExec, done));
         CHECK(bound == mid);
-        CHECK(backend.listInstances("SbCounterModel") == std::vector<std::string>{"promoted"});
+        CHECK(backend.listInstances("SbCounterModel") == std::vector<std::string>{"9006"});
     }
 
     SECTION("promoteModel's local guards resolve without touching the wire") {
@@ -2899,6 +2899,39 @@ TEST_CASE("SocketBackend: on a caller-driven loop, an asynchronous round trip co
     backend.reset();
 }
 
+// Mutation: leave `instances()` to the default, which waits for the synchronous verb (it throws on the driving
+// thread).
+TEST_CASE("SocketBackend: on a caller-driven loop, instances() answers in the driving thread's turns",
+          "[net][socket_backend][caller]") {
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::net::SocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    morph::exec::IoLoop loop{morph::exec::IoLoopDriver::Caller};
+    morph::exec::MainThreadExecutor cbOwner;
+    auto backend = std::make_unique<morph::net::SocketBackend>(
+        loop, "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(wsServer.port())));
+    auto const drive = [&](auto done) {
+        auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!done() && std::chrono::steady_clock::now() < deadline) {
+            static_cast<void>(loop.loop().runOnce(std::chrono::milliseconds{5}));
+            static_cast<void>(cbOwner.runOnce());
+        }
+        return done();
+    };
+    REQUIRE(drive([&] { return backend->waitForConnected(); }));
+    std::optional<std::vector<std::string>> keys;
+    bool failed = false;
+    auto listed = backend->instances("SbEchoModel", cbOwner);
+    listed.then([&](std::vector<std::string> const& got) { keys = got; }).onError([&](const std::exception_ptr&) {
+        failed = true;
+    });
+    REQUIRE(drive([&] { return keys.has_value() || failed; }));
+    CHECK_FALSE(failed);
+    CHECK(keys == std::vector<std::string>{});
+    backend.reset();
+}
+
 // Mutation: drop the driving-thread clause from IoLoop::runningHere (registerModel waits on a loop nobody turns).
 TEST_CASE("SocketBackend: on a caller-driven loop, a synchronous verb on the driving thread throws instead of waiting",
           "[net][socket_backend][caller]") {
@@ -3699,9 +3732,13 @@ TEST_CASE(
             });
         auto const request = fake.receiveEnvelope();
         REQUIRE(request.kind == "execute");
-        std::string const body = valid ? std::string{R"({"echoed":7})"} : std::string{"{\"echoed\":\"\xC3(\"}"};
-        fake.sendFrame(morph::net::detail::WsOpcode::kBinary,
-                       morph::wire::encode(morph::wire::makeOk(request.callId, body)));
+        std::string reply = morph::wire::encode(morph::wire::makeOk(
+            request.callId, valid ? std::string{R"({"echoed":7})"} : std::string{R"({"echoed":"@@"})"}));
+        if (!valid) {
+            // `encode` never writes bytes that are not UTF-8, so they are put in afterwards.
+            reply.replace(reply.find("@@"), 2, "\xC3(");
+        }
+        fake.sendFrame(morph::net::detail::WsOpcode::kBinary, reply);
         spinUntil(owner, [&] { return !result.empty() || !error.empty(); });
         if (valid) {
             CHECK(result == R"({"echoed":7})");

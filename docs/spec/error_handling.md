@@ -230,6 +230,8 @@ refusal.
 | `"assign requires a typeId"` | `dispatchEnvelope` (`assign`) | `assign` envelope with empty `typeId` |
 | `"instances requires a typeId"` | `dispatchEnvelope` (`instances`) | `instances` envelope with empty `typeId` |
 | `"schemas requires a typeId"` | `dispatchEnvelope` (`schemas`) | `schemas` envelope with empty `typeId` |
+| `"attach requires a primary key"`, `"acquire requires a primary key"` | `dispatchEnvelope` (`attach`); a procedure's `acquire` | An empty `primary`, which would file an instance no client can name |
+| `"invalid primary key for <type>: '<text>'"` | `ModelRegistryFactory::requireKey`, from `attach`, `assign` and a procedure's `acquire` | A text that is not a key of the type: decoding and encoding it again does not give the same text |
 | `"protocol version unsupported"` | `dispatchEnvelope` (`hello`) | `env.protocolVersion` outside the server's negotiated `[min, max]` range |
 | `"<kind> needs a connection"` | `handleWatch` (`watch`, `unwatch`) | A watch sent without a connection scope (connection id `0`), which only an in-process caller can do |
 | the watch body's decode error, e.g. `"a record list more than 4096 topics"` | `handleWatch`, from `wire::readWatchBody` | A malformed `watch`/`unwatch` body |
@@ -252,6 +254,7 @@ server's state or policy changes.
 |---|---|---|
 | `"unauthorized"` | Ten sites: `dispatchExecute` (type-level `admit`, then instance-level `authorizeInstance`); `dispatchEnvelope`'s `register`, `attach` and `assign` branches (`authorizeRegister`, and for `assign` then `authorizeInstance` against the recorded owner); its `instances` and `schemas` branches (`authorize` with an empty action id); and its `deregister` branch (type-level `authorize` with both ids empty, then `authorizeInstance` against the recorded owner) | An authorizer hook returned `false` — a bad, expired or absent token, a type/action policy denial, a caller who may not create or file an instance of this type, a caller who may not *describe* or *enumerate* it, or a caller whose principal does not own the target instance |
 | `"assign: the instance is not of the key's model type"` | `dispatchEnvelope` (`assign`) | `assign` naming a live instance whose model type is not the envelope's `typeId` |
+| `"the action ran, but its result is too large to send"` | `RemoteServer::encodeResult` | The action finished, was recorded and announced, and its `ok` reply would pass `wire::kMaxEnvelopeBytes` |
 | `"model not found"` | `dispatchExecute` | `execute` for a `modelId` the server does not hold (or no longer holds) |
 | `"unknown model type: <id>"` | `ModelRegistryFactory::create`, surfaced by `dispatchEnvelope`'s outer `catch` | `register` for a type-id with no registered factory |
 | an `ActionRefusal`'s message, with its `refusal` | The catches in `dispatchEnvelope`, `executeWithOrigin` and the model strand's finish, through `RemoteServer::failureReply` | A model or guard refused the action. This is the channel every application-level refusal travels on: the client words it from the code |
@@ -261,7 +264,11 @@ server's state or policy changes.
 
 Not protocol errors at all. The same request may succeed later, against the
 same server, with nothing changed on the client. A client that treats these as
-permanent failures will discard work it could have retried.
+permanent failures will discard work it could have retried. An `execute`
+refused with `server shutting down`, `server busy` or `rate limited` never ran,
+and settles with `wire::NotRunError`, so a caller can tell it from a failure of
+the action without reading the text; `ui::QueueingDispatcher` queues such a
+write as it does one made offline.
 
 | Error `message` | Raised in | Cause | Reachable when |
 |---|---|---|---|
