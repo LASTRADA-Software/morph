@@ -4701,3 +4701,59 @@ TEST_CASE("qt_quick widgets: Return on a menu bar entry chooses it", "[qt_quick]
     scene.settle();
     CHECK(paths == std::vector<std::vector<std::size_t>>{{1}});
 }
+
+// Mutation (QML): a text control asking for the reserved chords only after its own handling (a platform that edits
+// text with Ctrl+K deletes to the end of the line and the chord never runs).
+TEST_CASE("qt_quick widgets: Ctrl+K and Ctrl+W typed in a text control run the ancestor's chord and edit nothing",
+          "[qt_quick]") {
+    bool const area = GENERATE(false, true);
+    CAPTURE(area);
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    std::vector<std::string> chords;
+    column->setKeys({"Ctrl+K", "Ctrl+W"}, [&chords](std::string const& chord) { chords.push_back(chord); });
+    auto input = scene.backend().createTextInput(column.get(),
+                                                 area ? ui::TextInputMode::Multiline : ui::TextInputMode::SingleLine);
+    input->setText("mill certificate");
+    int changes = 0;
+    input->setOnChange([&changes](std::string const&) { ++changes; });
+    scene.settle();
+    input->focus();
+    scene.settle();
+    QQuickItem& editor = Scene::controlOf(*input);
+    editor.setProperty("cursorPosition", 4);
+    scene.key(Qt::Key_K, Qt::ControlModifier);
+    scene.key(Qt::Key_W, Qt::ControlModifier);
+    CHECK(chords == std::vector<std::string>{"Ctrl+K", "Ctrl+W"});
+    CHECK(editor.property("text").toString() == QStringLiteral("mill certificate"));
+    CHECK(changes == 0);
+}
+
+// Mutation (QML): the area without the Flickable it scrolls in (the end of the line runs past the field and stays
+// there while the caret is at it).
+TEST_CASE("qt_quick widgets: a multi-line input without wrapping scrolls sideways to its caret", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(column.get(), ui::TextInputMode::Multiline);
+    input->setLayout({.width = ui::Sizing::fixed(12), .height = {}});
+    input->setWrap(false);
+    input->setText(std::string(120, 'x'));
+    scene.settle();
+    auto* const view = Scene::itemOf(*input).findChild<QQuickItem*>(QStringLiteral("textView"));
+    REQUIRE(view != nullptr);
+    QQuickItem& editor = Scene::controlOf(*input);
+    CHECK(view->property("contentWidth").toReal() > view->width());
+    CHECK(view->property("contentX").toReal() == 0);
+    input->focus();
+    scene.key(Qt::Key_End);
+    scene.settle();
+    REQUIRE(editor.property("cursorPosition").toInt() == 120);
+    CHECK(view->property("contentX").toReal() > 0);
+    QRectF const caret = editor.property("cursorRectangle").toRectF();
+    qreal const shownAt = editor.mapToItem(view, caret.topLeft()).x();
+    CHECK(shownAt >= 0);
+    CHECK(shownAt <= view->width());
+    scene.key(Qt::Key_Home);
+    scene.settle();
+    CHECK(editor.mapToItem(view, editor.property("cursorRectangle").toRectF().topLeft()).x() >= 0);
+}

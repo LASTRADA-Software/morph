@@ -529,6 +529,47 @@ TEST_CASE("ui::table: rows that arrive after the mount are windowed and reported
     CHECK_FALSE(backend.dump().contains("text=row-5"));
 }
 
+// Mutation: `reconcileWindowed` letting the failure out before the window is applied (the table keeps its old window,
+// and select-all covers the rows it had).
+TEST_CASE("ui::table: a row that fails to build leaves the others windowed and selectable", "[ui]") {
+    Owner owner;
+    Probe const probe{owner.coreExecutor()};
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    constexpr std::int64_t kFailing = 9;
+    Signal<std::vector<Item>> items{runtime, itemsNamed(6)};
+    std::vector<ui::Key> selected;
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::table<Item>(
+            {{.label = "Name"}}, [&items] { return items.get(); }, keyOf,
+            [](Signal<Item> const& item) -> std::vector<ui::Node> {
+                if (item.peek().id == kFailing) {
+                    throw std::runtime_error{"no cells for this row"};
+                }
+                return nameCell(item);
+            },
+            {.virtualize = {.threshold = 5, .overscan = 2},
+             .selectionMode = ui::SelectionMode::Multiple,
+             .onSelectionChange = [&selected](std::vector<ui::Key> keys, ui::SelectionChange /*change*/) {
+                 selected = std::move(keys);
+             }})};
+    int const table = backend.idOf(mounted.root());
+    REQUIRE(backend.prop(table, "realizedWindow") == "0+2/6");
+
+    items.set(itemsNamed(10));  // the last row fails
+    owner.runAll();
+    CHECK(probe.count(morph::reactive::detail::site::kEffectThrew) == 1);
+    CHECK(backend.prop(table, "realizedWindow") == "0+2/9");
+    backend.scrollTable(table, 5, 2);
+    owner.runAll();
+    CHECK(backend.dump().contains("text=row-6"));
+    REQUIRE(backend.press(table, "Ctrl+A"));
+    owner.runAll();
+    CHECK(selected.size() == 9);
+    CHECK_FALSE(std::ranges::contains(selected, intKey(kFailing)));
+}
+
 // Mutation: leave the dewindowed rows blank, or the old window reported, once the count drops below the threshold.
 TEST_CASE("ui::table: dropping below the threshold realizes every row and reports them all", "[ui]") {
     Owner owner;

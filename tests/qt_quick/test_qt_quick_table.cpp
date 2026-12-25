@@ -2601,6 +2601,10 @@ struct QuickWindowOptions {
     bool selectAllHandler = false;
     // The cells' menu; empty for none.
     std::function<std::vector<ui::MenuItem>(ui::Key const&, std::size_t)> cellMenu;
+    // Hears the sort a header asks for; the columns are sortable while it is set.
+    std::function<void(std::size_t)> onSort;
+    // The column whose cells are buttons, each counted in `presses`; none draws text everywhere.
+    std::optional<std::size_t> buttonColumn;
 };
 
 std::string groupedCount(std::int64_t n) {
@@ -2652,6 +2656,7 @@ struct QuickWindowFixture {
                 ui::TableColumn{.id = "c" + std::to_string(index),
                                 .label = "C" + std::to_string(index),
                                 .width = ui::Sizing::fixed(8),
+                                .sortable = options.onSort != nullptr,
                                 .unit = index < options.units.size() ? options.units.at(index) : std::string{},
                                 .wrap = options.wrap});
         }
@@ -2659,6 +2664,9 @@ struct QuickWindowFixture {
         source.rows = rows;
         source.ownCell.assign(columnCount, false);
         source.levels.assign(columnCount, std::string{});
+        if (options.buttonColumn) {
+            source.ownCell.at(*options.buttonColumn) = true;
+        }
         for (QuickWindowOptions::Level const& level : options.levels) {
             source.levels.at(level.column) = level.level;
         }
@@ -2672,7 +2680,11 @@ struct QuickWindowFixture {
                     return found == all.end() ? ui::CellAccent{} : found->second;
                 });
         };
-        source.cellView = [this](std::size_t cellColumn, morph::reactive::Signal<ui::Value> const& row) {
+        source.cellView = [this, buttons = options.buttonColumn](std::size_t cellColumn,
+                                                                 morph::reactive::Signal<ui::Value> const& row) {
+            if (buttons == cellColumn) {
+                return ui::button({.label = "Delete", .onClick = [this] { ++presses; }});
+            }
             return ui::text({.text = [this, &row, cellColumn] { return textOf(row.get(), cellColumn); }});
         };
         ui::TableOptions tableOptions;
@@ -2697,6 +2709,11 @@ struct QuickWindowFixture {
             selected.set(std::move(keys));
         };
         tableOptions.cellMenu = std::move(options.cellMenu);
+        if (options.onSort) {
+            tableOptions.onSort = [asked = std::move(options.onSort)](std::size_t sorted, ui::HeaderClick /*click*/) {
+                asked(sorted);
+            };
+        }
         view.emplace(scene.runtime(), scene.backend(),
                      ui::table(std::move(columns), std::move(source), std::move(tableOptions)));
         settle();
@@ -2805,6 +2822,7 @@ struct QuickWindowFixture {
     std::vector<QuickWindowOptions::Wrapped> wrapped;
     int retries = 0;
     int selectAlls = 0;
+    int presses = 0;
     std::vector<std::tuple<std::size_t, std::size_t, ui::SelectionChange>> ranges;
     std::size_t firstRow = 0;
     std::size_t maxRebindsPerTurn = 0;
@@ -3970,4 +3988,228 @@ TEST_CASE("qt_quick table: two quick Ctrl-clicks on a row of a table that takes 
     CHECK(reported.at(0) == std::vector<ui::Key>{ui::Key{std::int64_t{1}}});
     CHECK(reported.at(1).empty());
     CHECK(std::ranges::none_of(doubles, [](bool twice) { return twice; }));
+}
+
+// Mutation (QML): the header's sort handler not asking `headerTakes` about its filter button (the click sorts too).
+TEST_CASE("qt_quick table: a click on the filter button of a sortable header sorts nothing", "[qt_quick][table]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    table.table->setColumns(
+        {{.label = "Name", .width = ui::Sizing::fixed(12), .sortable = true, .filterable = true}, {.label = "Mass"}});
+    std::vector<std::size_t> filters;
+    int sorts = 0;
+    table.table->setOnFilter([&filters](std::size_t column) { filters.push_back(column); });
+    table.table->setOnSort([&sorts](std::size_t /*column*/, ui::HeaderClick /*click*/) { ++sorts; });
+    scene.settle();
+    QQuickItem const* const button = itemNamed(Scene::itemOf(*table.table), QStringLiteral("filter0"));
+    REQUIRE(button != nullptr);
+    scene.click(*button);
+    CHECK(filters == std::vector<std::size_t>{0});
+    CHECK(sorts == 0);
+    // The header beside the button still sorts.
+    QQuickItem const& header = headerOf(*table.table, 0);
+    QPointF const label = header.mapToScene(QPointF{header.width() / 4, header.height() / 2});
+    QTest::mouseClick(&scene.window(), Qt::LeftButton, {}, label.toPoint());
+    scene.settle();
+    CHECK(sorts == 1);
+    CHECK(filters.size() == 1);
+}
+
+// Mutation (QML): `headerTakes` answering true for a point under the pinned columns (both columns are sorted by), or
+// no press handler in a pinned cell's backdrop (the button beneath it is pressed).
+TEST_CASE("qt_quick table window: a press on a pinned column reaches nothing scrolled beneath it",
+          "[qt_quick][table]") {
+    std::vector<std::size_t> sorts;
+    QuickWindowOptions options{.pinned = 1};
+    options.onSort = [&sorts](std::size_t column) { sorts.push_back(column); };
+    options.buttonColumn = 1;
+    QuickWindowFixture f{10, 60, std::move(options)};
+    QQuickItem* const content = f.item()->property("rowsHolder").value<QQuickItem*>();
+    REQUIRE(content != nullptr);
+    auto const pressAt = [&f](QPointF at) {
+        QTest::mouseClick(&f.scene.window(), Qt::LeftButton, {}, at.toPoint());
+        f.settle();
+    };
+    auto const shownButton = [content]() -> QQuickItem* {
+        for (QQuickItem* const item : Scene::itemsOf(*content, "QQuickButton")) {
+            if (item->isVisible()) {
+                return item;
+            }
+        }
+        return nullptr;
+    };
+    // Unscrolled, the button and the second header answer for themselves.
+    QQuickItem const* button = shownButton();
+    REQUIRE(button != nullptr);
+    pressAt(Scene::centreOf(*button));
+    REQUIRE(f.presses == 1);
+    // Half of the second column is under the pinned one.
+    f.scrollColumns(f.column / 2);
+    button = shownButton();
+    REQUIRE(button != nullptr);
+    QQuickItem const* const pinnedHeader = itemNamed(*f.item(), QStringLiteral("header0"));
+    QQuickItem const* const scrolledHeader = itemNamed(*f.item(), QStringLiteral("header1"));
+    REQUIRE(pinnedHeader != nullptr);
+    REQUIRE(scrolledHeader != nullptr);
+    qreal const pinnedEnd = pinnedHeader->mapToScene(QPointF{pinnedHeader->width(), 0}).x();
+    QPointF const covered = button->mapToScene(QPointF{4, button->height() / 2});
+    REQUIRE(covered.x() < pinnedEnd);
+    pressAt(covered);
+    CHECK(f.presses == 1);
+    QPointF const label = scrolledHeader->mapToScene(QPointF{4, scrolledHeader->height() / 2});
+    REQUIRE(label.x() < pinnedEnd);
+    pressAt(label);
+    CHECK(sorts == std::vector<std::size_t>{0});
+    // The part of the second header that is out from under the pinned one sorts by it.
+    pressAt(scrolledHeader->mapToScene(QPointF{scrolledHeader->width() * 3 / 4, scrolledHeader->height() / 2}));
+    CHECK(sorts == std::vector<std::size_t>{0, 1});
+}
+
+// Mutation (QML): turn the dragged width into units with the body font's `measureUnit` whatever the column's role
+// (the mono column lands wider than where the edge was let go).
+TEST_CASE("qt_quick table: a mono column dragged to a width stays at that width", "[qt_quick][table]") {
+    Scene scene;
+    ui::ThemeValues wider = ui::themeValues();
+    wider.dimensions.insert_or_assign("font.size.mono", 18.0);
+    REQUIRE(morph::qt_quick::applyTheme(scene.engine(), wider).empty());
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
+    std::vector<ui::TableColumn> columns{
+        {.label = "Sample", .width = ui::Sizing::fixed(10), .role = ui::TextRole::Mono}, {.label = "Mass"}};
+    table.table->setColumns(columns);
+    std::optional<int> reported;
+    table.table->setOnColumnResize(
+        [&reported](std::size_t /*column*/, std::optional<int> units) { reported = units; });
+    scene.settle();
+    QQuickItem const* const edge = itemNamed(Scene::itemOf(*table.table), QStringLiteral("edge0"));
+    REQUIRE(edge != nullptr);
+    constexpr int kDragged = 90;
+    qreal const wanted = headerOf(*table.table, 0).width() + kDragged;
+    QPoint const start = Scene::centreOf(*edge);
+    QTest::mousePress(&scene.window(), Qt::LeftButton, {}, start);
+    constexpr int steps = 10;
+    for (int step = 1; step <= steps; ++step) {
+        QTest::mouseMove(&scene.window(), start + QPoint{kDragged * step / steps, 0});
+    }
+    QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, start + QPoint{kDragged, 0});
+    scene.settle();
+    REQUIRE(reported.has_value());
+    columns.front().width = ui::Sizing::fixed(*reported);
+    table.table->setColumns(columns);
+    scene.settle();
+    // Within one character of where the edge was let go: a width is whole units.
+    constexpr qreal kCharacter = 12;
+    CHECK(headerOf(*table.table, 0).width() == Catch::Approx(wanted).margin(kCharacter));
+}
+
+// Mutation (QML): `cellDrag` and the row header's tap selecting without `takeFocus` (the field keeps the focus, so
+// Delete and a paste reach the field and not the selected cells).
+TEST_CASE("qt_quick grid: selecting cells with the pointer gives the grid the focus", "[qt_quick][grid]") {
+    QuickGrid g;
+    QQuickItem& table = g.named(QStringLiteral("grid"));
+    QQuickItem const& before = g.named(QStringLiteral("before"));
+    auto const focusField = [&g, &before] {
+        g.scene.click(before);
+        QQuickItem const* const focused = g.scene.window().activeFocusItem();
+        REQUIRE(focused != nullptr);
+        REQUIRE((focused == &before || before.isAncestorOf(focused)));
+    };
+    auto const gridHasFocus = [&g, &table] {
+        QQuickItem const* const focused = g.scene.window().activeFocusItem();
+        return focused != nullptr && (focused == &table || table.isAncestorOf(focused));
+    };
+    focusField();
+    QPoint const start = Scene::centreOf(g.cellAt(0, 1));
+    QPoint const end = Scene::centreOf(g.cellAt(1, 2));
+    QTest::mousePress(&g.scene.window(), Qt::LeftButton, {}, start);
+    constexpr int steps = 10;
+    for (int step = 1; step <= steps; ++step) {
+        QTest::mouseMove(&g.scene.window(), start + ((end - start) * step / steps));
+    }
+    QTest::mouseRelease(&g.scene.window(), Qt::LeftButton, {}, end);
+    g.scene.settle();
+    CHECK(g.grid.grid->selection().has_value());
+    CHECK(gridHasFocus());
+
+    focusField();
+    QQuickItem const& row = g.rowAt(1);
+    QPointF const strip = row.mapToScene(QPointF{table.property("lead").toReal() / 2, row.height() / 2});
+    QTest::mouseClick(&g.scene.window(), Qt::LeftButton, {}, strip.toPoint());
+    g.scene.settle();
+    CHECK(gridHasFocus());
+
+    focusField();
+    QQuickItem const* const header = itemNamed(table, QStringLiteral("header1"));
+    REQUIRE(header != nullptr);
+    g.scene.click(*header, Qt::ControlModifier);
+    CHECK(gridHasFocus());
+}
+
+// Mutation (QML): the vertical bar made a child of `flick`, which is as wide as the columns (it is drawn past the
+// table's edge until the last column is scrolled to).
+TEST_CASE("qt_quick table window: the vertical bar is at the table's edge while its columns are wider than it",
+          "[qt_quick][table]") {
+    QuickWindowFixture f{100'000, 60};
+    QQuickItem const* vertical = nullptr;
+    for (QQuickItem const* const bar : Scene::itemsOf(*f.item(), "QQuickScrollBar")) {
+        if (bar->property("orientation").toInt() == Qt::Vertical) {
+            vertical = bar;
+        }
+    }
+    REQUIRE(vertical != nullptr);
+    CHECK(vertical->isVisible());
+    qreal const edge = f.item()->mapToScene(QPointF{f.item()->width(), 0}).x();
+    auto const end = [vertical] { return vertical->mapToScene(QPointF{vertical->width(), 0}).x(); };
+    CHECK(end() == Catch::Approx(edge).margin(1));
+    f.scrollColumns(10 * f.column);
+    CHECK(end() == Catch::Approx(edge).margin(1));
+}
+
+// Mutation (QML): a spotlight's dimmed area without a press handler of its own (the header beneath is sorted by, moved
+// and the row beneath selected).
+TEST_CASE("qt_quick table: a click or a drag on a tour's dimmed area does nothing to the table beneath",
+          "[qt_quick][table][tours]") {
+    Scene scene;
+    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}, ui::Key{std::int64_t{2}}}, ui::SelectionMode::Single);
+    table.table->setColumns({{.label = "Name", .width = ui::Sizing::fixed(10), .sortable = true},
+                             {.label = "Mass", .width = ui::Sizing::fixed(10), .sortable = true},
+                             {.label = "Site", .width = ui::Sizing::fixed(10)}});
+    int sorts = 0;
+    int moves = 0;
+    int selections = 0;
+    table.table->setOnSort([&sorts](std::size_t /*column*/, ui::HeaderClick /*click*/) { ++sorts; });
+    table.table->setOnColumnMove([&moves](std::size_t /*column*/, std::size_t /*position*/) { ++moves; });
+    table.table->setOnSelectionChange(
+        [&selections](std::vector<ui::Key> const& /*keys*/, ui::SelectionChange /*change*/) { ++selections; });
+    scene.settle();
+    auto const use = [&scene, &table] {
+        QPoint const start = Scene::centreOf(headerOf(*table.table, 0));
+        QPoint const end = Scene::centreOf(headerOf(*table.table, 2));
+        QTest::mouseClick(&scene.window(), Qt::LeftButton, {}, start);
+        scene.click(Scene::itemOf(*table.rows.at(1)));
+        QTest::mousePress(&scene.window(), Qt::LeftButton, {}, start);
+        constexpr int steps = 10;
+        for (int step = 1; step <= steps; ++step) {
+            QTest::mouseMove(&scene.window(), start + ((end - start) * step / steps));
+        }
+        QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, end);
+        scene.settle();
+    };
+    {
+        auto spotlight = scene.backend().createSpotlight(nullptr);
+        auto next = scene.backend().createButton(spotlight.get());
+        next->setLabel("Next");
+        spotlight->setTarget(std::nullopt);
+        spotlight->setOpen(true);
+        scene.settle();
+        use();
+        CHECK(sorts == 0);
+        CHECK(moves == 0);
+        CHECK(selections == 0);
+        spotlight->setOpen(false);
+        scene.settle();
+    }
+    use();
+    CHECK(sorts == 1);
+    CHECK(moves == 1);
+    CHECK(selections == 1);
 }

@@ -450,6 +450,34 @@ TEST_CASE("workspace: every page scrolls a screen that keeps its content height"
     }
 }
 
+// Mutation: `showTabs` never focusing the page it shows (the focus goes with the hidden page, so the next chord
+// reaches no widget of the workspace), or focusing it after every activation (a click elsewhere loses the focus).
+TEST_CASE("workspace: after a chord changes the tab the focus is on the page now shown", "[ui][workspace]") {
+    Harness harness;
+    Host host{harness, std::nullopt};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    REQUIRE(shell.open("note", note(1)).has_value());
+    REQUIRE(shell.open("note", note(2)).has_value());
+    REQUIRE(shell.open("note", note(3)).has_value());
+    harness.settle();
+    int const bar = harness.backend.idOf(shell.root());
+    std::vector<int> const pages = harness.backend.children(bar);
+    REQUIRE(pages.size() == 3U);
+    int const before = harness.backend.focused();
+    shell.activate(0);
+    harness.settle();
+    CHECK(harness.backend.focused() == before);
+
+    REQUIRE(harness.backend.press(bar, "Ctrl+Tab"));
+    harness.settle();
+    REQUIRE(shell.active() == 2U);
+    CHECK(harness.backend.focused() == pages.at(2));
+    REQUIRE(harness.backend.press(bar, "Ctrl+W"));
+    harness.settle();
+    REQUIRE(shell.active() == 0U);
+    CHECK(harness.backend.focused() == pages.at(0));
+}
+
 // Mutation: never replace a placeholder (the draft is stacked as a second tab).
 TEST_CASE("workspace: a reuseEmpty placeholder without identity is replaced in place", "[ui][workspace]") {
     Harness harness;
