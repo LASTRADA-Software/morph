@@ -161,14 +161,11 @@ std::string difference(std::string_view left, std::string_view right) {
     return {};
 }
 
-}  // namespace
-
-// Mutation: in `Mounter::assignRow`, leave the tone of a slot that now shows a row without one as it was.
-TEST_CASE("table steps: rows, order, columns and scroll changed one by one show what they show together",
-          "[ui][table][gestures]") {
+// Changes one table step by step, and sees after each step that it shows what a table over the same state from the
+// start shows. The four cases below take a kind of table each, so that none runs past a sanitizer run's limit for one
+// test.
+void checkSteps(bool grouped, bool window) {
     std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 5U, 6U);
-    bool const grouped = GENERATE(false, true);
-    bool const window = GENERATE(false, true);
     CAPTURE(seed, grouped, window);
     // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp,bugprone-random-generator-seed): the same steps on every run.
     std::mt19937 random{seed};
@@ -271,4 +268,30 @@ TEST_CASE("table steps: rows, order, columns and scroll changed one by one show 
         CAPTURE(apart);
         REQUIRE(apart.empty());
     }
+}
+
+}  // namespace
+
+// Mutation: in `Mounter::assignRow`, keep the merged cells a row asked for when it asks for none any more.
+TEST_CASE("table steps: a table that draws every row shows what one over the same state shows",
+          "[ui][table][gestures]") {
+    checkSteps(/*grouped=*/false, /*window=*/false);
+}
+
+// Mutation: in `Mounter::assignRow`, keep the merged cells a row asked for when it asks for none any more.
+TEST_CASE("table steps: a table in groups that draws every row shows what one over the same state shows",
+          "[ui][table][gestures]") {
+    checkSteps(/*grouped=*/true, /*window=*/false);
+}
+
+// Mutation: in `Mounter::assignRow`, leave the tone of a slot that now shows a row without one as it was.
+TEST_CASE("table steps: a table that draws a window of its rows shows what one over the same state shows",
+          "[ui][table][gestures]") {
+    checkSteps(/*grouped=*/false, /*window=*/true);
+}
+
+// Mutation: in `Mounter::assignRow`, leave the tone of a slot that now shows a row without one as it was.
+TEST_CASE("table steps: a table in groups that draws a window of its rows shows what one over the same state shows",
+          "[ui][table][gestures]") {
+    checkSteps(/*grouped=*/true, /*window=*/true);
 }
