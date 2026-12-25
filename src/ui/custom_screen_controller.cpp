@@ -812,26 +812,26 @@ void CustomScreenController::openCustom(std::string const& screenId, ParamMap pa
                                         .tone = Tone::Err});
     };
     std::uint64_t const opening = ++_opening;
-    std::uint64_t const opened = _options.navigations ? _options.navigations() : 0;
-    _options.sync->open(screenId,
-                        guarded([this, screenId, params = std::move(params), done, failed, opening,
-                                 before = opened](std::expected<std::shared_ptr<Document const>, std::string> loaded) {
-                            if (!loaded) {
-                                failed(loaded.error());
-                                return;
-                            }
-                            // The person chose another screen since, which this one must not cover.
-                            if (opening != _opening || (_options.navigations && _options.navigations() != before)) {
-                                answer(done, std::unexpected(std::string{"another screen was opened meanwhile"}));
-                                return;
-                            }
-                            std::expected<void, std::string> const opened = _options.openTab(screenId, params);
-                            if (!opened) {
-                                failed(opened.error());
-                                return;
-                            }
-                            answer(done, {});
-                        }));
+    std::uint64_t const navigated = _options.navigations ? _options.navigations() : 0;
+    _options.sync->open(
+        screenId, guarded([this, screenId, params = std::move(params), done, failed, opening,
+                           before = navigated](std::expected<std::shared_ptr<Document const>, std::string> loaded) {
+            if (!loaded) {
+                failed(loaded.error());
+                return;
+            }
+            // The person chose another screen since, which this one must not cover.
+            if (opening != _opening || (_options.navigations && _options.navigations() != before)) {
+                answer(done, std::unexpected(std::string{"another screen was opened meanwhile"}));
+                return;
+            }
+            std::expected<void, std::string> const opened = _options.openTab(screenId, params);
+            if (!opened) {
+                failed(opened.error());
+                return;
+            }
+            answer(done, {});
+        }));
 }
 
 void CustomScreenController::remove(std::string const& screenId,

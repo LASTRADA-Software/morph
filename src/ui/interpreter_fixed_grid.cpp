@@ -551,11 +551,11 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
         // A copy: each cell's text as the grid shows it, under its column's label.
         slots.gather = [this, held](std::vector<Key> keys, std::vector<std::string> const& ids, CopyDone const& done) {
             CopyGathered gathered;
-            std::vector<std::string> kept;
+            std::vector<std::string> copied;
             for (std::string const& columnId : ids) {
                 auto const found = std::ranges::find(held->config.columns, columnId, &LayoutColumn::id);
                 if (found != held->config.columns.end()) {
-                    kept.push_back(columnId);
+                    copied.push_back(columnId);
                     gathered.headers.push_back(found->label);
                 }
             }
@@ -567,7 +567,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
                         continue;
                     }
                     CopyRow row{.viewRow = static_cast<std::int64_t>(*position), .cells = {}};
-                    for (std::string const& columnId : kept) {
+                    for (std::string const& columnId : copied) {
                         row.cells.emplace_back(source.copied(key, columnId));
                     }
                     gathered.rows.push_back(std::move(row));

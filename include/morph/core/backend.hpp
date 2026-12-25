@@ -1286,7 +1286,7 @@ public:
                       factory = std::move(factory), done = std::move(done)]() mutable {
             Attach attach;
             {
-                std::scoped_lock const lock{self->_mtx};
+                std::scoped_lock const held{self->_mtx};
                 attach = self->_attach;
             }
             if (!attach) {

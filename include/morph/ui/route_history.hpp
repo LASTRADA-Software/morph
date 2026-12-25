@@ -80,8 +80,8 @@ public:
             // screen once a fetch answers, or show a screen with no route first.
             _replaceNext = true;
             // A copy: it may destroy this, and with it the function it runs from.
-            auto const open = _open;
-            open(route);
+            auto const opening = _open;
+            opening(route);
         });
     }
 

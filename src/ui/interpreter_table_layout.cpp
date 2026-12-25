@@ -810,15 +810,15 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 // Dropped by a later turn: the scope owns what calls this.
                 return [this, held, which = kept.get()](bool) {
                     runtime().owner().post([held, which] {
-                        auto const kept = held.lock();
-                        if (kept == nullptr) {
+                        auto const still = held.lock();
+                        if (still == nullptr) {
                             return;
                         }
-                        auto const found = std::ranges::find(*kept, which, &std::shared_ptr<RtScope>::get);
-                        if (found != kept->end()) {
+                        auto const found = std::ranges::find(*still, which, &std::shared_ptr<RtScope>::get);
+                        if (found != still->end()) {
                             // Out of the list before it ends: what its end runs may read the list.
                             std::shared_ptr<RtScope> const done = std::move(*found);
-                            kept->erase(found);
+                            still->erase(found);
                         }
                     });
                 };

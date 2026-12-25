@@ -32,6 +32,7 @@
 #include <morph/ui/testing/recording_backend.hpp>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <testkit/fake_app_context.hpp>
@@ -377,6 +378,7 @@ public:
     // While set, a `ui-hello` is counted and its reply held, never sent: a poll in flight.
     bool holdHellos = false;
     std::vector<std::function<void(morph::ui::ExchangeReply)>> held;
+    std::vector<morph::wire::Envelope> heldRequests;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     RedeployedSource() = default;
@@ -398,6 +400,7 @@ protected:
                     ++hellos;
                     if (holdHellos) {
                         held.push_back(done);
+                        heldRequests.push_back(request);
                         return;
                     }
                 }
@@ -809,6 +812,10 @@ public:
     std::shared_ptr<std::function<void()>> connectHook;
     ConnectingBackend* backend = nullptr;
     bool refuseHello = false;
+    // The request kinds that fail, as over a connection that has dropped.
+    std::set<std::string, std::less<>> failing;
+    // Serves the bundle whose catalog names a model, so that the source asks for its schemas.
+    bool namesModels = false;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     ReconnectingSource() = default;
@@ -821,7 +828,7 @@ public:
 protected:
     [[nodiscard]] std::expected<Transport, morph::ui::ConnectError> connect(
         morph::ui::AppContext& /*context*/) override {
-        auto served = probe::bundle();
+        auto served = namesModels ? probe::agentBundle() : probe::bundle();
         REQUIRE(served.has_value());
         _service =
             std::make_shared<morph::ui::UiService>(std::move(*served), morph::model::detail::defaultDispatcher());
@@ -835,8 +842,14 @@ protected:
                 [this](morph::wire::Envelope const& request,
                        std::function<void(morph::ui::ExchangeReply)> const& done) {
                     kinds.push_back(request.kind);
-                    if (request.kind == "watch" || request.kind == "unwatch") {
-                        watchBodies.push_back(request.body);
+                    if (failing.contains(request.kind)) {
+                        done(std::unexpected(std::string{"disconnected"}));
+                        return;
+                    }
+                    if (request.kind == "watch" || request.kind == "unwatch" || request.kind == "schemas") {
+                        if (request.kind != "schemas") {
+                            watchBodies.push_back(request.body);
+                        }
                         morph::wire::Envelope answer;
                         answer.kind = "ok";
                         answer.body = "{}";
@@ -990,6 +1003,102 @@ TEST_CASE("Source: a mutation held offline is refused once another principal sig
         CHECK(failure == (samePerson ? "" : "This change was made offline by another user, and was not sent."));
         source.close();
     }
+}
+
+// Mutation: ask for the schemas only when the bundle is loaded (a model whose request the drop lost has none until the
+// next sign-in, and its forms stay empty).
+TEST_CASE("Source: schemas a dropped connection lost are asked for again by the next connect", "[client][source]") {
+    FakeAppContext context;
+    ReconnectingSource source;
+    source.namesModels = true;
+    source.failing.insert("schemas");
+    REQUIRE(openAndWait(context, source).has_value());
+    auto const asked = [&] { return std::ranges::count(source.kinds, std::string{"schemas"}); };
+    REQUIRE(asked() > 0);
+
+    source.failing.clear();
+    source.kinds.clear();
+    (*source.connectHook)();
+    REQUIRE(pumpUntil(context.owner(), [&] { return asked() > 0; }));
+    // They have arrived, so another connect asks for none.
+    source.kinds.clear();
+    (*source.connectHook)();
+    REQUIRE(pumpUntil(context.owner(), [&] { return std::ranges::contains(source.kinds, std::string{"ui-hello"}); }));
+    static_cast<void>(pumpUntil(context.owner(), [] { return false; }, std::chrono::milliseconds{20}));
+    CHECK(asked() == 0);
+    source.close();
+}
+
+// Mutation: forget a session change whose reload failed (the next connect sends its handshake alone, and the old
+// session's catalog stays).
+TEST_CASE("Source: a sign-in whose reload failed is loaded by the next connect", "[client][source]") {
+    FakeAppContext context;
+    ReconnectingSource source;
+    REQUIRE(openAndWait(context, source).has_value());
+    std::vector<bool> outcomes;
+    source.failing.insert("ui-hello");
+    source.signIn("ada", "t-1", [&outcomes](bool loaded) { outcomes.push_back(loaded); });
+    REQUIRE(pumpUntil(context.owner(), [&] { return !outcomes.empty(); }));
+    CHECK(outcomes == std::vector<bool>{false});
+
+    source.failing.clear();
+    source.kinds.clear();
+    (*source.connectHook)();
+    REQUIRE(pumpUntil(context.owner(), [&] { return outcomes.size() == 2; }));
+    CHECK(outcomes == std::vector<bool>{false, true});
+    CHECK(std::ranges::contains(source.kinds, std::string{"ui-catalog"}));
+    source.close();
+}
+
+// Mutations: send an ask while one is out (two requests); report an answer that never came (the callback runs).
+TEST_CASE("Source: the permitted actions are asked for once at a time, and reported once they arrive",
+          "[client][source]") {
+    FakeAppContext context;
+    ReconnectingSource source;
+    REQUIRE(openAndWait(context, source).has_value());
+    int told = 0;
+    source.failing.insert("ui-catalog");
+    source.kinds.clear();
+    source.refreshPermitted([&told] { ++told; });
+    REQUIRE(pumpUntil(context.owner(), [&] { return !source.kinds.empty(); }));
+    static_cast<void>(pumpUntil(context.owner(), [] { return false; }, std::chrono::milliseconds{20}));
+    CHECK(told == 0);
+
+    // The failed ask does not stand in the way of the next one.
+    source.failing.clear();
+    source.refreshPermitted([&told] { ++told; });
+    REQUIRE(pumpUntil(context.owner(), [&] { return told == 1; }));
+    CHECK(source.kinds == std::vector<std::string>{"ui-catalog", "ui-catalog"});
+    source.close();
+}
+
+// Mutation: install a poll's answer whatever session it was asked under (the changed documents are reported to the
+// session that replaced it).
+TEST_CASE("Source: a poll in flight across a sign-in reports nothing to the new session",
+          "[client][source][dev-reload]") {
+    bool const across = GENERATE(false, true);
+    CAPTURE(across);
+    FakeAppContext context;
+    RedeployedSource source;
+    REQUIRE(openAndWait(context, source).has_value());
+    source.service = serving(kCounterEdited);
+    source.holdHellos = true;
+    int changed = 0;
+    source.poll([&changed](std::vector<std::string> const&) { ++changed; });
+    REQUIRE(pumpUntil(context.owner(), [&source] { return source.held.size() == 1; }));
+    source.holdHellos = false;
+    if (across) {
+        bool reloaded = false;
+        source.signIn("ada", "t-1", [&reloaded](bool) { reloaded = true; });
+        REQUIRE(pumpUntil(context.owner(), [&] { return reloaded; }));
+    }
+    source.held.front()(morph::wire::decode(
+        source.service->handle(source.heldRequests.front(), *morph::session::allowAllAuthorizer())));
+    static_cast<void>(
+        pumpUntil(context.owner(), [&] { return changed > 0; }, std::chrono::milliseconds{across ? 100 : 5000}));
+    CHECK(changed == (across ? 0 : 1));
+    source.close();
+    source.held.clear();
 }
 
 TEST_CASE("makeLocalServer serves the application's catalog", "[client][local-server]") {

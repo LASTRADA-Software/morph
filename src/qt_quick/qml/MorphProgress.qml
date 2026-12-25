@@ -52,7 +52,7 @@ MorphWidget {
                     color: root.scheme.accent
                     // How far across the segment is, from wholly before the track to wholly past it: a running
                     // animation keeps the ends it started with, so it runs a share and the width is read as it is.
-                    property real phase: 0
+                    property real phase
                     x: bar.indeterminate ? fill.phase * (bar.availableWidth + fill.width) - fill.width : 0
 
                     NumberAnimation on phase {

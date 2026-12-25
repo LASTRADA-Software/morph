@@ -606,6 +606,10 @@ MorphWidget {
                 root.revealControl(focused)
         }
     }
+    // @p item as it is, for a property that only some items have.
+    function untyped(item: var): var {
+        return item
+    }
     function revealControl(focused: Item) {
         let inRows = false
         let inHeader = false
@@ -614,7 +618,7 @@ MorphWidget {
         for (let at = focused; at !== root; at = at.parent) {
             if (!at)
                 return
-            const item = /** @type {any} */ (at)
+            const item = root.untyped(at)
             inRows = inRows || at === flick.contentItem
             inHeader = inHeader || at === headerArea
             isRow = isRow || (at === focused && item.table === root)
@@ -1620,7 +1624,7 @@ MorphWidget {
                     if (column !== undefined)
                         root.headerPlaces[column] = root.placeOf(column)
                 }
-                onItemRemoved: (index, item) => root.headerRemoved(item, item.shownColumn)
+                onItemRemoved: (index, item) => root.headerRemoved(item, root.untyped(item).shownColumn)
 
                 Label {
                     id: windowLabel

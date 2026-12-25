@@ -296,11 +296,15 @@ MorphWidget {
                 width: parent.width
                 spacing: 0
 
+                // The entry at @p at, untyped: the delegates are of one of several types.
+                function entryAt(at: int): var {
+                    return openLevel.itemAt(at)
+                }
                 // Focuses the first entry the user can choose from @p index on in @p step's direction; with none there, the
                 // focus stays on an entry that has it, and else the list takes it.
                 function focusFrom(index: int, step: int) {
                     for (let at = index + step; at >= 0 && at < openLevel.count; at += step) {
-                        const next = /** @type {any} */ (openLevel.itemAt(at))
+                        const next = entryColumn.entryAt(at)
                         if (next && next.takeFocus())
                             return
                     }
@@ -310,7 +314,7 @@ MorphWidget {
                 // The index of the entry the focus is on, or -1.
                 function focusedIndex(): int {
                     for (let at = 0; at < openLevel.count; ++at) {
-                        if (/** @type {any} */ (openLevel.itemAt(at))?.focused)
+                        if (entryColumn.entryAt(at)?.focused)
                             return at
                     }
                     return -1

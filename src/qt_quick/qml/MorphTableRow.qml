@@ -1237,21 +1237,30 @@ MorphWidget {
         Accessible.name: root.accessibleName
     }
 
-    // Whether a point in the row's coordinates lies on an enabled control of a cell: a button, a check box, a field, a
-    // link. Untyped, because the items are a cell's own, of any type.
-    function onControl(x: real, y: real): bool {
-        let at = null
+    // The cell a point in the row's coordinates lies on, the uppermost of two; null for none. Untyped, because the items
+    // are a cell's own, of any type.
+    function cellUnder(x: real, y: real): var {
+        let found = null
+        let highest = -Infinity
         for (let i = 0; i < cells.children.length; ++i) {
             const cell = cells.children[i]
-            if (cell === root.pinnedBackdrop || !cell.visible || (at && at.z > cell.z))
+            if (cell === root.pinnedBackdrop || !cell.visible || cell.z < highest)
                 continue
             const point = cell.mapFromItem(root, x, y)
-            if (point.x >= 0 && point.x < cell.width && point.y >= 0 && point.y < cell.height)
-                at = cell
+            if (point.x >= 0 && point.x < cell.width && point.y >= 0 && point.y < cell.height) {
+                found = cell
+                highest = cell.z
+            }
         }
+        return found
+    }
+    // Whether a point in the row's coordinates lies on an enabled control of a cell: a button, a check box, a field, a
+    // link.
+    function onControl(x: real, y: real): bool {
+        let at = root.cellUnder(x, y)
         let point = at ? at.mapFromItem(root, x, y) : null
         while (at) {
-            const item = /** @type {any} */ (at)
+            const item = at
             if (item.enabled && (item.activeFocusOnTab
                                  || (item.focusPolicy !== undefined && item.focusPolicy !== Qt.NoFocus)))
                 return true
