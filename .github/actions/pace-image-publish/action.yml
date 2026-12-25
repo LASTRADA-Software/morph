@@ -1,26 +1,45 @@
 name: Publish the pace seed this job's build filled
 description: >
   Stops the pace-kv that pace-image started and pushes its store to
-  PACE_SEED_REF, for the next run of the same job to start from. Its caller
-  runs it only after a successful build, and never for a pull request.
+  PACE_SEED_REF, for the next run of the same job to start from: master's seed,
+  or the pull request's own. Its caller decides when: master publishes only
+  after a build that succeeded, a pull request also after one that failed or
+  was cancelled by a newer push, whose finished objects the next push reuses.
 
 runs:
   using: composite
   steps:
+    # Both steps run under always(), because the caller's condition already
+    # decided, and the default would skip them in a cancelled job.
     - name: Set up oras
+      if: always()
       uses: oras-project/setup-oras@v1
 
     # pace-kv runs with fsync durability, so a stopped daemon leaves nothing
     # unwritten; the wait is for it to release the file. --storage-max-disk
     # bounds the store, so republishing one that started from the last seed
     # does not grow it without end.
+    #
+    # A cancelled step ends the docker client but not the build inside the
+    # container, so ninja is stopped before the store is.
+    #
+    # A pull request's run that compiled next to nothing itself leaves the seed
+    # as it is: the upload would cost more than those compiles.
     - name: Push the seed
+      if: always()
       shell: bash
       env:
         GHCR_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        docker exec ci-image pace-cc --show-stats | head -n 8 || true
+        docker exec ci-image pkill -x ninja || true
+        stats="$(docker exec ci-image pace-cc --show-stats || true)"
+        head -n 8 <<< "$stats"
+        misses="$(awk '$1 == "misses" { print $3; exit }' <<< "$stats")"
+        if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "${misses:-0}" -lt 20 ]; then
+          echo "${misses:-0} compiles were not served from the seed; leaving it as it is"
+          exit 0
+        fi
         docker exec ci-image pkill -x pace-kv || true
         for _ in $(seq 30); do
           docker exec ci-image pgrep -x pace-kv > /dev/null || break

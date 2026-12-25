@@ -1,0 +1,40 @@
+name: Pull request seed sweep
+
+# Deletes the compile-cache seeds ci.yml saved for pull requests that are now
+# closed, and those a newer push has replaced. Nightly as well as on every
+# close, because a run still going when its pull request closes saves a seed
+# after that sweep.
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: pr-seed-sweep
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Delete closed pull requests' seeds
+    # A fork's token cannot delete packages.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    steps:
+      # Master's copy of the script, whatever the closed pull request holds.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci_pr_seed_sweep.sh
