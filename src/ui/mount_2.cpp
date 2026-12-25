@@ -57,10 +57,11 @@ constexpr std::string_view kDetailUnavailable = "The detail could not be loaded"
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
 void Mounter::readMenuItems(std::vector<MenuItem> const& items, std::vector<MenuEntry>& shown,
                             std::vector<OpenItem>& kept) {
-    for (MenuItem const& item : items) {
+    for (std::size_t place = 0; place < items.size(); ++place) {
+        MenuItem const& item = items.at(place);
         if (item.separator) {
             if (!shown.empty() && !shown.back().separator) {
-                shown.push_back(MenuEntry{.separator = true});
+                shown.push_back(MenuEntry{.separator = true, .place = place});
                 kept.emplace_back();
             }
             continue;
@@ -73,7 +74,8 @@ void Mounter::readMenuItems(std::vector<MenuItem> const& items, std::vector<Menu
                         .keys = item.keys,
                         .checked = item.checked.evaluate(),
                         .enabled = item.enabled.evaluate(),
-                        .description = item.description.evaluate()};
+                        .description = item.description.evaluate(),
+                        .place = place};
         OpenItem open{.onSelect = item.onSelect, .items = {}};
         readMenuItems(item.items, entry.items, open.items);
         shown.push_back(std::move(entry));
@@ -212,7 +214,8 @@ void Mounter::bindTableConfig(reactive::Scope& scope, Table const& spec, TableWi
     }
 }
 
-void Mounter::bindSelectionView(reactive::Scope& scope, Table const& spec, TableWidget& widget, bool& viewing) {
+void Mounter::bindSelectionView(reactive::Scope& scope, Table const& spec, TableWidget& widget,
+                                std::optional<std::vector<Key>>& view) {
     if (spec.onStatusEntry) {
         widget.setOnStatusEntry(event(spec.onStatusEntry));
     }
@@ -220,16 +223,16 @@ void Mounter::bindSelectionView(reactive::Scope& scope, Table const& spec, Table
         return;
     }
     bind(scope, spec.selectionView,
-         [this, &widget, &viewing, selection = spec.selection](std::optional<std::vector<Key>> const& except) {
+         [this, &widget, &view, selection = spec.selection](std::optional<std::vector<Key>> const& except) {
              if (except) {
-                 viewing = true;
+                 view = except;
                  widget.setSelectionView(*except);
                  return;
              }
-             if (!viewing) {
+             if (!view) {
                  return;
              }
-             viewing = false;
+             view.reset();
              widget.setSelection(selection.isBound() ? _rt->untracked([&] { return selection.binding()(); })
                                                      : selection.constant());
          });
@@ -321,15 +324,18 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Table const& spec, ContainerW
                                            [&present](auto const& entry) { return !present.contains(entry.first); });
                              resolveSpans(widget, spans);
                          }});
-    // While the selection is of the view the backend marks it, and the key list it holds is not sent over it.
-    auto& viewing = scope.make<bool>(false);
+    // While the selection is of the view the backend marks it, and the key list it holds is not sent over it: what is
+    // asserted again after a change the application refused is the view.
+    auto& view = scope.make<std::optional<std::vector<Key>>>();
     widget.setOnSelectionChange(inputEvent(
-        spec.onSelectionChange, controlled(scope, spec.selection, [&widget, &viewing](std::vector<Key> const& keys) {
-            if (!viewing) {
+        spec.onSelectionChange, controlled(scope, spec.selection, [&widget, &view](std::vector<Key> const& keys) {
+            if (view) {
+                widget.setSelectionView(*view);
+            } else {
                 widget.setSelection(keys);
             }
         })));
-    bindSelectionView(scope, spec, widget, viewing);
+    bindSelectionView(scope, spec, widget, view);
     return widget;
 }
 
@@ -337,28 +343,55 @@ void Mounter::reconcileWindowed(std::size_t depth, ForEachSession& session, Keye
                                 ContainerWidget& container, TableWidget& table, std::vector<Key> const& keys,
                                 RowHook const& onRow, VisibleRange const& window, Virtualization const& setting,
                                 bool windowed) {
+    // A row that fails to build is left out, and its failure is thrown once the backend was told of the others.
+    std::exception_ptr failure;
+    auto const attempt = [&failure](auto const& step) {
+        try {
+            step();
+        } catch (...) {
+            if (!failure) {
+                failure = std::current_exception();
+            }
+        }
+    };
     if (keys.size() < setting.threshold) {
-        reconcile(depth, session, rows.list, container, keys, onRow);
+        attempt([&] { reconcile(depth, session, rows.list, container, keys, onRow); });
         if (windowed) {
             // Rows released while the table was windowed come back: below the threshold every row is realized.
-            applyWindow(depth, rows.list, container, {.first = 0, .count = rows.list.size()}, 0, onRow);
+            attempt(
+                [&] { applyWindow(depth, rows.list, container, {.first = 0, .count = rows.list.size()}, 0, onRow); });
             // Every key has a realized row again: the keys and headings told while windowed would outlive their rows,
             // and a range or select-all would still run over them. Only on the crossing, since below the threshold
             // nothing is told and the lists stay empty.
             table.setExistingKeys({});
             table.setPassiveKeys({});
         }
+        if (failure) {
+            std::rethrow_exception(failure);
+        }
         return;
     }
     std::pair<VisibleRange, std::size_t> const windowAndOverscan{window, setting.overscan};
-    reconcile(depth, session, rows.list, container, keys, onRow, &windowAndOverscan);
+    attempt([&] { reconcile(depth, session, rows.list, container, keys, onRow, &windowAndOverscan); });
     // The kept rows have new view positions, and reconcile realizes only new keys: apply the window again so the
     // realized rows are the ones now at the window's view positions.
-    applyWindow(depth, rows.list, container, window, setting.overscan, onRow);
+    attempt([&] { applyWindow(depth, rows.list, container, window, setting.overscan, onRow); });
     // Only above threshold: a backend's own selection-filtering logic may need to know a key still exists even
     // without a realized row for it right now (backend.hpp's setExistingKeys). Below threshold every key already
     // has a realized row, so the list is emptied once when the table falls below it and not told again.
-    table.setExistingKeys(keys);
+    // A key given twice, or whose row failed to build, has no row of its own and is not one of them.
+    std::unordered_set<Key> held;
+    for (KeyedRow const& row : rows.list) {
+        held.insert(row.key);
+    }
+    std::vector<Key> existing;
+    existing.reserve(held.size());
+    for (Key const& key : keys) {
+        if (held.erase(key) != 0) {
+            existing.push_back(key);
+        }
+    }
+    table.setExistingKeys(existing);
     // Every key's row view is built, realized or not, so which keys are headings is known here: a backend that never
     // realized a heading's row still leaves it out of a range and select-all.
     std::vector<Key> passive;
@@ -370,6 +403,9 @@ void Mounter::reconcileWindowed(std::size_t depth, ForEachSession& session, Keye
         }
     }
     table.setPassiveKeys(passive);
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
 }
 
 void Mounter::publishRealizedWindow(TableWidget& table, KeyedRows const& rows, std::size_t keyCount,
@@ -539,6 +575,7 @@ void Mounter::refreshColumns(SourceTable& table, std::size_t rows) {
     std::vector<std::size_t> places;
     if (windowed) {
         places = columnWindow(extents, pinned, table.scrollX, table.viewport, table.virtualize.columnOverscan).columns;
+        keepSpanning(table, places);
     } else {
         places.resize(table.visible.size());
         // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
@@ -577,6 +614,24 @@ void Mounter::refreshColumns(SourceTable& table, std::size_t rows) {
             table.fetched = std::move(fetched);
             if (table.mounted) {
                 tellVisible(table);
+            }
+        }
+    }
+}
+
+// A cell spanning columns is drawn while any column it covers is: without its own column the covered cells would show.
+void Mounter::keepSpanning(SourceTable const& table, std::vector<std::size_t>& places) {
+    if (table.spans == nullptr) {
+        return;
+    }
+    for (auto const& [key, row] : table.spans->rows) {
+        for (RowSpan const& span : row.requested) {
+            std::optional<std::size_t> const place =
+                span.columns > 1 && span.column < table.placeOf.size() ? table.placeOf.at(span.column) : std::nullopt;
+            if (place && !std::ranges::contains(places, *place) && std::ranges::any_of(places, [&](std::size_t shown) {
+                    return shown > *place && shown - *place < span.columns;
+                })) {
+                places.push_back(*place);
             }
         }
     }
@@ -839,7 +894,15 @@ void Mounter::forgetDetails(SourceTable& table, SourceTable::Realized& slot) {
         auto const placed = slot.cells.find(column);
         SourceTable::Accent const* const accent = placed == slot.cells.end() ? nullptr : placed->second.cell.accent;
         if (accent != nullptr && accent->row != nullptr && accent->key == key) {
-            table.widget->setCellAccent(*accent->row, column, shownAccent(table, *accent));
+            // First without the detail: a widget that asked for it still waits for the one dropped here, and asks
+            // again only for a cell told to have one anew.
+            CellAccent const now = shownAccent(table, *accent);
+            CellAccent dropped = now;
+            dropped.detail = false;
+            if (now.detail) {
+                table.widget->setCellAccent(*accent->row, column, dropped);
+            }
+            table.widget->setCellAccent(*accent->row, column, now);
         }
     }
 }
@@ -886,6 +949,7 @@ void Mounter::assignRow(SourceTable& table, SourceTable::Realized& slot, std::in
         spans.rows[*slot.key].heading = static_cast<bool>(look.heading);
         if (look.spans) {
             bind(lookScope, *look.spans, [this, &table, &spans, key = *slot.key](std::vector<RowSpan> const& asked) {
+                table.windowDirty = table.windowDirty || !asked.empty();
                 spans.rows[key].requested = asked;
                 spans.anyAsked = spans.anyAsked || !asked.empty();
                 resolveSpans(*table.widget, spans);
@@ -956,6 +1020,17 @@ void Mounter::syncEditor(SourceTable& table) {
         auto scope = std::make_unique<reactive::Scope>(*_rt, table.depth + 1);
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): `wanted` holds only while an edit is wanted.
         Node const& node = scope->make<Node>(table.editor(*table.editWanted));
+        Widget const* const outer = std::exchange(_editorTable, table.widget);
+        struct Restore {
+            Widget const** slot;
+            Widget const* before;
+            Restore(Widget const** place, Widget const* held) : slot{place}, before{held} {}
+            Restore(Restore const&) = delete;
+            Restore& operator=(Restore const&) = delete;
+            Restore(Restore&&) = delete;
+            Restore& operator=(Restore&&) = delete;
+            ~Restore() { *slot = before; }
+        } const restore{&_editorTable, outer};
         Widget* const made =
             mountPass([&] { return mount(*scope, node, dynamic_cast<ContainerWidget*>(slot.widget)); });
         if (made == nullptr) {
@@ -970,6 +1045,12 @@ void Mounter::syncEditor(SourceTable& table) {
             made->focus();
         } catch (...) {  // NOLINT(bugprone-empty-catch)
             // Focus is a request: a backend that cannot move it leaves it where it was.
+        }
+        std::string const typed = table.editorTyped ? table.editorTyped() : std::string{};
+        auto const input = std::ranges::find(_editorInputs, static_cast<Widget const*>(table.widget),
+                                             &std::pair<Widget const*, DateTimeInputWidget*>::first);
+        if (!typed.empty() && input != _editorInputs.end()) {
+            input->second->startEdit(typed);
         }
     }
 }
@@ -996,6 +1077,7 @@ void Mounter::park(SourceTable& table, SourceTable::Realized& slot, std::size_t 
     }
     SourceTable::Cell cell = std::move(found->second.cell);
     slot.cells.erase(found);
+    clearCell(table, slot, cell, column);
     if (cell.accent != nullptr) {
         cell.accent->row = nullptr;
     }
@@ -1384,11 +1466,22 @@ void Mounter::realizeCells(SourceTable& table, VisibleRange const& shown) {
     }
 }
 
+void Mounter::clearCell(SourceTable const& table, SourceTable::Realized const& slot, SourceTable::Cell const& cell,
+                        std::size_t column) {
+    if (cell.accent != nullptr) {
+        table.widget->setCellAccent(*slot.widget, column, CellAccent{});
+    }
+    if (cell.marks != nullptr) {
+        table.widget->setCellMarks(*slot.widget, column, CellMarks{});
+    }
+}
+
 void Mounter::dropRowScoped(SourceTable const& table, SourceTable::Realized& slot) {
     std::erase_if(slot.cells, [&table, &slot](auto const& entry) {
         if (!rowScoped(table, entry.first)) {
             return false;
         }
+        clearCell(table, slot, entry.second.cell, entry.first);
         std::erase(slot.children, entry.second.cell.widget);
         return true;
     });

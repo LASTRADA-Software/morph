@@ -558,3 +558,59 @@ TEST_CASE("ui document rules: a row key reads no name its own row scope declares
         CHECK(refusal(tree(R"(, "key": )" + std::string{read})) == "loads");
     }
 }
+
+// Mutations: leave `ready` out of the element graph (a dialog's field shown once the dialog is ready loads); follow no
+// state from an element (the state and the panel read each other).
+TEST_CASE("ui document rules: ready and a state's init are in the graph of the element values",
+          "[ui][document][cycle]") {
+    auto const dialog = [](std::string_view field) {
+        return document(R"({"kind": "dialog", "id": "d", "title": "D", "children": [)" + std::string{field} + "]}");
+    };
+    CHECK(refusal(dialog(R"({"kind": "textInput", "id": "b", "required": true, "visible": {"ref": "d.ready"}})"))
+              .contains("d.ready"));
+    CHECK(refusal(dialog(R"({"kind": "column", "visible": {"ref": "d.ready"}, "children": [
+              {"kind": "textInput", "id": "b", "required": true}]})"))
+              .contains("d.ready"));
+    // A text has nothing to be ready about, so it may wait for the dialog.
+    CHECK(refusal(dialog(R"({"kind": "textInput", "id": "b", "required": true},
+              {"kind": "text", "text": "done", "visible": {"ref": "d.ready"}})")) == "loads");
+    CHECK(refusal(document(R"({"kind": "text", "id": "panel", "text": "p", "visible": {"ref": "open"}})",
+                           R"("state": {"open": {"init": {"ref": "panel.visible"}}},)"))
+              .contains("panel.visible"));
+}
+
+// Mutation: follow a chain of any length (each entry is a frame, and a long one ends the process).
+TEST_CASE("ui document rules: a chain of names has a bound", "[ui][document][cycle]") {
+    auto const lets = [](std::size_t count) {
+        std::string text = R"("let": {)";
+        for (std::size_t at = 0; at + 1 < count; ++at) {
+            text += R"("a)" + std::to_string(at) + R"(": {"ref": "a)" + std::to_string(at + 1) + R"("}, )";
+        }
+        return text + R"("a)" + std::to_string(count - 1) + R"(": 1},)";
+    };
+    std::string const view = R"({"kind": "text", "text": "x"})";
+    CHECK(refusal(document(view, lets(64))) == "loads");
+    CHECK(refusal(document(view, lets(65))).contains("64"));
+    CHECK(refusal(document(view, lets(5000))).contains("64"));
+    auto const elements = [](std::size_t count) {
+        std::string text = R"({"kind": "column", "children": [)";
+        for (std::size_t at = 0; at + 1 < count; ++at) {
+            text += R"({"kind": "text", "text": "x", "id": "a)" + std::to_string(at) + R"(", "visible": {"ref": "a)" +
+                    std::to_string(at + 1) + R"(.visible"}}, )";
+        }
+        return text + R"({"kind": "text", "text": "x", "id": "a)" + std::to_string(count - 1) + R"("}]})";
+    };
+    CHECK(refusal(document(elements(20))) == "loads");
+    CHECK(refusal(document(elements(4000))).contains("64"));
+}
+
+// Mutation: accept the declaration (nothing declares it at run time, so its use finds no name).
+TEST_CASE("ui document rules: a grid over a form declares nothing", "[ui][document][grid]") {
+    std::string const grid = R"({"kind": "column", "children": [
+        {"kind": "form", "id": "f", "model": "sample", "action": "Lims_RecordSpecimens"},
+        {"kind": "table", "form": "f", "field": "specimens", "columns": [{"field": "label"}])";
+    CHECK(refusal(document(grid + "}]}", kModels)) == "loads");
+    CHECK(refusal(document(grid + R"(, "scope": {"mutations": {"go": {"model": "sample", "action": "Lims_Do"}}}}]})",
+                           kModels))
+              .contains("/view/children/1/mutations"));
+}

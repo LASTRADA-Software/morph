@@ -354,16 +354,18 @@ TEST_CASE("tours edges: replace refuses a tour that fails the checks and keeps t
     int changes = 0;
     held.tours->setOnChanged([&changes] { ++changes; });
     REQUIRE(held.tours->add(resultsTour("kept")).has_value());
+    morph::session::Context const nobody;
+    auto const before = held.tours->listFor(nobody, uiservice::RuleAuthorizer{});
+    REQUIRE(before.tours.size() == 1);
     auto const refused =
         held.tours->replace(R"({"id":"kept","screen":"lims.nope","title":"T","steps":[{"title":"S"}]})");
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().tourId == "kept");
     CHECK(refused.error().path == "/screen");
     CHECK(changes == 1);
-    morph::session::Context const nobody;
     auto const listed = held.tours->listFor(nobody, uiservice::RuleAuthorizer{});
     REQUIRE(listed.tours.size() == 1);
-    CHECK(listed.tours.front().revision == 1);
+    CHECK(listed.tours.front().revision == before.tours.front().revision);
 }
 
 TEST_CASE("tours edges: a tour's text keys are read from the bundle's catalogues and the server's texts",

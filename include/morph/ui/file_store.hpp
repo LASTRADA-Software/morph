@@ -14,6 +14,8 @@
 #include <string_view>
 #include <utility>
 
+#include "../core/detail/saturating_deadline.hpp"
+
 /// @file
 /// @brief The file side channel's store (`files/1`, spec 6 §18): uploads in chunks, and files a principal may read by
 ///        a capability reference.
@@ -124,6 +126,18 @@ public:
     [[nodiscard]] virtual std::expected<FileSlice, FileError> read(std::string const& principal,
                                                                    std::string const& ref, std::size_t offset,
                                                                    std::size_t length) = 0;
+
+    /// @brief Drops an upload in progress or a file: what a client that gives up an upload asks for, and what the
+    ///        service does with what a visitor of a server that does not authenticate leaves behind.
+    ///
+    /// Nothing for an id that is unknown or another principal's. The default does nothing, so a store that does not
+    /// override it keeps an abandoned upload until it expires one.
+    /// @param principal The principal it belongs to.
+    /// @param held      The upload id or the file's reference.
+    virtual void discard(std::string const& principal, std::string const& held) {
+        static_cast<void>(principal);
+        static_cast<void>(held);
+    }
 
     /// @brief Told that @p principal's last session closed: a store that frees files with their principal frees
     ///        @p principal's now, and keeps every other principal's.
@@ -294,6 +308,20 @@ public:
         return FileSlice{.bytes = file.bytes.substr(start, length), .info = file.info};
     }
 
+    /// @brief Drops one upload in progress or one file of @p principal, and with it what it counts for the quota.
+    /// @param principal The principal.
+    /// @param held      The upload id or the reference; another principal's is left alone.
+    void discard(std::string const& principal, std::string const& held) override {
+        std::scoped_lock const lock{_mutex};
+        if (auto const upload = _uploads.find(held);
+            upload != _uploads.end() && upload->second.principal == principal) {
+            _uploads.erase(upload);
+        }
+        if (auto const file = _files.find(held); file != _files.end() && file->second.principal == principal) {
+            _files.erase(file);
+        }
+    }
+
     /// @brief Frees @p principal's files and uploads in progress; a later read of one of its references, or a chunk
     ///        of one of its uploads, is `NotFound`. Every other principal's are kept.
     ///
@@ -327,8 +355,10 @@ private:
 
     /// Drops the uploads that went without a chunk for longer than the TTL. Under the lock.
     void expire() {
-        auto const cutoff = now() - _options.uploadTtl;
-        std::erase_if(_uploads, [cutoff](auto const& entry) { return entry.second.touched < cutoff; });
+        auto const instant = now();
+        std::erase_if(_uploads, [&](auto const& entry) {
+            return ::morph::async::detail::saturatingDeadline(entry.second.touched, _options.uploadTtl) < instant;
+        });
     }
 
     /// The bytes a principal holds: its files, and the announced sizes of its uploads. Under the lock.

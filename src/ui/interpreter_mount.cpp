@@ -26,6 +26,12 @@ Screen::~Screen() {
     _scope.reset();
 }
 
+void Screen::focusAgain() {
+    if (_mounted) {
+        _mounted->focusAgain();
+    }
+}
+
 Widget& Screen::root() const {
     if (!_mounted) {
         throw std::logic_error{"the screen is not mounted"};

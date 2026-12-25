@@ -87,7 +87,16 @@ public:
     [[nodiscard]] std::shared_ptr<ModelChannel> bind(std::string const& typeId, bridge::BindSharing sharing,
                                                      std::string const& instanceKey) override {
         binds.push_back(typeId + (sharing == bridge::BindSharing::Shared ? " shared " : " private ") + instanceKey);
-        return std::make_shared<Channel>(*this, typeId, sharing, instanceKey, binds.size());
+        auto channel = std::make_shared<Channel>(*this, typeId, sharing, instanceKey, binds.size());
+        _channels.push_back(channel);
+        return channel;
+    }
+
+    /// @brief The channels bound and not given up yet.
+    /// @return How many.
+    [[nodiscard]] std::size_t liveChannels() const {
+        return static_cast<std::size_t>(std::ranges::count_if(
+            _channels, [](std::weak_ptr<ModelChannel> const& channel) { return !channel.expired(); }));
     }
 
     /// @brief Whether channels report an instance, or are still binding.
@@ -210,6 +219,7 @@ private:
     };
 
     exec::IExecutor* _owner;
+    std::vector<std::weak_ptr<ModelChannel>> _channels;
 };
 
 /// @brief A host that records every request and answers as told.
@@ -219,6 +229,8 @@ public:
     std::vector<std::string> log;
     /// @brief The host commands it has.
     std::vector<std::string> commands;
+    /// @brief What `hostCommand` throws once it has logged the command; nothing throws nothing.
+    std::optional<std::string> commandThrows;
     /// @brief The backends it lists.
     std::vector<std::string> backends;
     /// @brief The last `navigate`'s result and cancel callbacks.
@@ -266,6 +278,9 @@ public:
     }
     bool hostCommand(std::string const& name, Value const& args) override {
         log.push_back("host " + name + " " + glz::write_json(valueToJson(args)).value_or(""));
+        if (commandThrows) {
+            throw std::runtime_error{*commandThrows};
+        }
         return std::ranges::find(commands, name) != commands.end();
     }
     bool switchBackend(std::string const& name, std::function<void(std::expected<void, std::string>)> done) override {

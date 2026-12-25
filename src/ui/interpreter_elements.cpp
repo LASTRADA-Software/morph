@@ -72,6 +72,9 @@ namespace {
                 return element.get();
             }
         }
+        if (auto const shared = at->sharedElements.find(&node); shared != at->sharedElements.end()) {
+            return shared->second;
+        }
     }
     return nullptr;
 }
@@ -100,12 +103,75 @@ void transfersOf(Commands const& commands, std::vector<std::string>& out) {
 
 }  // namespace
 
+namespace {
+
+/// @brief Whether two expressions are written the same.
+/// @param left  One; null for none.
+/// @param right The other; null for none.
+/// @return `true` when they are.
+// NOLINTNEXTLINE(misc-no-recursion): an expression nests its arguments and fields.
+[[nodiscard]] bool sameExpr(ExprPtr const& left, ExprPtr const& right) {
+    if (left == nullptr || right == nullptr) {
+        return left == right;
+    }
+    return left == right ||
+           (left->kind == right->kind && left->literal == right->literal && left->name == right->name &&
+            left->fieldPath == right->fieldPath && left->function == right->function &&
+            std::ranges::equal(left->args, right->args, sameExpr) &&
+            std::ranges::equal(left->fields, right->fields, [](auto const& one, auto const& other) {
+                return one.first == other.first && sameExpr(one.second, other.second);
+            }));
+}
+
+/// @brief Whether a node of a switch's case is the one its default shows, laid out for another place: the same id,
+///        kind and names, and the same expressions for what it holds.
+/// @param node  The case's node.
+/// @param other The default's.
+/// @return `true` when one state serves both.
+[[nodiscard]] bool sameElement(DocNode const& node, DocNode const& other) {
+    constexpr std::array<std::string_view, 12> kHeld{"value", "checked", "selected", "open",    "rows", "selection",
+                                                     "sort",  "options", "schema",   "prefill", "key",  "with"};
+    constexpr std::array<std::string_view, 8> kNamed{"model", "action", "form",   "field",
+                                                     "table", "into",   "derive", "unit"};
+    return node.kind == other.kind &&
+           std::ranges::all_of(kNamed, [&](std::string_view key) { return node.name(key) == other.name(key); }) &&
+           std::ranges::all_of(kHeld, [&](std::string_view key) { return sameExpr(node.prop(key), other.prop(key)); });
+}
+
+/// @brief The element of the scope around a switch that a node of one of its cases shows too. Both layouts of one
+///        screen name it by one id, and only one of them is mounted at a time.
+/// @param scope The case's scope.
+/// @param node  The case's node.
+/// @return The element; null for a node of the case's own.
+[[nodiscard]] ElementState* defaultsElement(RtScope const& scope, DocNode const& node) {
+    if (node.id.empty() || scope.holder == nullptr || scope.holder->kind != "switch" || scope.parent == nullptr) {
+        return nullptr;
+    }
+    std::string const inside = pointerAppend(scope.holder->path, "default") + "/";
+    for (RtScope const* at = scope.parent.get(); at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
+        auto const found = at->names.find(node.id);
+        if (found != at->names.end() && found->second.category == NameCategory::Element &&
+            found->second.element->node->path.starts_with(inside) && sameElement(node, *found->second.element->node)) {
+            return found->second.element;
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
 // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes and parts, and collecting descends it.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of node and part.
 void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
-                         std::vector<DocNode const*>& hiders) {
+                         std::vector<Hider>& hiders) {
     KindSpec const* const spec = findKind(node.kind, false);
-    if (!node.id.empty() || statefulKind(node.kind)) {
+    if (ElementState* const shared = defaultsElement(scope, node)) {
+        NameRef name;
+        name.category = NameCategory::Element;
+        name.element = shared;
+        scope.names.insert_or_assign(node.id, name);
+        scope.sharedElements.insert_or_assign(&node, shared);
+    } else if (!node.id.empty() || statefulKind(node.kind)) {
         auto element = std::make_unique<ElementState>(runtime());
         element->node = &node;
         element->scope = &scope;
@@ -117,6 +183,20 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
             scope.names.insert_or_assign(node.id, name);
         }
         wireErrors(*element);
+        auto const flagOf = [&scope, &node](std::string_view key) -> reactive::Computed<Value>* {
+            ExprPtr const expr = node.prop(key);
+            if (expr == nullptr) {
+                return nullptr;
+            }
+            return &scope.nodes.computed([&scope, expr] {
+                Value const value = evalIn(scope, nullptr, expr);
+                bool const* const flag = value.asBool();
+                return Value{flag != nullptr && *flag};
+            });
+        };
+        element->visible = flagOf("visible");
+        element->enabled = flagOf("enabled");
+        element->openNow = node.kind == "dialog" || node.kind == "drawer" ? flagOf("open") : nullptr;
         scope.elements.push_back(std::move(element));
     }
     bool const createsScope = spec != nullptr && (spec->flags & kScope) != 0;
@@ -132,7 +212,7 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
     }
     bool const hides = node.prop("visible") != nullptr;
     if (hides) {
-        hiders.push_back(&node);
+        hiders.push_back(Hider{.node = &node, .part = {}});
     }
     // A `custom` node holds its component fallback's scope, which `ready` walks while the node is shown.
     bool holdsScopes = createsScope || node.kind == "custom";
@@ -141,38 +221,24 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
         if (createsScope && keyed != nullptr && (keyed->flags & kInner) != 0) {
             continue;
         }
+        bool const fallback = node.kind == "switch" && key == "default";
+        bool const sometimes = node.kind == "boundary" || (node.kind == "table" && key == "empty");
+        if (fallback) {
+            hiders.push_back(Hider{.node = &node, .whileCaseShown = true, .part = {}});
+        } else if (sometimes) {
+            hiders.push_back(Hider{.node = &node, .part = key});
+        }
         for (DocNodePtr const& child : nodes) {
             collect(*child, scope, commands, hiders);
+        }
+        if (fallback || sometimes) {
+            hiders.pop_back();
         }
     }
     for (auto const& [key, parts] : node.parts) {
         static_cast<void>(key);
         for (DocNodePtr const& part : parts) {
-            KindSpec const* const partSpec = findKind(part->kind, true);
-            if (partSpec != nullptr && (partSpec->flags & kScope) != 0) {
-                holdsScopes = true;
-                continue;
-            }
-            for (auto const& [event, list] : part->events) {
-                static_cast<void>(event);
-                commands.push_back(&list);
-            }
-            bool const partHides = part->prop("visible") != nullptr;
-            if (partHides) {
-                hiders.push_back(part.get());
-            }
-            for (auto const& [childKey, nodes] : part->children) {
-                KeySpec const* const keyed = partSpec == nullptr ? nullptr : keySpec(*partSpec, childKey);
-                if (keyed != nullptr && (keyed->flags & kInner) != 0) {
-                    continue;
-                }
-                for (DocNodePtr const& child : nodes) {
-                    collect(*child, scope, commands, hiders);
-                }
-            }
-            if (partHides) {
-                hiders.pop_back();
-            }
+            holdsScopes = collectPart(*part, scope, commands, hiders) || holdsScopes;
         }
     }
     // The scopes this node holds are mounted later; `ready` reads here whether they are shown.
@@ -184,15 +250,61 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
     }
 }
 
+// The parts of a part, a menu entry's own entries among them, are in the scope too.
+bool ScreenCore::collectPart(DocNode const& part, RtScope& scope, std::vector<Commands const*>& commands,
+                             std::vector<Hider>& hiders) {
+    KindSpec const* const partSpec = findKind(part.kind, true);
+    if (partSpec != nullptr && (partSpec->flags & kScope) != 0) {
+        return true;
+    }
+    for (auto const& [event, list] : part.events) {
+        static_cast<void>(event);
+        commands.push_back(&list);
+    }
+    bool const partHides = part.prop("visible") != nullptr;
+    if (partHides) {
+        hiders.push_back(Hider{.node = &part, .part = {}});
+    }
+    for (auto const& [childKey, nodes] : part.children) {
+        KeySpec const* const keyed = partSpec == nullptr ? nullptr : keySpec(*partSpec, childKey);
+        if (keyed != nullptr && (keyed->flags & kInner) != 0) {
+            continue;
+        }
+        for (DocNodePtr const& child : nodes) {
+            collect(*child, scope, commands, hiders);
+        }
+    }
+    bool holdsScopes = false;
+    for (auto const& [key, parts] : part.parts) {
+        static_cast<void>(key);
+        for (DocNodePtr const& inner : parts) {
+            holdsScopes = collectPart(*inner, scope, commands, hiders) || holdsScopes;
+        }
+    }
+    if (partHides) {
+        hiders.pop_back();
+    }
+    return holdsScopes;
+}
+
 // NOLINTEND(misc-no-recursion)
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one section per kind of declaration.
 void ScreenCore::declare(RtScope& scope, ScopeDecl const* decl, std::vector<DocNode const*> const& content,
                          std::vector<Commands const*> const& commands) {
     std::vector<Commands const*> lists = commands;
-    std::vector<DocNode const*> hiders;
+    std::vector<Hider> hiders;
     for (DocNode const* const node : content) {
         collect(*node, scope, lists, hiders);
+    }
+    if (decl != nullptr) {
+        for (MutationDecl const& mutation : decl->mutations) {
+            lists.push_back(&mutation.onSuccess);
+            lists.push_back(&mutation.onError);
+        }
+        for (WatchDecl const& watch : decl->watches) {
+            lists.push_back(&watch.body);
+        }
     }
     std::vector<std::string> transferIds;
     for (Commands const* const list : lists) {
@@ -341,6 +453,9 @@ void ScreenCore::declare(RtScope& scope, ScopeDecl const* decl, std::vector<DocN
                 } else {
                     runList(watched->body, ctx, {});
                 }
+                // What the commands wrote back is what the next change is compared with: the value that woke this
+                // watch may come again.
+                static_cast<void>(source.get());
             });
         });
     }
@@ -410,6 +525,10 @@ namespace {
         return dateInstantOf(lhs, format.utcOffsetMinutes).instant ==
                dateInstantOf(rhs, format.utcOffsetMinutes).instant;
     }
+    if (kind == "slider") {
+        // A slider holds whole numbers, and a bound value can be the same number of another kind.
+        return intOf(lhs, 0) == intOf(rhs, 0);
+    }
     return lhs == rhs;
 }
 
@@ -430,7 +549,7 @@ namespace {
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per source of an error.
 void ScreenCore::wireErrors(ElementState& element) {
     RtScope& scope = *element.scope;
-    element.errors = &scope.nodes.computed([this, &element] -> Value {
+    element.ownErrors = &scope.nodes.computed([this, &element] -> Value {
         static_cast<void>(element.checksVersion.get());
         DocNode const& field = *element.node;
         RtScope const& owner = *element.scope;
@@ -463,11 +582,6 @@ void ScreenCore::wireErrors(ElementState& element) {
                     errors.push_back(std::move(text));
                 }
             }
-            for (auto const& mutation : owner.mutations) {
-                for (std::string& text : stringsOf(walk(mutation->result(), path))) {
-                    errors.push_back(std::move(text));
-                }
-            }
         }
         for (CheckRuntime const* const check : element.checks) {
             if (check->failing->get()) {
@@ -476,9 +590,74 @@ void ScreenCore::wireErrors(ElementState& element) {
         }
         return listOfStrings(errors);
     });
+    element.errors = &scope.nodes.computed([&element] -> Value {
+        std::string const& id = element.node->id;
+        std::vector<std::string> errors = stringsOf(element.ownErrors->get());
+        // A reply names a field by its id: the element of that id nearest to the mutation's scope is meant. The rows
+        // of a list each have one, so a reply of a mutation outside a row names none of them.
+        std::vector<std::string> const path{"errors", id};
+        for (RtScope const* at = id.empty() ? nullptr : element.scope; at != nullptr; at = at->parent.get()) {
+            if (at != element.scope && at->names.contains(id)) {
+                break;
+            }
+            for (auto const& mutation : at->mutations) {
+                for (std::string& text : stringsOf(walk(mutation->result(), path))) {
+                    errors.push_back(std::move(text));
+                }
+            }
+            if (at->row != nullptr) {
+                break;
+            }
+        }
+        return listOfStrings(errors);
+    });
+}
+
+void ScreenCore::noteEdited(ElementState& element) const {
+    element.edited.set(runtime().untracked([&] {
+        return element.bound == nullptr ||
+               !sameShown(element.node->kind, element.draft.peek(), element.bound->get(), session.formatting());
+    }));
+}
+
+void ScreenCore::partShown(LowerCtx const& ctx, DocNode const& node, std::string_view part,
+                           std::function<bool()> shown) {
+    // The scope whose elements the node's content was collected into.
+    RtScope* at = ctx.scope.get();
+    while (at->transparent && at->parent != nullptr) {
+        at = at->parent.get();
+    }
+    at->partsShown.insert_or_assign({&node, part}, std::move(shown));
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of element.
+void ScreenCore::followFormat(ElementState& element, LowerCtx const& ctx) {
+    for (RtScope const* at = ctx.scope.get(); at != nullptr && at != element.scope; at = at->parent.get()) {
+        if (at->localeFormat == nullptr) {
+            continue;
+        }
+        // Of the scope lowered in, which is destroyed before the locale scope around it and the element's own.
+        ctx.scope->nodes.effect([&element, facts = at->localeFormat] {
+            std::shared_ptr<FormatContext const> const now = facts->get();
+            element.format.set(now);
+        });
+        return;
+    }
+    element.format.set(nullptr);
+}
+
+LowerCtx ScreenCore::keptLower(ElementState& element, LowerCtx const& ctx) const {
+    if (element.lowered == nullptr) {
+        element.lowered = std::make_shared<DetachedLower>();
+    }
+    // Without `latest`: `ctx` may be the one this returned for an outer part, and what is held would then hold itself.
+    *element.lowered =
+        DetachedLower{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = ctx.boundary, .latest = nullptr};
+    LowerCtx kept = ctx;
+    kept.latest = element.lowered;
+    return kept;
+}
+
 void ScreenCore::wireElement(ElementState& element) {
     DocNode const& node = *element.node;
     RtScope& scope = *element.scope;
@@ -519,13 +698,26 @@ void ScreenCore::wireElement(ElementState& element) {
                     }
                 });
             });
+            // Text a language wrote is another number in the next: an input whose entry its value took shows the value
+            // again when the formatting changes, and it is left as typed until then.
+            scope.nodes.effect([this, &element, first = true] mutable {
+                static_cast<void>(session.formattingHandle());
+                if (std::exchange(first, false)) {
+                    return;
+                }
+                runtime().untracked([&] {
+                    if (!element.edited.peek()) {
+                        element.draft.set(element.bound->get());
+                    }
+                });
+            });
         } else if (kind == "checkbox") {
             element.draft.set(uncontrolledDraft(kind));
         }
     }
     if (kind == "select") {
         element.rows =
-            &scope.nodes.computed([&scope, expr = node.prop("options")] { return evalIn(scope, nullptr, expr); });
+            &scope.nodes.computed([&element, expr = node.prop("options")] { return evalOf(element, nullptr, expr); });
         if (element.bound == nullptr && node.name("onStale") == "clear") {
             scope.nodes.effect([this, &element] {
                 Value const options = element.rows->get();
@@ -534,12 +726,15 @@ void ScreenCore::wireElement(ElementState& element) {
                     if (selected.isNull()) {
                         return;
                     }
+                    // No list is no answer about the selection: the query failed or is idle, and may bring it again.
                     ValueList const* const items = options.asList();
-                    bool const kept = items != nullptr && std::ranges::any_of(*items, [&](Value const& option) {
-                                          return optionKey(option) == selected;
-                                      });
+                    if (items == nullptr) {
+                        return;
+                    }
+                    bool const kept = std::ranges::any_of(
+                        *items, [&](Value const& option) { return optionKey(option) == selected; });
                     if (!kept) {
-                        session.noteWrite();
+                        // Not a write of its own: it is the user's when the change that took the option away was.
                         element.draft.set(Value{});
                     }
                 });
@@ -557,7 +752,7 @@ void ScreenCore::wireElement(ElementState& element) {
     }
     if (kind == "table" && node.prop("rows")) {
         element.rows =
-            &scope.nodes.computed([&scope, expr = node.prop("rows")] { return evalIn(scope, nullptr, expr); });
+            &scope.nodes.computed([&element, expr = node.prop("rows")] { return evalOf(element, nullptr, expr); });
         // A bound selection is controlled, as a select's `selected` is: any expression but a literal `null` binds it.
         ExprPtr const selection = node.prop("selection");
         if (selection && (selection->kind != ExprKind::Literal || !selection->literal.isNull())) {
@@ -813,7 +1008,7 @@ namespace {
     if (encoding.has_value() && encoding->has_value()) {
         value = (*encoding)->value.isNull() ? jsonTextValue((*encoding)->json) : (*encoding)->value;
     }
-    std::optional<forms::FieldError> const& error = field.error().get();
+    std::optional<std::string> const error = field.shownError();
     record.insert_or_assign("value", std::move(value));
     record.insert_or_assign("draft", Value{field.spec().kind == forms::FieldKind::Object ||
                                                    field.spec().kind == forms::FieldKind::ObjectArray
@@ -823,8 +1018,7 @@ namespace {
     record.insert_or_assign("required", Value{field.required().get()});
     record.insert_or_assign("visible", Value{field.visible().get()});
     record.insert_or_assign("readonly", Value{field.readonly().get()});
-    record.insert_or_assign("errors",
-                            error.has_value() ? Value{ValueList{Value{error->message}}} : Value{ValueList{}});
+    record.insert_or_assign("errors", error.has_value() ? Value{ValueList{Value{*error}}} : Value{ValueList{}});
     return Value{std::move(record)};
 }
 
@@ -877,22 +1071,16 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
     DocNode const& node = *element.node;
     RtScope const& scope = *element.scope;
     std::string_view const kind = node.kind;
-    auto const flagOf = [&](std::string_view key, bool fallback) -> Value {
-        ExprPtr const expr = node.prop(key);
-        if (!expr) {
-            return fallback;
-        }
-        Value const value = evalIn(scope, nullptr, expr);
-        bool const* const flag = value.asBool();
-        return flag != nullptr && *flag;
-    };
     auto const errors = [&] -> Value { return element.errors->get(); };
     auto const count = [](Value const& list) -> Value {
         ValueList const* const items = list.asList();
         return static_cast<std::int64_t>(items == nullptr ? 0 : items->size());
     };
-    if (name == "visible" || name == "enabled") {
-        return flagOf(name, true);
+    if (name == "visible") {
+        return element.visible == nullptr ? Value{true} : element.visible->get();
+    }
+    if (name == "enabled") {
+        return element.enabled == nullptr ? Value{true} : element.enabled->get();
     }
     if (name == "errors") {
         return errors();
@@ -914,7 +1102,7 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
     }
     if (kind == "dialog" || kind == "drawer") {
         if (name == "open") {
-            return node.prop("open") ? flagOf("open", false) : Value{element.open.get()};
+            return element.openNow != nullptr ? element.openNow->get() : Value{element.open.get()};
         }
         if (name == "ready") {
             RtScope const* const inner = element.inner.get();
@@ -1092,9 +1280,25 @@ bool ScreenCore::touchedWithin(ElementState const& element) {
         return false;
     }
     std::string const inside = element.node->path + "/";
-    return std::ranges::any_of(element.scope->elements, [&inside](std::unique_ptr<ElementState> const& other) {
-        return other->node->path.starts_with(inside) && other->touched.get();
-    });
+    std::vector<RtScope const*> pending{element.scope};
+    while (!pending.empty()) {
+        RtScope const* const scope = pending.back();
+        pending.pop_back();
+        static_cast<void>(scope->shape.get());
+        if (std::ranges::any_of(scope->elements, [&inside](std::unique_ptr<ElementState> const& other) {
+                return other->node->path.starts_with(inside) && other->touched.get();
+            })) {
+            return true;
+        }
+        // A switch's case, a row and a component inside the group have scopes of their own; an overlay is its own.
+        for (RtScope const* const child : scope->children) {
+            if (child->owner == nullptr && child->holder != nullptr &&
+                (scope != element.scope || child->holder->path.starts_with(inside))) {
+                pending.push_back(child);
+            }
+        }
+    }
+    return false;
 }
 
 // --- Commands --------------------------------------------------------------------------------------------------
@@ -1130,11 +1334,50 @@ void ScreenCore::runList(Commands const& commands, CommandCtx const& ctx, Done d
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per command of ui/1.
+// A command of the same batch may show or enable the target, which the widgets follow in the flush the batch ends
+// with. The flush is posted when the batch ends, so a task posted from a task posted now runs behind it.
+void ScreenCore::focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done done) {
+    auto const again = [this, command = &command, weak = std::weak_ptr<RtScope>{ctx.scope}, bindings = ctx.bindings,
+                        found, done, alive = std::weak_ptr<bool>{_alive}] {
+        if (alive.expired()) {
+            return;
+        }
+        std::shared_ptr<RtScope> const scope = weak.lock();
+        bool const focused = scope != nullptr && focusTarget(*command, *scope, bindings.get());
+        if (found) {
+            return;
+        }
+        if (!focused) {
+            report(command->path, "`" + command->target + "` is not mounted");
+        }
+        done(focused);
+    };
+    reactive::Runtime& owner = runtime();
+    owner.owner().post([&owner, again, alive = std::weak_ptr<bool>{_alive}] {
+        if (!alive.expired()) {
+            owner.owner().post(again);
+        }
+    });
+    if (found) {
+        done(true);
+    }
+}
+
 void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done) {
     if (!done) {
         done = [](bool) {};
     }
     RtScope const& scope = *ctx.scope;
+    if (command.kind != CommandKind::Set) {
+        // A form whose prefill an earlier `set` of this list changed holds its new values before it is read.
+        for (RtScope const* at = &scope; at != nullptr; at = at->parent.get()) {
+            for (auto const& element : at->elements) {
+                if (element->followPrefill) {
+                    runtime().untracked([&] { element->followPrefill(); });
+                }
+            }
+        }
+    }
     auto const eval = [&](ExprPtr const& expr) { return evalIn(scope, ctx.bindings.get(), expr); };
     auto const finish = [&done](bool succeeded) { done(succeeded); };
     switch (command.kind) {
@@ -1171,12 +1414,16 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
                     return;
                 }
                 if (target == nullptr) {
-                    finish((host != nullptr && host->closeSelf(_doc->id, std::nullopt)) ||
+                    finish((host != nullptr && host->closeInstance(this, _doc->id, std::nullopt)) ||
                            unsupported(command, "`close: self`"));
                     return;
                 }
             } else {
-                target = scope.find(command.target)->element;
+                target = elementOf(command, scope);
+                if (target == nullptr) {
+                    finish(false);
+                    return;
+                }
             }
             ElementState& element = *target;
             if (element.node->prop("open")) {
@@ -1187,6 +1434,7 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             bool const opening = command.kind == CommandKind::Open;
             if (opening && !element.open.peek()) {
                 element.submitted.set(false);
+                element.openings.set(element.openings.peek() + 1);
             }
             session.noteWrite();
             element.open.set(opening);
@@ -1238,17 +1486,12 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             return;
         }
         case CommandKind::Return:
-            finish(host != nullptr && host->closeSelf(_doc->id, eval(command.value))
+            finish(host != nullptr && host->closeInstance(this, _doc->id, eval(command.value))
                        ? true
                        : unsupported(command, "`return`"));
             return;
         case CommandKind::Focus:
-            if (focusTarget(command, scope, ctx.bindings.get())) {
-                finish(true);
-                return;
-            }
-            report(command.path, "`" + command.target + "` is not mounted");
-            finish(false);
+            focusAfterFlush(command, ctx, focusTarget(command, scope, ctx.bindings.get()), done);
             return;
         case CommandKind::Host:
             runHostCommand(command, ctx, done);
@@ -1286,6 +1529,17 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             } else if (auto const found = prefDefaults.find(command.target); found != prefDefaults.end()) {
                 prefsNow.insert_or_assign(command.target, found->second);
             }
+            session.noteWrite();
+            // A point that names a table is what the table's state says, so the table goes back too.
+            for (auto const& [name, point] : _doc->customize) {
+                if (command.target == "all" || command.target == name) {
+                    auto const given = prefDefaults.find(name);
+                    bool const none = given == prefDefaults.end() || given->second.isNull();
+                    static_cast<void>(tablePoint(point, none && point.kind == "columns" ? Value{ValueRecord{}}
+                                                        : none                          ? Value{}
+                                                                                        : given->second));
+                }
+            }
             prefs.set(std::move(prefsNow));
             if (host != nullptr) {
                 host->resetPrefs(_doc->id, command.target);
@@ -1303,9 +1557,7 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
         case CommandKind::SetContext: {
             // The shell checks the value against the switcher's options; with no switcher it is unsupported.
             Value const requested = eval(command.value);
-            if (session.requestContext(requested)) {
-                finish(true);
-            } else {
+            if (!session.requestContext(requested, finish)) {
                 report(command.path,
                        "`setContext` was refused: " + std::string{session.can("context")
                                                                       ? "the value is not one of the scope's options"
@@ -1376,10 +1628,12 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             finish(true);
             return;
         case CommandKind::Retry:
-            // `retry` is valid only inside a boundary's `error`, which is lowered with its boundary.
-            for (QueryRuntime* const query : ctx.boundary->queries) {
-                if (!runtime().untracked([&] { return query->error(); }).isNull()) {
-                    query->refetch();
+            // `retry` is valid only inside a boundary's `error`, whose scopes keep their boundary.
+            if (BoundaryRuntime const* const boundary = boundaryOf(ctx)) {
+                for (QueryRuntime* const query : boundary->queries) {
+                    if (!runtime().untracked([&] { return query->error(); }).isNull()) {
+                        query->refetch();
+                    }
                 }
             }
             finish(true);
@@ -1390,7 +1644,13 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
                                     ? runtime().untracked([&] { return found->mutation->result(); })
                                     : Value{};
             session.clear();
-            finish(host != nullptr && host->signIn(reply) ? true : unsupported(command, "`signIn`"));
+            if (host != nullptr && host->signIn(reply)) {
+                finish(true);
+                return;
+            }
+            // Nobody signed in, so this screen stays and shows what it showed.
+            session.fetchMounted();
+            finish(unsupported(command, "`signIn`"));
             return;
         }
         case CommandKind::SignOut:
@@ -1406,6 +1666,33 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             runTransfer(command, ctx, std::move(done));
             return;
     }
+}
+
+ElementState* ScreenCore::elementOf(Command const& command, RtScope const& scope) {
+    if (NameRef const* const found = scope.find(command.target); found != nullptr && found->element != nullptr) {
+        return found->element;
+    }
+    for (RtScope const* at = &scope; at != nullptr; at = at->parent.get()) {
+        if (at->rowElement) {
+            if (ElementState* const element = at->rowElement(command.target)) {
+                return element;
+            }
+        }
+    }
+    report(command.path, "`" + command.target + "` is not shown here");
+    return nullptr;
+}
+
+BoundaryRuntime* ScreenCore::boundaryOf(CommandCtx const& ctx) {
+    if (ctx.boundary) {
+        return ctx.boundary.get();
+    }
+    for (RtScope const* at = ctx.scope.get(); at != nullptr; at = at->parent.get()) {
+        if (at->boundary) {
+            return at->boundary.get();
+        }
+    }
+    return nullptr;
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): a single run, or a run per list item.
@@ -1457,33 +1744,41 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         bodies.push_back(bodyFor(bindings));
         bound.push_back(std::make_shared<Bindings const>(std::move(bindings)));
     }
+    // Every element goes to the instance the bodies were made for, whatever the alias names by its turn.
+    RunTarget const target = mutation.target();
     if (mutation.decl().concurrency != Concurrency::Exclusive) {
         for (std::size_t index = 0; index < bodies.size(); ++index) {
-            mutation.run(bodies.at(index), bound.at(index), [state](bool succeeded, Value const&) {
-                state->ok = state->ok && succeeded;
-                if (--state->left == 0) {
-                    state->done(state->ok);
-                }
-            });
+            mutation.run(
+                bodies.at(index), bound.at(index),
+                [state](bool succeeded, Value const&) {
+                    state->ok = state->ok && succeeded;
+                    if (--state->left == 0) {
+                        state->done(state->ok);
+                    }
+                },
+                target);
         }
         return;
     }
     // An exclusive mutation refuses a run while another is in flight, so its elements go one after another.
     auto const step = std::make_shared<std::function<void(std::size_t)>>();
-    *step = [&mutation, bodies, bound, state,
+    *step = [&mutation, bodies, bound, state, target,
              weakStep = std::weak_ptr<std::function<void(std::size_t)>>{step}](std::size_t index) {
         if (index == bodies.size()) {
             state->done(state->ok);
             return;
         }
         auto const self = weakStep.lock();
-        mutation.run(bodies.at(index), bound.at(index), [self, state, index](bool succeeded, Value const&) {
-            if (!succeeded) {
-                state->done(false);
-                return;
-            }
-            (*self)(index + 1);
-        });
+        mutation.run(
+            bodies.at(index), bound.at(index),
+            [self, state, index](bool succeeded, Value const&) {
+                if (!succeeded) {
+                    state->done(false);
+                    return;
+                }
+                (*self)(index + 1);
+            },
+            target);
     };
     (*step)(0);
 }
@@ -1545,6 +1840,8 @@ void ScreenCore::runSet(Command const& command, CommandCtx const& ctx, Done cons
         ElementState& element = *found->element;
         session.noteWrite();
         element.draft.set(value);
+        // What the application put there is not the user's: a bound input follows its value from here on.
+        element.edited.set(false);
         if (element.bound == nullptr) {
             element.committed.set(std::move(value));
         }
@@ -1559,19 +1856,33 @@ void ScreenCore::runSet(Command const& command, CommandCtx const& ctx, Done cons
 void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done const& done) {
     RtScope const& scope = *ctx.scope;
     NameRef const* const found = scope.find(command.target);
-    auto const resetStates = [this](RtScope const& owner) {
-        for (auto const& slot : owner.states) {
-            if (slot->value) {
-                Value init = runtime().untracked([&] { return evalIn(owner, nullptr, slot->decl->init); });
-                slot->value->set(std::move(init));
-            }
-        }
+    auto const resetScope = [this](RtScope const& owner) {
+        resetStates(owner);
         for (auto const& element : owner.elements) {
             element->draft.set(element->bound != nullptr ? runtime().untracked([&] { return element->bound->get(); })
                                                          : uncontrolledDraft(element->node->kind));
             element->committed.set(Value{});
             element->edited.set(false);
             element->touched.set(false);
+            element->submitted.set(false);
+            element->activeKey.set(Value{});
+            if (element->bound == nullptr) {
+                element->selection.set(Value{ValueList{}});
+                if (element->modelTable != nullptr) {
+                    element->modelTable->viewSelection.set(std::nullopt);
+                }
+            }
+            if (element->reload) {
+                runtime().untracked([&] { element->reload(); });
+            } else if (element->form != nullptr) {
+                element->form->reset();
+            }
+            if (element->collection != nullptr) {
+                element->collection->close();
+            }
+            if (element->wizard != nullptr) {
+                element->wizard->restart();
+            }
         }
     };
     bool known = true;
@@ -1596,7 +1907,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
             }
             for (std::weak_ptr<RtScope> const& held : content) {
                 if (std::shared_ptr<RtScope> const nested = held.lock()) {
-                    resetStates(*nested);
+                    resetScope(*nested);
                 }
             }
         }
@@ -1609,7 +1920,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
 
 void ScreenCore::runHostCommand(Command const& command, CommandCtx const& ctx, Done const& done) {
     // A command limited to other documents is one this document cannot see: missing, and nothing runs.
-    if (!session.hostNameIn(command.target, doc().id)) {
+    if (!session.hostNameIn(HostNameKind::Command, command.target, doc().id)) {
         report(command.path, "host command `" + command.target + "` is missing");
         done(false);
         return;

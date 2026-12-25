@@ -674,6 +674,13 @@ std::optional<Refusal> UiRegistry::checkTourReferences() const {
 }
 
 std::optional<Refusal> UiRegistry::checkBuildable() const {
+    // A client refuses the `ui-hello` reply and the manifest that carry a longer one.
+    for (auto const& [name, what] : {std::pair{&_application.id, "the application id"},
+                                     std::pair{&_application.version, "the application version"}}) {
+        if (auto reason = detail::checkName(*name, what)) {
+            return Refusal{.document = {}, .path = {}, .reason = std::move(*reason)};
+        }
+    }
     if (auto refusal = checkThemes()) {
         return refusal;
     }
@@ -847,7 +854,7 @@ std::string UiService::handle(::morph::wire::Envelope const& request, ::morph::s
         return evaluate(request, authorizer);
     }
     if (request.kind == kFileKind) {
-        return file(request, authorizer);
+        return file(request, authorizer, facts.cid);
     }
     if (request.kind == kTextsKind) {
         return texts(request, authorizer);
@@ -856,6 +863,15 @@ std::string UiService::handle(::morph::wire::Envelope const& request, ::morph::s
 }
 
 void UiService::connectionClosed(::morph::backend::ConnectionId cid) {
+    if (auto const left = _visitorFiles.extract(cid); !left.empty()) {
+        for (std::string const& file : left.mapped()) {
+            try {
+                _files->discard({}, file);
+            } catch (std::exception const& error) {
+                ::morph::log::logError("[ui-file] a file of a visitor who left was not released: {}", error.what());
+            }
+        }
+    }
     auto const found = _sessions.find(cid);
     if (found == _sessions.end()) {
         return;
@@ -961,7 +977,8 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
 }
 
 ::morph::wire::Envelope UiService::file(::morph::wire::Envelope const& request,
-                                        ::morph::session::IAuthorizer const& authorizer) const {
+                                        ::morph::session::IAuthorizer const& authorizer,
+                                        ::morph::backend::ConnectionId cid) {
     auto parsed = parseFileRequest(request.body);
     if (!parsed) {
         return err(request, std::move(parsed.error()));
@@ -969,6 +986,9 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     FileRequest& step = *parsed;
     std::string const& principal = request.session.principal;
     auto const refused = [&request](FileError error) { return err(request, std::string{fileErrorText(error)}); };
+    // Every visitor of a server that does not authenticate is the same principal, whose files stay while any visitor
+    // does: what each one uploads is remembered by its connection, and goes with it.
+    std::vector<std::string>* const visitor = principal.empty() && cid != 0 ? &_visitorFiles[cid] : nullptr;
     FileReply reply;
     if (step.op == "begin") {
         if (step.model.empty() || step.action.empty()) {
@@ -981,6 +1001,9 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
             principal, FileInfo{.name = std::move(step.name), .type = std::move(step.type), .size = step.size});
         if (!upload) {
             return refused(upload.error());
+        }
+        if (visitor != nullptr) {
+            visitor->push_back(*upload);
         }
         reply.upload = std::move(*upload);
     } else if (step.op == "chunk") {
@@ -1001,7 +1024,16 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
         if (!ref) {
             return refused(ref.error());
         }
+        if (visitor != nullptr) {
+            std::erase(*visitor, step.upload);
+            visitor->push_back(*ref);
+        }
         reply.ref = std::move(*ref);
+    } else if (step.op == "abort") {
+        _files->discard(principal, step.upload);
+        if (visitor != nullptr) {
+            std::erase(*visitor, step.upload);
+        }
     } else {
         auto slice = _files->read(principal, step.ref, step.offset, std::min(step.length, kMaxFileChunkBytes));
         if (!slice) {

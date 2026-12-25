@@ -84,12 +84,16 @@ Node ScreenCore::lower(DocNode const& node, LowerCtx const& ctx) {
     }
     // Only a switch reads the gap of the list around it; every other kind's children are held by a holder that sets
     // their gap, so none sees its grandparent's.
+    ElementState* const element = elementFor(*ctx.scope, node);
+    if (element != nullptr && (node.kind == "table" || node.kind == "select")) {
+        followFormat(*element, ctx);
+    }
     if (ctx.listGap != 0 && node.kind != "switch") {
         LowerCtx plain = ctx;
         plain.listGap = 0;
-        return lowerKind(node, plain, elementFor(*ctx.scope, node));
+        return lowerKind(node, plain, element);
     }
-    return lowerKind(node, ctx, elementFor(*ctx.scope, node));
+    return lowerKind(node, ctx, element);
 }
 
 Prop<TextRole> ScreenCore::roleProp(LowerCtx const& ctx, ExprPtr const& expr) {
@@ -275,7 +279,7 @@ void ScreenCore::layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints&
             place.rows.push_back(current->rowKeyNow ? current->rowKeyNow() : current->rowKey);
         }
         if (current->parent == nullptr) {
-            place.prefix = current->usePrefix;
+            place.prefix = current->usePrefix ? current->usePrefix() : std::string{};
         }
     }
     std::ranges::reverse(place.rows);
@@ -300,7 +304,9 @@ namespace {
 
 // Whether a scope, or one it sits in, holds a row that changes: a pooled table cell.
 [[nodiscard]] bool underChangingRow(RtScope const& scope) {
-    for (RtScope const* current = &scope; current != nullptr; current = current->parent.get()) {
+    // A component's fallback is in the row its `custom` node is in.
+    for (RtScope const* current = &scope; current != nullptr;
+         current = current->parent != nullptr ? current->parent.get() : current->contentOf.get()) {
         if (current->rowKeyNow) {
             return true;
         }
@@ -554,15 +560,17 @@ ActionModels ScreenCore::lowerActionParts(std::span<DocNodePtr const> parts, Low
     return models;
 }
 
-Node ScreenCore::actionBarOf(ActionModels actions) {
+Node ScreenCore::actionBarOf(ActionModels actions, std::vector<KeyBinding> keys) {
     ActionBar bar;
-    for (ActionModel& action : actions) {
+    bar.common.keys = std::move(keys);
+    // The button of @p action drawn with @p icon, which a button reads once.
+    auto const buttonOf = [](ActionModel const& action, std::string icon) {
         Button button{
             .label = action.label,
             .emphasis = action.emphasis,
-            .onClick = std::move(action.run),
+            .onClick = action.run,
             .common = {},  // NOLINT(readability-trailing-comma): the comma ends the designator, not the empty braces.
-            .icon = action.icon.evaluate(),
+            .icon = std::move(icon),
         };
         if (action.iconOnly.isBound() || action.iconOnly.constant()) {
             // The label is the button's name and tooltip; the caption is empty while the icon stands alone.
@@ -572,10 +580,24 @@ Node ScreenCore::actionBarOf(ActionModels actions) {
             button.common.a11y.name = action.label;
             button.common.tooltip = action.label;
         }
-        button.common.visible = std::move(action.visible);
-        button.common.enabled = std::move(action.enabled);
+        button.common.visible = action.visible;
+        button.common.enabled = action.enabled;
         button.common.testId = "action_" + action.id;
-        bar.children.push_back(ui::button(std::move(button)));
+        return ui::button(std::move(button));
+    };
+    for (ActionModel& action : actions) {
+        if (!action.icon.isBound()) {
+            std::string icon = action.icon.evaluate();
+            bar.children.push_back(buttonOf(action, std::move(icon)));
+            continue;
+        }
+        // A list of the one icon: when it changes, its button is made again.
+        auto const model = std::make_shared<ActionModel>(std::move(action));
+        bar.children.push_back(ui::forEach<std::string>(
+            [model] { return std::vector<std::string>{model->icon.evaluate()}; },
+            [](std::string const& icon) { return Key{icon}; },
+            [model, buttonOf](reactive::Signal<std::string> const& icon) { return buttonOf(*model, icon.peek()); },
+            Axis::Horizontal, 0));
     }
     return ui::actionBar(std::move(bar));
 }
@@ -648,6 +670,21 @@ public:
     [[nodiscard]] std::string onceText(std::string_view key) const {
         ExprPtr const expr = _node.prop(key);
         return expr ? textOf(_core.once(_ctx, expr), _format) : std::string{};
+    }
+
+    // The value of a key with a closed set of names, @p names, whose first is the default: a computed value that is
+    // none of them is reported and reads as the default.
+    [[nodiscard]] std::string onceNamed(std::string_view key, std::initializer_list<std::string_view> names) const {
+        std::string const given = onceText(key);
+        if (given.empty()) {
+            return std::string{*names.begin()};
+        }
+        if (std::ranges::find(names, given) != names.end()) {
+            return given;
+        }
+        _core.report(pointerAppend(_node.path, key),
+                     "`" + given + "` is not one of the values of `" + std::string{key} + "`");
+        return std::string{*names.begin()};
     }
 
     [[nodiscard]] Prop<std::string> textProp(std::string_view key) const {
@@ -839,12 +876,12 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         spec.weight = weightNamed(node.name("weight")).value_or(0);
         if (node.prop("selected")) {
             spec.selected = bindProp<bool>(ctx, node.prop("selected"), false, boolOf);
-            // An entry's content, drawn in place of its label: one node as it is, several in a column.
-            if (std::vector<Node> content = kit.children("children"); content.size() == 1) {
-                spec.child = std::move(content.front());
-            } else if (!content.empty()) {
-                spec.child = ui::column(Column{.children = std::move(content)});
-            }
+        }
+        // An entry's content, drawn in place of its label: one node as it is, several in a column.
+        if (std::vector<Node> content = kit.children("children"); content.size() == 1) {
+            spec.child = std::move(content.front());
+        } else if (!content.empty()) {
+            spec.child = ui::column(Column{.children = std::move(content)});
         }
         Commands const* const onClick = node.event("onClick");
         Commands const* const onActivate = node.event("onActivate");
@@ -877,7 +914,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(Value{text});
-                element->edited.set(true);
+                noteEdited(*element);
             });
             commit("change", text);
         };
@@ -895,7 +932,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             };
         }
         spec.placeholder = kit.textProp("placeholder");
-        std::string const mode = kit.onceText("mode");
+        std::string const mode = kit.onceNamed("mode", {"singleLine", "multiline", "password"});
         spec.mode = TextInputMode::SingleLine;
         if (mode == "multiline") {
             spec.mode = TextInputMode::Multiline;
@@ -1017,7 +1054,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(value);
-                element->edited.set(true);
+                noteEdited(*element);
                 if (element->bound == nullptr) {
                     element->committed.set(value);
                 }
@@ -1035,7 +1072,8 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
     }
     if (kind == "dateTimeInput") {
         DateTimeInput spec;
-        DateMode const mode = kit.onceText("mode") == "date" ? DateMode::Date : DateMode::DateTime;
+        DateMode const mode =
+            kit.onceNamed("mode", {"dateTime", "date"}) == "date" ? DateMode::Date : DateMode::DateTime;
         std::optional<TypeKind> heldAtLoad;
         if (auto const found = _doc->dateValueKinds.find(&node); found != _doc->dateValueKinds.end()) {
             heldAtLoad = found->second;
@@ -1073,7 +1111,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(entered);
-                element->edited.set(true);
+                noteEdited(*element);
                 if (element->bound == nullptr) {
                     element->committed.set(entered);
                 }
@@ -1101,12 +1139,13 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         spec.onPicked = [this, ctx, element, onPick = node.event("onPick")](std::string path) {
             session.asUser([&] {
                 session.noteWrite();
+                element->touched.set(true);
                 element->draft.set(Value{path});
                 element->committed.set(Value{path});
             });
             runEvent(onPick, ctx, Value{path});
         };
-        spec.mode = kit.onceText("mode") == "save" ? FilePickerMode::Save : FilePickerMode::Open;
+        spec.mode = kit.onceNamed("mode", {"open", "save"}) == "save" ? FilePickerMode::Save : FilePickerMode::Open;
         fieldOf(node, ctx, element, spec.field);
         commonOf(node, ctx, element, spec.common);
         kit.nameByLabel(spec.common);
@@ -1135,7 +1174,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(Value{colour});
-                element->edited.set(true);
+                noteEdited(*element);
                 if (element->bound == nullptr) {
                     element->committed.set(Value{colour});
                 }
@@ -1409,7 +1448,7 @@ Node ScreenCore::lowerGrid(DocNode const& node, LowerCtx const& ctx, ElementStat
     for (DocNodePtr const& track : node.partList("tracks")) {
         ExprPtr const width = track->prop("width");
         spec.tracks.push_back(GridTrack{
-            .width = width ? sizingOf(once(ctx, width)) : Sizing::stretch(),
+            .width = width ? partWidth(ctx, width, Sizing::stretch()) : Sizing::stretch(),
             .align = cellPlaceNamed(track->name("align")).value_or(Align::Start),
         });
     }
@@ -1658,10 +1697,12 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
         return ui::busy(std::move(spec));
     }
     if (kind == "table" && !node.partList("layoutRows").empty()) {
-        return lowerFixedGrid(node, ctx, element);
+        return relabelled(node, ctx, element,
+                          [this, &node, ctx, element] { return lowerFixedGrid(node, ctx, element); });
     }
     if (kind == "table" && !node.name("form").empty()) {
-        return lowerFormGrid(node, ctx, element);
+        return relabelled(node, ctx, element,
+                          [this, &node, ctx, element] { return lowerFormGrid(node, ctx, element); });
     }
     if (kind == "table" && !node.name("model").empty()) {
         return lowerModelTable(node, ctx, element);
@@ -1669,7 +1710,10 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
     if (kind == "tree") {
         return lowerTree(node, ctx, element);
     }
-    if (kind == "forEach" || kind == "table") {
+    if (kind == "table") {
+        return relabelled(node, ctx, element, [this, &node, ctx, element] { return lowerRows(node, ctx, element); });
+    }
+    if (kind == "forEach") {
         return lowerRows(node, ctx, element);
     }
     if (std::optional<Node> display = lowerDisplay(node, ctx, element)) {

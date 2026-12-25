@@ -242,6 +242,20 @@ constexpr std::string_view kPicker = R"({
   "vocab": "ui/1", "id": "picker", "title": "Picker",
   "view": { "kind": "button", "testId": "answer", "label": "answer", "onClick": [ { "return": 42 } ] } })";
 
+/// A screen that asks the picker for a value, and opens the picker again with the answer it got.
+constexpr std::string_view kAskTwice = R"({
+  "vocab": "ui/1", "id": "asktwice", "title": "Ask twice",
+  "view": { "kind": "button", "testId": "askAgain", "label": "ask",
+            "onClick": { "navigate": "picker", "onResult": [ { "navigate": "picker" } ] } } })";
+
+/// A blank record, which its own button replaces with a named one before the button's list has ended.
+constexpr std::string_view kBlank = R"({
+  "vocab": "ui/1", "id": "blank", "title": "Blank", "params": { "recordId": "int?" },
+  "identity": { "ref": "recordId" }, "state": { "count": { "init": 0 } },
+  "view": { "kind": "button", "testId": "make", "label": "make",
+            "onClick": [ { "navigate": "blank", "params": { "obj": { "recordId": 5 } } },
+                         { "set": "count", "value": 1 }, { "notify": "made" } ] } })";
+
 /// The application's side of the host: it counts the `return`s no call answered.
 class Application final : public morph::ui::InterpreterHost {
 public:
@@ -329,6 +343,8 @@ private:
             {"ghostend", loadOrFail(kGhostEnd, morph::ui::testing::corpusCatalog())},
             {"menued", loadOrFail(kMenued, morph::ui::testing::corpusCatalog())},
             {"tooled", loadOrFail(kTooled, morph::ui::testing::corpusCatalog())},
+            {"asktwice", loadOrFail(kAskTwice, morph::ui::testing::corpusCatalog())},
+            {"blank", loadOrFail(kBlank, morph::ui::testing::corpusCatalog())},
             {"asker", loadOrFail(kAsker, morph::ui::testing::corpusCatalog())},
             {"picker", loadOrFail(kPicker, morph::ui::testing::corpusCatalog())}};
         DocumentScreenHostOptions made;
@@ -351,7 +367,8 @@ private:
 
 WorkspaceOptions catalog() {
     return WorkspaceOptions{.screens = [](std::string_view id) {
-        return WorkspaceScreen{.singleton = id == "home" || id == "picker", .reuseEmpty = id == "draft"};
+        return WorkspaceScreen{.singleton = id == "home" || id == "picker",
+                               .reuseEmpty = id == "draft" || id == "blank"};
     }};
 }
 
@@ -1669,4 +1686,72 @@ TEST_CASE("workspace: a badge that takes a hidden badge's place shows its own ic
     CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "text") == "Draft");
     CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "icon") == "edit");
     CHECK_FALSE(harness.backend.find("Badge", "testId", "head_status_1").has_value());
+}
+
+// Mutation: let the tab a screen has just returned from answer the open of the same screen (its closing tab is
+// focused and then goes, so no picker is open).
+TEST_CASE("workspace: an answer that opens the screen it came from again opens it", "[ui][workspace]") {
+    Harness harness;
+    Application application;
+    Host host{harness, std::nullopt, &application};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    host.shell = &shell;
+    REQUIRE(shell.open("asktwice", {}) == 0U);
+    harness.settle();
+    harness.backend.click(harness.byTestId("Button", "askAgain"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 2);
+    harness.backend.click(harness.byTestId("Button", "answer"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 2);
+    CHECK(shell.tabs()[1].screenId == "picker");
+    CHECK(shell.active() == 1U);
+    // The second one answers no call, and is there to be used.
+    harness.backend.click(harness.byTestId("Button", "answer"));
+    harness.settle();
+    CHECK(application.returned == std::vector<std::string>{"picker"});
+}
+
+// Mutation: destroy the replaced placeholder inside the open (the rest of its button's list runs on a screen that is
+// gone: `made` is not notified, or the run reads freed memory).
+TEST_CASE("workspace: a blank screen that opens its own replacement runs its list to the end", "[ui][workspace]") {
+    Harness harness;
+    Application application;
+    Host host{harness, std::nullopt, &application};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    host.shell = &shell;
+    REQUIRE(shell.open("blank", {}) == 0U);
+    harness.settle();
+    harness.backend.click(harness.byTestId("Button", "make"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 1);
+    CHECK(shell.tabs()[0].identity == Value{std::int64_t{5}});
+    CHECK(application.notified == std::vector<std::string>{"made"});
+}
+
+// Mutation: let what `onRecord` throws leave the close (the call throws, and `done` is never called).
+TEST_CASE("workspace model: an onRecord that throws leaves the opens and closes as they were", "[ui][workspace]") {
+    Harness harness;
+    Host host{harness, std::nullopt};
+    WorkspaceModelOptions options{catalog(), {}, {}};
+    options.mountPage = [&host](WorkspaceTabId, std::string_view id, ParamMap const& params) {
+        return host.mount(id, params);
+    };
+    int records = 0;
+    options.onRecord = [&records](std::vector<std::string> const&) {
+        ++records;
+        throw std::runtime_error{"disk full"};
+    };
+    WorkspaceModel model{harness.runtime, host, std::move(options)};
+    REQUIRE(model.open("home", {}).has_value());
+    auto const second = model.open("note", note(3));
+    REQUIRE(second.has_value());
+    harness.settle();
+    std::optional<bool> closed;
+    model.close(*second, [&closed](bool done) { closed = done; });
+    harness.settle();
+    CHECK(closed == std::optional<bool>{true});
+    CHECK(model.order().size() == 1);
+    CHECK(model.active().get() == model.order().front());
+    CHECK(records >= 3);
 }

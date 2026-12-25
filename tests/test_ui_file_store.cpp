@@ -253,3 +253,14 @@ TEST_CASE("UiService logs and drops what a store throws when a principal's last 
     CHECK_NOTHROW(service.connectionClosed(2));
     CHECK(store->released == std::vector<std::string>{"tech", "tech", "lab"});
 }
+
+// Mutation: take the limit off the clock's time without saturating (the cutoff wraps into the future, and every upload
+// is gone before its first chunk).
+TEST_CASE("MemoryFileStore: an upload limit past the clock's range never expires an upload", "[ui][files]") {
+    MemoryFileStore store{MemoryFileStoreOptions{
+        .maxFileBytes = 10, .maxBytesPerPrincipal = 15, .uploadTtl = std::chrono::seconds::max(), .clock = {}}};
+    auto const upload = store.begin("ann", info(2));
+    REQUIRE(upload.has_value());
+    CHECK(store.append("ann", *upload, 0, "ab").has_value());
+    CHECK(store.finish("ann", *upload).has_value());
+}

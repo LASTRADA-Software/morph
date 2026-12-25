@@ -515,6 +515,9 @@ struct ChartBoxStats {
         }
         stats.high = value;
     }
+    // A quartile is interpolated between two values, so every value within the fences can lie on one side of it.
+    stats.low = std::min(stats.low, stats.q1);
+    stats.high = std::max(stats.high, stats.q3);
     return stats;
 }
 

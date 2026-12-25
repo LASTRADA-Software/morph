@@ -8,6 +8,7 @@
 #include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/ui/chat/protocol.hpp>
@@ -231,8 +232,15 @@ void DocumentScreenHost::prefetch(std::string_view screenId, ParamMap const& par
             continue;
         }
         ParamsEnv const env{params};
+        // What the mounted screen would not send is not fetched ahead of it either.
+        if (query->when) {
+            Value const when = evaluate(*query->when, env);
+            if (bool const* const sends = when.asBool(); sends == nullptr || !*sends) {
+                continue;
+            }
+        }
         Value const body = query->body ? evaluate(*query->body, env) : Value{ValueRecord{}};
-        if (env.unknown()) {
+        if (env.unknown() || body.isNull()) {
             continue;
         }
         std::shared_ptr<ModelChannel> const channel =
@@ -428,13 +436,27 @@ std::expected<std::unique_ptr<ScreenHandle>, MountError> DocumentScreenHost::mou
     if (!document) {
         return std::unexpected(MountError{.screenId = std::string{screenId}, .reason = "unknown screen"});
     }
+    // A `return` that `onMount` runs answers the call this mount is about to adopt.
+    Mounting mounting{.screen = std::string{screenId}, .returned = false, .result = std::nullopt};
+    bool const called = std::ranges::any_of(_unclaimed, [&](std::shared_ptr<Call> const& call) {
+        return call->screen == screenId && call->params == params;
+    });
+    if (called) {
+        _mounting.push_back(&mounting);
+    }
     auto screen = _interpreter.mount(std::move(document), params, *_options.backend, MountOptions{.parent = parent});
+    if (called) {
+        std::erase(_mounting, &mounting);
+    }
     if (!screen) {
         return std::unexpected(mountErrorOf(screenId, screen.error()));
     }
     auto handle = std::make_unique<Handle>(std::move(*screen), _options.guard, _options.saveFailed);
     handle->placed(params, parent);
     adoptCall(*handle, screenId, params);
+    if (mounting.returned) {
+        static_cast<void>(closeSelf(mounting.screen, std::move(mounting.result)));
+    }
     return handle;
 }
 
@@ -508,17 +530,22 @@ std::expected<void, MountError> DocumentScreenHost::Handle::remount(Interpreter&
 }
 
 void DocumentScreenHost::Handle::closeItself(std::function<void(ScreenHandle&)> closed) {
-    std::weak_ptr<State> const weak = _state;
-    _state->runtime->owner().post([weak, closed = std::move(closed)] {
-        auto const held = weak.lock();
-        if (!held || !held->screen) {
-            return;
-        }
-        held->finish(true);
-        if (held->self != nullptr && closed) {
-            closed(*held->self);
-        }
-    });
+    closer(std::move(closed))();
+}
+
+std::function<void()> DocumentScreenHost::Handle::closer(std::function<void(ScreenHandle&)> closed) const {
+    return [weak = std::weak_ptr<State>{_state}, runtime = _state->runtime, closed = std::move(closed)] {
+        runtime->owner().post([weak, closed] {
+            auto const held = weak.lock();
+            if (!held || !held->screen) {
+                return;
+            }
+            held->finish(true);
+            if (held->self != nullptr && closed) {
+                closed(*held->self);
+            }
+        });
+    };
 }
 
 void DocumentScreenHost::Handle::State::request(std::shared_ptr<State> const& state, std::function<void(bool)> done) {
@@ -535,7 +562,7 @@ void DocumentScreenHost::Handle::State::request(std::shared_ptr<State> const& st
     // decides. Discard then closes the way a close without a draft does.
     if (state->drafted.peek() && state->guard && state->self != nullptr) {
         std::weak_ptr<State> const weak = state;
-        state->guard(*state->self, [weak](CloseChoice choice) {
+        askGuard(state, [weak](CloseChoice choice) {
             auto const held = weak.lock();
             if (!held || !held->closing) {
                 return;
@@ -551,6 +578,45 @@ void DocumentScreenHost::Handle::State::request(std::shared_ptr<State> const& st
     proceed(state, false);
 }
 
+void DocumentScreenHost::Handle::State::askGuard(std::shared_ptr<State> const& state,
+                                                 std::function<void(CloseChoice)> const& answer) {
+    try {
+        state->guard(*state->self, answer);
+    } catch (std::exception const& error) {
+        ::morph::log::logWarn("a close guard threw, so the screen stays open: {}", error.what());
+        answer(CloseChoice::Cancel);
+    } catch (...) {
+        ::morph::log::logWarn("a close guard threw, so the screen stays open");
+        answer(CloseChoice::Cancel);
+    }
+}
+
+void DocumentScreenHost::Handle::confirmDraft(std::function<void()> go) const {
+    std::shared_ptr<State> const state = _state;
+    if (state->closing) {
+        return;
+    }
+    if (!state->drafted.peek() || !state->guard || state->self == nullptr) {
+        go();
+        return;
+    }
+    state->closing = true;
+    State::askGuard(state, [weak = std::weak_ptr<State>{state}, go = std::move(go)](CloseChoice choice) {
+        auto const held = weak.lock();
+        if (!held || !held->closing) {
+            return;
+        }
+        if (choice == CloseChoice::Discard) {
+            held->closing = false;
+            go();
+            // Asked for a close while the guard was open: the screen is closing, by the call it answered.
+            held->post(std::exchange(held->waiting, {}), true);
+        } else {
+            State::choose(held, choice);
+        }
+    });
+}
+
 void DocumentScreenHost::Handle::State::proceed(std::shared_ptr<State> const& state, bool guarded) {
     std::shared_ptr<bool const> const cancelled = state->screen->beginClose();
     if (cancelled == nullptr) {
@@ -560,7 +626,7 @@ void DocumentScreenHost::Handle::State::proceed(std::shared_ptr<State> const& st
             state->finish(true);
         } else if (state->guard && state->self != nullptr) {
             std::weak_ptr<State> const weak = state;
-            state->guard(*state->self, [weak](CloseChoice choice) {
+            askGuard(state, [weak](CloseChoice choice) {
                 if (auto const held = weak.lock()) {
                     choose(held, choice);
                 }
@@ -588,6 +654,10 @@ void DocumentScreenHost::Handle::State::whenSettled(std::shared_ptr<State> const
         held->runtime->owner().post([weak, slot, watchId, then] {
             auto const again = weak.lock();
             if (!again || !again->screen || (again.get()->*slot).id != watchId) {
+                return;
+            }
+            // A `watch` in the flush between may have started a run: the effect above posts again once it has ended.
+            if (again->runtime->untracked([&] { return again->screen->pending(); })) {
                 return;
             }
             again.get()->*slot = Watch{};
@@ -639,7 +709,13 @@ void DocumentScreenHost::Handle::State::choose(std::shared_ptr<State> const& sta
             return;
         }
         if (!clean && held->saveFailed && held->self != nullptr) {
-            held->saveFailed(*held->self);
+            try {
+                held->saveFailed(*held->self);
+            } catch (std::exception const& error) {
+                ::morph::log::logWarn("reporting a failed save threw: {}", error.what());
+            } catch (...) {
+                ::morph::log::logWarn("reporting a failed save threw");
+            }
         }
         held->decide(clean);
     });
@@ -723,6 +799,9 @@ bool DocumentScreenHost::navigate(NavigateRequest const& request, std::function<
 }
 
 bool DocumentScreenHost::closeSelf(std::string const& screen, std::optional<Value> result) {
+    if (returnedWhileMounting(screen, result)) {
+        return true;
+    }
     // The innermost open call of that screen answers; a screen opened without one is the application's.
     for (OpenCall const& open : std::views::reverse(_open)) {
         std::shared_ptr<Call> const call = open.call.lock();
@@ -730,11 +809,56 @@ bool DocumentScreenHost::closeSelf(std::string const& screen, std::optional<Valu
             !open.handle->answering(call)) {
             continue;
         }
-        call->answer(std::move(result));
-        open.handle->closeItself([this](ScreenHandle& closed) { onScreenClosed(closed); });
+        answerConfirmed(call, *open.handle, std::move(result));
         return true;
     }
     return _options.application != nullptr && _options.application->closeSelf(screen, std::move(result));
+}
+
+bool DocumentScreenHost::closeInstance(void const* instance, std::string const& screen, std::optional<Value> result) {
+    for (OpenCall const& open : _open) {
+        std::shared_ptr<Call> const call = open.call.lock();
+        if (call != nullptr && !call->answered && open.handle != nullptr && open.handle->answering(call) &&
+            open.handle->shows(instance)) {
+            answerConfirmed(call, *open.handle, std::move(result));
+            return true;
+        }
+    }
+    if (returnedWhileMounting(screen, result)) {
+        return true;
+    }
+    return _options.application != nullptr && _options.application->closeInstance(instance, screen, std::move(result));
+}
+
+bool DocumentScreenHost::returnedWhileMounting(std::string const& screen, std::optional<Value>& result) {
+    if (_mounting.empty() || _mounting.back()->screen != screen) {
+        return false;
+    }
+    if (Mounting& mounting = *_mounting.back(); !mounting.returned) {
+        mounting.returned = true;
+        mounting.result = std::move(result);
+    }
+    return true;
+}
+
+void DocumentScreenHost::answerConfirmed(std::shared_ptr<Call> const& call, Handle const& handle,
+                                         std::optional<Value> result) {
+    // The handle outlives the guard's answer: `confirmDraft` goes on only while it holds its screen.
+    handle.confirmDraft([this, call, &handle, result = std::move(result)]() mutable {
+        if (!call->answered) {
+            answerCall(call, handle, std::move(result));
+        }
+    });
+}
+
+void DocumentScreenHost::answerCall(std::shared_ptr<Call> const& call, Handle const& handle,
+                                    std::optional<Value> result) {
+    // The opener's `onResult` may open another screen, which changes `_open`, or replace the one that answered, which
+    // deletes its handle: neither is read once it has run.
+    handle.leave();
+    std::function<void()> const close = handle.closer([this](ScreenHandle& closed) { onScreenClosed(closed); });
+    call->answer(std::move(result));
+    close();
 }
 
 void DocumentScreenHost::adoptCall(Handle& handle, std::string_view screenId, ParamMap const& params) {

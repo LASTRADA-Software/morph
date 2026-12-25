@@ -676,3 +676,57 @@ TEST_CASE("form and wizard nodes: fieldLayout inline puts every label beside its
         CHECK(h.backend.prop(h.byTestId("Text", "label_sampleId"), "layout") == "fixed(16)/content");
     }
 }
+
+// Mutation: prefill whenever the expression is evaluated again -> a refetch that changed nothing the form shows
+// discards what was typed.
+TEST_CASE("form node: an equal prefill value leaves the form as it is", "[ui][interpreter][forms]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "s", "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "rec": { "model": "sample", "action": "Lims_ListResults" } },
+      "view": { "kind": "form", "model": "sample", "action": "Lims_CaptureConcentration", "submit": "explicit",
+        "prefill": { "obj": { "note": { "ref": "rec.note" } } } } })");
+    auto const note = [&h] { return h.backend.prop(h.byTestId("TextInput", "field_note"), "text"); };
+    h.reply(h.dispatcher.last("Lims_ListResults"), R"({"note":"stored","comment":"a"})");
+    REQUIRE(note() == "stored");
+    h.backend.edit(h.byTestId("TextInput", "field_note"), "typed");
+    h.settle();
+    h.session.backendChanged("primary");
+    h.settle();
+    h.reply(h.dispatcher.last("Lims_ListResults"), R"({"note":"stored","comment":"b"})");
+    CHECK(note() == "typed");
+}
+
+// Mutation: read the form's body before the prefill that the `set` changed -> the old values are sent.
+TEST_CASE("form node: a command after a set reads the form with its new prefill", "[ui][interpreter][forms]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "s", "models": { "sample": { "type": "Lims_SampleModel" } },
+      "state": { "draft": { "init": { "lit": { "note": "old" } } } },
+      "mutations": { "create": { "model": "sample", "action": "Lims_AddNote" } },
+      "view": { "kind": "column", "children": [
+        { "kind": "form", "id": "f", "model": "sample", "action": "Push_ResetForm", "submit": "explicit",
+          "prefill": { "ref": "draft" } },
+        { "kind": "button", "testId": "go", "label": "Go", "onClick": [
+            { "set": "draft", "value": { "lit": { "note": "new" } } },
+            { "run": "create", "body": { "ref": "f.body" } } ] } ] } })");
+    h.backend.click(h.byTestId("Button", "go"));
+    h.settle();
+    CHECK(h.dispatcher.calls.at(h.dispatcher.last("Lims_AddNote")).body == R"({"note":"new"})");
+}
+
+// Mutation: give a form's grid no row in its columns' values -> every computed cell is empty.
+TEST_CASE("form node: a computed column of a form's grid reads the grid's row", "[ui][interpreter][forms]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "s", "models": { "sample": { "type": "Lims_SampleModel" } },
+      "view": { "kind": "column", "children": [
+        { "kind": "form", "id": "f", "model": "sample", "action": "Lims_RecordReadings", "submit": "explicit",
+          "prefill": { "lit": { "sampleId": 1, "readings": [ { "at": "noon", "value": 4 } ] } } },
+        { "kind": "table", "id": "g", "form": "f", "field": "readings", "columns": [
+            { "id": "value", "field": "value", "label": "Value" },
+            { "id": "echo", "label": "Echo", "value": { "row": "at" } } ] } ] } })");
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    CHECK(h.diagnostics.empty());
+    CHECK(h.backend.find("Text", "text", "noon").has_value());
+}

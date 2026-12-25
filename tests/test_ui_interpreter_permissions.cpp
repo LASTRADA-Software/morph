@@ -324,3 +324,19 @@ TEST_CASE("interpreter permissions: an arranged container keeps its wrap and div
         CHECK(h.diagnostics.empty());
     }
 }
+
+// Mutation: look `of` up among every node of the document (the fallback's column is found, and the editor reads the
+// container it does not find in the view).
+TEST_CASE("interpreter permissions: an arrange point cannot name a column of a component's fallback",
+          "[ui][interpreter]") {
+    auto const loaded = morph::ui::loadDocumentText(R"({
+      "vocab": "ui/1", "id": "overview",
+      "components": { "c": { "host": "chart", "version": 1, "fallback": { "kind": "column", "id": "parts", "children": [
+        { "kind": "text", "id": "one", "text": "one" }, { "kind": "text", "id": "two", "text": "two" } ] } } },
+      "customize": { "order": { "kind": "arrange", "of": "parts" } },
+      "view": { "kind": "column", "children": [ { "kind": "custom", "name": "c" },
+                                                { "kind": "customize", "point": "order" } ] } })",
+                                                    {});
+    REQUIRE_FALSE(loaded.has_value());
+    CHECK(loaded.error().reason.contains("parts"));
+}

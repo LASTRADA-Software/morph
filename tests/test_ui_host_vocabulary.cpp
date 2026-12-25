@@ -292,7 +292,7 @@ TEST_CASE("host vocabulary: a scope set after a screen mounted takes effect on i
     CHECK(h.text("secret_panel") == "heard");
     CHECK(h.text("secret_other") == "heard");
 
-    h.session.setHostScopes(morph::ui::HostScopes{{"panel.secret", {"panel"}}});
+    h.session.setHostScopes(morph::ui::HostScopes{.commands = {}, .values = {{"panel.secret", {"panel"}}}});
     h.settle();
 
     CHECK(h.text("secret_panel") == "heard");
@@ -334,18 +334,19 @@ TEST_CASE("host vocabulary: can on a mutation that runs a limited host command f
 TEST_CASE("host vocabulary: publishing the same scopes again does not re-run what reads them", "[ui][host]") {
     Harness h;
     int reads = 0;
-    morph::reactive::Effect const reader{h.runtime, [&] {
-                                             static_cast<void>(h.session.hostNameIn("panel.secret", "other"));
-                                             ++reads;
-                                         }};
-    h.session.setHostScopes(morph::ui::HostScopes{{"panel.secret", {"panel"}}});
+    morph::reactive::Effect const reader{
+        h.runtime, [&] {
+            static_cast<void>(h.session.hostNameIn(morph::ui::HostNameKind::Value, "panel.secret", "other"));
+            ++reads;
+        }};
+    h.session.setHostScopes(morph::ui::HostScopes{.commands = {}, .values = {{"panel.secret", {"panel"}}}});
     h.settle();
     int const afterFirst = reads;
-    h.session.setHostScopes(morph::ui::HostScopes{{"panel.secret", {"panel"}}});
+    h.session.setHostScopes(morph::ui::HostScopes{.commands = {}, .values = {{"panel.secret", {"panel"}}}});
     h.settle();
     CHECK(afterFirst >= 2);
     CHECK(reads == afterFirst);
-    h.session.setHostScopes(morph::ui::HostScopes{{"panel.secret", {"other"}}});
+    h.session.setHostScopes(morph::ui::HostScopes{.commands = {}, .values = {{"panel.secret", {"other"}}}});
     h.settle();
     CHECK(reads == afterFirst + 1);
 }
@@ -372,4 +373,20 @@ TEST_CASE("host vocabulary: a command's refusal check refuses it with its reason
     CHECK(host.run("pick", morph::ui::Value{morph::ui::ValueRecord{{"id", morph::ui::Value{"good"}}}}).kind ==
           morph::ui::HostCommandResult::Kind::Ran);
     CHECK(ran == std::vector<std::string>{"good"});
+}
+
+// Mutation: keep one scope per name, and the command's `documents` take the value of the same name from every screen.
+TEST_CASE("host vocabulary: a command and a value of one name have a scope each", "[ui][host]") {
+    Harness h;
+    HostVocabulary vocabulary;
+    vocabulary.add(HostValue{.name = "panel.secret", .version = 1, .type = "string", .initial = Value{"heard"}});
+    vocabulary.add(HostCommand{.name = "panel.secret",
+                               .version = 1,
+                               .args = {},
+                               .safeForUntrusted = true,
+                               .run = [](ValueRecord const& /*args*/) {},
+                               .documents = {"panel"}});
+    vocabulary.connect(h.session);
+    auto const other = h.mount(scopedScreen("other"));
+    CHECK(h.text("secret_other") == "heard");
 }

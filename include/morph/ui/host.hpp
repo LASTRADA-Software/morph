@@ -204,6 +204,11 @@ public:
     ///         head); null for a host screen unless its handle overrides this.
     [[nodiscard]] virtual ScreenHead* head() noexcept { return nullptr; }
 
+    /// @brief Gives the focus again to the control the screen's document marks with `autofocus`: a host that opens
+    ///        the screen's container after it mounted the screen calls it once the container is shown. The default
+    ///        does nothing.
+    virtual void focusAgain() {}
+
     /// @brief Asks the screen to close (spec 6 §3).
     ///
     /// @p done is called exactly once, posted to the owner, never from inside the document's own handler: with `true`
@@ -215,6 +220,11 @@ public:
     /// @brief Closes the screen without asking: skips `onClose` and the close guard, runs `onUnmount`, and answers
     ///        a pending `requestClose` with `true`. For application quit.
     virtual void forceClose() = 0;
+
+    /// @brief Whether the screen has given its result and closes in a moment, so that opening the same screen again
+    ///        mounts a new one rather than shows this one.
+    /// @return `false` for a handle that does not say.
+    [[nodiscard]] virtual bool leaving() const { return false; }
 
     /// @brief Whether the screen can save its changes: a document screen that declares `onSave`, or a host screen
     ///        whose handle implements `save`. A close guard offers *save and close* only when this is `true`.
@@ -642,6 +652,12 @@ private:
             return _state->screen != nullptr && _state->screen->submitTool(toolId);
         }
 
+        void focusAgain() override {
+            if (_state->screen != nullptr) {
+                _state->screen->focusAgain();
+            }
+        }
+
         void requestClose(std::function<void(bool closed)> done) override { State::request(_state, std::move(done)); }
 
         void forceClose() override { _state->finish(true); }
@@ -692,6 +708,23 @@ private:
         /// Closes the screen after its own `return` or `close: self` has answered: posted, since the command that
         /// asked for it is still running in the screen.
         void closeItself(std::function<void(ScreenHandle&)> closed);
+
+        /// `closeItself` as a call that needs no handle: it closes the screen if that is still open.
+        [[nodiscard]] std::function<void()> closer(std::function<void(ScreenHandle&)> closed) const;
+
+        /// Runs @p go: at once, or when an unsaved draft is mounted, once the guard answered to discard it. Any other
+        /// answer is what it is to a close.
+        void confirmDraft(std::function<void()> go) const;
+
+        /// The screen has answered its call and is about to close: no navigation is answered by showing it.
+        void leave() const { _state->leaving = true; }
+
+        [[nodiscard]] bool leaving() const override { return _state->leaving; }
+
+        /// Whether @p instance is the screen this handle shows now.
+        [[nodiscard]] bool shows(void const* instance) const noexcept {
+            return _state->screen != nullptr && _state->screen->instance() == instance;
+        }
 
         /// Whether this screen answers @p call and is still open.
         [[nodiscard]] bool answering(std::shared_ptr<Call> const& call) const {
@@ -793,6 +826,12 @@ private:
             /// dirty screen without `onClose` closes rather than asks again.
             static void proceed(std::shared_ptr<State> const& state, bool guarded);
 
+            /// Whether the screen has answered its call, which closes it in a later task.
+            bool leaving = false;
+
+            /// Asks the close guard; one that throws leaves the screen open.
+            static void askGuard(std::shared_ptr<State> const& state, std::function<void(CloseChoice)> const& answer);
+
             /// Whether the screen is open and declares `onSave`.
             [[nodiscard]] bool canSave() const { return screen && screen->declares("onSave"); }
 
@@ -878,6 +917,7 @@ private:
                   std::function<void()> onCancel) override;
 
     bool closeSelf(std::string const& screen, std::optional<Value> result) override;
+    bool closeInstance(void const* instance, std::string const& screen, std::optional<Value> result) override;
 
     /// Ties a mounted screen to the call that opened it: the oldest unclaimed call of that screen and params.
     void adoptCall(Handle& handle, std::string_view screenId, ParamMap const& params);
@@ -922,10 +962,26 @@ private:
         Handle* handle = nullptr;
     };
 
+    /// Keeps what a screen returns while it is being mounted for a call it has not adopted yet.
+    [[nodiscard]] bool returnedWhileMounting(std::string const& screen, std::optional<Value>& result);
+
+    /// `answerCall`, once the person agreed to discard the draft the screen shows, if it shows one.
+    void answerConfirmed(std::shared_ptr<Call> const& call, Handle const& handle, std::optional<Value> result);
+
+    /// Answers @p call with @p result and closes the screen that answered, whose handle is @p handle.
+    void answerCall(std::shared_ptr<Call> const& call, Handle const& handle, std::optional<Value> result);
+
     DocumentScreenHostOptions _options;
     Session* _session;
     Dispatcher* _dispatcher;
     std::vector<std::shared_ptr<Call>> _unclaimed;
+    // A screen being mounted for a call it has not adopted yet, and what its `onMount` returned.
+    struct Mounting {
+        std::string screen;
+        bool returned = false;
+        std::optional<Value> result;
+    };
+    std::vector<Mounting*> _mounting;
     std::vector<OpenCall> _open;
     Interpreter _interpreter;
 };

@@ -2,6 +2,8 @@
 
 // The interpreter's core: sessions, scopes, queries and mutations, and mounting.
 
+#include <charconv>
+#include <morph/ui/table_state.hpp>
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_detail.hpp"
@@ -149,11 +151,11 @@ Session::~Session() {
 
 namespace detail {
 
-[[nodiscard]] Value evalIn(RtScope const& scope, Bindings const* bindings, ExprPtr const& expr) {
+[[nodiscard]] Value evalIn(RtScope const& scope, Bindings const* bindings, ExprPtr const& expr, Value const* row) {
     if (!expr) {
         return Value{};
     }
-    ScopeEnv const env{scope, bindings};
+    ScopeEnv const env{scope, bindings, row};
     return evaluate(*expr, env);
 }
 
@@ -421,7 +423,10 @@ std::string shownFailureText(std::exception_ptr const& error, FormatContext cons
     try {
         std::rethrow_exception(error);
     } catch (model::ActionRefusal const& refusal) {
-        return refusal.what();
+        // An empty text would read as no failure at all.
+        std::string text = refusal.what();
+        return text.empty() ? shownInternalFailure("a refusal `" + refusal.code() + "` with no message", format)
+                            : text;
     } catch (...) {
         return shownInternalFailure(failureText(error), format);
     }
@@ -480,23 +485,47 @@ namespace {
 
 [[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
                                                  std::span<std::string const> path, Value value) {
-    Value next = withPath(current, path, std::move(value));
-    if (!type.admits(next)) {
+    std::optional<Value> next = withPath(current, path, std::move(value));
+    if (next && !type.admits(*next)) {
         return std::nullopt;
     }
     return next;
 }
 
-[[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value) {
+// NOLINTNEXTLINE(misc-no-recursion): one level a segment of the path.
+[[nodiscard]] std::optional<Value> withPath(Value const& base, std::span<std::string const> path, Value value) {
     if (path.empty()) {
         return value;
     }
-    ValueRecord fields;
-    if (ValueRecord const* const record = base.asRecord()) {
-        fields = *record;
+    std::string const& segment = path.front();
+    if (ValueList const* const list = base.asList()) {
+        // As a path is read: a segment on a list is the index of an element it holds.
+        std::size_t index = 0;
+        auto const read = std::from_chars(segment.data(), std::to_address(segment.end()), index);
+        if (read.ec != std::errc{} || read.ptr != std::to_address(segment.end()) || index >= list->size()) {
+            return std::nullopt;
+        }
+        std::optional<Value> element = withPath(list->at(index), path.subspan(1), std::move(value));
+        if (!element) {
+            return std::nullopt;
+        }
+        ValueList items = *list;
+        items.at(index) = *std::move(element);
+        return Value{std::move(items)};
     }
-    Value const inner = base.field(path.front()) != nullptr ? *base.field(path.front()) : Value{};
-    fields.insert_or_assign(path.front(), withPath(inner, path.subspan(1), std::move(value)));
+    ValueRecord const* const record = base.asRecord();
+    // Only over nothing is a record made: a path into a number or a text has nowhere to go.
+    if (record == nullptr && !base.isNull()) {
+        return std::nullopt;
+    }
+    ValueRecord fields = record != nullptr ? *record : ValueRecord{};
+    auto const held = fields.find(segment);
+    std::optional<Value> inner =
+        withPath(held != fields.end() ? held->second : Value{}, path.subspan(1), std::move(value));
+    if (!inner) {
+        return std::nullopt;
+    }
+    fields.insert_or_assign(segment, *std::move(inner));
     return Value{std::move(fields)};
 }
 
@@ -878,6 +907,11 @@ bool InterpreterHost::navigate(NavigateRequest const& request, std::function<voi
     return false;
 }
 
+bool InterpreterHost::closeInstance(void const* instance, std::string const& screen, std::optional<Value> result) {
+    static_cast<void>(instance);
+    return closeSelf(screen, std::move(result));
+}
+
 bool InterpreterHost::closeSelf(std::string const& screen, std::optional<Value> result) {
     static_cast<void>(screen);
     static_cast<void>(result);
@@ -981,8 +1015,10 @@ bool Session::can(std::string_view action) const {
     if (action == "context") {
         return _contextOffered.get();
     }
-    return _permitted.get().contains(action);
+    return permits(action);
 }
+
+bool Session::permits(std::string_view action) const { return _permitted.get().contains(action); }
 
 void Session::setFormatLocale(std::string tag) {
     _formatLocale = std::move(tag);
@@ -1043,11 +1079,13 @@ void Session::setHostCommands(HostCommands commands) {
     _hostCommandNames.set(std::move(commands.available));
 }
 
-bool Session::hostNameIn(std::string_view name,  // NOLINT(bugprone-easily-swappable-parameters)
+bool Session::hostNameIn(HostNameKind kind,
+                         std::string_view name,  // NOLINT(bugprone-easily-swappable-parameters)
                          std::string_view document) const {
     static_cast<void>(_hostScopesRevision.get());
-    auto const found = _hostScopes.find(name);
-    return found == _hostScopes.end() || found->second.contains(document);
+    auto const& scopes = kind == HostNameKind::Command ? _hostScopes.commands : _hostScopes.values;
+    auto const found = scopes.find(name);
+    return found == scopes.end() || found->second.contains(document);
 }
 
 std::function<HostCommandResult(std::string const&, Value const&)> const& Session::hostCommandRunner() const noexcept {
@@ -1066,6 +1104,7 @@ Value Session::client(ExprKind form, std::string_view name) const {
 }
 
 void Session::clear() {
+    ++_clearings;
     _runtime->batch([this] {
         for (auto const& [key, entry] : _entries) {
             static_cast<void>(key);
@@ -1081,6 +1120,10 @@ void Session::clear() {
     // The unwatches go now: left queued, the next read of the same topic would cancel one instead of sending a
     // watch, and the session after a sign-in would rely on a watch the server may never have held.
     flushWatches();
+    // The arrangements are the person's, as the store keeps them.
+    if (_tableStates != nullptr) {
+        _tableStates->clear();
+    }
 }
 
 void Session::prefetch(std::shared_ptr<ModelChannel> const& channel, std::string const& token,
@@ -1165,15 +1208,26 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
     entry->pending.set(true);
     std::weak_ptr<detail::CacheEntry> const weak = entry;
     try {
+        // The channel lives until the read settles: closed with whoever asked, one not bound yet drops the call it
+        // holds.
+        std::uint64_t const read = kReadIds + ++_reads;
+        callsInFlight()->insert_or_assign(read, channel);
+        auto const answered = [calls = std::weak_ptr{callsInFlight()}, read] {
+            if (auto const held = calls.lock()) {
+                held->erase(read);
+            }
+        };
         auto completion = channel->execute(entry->action, entry->body, CallOptions{.evaluate = entry->evaluate});
         completion
-            .then([this, weak, generation](std::string const& reply) {
+            .then([this, weak, generation, answered](std::string const& reply) {
+                answered();
                 auto const held = weak.lock();
                 if (held && held->generation == generation) {
                     settleReply(*held, reply);
                 }
             })
-            .onError([this, weak, generation](std::exception_ptr const& error) {
+            .onError([this, weak, generation, answered](std::exception_ptr const& error) {
+                answered();
                 auto const held = weak.lock();
                 if (!held || held->generation != generation) {
                     return;
@@ -1295,7 +1349,8 @@ void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::st
         entry.pending.set(false);
         // A change marked while the fetch was in flight is owed a fetch whatever this one answered: the failure may
         // be the very thing the change, or the reconnect that marked it, has since cured.
-        entry.stale = entry.refetchAfter;
+        // A fetch that failed brought nothing newer, so a value already out of date stays so.
+        entry.stale = entry.stale || entry.refetchAfter;
         if (entry.refetchAfter) {
             entry.refetchAfter = false;
             refetchMounted(entry);
@@ -1660,6 +1715,7 @@ auto AppRoot::query(std::string_view name) const -> QueryRead {
     std::string const* const kindText = kind.asString();
     return QueryRead{
         .value = runtime.value(),
+        .carried = runtime.carried(),
         .pending = runtime.pending(),
         .failed = !error.isNull(),
         .declared = true,
@@ -1752,8 +1808,13 @@ reactive::Signal<Value> const* RtScope::innermostRow() const {
 
 RtScope const& RtScope::policyScope() const {
     RtScope const* scope = this;
-    while (scope->submitted == nullptr && scope->parent != nullptr) {
-        scope = scope->parent.get();
+    // A component's fallback stands where the `custom` node does: the dialog around that node is its own too.
+    while (scope->submitted == nullptr) {
+        RtScope const* const around = scope->parent != nullptr ? scope->parent.get() : scope->contentOf.get();
+        if (around == nullptr) {
+            break;
+        }
+        scope = around;
     }
     return *scope;
 }
@@ -1827,6 +1888,7 @@ void ScreenCore::report(std::string_view path, std::string_view reason) {
 
 void ScreenCore::initState(RtScope const& scope, StateSlot& slot) const {
     if (slot.value || slot.initializing) {
+        resetState(scope, slot);
         return;
     }
     if (std::optional<Value> keptValue = keptState(scope, *slot.decl)) {
@@ -1837,6 +1899,21 @@ void ScreenCore::initState(RtScope const& scope, StateSlot& slot) const {
     Value init = runtime().untracked([&] { return evalIn(scope, nullptr, slot.decl->init); });
     slot.value = std::make_unique<reactive::Signal<Value>>(runtime(), std::move(init));
     slot.initializing = false;
+}
+
+void ScreenCore::resetStates(RtScope const& owner) const {
+    for (auto const& slot : owner.states) {
+        slot->resetting = slot->value != nullptr;
+    }
+    for (auto const& slot : owner.states) {
+        resetState(owner, *slot);
+    }
+}
+
+void ScreenCore::resetState(RtScope const& scope, StateSlot& slot) const {
+    if (std::exchange(slot.resetting, false)) {
+        slot.value->set(runtime().untracked([&] { return evalIn(scope, nullptr, slot.decl->init); }));
+    }
 }
 
 void ScreenCore::runEvent(Commands const* commands, LowerCtx const& ctx, Value event) {
@@ -1851,7 +1928,8 @@ void ScreenCore::runEvent(Commands const* commands, LowerCtx const& ctx, Value e
         .cancelClose = std::make_shared<bool>(false),
         .boundary = ctx.boundary,
     };
-    session.asUser([&] { runtime().batch([&] { runList(*commands, command, {}); }); });
+    Done done = ctx.scope->running ? ctx.scope->running() : Done{};
+    session.asUser([&] { runtime().batch([&] { runList(*commands, command, std::move(done)); }); });
 }
 
 std::optional<Value> ScreenCore::keptState(RtScope const& scope, StateDecl const& decl) const {
@@ -1902,6 +1980,7 @@ void Session::backendChanged(std::string const& backend) {
         ValueRecord env = _env.peek();
         env.insert_or_assign("backend", Value{backend});
         _env.set(std::move(env));
+        watchAnew();
         for (auto const& [key, entry] : _entries) {
             static_cast<void>(key);
             markStale(*entry);
@@ -1911,6 +1990,8 @@ void Session::backendChanged(std::string const& backend) {
             query->refetchCurrent();
         }
     });
+    // A table's rows are in no cache entry: it reads them again as it does after a reconnect.
+    tellWatchers();
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): a refetch may read another entry; each query is asked once for each change
@@ -2100,7 +2181,8 @@ void Session::sendWatch(std::string_view kind, wire::WatchBody const& asked) con
         }
     };
     completion
-        .then([extras, answered](std::string const& reply) {
+        .then([extras, answered, weak,
+               body = kind == wire::kWatchKind ? body : wire::WatchBody{}](std::string const& reply) {
             auto const read = wire::readWatchReply(reply);
             for (std::string const& record : extras) {
                 if (!read || std::ranges::find(read->refusedRecords, record) != read->refusedRecords.end()) {
@@ -2109,6 +2191,10 @@ void Session::sendWatch(std::string_view kind, wire::WatchBody const& asked) con
                 }
             }
             answered();
+            // What changed between a watch that failed and this one reached nobody here.
+            if (auto const registry = weak.lock(); registry && registry->session != nullptr) {
+                registry->session->watchHeld(body);
+            }
         })
         .onError([extras, answered, weak,
                   body = kind == wire::kWatchKind ? body : wire::WatchBody{}](std::exception_ptr const& error) {
@@ -2128,12 +2214,37 @@ void Session::requeueWatch(wire::WatchBody const& body) {
     for (std::string const& record : body.records) {
         if (_recordRefs.contains(record) || _extraWatch.contains(record)) {
             _watchRecords.insert(record);
+            _unwatched.records.insert(record);
         }
     }
     for (wire::InstanceTopic const& topic : body.instances) {
         auto key = std::pair{topic.modelType, topic.primary};
         if (_instanceRefs.contains(key)) {
+            _unwatched.instances.insert(key);
             _watchInstances.insert(std::move(key));
+        }
+    }
+}
+
+void Session::watchHeld(wire::WatchBody const& body) {
+    wire::ChangesBody missed;
+    for (std::string const& record : body.records) {
+        if (_unwatched.records.erase(record) > 0) {
+            missed.records.push_back(effects::RecordChange{.record = record, .keys = std::nullopt});
+        }
+    }
+    for (wire::InstanceTopic const& topic : body.instances) {
+        if (_unwatched.instances.erase(std::pair{topic.modelType, topic.primary}) > 0) {
+            missed.instances.push_back(topic);
+        }
+    }
+    if (!missed.records.empty() || !missed.instances.empty()) {
+        applyChanges(missed);
+        for (effects::RecordChange const& change : missed.records) {
+            if (auto const heard = _extraHeard.find(change.record); heard != _extraHeard.end() && heard->second) {
+                auto const tell = heard->second;
+                tell();
+            }
         }
     }
 }
@@ -2167,14 +2278,18 @@ void Session::flushWatches() {
     }
 }
 
-void Session::addExtraWatch(std::string const& record) {
+void Session::addExtraWatch(std::string const& record, std::function<void()> held) {
+    _extraHeard.insert_or_assign(record, std::move(held));
     if (!_extraWatch.insert(record).second || !_options.watcher) {
         return;
     }
+    // What changed between the caller's last read and the server holding the watch reached nobody.
+    _unwatched.records.insert(record);
     sendWatch(wire::kWatchKind, wire::WatchBody{.records = {record}, .instances = {}, .replace = false});
 }
 
 void Session::removeExtraWatch(std::string const& record) {
+    _extraHeard.erase(record);
     if (_extraWatch.erase(record) == 0 || !_options.watcher || _recordRefs.contains(record)) {
         return;
     }
@@ -2210,7 +2325,16 @@ void Session::markAllStale() {
     });
 }
 
-void Session::reconnected() {
+void Session::fetchMounted() {
+    std::vector<detail::QueryRuntime*> const mounted = _mounted;
+    for (detail::QueryRuntime* const query : mounted) {
+        if (std::ranges::contains(_mounted, query)) {
+            query->refetchCurrent();
+        }
+    }
+}
+
+void Session::watchAnew() {
     // The whole set replaces what the server holds, so the queued changes are superseded.
     _watchRecords.clear();
     _unwatchRecords.clear();
@@ -2221,7 +2345,18 @@ void Session::reconnected() {
         body.replace = true;
         sendWatch(wire::kWatchKind, body);
     }
+}
+
+void Session::reconnected() {
+    watchAnew();
     markAllStale();
+    if (_tableStates != nullptr) {
+        _tableStates->retry();
+    }
+    tellWatchers();
+}
+
+void Session::tellWatchers() {
     if (_watchRegistry) {
         std::set<std::string, std::less<>> records;
         for (auto const& [watchId, watch] : _watchRegistry->watches) {
@@ -2240,7 +2375,11 @@ void Session::reconnected() {
         }
     }
     for (auto const& listener : listeners) {
-        (*listener)();
+        try {
+            (*listener)();
+        } catch (...) {
+            ::morph::log::logWarn("a reconnect listener failed: {}", detail::failureText(std::current_exception()));
+        }
     }
 }
 
@@ -2292,8 +2431,14 @@ void Session::notifyWatchers(effects::RecordChange const& change) {
             handlers.push_back(watch.handler);
         }
     }
+    // One holder's failure is not the others': each is told, and what one throws is logged.
     for (auto const& handler : handlers) {
-        handler(change);
+        try {
+            handler(change);
+        } catch (...) {
+            ::morph::log::logWarn("a watch on `{}` failed to take a change: {}", change.record,
+                                  detail::failureText(std::current_exception()));
+        }
     }
 }
 
@@ -2340,6 +2485,8 @@ async::Completion<std::string> Session::read(std::shared_ptr<ModelChannel> const
         settle->reject(std::make_exception_ptr(::core::async::OperationCancelled{}));
         return std::move(completion);
     }
+    // A watch that failed waits in the queue: it goes out before the read, as it does before a query's.
+    flushWatches();
     // A stop settles the read at once; the reply that may still come is dropped, since the first settlement wins.
     using OnStop = ::core::async::StopCallback<std::function<void()>>;
     std::shared_ptr<OnStop> onStop;
@@ -2380,10 +2527,11 @@ void Session::markRecordChange(effects::RecordChange const& change, detail::Mark
         if (held == nullptr) {
             continue;
         }
-        // An entry still waiting for its first value may come to hold a key; keyless rows cannot be told apart. An
-        // opaque entry's rows cannot be found by key, and while an open member is set a row the entry does not hold
-        // may come to belong to it.
-        if (!change.keys || !held->keyField || !entry->hasValue.peek() || held->opaque ||
+        // An entry still waiting for its first value may come to hold a key; keyless rows cannot be
+        // told apart. An opaque entry's rows cannot be found by key, and while an open member is
+        // set a row the entry does not hold may come to belong to it. The reply an entry waits for
+        // was read before the change or after it, and may hold a row the shown one lacks.
+        if (!change.keys || !held->keyField || !entry->hasValue.peek() || entry->pending.peek() || held->opaque ||
             detail::anyMemberSet(entry->confirmed, held->open)) {
             marks.add(*entry);
             continue;
@@ -2417,6 +2565,19 @@ void Session::markInstanceChange(wire::InstanceTopic const& instance, detail::Ma
 void Session::actionSucceeded(std::string const& typeId, std::string const& actionId, Value const& reply, ReplyUse use,
                               std::string const& instanceToken) {
     _runtime->batch([&] { applyReplyEffects(typeId, actionId, reply, use, instanceToken); });
+    if (_options.watcher || !_options.catalog.action) {
+        return;
+    }
+    // No server tells the watchers what changed: the action's own effects do.
+    std::optional<ActionInfo> const info = _options.catalog.action(actionId);
+    if (!info || !info->effects) {
+        return;
+    }
+    for (ActionEffect const& effect : *info->effects) {
+        if (effect.record && (effect.kind == "updates" || effect.kind == "changes")) {
+            notifyWatchers(effects::RecordChange{.record = *effect.record, .keys = std::nullopt});
+        }
+    }
 }
 
 void Session::detachQuery(detail::QueryRuntime& query) { query.detach(); }
@@ -2498,15 +2659,60 @@ namespace {
 
 /// Whether every node of @p chain is visible, each read in @p scope as an element's own `visible` is: only `true`
 /// shows it.
-[[nodiscard]] bool chainShown(RtScope const& scope, std::vector<DocNode const*> const& chain) {
-    return std::ranges::all_of(chain, [&](DocNode const* node) {
-        Value const value = evalIn(scope, nullptr, node->prop("visible"));
+[[nodiscard]] bool chainShown(RtScope const& scope, std::vector<Hider> const& chain) {
+    return std::ranges::all_of(chain, [&](Hider const& hider) {
+        if (!hider.part.empty()) {
+            auto const found = scope.partsShown.find({hider.node, hider.part});
+            return found != scope.partsShown.end() && found->second();
+        }
+        if (hider.whileCaseShown) {
+            Value const selected = evalIn(scope, nullptr, hider.node->prop("on"));
+            return std::ranges::none_of(hider.node->partList("cases"), [&](DocNodePtr const& part) {
+                return evalIn(scope, nullptr, part->prop("when")) == selected;
+            });
+        }
+        Value const value = evalIn(scope, nullptr, hider.node->prop("visible"));
         bool const* const flag = value.asBool();
         return flag != nullptr && *flag;
     });
 }
 
 }  // namespace
+
+namespace {
+
+/// The case of @p node, a switch, its `on` selects now, read in @p scope; null for its default.
+[[nodiscard]] DocNode const* selectedCase(RtScope const& scope, DocNode const& node) {
+    Value const selected = evalIn(scope, nullptr, node.prop("on"));
+    for (DocNodePtr const& part : node.partList("cases")) {
+        if (evalIn(scope, nullptr, part->prop("when")) == selected) {
+            return part.get();
+        }
+    }
+    return nullptr;
+}
+
+/// Whether what @p node holds can refuse a submission as it is mounted: an input that is required, or judged by an
+/// expression. What a blocking check says is its scope's (`mayRefuse` of the case).
+// NOLINTNEXTLINE(misc-no-recursion): a document is a tree of nodes.
+[[nodiscard]] bool mayRefuse(DocNode const& node) {
+    if (node.kind == "dialog" || node.kind == "drawer") {
+        return false;
+    }
+    if (node.prop("required") != nullptr || node.prop("errors") != nullptr ||
+        (node.scope && std::ranges::any_of(node.scope->checks, &CheckDecl::blocking))) {
+        return true;
+    }
+    return std::ranges::any_of(node.children, [](auto const& entry) {
+        return std::ranges::any_of(entry.second, [](DocNodePtr const& child) { return mayRefuse(*child); });
+    });
+}
+
+}  // namespace
+
+bool RtScope::swappedOut() const {
+    return casePart != nullptr && holder != nullptr && parent != nullptr && selectedCase(*parent, *holder) != casePart;
+}
 
 bool RtScope::holderShown() const {
     if (holder == nullptr) {
@@ -2527,7 +2733,7 @@ bool RtScope::holderShown() const {
 bool RtScope::ready() const {
     static_cast<void>(shape.get());
     for (auto const& element : elements) {
-        ValueList const* const errors = element->errors->get().asList();
+        ValueList const* const errors = element->ownErrors->get().asList();
         if (errors == nullptr || errors->empty()) {
             continue;
         }
@@ -2547,7 +2753,16 @@ bool RtScope::ready() const {
     std::vector<RtScope*> const nested = children;
     // NOLINTNEXTLINE(misc-no-recursion): the same recursion as ready()'s, one level per nested scope.
     return std::ranges::all_of(nested, [](RtScope const* child) {
-        return child->owner != nullptr || !child->holderShown() || child->ready();
+        if (child->owner != nullptr || !child->holderShown() || (child->contentOf != nullptr && !child->drawn)) {
+            return true;
+        }
+        if (child->swappedOut()) {
+            // A command of this batch chose another case, whose content the next flush mounts: what it may refuse is
+            // not known yet, so the submission waits for a press on what is then shown.
+            DocNode const* const next = selectedCase(*child->parent, *child->holder);
+            return next == nullptr || !mayRefuse(*next);
+        }
+        return child->ready();
     });
 }
 
@@ -2576,8 +2791,9 @@ Value ScopeEnv::ref(std::string_view head, std::span<std::string const> path) co
             return walk(name->param, path);
         case NameCategory::State:
             _scope->core.initState(*name->state->scope, *name->state);
-            // State inits are acyclic (`loadDocument` checks it), so the value is made by now.
-            return walk(name->state->value->get(), path);
+            // State inits are acyclic (`loadDocument` checks it), so the value is made by now; one read while its own
+            // init runs has none yet.
+            return name->state->value == nullptr ? Value{} : walk(name->state->value->get(), path);
         case NameCategory::Let:
             return walk(name->let->get(), path);
         case NameCategory::Query:
@@ -2623,10 +2839,13 @@ Value ScopeEnv::control(ExprKind form, std::string_view name) const {
         }
         // A query or mutation whose action is a host command is held to the same document scope as the command.
         if (action.starts_with(kHostPrefix) &&
-            !session.hostNameIn(action.substr(kHostPrefix.size()), _scope->core.doc().id)) {
+            !session.hostNameIn(HostNameKind::Command, action.substr(kHostPrefix.size()), _scope->core.doc().id)) {
             return Value{false};
         }
-        return session.can(action);
+        // `context` is the scope switcher as a bare name only: an action may have that id.
+        bool const declared =
+            found != nullptr && (found->category == NameCategory::Query || found->category == NameCategory::Mutation);
+        return declared && !action.starts_with(kHostPrefix) ? session.permits(action) : session.can(action);
     }
     if (found != nullptr && found->category == NameCategory::Query) {
         QueryRuntime const& query = *found->query;
@@ -2672,7 +2891,7 @@ Value ScopeEnv::pref(std::string_view point, std::span<std::string const> path) 
 Value ScopeEnv::client(ExprKind form, std::string_view name) const {
     Session const& session = _scope->core.session;
     // A host value limited to other documents reads as one nobody registered.
-    if (form == ExprKind::Host && !session.hostNameIn(name, _scope->core.doc().id)) {
+    if (form == ExprKind::Host && !session.hostNameIn(HostNameKind::Value, name, _scope->core.doc().id)) {
         return Value{};
     }
     return session.client(form, name);
@@ -2688,7 +2907,7 @@ FormatContext const& RtScope::formatting() const {
     return core.session.formatting();
 }
 
-FormatContext const& ScopeEnv::formatting() const { return _scope->formatting(); }
+FormatContext const& ScopeEnv::formatting() const { return _format != nullptr ? *_format : _scope->formatting(); }
 
 FormatContext const& ScopeEnv::entryFormatting() const { return _scope->core.session.formatting(); }
 
@@ -2823,10 +3042,12 @@ void QueryRuntime::switchTo(Target const& target) {
 void QueryRuntime::refetch() {
     _scope->core.runtime().batch([this] {
         bool switched = false;
-        if (_waiting.peek()) {
+        // The key as it is now: a command before this one may have moved it, and the channel is the new key's already.
+        Target const target = _key != nullptr ? _key->peek() : _target;
+        if (_waiting.peek() || (_key != nullptr && !(target == _target))) {
             _debounce.cancel();
             _waiting.set(false);
-            switchTo(_pendingTarget);
+            switchTo(target);
             switched = true;
         }
         auto const current = _entry.peek();
@@ -2834,6 +3055,15 @@ void QueryRuntime::refetch() {
             _scope->core.session.fetch(current, channel());
         }
     });
+}
+
+void QueryRuntime::follow() {
+    if (_key == nullptr || _waiting.peek()) {
+        return;
+    }
+    if (Target const target = _key->peek(); _entry.peek() && !(target == _target)) {
+        _scope->core.runtime().batch([&] { switchTo(target); });
+    }
 }
 
 void QueryRuntime::refetchCurrent() {
@@ -2868,6 +3098,14 @@ Value QueryRuntime::value() const {
     return _carried.get();
 }
 
+bool QueryRuntime::carried() const {
+    if (_key != nullptr && !(_key->get() == _target)) {
+        return true;
+    }
+    auto const& current = _entry.get();
+    return current && !current->hasValue.get() && current->error.get().empty() && !_carried.get().isNull();
+}
+
 bool QueryRuntime::pending() const {
     if (_waiting.get()) {
         return true;
@@ -2899,7 +3137,11 @@ Value QueryRuntime::refusal() const {
 
 bool QueryRuntime::settled() const {
     auto const& current = _entry.get();
-    return !current || current->hasValue.get() || !current->error.get().empty();
+    if (!current) {
+        // One that waits for its `debounce` has not asked yet.
+        return !_waiting.get();
+    }
+    return current->hasValue.get() || !current->error.get().empty();
 }
 
 }  // namespace detail
@@ -2945,6 +3187,17 @@ namespace detail {
 
 // --- Mutations -------------------------------------------------------------------------------------------------
 
+namespace {
+
+// The code of an action's refusal; empty for any other failure.
+std::string refusalCodeOf(std::exception_ptr const& error) {
+    Value const refusal = refusalValue(error);
+    Value const* const named = refusal.field("code");
+    return named != nullptr && named->asString() != nullptr ? *named->asString() : std::string{};
+}
+
+}  // namespace
+
 MutationRuntime::MutationRuntime(MutationDecl const& decl, RtScope& scope, ModelAlias* alias)
     : _decl{&decl},
       _scope{&scope},
@@ -2956,6 +3209,11 @@ MutationRuntime::MutationRuntime(MutationDecl const& decl, RtScope& scope, Model
       _error{scope.core.runtime()},
       _errorKind{scope.core.runtime()},
       _refusal{scope.core.runtime()} {}
+
+RunTarget MutationRuntime::target() const {
+    return RunTarget{.token = _core->runtime().untracked([&] { return _alias->token->get(); }),
+                     .channel = channelOf(*_alias, _scope->core)};
+}
 
 MutationRuntime::~MutationRuntime() {
     *_alive = false;
@@ -2977,7 +3235,8 @@ Value MutationRuntime::declaredBody(Bindings const& bindings) const {
 
 // NOLINTBEGIN(misc-no-recursion): a mutation's commands can run another mutation, and a serial queue sends its next
 // run as the last one settles.
-void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, RunDone done) {
+void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, RunDone done,
+                          std::optional<RunTarget> target) {
     auto const run = std::make_shared<Run>();
     run->body = std::move(body);
     run->bindings = std::move(bindings);
@@ -2985,6 +3244,12 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
     if (_decl->concurrency == Concurrency::Exclusive && _inFlight.peek() > 0) {
         run->done(false, Value{});
         return;
+    }
+    // Taken now: the alias may name another record by the time the run's turn comes.
+    try {
+        run->target = target ? *std::move(target) : this->target();
+    } catch (...) {
+        run->unbound = std::current_exception();
     }
     _inFlight.set(_inFlight.peek() + 1);
     _core->addPending(1);
@@ -2995,7 +3260,10 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
         Value const key = evalIn(*_scope, &withBody, _decl->serialKey);
         run->serialKey = key.isNull() ? std::string{} : canonicalJson(key);
         if (_busy.contains(run->serialKey)) {
-            _queues[run->serialKey].push_back(run);
+            run->action = _decl->action;
+            run->queueOffline = _decl->offlineQueue;
+            run->clearings = _core->session.clearings();
+            (*_queues)[run->serialKey].push_back(run);
             return;
         }
         _busy.insert(run->serialKey);
@@ -3008,29 +3276,53 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
     _latest = run->id;
     _sent.push_back(run);
     run->sessionRun = _core->session.nextRunId();
+    run->action = _decl->action;
     for (RunObserver* const observer : _core->session.runObservers()) {
         observer->started(RunStarted{.run = run->sessionRun, .action = _decl->action, .body = run->body});
     }
     applyOptimistic(*run);
-    run->token = _core->runtime().untracked([&] { return _alias->token->get(); });
-    std::shared_ptr<ModelChannel> const channel = channelOf(*_alias, _scope->core);
+    if (run->unbound) {
+        settle(run, std::nullopt, run->unbound);
+        return;
+    }
+    // The run holds its instance only until it is sent; the session holds it from then on.
+    std::shared_ptr<ModelChannel> const channel = std::exchange(run->target.channel, nullptr);
     if (channel == nullptr) {
         settle(run, std::nullopt, std::make_exception_ptr(std::runtime_error{"the model alias has no instance"}));
         return;
     }
     std::weak_ptr<bool> const alive = _alive;
+    // What a serial mutation accepted and has not sent outlives it, and goes out as each reply comes.
+    auto const queues = _queues;
     // Once the mutation is gone a reply still settles the run's layers. The session outlives every screen, and the
     // layers are only reached through entries it still holds.
     Session* const session = &_core->session;
+    // The channel lives until the call settles: closed with the screen, one not bound yet drops the call it holds.
+    auto const& calls = session->callsInFlight();
+    calls->insert_or_assign(run->sessionRun, channel);
+    auto const answered = [held = std::weak_ptr{calls}, call = run->sessionRun] {
+        // False once the session itself is gone, with the layers the answer would settle.
+        auto const sessions = held.lock();
+        if (sessions == nullptr) {
+            return false;
+        }
+        sessions->erase(call);
+        return true;
+    };
     try {
         auto completion = channel->execute(_decl->action, canonicalJson(run->body),
                                            CallOptions{.queueOffline = _decl->offlineQueue});
         completion
-            .then([this, alive, session, run](std::string const& reply) {
+            .then([this, alive, session, run, answered, queues](std::string const& reply) {
+                if (!answered()) {
+                    return;
+                }
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
                 if (alive.expired()) {
                     settleLayers(*session, *run, value.has_value());
+                    settleGone(*session, *run, value.value_or(Value{}), value.has_value(), nullptr);
+                    sendGone(*session, queues, run->serialKey);
                     return;
                 }
                 if (!value) {
@@ -3041,14 +3333,20 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
                 }
                 settle(run, std::move(*value), nullptr);
             })
-            .onError([this, alive, session, run](std::exception_ptr const& error) {
+            .onError([this, alive, session, run, answered, queues](std::exception_ptr const& error) {
+                if (!answered()) {
+                    return;
+                }
                 if (alive.expired()) {
                     settleLayers(*session, *run, false);
+                    settleGone(*session, *run, Value{}, false, error);
+                    sendGone(*session, queues, run->serialKey);
                     return;
                 }
                 settle(run, std::nullopt, error);
             });
     } catch (...) {
+        static_cast<void>(answered());
         settle(run, std::nullopt, std::current_exception());
     }
 }
@@ -3061,7 +3359,11 @@ void MutationRuntime::applyOptimistic(Run& run) {
     if (target == nullptr || target->category != NameCategory::Query) {
         return;
     }
-    auto entry = _scope->core.runtime().untracked([&] { return target->query->entry(); });
+    auto entry = _scope->core.runtime().untracked([&] {
+        // A command before this run may have moved the query's key, which its effect follows only in the next flush.
+        target->query->follow();
+        return target->query->entry();
+    });
     if (!entry) {
         return;
     }
@@ -3100,6 +3402,10 @@ void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
             }
             std::erase_if(entry->layers, own);
             session.confirm(*entry, value);
+            // A read under way may have been made before the write, and its reply would take the write back.
+            if (entry->pending.peek()) {
+                session.markStale(*entry);
+            }
         } else {
             std::erase_if(entry->layers, own);
             session.showLayers(*entry);
@@ -3131,6 +3437,15 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             .boundary = nullptr,
         };
     };
+    // A command that ends in the application's own code may throw: the run settles all the same, so that the next one
+    // of its key is sent.
+    auto const guarded = [&](std::string_view list, auto const& commands) {
+        try {
+            commands();
+        } catch (...) {
+            core.report(pointerAppend(_decl->path, list), "a command threw: " + failureText(std::current_exception()));
+        }
+    };
     Value delivered;
     bool succeeded = false;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
@@ -3153,8 +3468,9 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
                 }
             }
             delivered = withoutFields(*reply, secret);
+            _lastSucceeded = true;
             if (!applied) {
-                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->token);
+                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->target.token);
                 return;
             }
             _result.set(*reply);
@@ -3162,20 +3478,21 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             _errorDetail.clear();
             _errorKind.set(Value{});
             _refusal.set(Value{});
-            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->token);
-            core.runList(_decl->onSuccess, commandCtx(*run->bindings), {});
+            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->target.token);
+            guarded("onSuccess", [&] { core.runList(_decl->onSuccess, commandCtx(*run->bindings), {}); });
             if (!secret.empty()) {
                 _result.set(delivered);
             }
             return;
         }
         std::string const kind = session.classify(error);
+        _lastSucceeded = false;
         if (applied) {
             _errorDetail = failureText(error);
             _error.set(Value{shownFailureText(error, session.formattingNow())});
             _errorKind.set(Value{kind});
             _refusal.set(detail::refusalValue(error));
-            core.runList(_decl->onError, commandCtx(*run->bindings), {});
+            guarded("onError", [&] { core.runList(_decl->onError, commandCtx(*run->bindings), {}); });
         }
         if (kind == "denied" && core.host != nullptr) {
             core.host->permissionsStale();
@@ -3185,13 +3502,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
         next(run->serialKey);
     }
     if (auto const observers = session.runObservers(); !observers.empty()) {
-        std::string code;
-        if (!succeeded) {
-            Value const refusal = detail::refusalValue(error);
-            if (Value const* const named = refusal.field("code"); named != nullptr && named->asString() != nullptr) {
-                code = *named->asString();
-            }
-        }
+        std::string const code = succeeded ? std::string{} : refusalCodeOf(error);
         // The rerun holds the mutation weakly: it may be chosen after the screen that ran it is gone.
         std::weak_ptr<bool> const alive = _alive;
         auto const rerun = [this, alive, bindings = run->bindings](Value body) {
@@ -3213,10 +3524,82 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
     run->done(succeeded, delivered);
 }
 
+void MutationRuntime::settleGone(Session& session, Run const& run, Value const& reply, bool succeeded,
+                                 std::exception_ptr const& error) {
+    std::string const code = succeeded || error == nullptr ? std::string{} : refusalCodeOf(error);
+    for (RunObserver* const observer : session.runObservers()) {
+        observer->settled(RunSettled{.run = run.sessionRun,
+                                     .action = run.action,
+                                     .body = run.body,
+                                     .succeeded = succeeded,
+                                     .reply = reply,
+                                     .refusalCode = code,
+                                     .rerun = {}});
+    }
+}
+
+void MutationRuntime::sendGone(Session& session, std::shared_ptr<Queues> const& queues, std::string const& serialKey) {
+    auto const found = queues->find(serialKey);
+    if (found == queues->end() || found->second.empty()) {
+        return;
+    }
+    std::shared_ptr<Run> const run = found->second.front();
+    found->second.pop_front();
+    if (run->clearings != session.clearings()) {
+        queues->clear();
+        return;
+    }
+    run->sessionRun = session.nextRunId();
+    for (RunObserver* const observer : session.runObservers()) {
+        observer->started(RunStarted{.run = run->sessionRun, .action = run->action, .body = run->body});
+    }
+    std::shared_ptr<ModelChannel> const channel = std::exchange(run->target.channel, nullptr);
+    auto const failed = [&session, queues, run](std::exception_ptr const& error) {
+        ::morph::log::logWarn("a queued run of `{}` failed after its screen closed: {}", run->action,
+                              failureText(error));
+        settleGone(session, *run, Value{}, false, error);
+        sendGone(session, queues, run->serialKey);
+    };
+    if (channel == nullptr) {
+        failed(run->unbound ? run->unbound
+                            : std::make_exception_ptr(std::runtime_error{"the model alias has no instance"}));
+        return;
+    }
+    auto const& calls = session.callsInFlight();
+    calls->insert_or_assign(run->sessionRun, channel);
+    // False once the session is gone, and the reply with it.
+    auto const answered = [held = std::weak_ptr{calls}, call = run->sessionRun] {
+        auto const sessions = held.lock();
+        return sessions != nullptr && sessions->erase(call) > 0;
+    };
+    try {
+        auto completion =
+            channel->execute(run->action, canonicalJson(run->body), CallOptions{.queueOffline = run->queueOffline});
+        completion
+            .then([&session, queues, run, answered](std::string const& reply) {
+                if (!answered()) {
+                    return;
+                }
+                auto json = parseJson(reply);
+                auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
+                settleGone(session, *run, value.value_or(Value{}), value.has_value(), nullptr);
+                sendGone(session, queues, run->serialKey);
+            })
+            .onError([failed, answered](std::exception_ptr const& error) {
+                if (answered()) {
+                    failed(error);
+                }
+            });
+    } catch (...) {
+        static_cast<void>(answered());
+        failed(std::current_exception());
+    }
+}
+
 void MutationRuntime::next(std::string const& serialKey) {
-    auto const found = _queues.find(serialKey);
-    if (found == _queues.end() || found->second.empty()) {
-        _queues.erase(serialKey);
+    auto const found = _queues->find(serialKey);
+    if (found == _queues->end() || found->second.empty()) {
+        _queues->erase(serialKey);
         _busy.erase(serialKey);
         return;
     }

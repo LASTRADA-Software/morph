@@ -165,9 +165,8 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
         }
         for (DocNodePtr const& part : node.partList("columns")) {
             ExprPtr const label = part->prop("label");
-            add(part->id, label ? textOf(evalIn(scope, bindings.get(), label), format) : part->id,
-                part->flag("locked"), part->flag("sortable"),
-                columnKindNamed(part->name("kind")).value_or(table::ColumnKind::Text));
+            add(part->id, label ? labelOf(element, bindings.get(), label) : part->id, part->flag("locked"),
+                part->flag("sortable"), columnKindNamed(part->name("kind")).value_or(table::ColumnKind::Text));
         }
     });
     std::size_t sortBound = 8;
@@ -181,8 +180,7 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     for (DocNodePtr const& part : node.partList("groups")) {
         table::ColumnGroupInfo group{.id = part->id, .label = part->id, .columns = {}};
         if (ExprPtr const label = part->prop("label")) {
-            group.label =
-                runtime().untracked([&] { return textOf(evalIn(scope, bindings.get(), label), scope.formatting()); });
+            group.label = runtime().untracked([&] { return labelOf(element, bindings.get(), label); });
         }
         if (ExprPtr const members = part->prop("columns"); members && members->kind == ExprKind::Literal) {
             if (ValueList const* const ids = members->literal.asList()) {
@@ -208,6 +206,7 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
             return false;
         }
         table.filter = filter;
+        table.heldFilter.reset();
         table.bump();
         return true;
     };
@@ -226,6 +225,9 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
         if (table.stateKey) {
             table::StateDocument withCarried = document;
             withCarried.carried = table.config.carried;
+            if (table.heldFilter) {
+                withCarried.filters = table.heldFilter;
+            }
             table.states->changed(*table.stateKey, withCarried, parts);
         }
     };
@@ -309,7 +311,7 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
         }
         rowsTableChanged(table);
     };
-    startRowsEngine(table, runtime());
+    std::ignore = startRowsEngine(table, runtime(), {});
     if (persisted) {
         std::string qualifier = _doc->id;
         bool persists = true;
@@ -318,6 +320,15 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
                 persists = *flag;
             } else if (std::string const* const name = persist->literal.asString()) {
                 qualifier = *name;
+            }
+        }
+        // Two dialogs, or two uses of a component, may each hold a table of the same id: each is named by where it is.
+        for (RtScope const* at = element.scope; at != nullptr;
+             at = at->parent ? at->parent.get() : at->contentOf.get()) {
+            if (at->owner != nullptr) {
+                qualifier += "/" + (at->owner->node->id.empty() ? at->owner->node->path : at->owner->node->id);
+            } else if (at->contentOf != nullptr && at->holder != nullptr) {
+                qualifier += "/" + (at->holder->id.empty() ? at->holder->path : at->holder->id);
             }
         }
         table.states = session.tableStates();
@@ -357,9 +368,9 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     // The rows, matched by key: a changed row is repaired, not sorted again. A list over the client's bound is
     // said once, for as long as the table lives.
     std::size_t const parts = node.partList("columns").size();
-    table.effects.push_back(std::make_unique<reactive::Effect>(
-        runtime(), [this, &table, &scope, bindings, rowsExpr = node.prop("rows"), parts] {
-            Value const value = evalIn(scope, bindings.get(), rowsExpr);
+    table.effects.push_back(
+        std::make_unique<reactive::Effect>(runtime(), [this, &table, bindings, rowsExpr = node.prop("rows"), parts] {
+            Value const value = evalOf(*table.element, bindings.get(), rowsExpr);
             runtime().untracked([&] {
                 ValueList rows;
                 if (ValueList const* const items = value.asList()) {
@@ -383,7 +394,9 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
                     }
                 }
                 if (brought) {
-                    startRowsEngine(table, runtime());
+                    if (auto const kept = startRowsEngine(table, runtime(), rows); !kept) {
+                        rowsTableMessage(table, "The filter is refused: " + kept.error().message);
+                    }
                 }
                 if (!table.boundReported && (rows.size() > kClientRows || rows.size() * parts > kClientCells)) {
                     table.boundReported = true;
@@ -398,6 +411,7 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
                 // Taken in now rather than at the owner's next turn: a list the engine orders in one step is drawn in
                 // this flush, with every other binding over the same value. A larger one is ordered in owner steps.
                 table.engine->engine().flush();
+                applyHeldFilter(table);
             });
         }));
     // The sort the table shows: the bound one, or the table's own, which a header click and a stored state set.
@@ -405,21 +419,22 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
         Value const sort = tableSort(element);
         runtime().untracked([&] { sortRowsTable(table, sort); });
     }));
-    // The source reads `by` untracked; what `by` reads besides the row regroups the rows when it changes.
+    // The source reads `by` untracked; what `by` reads besides the row regroups the rows when it changes. The rows are
+    // tracked too, so that what `by` reads for a row that came later counts.
     if (delta) {
         table.effects.push_back(std::make_unique<reactive::Effect>(
-            runtime(), [this, &table, &scope, bindings, byOf, rowsExpr = node.prop("rows"),
-                        first = std::make_shared<bool>(true)] {
-                Value const list = runtime().untracked([&] { return evalIn(scope, bindings.get(), rowsExpr); });
+            runtime(), [this, &table, &scope, bindings, byOf, rowsExpr = node.prop("rows")] {
+                Value const list = evalIn(scope, bindings.get(), rowsExpr);
                 if (ValueList const* const items = list.asList()) {
                     for (Value const& row : *items) {
                         static_cast<void>(byOf(row));
                     }
                 }
-                if (std::exchange(*first, false)) {
-                    return;
-                }
-                runtime().untracked([&] { table.source->setGroup(byOf, scope.formatting().units); });
+                runtime().untracked([&] {
+                    if (table.source->groupsStale()) {
+                        table.source->setGroup(byOf, scope.formatting().units);
+                    }
+                });
             }));
     }
     if (!table.stateKey) {
@@ -473,6 +488,31 @@ void ScreenCore::sortRowsTable(RowsTable& table, Value const& sort) {
     rowsTableChanged(table);
 }
 
+void ScreenCore::applyHeldFilter(RowsTable& table) const {
+    if (!table.heldFilter || !std::ranges::all_of(table.used, [&table](std::string const& column) {
+            return table.source->kindKnown(column);
+        })) {
+        return;
+    }
+    table::FitReport fitted;
+    table::StateDocument const document =
+        table::fitState(table::StateDocument{.version = table::kStateVersion,
+                                             .layout = {},
+                                             .sort = {},
+                                             .filters = std::exchange(table.heldFilter, std::nullopt),
+                                             .view = {},
+                                             .carried = {}},
+                        table.config.description().value_or(table::TableDescription{}), fitted);
+    table.config.carried.filters.insert(document.carried.filters.begin(), document.carried.filters.end());
+    std::ranges::copy(document.carried.groupFilters, std::back_inserter(table.config.carried.groupFilters));
+    table::FilterSpec const filters = document.filters.value_or(table::FilterSpec{});
+    if (table.engine->setFilter(filters)) {
+        table.filter = filters;
+    }
+    useColumns(table, usedColumns(table, table.sort, table.filter));
+    table.bump();
+}
+
 void ScreenCore::rowsTableChanged(RowsTable& table) {
     if (!table.invalidReported) {
         for (table::SortKey const& key : table.sort) {
@@ -524,8 +564,18 @@ void ScreenCore::storedRowsState(RowsTable& table, std::optional<std::string> co
     if (late && table.touched) {
         return;
     }
+    if (table.states != nullptr && table.stateKey) {
+        table.states->keepEarly(*table.stateKey, *start);
+    }
     // Fitted to what the node declares: its column parts, of the kinds their cells infer once they are in use.
     table.config.prepare(*start);
+    // A column no cell has told the kind of is a text column for now, which a number's or a day's filter does not fit.
+    table.heldFilter.reset();
+    if (start->filters &&
+        !std::ranges::all_of(usedColumns(table, {}, *start->filters),
+                             [&table](std::string const& column) { return table.source->kindKnown(column); })) {
+        table.heldFilter = std::exchange(start->filters, std::nullopt);
+    }
     table::FitReport fitted;
     table::StateDocument const document =
         table::fitState(std::move(*start), table.config.description().value_or(table::TableDescription{}), fitted);
@@ -558,7 +608,7 @@ void ScreenCore::storedRowsState(RowsTable& table, std::optional<std::string> co
     }
     if (document.view) {
         table.config.savedView = document.view;
-        table.config.viewShared = false;
+        table.config.viewShared = document.viewShared;
     }
     tablePoints(element);
     if (!late) {
@@ -791,6 +841,9 @@ void ScreenCore::storedCollectionState(RowsTable& table, std::optional<std::stri
     if (late && table.touched) {
         return;
     }
+    if (table.states != nullptr && table.stateKey) {
+        table.states->keepEarly(*table.stateKey, *start);
+    }
     // Fitted to the view document's columns, each of which sorts and filters.
     table::FitReport fitted;
     table::StateDocument const document =
@@ -814,7 +867,7 @@ void ScreenCore::storedCollectionState(RowsTable& table, std::optional<std::stri
     }
     if (document.view) {
         table.config.savedView = document.view;
-        table.config.viewShared = false;
+        table.config.viewShared = document.viewShared;
     }
     if (late) {
         return;

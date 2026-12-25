@@ -227,6 +227,8 @@ canonical body is the body's JSON with record fields in name order.
       `replace: true` set whatever order the owner and the cache acted in, and the cache dropping its
       last entry on the record does not unwatch it. `removeExtraWatch(record)` sends the `unwatch`
       unless an entry still holds the record. Events arrive through `deliverEvent` as any other.
+      `addExtraWatch(record, held)` calls `held` when the server holds the watch: the record may have changed since the
+      owner last read it.
 - **Open, partial and opaque entries.** The catalog's `ActionRecordInfo` carries, beside a record's key
   field and paths, `open` and `partial` (paths of members a holder of the record's rows declares through
   `openMembers()` and `partialMember()`, as a table's `Page` declares `awaiting`, `distinct` and
@@ -303,6 +305,15 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   is no `at`, or the value has no list at `at` — changes nothing and is reported once through
   `diagnostics()` at the mutation's `/optimistic` path, since it can never apply. It is checked when the
   run starts; before the query has a value there is nothing to miss.
+
+**A run goes to the instance its command started on.** The body and the
+instance the alias names are taken when the command starts, for every element of
+a `forEach` run, for one that waits its turn, and for an `upload` that sends
+its file first: the screen may show another record by the time the call is sent.
+A `changesInstance` reply marks the instance the call went to, whatever the alias
+names when it arrives. The session holds a sent call's channel until the call
+settles, so a screen that closes at once does not take a call still waiting for
+its bind with it.
 
 ## Relations
 
@@ -388,6 +399,10 @@ its target does not resolve, and when the host does not support it.
   fallback and a nested overlay are reset with it, and state a case declares returns to its `init`. A bound input
   follows its binding again, and an unbound one holds what it held when it was mounted, `false` for a checkbox and no
   value for every other input.
+- `resetPrefs` puts the named point back to its default, and with it the part of a table's state the point stands for:
+  a `columns` point with no default leaves the table its declared columns.
+- `signIn` and `signOut` clear what the session fetched. When the host refuses a `signIn`, the screen stays, so every
+  mounted query fetches again.
 - `close: self` is resolved by scope. The command's scope and its parents are walked to the first one a dialog or
   drawer owns (its content, `default`, `cancel` and actions all run there), and that overlay is closed as
   `close: <id>` closes it. A walk that reaches the screen's root scope asks the host's `closeSelf`, so a screen
@@ -405,6 +420,9 @@ its target does not resolve, and when the host does not support it.
   the same on every re-render. The command keys each candidate with its own enclosing row keys, as many as enclose
   the candidate, the innermost replaced by `row`'s value when it gives one, and focuses the candidate that is
   mounted. None mounted, or a `row` of `null`, is reported as `` `x` is not mounted `` and fails the command.
+  The command focuses at once, and once more behind the flush its batch ends with: a command before it may have shown
+  or enabled the target, or closed the dialog in front of it. It fails, and is reported, when the target is mounted in
+  neither.
 - `switchBackend` asks the host; a backend it does not list is reported. When the switch commits,
   `Session::backendChanged` runs, in one batch, every mounted screen's and the app root's `onBackendChange`, then
   marks every entry stale and refetches the mounted queries, and sets `{"env": "backend"}`; the command then
@@ -427,7 +445,8 @@ its target does not resolve, and when the host does not support it.
   with nothing referring to it: that is reported as ``upload: `m` is still running, so the uploaded file
   is not attached``, set as the transfer's `error`, and fails the command.
 - `download` to `preview` writes the local reference to the state it names. Of two previews into one state the
-  later one sent is shown: a reply that is not the latest preview's is never written, whatever order they arrive in.
+  later one sent is shown: a reply that is not the latest preview's is never written, whatever order they arrive in. A
+  preview the host never took overtakes none.
 - **Inline bytes.** `upload` with `"into": "bytes"` asks the host's `readFile` with the session's cap, refuses a
   reply over the cap even when the host did not, and runs the mutation with `as` (default `file`) set to the bytes
   in base64, and `nameAs` and `typeAs`, when given, to the file's name and media type; its transfer's `pending`,
@@ -439,6 +458,19 @@ its target does not resolve, and when the host does not support it.
   (`FieldSpec::bytes`) is held to the cap too (`field <name>: <n> bytes is over the <cap> inline cap`); any other
   field is not.
 - `retry` refetches the failed queries of the innermost boundary.
+
+**`retry` after a mutation or a watch.** A `retry` runs on the boundary its
+command was lowered in; one run from a mutation's `onSuccess` or `onError`, or a
+`watch`, has no lowering around it and takes the boundary its scope was lowered
+in.
+
+**`refetch` in a list of commands** reads the query's key as it is then: after a
+`set` that moved the key, it fetches the new key's value.
+
+**An element of another cell of the row.** The commands of a table's `cellMenu`
+and `onActivate`, and those of one cell, reach by id the elements in the other
+cells of the row they are run for. One that is not shown, a cell scrolled away,
+is reported and the command fails.
 
 ## Lowering
 
@@ -755,7 +787,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   non-null key, once a description is held, is located by one keyed fetch (`Table.<table>`, or a typed list
   action itself, `keys` the key, `columns` none, the table's sort and filters; `WindowRows::locate`), which stops
   the one an earlier key still has in flight; the reply's `indices[0]` is the row's view index, and `Table::highlight` becomes
-  `TableHighlight{key, row}`, which the mount scrolls to and marks. A reply with no row, and a `null` key, set it
+  `TableHighlight{key, row}`, which the mount scrolls to and marks, beside any selection and focus (a frame on Qt
+  Quick, `»` in the terminal's gutter). A reply with no row, and a `null` key, set it
   to nothing. A reset of the rows (a new sort or filter) clears it and locates the key again. It never changes
   the selection or the keyboard focus. An element in a column's `cell` is focused by the row the cell shows now
   (`RtScope::rowKeyNow`), since the mount rebinds a pooled cell to other rows.
@@ -886,7 +919,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   plain decimal text (an exact value with its declared places, a quantity with its unit), `json` as its JSON text,
   `bool` as a bool and `number` as a double. An event runs the node's `on.<event>` commands with its payload read as
   the declared type: `i:<int>`, `s:<text>`, or JSON text. The fallback is lowered too, with `props` bound, for a
-  backend that loads nothing.
+  backend that loads nothing. When the node gives a common key (`visible`, `sizing`, `tooltip`, `keys`, ...), a column
+  around the component carries it.
 - **A grid of a form.** A `table` with `form` and `field` lowers to `ui::makeFormGrid` over the form element's
   session and the named collection, made when the table is first lowered and kept in the table's element, so every
   mount of the table shows the same grid, its focus, its open editor, its layout, its sort and its filters. Its
@@ -1055,6 +1089,36 @@ covers cells only while the mount draws it, as a grid of a form's does ([view_tr
   beside that state, and its table menu has `Views`, as every persisted table's do. They have no
   element values and no events. A document the catalog lacks, one for another action, one that does not build, or
   a wizard step without a schema is reported and shown as a muted text naming the action.
+
+#### Values that follow the screen
+
+- **An input's text in another language.** When the session's formatting
+  changes, an input whose entry its value has taken shows the value again in the
+  new formatting. One still being typed in is left as typed.
+- **A form under a new `key`** never shows the record before: while its
+  `prefill` still carries the earlier key's value, or is null, the form is blank,
+  and it loads once the new record's own value is there.
+- **An automatic form's edit goes to the record it was made on.** An edit that
+  waits, for the submission in flight or for a Choice's options, keeps the
+  instance and the `with` it was made under, and is sent there though the form
+  shows another record by then ([`../forms/engine.md`](../forms/engine.md)).
+- **A collection or a wizard whose alias names another instance** starts over:
+  the rows, the open editor, the action waiting for a confirmation, the steps
+  done and what they collected were the earlier instance's. While the alias names
+  none, a collection lists nothing.
+- **A table's unsent edits outlive a new description.** When the model's
+  description changes, the committed cells not sent yet and the open editor's
+  text are handed to the grid mounted next, which drops only those of columns it
+  no longer has. A width, place, sort key or filter of a column that was missing
+  from a description comes back with the column; what a stored state filters on a
+  column the table never had is reported once and not applied.
+- **A reply that moves several keys** (`A` to `B` while `B` moves to `C`) is
+  applied as moves that all start from the rows as they were: focus, highlight,
+  selection, drafts and a view selection's exceptions each follow their own row.
+- **Two layouts of one switch.** An element of a case with the same `id`, kind,
+  names and held expressions as one in the switch's `default` is one element: its
+  draft, its open state and its errors are kept when the switch moves between the
+  two layouts, and a name outside the switch reads it in either.
 
 ### Charts
 
@@ -1451,3 +1515,30 @@ A chat turn says which instances the open screen holds, so an assistant can call
 and so is one of a nested scope: it is mounted per row or per opening, so it names no one instance.
 `DocumentScreenHost::chatContext(handle)` builds a `chat::TurnRequest` from them, with the screen's id, its params and
 its identity's canonical text.
+
+**A write that puts the value back is no draft.** `set` of an input's element value clears `edited`, and `set` reaches
+a member of a list's element by its index. `reset` of a dialog clears its `submitted`, its tables' selection and active
+row, its forms, collections and wizards too.
+
+**A mutation's runs after its screen closed.** The runs of a `serial` mutation that wait are sent although the screen
+that asked for them closes; nothing is left to hear their replies. An `offline: "queue"` run is counted once.
+
+**A command list that fails** stops where its rules say, and what it already did stays done; the failed command is
+reported with its path.
+
+**Reads and watches.** A query whose key changes while its fetch is under way keeps showing the value it had, marked as
+carried (`QueryRead::carried`), and fetches the new key; the reply for the old key is kept in the cache and not shown.
+A change that arrives while a watched value is being fetched makes the query fetch once more. After `switchBackend` the
+session watches everything it holds on the new backend.
+
+**`prefetch`** respects the `when` of the query it names and fetches nothing for a key that is `null`.
+
+**The order of a `reset`.** A `reset` puts each state back after the states its `init` reads, so an `init` reads the
+values the reset gives and never the ones it takes away.
+
+**A dialog's readiness** counts what its content shows: a `switch`'s `default` holds it back only while no case is
+shown, and a node under a false `visible` never does. A dialog opened again starts with no field touched, whether the
+document or its own state opens it.
+
+**A user's write.** A tab the person picks, a control of `customize` and a field of a `form` they change count as
+theirs for a `watch` with `source: "user"`, as an input's change does.

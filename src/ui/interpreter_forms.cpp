@@ -51,6 +51,10 @@ namespace {
     }
     if (auto const blankAs = text("blankAs")) {
         overlay.blankAs = *blankAs == "empty" ? forms::BlankAs::Empty : forms::BlankAs::Omit;
+        if (*blankAs != "empty" && *blankAs != "omit") {
+            scope.core.report(pointerAppend(part.path, "blankAs"),
+                              "`" + *blankAs + "` is not one of the values of `blankAs`");
+        }
     }
     return overlay;
 }
@@ -73,6 +77,22 @@ struct RuntimeDefinition {
     ValueRecord const* const record = schema.asRecord();
     if (record == nullptr) {
         return true;
+    }
+    // What a `$ref` names, and the branches of a nullable object, are read where they are written.
+    // NOLINTNEXTLINE(misc-no-recursion): a schema nests to a depth its loader already bounds.
+    auto const ordered = [](auto const& entry) { return everyPropertyOrdered(entry); };
+    if (auto const defs = record->find("$defs"); defs != record->end()) {
+        ValueRecord const* const named = defs->second.asRecord();
+        if (named != nullptr && !std::ranges::all_of(*named | std::views::values, ordered)) {
+            return false;
+        }
+    }
+    for (std::string_view const key : {"anyOf", "oneOf"}) {
+        auto const branches = record->find(key);
+        ValueList const* const list = branches == record->end() ? nullptr : branches->second.asList();
+        if (list != nullptr && !std::ranges::all_of(*list, ordered)) {
+            return false;
+        }
     }
     auto const found = record->find("properties");
     ValueRecord const* const properties = found == record->end() ? nullptr : found->second.asRecord();
@@ -139,27 +159,25 @@ struct RuntimeDefinition {
 ///        as the `DefinitionValues` member `into` names, which @p head opens, beside the members `with` gives when
 ///        the form submits.
 /// @param inner  The alias's submission.
-/// @param scope  The scope the form is declared in.
-/// @param node   The form.
+/// @param with   The value of the form's `with`, read for each submission; null without one.
+/// @param into   The member that holds the form's values.
 /// @param head   `"<into>":{"definition":...,"version":...,"fields":`.
 /// @param report Reports a `with` that gives no record, or gives `into`.
 /// @return The submission.
-[[nodiscard]] forms::Submitter definitionSubmits(forms::Submitter inner, RtScope& scope, DocNode const& node,
+[[nodiscard]] forms::Submitter definitionSubmits(forms::Submitter inner, std::function<Value()> with, std::string into,
                                                  std::string head, std::function<void(std::string const&)> report) {
-    return [inner = std::move(inner), &scope, with = node.prop("with"), into = std::string{node.name("into")},
-            head = std::move(head), report = std::move(report)](
-               std::string_view actionType, std::string const& fields) -> async::Completion<std::string> {
+    return [inner = std::move(inner), with = std::move(with), into = std::move(into), head = std::move(head),
+            report = std::move(report)](std::string_view actionType,
+                                        std::string const& fields) -> async::Completion<std::string> {
         ValueRecord members;
-        if (with) {
-            Value const given = scope.core.runtime().untracked([&] { return evalIn(scope, nullptr, with); });
-            if (ValueRecord const* const record = given.asRecord()) {
-                members = *record;
-            } else if (!given.isNull()) {
-                report("`with` gives a record of the action's other members; this value is not one");
-            }
-            if (members.erase(into) != 0) {
-                report("`with` gives `" + into + "`, which holds the form's values; it is left out");
-            }
+        Value const given = with();
+        if (ValueRecord const* const record = given.asRecord()) {
+            members = *record;
+        } else if (!given.isNull()) {
+            report("`with` gives a record of the action's other members; this value is not one");
+        }
+        if (members.erase(into) != 0) {
+            report("`with` gives `" + into + "`, which holds the form's values; it is left out");
         }
         std::string body = canonicalJson(Value{std::move(members)});
         body.pop_back();
@@ -176,11 +194,12 @@ struct RuntimeDefinition {
 }  // namespace
 
 [[nodiscard]] DetachedLower detachedLower(LowerCtx const& ctx) {
-    return DetachedLower{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = ctx.boundary};
+    return DetachedLower{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = ctx.boundary, .latest = ctx.latest};
 }
 
 [[nodiscard]] LowerCtx attached(DetachedLower const& held) {
-    return LowerCtx{.scope = held.scope.lock(), .bindings = held.bindings, .boundary = held.boundary};
+    DetachedLower const& now = held.latest != nullptr ? *held.latest : held;
+    return LowerCtx{.scope = now.scope.lock(), .bindings = now.bindings, .boundary = now.boundary};
 }
 
 // Builds the form's session when its element is declared, so its values can be read before the form is drawn.
@@ -252,16 +271,33 @@ void ScreenCore::wireForm(ElementState& element) {
         model = model->withSubmitMode(forms::SubmitMode::Automatic);
     }
     forms::Submitter submit = aliasSubmits(alias->model);
+    forms::FormSessionOptions options = engineOptions();
+    options.target = [this, model = alias->model] { return aliasTarget(model); };
     if (definition) {
         std::string head = canonicalJson(Value{std::string{node.name("into")}}) + R"(:{"definition":)" +
                            canonicalJson(Value{definition->id}) + R"(,"version":)" +
                            std::to_string(definition->version) + R"(,"fields":)";
-        submit = definitionSubmits(
-            std::move(submit), scope, node, std::move(head),
-            [this, path = pointerAppend(node.path, "with")](std::string const& message) { report(path, message); });
+        auto const wrap = [this, &node, head = std::move(head)](forms::Submitter inner, std::function<Value()> with) {
+            return definitionSubmits(std::move(inner), std::move(with), std::string{node.name("into")}, head,
+                                     [this, path = pointerAppend(node.path, "with")](std::string const& message) {
+                                         report(path, message);
+                                     });
+        };
+        auto const members = [this, &scope, with = node.prop("with")] {
+            return with ? runtime().untracked([&] { return evalIn(scope, nullptr, with); }) : Value{};
+        };
+        submit = wrap(std::move(submit), members);
+        // What `with` gives is the record's as much as the alias's instance is.
+        options.target = [this, model = alias->model, wrap, members] {
+            forms::SubmitTarget target = aliasTarget(model);
+            Value given = members();
+            target.id += '\n' + canonicalJson(given);
+            target.submit = wrap(std::move(target.submit), [given = std::move(given)] { return given; });
+            return target;
+        };
     }
     element.form = std::make_unique<forms::FormSession>(runtime(), *std::move(model), std::move(submit),
-                                                        aliasCalls(alias->model), engineOptions());
+                                                        aliasCalls(alias->model), std::move(options));
     followFormatting(element, scope);
     // A runtime schema's calculated fields are drawn and never evaluated: its action's body is not the form's.
     if (!definition) {
@@ -293,23 +329,48 @@ void ScreenCore::wireForm(ElementState& element) {
     if (ExprPtr const prefill = node.prop("prefill")) {
         // A prefill follows its expression. A value of the record being edited (the first value, or one under the
         // same `key`) keeps the fields the user changed; another record, a new `key`, or any later value of a form
-        // without one, loads every field.
+        // without one, loads every field. A value a query only carries from its key before is another record's: under
+        // a new `key` the form is blank until the record's own value is there.
         forms::FormSession* const form = element.form.get();
         struct Followed {
             bool loaded = false;
             Value key;
+            Value value;
+            BoundaryRuntime queries;
         };
         auto const followed = std::make_shared<Followed>();
-        scope.nodes.effect([this, &scope, prefill, key = node.prop("key"), form, followed] {
+        ExprPtr const key = node.prop("key");
+        {
+            QueryWalk walk;
+            walk.scope = &scope;
+            walk.boundary = &followed->queries;
+            ownQueriesOf(prefill, walk);
+        }
+        followed->key = runtime().untracked([&] { return key ? evalIn(scope, nullptr, key) : Value{}; });
+        element.followPrefill = [this, &scope, prefill, key, form, followed] {
             Value const value = evalIn(scope, nullptr, prefill);
-            if (value.isNull()) {
-                return;
+            Value const current = key ? evalIn(scope, nullptr, key) : Value{};
+            bool carried = false;
+            for (QueryRuntime const* const query : followed->queries.queries) {
+                carried = query->carried() || carried;
             }
             runtime().untracked([&] {
-                Value const current = key ? evalIn(scope, nullptr, key) : Value{};
-                bool const same = !followed->loaded || (key && current == followed->key);
-                followed->loaded = true;
+                bool const another = key && !(current == followed->key);
                 followed->key = current;
+                if (value.isNull() || carried) {
+                    if (another) {
+                        form->reset();
+                        followed->loaded = false;
+                    }
+                    return;
+                }
+                if (followed->loaded && !another && value == followed->value) {
+                    // Something else the expression reads changed: what the person typed since stays.
+                    return;
+                }
+                bool const same = !another && (key || !followed->loaded);
+                followed->loaded = true;
+                followed->value = value;
                 std::string const json = canonicalJson(value);
                 if (same) {
                     form->refill(json);
@@ -317,7 +378,13 @@ void ScreenCore::wireForm(ElementState& element) {
                     form->prefill(json);
                 }
             });
-        });
+        };
+        scope.nodes.effect([follow = element.followPrefill] { follow(); });
+        element.reload = [form, followed, follow = element.followPrefill] {
+            form->reset();
+            followed->loaded = false;
+            follow();
+        };
     }
 }
 
@@ -386,13 +453,16 @@ Node ScreenCore::lowerForm(DocNode const& node, LowerCtx const& ctx, ElementStat
     if (form == nullptr) {
         return ui::text(Text{.text = std::string{node.name("action")}, .role = TextRole::Muted});
     }
-    // The form's events, each run once per change of the count it watches.
-    auto const watch = [this, &ctx](Commands const* commands, auto count, auto payload) {
+    // The form's events, each run once per change of the count it watches. The element's own: the form is lowered
+    // again each time what holds it is shown again, and the effects of the lowering before end with it.
+    element->events = std::make_unique<reactive::Scope>(runtime(), ctx.scope->nodes.depth() + 1);
+    reactive::Scope& events = *element->events;
+    auto const watch = [this, &ctx, &events](Commands const* commands, auto count, auto payload) {
         if (commands == nullptr || commands->empty()) {
             return;
         }
         auto const seen = std::make_shared<std::uint64_t>(runtime().untracked(count));
-        ctx.scope->nodes.effect([this, held = detachedLower(ctx), commands, count, payload, seen] {
+        events.effect([this, held = detachedLower(ctx), commands, count, payload, seen] {
             std::uint64_t const now = count();
             if (now == *seen) {
                 return;
@@ -417,7 +487,7 @@ Node ScreenCore::lowerForm(DocNode const& node, LowerCtx const& ctx, ElementStat
         // Each failure is a new exception: run once per failure, with what a person may read of it.
         auto const seen =
             std::make_shared<std::exception_ptr>(runtime().untracked([form] { return form->lastError(); }));
-        ctx.scope->nodes.effect([this, held = detachedLower(ctx), onError, form, seen] {
+        events.effect([this, held = detachedLower(ctx), onError, form, seen] {
             std::exception_ptr const error = form->lastError();
             if (error == nullptr || error == *seen) {
                 return;
@@ -455,7 +525,14 @@ Node ScreenCore::lowerForm(DocNode const& node, LowerCtx const& ctx, ElementStat
                             slot->node = part;
                             slot->scope = element->scope;
                         }
-                        return formGridTable(*part, live, *slot, view.session(), view.state());
+                        return relabelled(
+                            *part, live, slot.get(),
+                            [this, detached, part, grid = slot.get(), form = &view.session(), array = &view.state()] {
+                                LowerCtx const now = attached(detached);
+                                return now.scope == nullptr
+                                           ? ui::text(Text{.text = array->path(), .role = TextRole::Muted})
+                                           : formGridTable(*part, now, *grid, *form, *array);
+                            });
                     });
             }
         }
@@ -486,9 +563,10 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
                 record.insert_or_assign(member->spec().name,
                                         encoding.has_value() && encoding->has_value() ? (*encoding)->value : Value{});
             }
+            Value const current{std::move(record)};
             Bindings bindings = live.bindings != nullptr ? *live.bindings : Bindings{};
-            bindings.push_back(Binding{.name = "row", .read = [record] { return Value{record}; }});
-            return std::pair{evalIn(*live.scope, &bindings, expr), live.scope->formatting()};
+            bindings.push_back(Binding{.name = "row", .read = [&current] { return current; }});
+            return std::pair{evalIn(*live.scope, &bindings, expr, &current), live.scope->formatting()};
         };
     };
     for (DocNodePtr const& column : part.partList("columns")) {
@@ -574,7 +652,11 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
     }
     if (columns.empty()) {
         for (forms::FieldSpec const& member : array.spec().children) {
-            columns.push_back(GridColumn{.id = member.name, .label = member.title, .field = member.name, .value = {}});
+            if (member.hidden) {
+                continue;
+            }
+            columns.push_back(
+                GridColumn{.id = member.name, .label = array.memberLabel(member), .field = member.name, .value = {}});
         }
     }
     gridOptions(part, ctx, options);
@@ -670,8 +752,8 @@ namespace {
     }
     if (prop == "errors") {
         return [state] {
-            std::optional<forms::FieldError> const& error = state->error().get();
-            return error.has_value() ? Value{ValueList{Value{error->message}}} : Value{ValueList{}};
+            std::optional<std::string> const message = state->shownError();
+            return message ? Value{ValueList{Value{*message}}} : Value{ValueList{}};
         };
     }
     if (prop == "readonly") {
@@ -720,9 +802,11 @@ void ScreenCore::changeField(forms::FieldState& state, forms::FieldSpec const& s
         return;
     }
     if (wire) {
-        if (auto edited = state.edit(*wire); !edited) {
-            wire = std::unexpected(edited.error());
-        }
+        state.userWrite([&] {
+            if (auto edited = state.edit(*wire); !edited) {
+                wire = std::unexpected(edited.error());
+            }
+        });
     }
     if (!wire) {
         report(path, "field " + spec.name + ": the component's change does not decode: " + wire.error());
@@ -786,31 +870,57 @@ forms::Submitter ScreenCore::aliasCalls(ModelAlias* alias) {
             promise.reject(std::make_exception_ptr(std::runtime_error{"the node's model alias is not bound"}));
             return std::move(failed);
         }
-        return channel->execute(std::string{actionId}, body, CallOptions{});
+        // The channel is held until the call settles: a screen that closes meanwhile lets go of the alias, and a call
+        // still waiting for the model to be bound would be dropped with it.
+        auto [relayed, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
+        auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
+        channel->execute(std::string{actionId}, body, CallOptions{})
+            .then([channel, settle](std::string const& reply) { settle->resolve(reply); })
+            .onError([channel, settle](std::exception_ptr const& error) { settle->reject(error); });
+        return std::move(relayed);
     };
 }
 
 // The calls of a form, collection or wizard: a success other than of @p read, the collection's own query, tells the
 // session, which applies the action's effects, as a mutation's success does.
 forms::Submitter ScreenCore::aliasSubmits(ModelAlias* alias, std::string read) {
-    return [this, alias, call = aliasCalls(alias), read = std::move(read)](
-               std::string_view actionId, std::string body) -> async::Completion<std::string> {
-        // The instance the call goes through, which a `changesInstance` reply marks whatever the alias names by then.
-        std::string token = runtime().untracked([&] { return alias->token->get(); });
-        async::Completion<std::string> completion = call(actionId, std::move(body));
+    return [this, alias, read = std::move(read)](std::string_view actionId,
+                                                 std::string body) -> async::Completion<std::string> {
+        return aliasTarget(alias, read).submit(actionId, std::move(body));
+    };
+}
+
+// The alias's submissions, all to the instance it names at this call.
+forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read) {
+    std::string token = runtime().untracked([&] { return alias->token->get(); });
+    forms::SubmitTarget target;
+    target.id = token;
+    // The token is the one the call goes through, which a `changesInstance` reply marks whatever the alias names by
+    // then.
+    target.submit = [this, typeId = alias->decl->type, channel = channelOf(*alias, *this), token = std::move(token),
+                     read = std::move(read)](std::string_view actionId,
+                                             std::string body) -> async::Completion<std::string> {
+        if (channel == nullptr) {
+            auto [failed, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
+            promise.reject(std::make_exception_ptr(std::runtime_error{"the node's model alias is not bound"}));
+            return std::move(failed);
+        }
+        async::Completion<std::string> completion = channel->execute(std::string{actionId}, body, CallOptions{});
         if (actionId != read) {
-            completion.then([this, alive = std::weak_ptr<bool>{_alive}, typeId = alias->decl->type,
-                             action = std::string{actionId}, token = std::move(token)](std::string const& reply) {
-                if (alive.expired()) {
+            // A reply after the screen closed still marks what the write staled: the session outlives the screen.
+            completion.then([live = &session, held = std::weak_ptr{session.callsInFlight()}, typeId,
+                             action = std::string{actionId}, token](std::string const& reply) {
+                if (held.expired()) {
                     return;
                 }
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
-                session.actionSucceeded(typeId, action, value ? *value : Value{}, ReplyUse::Applied, token);
+                live->actionSucceeded(typeId, action, value ? *value : Value{}, ReplyUse::Applied, token);
             });
         }
         return completion;
     };
+    return target;
 }
 
 // The session's locale, translations, display zone and date patterns, as every form the engine builds here reads them.
@@ -823,6 +933,12 @@ forms::FormSessionOptions ScreenCore::engineOptions() const {
     options.displayOffsetMinutes = format.utcOffsetMinutes;
     options.datePattern = format.datePattern;
     options.dateTimePattern = format.dateTimePattern;
+    options.userWrite = [this](std::function<void()> const& write) {
+        session.asUser([&] {
+            session.noteWrite();
+            write();
+        });
+    };
     return options;
 }
 
@@ -839,15 +955,15 @@ void ScreenCore::followFormatting(ElementState& element, RtScope& scope) {
         runtime().untracked([&] {
             render::NumericLocale const locale = withoutGrouping(format->numeric);
             if (form != nullptr) {
-                form->setFormat(locale, format->datePattern, format->dateTimePattern);
+                form->setFormat(locale, format->datePattern, format->dateTimePattern, format->utcOffsetMinutes);
                 form->setTranslations(format->translations, format->locale);
             }
             if (collection != nullptr) {
-                collection->setFormat(locale, format->datePattern, format->dateTimePattern);
+                collection->setFormat(locale, format->datePattern, format->dateTimePattern, format->utcOffsetMinutes);
                 collection->setTranslations(format->translations, format->locale);
             }
             if (wizard != nullptr) {
-                wizard->setFormat(locale, format->datePattern, format->dateTimePattern);
+                wizard->setFormat(locale, format->datePattern, format->dateTimePattern, format->utcOffsetMinutes);
                 wizard->setTranslations(format->translations, format->locale);
             }
             *held = format;
@@ -878,6 +994,21 @@ void ScreenCore::wireComposite(ElementState& element) {
     }
     forms::SchemaLookup const schemas = catalog.schema ? forms::SchemaLookup{catalog.schema} : forms::SchemaLookup{};
     forms::Submitter const call = aliasCalls(alias->model);
+    auto const tokenNow = [this, model = alias->model] {
+        return runtime().untracked([&] { return model->token->get(); });
+    };
+    // Another instance's records are not these: what the session holds of the earlier one goes, unsent.
+    auto const followInstance = [this, &scope, model = alias->model, held = std::make_shared<std::string>(tokenNow())](
+                                    std::function<void(bool bound)> restart) {
+        scope.nodes.effect([this, model, held, restart = std::move(restart)] {
+            std::string const token = model->token->get();
+            if (token == *held) {
+                return;
+            }
+            *held = token;
+            runtime().untracked([&] { restart(!token.empty()); });
+        });
+    };
     if (collection) {
         auto model = forms::CollectionModel::fromSchema(*document);
         if (!model) {
@@ -892,9 +1023,10 @@ void ScreenCore::wireComposite(ElementState& element) {
         std::string query{model->query()};
         element.collection = std::make_unique<forms::CollectionSession>(runtime(), *std::move(model), schemas,
                                                                         aliasSubmits(alias->model, std::move(query)),
-                                                                        call, engineOptions());
+                                                                        call, engineOptions(), !tokenNow().empty());
         followFormatting(element, scope);
         wireCollectionTable(element, alias->model->decl->type);
+        followInstance([session = element.collection.get()](bool bound) { session->restart(bound); });
         return;
     }
     // The wizard's id, the stem of its translation keys, is the action it starts with.
@@ -913,6 +1045,7 @@ void ScreenCore::wireComposite(ElementState& element) {
         element.wizard = std::make_unique<forms::WizardSession>(runtime(), *std::move(model), schemas,
                                                                 aliasSubmits(alias->model), call, engineOptions());
         followFormatting(element, scope);
+        followInstance([session = element.wizard.get()](bool /*bound*/) { session->restart(); });
     } catch (std::invalid_argument const& error) {
         report(node.path, error.what());
     }
@@ -986,11 +1119,34 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
     int const bodyGap =
         node.prop("gap") ? static_cast<int>(intOf(once(ctx, node.prop("gap")), kDialogGap)) : kDialogGap;
     LayoutHints const bodyHints = holderHints(bodyContent, node.scope ? &*node.scope : nullptr, ctx);
+    // The two keys again for the overlay itself, in the scope of the opening on show: with nothing focusable inside
+    // it, they reach it alone.
+    auto const opened = std::make_shared<std::weak_ptr<RtScope>>();
+    auto const overlayKeys = [this, &node, ctx, bodyGap, opened](Common& common) {
+        for (auto const& [event, chord] : {std::pair{"default", "Enter"}, std::pair{"cancel", "Esc"}}) {
+            if (Commands const* const commands = node.event(event)) {
+                common.keys.push_back(KeyBinding{.chord = chord, .onPress = [this, ctx, bodyGap, opened, commands] {
+                                                     if (auto const inner = opened->lock()) {
+                                                         runEvent(commands,
+                                                                  LowerCtx{.scope = inner,
+                                                                           .bindings = ctx.bindings,
+                                                                           .boundary = ctx.boundary,
+                                                                           .listGap = bodyGap},
+                                                                  Value{});
+                                                     }
+                                                 }});
+            }
+        }
+    };
     Node body = lazy(
-        [this, ctx, &node, element, bodyGap] -> Node {
+        [this, ctx, &node, element, bodyGap, opened] -> Node {
             auto const inner = std::make_shared<RtScope>(*this, ctx.scope, nullptr, ctx.scope->nodes.depth() + 2);
             inner->owner = element;
+            inner->boundary = ctx.boundary;
             addPending(1);
+            // Fields built for this opening were neither touched nor submitted; the `open` command clears the flag of
+            // a dialog that owns its `open`, which a bound one never runs.
+            element->submitted.set(false);
             inner->submitted = &element->submitted;
             inner->showErrors = std::string{node.name("showErrors")};
             std::vector<DocNode const*> content;
@@ -1021,11 +1177,6 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
             for (DocNode const* const child : content) {
                 children.push_back(lower(*child, innerCtx));
             }
-            // The overlay's actions end its scoped content, so they bind in its scope; the mount puts them in its
-            // footer.
-            if (ActionModels actions = lowerActionParts(node.partList("actions"), innerCtx); !actions.empty()) {
-                children.push_back(actionBarOf(std::move(actions)));
-            }
             std::vector<KeyBinding> keys;
             if (Commands const* const commands = node.event("default")) {
                 keys.push_back(KeyBinding{
@@ -1039,6 +1190,12 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
                     .onPress = [this, innerCtx, commands] { runEvent(commands, innerCtx, Value{}); },
                 });
             }
+            // The overlay's actions end its scoped content, so they bind in its scope; the mount puts them in its
+            // footer, outside the content, so the footer has the same two keys.
+            if (ActionModels actions = lowerActionParts(node.partList("actions"), innerCtx); !actions.empty()) {
+                children.push_back(actionBarOf(std::move(actions), keys));
+            }
+            *opened = inner;
             fillHolder(children, node.path);
             return holding(std::move(children), inner, std::move(keys), bodyGap);
         },
@@ -1051,14 +1208,17 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
         runEvent(commands, ctx, Value{});
     };
     if (node.kind == "drawer") {
-        ExprPtr const side = node.prop("side");
+        std::string side = node.prop("side") ? textOf(once(ctx, node.prop("side")), ctx.scope->formatting()) : "";
+        if (!side.empty() && side != "start" && side != "end") {
+            report(pointerAppend(node.path, "side"), "`" + side + "` is not one of the values of `side`");
+        }
         Drawer spec{
             .open = std::move(open),
             .title = bindProp<std::string>(ctx, node.prop("title"), std::string{}, stringOf),
             .description = bindProp<std::string>(ctx, node.prop("description"), std::string{}, stringOf),
             .child = std::move(body),
             .onDismiss = std::move(onDismiss),
-            .side = side && textOf(once(ctx, side), ctx.scope->formatting()) == "start" ? Side::Start : Side::End,
+            .side = side == "start" ? Side::Start : Side::End,
             .headNote = bindProp<std::string>(ctx, node.prop("headNote"), std::string{}, stringOf),
             .footerNote = bindProp<std::string>(ctx, node.prop("footerNote"), std::string{}, stringOf),
             .closeButton = bindProp<bool>(ctx, node.prop("closeButton"), false, boolOf),
@@ -1067,7 +1227,9 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
         if (ExprPtr const spans = node.prop("descriptionSpans")) {
             spec.descriptionSpans = spansProp(ctx, spans);
         }
+        spec.opening = [element] { return element->openings.get(); };
         commonOf(node, ctx, element, spec.common);
+        overlayKeys(spec.common);
         return ui::drawer(std::move(spec));
     }
     Dialog spec{
@@ -1086,7 +1248,9 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
     if (ExprPtr const spans = node.prop("descriptionSpans")) {
         spec.descriptionSpans = spansProp(ctx, spans);
     }
+    spec.opening = [element] { return element->openings.get(); };
     commonOf(node, ctx, element, spec.common);
+    overlayKeys(spec.common);
     return ui::dialog(std::move(spec));
 }
 
@@ -1109,6 +1273,8 @@ Node ScreenCore::lowerSwitch(DocNode const& node, LowerCtx const& ctx) {
                     auto const inner =
                         std::make_shared<RtScope>(*this, ctx.scope, nullptr, ctx.scope->nodes.depth() + 2);
                     inner->holder = &node;
+                    inner->casePart = casePart;
+                    inner->boundary = ctx.boundary;
                     std::vector<DocNode const*> content;
                     for (DocNodePtr const& child : casePart->nodes("children")) {
                         content.push_back(child.get());
@@ -1217,13 +1383,14 @@ Node ScreenCore::lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementStat
     }
     spec.onSelect = [this, ctx, onChoose, ids, picked, controlled, element](std::size_t index) {
         if (!controlled) {
-            if (element != nullptr) {
-                if (index < ids->size()) {
+            session.asUser([&] {
+                session.noteWrite();
+                if (element == nullptr) {
+                    picked->set(index);
+                } else if (index < ids->size()) {
                     element->draft.set(Value{ids->at(index)});
                 }
-            } else {
-                picked->set(index);
-            }
+            });
         }
         if (onChoose != nullptr && index < ids->size()) {
             runEvent(onChoose, ctx, Value{ids->at(index)});
@@ -1277,11 +1444,23 @@ bool ScreenCore::focusTarget(Command const& command, RtScope const& scope, Bindi
 
 std::shared_ptr<RtScope> ScreenCore::rowScope(DocNode const& node, LowerCtx const& ctx,
                                               reactive::Signal<Value> const& row,
-                                              std::vector<DocNode const*> const& content, std::string key) {
+                                              std::vector<DocNode const*> const& content, std::string key,
+                                              std::function<void(std::string_view field)> const* onMissing) {
     auto scope = std::make_shared<RtScope>(*this, ctx.scope, &row, ctx.scope->nodes.depth() + 2);
     scope->rowKey = std::move(key);
     scope->holder = &node;
-    declare(*scope, node.scope ? &*node.scope : nullptr, content, {});
+    scope->boundary = ctx.boundary;
+    scope->onMissingRowField = onMissing;
+    // The node's events that run in a row name what the row's scope declares, a transfer among it.
+    std::vector<Commands const*> inner;
+    KindSpec const* const spec = findKind(node.kind, false);
+    for (auto const& [event, list] : node.events) {
+        KeySpec const* const keyed = spec == nullptr ? nullptr : keySpec(*spec, event);
+        if (keyed != nullptr && (keyed->flags & kInner) != 0) {
+            inner.push_back(&list);
+        }
+    }
+    declare(*scope, node.scope ? &*node.scope : nullptr, content, inner);
     return scope;
 }
 

@@ -218,6 +218,10 @@ private:
         std::optional<CatalogReply> catalog;
         // Model ids: a private instance by model type, a shared one by model type and key.
         std::map<std::string, std::uint64_t, std::less<>> privateIds;
+        /// A registration under way: the model type, the key of a shared instance, and the connection it is made on.
+        using Registration = std::tuple<std::string, std::optional<std::string>, std::uint64_t>;
+        std::map<Registration, std::vector<std::function<void(std::expected<std::uint64_t, std::string>)>>>
+            registering;
         std::map<std::pair<std::string, std::string>, std::uint64_t> sharedIds;
 
         // The schemas of every model a permitted action belongs to, gathered for one tool list.
@@ -600,26 +604,47 @@ private:
                 then(*cached);
                 return;
             }
+            // Calls that arrive before the instance is registered wait for that one registration.
+            Registration const which{type, key, generation};
+            {
+                std::scoped_lock const lock{self->mutex};
+                auto& waiting = self->registering[which];
+                waiting.push_back(std::move(then));
+                if (waiting.size() > 1) {
+                    return;
+                }
+            }
+            auto const settle = [self, which](std::expected<std::uint64_t, std::string> const& outcome) {
+                std::vector<std::function<void(std::expected<std::uint64_t, std::string>)>> waiting;
+                {
+                    std::scoped_lock const lock{self->mutex};
+                    if (auto held = self->registering.extract(which); !held.empty()) {
+                        waiting = std::move(held.mapped());
+                    }
+                }
+                for (auto const& each : waiting) {
+                    each(outcome);
+                }
+            };
             wire::Envelope request = key ? wire::makeRegisterShared(type, *key) : wire::makeRegister(type);
-            send(self, std::move(request),
-                 [self, generation, type, key, then = std::move(then)](wire::Envelope const& reply) {
-                     if (reply.kind != "ok" || reply.modelId == 0) {
-                         then(std::unexpected(reply.message.empty() ? std::string{"the instance was not registered"}
-                                                                    : reply.message));
-                         return;
-                     }
-                     {
-                         std::scoped_lock const lock{self->mutex};
-                         if (self->generation == generation) {
-                             if (key) {
-                                 self->sharedIds.insert_or_assign(std::pair{type, *key}, reply.modelId);
-                             } else {
-                                 self->privateIds.insert_or_assign(type, reply.modelId);
-                             }
-                         }
-                     }
-                     then(reply.modelId);
-                 });
+            send(self, std::move(request), [self, generation, type, key, settle](wire::Envelope const& reply) {
+                if (reply.kind != "ok" || reply.modelId == 0) {
+                    settle(std::unexpected(reply.message.empty() ? std::string{"the instance was not registered"}
+                                                                 : reply.message));
+                    return;
+                }
+                {
+                    std::scoped_lock const lock{self->mutex};
+                    if (self->generation == generation) {
+                        if (key) {
+                            self->sharedIds.insert_or_assign(std::pair{type, *key}, reply.modelId);
+                        } else {
+                            self->privateIds.insert_or_assign(type, reply.modelId);
+                        }
+                    }
+                }
+                settle(reply.modelId);
+            });
         }
 
         [[nodiscard]] static std::optional<std::string> instanceKey(Json const* value) {
@@ -627,7 +652,8 @@ private:
                 return std::nullopt;
             }
             if (auto const* const text = std::get_if<std::string>(&value->data)) {
-                return *text;
+                // The server makes a private instance for an empty key.
+                return text->empty() ? std::nullopt : std::optional<std::string>{*text};
             }
             return write(*value);
         }
