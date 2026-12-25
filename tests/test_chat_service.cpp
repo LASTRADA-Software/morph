@@ -983,7 +983,8 @@ TEST_CASE("end_of_chat_stops_the_turn_and_ends_the_conversations", "[chat][conve
     auto const endReply = rig.call(std::move(end), cid);
     REQUIRE(endReply.kind == "ok");
     CHECK(morph::testing::waitUntil([&] { return rig.fake->cancelled() == 1; }));
-    CHECK(rig.finished(running, cid).status == chat::TurnStatus::Cancelled);
+    // The person's finished turns go with their conversations, the one just stopped too.
+    CHECK(rig.state(running, cid).turnId == 0);
     rig.fake->release();
     rig.fake->script(chat::Response{.text = "fresh", .calls = {}, .opaque = {}});
     static_cast<void>(rig.finished(rig.start(Rig::turnOn(id, "third"), cid), cid));

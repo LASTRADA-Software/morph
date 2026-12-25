@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -15,10 +16,12 @@
 #include <utility>
 #include <vector>
 
+#include "../../core/logger.hpp"
 #include "../../core/wire.hpp"
 #include "../../session/session.hpp"
 #include "../base64.hpp"
 #include "../service_client.hpp"
+#include "conversations.hpp"
 #include "dictation.hpp"
 #include "protocol.hpp"
 
@@ -69,6 +72,11 @@ public:
     ChatClient(Exchange exchange, std::function<session::Context()> session, std::function<void()> changed)
         : _exchange{std::move(exchange)}, _session{std::move(session)}, _changed{std::move(changed)} {}
 
+    /// @brief Sets the sentence shown for a request that never got an answer, in the application's language; without
+    ///        it the exchange's own is shown.
+    /// @param worded Makes the sentence; read at each failure.
+    void onUndelivered(std::function<std::string()> worded) { _undelivered = std::move(worded); }
+
     ChatClient(ChatClient const&) = delete;
     ChatClient& operator=(ChatClient const&) = delete;
     ChatClient(ChatClient&&) = delete;
@@ -81,8 +89,12 @@ public:
         send(std::string{kStateKind}, "{}", [this](ExchangeReply const& reply) {
             _available = reply.has_value() && reply->kind == "ok";
             _dictation.reset();
+            _maxDraftBytes = ChatLimits{}.maxDraftBytes;
             if (_available) {
                 auto const state = readTurnState(reply->body);
+                if (state && state->maxDraftBytes) {
+                    _maxDraftBytes = static_cast<std::size_t>(*state->maxDraftBytes);
+                }
                 if (state && state->dictation && state->dictation->maxSeconds > 0 && state->dictation->maxBytes > 0) {
                     _dictation = DictationLimits{
                         .maxSeconds = std::chrono::seconds{static_cast<std::int64_t>(state->dictation->maxSeconds)},
@@ -96,6 +108,27 @@ public:
     /// @brief Whether the last probe found a chat.
     /// @return Whether it did.
     [[nodiscard]] bool available() const noexcept { return _available; }
+
+    /// @brief The longest draft the server takes with a message, from the last probe's answer.
+    /// @return The bytes; the default limit until a probe answered.
+    [[nodiscard]] std::size_t maxDraftBytes() const noexcept { return _maxDraftBytes; }
+
+    /// @brief A message the server refused, so whoever took it from the person can give it back.
+    struct Refused {
+        /// @brief Counts the refusals, so the same text refused twice is two.
+        std::uint64_t seq = 0;
+        /// @brief The message as it was sent.
+        std::string text;
+    };
+
+    /// @brief The last message no turn was started for.
+    /// @return It; `seq` 0 while there is none.
+    [[nodiscard]] Refused const& lastRefused() const noexcept { return _refused; }
+
+    /// @brief Tells the client which connection it is on, so a reconnect ends only what ran on an earlier one: a
+    ///        message sent while there was no connection is sent, and may be answered, before the reconnect is heard.
+    /// @param connection Counts the connections; empty for a client that hears of every reconnect at once.
+    void onConnection(std::function<std::uint64_t()> connection) { _connection = std::move(connection); }
 
     /// @brief The dictation the last probe found offered.
     /// @return Its bounds, or nothing when the server offers none.
@@ -118,7 +151,7 @@ public:
             return;
         }
         std::uint64_t const seq = ++_transcribeSeq;
-        _transcribing = Transcribing{.seq = seq, .id = 0, .done = std::move(done)};
+        _transcribing = Transcribing{.seq = seq, .id = 0, .connection = 0, .done = std::move(done)};
         TranscribeRequest const request{.audio = ui::detail::base64Encode(wav),
                                         .mediaType = std::string{kDictationMediaType},
                                         .language = std::move(language)};
@@ -153,7 +186,8 @@ public:
         Conversation& conversation = _conversations[_selected];
         conversation.push_back(Entry{.kind = "user", .text = request.text, .arguments = {}, .ok = false});
         std::uint64_t const start = ++_startSeq;
-        _active = Active{.key = _selected, .base = conversation.size(), .origin = origin, .start = start};
+        _active = Active{
+            .key = _selected, .base = conversation.size(), .origin = origin, .start = start, .said = request.text};
         notify();
         send(std::string{kTurnKind}, writeMessage(request),
              [this, start](ExchangeReply const& reply) { accepted(start, reply); });
@@ -179,6 +213,7 @@ public:
         }
         _conversations.clear();
         _dictation.reset();
+        _refused = Refused{.seq = _refused.seq, .text = {}};
         notify();
     }
 
@@ -196,6 +231,16 @@ public:
         });
         // The analyzer loses track of the temporary std::function here; `send` moves it into a callback that owns it.
         // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+    }
+
+    /// @brief Hands the chat to another session on the same connection: ends what runs on the server under the session
+    ///        before, whose turn and dictation the next one could neither see nor stop, and forgets the conversations.
+    void handOver() {
+        if (_active || _transcribing) {
+            end({});
+        } else {
+            forget();
+        }
     }
 
     /// @brief Selects which conversation `entries` shows.
@@ -235,38 +280,34 @@ public:
             return;
         }
         _active->seq = read->seq;
-        if (read->kind == "text") {
-            // A piece joins the text before it unless a tool call came between, or the server said a round began.
-            if (read->newRound || _active->parts.empty() || _active->parts.back().kind != "text") {
-                _active->parts.push_back(TurnPart{.kind = "text", .text = read->text, .step = {}});
-            } else {
-                _active->parts.back().text += read->text;
-            }
-        } else if (read->kind == "tool") {
-            _active->parts.push_back(TurnPart{
-                .kind = "tool",
-                .text = {},
-                .step = ToolStep{.name = read->text, .ok = read->ok, .message = {}, .arguments = read->arguments}});
-        } else if (read->kind == "draft") {
-            hand(*_active, read->text);
+        if (_active->reads > 0) {
+            _active->during.push_back(*read);
+        }
+        if (read->kind == "draft") {
+            _active->draft = read->text;
             return;
-        } else {
+        }
+        if (read->kind != "text" && read->kind != "tool") {
             _active->ended = true;
             readState();
             return;
         }
+        apply(*_active, *read);
         show(*_active);
     }
 
     /// @brief Tells the client its connection was replaced. A running turn ended with the old connection, since a new
     ///        one has new instance ids; what was shown stays, and the conversation goes on from the next turn.
     void reconnected() {
-        if (_active) {
+        std::optional<std::uint64_t> const now = _connection ? std::optional{_connection()} : std::nullopt;
+        // What the server has not accepted yet is not on any connection: a request that went with the old one is
+        // answered with a failure, and one held for the next is sent on it.
+        if (_active && _active->turnId != 0 && (!now || _active->connection != *now)) {
             _active->error = "the connection was lost, so this turn stopped";
             show(*_active);
-            _active.reset();
+            settle();
         }
-        if (_transcribing) {
+        if (_transcribing && _transcribing->id != 0 && (!now || _transcribing->connection != *now)) {
             transcribed(std::unexpected(std::string{"the connection was lost, so the dictation stopped"}));
         }
         probe();
@@ -299,18 +340,30 @@ private:
         std::string error;
         // What `send` was given; handed back with each draft.
         std::uint64_t origin = 0;
-        // The last draft handed on, so the event and the state that both carry it deliver it once.
-        std::optional<std::string> handed;
+        // The last draft the server accepted, handed on when the turn ends: mounting it replaces the screen, whose
+        // model instances the turn's tools still call.
+        std::optional<std::string> draft;
+        // The `seq` of the last state read.
+        std::uint64_t read = 0;
+        // How many reads of the state are out, and the events that came meanwhile: a read answers with the turn as
+        // it was, and the events after that are applied to it again.
+        std::size_t reads = 0;
+        std::vector<TurnEvent> during;
+        // The connection it was accepted on, by `onConnection`.
+        std::uint64_t connection = 0;
         // Which `send` started it. A start still unanswered when its turn was let go - on a reconnect or on `end` -
         // can be answered after the next turn started, and that answer is not this turn's.
         std::uint64_t start = 0;
+        // What the person said.
+        std::string said;
         // Whether the server announced the turn's end, which it does once: the read that follows is then the only
         // way the turn ends, and failed reads of it are counted.
         bool ended = false;
-        int failedEndReads = 0;
+        // Failed reads of its state in a row.
+        int failedReads = 0;
     };
 
-    // How many reads of an ended turn's state may fail before the turn ends with the last one's reason.
+    // How many reads of a turn's state in a row may fail before no more are made.
     static constexpr int kEndReads = 3;
 
     // The transcription waiting for its text. `seq` tells this one's accept from an earlier one's; `id` is 0 until
@@ -318,6 +371,8 @@ private:
     struct Transcribing {
         std::uint64_t seq = 0;
         std::uint64_t id = 0;
+        // The connection it was accepted on, by `onConnection`.
+        std::uint64_t connection = 0;
         std::function<void(std::expected<std::string, std::string>)> done;
     };
 
@@ -336,6 +391,7 @@ private:
             return;
         }
         _transcribing->id = read->id;
+        _transcribing->connection = _connection ? _connection() : 0;
         readTranscription();
     }
 
@@ -388,13 +444,11 @@ private:
         }
     }
 
-    // Hands a draft on unless this turn already did.
-    void hand(Active& active, std::string const& document) {
-        if (active.handed == document || !_onDraft) {
-            active.handed = document;
+    // Hands a turn's draft on.
+    void hand(Active const& active, std::string const& document) {
+        if (!_onDraft) {
             return;
         }
-        active.handed = document;
         _onDraft(DraftProposal{.screenId = active.key.first,
                                .identity = active.key.second,
                                .origin = active.origin,
@@ -413,16 +467,22 @@ private:
         request.kind = std::move(kind);
         request.body = std::move(body);
         request.session = _session ? _session() : session::Context{};
-        auto answer = [alive = std::weak_ptr<bool>{_alive}, then = std::move(then)](ExchangeReply const& reply) {
-            if (!alive.expired()) {
-                then(reply);
+        auto answer = [this, alive = std::weak_ptr<bool>{_alive}, then = std::move(then)](ExchangeReply const& reply) {
+            if (alive.expired()) {
+                return;
             }
+            if (!reply && _undelivered) {
+                then(std::unexpected(_undelivered()));
+                return;
+            }
+            then(reply);
         };
         // A transport that throws rather than answers is one more failed exchange: a sign-out waits on this answer.
         try {
             _exchange(std::move(request), answer);
         } catch (std::exception const& error) {
-            answer(std::unexpected(std::string{error.what()}));
+            log::logWarn("[chat] a request was not sent: {}", error.what());
+            answer(std::unexpected(std::string{"the request was not delivered"}));
         }
     }
 
@@ -439,13 +499,48 @@ private:
             refused(*_active, read.error());
             return;
         }
+        if (read->turnId == 0) {
+            refused(*_active, "the chat turn's reply names no turn");
+            return;
+        }
         _active->turnId = read->turnId;
+        _active->connection = _connection ? _connection() : 0;
         readState();
+    }
+
+    // Adds what a `text` or `tool` event tells to the turn's parts.
+    static void apply(Active& active, TurnEvent const& event) {
+        if (event.kind == "tool") {
+            active.parts.push_back(TurnPart{
+                .kind = "tool",
+                .text = {},
+                .step = ToolStep{.name = event.text, .ok = event.ok, .message = {}, .arguments = event.arguments}});
+        } else if (event.kind == "text") {
+            // A piece joins the text before it unless a tool call came between, or the server said a round began.
+            if (event.newRound || active.parts.empty() || active.parts.back().kind != "text") {
+                active.parts.push_back(TurnPart{.kind = "text", .text = event.text, .step = {}});
+            } else {
+                active.parts.back().text += event.text;
+            }
+        }
+    }
+
+    // Ends the running turn here: it is let go before its draft is handed on, which may start another.
+    void settle() {
+        if (!_active) {
+            return;
+        }
+        Active const ended = *std::exchange(_active, std::nullopt);
+        if (ended.draft) {
+            hand(ended, *ended.draft);
+        }
+        notify();
     }
 
     void refused(Active& active, std::string reason) {
         active.error = std::move(reason);
         show(active);
+        _refused = Refused{.seq = _refused.seq + 1, .text = std::move(active.said)};
         _active.reset();
         notify();
     }
@@ -455,6 +550,7 @@ private:
             return;
         }
         std::uint64_t const turnId = _active->turnId;
+        ++_active->reads;
         send(std::string{kStateKind}, writeMessage(StateRequest{.turnId = turnId}),
              [this, turnId](ExchangeReply const& reply) { stateRead(turnId, reply); });
     }
@@ -462,6 +558,10 @@ private:
     void stateRead(std::uint64_t turnId, ExchangeReply const& reply) {
         if (!_active || _active->turnId != turnId) {
             return;
+        }
+        std::vector<TurnEvent> const during = _active->during;
+        if (_active->reads > 0 && --_active->reads == 0) {
+            _active->during.clear();
         }
         if (!reply || reply->kind != "ok") {
             endReadFailed(reply ? reply->message : reply.error());
@@ -472,7 +572,19 @@ private:
             endReadFailed(state.error());
             return;
         }
-        _active->seq = state->seq;
+        if (state->turnId != turnId) {
+            // The server keeps a few finished turns of a person: this one ended and no read will tell how.
+            _active->error = "the server no longer holds this turn, so its end is not known";
+            show(*_active);
+            settle();
+            return;
+        }
+        // An earlier read's answer: a later one was shown already.
+        if (state->seq < _active->read && state->status == TurnStatus::Running) {
+            return;
+        }
+        _active->failedReads = 0;
+        _active->read = state->seq;
         _active->error = state->error;
         _active->parts = state->parts;
         if (_active->parts.empty()) {
@@ -484,32 +596,42 @@ private:
                 _active->parts.push_back(TurnPart{.kind = "text", .text = state->text, .step = {}});
             }
         }
-        bool const running = state->status == TurnStatus::Running;
-        show(*_active);
-        if (_active && state->draft) {
-            hand(*_active, *state->draft);
+        if (state->draft) {
+            _active->draft = state->draft;
         }
-        if (!running && _active) {
-            _active.reset();
-            notify();
+        // The events the answer does not cover came while it was on its way.
+        for (TurnEvent const& event : during) {
+            if (event.seq > state->seq) {
+                apply(*_active, event);
+                if (event.kind == "draft") {
+                    _active->draft = event.text;
+                }
+            }
+        }
+        _active->seq = std::max(_active->seq, state->seq);
+        show(*_active);
+        // `show` tells the host, which may have let the turn go.
+        if (_active && state->status != TurnStatus::Running) {
+            settle();
         }
     }
 
-    // A read of the running turn's state failed. While the server has not announced the end, the next event reads
-    // again; after the end no event comes, so the read is repeated, and past `kEndReads` failures the turn ends with
-    // the reason, rather than running on with its last text missing.
+    // A read of the running turn's state failed, so it is made again: the event that asked for it may have been the
+    // turn's last. Past `kEndReads` failures in a row a turn whose end was announced ends with the reason, rather than
+    // running on with its last text missing; any other waits for its next event.
     void endReadFailed(std::string reason) {
-        if (!_active->ended) {
+        if (++_active->failedReads < kEndReads) {
+            readState();
             return;
         }
-        if (++_active->failedEndReads < kEndReads) {
-            readState();
+        // Without an announced end the turn may still run, and its next event reads it.
+        if (!_active->ended) {
+            _active->failedReads = 0;
             return;
         }
         _active->error = "the end of this turn could not be read: " + reason;
         show(*_active);
-        _active.reset();
-        notify();
+        settle();
     }
 
     // Redraws the running turn's entries. Notes added since the turn began are the client's own lines: they are kept,
@@ -543,6 +665,7 @@ private:
     Exchange _exchange;
     std::function<session::Context()> _session;
     std::function<void()> _changed;
+    std::function<std::string()> _undelivered;
     std::function<void(DraftProposal const&)> _onDraft;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     std::map<Key, Conversation> _conversations;
@@ -550,6 +673,9 @@ private:
     std::optional<Active> _active;
     bool _available = false;
     std::optional<DictationLimits> _dictation;
+    std::size_t _maxDraftBytes = ChatLimits{}.maxDraftBytes;
+    Refused _refused;
+    std::function<std::uint64_t()> _connection;
     std::optional<Transcribing> _transcribing;
     std::uint64_t _transcribeSeq = 0;
     std::uint64_t _startSeq = 0;
