@@ -285,6 +285,11 @@ TEST_CASE("cov cell format: operandOf writes each cell kind as the text a filter
     CHECK_FALSE(operandOf(Cell{overflowing}, column(ColumnKind::Quantity)).has_value());
     CHECK(operandOf(Cell{morph::table::Measure{.amount = dec("2.5"), .unit = units.kg}}, column(ColumnKind::Measure),
                     shown) == "2.5 kg");
+    // An amount finer than its places is written in full: rounded, it would select another row.
+    morph::math::Rational const quarter{morph::math::Numerator{5}, morph::math::Denominator{8},
+                                        morph::math::DecimalPlaces{1}};
+    CHECK(operandOf(Cell{morph::table::Measure{.amount = quarter, .unit = units.kg}}, column(ColumnKind::Measure),
+                    shown) == "0.625 kg");
     CHECK_FALSE(operandOf(Cell{std::string{"abc"}}, column(ColumnKind::Integer)).has_value());
 }
 

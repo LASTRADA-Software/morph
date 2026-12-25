@@ -8,6 +8,7 @@
 #include <functional>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/signal.hpp>
+#include <morph/testing/owner_probe_recorder.hpp>
 #include <morph/testing/step_executor.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/testing/recording_backend.hpp>
@@ -129,6 +130,8 @@ TEST_CASE("covg typed table: a row's span is back after the table held many rows
     ui::TableOptions options;
     options.virtualize = {.threshold = 20, .overscan = 0};
     Rig rig{std::move(options)};
+    // The windowed table refuses the span and reports it, which a debug build without a probe turns into an abort.
+    morph::testing::OwnerProbeRecorder const probe{rig.owner.coreExecutor()};
     std::vector<Item> const few = rig.items.peek();
     std::vector<Item> many;
     for (std::int64_t id = 100; id-- > 0;) {
@@ -144,4 +147,5 @@ TEST_CASE("covg typed table: a row's span is back after the table held many rows
         missing += rig.backend.prop(rowWith(rig.backend, rig.table, "1"), "rowSpans") == "0:2" ? 0 : 1;
     }
     CHECK(missing == 0);
+    CHECK(probe.count(ui::detail::site::kRowSpanVirtualized) > 0);
 }

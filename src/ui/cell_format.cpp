@@ -238,7 +238,11 @@ std::optional<std::string> numberText(table::Cell const& cell, table::ColumnDisp
     }
     if (auto const* const quantity = std::get_if<table::QuantityCell>(&cell)) {
         auto const canonical = math::checkedMul(quantity->amount, quantity->toCanonical);
-        return canonical ? ofRational(*canonical) : std::nullopt;
+        if (!canonical) {
+            return std::nullopt;
+        }
+        // The product carries its factors' places, which can be fewer than its value needs.
+        return ofRational(display.decimals ? *canonical : table::detail::withExactPlaces(*canonical));
     }
     return std::nullopt;
 }
@@ -361,10 +365,10 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
             } else if constexpr (std::is_same_v<T, std::int64_t>) {
                 // A date's filter entry takes ISO text, not the day or second count the cell holds.
                 if (column.info.kind == table::ColumnKind::Date) {
-                    return table::detail::isoDate(value);
+                    return table::detail::dateOperand(value);
                 }
                 if (column.info.kind == table::ColumnKind::DateTime) {
-                    return table::detail::isoDateTime(value);
+                    return table::detail::dateTimeOperand(value);
                 }
                 return std::to_string(value);
             } else if constexpr (std::is_same_v<T, math::Rational>) {
@@ -381,7 +385,10 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
                 return canonical ? std::optional{table::detail::exactDecimal(*canonical)} : std::nullopt;
             } else {
                 static_assert(std::is_same_v<T, table::Measure>);
-                return units::detail::formatRationalDecimal(value.amount) + " " + units.units->info(value.unit).id;
+                // A plain ratio has the empty unit, and its operand is the amount alone.
+                std::string const& unit = units.units->info(value.unit).id;
+                std::string const amount = table::detail::exactDecimal(value.amount);
+                return unit.empty() ? amount : amount + " " + unit;
             }
         },
         read);

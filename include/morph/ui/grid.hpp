@@ -161,6 +161,12 @@ public:
     /// @return The view position; empty when the view has no row with the key.
     [[nodiscard]] virtual std::optional<std::size_t> positionOf(Key const& key) const = 0;
 
+    /// @brief Whether the view has a key's row, as it was last laid out: unlike `positionOf` it takes nothing in, so a
+    ///        computed value may ask it.
+    /// @param key The key.
+    /// @return True when the row is in the view.
+    [[nodiscard]] virtual bool showsRow(Key const& key) const { return positionOf(key).has_value(); }
+
     /// @brief The ids of the visible columns in layout order: the walk's order. A cell is named by its column's id.
     /// @return The ids.
     [[nodiscard]] virtual std::vector<std::string> columns() const = 0;
@@ -171,6 +177,23 @@ public:
     /// @param column The column's id.
     /// @return The editor.
     [[nodiscard]] virtual Node editor(Key const& key, std::string_view column) = 0;
+
+    /// @brief What a character typed on a cell that is not being edited is.
+    enum class Typing : std::uint8_t {
+        Draft,    ///< The cell's new draft, which its editor opens with.
+        Instant,  ///< The first character of a date, which its editor opens with as typed text; the value stays.
+        Nothing,  ///< Only a reason to open the editor: a choice is picked in it, and the value stays.
+    };
+
+    /// @brief What a character typed on a cell becomes.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return What it is; the default takes it as the draft.
+    [[nodiscard]] virtual Typing typing(Key const& key, std::string_view column) const {
+        static_cast<void>(key);
+        static_cast<void>(column);
+        return Typing::Draft;
+    }
 
     /// @brief Whether a cell's field is a Boolean, which `Space` flips and which opens no editor.
     /// @param key    The row's key.
@@ -216,6 +239,13 @@ public:
     /// @param column The column's id.
     /// @return The draft; empty for a cell with no field.
     [[nodiscard]] virtual std::string draft(Key const& key, std::string_view column) const = 0;
+
+    /// @brief The unit a cell's draft is entered in: two drafts of one text in different units are different amounts.
+    ///        Untracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The index into its field's units; 0 for a cell with no units.
+    [[nodiscard]] virtual std::size_t draftUnit(Key const& key, std::string_view column) const;
 
     /// @brief A cell's display text. Tracked.
     /// @param key    The row's key.
@@ -285,6 +315,10 @@ public:
     /// @param key The row's key.
     virtual void revertRow(Key const& key) { static_cast<void>(key); }
 
+    /// @brief Whether the source puts a cell back to what was loaded, so that the cell's menu offers it.
+    /// @return `true` when `revertCell` and `revertRow` do something; `false` by default.
+    [[nodiscard]] virtual bool reverts() const { return false; }
+
     /// @brief Holds the row an editor is open on where it is in the view, whatever its values do to the sort and the
     ///        filter; nothing lets it go. A source whose rows never move under an edit does nothing.
     /// @param key The row's key, or nothing.
@@ -307,8 +341,7 @@ public:
     }
 
     /// @brief A cell's editor closed with its draft unchanged: neither a commit nor `editorCancelled` follows. A
-    /// source
-    ///        that holds the open cell apart lets it go. The default does nothing.
+    ///        source that holds the open cell apart lets it go. The default does nothing.
     /// @param key    The row's key.
     /// @param column The column's id.
     virtual void editorClosed(Key const& key, std::string_view column) {
@@ -326,8 +359,7 @@ public:
     virtual bool copyCell(Key const& from, Key const& destination, std::string_view column);
 
     /// @brief Whether the derived values are the last ones loaded before a failed round, until a round succeeds: what
-    /// the
-    ///        status line offers to recalculate. Tracked.
+    ///        the status line offers to recalculate. Tracked.
     /// @return `true` while it holds; `false` for a source with no derived values.
     [[nodiscard]] virtual bool deriveFailed() const { return false; }
 
@@ -711,8 +743,7 @@ public:
 
     /// @brief The focus as the mount shows it, what `Table::gridFocus` binds. Tracked.
     /// @return `{key, view position, column}` for a focused cell, `{none, view row, column}` while the walk stopped at
-    /// a
-    ///         row not fetched yet, which takes its key once the source answers for it.
+    ///         a row not fetched yet, which takes its key once the source answers for it.
     [[nodiscard]] std::optional<GridFocus> place() const;
 
     /// @brief Takes the cell a click or a key resolved to: `focusCell` for a fetched row, else the placeholder focus.
@@ -775,8 +806,7 @@ public:
     [[nodiscard]] std::vector<StatusEntry> const& messageEntries() const { return _messageEntries.get(); }
 
     /// @brief A state that lasts while its source holds: `kDeriveFailedText` from a failed round of derived values
-    /// until
-    ///        a round succeeds, a retry in flight included. Tracked.
+    ///        until a round succeeds, a retry in flight included. Tracked.
     /// @return The text; empty for none.
     [[nodiscard]] std::string standing() const;
 
@@ -791,8 +821,7 @@ public:
     void chooseEntry(std::string_view entryId);
 
     /// @brief The grid's entries of a cell's menu: "Revert cell", enabled while the cell is modified, and "Revert
-    /// row",
-    ///        enabled while the row is modified, each restoring the loaded value and then committing once; then,
+    ///        row", enabled while the row is modified, each restoring the loaded value and then committing once; then,
     ///        unless the rows are fixed, a separator and the row entries (`rowEntries`).
     /// @param row    The row's key.
     /// @param column The column's id.
@@ -809,11 +838,10 @@ public:
 
     /// @brief The cell selection. Tracked.
     /// @return The range by its corners; none while no cell range is selected.
-    [[nodiscard]] std::optional<CellRange> selection() const { return _selection.get(); }
+    [[nodiscard]] std::optional<CellRange> selection() const;
 
     /// @brief Copies the summary rows a rectangle spans with the data rows (`copy`): the rows the grid is mounted
-    /// over,
-    ///        and a summary cell's text.
+    ///        over, and a summary cell's text.
     /// @param rows The summary rows over this grid's rows; null copies data rows only.
     /// @param text A summary row's cell text, by its record and its column's id.
     void copySummaries(std::shared_ptr<SummaryRows> rows,
@@ -825,9 +853,19 @@ public:
 
     /// @brief The cells of the selection, else the focused cell, as clipboard text.
     /// @return Each cell's display text, tab-separated, a line per row in view order and the columns in layout order;
-    ///         a tab or a line break inside a cell written as a space. Empty when no cell is selected or focused.
+    ///         a tab or a line break inside a cell written as a space, and each line ended by a line break, so that a
+    ///         blank last row is a row when pasted. Empty when no cell is selected or focused.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the clipboard text for the selection or the focus in one walk over the rows and the columns in layout order
-    [[nodiscard]] std::string copy() const;
+    /// @param labelOf Gives a column's label for a first line of labels; null copies the cells alone.
+    [[nodiscard]] std::string copy(std::function<std::string(std::string const& column)> const& labelOf = {}) const;
+
+    /// @brief Closes the editor of a row that is gone, whose text nothing can take.
+    /// @param keys The keys of the rows gone.
+    void rowsGone(std::span<table::RowId const> keys);
+
+    /// @brief What was typed as the open editor opened, for its first text; it is handed out once.
+    /// @return The text; empty when nothing waits.
+    [[nodiscard]] std::string takeTyped() { return std::exchange(_typed, std::string{}); }
 
     /// @brief Why a copy of the selection, else of the focused cell, is refused: it spans more than
     ///        `GridOptions::maxCopyRows` rows.
@@ -862,14 +900,13 @@ public:
     void insertRow(bool below);
 
     /// @brief Deletes the rows the cell selection spans, else the focused row, as one change, at once. When one of
-    /// them
-    ///        held a value the status line says `Deleted {n} rows` (`Deleted 1 row`) with the entry "Undo" (`undo`).
+    ///        them held a value the status line says `Deleted {n} rows` (`Deleted 1 row`) with the entry "Undo"
+    ///        (`undo`).
     void deleteRows();
 
     /// @brief Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to
-    /// undo
-    ///        it stands: until the grid's next change, or `GridOptions::undoHold` after the deletion, whichever comes
-    ///        first. Once the offer ends it does nothing.
+    ///        undo it stands: until the grid's next change, or `GridOptions::undoHold` after the deletion, whichever
+    ///        comes first. Once the offer ends it does nothing.
     void undo();
 
     /// @brief Which row operations the grid offers now. Tracked.
@@ -1039,6 +1076,9 @@ private:
     reactive::TimerHandle _undoTimer;
     // The draft the open editor's cell held when it opened.
     std::string _kept;
+    // The character an editor was opened with, until its input takes it.
+    std::string _typed;
+    std::size_t _keptUnit = 0;  // the unit `_kept` was entered in
     // Whether the table has focus: since a click, a key or a move inside it, until focus left it.
     bool _hasFocus = false;
     // The row the source last heard focus is on.

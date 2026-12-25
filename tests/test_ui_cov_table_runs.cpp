@@ -162,3 +162,39 @@ TEST_CASE("cov table runs: a reply naming more rows than a table keeps says so",
     settleMutation(h, "save", changed(""));
     CHECK(morph::ui::testing::elementOf(*screen, "t").tableWindow->retained().size() == 2);
 }
+
+// Mutations: apply a reply's moves one after the other (1 onto 2 and 2 onto 3 leave row 3 alone selected, and a swap
+// one row); follow every entry with the focus (it ends on row 3).
+TEST_CASE("table runs: a reply's moves all start from the keys as they were", "[ui][table][keys]") {
+    TableHarness h;
+    auto screen = mount(h);
+    int const table = h.byTestId("Table", "t");
+    auto const selected = [&h] {
+        morph::ui::Value const set = elementValue(h, "t", "selectionSet");
+        return set.field("keys") != nullptr ? *set.field("keys") : Value{};
+    };
+    SECTION("a chain") {
+        h.backend.selectRows(table, {morph::ui::Key{std::int64_t{1}}, morph::ui::Key{std::int64_t{2}}});
+        h.settle();
+        runMutation(h, "save");
+        settleMutation(h, "save", changed(R"({"key":2,"from":1},{"key":3,"from":2})"));
+        CHECK(selected() == value("[2,3]"));
+    }
+    SECTION("a swap") {
+        h.backend.selectRows(table, {morph::ui::Key{std::int64_t{1}}, morph::ui::Key{std::int64_t{2}}});
+        h.settle();
+        runMutation(h, "save");
+        settleMutation(h, "save", changed(R"({"key":2,"from":1},{"key":1,"from":2})"));
+        CHECK(selected() == value("[2,1]"));
+    }
+    SECTION("the rows a selection of the view leaves out") {
+        h.backend.selectAll(table);
+        h.settle();
+        h.backend.ctrlClickRow(table, std::int64_t{1});
+        h.backend.ctrlClickRow(table, std::int64_t{2});
+        h.settle();
+        runMutation(h, "save");
+        settleMutation(h, "save", changed(R"({"key":2,"from":1},{"key":1,"from":2})"));
+        CHECK(*elementValue(h, "t", "selectionSet").field("except") == value("[2,1]"));
+    }
+}

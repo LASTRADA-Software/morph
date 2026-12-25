@@ -2633,6 +2633,7 @@ namespace detail {
 RtScope::RtScope(ScreenCore& screen, std::shared_ptr<RtScope> enclosing, reactive::Signal<Value> const* current,
                  std::size_t depth)
     : core{screen},
+      coreAlive{screen.alive()},
       parent{std::move(enclosing)},
       row{current},
       shape{screen.runtime(), std::uint64_t{0}},

@@ -1840,6 +1840,9 @@ public:
 
     /// @brief The screen.
     ScreenCore& core;
+    /// @brief Expires with the screen. An event handler that closed its own screen lets go of its scope after it, and
+    ///        the scope then touches neither the screen nor what the screen counts.
+    std::weak_ptr<bool> coreAlive;
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
@@ -2791,6 +2794,9 @@ public:
     /// @brief Counts pending work in or out.
     /// @param delta What started (positive) or ended (negative).
     void addPending(int delta) { pendingWork.set(pendingWork.peek() + delta); }
+    /// @brief What expires with the screen, for a holder that may outlive it.
+    /// @return It.
+    [[nodiscard]] std::weak_ptr<bool> alive() const noexcept { return _alive; }
     /// @brief The document's own scope, once mounted.
     std::weak_ptr<RtScope> rootScope;
     /// @brief A state of the screen this one replaces: its declared type's name and its value.

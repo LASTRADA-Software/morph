@@ -935,28 +935,28 @@ TEST_CASE("table state: a quota set over existing states counts a replace from n
     CHECK(save(h, keyOf("b"), docOf(2'000)).outcome == table::SaveOutcome::Saved);  // nothing is locked out
 }
 
-// Mutation: the usage write unsaturated (the replace after the race wraps).
-TEST_CASE("table state: two instances racing on the quota undercount, and a later replace does not wrap",
-          "[ui][state]") {
+// Mutation: read and write the usage under the document's lock alone (both saves read 0 and the usage ends as the last
+// one's bytes).
+TEST_CASE("table state: two instances saving two documents at once both count toward the quota", "[ui][state]") {
     SteppedServer s{quota(100'000)};
     auto const a = s.bind();
     auto const b = s.bind();
     s.prefs->holdSet(s.prefs->setCount() + 1);  // A has read the usage; its head is held
     std::optional<morph::wire::Envelope> replyA;
+    std::optional<morph::wire::Envelope> replyB;
     s.post(s.request(a, "save", saveBody(keyOf("a"), docOf(2'000))), replyA);
     s.pool.runAll();
     REQUIRE(s.prefs->holding());
-    REQUIRE(savedOf(s.sendNow(s.request(b, "save", saveBody(keyOf("b"), docOf(6'000))))).outcome ==
-            table::SaveOutcome::Saved);
-    CHECK(s.prefs->value(usageKey(kPerson)) == R"({"bytes":6000})");
+    s.post(s.request(b, "save", saveBody(keyOf("b"), docOf(6'000))), replyB);
+    s.pool.runAll();
+    CHECK_FALSE(replyB.has_value());  // B waits for the usage A is about to write
     s.prefs->releaseHeld();
     s.pool.runAll();
     REQUIRE(replyA.has_value());
-    REQUIRE(savedOf(*replyA).outcome == table::SaveOutcome::Saved);
-    CHECK(s.prefs->value(usageKey(kPerson)) == R"({"bytes":2000})");  // both read 0: B's bytes went uncounted
-    REQUIRE(savedOf(s.sendNow(s.request(b, "save", saveBody(keyOf("b"), docOf(1'000))))).outcome ==
-            table::SaveOutcome::Saved);
-    CHECK(s.prefs->value(usageKey(kPerson)) == R"({"bytes":1000})");
+    REQUIRE(replyB.has_value());
+    CHECK(savedOf(*replyA).outcome == table::SaveOutcome::Saved);
+    CHECK(savedOf(*replyB).outcome == table::SaveOutcome::Saved);
+    CHECK(s.prefs->value(usageKey(kPerson)) == R"({"bytes":8000})");
 }
 
 // Mutation: the usage write unsaturated (a usage left short by a refused write wraps on the next replace).
@@ -2239,4 +2239,27 @@ TEST_CASE("table state: a preferences-backed store on the owner answers the tabl
     // One turn more: the table states' own answer to their caller.
     CHECK(turnsOf(states.load(kKey)) == direct + 1);
     CHECK(h.offOwner() == 0);
+}
+
+// Mutation: keep the entries, or the answers in flight (the next person's table opens with the last one's sort, and
+// the next change overwrites their stored state).
+TEST_CASE("table state: clear forgets a person's states, their unsaved change and a load still to come",
+          "[ui][state]") {
+    RowsFixture h;
+    GatedTableStateStore gated{h.owner, R"({"version":1})"};
+    TableStates states{sharedOf(gated), h.owner, &h.scheduler, 500ms};
+    std::optional<std::optional<table::StoredTableState>> first;
+    states.load(kKey).then([&first](std::optional<table::StoredTableState> const& state) { first = state; });
+    states.changed(kKey, docWithSort("name", table::SortDirection::Descending), StateParts::Sort);
+    states.clear();
+    h.advance(600ms);
+    REQUIRE(first.has_value());
+    CHECK_FALSE(first->has_value());  // answered: nothing stored
+    gated.release();
+    h.advance(600ms);
+    CHECK(gated.saves() == 0);
+    std::optional<std::optional<table::StoredTableState>> next;
+    states.load(kKey).then([&next](std::optional<table::StoredTableState> const& state) { next = state; });
+    h.advance(600ms);
+    CHECK(gated.loads() == 2);  // read from the store again, not from what was kept
 }

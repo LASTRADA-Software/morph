@@ -550,6 +550,38 @@ TEST_CASE("ui::table: dropping below the threshold realizes every row and report
 }
 
 // Mutation: build a toggle's selection from the realized rows alone instead of from every key the data holds.
+// Mutation: keep the candidate of a row realized by a scroll (it outlives the row's widget, and the next content
+// mounted focuses it: freed memory under AddressSanitizer, the wrong input without).
+TEST_CASE("ui::table: an autofocus input of a row scrolled into view takes no focus, then or later", "[ui]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    Signal<std::int64_t> which{runtime, 0};
+    auto const focusing = [](Signal<Item> const& /*item*/) {
+        return std::vector<ui::Node>{ui::textInput({.common = {.autofocus = true}})};
+    };
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::column(
+            {.children = {ui::table<Item>({{.label = "Name"}}, [] { return itemsNamed(50); }, keyOf, focusing,
+                                          {.virtualize = {.threshold = 5, .overscan = 2}}),
+                          ui::switchOf({.selector = [&which] { return ui::Key{which.get()}; },
+                                        .cases = {{.key = intKey(0), .node = ui::text({.text = "first"})},
+                                                  {.key = intKey(1), .node = ui::text({.text = "later"})}}})}})};
+    int const table = backend.all("Table").front();
+    REQUIRE(backend.focused() != 0);
+    // The first row's input goes with its row, and the focus with it; none of the rows scrolled in takes it.
+    backend.scrollTable(table, 30, 3);
+    owner.runAll();
+    CHECK(backend.focused() == 0);
+    backend.scrollTable(table, 0, 3);
+    owner.runAll();
+    which.set(1);
+    owner.runAll();
+    REQUIRE(backend.dump().contains("text=later"));
+    CHECK(backend.focused() == 0);
+}
+
 TEST_CASE("ui::table: a Ctrl-click in a windowed table keeps selected keys whose rows are not realized", "[ui]") {
     Owner owner;
     Runtime runtime{owner};

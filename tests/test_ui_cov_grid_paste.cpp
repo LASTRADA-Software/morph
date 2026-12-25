@@ -185,6 +185,22 @@ TEST_CASE("cov grid paste: a copied amount is pasted as the same amount, whateve
     CHECK(f.json("rows[1].mass") == f.json("rows[0].mass"));
 }
 
+// Mutation: `block` naming no cell while there is no rectangle (the copy is empty, and the table writes the cell's
+// shown text, 1,5 without its unit).
+TEST_CASE("cov grid paste: a copy of the focused cell alone names its amount's unit", "[ui][grid][cov]") {
+    GridFixture f{kindsOf(R"({"rows":[{},{}]})")};
+    f.form->field("rows[0].mass").text().set("1,5");
+    f.form->field("rows[1].mass").switchUnit(1);
+    f.h.settle();
+    f.grid->focusCell(at(1, "mass"));
+    REQUIRE_FALSE(f.grid->selection().has_value());
+    CHECK(f.grid->copy() == "1,5 g\n");
+    f.grid->focusCell(at(2, "mass"));
+    CHECK(f.grid->paste("1,5 g\n").written == 1);
+    f.h.settle();
+    CHECK(f.json("rows[1].mass") == f.json("rows[0].mass"));
+}
+
 // Mutation: a copy of a list or an enum writing the cell's display text, pasted as the draft.
 TEST_CASE("cov grid paste: a list and an enum are pasted as the values they were copied from", "[ui][grid][cov]") {
     GridFixture f{kindsOf(R"({"rows":[{"tags":["red"],"unit":"g"},{}]})")};
@@ -248,4 +264,71 @@ TEST_CASE("cov grid paste: a grid column keeps its display settings", "[ui][grid
     // The clipboard holds what the cell takes, not how the column shows it.
     CHECK(f.source->copied(ui::Key{std::int64_t{2}}, "mass").empty());
     CHECK(f.source->copied(ui::Key{std::int64_t{3}}, "mass") == "0,0 g");
+}
+
+// Mutation: lines joined by line breaks with none after the last (the block ends in a blank line a paste drops, and
+// the value it would clear stays).
+TEST_CASE("cov grid paste: a copied block's last row is one also when it is blank", "[ui][grid][cov]") {
+    GridFixture f{3};
+    f.form->field("specimens[0].label").text().set("top");
+    f.form->field("specimens[2].label").text().set("stays?");
+    f.h.settle();
+    f.grid->select(ui::CellRange{.anchor = at(1, "label"), .focus = at(2, "label")});
+    std::string const copied = f.grid->copy();
+    CHECK(copied == "top\n\n");
+    f.grid->select(ui::CellRange{.anchor = at(2, "label"), .focus = at(2, "label")});
+    f.grid->focusCell(at(2, "label"));
+    CHECK(f.grid->paste(copied).written == 2);
+    CHECK(f.form->field("specimens[1].label").draft() == "top");
+    CHECK(f.form->field("specimens[2].label").draft().empty());
+}
+
+// Mutation: `keyChords` naming Escape whatever is open (the key a dialog closes on stops at the grid).
+TEST_CASE("cov grid keys: Escape is the grid's own only while an editor is open", "[ui][grid][cov]") {
+    GridFixture f{1};
+    f.grid->focusCell(at(1, "label"));
+    CHECK_FALSE(std::ranges::contains(f.grid->keyChords(), "Escape"));
+    f.grid->press("F2");
+    CHECK(std::ranges::contains(f.grid->keyChords(), "Escape"));
+}
+
+// Mutation: a typed character taken as the draft of any cell (the date's becomes "7" and the choice's an option that
+// is none).
+TEST_CASE("cov grid keys: a character typed on a date opens its editor with it, and on a choice opens it alone",
+          "[ui][grid][cov]") {
+    std::string schema = morph::test::grid::specimensWithChoices();
+    std::string_view const note = R"("note":{"type":["string","null"],"title":"Note","x-order":5})";
+    schema.replace(
+        schema.find(note), note.size(),
+        std::string{note} + R"(,"sampled":{"type":["string","null"],"format":"date","title":"Sampled","x-order":8})");
+    GridFixture f{1, {}, schema};
+    f.grid->focusCell(at(1, "sampled"));
+    f.grid->type("7");
+    CHECK(f.grid->editing() == at(1, "sampled"));
+    CHECK(f.form->field("specimens[0].sampled").draft().empty());
+    CHECK(f.grid->takeTyped() == "7");
+    f.grid->press("Escape");
+    f.grid->focusCell(at(1, "unit"));
+    f.grid->type("k");
+    CHECK(f.grid->editing() == at(1, "unit"));
+    CHECK(f.form->field("specimens[0].unit").draft().empty());
+    CHECK(f.grid->takeTyped().empty());
+}
+
+// Mutation: `focus()` naming the cell of a row the view does not show (Ctrl+- deletes the row the filter hides).
+TEST_CASE("cov grid rows: with every row filtered away the grid has no focused cell and deletes nothing",
+          "[ui][grid][cov]") {
+    GridFixture f{2};
+    f.form->field("specimens[0].label").text().set("a");
+    f.h.settle();
+    f.grid->focusCell(at(1, "label"));
+    REQUIRE(f.source->view()
+                .setFilter(table::FilterSpec{
+                    .columns = {{"label", table::ColumnFilter{.include = {table::FilterEntry{.eq = "zz"}}}}}})
+                .has_value());
+    f.h.settle();
+    REQUIRE(f.source->rowCount() == 0);
+    CHECK_FALSE(f.grid->focus().has_value());
+    f.grid->press("Ctrl+-");
+    CHECK(f.form->field("specimens").rows().size() == 2);
 }

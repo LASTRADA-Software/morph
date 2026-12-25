@@ -20,6 +20,8 @@
 #include <utility>
 #include <vector>
 
+#include "../core/logger.hpp"
+#include "../core/wire.hpp"
 #include "../table/state_store.hpp"
 #include "preferences.hpp"
 
@@ -589,6 +591,7 @@ public:
             static_cast<void>(co_await _store->remove(pointKey(person, request.key, pendingPoint(request.key))));
         }
         if (_options.maxBytesPerPerson) {
+            auto const accountLease = co_await _shared->locks.lock("\x1Eusage\x1F" + person);
             std::uint64_t const used = co_await usage(person);
             co_await setUsage(person, used - std::min(used, head.counted));
         }
@@ -708,8 +711,7 @@ private:
     /// @param request The part.
     /// @return The whole text at the last part; nothing before it.
     /// @throws model::detail::RequestError for a part that does not continue its upload, or that takes it past the
-    /// quota;
-    ///         detail::UploadsBusy for a first part while the person has `kMaxTableStateUploads` open.
+    ///         quota; detail::UploadsBusy for a first part while the person has `kMaxTableStateUploads` open.
     [[nodiscard]] std::optional<std::string> takePart(std::string const& person, TableStateSave& request);
 
     [[nodiscard]] static std::string pendingPoint(table::TableStateKey const& key) { return key.part + ".pending"; }
@@ -896,6 +898,11 @@ private:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a revision token, then a document, at every call.
     ::core::async::Task<table::SaveResult> commit(std::string person, table::TableStateKey key, std::string expected,
                                                   std::string text) {
+        // The depth first: checking that the text is JSON recurses once per level.
+        if (!::morph::wire::detail::nestingWithin(text, kMaxJsonDepth)) {
+            throw ::morph::model::detail::RequestError{"a table's state nests deeper than " +
+                                                       std::to_string(kMaxJsonDepth) + " levels"};
+        }
         if (auto const error = glz::validate_json(text)) {
             throw ::morph::model::detail::RequestError{"a table's state is JSON text: " +
                                                        glz::format_error(error, text)};
@@ -911,6 +918,10 @@ private:
         std::uint64_t const replaced = head.found ? head.counted : 0;
         std::uint64_t const added = text.size();
         std::uint64_t used = 0;
+        // Two documents of one person are saved under two locks and share one usage entry, so what is read of it here
+        // and written below is held under a lock of the person's own.
+        auto const accountLease =
+            co_await _shared->locks.lock(counted ? "\x1Eusage\x1F" + person : lockName(person, key) + "\x1Euncounted");
         if (counted) {
             used = co_await usage(person);
             // used - replaced + added > quota, written so that nothing wraps.
@@ -947,14 +958,20 @@ private:
             entry.bytes = added;  // the text's own length: reading the document back drops surrounding whitespace
         }
         co_await setOrThrow(pointKey(person, key, key.part), write(entry));
-        if (replacesSegments) {
-            co_await removeSegments(person, key, head.revision, head.segments);
-        }
-        if (intent) {
-            static_cast<void>(co_await _store->remove(pointKey(person, key, pendingPoint(key))));
+        // The head is written, so the document is stored: a removal the store fails leaves the intent, which the next
+        // save cleans up after.
+        try {
+            if (replacesSegments) {
+                co_await removeSegments(person, key, head.revision, head.segments);
+            }
+            if (intent) {
+                static_cast<void>(co_await _store->remove(pointKey(person, key, pendingPoint(key))));
+            }
+        } catch (std::exception const& failure) {
+            ::morph::log::logWarn("[table-state] what a save replaced is not removed yet: {}", failure.what());
         }
         if (counted) {
-            // A usage below the replaced size undercounts (a quota set over existing states, two instances racing, a
+            // A usage below the replaced size undercounts (a quota set over existing states, two servers racing, a
             // refused usage write): what remains of it is counted as nothing rather than wrapping.
             co_await setUsage(person, (used > replaced ? used - replaced : 0) + added);
         }

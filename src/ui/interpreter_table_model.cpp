@@ -72,6 +72,9 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
         // "Select them" makes the failed rows the selection; "Clear marks" drops their marks.
         if (entryId == kSelectFailed || entryId == kClearMarks) {
             tableGesture(element);
+            if (entryId == kSelectFailed) {
+                ++model.selectionGestures;
+            }
             runtime().batch([&] {
                 if (entryId == kSelectFailed) {
                     std::vector<Key> const failed = model.rows->states().failedKeys();
@@ -89,6 +92,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
         // "Show only matching rows": the retained rows go, and with them a selection of the view, which named them.
         if (entryId == kShowMatching) {
             tableGesture(element);
+            ++model.selectionGestures;
             runtime().batch([&] {
                 model.rows->clearRetained();
                 model.marksRevision.set(model.marksRevision.peek() + 1);
@@ -140,7 +144,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     TableSource source;
     // Each shown column as it shows its cells: the description's display under the part's display parts.
     auto const shown = std::make_shared<std::vector<table::TableColumn>>();
-    auto const displayUnits = std::make_shared<std::vector<DisplayUnits>>();
+    auto const displayUnits = std::make_shared<ColumnUnits>(model.config);
     auto const cellExprs = std::make_shared<std::vector<CellExprs>>();
     std::shared_ptr<table::UnitRegistry const> registry;
     if (auto made = table::registryOf(*description)) {
@@ -179,17 +183,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             }
         }
         column.unit = display.display.unit;
-        DisplayUnits units{.units = registry.get(), .byDimension = {}};
-        if (model.config.held) {
-            if (auto const chosen = model.config.held->units.find(described.info.id);
-                chosen != model.config.held->units.end()) {
-                units.byDimension.insert(chosen->second.begin(), chosen->second.end());
-            }
-        }
         // A document's own tooltip wins over the description's detail, as over its tooltip companion.
         source.details.push_back(exprs.tooltip ? std::string{} : described.detail);
         shown->push_back(std::move(display));
-        displayUnits->push_back(std::move(units));
+        displayUnits->add(registry.get(), described.info.id);
         cellExprs->push_back(std::move(exprs));
         TextRole role = TextRole::Normal;
         if (part != nullptr) {
@@ -197,7 +194,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                 column.label = textOf(once(ctx, label), format);
             }
             if (ExprPtr const width = part->prop("width")) {
-                column.width = sizingOf(once(ctx, width));
+                column.width = partWidth(ctx, width, Sizing::content());
             }
             if (ExprPtr const named = part->prop("role")) {
                 Value const value = once(ctx, named);
@@ -211,7 +208,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             column.align = cellPlaceNamed(part->name("align")).value_or(Align::Start);
             column.valign = cellPlaceNamed(part->name("valign")).value_or(tableValign);
             column.wrap = part->flag("wrap", true);
-            column.shrink = part->flag("shrink") && column.width.kind == Sizing::Kind::Stretch;
+            column.shrink = shrinkOf(*part, column.width);
         }
         // A measure's amounts line up on their digits, as an `end` column's do.
         if (described.info.kind == table::ColumnKind::Measure && (part == nullptr || part->name("align").empty())) {
@@ -252,6 +249,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     }
     if (Commands const* const activate = node.event("onActivate")) {
         rowReadsOf(*activate, reads);
+    }
+    // The table's own scope is declared for each row, whose state's inits are read once, as the row is built.
+    if (node.scope) {
+        rowReadsOf(*node.scope, reads);
     }
     // A cell menu's entries act on any row, so what they read is fetched with every row, as the row's tone is.
     for (DocNodePtr const& entry : node.partList("cellMenu")) {
@@ -303,7 +304,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     auto const textOfCell = [shown, displayUnits, registry](std::size_t column, Value const& record,
                                                             FormatContext const& formatting) {
         table::TableColumn const& display = shown->at(column);
-        DisplayUnits const& units = displayUnits->at(column);
+        DisplayUnits const units = displayUnits->at(column);
         return formatCell(cellOfRecord(record.field(display.info.id), display, units.units), display, formatting,
                           units);
     };
@@ -339,7 +340,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
         } else if (Value const* const tip = display.tooltip.empty() ? nullptr : record.field(display.tooltip)) {
             accent.tooltip = tip->asString() != nullptr ? *tip->asString() : std::string{};
         }
-        DisplayUnits const& units = displayUnits->at(column);
+        DisplayUnits const units = displayUnits->at(column);
         if (cellLook(cellOfRecord(record.field(display.info.id), display, units.units), display, units) ==
             CellLook::Invalid) {
             accent.invalid = true;
@@ -355,8 +356,7 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             Value const* const rowKey = row.peek().field(model.keyColumn);
             return rowKey == nullptr ? std::string{} : canonicalJson(*rowKey);
         });
-        auto const scope = rowScope(node, ctx, row, {}, std::move(key));
-        scope->onMissingRowField = &model.onMissing;
+        auto const scope = rowScope(node, ctx, row, {}, std::move(key), &model.onMissing);
         scope->rowKeyNow = [&row, &model] {
             Value const* const rowKey = row.get().field(model.keyColumn);
             return rowKey == nullptr ? std::string{} : canonicalJson(*rowKey);
@@ -393,6 +393,24 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
             accent.tooltip = std::move(*error);
         }
     };
+    model.config.rowElement = [this, &model](std::string const& rowKey, std::string_view elementId) -> ElementState* {
+        for (std::weak_ptr<RtScope> const& held : model.cellScopes) {
+            std::shared_ptr<RtScope> const cell = held.lock();
+            if (cell == nullptr || runtime().untracked([&] { return cell->rowKeyNow(); }) != rowKey) {
+                continue;
+            }
+            if (auto const found = cell->names.find(elementId);
+                found != cell->names.end() && found->second.category == NameCategory::Element) {
+                return found->second.element;
+            }
+        }
+        return nullptr;
+    };
+    // A cell of the document's own content holds what was typed and opened in it: another record's row builds it
+    // again.
+    for (DocNode const* const part : parts) {
+        source.rowScopedCells.push_back(part != nullptr && !part->nodes("cell").empty());
+    }
     source.cellView = [this, ctx, &node, &model, parts, roles, textOfCell, accentOf, cellExprs, exprScope, drafts,
                        shown, editError](std::size_t column, reactive::Signal<Value> const& row) -> Node {
         DocNode const* const part = column < parts.size() ? parts.at(column) : nullptr;
@@ -406,8 +424,15 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                 Value const* const rowKey = row.peek().field(model.keyColumn);
                 return rowKey == nullptr ? std::string{} : canonicalJson(*rowKey);
             });
-            auto const scope = rowScope(node, ctx, row, content, std::move(key));
-            scope->onMissingRowField = &model.onMissing;
+            auto const scope = rowScope(node, ctx, row, content, std::move(key), &model.onMissing);
+            scope->rowElement = [&model, own = scope.get()](std::string_view elementId) {
+                return model.config.rowElement(own->rowKeyNow(), elementId);
+            };
+            if (model.cellScopes.size() >= 2 * model.cellScopesKept) {
+                std::erase_if(model.cellScopes, [](auto const& held) { return held.expired(); });
+                model.cellScopesKept = std::max<std::size_t>(model.cellScopes.size(), 64);
+            }
+            model.cellScopes.push_back(scope);
             // The mount rebinds a pooled cell to other rows by its signal: the row its elements are keyed by is the
             // one the signal holds now.
             scope->rowKeyNow = [&row, &model] {
@@ -461,8 +486,10 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                 Value const* const rowKey = row.peek().field(model.keyColumn);
                 return rowKey == nullptr ? std::string{} : canonicalJson(*rowKey);
             });
-            auto const scope = rowScope(node, ctx, row, {}, key);
-            scope->onMissingRowField = &model.onMissing;
+            auto const scope = rowScope(node, ctx, row, {}, key, &model.onMissing);
+            scope->rowElement = [&model, rowKey = key](std::string_view elementId) {
+                return model.config.rowElement(rowKey, elementId);
+            };
             // A row that left the realized window released its scope; its entry goes when the next row comes, so the
             // index holds the realized rows and those that left since.
             std::erase_if(model.rowScopes, [](auto const& entry) { return entry.second.expired(); });
@@ -1043,6 +1070,7 @@ std::shared_ptr<GridController> ScreenCore::editableModelTable(
                          .session = engineOptions(),
                          .format = ctx.scope->formatting(),
                          .may = [this](std::string_view action) { return session.can(action); }});
+    grid->adopt(std::exchange(model.unsent, {}));
     grid->setDescription(description);
     *drafts = grid;
     model.editGrid = grid;
@@ -1082,6 +1110,13 @@ std::shared_ptr<GridController> ScreenCore::editableModelTable(
         static_cast<void>(model.marksRevision.get());
         runtime().untracked([cells] { cells->touch(); });
     }));
+    // A copy with nothing selected takes the focused cell, wherever a key or a refusal put the focus.
+    held->effects.push_back(std::make_unique<reactive::Effect>(runtime(), [this, &model, weak] {
+        if (std::shared_ptr<GridController> const live = weak.lock()) {
+            std::optional<CellRef> focused = live->focus();
+            runtime().untracked([&] { model.config.focused = std::move(focused); });
+        }
+    }));
     // The walk follows the visible columns in layout order, and the cells the scope's formatting.
     held->effects.push_back(std::make_unique<reactive::Effect>(runtime(), [this, &model, cells, scope = ctx.scope] {
         TableConfig const& arranged = model.config;
@@ -1095,6 +1130,15 @@ std::shared_ptr<GridController> ScreenCore::editableModelTable(
             cells->setFormat(std::move(format));
         });
     }));
+    held->effects.push_back(std::make_unique<reactive::Effect>(runtime(), [this, cells] {
+        std::shared_ptr<FormatContext const> format = session.formattingHandle();
+        runtime().untracked([&] { cells->setSessionFormat(std::move(format)); });
+    }));
+    model.gridGone = [weak](std::span<table::RowId const> keys) {
+        if (std::shared_ptr<GridController> const live = weak.lock()) {
+            live->rowsGone(keys);
+        }
+    };
     model.focusedError = [weak, weakCells = std::weak_ptr<ModelGridSource>{grid}] {
         std::shared_ptr<GridController> const live = weak.lock();
         std::shared_ptr<ModelGridSource> const edited = weakCells.lock();

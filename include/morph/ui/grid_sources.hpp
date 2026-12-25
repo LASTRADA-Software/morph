@@ -52,13 +52,11 @@ struct GridColumn {
     /// @brief The entry places of the row's member, which are also its wire `dp`; nothing keeps the field's. Tracked.
     std::function<std::optional<std::uint32_t>(forms::RowState const&)> decimals;
     /// @brief The unit the row's member is entered in, an id of its `FieldSpec::units`: applied, converting the draft
-    /// as the
-    ///        editor's unit select does, when it first gives a unit for the row or gives another one, so a unit the
-    ///        user picks afterwards stays; nothing, or an id the field does not have, after a unit restores the
+    ///        as the editor's unit select does, when it first gives a unit for the row or gives another one, so a unit
+    ///        the user picks afterwards stays; nothing, or an id the field does not have, after a unit restores the
     ///        field's entry unit. The first unit a loaded row's member takes, while the overlay had given none before,
-    ///        counts as loaded
-    ///        (`forms::FormSession::switchUnitsAsLoaded`): the cell is not modified by it, and a revert returns to it.
-    ///        Tracked.
+    ///        counts as loaded (`forms::FormSession::switchUnitsAsLoaded`): the cell is not modified by it, and a
+    ///        revert returns to it. Tracked.
     std::function<std::optional<std::string>(forms::RowState const&)> unit;
     /// @brief Whether the row's cell is read-only beyond its field (`CellFacts::overlayReadOnly`). Tracked.
     std::function<bool(forms::RowState const&)> readonly;
@@ -237,7 +235,16 @@ private:
     std::shared_ptr<FormRowsSource> _source;
     std::unique_ptr<EngineRows> _engine;
     std::function<void(table::ViewChange const&)> _onChange;
+    // Sets the engine's order or filter by @p apply, and tells a reset when only the rows shown past it went.
+    std::expected<void, table::TableError> arranged(
+        std::function<std::expected<void, table::TableError>()> const& apply);
+    static std::unordered_set<table::RowId> keysOf(table::RowSnapshot const& rows);
+
     std::vector<table::RowId> _appended;
+    // Every row's key as of the last change while sorted or filtered: what a reset's new rows are told by.
+    std::unordered_set<table::RowId> _known;
+    // Whether the engine told a change since `arranged` began.
+    bool _told = false;
     std::vector<Item> _items;
     std::unordered_map<table::RowId, std::size_t> _positions;
     mutable std::unordered_map<table::RowId, RowRecord> _records;
@@ -282,11 +289,16 @@ MORPH_API void applyUnitOverlay(std::unordered_map<std::string, std::optional<st
 /// @param format How values are shown.
 /// @param display How the column shows its cells; its `decimals` are not read.
 /// @return The draft while not encoding, `display.empty` while blank, else the value at the places the field takes:
-/// its
-///         `places()`, its `x-decimalPlaces`, its display places, or none for an integer. An amount entered in another
-///         unit than the canonical one is shown in that unit, at its places, and named: `1.5 kg`.
+///         its `places()`, its `x-decimalPlaces`, its display places, or none for an integer. An amount entered in
+///         another unit than the canonical one is shown in that unit, at its places, and named: `1.5 kg`.
 [[nodiscard]] MORPH_API std::string fieldText(forms::FieldState& state, std::string_view column,
                                               FormatContext const& format, table::ColumnDisplay const& display = {});
+
+/// @brief What a character typed on a cell of a field is: text for its draft, the start of a date, or, on a choice,
+///        only a reason to open the editor.
+/// @param field The field; `nullptr` takes text.
+/// @return What it is.
+[[nodiscard]] MORPH_API GridSource::Typing typingOf(forms::FieldState const* field);
 
 /// @brief A field's text for the clipboard, which `pasteField` reads back as the same value: the text of `fieldText`
 ///        with no column display, an amount of a field with several units always naming its unit; a list's and a
@@ -300,9 +312,11 @@ MORPH_API void applyUnitOverlay(std::unordered_map<std::string, std::optional<st
 
 /// @brief Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its
 ///        label; an amount that names one of the field's units, in that unit; anything else as it is.
-/// @param state The field.
-/// @param text  The text.
-MORPH_API void pasteField(forms::FieldState& state, std::string text);
+///        A user action.
+/// @param state  The field.
+/// @param text   The text.
+/// @param locale The numbers of the locale the text is written in.
+MORPH_API void pasteField(forms::FieldState& state, std::string text, render::NumericLocale const& locale);
 
 }  // namespace detail
 
@@ -344,6 +358,11 @@ public:
     /// @return The position, or nothing.
     [[nodiscard]] std::optional<std::size_t> positionOf(Key const& key) const override;
 
+    /// @brief Whether the view as last laid out has a key's row.
+    /// @param key The key.
+    /// @return True when it has.
+    [[nodiscard]] bool showsRow(Key const& key) const override { return _rows->positionOf(key).has_value(); }
+
     /// @brief The visible columns in layout order.
     /// @return The ids, as `setLayout` gave them; every column in declared order before it.
     [[nodiscard]] std::vector<std::string> columns() const override { return _layout; }
@@ -381,6 +400,12 @@ public:
     /// @return `true` for a Boolean.
     [[nodiscard]] bool toggles(Key const& key, std::string_view column) const override;
 
+    /// @brief What a character typed on the cell is, by its field's kind (`detail::typingOf`).
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return What it is.
+    [[nodiscard]] Typing typing(Key const& key, std::string_view column) const override;
+
     /// @brief `cellReadOnly` over the cell's field. Tracked.
     /// @param key    The row's key.
     /// @param column The column's id.
@@ -413,6 +438,12 @@ public:
     /// @param column The column's id.
     /// @return The draft.
     [[nodiscard]] std::string draft(Key const& key, std::string_view column) const override;
+
+    /// @brief The unit the cell's draft is entered in. Untracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The index into its field's units; 0 for a cell with no field or no units.
+    [[nodiscard]] std::size_t draftUnit(Key const& key, std::string_view column) const override;
 
     /// @brief The cell's text: a display column's value, a draft while blank or not encoding, else the value at the
     ///        field's places. Tracked.
@@ -480,7 +511,7 @@ public:
 
     /// @brief A form's collection takes rows.
     /// @return `true`.
-    [[nodiscard]] bool rowsEditable() const override { return true; }
+    [[nodiscard]] bool rowsEditable() const override { return !_rowsSource->array().readonly().get(); }
 
     /// @brief How many rows the collection holds. Tracked.
     /// @return The count.
@@ -554,6 +585,10 @@ public:
     /// @brief Restores the row's loaded values; a row added since the load is removed.
     /// @param key The row's key.
     void revertRow(Key const& key) override;
+
+    /// @brief A form's cells are put back to what the form loaded.
+    /// @return `true`.
+    [[nodiscard]] bool reverts() const override { return true; }
 
     /// @brief Registers @p commit with the form's submit for the source's life, so the form's submit ends an open edit
     ///        first.
@@ -646,6 +681,9 @@ private:
     reactive::Signal<std::uint64_t> _formatVersion;
     // The unit the open editor's field was entered in when the editor opened.
     std::size_t _openedUnit = 0;
+    // Whether that field differed then from what was loaded, and the form's load count then.
+    bool _openedModified = false;
+    std::uint64_t _openedLoads = 0;
     // Moves with each change of `_layout`, which a drawn span's columns follow.
     reactive::Signal<std::uint64_t> _layoutVersion;
     std::vector<std::string> _layout;
@@ -655,11 +693,14 @@ private:
     std::optional<std::size_t> _hook;
     // The unit each member's `unit` overlay last gave, by the member's path; a member it never reached has none.
     std::unordered_map<std::string, std::optional<std::string>> _unitApplied;
+    std::uint64_t _unitGeneration = 0;  // the form's loads the units above were applied after
     std::unique_ptr<reactive::Effect> _overlays;
     // The rows the last removal took, and what the collection held right after it: an undo puts them back only while
     // it still holds that.
     std::vector<forms::RemovedRow> _removed;
     std::string _afterRemove;
+    // The form's record count when they were removed.
+    std::uint64_t _removedRecord = 0;
 };
 
 /// @brief One cell of a fixed grid's row: a field of the form it edits, an expression it shows, or a literal text.
@@ -678,22 +719,19 @@ struct FixedCell {
     /// @brief How many columns the cell covers, its own included, to the right in the layout.
     std::size_t columns = 1;
     /// @brief Whether the cell is read-only beyond its field (`CellFacts::overlayReadOnly`), read with the block's
-    /// row,
-    ///        null outside a block. Tracked.
+    ///        row, null outside a block. Tracked.
     std::function<bool(forms::RowState const*)> readonly;
     /// @brief The entry places of the cell's field, which are also its wire `dp`, read with the block's row, null
     ///        outside a block; nothing keeps the field's. Tracked.
     std::function<std::optional<std::uint32_t>(forms::RowState const*)> decimals;
     /// @brief The unit the cell's field is entered in, an id of its `FieldSpec::units`, read with the block's row,
-    /// null
-    ///        outside a block; applied as a grid column's `unit` overlay is (`GridColumn::unit`). Tracked.
+    ///        null outside a block; applied as a grid column's `unit` overlay is (`GridColumn::unit`). Tracked.
     std::function<std::optional<std::string>(forms::RowState const*)> unit;
     /// @brief The options the cell's field offers, as their values' JSON literals, narrowing a choice's, read with the
     ///        block's row, null outside a block; nothing offers every option. Tracked.
     std::function<std::optional<std::vector<std::string>>(forms::RowState const*)> options;
     /// @brief The cell's field's placeholder, read with the block's row, null outside a block; empty keeps the
-    /// field's.
-    ///        Tracked.
+    ///        field's. Tracked.
     std::function<std::string(forms::RowState const*)> placeholder;
 };
 
@@ -703,6 +741,9 @@ struct FixedRow {
     std::string key;
     /// @brief The row's name: what an assistive technology reads for it.
     std::string label;
+    /// @brief The row's name while it follows something, such as the language; read in place of `label` when given.
+    ///        Tracked.
+    std::function<std::string()> labelNow{};
     /// @brief The row's cells, by column id; a column with no cell here shows nothing and takes no edit.
     std::map<std::string, FixedCell, std::less<>> cells;
 };
@@ -732,8 +773,7 @@ public:
     /// @brief A fixed grid.
     /// @param runtime The runtime its state is tracked on, and whose owner its rows are delivered on. Borrowed.
     /// @param form    The form whose fields the cells edit; null for a grid of `value` and `text` cells only.
-    /// Borrowed:
-    ///                it must outlive the source.
+    ///                Borrowed: it must outlive the source.
     /// @param rows    The parts, in order.
     /// @param columns The columns, each id once: only their ids and labels are read.
     /// @param format  How values are shown.
@@ -764,6 +804,11 @@ public:
     /// @return The position, or nothing.
     [[nodiscard]] std::optional<std::size_t> positionOf(Key const& key) const override;
 
+    /// @brief Whether the view as last laid out has a key's row.
+    /// @param key The key.
+    /// @return True when it has.
+    [[nodiscard]] bool showsRow(Key const& key) const override { return _index.contains(key); }
+
     /// @brief The visible columns in layout order.
     /// @return The ids, as `setLayout` gave them; every column in declared order before it.
     [[nodiscard]] std::vector<std::string> columns() const override { return _layout; }
@@ -785,7 +830,7 @@ public:
 
     /// @brief A row's label.
     /// @param key The row's key.
-    /// @return Its `FixedRow::label`; empty for an unknown row.
+    /// @return Its `FixedRow::labelNow`, or else its `label`; empty for an unknown row.
     [[nodiscard]] std::string label(Key const& key) const;
 
     /// @brief The forms control of the cell's field.
@@ -799,6 +844,12 @@ public:
     /// @param column The column's id.
     /// @return `true` for a Boolean.
     [[nodiscard]] bool toggles(Key const& key, std::string_view column) const override;
+
+    /// @brief What a character typed on the cell is, by its field's kind (`detail::typingOf`).
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return What it is.
+    [[nodiscard]] Typing typing(Key const& key, std::string_view column) const override;
 
     /// @brief `cellReadOnly` over the cell's field and its `readonly` overlay. Tracked.
     /// @param key    The row's key.
@@ -828,6 +879,12 @@ public:
     /// @param column The column's id.
     /// @return The draft; empty for a cell with no field.
     [[nodiscard]] std::string draft(Key const& key, std::string_view column) const override;
+
+    /// @brief The unit the cell's draft is entered in. Untracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The index into its field's units; 0 for a cell with no field or no units.
+    [[nodiscard]] std::size_t draftUnit(Key const& key, std::string_view column) const override;
 
     /// @brief The cell's text: a `text` cell's text, a `value` cell's value, a field's draft while blank or not
     ///        encoding, else its value at the field's places. Tracked.
@@ -920,6 +977,10 @@ public:
     /// @brief Restores the loaded values of the row's field cells.
     /// @param key The row's key.
     void revertRow(Key const& key) override;
+
+    /// @brief A form's cells are put back to what the form loaded.
+    /// @return `true`.
+    [[nodiscard]] bool reverts() const override { return true; }
 
     /// @brief Registers @p commit with the form's submit for the source's life, so the form's submit ends an open edit
     ///        first. Does nothing with no form.
@@ -1026,6 +1087,9 @@ private:
     reactive::Signal<std::uint64_t> _formatVersion;
     // The unit the open editor's field was entered in when the editor opened.
     std::size_t _openedUnit = 0;
+    // Whether that field differed then from what was loaded, and the form's load count then.
+    bool _openedModified = false;
+    std::uint64_t _openedLoads = 0;
     // Moves with each change of `_layout`, which a drawn span's columns follow.
     reactive::Signal<std::uint64_t> _layoutVersion;
     std::vector<std::string> _layout;
@@ -1094,6 +1158,14 @@ struct ModelGridContext {
 /// row busy: a cell being saved is stale, and its row takes further edits, queued behind it.
 class MORPH_API ModelGridSource final : public GridSource {
 public:
+    /// @brief What a grid holds of edits not sent yet, kept while the table is mounted again.
+    struct Unsent {
+        /// @brief The cells collected for each row's request.
+        std::map<Key, std::vector<table::EditCell>> held;
+        /// @brief The cells whose next commit sends them though their draft did not change.
+        std::vector<CellRef> resend;
+    };
+
     /// @brief A model's table as a grid.
     /// @param rows    The window's rows; the decorator `view()` owns their change slot from now on.
     /// @param edits   The table's drafts and commits. Borrowed: it must outlive the source.
@@ -1128,10 +1200,24 @@ public:
     ///        and failed states.
     void touch() { bump(); }
 
+    /// @brief Follows the session's language and formats: what an editor opens with is spelled as it is read back. A
+    ///        cell with a draft keeps its text.
+    /// @param format The session's formatting, kept while it is used.
+    void setSessionFormat(std::shared_ptr<FormatContext const> format);
+
     /// @brief Rows a keyed fetch named and found none of: their drafts, errors and marks go
     ///        (`table::CellEdits::rowAbsent`).
     /// @param keys The rows' keys.
     void rowsAbsent(std::span<table::RowId const> keys);
+
+    /// @brief Hands over what is not sent yet, for the source the table is mounted again with: the open editor's text
+    ///        is held as its cell's draft first, and nothing is sent.
+    /// @return The edits; this source keeps none.
+    [[nodiscard]] Unsent takeUnsent();
+
+    /// @brief Takes over what the source mounted before held; `setDescription` drops what it no longer shows.
+    /// @param unsent The edits.
+    void adopt(Unsent unsent);
 
     /// @brief The rows are another instance's: every draft, mark, held cell and open editor goes, unsent.
     void forgetRows();
@@ -1186,6 +1272,12 @@ public:
     /// @return `true` for a Boolean.
     [[nodiscard]] bool toggles(Key const& key, std::string_view column) const override;
 
+    /// @brief What a character typed on the cell is, by its field's kind (`detail::typingOf`).
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return What it is.
+    [[nodiscard]] Typing typing(Key const& key, std::string_view column) const override;
+
     /// @brief `cellReadOnly` over the cell's field, whether the principal may run its edit action, its
     ///        `EditInfo::readonly` companion, the row's busy and locked states and whether the cell is loaded.
     ///        Tracked.
@@ -1208,6 +1300,12 @@ public:
     /// @param column The column's id.
     /// @return The draft; empty for a column with no edit.
     [[nodiscard]] std::string draft(Key const& key, std::string_view column) const override;
+
+    /// @brief The unit the cell's draft is entered in. Untracked.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @return The index into its field's units; 0 for a cell with no field or no units.
+    [[nodiscard]] std::size_t draftUnit(Key const& key, std::string_view column) const override;
 
     /// @brief The cell's text: its draft while one is held, else the row's value as the column shows it. Tracked.
     /// @param key    The row's key.
@@ -1315,13 +1413,14 @@ public:
     static constexpr std::string_view kBusyText = "This row is being saved";
 
 private:
-    // An editable column's form: its session, the row it is loaded with, its field's text for that row's value, and
-    // the body that text was read from.
+    // An editable column's form: its session, the row it is loaded with, its field's text and unit for that row's
+    // value, and the body they were read from.
     struct Session {
         std::unique_ptr<forms::FormSession> form;
         std::optional<Key> loadedFor;
         std::string base;
         std::string loadedBody;
+        std::size_t baseUnit = 0;  // the unit `base` is in
     };
 
     // A held row: its view index and its record, valid until the rows' next change.
@@ -1476,6 +1575,8 @@ private:
     std::vector<ModelColumn> _columns;
     EditMode _mode;
     ModelGridContext _context;
+    // Outlives the sessions below, which hold its translations.
+    std::shared_ptr<FormatContext const> _sessionFormat;
     reactive::Runtime* _rt;
     reactive::Signal<std::uint64_t> _version;
     // The cell whose editor is open, or whose text was written last: its field holds its text.
@@ -1490,9 +1591,23 @@ private:
         CellRef cell;
         bool dirty = false;
         table::HeldDraft held;
+        std::size_t unit = 0;        // the unit the field was entered in
+        std::uint64_t landings = 0;  // `CellEdits::landings` of the cell then
+        bool written = false;        // whether its draft was written since
     };
+    // Puts back what the cell held when its editor opened, as far as no answer of the server came meanwhile.
+    void putBack(Opened opened);
     std::optional<Opened> _opened;
     std::map<Key, std::vector<table::EditCell>> _held;
+    // A cell of a row commit under way, with the draft it was sent for.
+    struct SentCell {
+        table::EditCell cell;
+        std::optional<std::string> draft;
+    };
+    // The row commits under way, first sent first, and the cells of refused ones no error named: they still hold what
+    // was sent and nothing of it was saved, so the row's next commit sends them again.
+    std::map<Key, std::vector<std::vector<SentCell>>> _sent;
+    std::map<Key, std::vector<SentCell>> _again;
     std::function<void(CellRef const&)> _refocus;
     FocusLink _focus;
     // Cells refused when their row's held cells were sent, which their next commit sends.

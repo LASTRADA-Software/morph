@@ -343,6 +343,7 @@ std::vector<std::int64_t> pagesMissingKeys(table::PageWindow<table::GenericRow> 
 WindowRows::WindowRows(Session& session, WindowRowsOptions options)
     : _session{&session},
       _options{std::move(options)},
+      _wanted{.pageSize = _options.pageSize, .maxKeys = _options.maxKeys, .maxColumns = _options.maxColumns},
       _window{_options.pageSize, _options.maxPages, _options.maxKeys, _options.maxColumns},
       _restoring{_options.restoring},
       _watched{_options.records.empty()},
@@ -378,7 +379,7 @@ WindowRows::~WindowRows() {
     _locateStop.request_stop();
 }
 
-void WindowRows::endRequests() {
+void WindowRows::endKeyRequests(std::string_view why) {
     for (auto const& held : _keyRequests) {
         if (auto const request = held.lock()) {
             for (auto& stop : request->stops) {
@@ -390,10 +391,15 @@ void WindowRows::endRequests() {
                 request->waiting = 0;
                 request->promise.resolve(
                     std::expected<std::vector<table::RowId>, table::TableError>{std::unexpected(table::TableError{
-                        .code = table::TableErrorCode::Unavailable, .column = {}, .message = "the rows are gone"})});
+                        .code = table::TableErrorCode::Unavailable, .column = {}, .message = std::string{why}})});
             }
         }
     }
+    _keyRequests.clear();
+}
+
+void WindowRows::endRequests() {
+    endKeyRequests("the rows are gone");
     for (auto const& held : _rowsRequests) {
         if (auto const request = held.lock()) {
             for (auto& stop : request->stops) {
@@ -407,7 +413,6 @@ void WindowRows::endRequests() {
             }
         }
     }
-    _keyRequests.clear();
     _rowsRequests.clear();
 }
 
@@ -428,6 +433,8 @@ void WindowRows::setChannel(std::shared_ptr<ModelChannel> channel) {
     _retained.clear();
     _retainedSet.clear();
     ++_retainStamp;
+    // The busy and failed marks are of the instance left.
+    _states = RowStates{};
     if (!_descriptionError) {
         _error.reset();
     }
@@ -467,6 +474,9 @@ void WindowRows::setDescription(table::TableDescription description) {
         ++_retainStamp;
     }
     _description = std::move(description);
+    // What pages said against the description before says nothing about this one: the server may go back to it.
+    _staleRevisions.clear();
+    fitToBounds(_description->capabilities);
     // One registry for the description: a page's measure cells and the records made of them name units by its
     // numbers. A description whose units do not build leaves it null, and its pages are refused as they read.
     auto registry = table::registryOf(*_description);
@@ -485,6 +495,27 @@ void WindowRows::setDescription(table::TableDescription description) {
     } else {
         pump();
     }
+}
+
+void WindowRows::fitToBounds(table::TableCapabilities const& served) {
+    auto const lower = [](std::size_t own, std::optional<std::uint32_t> bound) {
+        return bound ? std::min(own, std::max<std::size_t>(*bound, 1)) : own;
+    };
+    auto const pageSize = static_cast<std::int64_t>(
+        lower(static_cast<std::size_t>(std::max<std::int64_t>(_wanted.pageSize, 1)), served.maxLimit));
+    std::size_t const maxKeys = lower(_wanted.maxKeys, served.maxKeys);
+    std::size_t const maxColumns = lower(_wanted.maxColumns, served.maxColumns);
+    if (pageSize == std::max<std::int64_t>(_options.pageSize, 1) && maxKeys == _options.maxKeys &&
+        maxColumns == _options.maxColumns) {
+        return;
+    }
+    _options.pageSize = pageSize;
+    _options.maxKeys = maxKeys;
+    _options.maxColumns = maxColumns;
+    stopAll();
+    endKeyRequests("the table's description changed meanwhile");
+    _window = table::PageWindow<table::GenericRow>{pageSize, _options.maxPages, maxKeys, maxColumns};
+    _memo.clear();
 }
 
 void WindowRows::setDescription(Value const& described) {
@@ -602,8 +633,15 @@ async::Completion<std::expected<std::vector<table::RowId>, table::TableError>> W
                                                            .first = first,
                                                            .count = count,
                                                            .pages = {},
+                                                           .held = {},
                                                            .waiting = 0,
                                                            .failed = std::nullopt});
+    // The keys held now, so that the range is of one view whatever the window holds once the last page answers.
+    for (std::int64_t at = first; at < first + count; ++at) {
+        if (auto const* const key = _window.key(at)) {
+            state->held.emplace(at, *key);
+        }
+    }
     auto const missing = pagesMissingKeys(_window, first, count, size);
     if (missing.empty() || !_description) {
         finishKeys(*state);
@@ -613,37 +651,57 @@ async::Completion<std::expected<std::vector<table::RowId>, table::TableError>> W
     std::erase_if(_keyRequests, [](std::weak_ptr<KeysRequest> const& held) { return held.expired(); });
     _keyRequests.push_back(state);
     for (std::int64_t const page : missing) {
-        table::TableQuery query = queryOf(table::PageRequest{.offset = page * size, .limit = size}, {});
-        query.columns = std::vector<std::string>{};
-        auto body = bodyOf(query);
-        if (!body) {
-            keysAnswered(*state, page, std::unexpected(body.error()));
-            continue;
-        }
-        ::core::async::StopSource stop;
-        auto reply = _session->read(_options.channel, actionName(), *body, stop.get_token());
-        state->stops.push_back(std::move(stop));
-        reply.then(_scope, [this, state, page](std::string const& text) {
-            if (!_description) {
-                keysAnswered(*state, page, std::unexpected(unavailable()));
-                return;
-            }
-            auto read = _options.action.empty() ? table::readGenericPage(text, *_description, _units.get())
-                                                : readTypedPage(text, *_description, _units.get());
-            if (!read) {
-                keysAnswered(*state, page, std::unexpected(read.error()));
-                return;
-            }
-            keysAnswered(*state, page, std::move(read->keys));
-        });
-        reply.onError(_scope, [this, state, page](std::exception_ptr const& error) {
-            // A stopped fetch is the window going: the range is never answered.
-            if (!wasCancelled(error)) {
-                keysAnswered(*state, page, std::unexpected(failureOf(error)));
-            }
-        });
+        askKeys(state, page, 0);
     }
     return std::move(completion);
+}
+
+void WindowRows::askKeys(std::shared_ptr<KeysRequest> const& state, std::int64_t page, std::int64_t from) {
+    auto const size = std::max<std::int64_t>(_options.pageSize, 1);
+    table::TableQuery query = queryOf(table::PageRequest{.offset = (page * size) + from, .limit = size - from}, {});
+    query.columns = std::vector<std::string>{};
+    auto body = bodyOf(query);
+    if (!body) {
+        keysAnswered(*state, page, std::unexpected(body.error()));
+        return;
+    }
+    ::core::async::StopSource stop;
+    auto reply = _session->read(_options.channel, actionName(), *body, stop.get_token());
+    state->stops.push_back(std::move(stop));
+    reply.then(_scope, [this, state, page, from, size](std::string const& text) {
+        if (!_description) {
+            keysAnswered(*state, page, std::unexpected(unavailable()));
+            return;
+        }
+        auto read = _options.action.empty() ? table::readGenericPage(text, *_description, _units.get())
+                                            : readTypedPage(text, *_description, _units.get());
+        if (!read) {
+            keysAnswered(*state, page, std::unexpected(read.error()));
+            return;
+        }
+        auto const got = static_cast<std::int64_t>(read->keys.size());
+        std::vector<table::RowId> keys = std::move(state->pages[page]);
+        keys.insert(keys.end(), std::make_move_iterator(read->keys.begin()),
+                    std::make_move_iterator(read->keys.end()));
+        if (state->waiting > 0 && cutShort(*read, (page * size) + from, got, size - from)) {
+            state->pages.insert_or_assign(page, std::move(keys));
+            askKeys(state, page, from + got);
+            return;
+        }
+        keysAnswered(*state, page, std::move(keys));
+    });
+    reply.onError(_scope, [this, state, page](std::exception_ptr const& error) {
+        // A stopped fetch is the window going: the range is never answered.
+        if (!wasCancelled(error)) {
+            keysAnswered(*state, page, std::unexpected(failureOf(error)));
+        }
+    });
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the rows' offset, then how many came, then how many were asked for.
+bool WindowRows::cutShort(table::GenericPage const& page, std::int64_t offset, std::int64_t got, std::int64_t asked) {
+    bool const ended = page.total && page.totalKind == table::TotalKind::Exact && offset + got >= *page.total;
+    return got > 0 && got < asked && !ended;
 }
 
 void WindowRows::locateRow(table::RowId key, ::core::async::StopToken stop,
@@ -751,10 +809,17 @@ async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>> Win
     return std::move(completion);
 }
 
-void WindowRows::locate(table::RowId key, std::function<void(std::optional<std::int64_t>)> done) {
+void WindowRows::locate(table::RowId key, std::function<void(std::optional<std::int64_t>)> done,
+                        std::function<void()> failed) {
     stopLocating();
     locateRow(std::move(key), _locateStop.get_token(),
-              [done = std::move(done)](RowLocation const& found) { done(found ? *found : std::nullopt); });
+              [done = std::move(done), failed = std::move(failed)](RowLocation const& found) {
+                  if (!found && failed) {
+                      failed();
+                      return;
+                  }
+                  done(found ? *found : std::nullopt);
+              });
 }
 
 void WindowRows::stopLocating() {
@@ -900,7 +965,10 @@ RetainResult WindowRows::retain(std::span<table::RowId const> keys) {
             added.push_back(key);
         }
     }
-    if (_retained.size() + added.size() > table::QueryLimits{}.maxRetained) {
+    std::size_t const bound = _description && _description->capabilities.maxRetained
+                                  ? std::size_t{*_description->capabilities.maxRetained}
+                                  : table::QueryLimits{}.maxRetained;
+    if (_retained.size() + added.size() > bound) {
         return RetainResult::OverBound;
     }
     if (added.empty()) {
@@ -1029,7 +1097,7 @@ async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>> Win
         return std::move(completion);
     }
     auto const size = std::max<std::int64_t>(_options.pageSize, 1);
-    auto const named = std::make_shared<std::vector<std::string> const>(columns.begin(), columns.end());
+    auto named = std::make_shared<std::vector<std::string> const>(columns.begin(), columns.end());
     std::vector<std::int64_t> offsets;
     for (std::int64_t offset = first; offset < first + count; offset += size) {
         offsets.push_back(offset);
@@ -1038,42 +1106,53 @@ async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>> Win
     std::erase_if(_rowsRequests, [](std::weak_ptr<RowsRequest> const& held) { return held.expired(); });
     _rowsRequests.push_back(state);
     for (std::int64_t const offset : offsets) {
-        table::TableQuery query =
-            queryOf(table::PageRequest{.offset = offset, .limit = std::min(size, first + count - offset)}, {});
-        query.columns = *named;
-        auto body = bodyOf(query);
-        if (!body) {
-            rowsAnswered(*state, std::unexpected(std::move(body.error())));
-            continue;
-        }
-        ::core::async::StopSource stop;
-        auto reply = _session->read(_options.channel, actionName(), *body, stop.get_token());
-        state->stops.push_back(std::move(stop));
-        reply.then(_scope, [this, state, named](std::string const& text) {
-            if (!_description) {
-                rowsAnswered(*state, std::unexpected(unavailable()));
-                return;
-            }
-            auto read = _options.action.empty() ? table::readGenericPage(text, *_description, _units.get())
-                                                : readTypedPage(text, *_description, _units.get());
-            if (!read) {
-                rowsAnswered(*state, std::unexpected(std::move(read.error())));
-                return;
-            }
-            // A page's rows are at its offset onward.
-            read->indices.clear();
-            for (std::size_t at = 0; at < read->rows.size(); ++at) {
-                read->indices.push_back(read->offset + static_cast<std::int64_t>(at));
-            }
-            rowsAnswered(*state, fetchedOf(*read, *named));
-        });
-        reply.onError(_scope, [this, state](std::exception_ptr const& error) {
-            if (!wasCancelled(error)) {
-                rowsAnswered(*state, std::unexpected(failureOf(error)));
-            }
-        });
+        askRows(state, named, offset, std::min(size, first + count - offset));
     }
     return std::move(completion);
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the first view row, then how many.
+void WindowRows::askRows(std::shared_ptr<RowsRequest> const& state,
+                         std::shared_ptr<std::vector<std::string> const> const& columns, std::int64_t offset,
+                         std::int64_t limit) {
+    table::TableQuery query = queryOf(table::PageRequest{.offset = offset, .limit = limit}, {});
+    query.columns = *columns;
+    auto body = bodyOf(query);
+    if (!body) {
+        rowsAnswered(*state, std::unexpected(std::move(body.error())));
+        return;
+    }
+    ::core::async::StopSource stop;
+    auto reply = _session->read(_options.channel, actionName(), *body, stop.get_token());
+    state->stops.push_back(std::move(stop));
+    reply.then(_scope, [this, state, columns, offset, limit](std::string const& text) {
+        if (!_description) {
+            rowsAnswered(*state, std::unexpected(unavailable()));
+            return;
+        }
+        auto read = _options.action.empty() ? table::readGenericPage(text, *_description, _units.get())
+                                            : readTypedPage(text, *_description, _units.get());
+        if (!read) {
+            rowsAnswered(*state, std::unexpected(std::move(read.error())));
+            return;
+        }
+        // A page's rows are at its offset onward.
+        read->indices.clear();
+        for (std::size_t at = 0; at < read->rows.size(); ++at) {
+            read->indices.push_back(read->offset + static_cast<std::int64_t>(at));
+        }
+        auto const got = static_cast<std::int64_t>(read->rows.size());
+        if (state->waiting > 0 && cutShort(*read, offset, got, limit)) {
+            ++state->waiting;
+            askRows(state, columns, offset + got, limit - got);
+        }
+        rowsAnswered(*state, fetchedOf(*read, *columns));
+    });
+    reply.onError(_scope, [this, state](std::exception_ptr const& error) {
+        if (!wasCancelled(error)) {
+            rowsAnswered(*state, std::unexpected(failureOf(error)));
+        }
+    });
 }
 
 void WindowRows::keysAnswered(KeysRequest& request, std::int64_t page,
@@ -1107,8 +1186,8 @@ void WindowRows::finishKeys(KeysRequest& request) {
                 keys.push_back(page->second.at(place));
                 continue;
             }
-        } else if (auto const* const key = _window.key(at)) {
-            keys.push_back(*key);
+        } else if (auto const key = request.held.find(at); key != request.held.end()) {
+            keys.push_back(key->second);
             continue;
         }
         request.promise.resolve(
@@ -1141,6 +1220,8 @@ void WindowRows::finishRows(RowsRequest& request) {
         request.promise.resolve(Result{std::unexpected(*request.failed)});
         return;
     }
+    // The replies come in any order.
+    std::ranges::stable_sort(request.rows, {}, &FetchedRow::viewRow);
     request.promise.resolve(Result{std::move(request.rows)});
 }
 
@@ -1226,6 +1307,8 @@ std::optional<table::TableError> WindowRows::sortError(SortChain const& sort) co
 
 void WindowRows::restart() {
     stopAll();
+    // A range being fetched is of the order that goes: part of it in the new one would be rows nobody chose.
+    endKeyRequests("the table's order or filter changed meanwhile");
     _window.reset();
     _memo.clear();
     _heldPages.clear();
@@ -1309,8 +1392,11 @@ void WindowRows::pump() {
     if (refetched && !_window.awaiting().empty()) {
         _awaitedLast = instant;
     }
-    // A retry's fetches carry the flag until the last of them, held back or not, has gone.
-    if (!settling && !spacing) {
+    // A retry's fetches carry the flag until the last of them, held back or not, has gone. A page in flight since
+    // before the retry comes in stale and is asked for again, so the flag waits for it too.
+    bool const older = std::ranges::any_of(
+        _pageFlights, [this](PageFlight const& flight) { return flight.fetch.revision != _window.revision(); });
+    if (!settling && !spacing && !older) {
         _retry = false;
     }
     auto* const scheduler = _session->options().scheduler;
@@ -1629,6 +1715,22 @@ table::ViewChange WindowRows::pageChange(std::int64_t page, std::int64_t rowsBef
     return change;
 }
 
+// A reply with rows and no total still bounds the view from below: by the rows it reaches, and by the cap a generic
+// server counts to, past which it leaves the total out.
+void WindowRows::boundTotal(table::GenericPage& page, std::int64_t offset) const {
+    if (page.total || page.rows.empty()) {
+        return;
+    }
+    std::int64_t const reached = offset + static_cast<std::int64_t>(page.rows.size());
+    std::int64_t const least = _options.action.empty() ? std::max(table::QueryLimits{}.totalCap, reached) : reached;
+    auto const known = _window.total();
+    if (known && *known >= least && (!_options.action.empty() || _window.totalKind() == table::TotalKind::AtLeast)) {
+        return;
+    }
+    page.total = least;
+    page.totalKind = table::TotalKind::AtLeast;
+}
+
 void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& text) {
     auto const flight = std::ranges::find(_pageFlights, fetch, &PageFlight::fetch);
     std::uint64_t const stamp = flight == _pageFlights.end() ? 0 : flight->retained;
@@ -1660,6 +1762,9 @@ void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& t
     auto const index = fetch.request.offset / size;
     auto const before = slotsOfPage(index);
     auto const rowsBefore = shownRows();
+    if (fetch.query == _window.query()) {
+        boundTotal(*page, fetch.request.offset);
+    }
     if (_window.accept(fetch, std::move(*page))) {
         _error.reset();
         auto const change = pageChange(index, rowsBefore, before, _heldPages);
@@ -1749,7 +1854,8 @@ void WindowRows::rowsArrived(table::RowsFetch const& fetch, std::string const& t
         std::function<void(std::span<table::RowId const>)> const heard = _onRowsAbsent;
         heard(absent);
     }
-    if (_window.revision() != revision) {
+    // A patch leaves a page the columns of its own fetch: those shown since are asked for here.
+    if (_window.revision() != revision || !replaced.empty()) {
         pump();
     }
     status();

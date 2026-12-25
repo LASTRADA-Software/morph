@@ -105,7 +105,9 @@ struct Rig {
             return true;
         };
         host.touch = [] {};
-        host.format = morph::ui::testing::formatFor("en");
+        host.format = [held = morph::ui::testing::formatFor("en")]() -> morph::ui::FormatContext const& {
+            return held;
+        };
         menu.setHost(host);
     }
     void settle() { owner.runAll(); }

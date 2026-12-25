@@ -953,7 +953,7 @@ TEST_CASE("grid: cell selection", "[ui][grid][cells]") {
     CHECK(f.grid->selection() == ui::CellRange{at(1, "mass"), at(2, "volume")});
     REQUIRE(f.source->view().setSort({table::SortKey{.column = "mass"}}).has_value());
     CHECK(f.grid->selection() == ui::CellRange{at(1, "mass"), at(2, "volume")});  // corners kept by key
-    CHECK(f.grid->copy() == "1,00\t\n2,00\t\n3,00\t");  // rows 2, 3, 1 now lie between the corners' positions
+    CHECK(f.grid->copy() == "1,00\t\n2,00\t\n3,00\t\n");  // rows 2, 3, 1 now lie between the corners' positions
 }
 
 // Mutation: the loader accepting selectionMode "cells" on a model-backed table (loadDocumentText succeeds).
@@ -1605,7 +1605,7 @@ TEST_CASE("grid: a document's grid selects cells, copies and pastes them, and ad
     CHECK(h.text("picked") == "note");
     h.backend.press(table, "Ctrl+C");
     h.settle();
-    CHECK(h.backend.clipboardText() == "\ta\n\tb");
+    CHECK(h.backend.clipboardText() == "\ta\n\tb\n");
     h.backend.clickCell(table, 0, 0);  // (1, mass), inside the selection, which stays
     h.settle();
     REQUIRE(h.backend.copyText("5\ty"));
@@ -2208,7 +2208,7 @@ TEST_CASE("summary: a rectangle across a summary row copies it", "[ui][grid][sum
           ui::testing::value(R"({"anchor":{"key":1,"column":"label"},"focus":{"key":3,"column":"mass"}})"));
     h.backend.press(table, "Ctrl+C");
     h.settle();
-    CHECK(h.backend.clipboardText() == "A\t10.00\nA\t12.00\n\t11.00\nB\t14.00");
+    CHECK(h.backend.clipboardText() == "A\t10.00\nA\t12.00\n\t11.00\nB\t14.00\n");
 }
 
 // A table over rows grouped by `g`, each run's summary `n` its rows' count and the table's `total` the sum of `mass`

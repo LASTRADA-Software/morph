@@ -289,7 +289,8 @@ TEST_CASE("cov h state session: a load that fails and is asked again settles fro
     CHECK(store->saved.front().contains("\"name\""));  // the base is what the second load found
 }
 
-TEST_CASE("cov h state session: a load that fails again, or while changes wait, still saves them",
+// Mutation: save the held change over nothing once the load fails (what the store holds of the other parts is lost).
+TEST_CASE("cov h state session: a change waits while loads fail, and is saved over what a later load finds",
           "[covh][ui][state]") {
     RowsFixture h;
     auto store = std::make_shared<ScriptedStore>(h.owner);
@@ -300,11 +301,7 @@ TEST_CASE("cov h state session: a load that fails again, or while changes wait, 
     CHECK(store->saved.empty());
     store->loads.at(0).reject(std::make_exception_ptr(std::runtime_error{"down"}));
     h.settle();
-    REQUIRE(store->saved.size() == 1);  // the held change is saved over nothing
-    CHECK(store->saved.front().contains("\"name\""));
-    store->saves.at(0).resolve(
-        table::SaveResult{.outcome = table::SaveOutcome::Refused, .revision = {}, .reason = "no"});
-    h.settle();
+    CHECK(store->saved.empty());
     auto again = states.load(kKey);  // the entry is still not known: asks again
     h.settle();
     REQUIRE(store->loads.size() == 2);
@@ -312,6 +309,14 @@ TEST_CASE("cov h state session: a load that fails again, or while changes wait, 
     auto const outcome = watch(h, std::move(again));
     CHECK(outcome.failed);
     CHECK(outcome.failure.contains("still down"));
+    CHECK(store->saved.empty());
+    states.retry();
+    h.settle();
+    REQUIRE(store->loads.size() == 3);
+    store->loads.at(2).resolve(std::nullopt);
+    h.settle();
+    REQUIRE(store->saved.size() == 1);
+    CHECK(store->saved.front().contains("\"name\""));
 }
 
 TEST_CASE("cov h state session: keeping a state during its load, and starting one that is not settled",
@@ -384,12 +389,20 @@ TEST_CASE("cov h state session: a store that throws from load fails that load, a
     CHECK((*found.value)->json.contains("\"name\""));
 }
 
-TEST_CASE("cov h state session: a change waiting for a load that throws is saved over nothing", "[covh][ui][state]") {
+// Mutation: save the held change over nothing once the load throws.
+TEST_CASE("cov h state session: a change waiting for a load that throws is saved once a load answers",
+          "[covh][ui][state]") {
     RowsFixture h;
     auto store = std::make_shared<ScriptedStore>(h.owner);
     TableStates states{store, h.owner, nullptr, 500ms};
     store->throwNextLoad = true;
     states.changed(kKey, sortedBy("name"), StateParts::Sort);
+    h.settle();
+    CHECK(store->saved.empty());
+    states.retry();
+    h.settle();
+    REQUIRE(store->loads.size() == 1);
+    store->loads.at(0).resolve(std::nullopt);
     h.settle();
     REQUIRE(store->saved.size() == 1);
     CHECK(store->saved.front().contains("\"name\""));

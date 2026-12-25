@@ -98,7 +98,12 @@ RtScope::~RtScope() {
     }
     if (RtScope* const lister = parent != nullptr ? parent.get() : contentOf.get(); lister != nullptr) {
         std::erase(lister->children, this);
-        lister->noteChildren();
+        if (!coreAlive.expired()) {
+            lister->noteChildren();
+        }
+    }
+    if (coreAlive.expired()) {
+        return;
     }
     if (core.recording) {
         std::erase(core.scopes, this);

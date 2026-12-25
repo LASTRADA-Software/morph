@@ -214,6 +214,7 @@ Node GridController::node(std::vector<TableColumn> columns, TableOptions options
     options.onFocusOut = [self] { self->leave(); };
     options.editing = Prop<std::optional<CellRef>>{[self] { return self->editing(); }};
     options.editor = [source](CellRef const& cell) { return source->editor(cell.key, cell.column); };
+    options.editorTyped = [self] { return self->takeTyped(); };
     // A model's table selects rows: its selection gestures stay the table's own.
     if (source->selectsCells()) {
         options.cellSelection = Prop<std::optional<CellRange>>{[self] { return self->selection(); }};
@@ -270,8 +271,20 @@ Node GridController::node(std::vector<TableColumn> columns, TableOptions options
                        [&] { return ui::table(std::move(columns), std::move(made), std::move(options)); });
 }
 
+std::optional<CellRange> GridController::selection() const {
+    std::optional<CellRange> const range = _selection.get();
+    if (!range) {
+        return std::nullopt;
+    }
+    std::vector<std::string> const columns = _source->columns();
+    auto const placed = [&](CellRef const& corner) {
+        return _source->positionOf(corner.key).has_value() && std::ranges::contains(columns, corner.column);
+    };
+    return placed(range->anchor) && placed(range->focus) ? range : std::nullopt;
+}
+
 std::optional<GridController::Block> GridController::block() const {
-    std::optional<CellRange> range = _selection.peek();
+    std::optional<CellRange> range = _rt->untracked([&] { return selection(); });
     if (!range) {
         std::optional<CellRef> const focused = focus();
         if (!focused) {
@@ -303,7 +316,7 @@ bool GridController::inBlock(CellRef const& cell) const {
 }
 
 std::vector<Key> GridController::selectedRows() const {
-    if (!_selection.peek()) {
+    if (!_rt->untracked([&] { return selection(); })) {
         return {};
     }
     std::optional<Block> const cells = block();
@@ -318,7 +331,8 @@ void GridController::extend(int rows, int columns) {
     if (!focused) {
         return;
     }
-    CellRange range = _selection.peek().value_or(CellRange{.anchor = *focused, .focus = *focused});
+    CellRange range =
+        _rt->untracked([&] { return selection().value_or(CellRange{.anchor = *focused, .focus = *focused}); });
     std::vector<std::string> const ids = _source->columns();
     std::optional<std::size_t> const row = _source->positionOf(range.focus.key);
     auto const column = std::ranges::find(ids, range.focus.column);
@@ -359,18 +373,14 @@ void GridController::selectAll() {
 
 std::vector<std::vector<std::string>> GridController::pasteLines(std::string_view text) {
     std::vector<std::string_view> lines;
+    // A line ends at a line feed, a carriage return or both, as the systems a block is copied on write it.
     for (std::size_t start = 0;;) {
-        std::size_t const end = text.find('\n', start);
+        std::size_t const end = text.find_first_of("\r\n", start);
         lines.push_back(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
         if (end == std::string_view::npos) {
             break;
         }
-        start = end + 1;
-    }
-    for (std::string_view& line : lines) {
-        if (line.ends_with('\r')) {
-            line.remove_suffix(1);
-        }
+        start = end + (text.substr(end).starts_with("\r\n") ? 2 : 1);
     }
     if (!lines.empty() && lines.back().empty()) {
         lines.pop_back();
@@ -545,7 +555,9 @@ void GridController::commit() {
     if (!open) {
         return;
     }
-    bool const changed = _source->draft(open->key, open->column) != _kept || _source->resends(open->key, open->column);
+    bool const changed = _source->draft(open->key, open->column) != _kept ||
+                         _source->draftUnit(open->key, open->column) != _keptUnit ||
+                         _source->resends(open->key, open->column);
     _editing.set(std::nullopt);
     if (changed) {
         noteChange();
@@ -580,7 +592,11 @@ GridController::Step GridController::next(std::optional<CellRef> const& from, bo
     };
     std::int64_t position = forward ? -1 : static_cast<std::int64_t>(total);
     if (from) {
-        std::optional<std::size_t> const row = _source->positionOf(from->key);
+        std::optional<std::size_t> row = _source->positionOf(from->key);
+        // A row scrolled so far away that it is not held any more: the walk goes on from where it stood.
+        if (std::optional<GridFocus> const shown = _place.peek(); !row && shown && shown->key == from->key) {
+            row = shown->viewRow;
+        }
         auto const column = std::ranges::find(columns, from->column);
         if (row && column != columns.end()) {
             position = static_cast<std::int64_t>(linear(*row, static_cast<std::size_t>(column - columns.begin())));

@@ -64,7 +64,7 @@ bool FilterMenuState::operator==(FilterMenuState const& other) const {
                               }) &&
            dates == other.dates && conditions == other.conditions && matchCase == other.matchCase &&
            combine == other.combine && match == other.match && count == other.count && refusal == other.refusal &&
-           target.column == other.target.column && target.group == other.target.group &&
+           unshown == other.unshown && target.column == other.target.column && target.group == other.target.group &&
            target.columns == other.target.columns;
 }
 
@@ -92,13 +92,38 @@ std::optional<std::int64_t> dayOf(std::string_view text) {
     return std::chrono::sys_days{date}.time_since_epoch().count();
 }
 
+namespace {
+
+constexpr std::int64_t kDaySeconds = 86'400;
+
+// One end of a range, in seconds: an instant's, or for a day its first second, its last when it ends the range.
+std::optional<std::int64_t> endOf(std::string_view text, bool last) {
+    auto const day = dayOf(text);
+    if (!day) {
+        return std::nullopt;
+    }
+    if (text.size() == std::string_view{"YYYY-MM-DD"}.size()) {
+        return (*day * kDaySeconds) + (last ? kDaySeconds - 1 : 0);
+    }
+    unsigned hour = 0;
+    unsigned minute = 0;
+    unsigned second = 0;
+    if (text.size() != std::string_view{"YYYY-MM-DDTHH:MM:SSZ"}.size() || text.back() != 'Z' ||
+        !readNumber(text, 11, 2, hour) || !readNumber(text, 14, 2, minute) || !readNumber(text, 17, 2, second)) {
+        return std::nullopt;
+    }
+    return (*day * kDaySeconds) + (std::int64_t{hour} * 3600) + (std::int64_t{minute} * 60) + std::int64_t{second};
+}
+
+}  // namespace
+
 std::optional<std::pair<std::int64_t, std::int64_t>> rangeOf(std::string_view operand) {
     std::size_t const cut = operand.find("..");
     if (cut == std::string_view::npos) {
         return std::nullopt;
     }
-    auto const first = dayOf(operand.substr(0, cut));
-    auto const last = dayOf(operand.substr(cut + 2));
+    auto const first = endOf(operand.substr(0, cut), false);
+    auto const last = endOf(operand.substr(cut + 2), true);
     if (!first || !last) {
         return std::nullopt;
     }
@@ -106,8 +131,11 @@ std::optional<std::pair<std::int64_t, std::int64_t>> rangeOf(std::string_view op
 }
 
 std::string rangeText(std::int64_t first, std::int64_t last, bool dateTime) {
-    return dateTime ? table::detail::isoDate(first) + "T00:00:00Z.." + table::detail::isoDate(last) + "T23:59:59Z"
-                    : table::detail::isoDate(first) + ".." + table::detail::isoDate(last);
+    auto const day = [](std::int64_t seconds) {
+        return std::chrono::floor<std::chrono::days>(std::chrono::seconds{seconds}).count();
+    };
+    return dateTime ? table::detail::isoDateTime(first) + ".." + table::detail::isoDateTime(last)
+                    : table::detail::isoDate(day(first)) + ".." + table::detail::isoDate(day(last));
 }
 
 std::pair<bool, bool> coverOf(std::span<std::string const> ranges, std::string const& bucket) {
@@ -239,6 +267,32 @@ bool readConditions(FilterMenuState& next, std::span<table::FilterEntry const> i
 
 namespace morph::ui {
 
+namespace {
+
+// A stored measure's unit in the unit's own field, when it is one on offer and both operands name it.
+void splitUnit(ConditionDraft& draft, std::vector<std::string> const& offered) {
+    for (std::string const& unit : offered) {
+        std::string const tail = " " + unit;
+        if (!draft.operand.ends_with(tail) || !(draft.second.empty() || draft.second.ends_with(tail))) {
+            continue;
+        }
+        draft.operand.resize(draft.operand.size() - tail.size());
+        if (!draft.second.empty()) {
+            draft.second.resize(draft.second.size() - tail.size());
+        }
+        draft.unit = unit;
+        return;
+    }
+}
+
+// The whole of `text` as a count into `out`; false for anything else in it.
+[[nodiscard]] bool wholeCount(std::string_view text, std::int64_t& out) {
+    auto const [end, error] = std::from_chars(std::to_address(text.begin()), std::to_address(text.end()), out);
+    return error == std::errc{} && end == std::to_address(text.end());
+}
+
+}  // namespace
+
 std::vector<std::string> mergeDateRanges(std::span<std::string const> ticked, bool dateTime) {
     std::vector<std::pair<std::int64_t, std::int64_t>> ranges;
     for (std::string const& operand : ticked) {
@@ -335,6 +389,7 @@ void FilterMenu::open(FilterTarget target) {
     _searchTimer.cancel();
     _sendTimer.cancel();
     ++_serial;
+    ++_applying;
     FilterMenuState next;
     next.open = true;
     next.opening = _state.peek().opening + 1;
@@ -351,6 +406,12 @@ void FilterMenu::open(FilterTarget target) {
     } else if (auto const held = filters.columns.find(focus.column); held != filters.columns.end()) {
         if (classifyFilter(held->second, kind) == FilterPart::Values && valuesListed(next)) {
             if (dates(next)) {
+                // The tree ticks what a filter keeps, and an instant is no bucket of it.
+                next.unshown = !held->second.exclude.empty() ||
+                               (kind == table::ColumnKind::DateTime &&
+                                std::ranges::any_of(held->second.include, [](table::FilterEntry const& entry) {
+                                    return entry.oneOf.has_value();
+                                }));
                 for (table::FilterEntry const& entry : held->second.include) {
                     if (entry.between) {
                         next.dates.push_back(std::get<0>(*entry.between) + ".." + std::get<1>(*entry.between));
@@ -369,9 +430,10 @@ void FilterMenu::open(FilterTarget target) {
             } else {
                 next.ticks = ticksOfFilter(held->second);
             }
-        } else if (held->second.exclude.empty()) {
-            static_cast<void>(detail::filtermenu::readConditions(next, held->second.include, held->second.combine,
-                                                                 kind, _host.format.numeric));
+        } else {
+            next.unshown = !held->second.exclude.empty() ||
+                           !detail::filtermenu::readConditions(next, held->second.include, held->second.combine, kind,
+                                                               format().numeric);
         }
     }
     // A date tree is include-only: no bucket starts ticked, and neither does "(Blanks)" unless the stored
@@ -381,7 +443,9 @@ void FilterMenu::open(FilterTarget target) {
         next.ticks.blanks = next.ticks.blanks.value_or(false);
     }
     for (ConditionDraft& draft : next.conditions) {
-        if (draft.unit.empty() && !focus.unitChoices.empty()) {
+        splitUnit(draft, focus.unitChoices);
+        // A stored operand without a unit is a plain ratio: a unit chosen for it would be another condition.
+        if (draft.unit.empty() && draft.operand.empty() && !focus.unitChoices.empty()) {
             draft.unit = focus.unitChoices.front();
         }
     }
@@ -401,6 +465,7 @@ void FilterMenu::close() {
     _searchTimer.cancel();
     _sendTimer.cancel();
     ++_serial;
+    ++_applying;
     _state.mutate([](FilterMenuState& state) {
         state.open = false;
         state.list.clear();
@@ -420,6 +485,7 @@ void FilterMenu::search(std::string text) {
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one tick, by the kind of row it lands on.
 void FilterMenu::tick(std::size_t index, bool checked) {
     touch();
+    ++_applying;
     _sendTimer.cancel();
     _state.mutate([&](FilterMenuState& state) {
         if (index >= state.list.size()) {
@@ -469,6 +535,7 @@ void FilterMenu::tick(std::size_t index, bool checked) {
 
 void FilterMenu::tickAll(bool checked) {
     touch();
+    ++_applying;
     _sendTimer.cancel();
     _state.mutate([&](FilterMenuState& state) {
         clearConditions(state);
@@ -482,6 +549,7 @@ void FilterMenu::tickAll(bool checked) {
 
 void FilterMenu::tickBlanks(bool checked) {
     touch();
+    ++_applying;
     _sendTimer.cancel();
     _state.mutate([&](FilterMenuState& state) {
         clearConditions(state);
@@ -524,6 +592,7 @@ void FilterMenu::openBucket(std::size_t index) {
     table::DistinctRequest request = requestOf(now);
     request.bucket = bucket;
     request.search = entry.value.text + "-";
+    request.also.reset();
     request.offset = 0;
     std::uint64_t const serial = _serial;
     std::string const operand = entry.value.operand;
@@ -551,7 +620,12 @@ void FilterMenu::openBucket(std::size_t index) {
 
 void FilterMenu::setMatch(GroupMatch match) {
     touch();
-    _state.mutate([&](FilterMenuState& state) { state.match = match; });
+    ++_applying;
+    _state.mutate([&](FilterMenuState& state) {
+        state.match = match;
+        state.unshown = false;
+        state.refusal.clear();
+    });
     if (hasConditions(_state.peek())) {
         scheduleSend();
     }
@@ -559,7 +633,12 @@ void FilterMenu::setMatch(GroupMatch match) {
 
 void FilterMenu::setCount(std::string text) {
     touch();
-    _state.mutate([&](FilterMenuState& state) { state.count = std::move(text); });
+    ++_applying;
+    _state.mutate([&](FilterMenuState& state) {
+        state.count = std::move(text);
+        state.unshown = false;
+        state.refusal.clear();
+    });
     if (hasConditions(_state.peek())) {
         scheduleSend();
     }
@@ -567,7 +646,13 @@ void FilterMenu::setCount(std::string text) {
 
 void FilterMenu::apply() {
     touch();
+    ++_applying;
     FilterMenuState const& now = _state.peek();
+    if (now.unshown) {
+        _sendTimer.cancel();
+        close();
+        return;
+    }
     if (hasConditions(now)) {
         _sendTimer.cancel();
         if (sendConditions()) {
@@ -589,6 +674,7 @@ void FilterMenu::apply() {
 
 void FilterMenu::clearFilter() {
     touch();
+    ++_applying;
     _sendTimer.cancel();
     FilterMenuState const& now = _state.peek();
     table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
@@ -602,11 +688,12 @@ void FilterMenu::clearFilter() {
     if (_host.apply) {
         static_cast<void>(_host.apply(std::move(spec)));
     }
-    _state.mutate([](FilterMenuState& state) {
+    _state.mutate([this](FilterMenuState& state) {
         clearConditions(state);
-        state.ticks = ValueTicks{.ticked = !dates(state) && !state.target.column.empty(),
-                                 .ops = {},
-                                 .blanks = state.blanks > 0 ? std::optional{!dates(state)} : std::nullopt};
+        state.ticks = ValueTicks{
+            .ticked = !dates(state) && !state.target.column.empty(),
+            .ops = {},
+            .blanks = state.blanks > 0 ? std::optional{!dates(state) && !state.target.column.empty()} : std::nullopt};
         state.dates.clear();
         state.refusal.clear();
         leaveTogether(state);
@@ -624,7 +711,7 @@ std::vector<FilterListRow> FilterMenu::rows() const {
     for (FilterListEntry const& entry : state.list) {
         values.push_back(entry.value);
     }
-    std::vector<std::string> const texts = distinctTexts(values, state.target.shown, _host.format, state.target.units);
+    std::vector<std::string> const texts = distinctTexts(values, state.target.shown, format(), state.target.units);
     bool const tree = dates(state);
     std::string dimension;
     for (std::size_t at = 0; at < state.list.size(); ++at) {
@@ -641,7 +728,7 @@ std::vector<FilterListRow> FilterMenu::rows() const {
             .kind = FilterListRow::Kind::Value,
             .key = "value:" + std::to_string(at) + ":" + entry.value.operand,
             .id = std::to_string(at),
-            .label = texts.at(at) + " (" + groupedCount(entry.value.count, _host.format.numeric.groupSeparator) + ")",
+            .label = texts.at(at) + " (" + groupedCount(entry.value.count, format().numeric.groupSeparator) + ")",
             .checked = false,
             .enabled = true,
             .opens = tree && entry.bucket != table::DateBucket::Day,
@@ -670,7 +757,7 @@ bool FilterMenu::allTicked() const {
 
 bool FilterMenu::canApply() const {
     FilterMenuState const& state = _state.get();
-    if (hasConditions(state) || dates(state)) {
+    if (state.unshown || hasConditions(state) || dates(state)) {
         return true;
     }
     if (state.target.formed) {
@@ -694,12 +781,15 @@ bool FilterMenu::canApply() const {
 std::string FilterMenu::note() const {
     FilterMenuState const& state = _state.get();
     std::vector<std::string> lines;
+    if (state.unshown) {
+        lines.push_back(tableText::filterNotShown());
+    }
     if (state.partial) {
         lines.push_back(tableText::mayGrow());
     }
     if (state.invalid > 0) {
         lines.push_back(
-            tableText::unreadable(static_cast<std::size_t>(state.invalid), _host.format.numeric.groupSeparator));
+            tableText::unreadable(static_cast<std::size_t>(state.invalid), format().numeric.groupSeparator));
     }
     if (!state.refusal.empty()) {
         lines.push_back(state.refusal);
@@ -721,6 +811,7 @@ bool FilterMenu::dates(FilterMenuState const& state) {
 }
 
 void FilterMenu::clearConditions(FilterMenuState& state) {
+    state.unshown = false;
     for (ConditionDraft& draft : state.conditions) {
         std::string const unit = draft.unit;
         draft = ConditionDraft{};
@@ -730,7 +821,7 @@ void FilterMenu::clearConditions(FilterMenuState& state) {
     state.combine = table::Combine::Any;
 }
 
-void FilterMenu::leaveTogether(FilterMenuState& state) {
+void FilterMenu::leaveTogether(FilterMenuState& state) const {
     if (state.match == GroupMatch::Together && std::ranges::count_if(state.list, [&](FilterListEntry const& listed) {
                                                    return tickedNow(state, listed.value);
                                                }) < 2) {
@@ -754,16 +845,72 @@ bool FilterMenu::underTicked(FilterMenuState const& state, std::size_t index) {
     return false;
 }
 
-bool FilterMenu::tickedNow(FilterMenuState const& state, table::DistinctValue const& value) {
+void FilterMenu::seek(table::DistinctRequest& request, FilterMenuState const& state, std::string const& search) const {
+    request.search = search;
+    request.also.reset();
+    if (search.empty()) {
+        return;
+    }
+    table::TableColumn const& shown = state.target.shown;
+    std::vector<std::string> labelled;
+    for (table::ValueLabel const& label : shown.display.labels) {
+        if (detail::filtermenu::folded(label.text).contains(detail::filtermenu::folded(search))) {
+            labelled.push_back(label.operand);
+        }
+    }
+    if (!labelled.empty()) {
+        request.also = std::move(labelled);
+    }
+    switch (shown.info.kind) {
+        case table::ColumnKind::Integer:
+        case table::ColumnKind::Decimal:
+        case table::ColumnKind::Quantity:
+        case table::ColumnKind::Measure:
+        case table::ColumnKind::Number: {
+            // The list shows a number as the locale writes it, and the rows' values are searched as they are.
+            auto const replace = [&request](std::string_view from, std::string_view to) {
+                for (std::size_t at = from.empty() ? std::string::npos : request.search.find(from);
+                     at != std::string::npos; at = request.search.find(from, at + to.size())) {
+                    request.search.replace(at, from.size(), to);
+                }
+            };
+            render::NumericLocale const& numeric = format().numeric;
+            if (numeric.decimalSeparator != ".") {
+                replace(numeric.groupSeparator, "");
+                replace(numeric.decimalSeparator, ".");
+            } else if (numeric.groupSeparator != ".") {
+                replace(numeric.groupSeparator, "");
+            }
+            replace(numeric.negativeSign == "-" ? std::string_view{} : numeric.negativeSign, "-");
+            break;
+        }
+        case table::ColumnKind::Text:
+        case table::ColumnKind::Key:
+        case table::ColumnKind::Bool:
+        case table::ColumnKind::Date:
+        case table::ColumnKind::DateTime:
+        case table::ColumnKind::Custom:
+        default:  // -Wswitch-default; -Wswitch-enum still requires a case for every kind.
+            break;
+    }
+}
+
+bool FilterMenu::tickedNow(FilterMenuState const& state, table::DistinctValue const& value) const {
     bool ticked = state.ticks.ticked;
     for (TickOp const& op : state.ticks.ops) {
         if (op.operand) {
             if (*op.operand == value.operand) {
                 ticked = op.ticked;
             }
-        } else if (op.search.empty() || op.search == state.search ||
-                   detail::filtermenu::folded(value.text).contains(detail::filtermenu::folded(op.search))) {
+        } else if (op.search.empty() || op.search == state.search) {
             ticked = op.ticked;
+        } else {
+            table::DistinctRequest found;
+            seek(found, state, op.search);
+            if (detail::filtermenu::folded(value.text).contains(detail::filtermenu::folded(found.search)) ||
+                (found.also && std::ranges::contains(*found.also, value.operand))) {
+                ticked = op.ticked;
+            }
         }
     }
     return ticked;
@@ -778,8 +925,11 @@ void FilterMenu::readGroup(FilterMenuState& next, table::GroupFilter const& grou
                                        return entry.eq.has_value() && ::morph::ui::detail::operatorCount(entry) == 1;
                                    })
              : ::morph::ui::detail::valuesShape(group.include, next.target.shown.info.kind) &&
-                   std::ranges::any_of(group.include,
-                                       [](table::FilterEntry const& entry) { return entry.oneOf.has_value(); }));
+                   // "(Blanks)" ticked alone too: the conditions of these kinds offer no "is empty".
+                   std::ranges::any_of(group.include, [&](table::FilterEntry const& entry) {
+                       return entry.oneOf.has_value() ||
+                              (entry.isEmpty == true && next.target.shown.info.kind != table::ColumnKind::Custom);
+                   }));
     if (values) {
         for (table::FilterEntry const& entry : group.include) {
             if (entry.oneOf) {
@@ -794,9 +944,10 @@ void FilterMenu::readGroup(FilterMenuState& next, table::GroupFilter const& grou
                 next.ticks.blanks = true;
             }
         }
-    } else if (group.exclude.empty()) {
-        static_cast<void>(detail::filtermenu::readConditions(next, group.include, group.combine,
-                                                             next.target.shown.info.kind, _host.format.numeric));
+    } else {
+        next.unshown = !group.exclude.empty() ||
+                       !detail::filtermenu::readConditions(next, group.include, group.combine,
+                                                           next.target.shown.info.kind, format().numeric);
     }
     if (group.mode == table::GroupMode::Together) {
         next.match = GroupMatch::Together;
@@ -848,8 +999,13 @@ table::DistinctRequest FilterMenu::requestOf(FilterMenuState const& state) const
     } else {
         request.column = state.target.column;
     }
-    request.search = state.search;
+    seek(request, state, state.search);
     request.bucket = dates(state) ? table::DateBucket::Year : table::DateBucket::Value;
+    // The days of a date-time are those its cells show.
+    if (dates(state) && state.target.shown.info.kind == table::ColumnKind::DateTime &&
+        format().utcOffsetMinutes != 0) {
+        request.utcOffsetMinutes = format().utcOffsetMinutes;
+    }
     request.limit = _host.pageSize;
     return request;
 }
@@ -904,7 +1060,8 @@ void FilterMenu::load(bool next) {
             }
             state.distinct = reply->distinct;
             if (!searched) {
-                state.total = reply->distinct;
+                // A capped count is no total: Apply counts the values when it needs one.
+                state.total = reply->distinctKind == table::TotalKind::Exact ? reply->distinct : -1;
             }
             state.blanks = reply->blanks;
             state.invalid = reply->invalid;
@@ -929,7 +1086,7 @@ void FilterMenu::pageAll(
     };
     auto const paging = std::make_shared<Paging>();
     paging->request = requestOf(_state.peek());
-    paging->request.search = std::move(search);
+    seek(paging->request, _state.peek(), search);
     paging->request.limit = _host.maxLimit;
     paging->request.offset = 0;
     paging->done = std::move(done);
@@ -943,8 +1100,11 @@ void FilterMenu::pageAll(
             }
             paging->values.insert(paging->values.end(), reply->values.begin(), reply->values.end());
             paging->request.offset += static_cast<std::int64_t>(reply->values.size());
-            if (reply->values.empty() || paging->request.offset >= reply->distinct) {
-                paging->done(std::move(paging->values), reply->distinct);
+            bool const exact = reply->distinctKind == table::TotalKind::Exact;
+            if (reply->values.empty() || (exact && paging->request.offset >= reply->distinct)) {
+                // Past the cap the reply's count is no count: the values paged are.
+                auto const counted = static_cast<std::int64_t>(paging->values.size());
+                paging->done(std::move(paging->values), exact ? reply->distinct : counted);
                 return;
             }
             if (keep) {
@@ -976,11 +1136,23 @@ void FilterMenu::resolve(
         }
         table::DistinctRequest request = requestOf(_state.peek());
         request.search.clear();
+        request.also.reset();
         request.offset = 0;
         request.limit = 1;
-        ask(request, [finish, done](Reply const& reply) {
+        ask(request, [this, finish, done](Reply const& reply) {
             if (!reply) {
                 done(std::unexpected(reply.error().message));
+                return;
+            }
+            if (reply->distinctKind != table::TotalKind::Exact) {
+                pageAll({}, [finish, done](std::expected<std::vector<table::DistinctValue>, std::string> const& values,
+                                           std::int64_t distinct) {
+                    if (!values) {
+                        done(std::unexpected(values.error()));
+                        return;
+                    }
+                    finish(distinct);
+                });
                 return;
             }
             finish(reply->distinct);
@@ -1013,6 +1185,12 @@ void FilterMenu::resolve(
 }
 
 void FilterMenu::commit(table::FilterSpec spec) {
+    if (_host.overBounds) {
+        if (std::optional<std::string> why = _host.overBounds(spec)) {
+            refuse(*std::move(why));
+            return;
+        }
+    }
     bool const applied = _host.apply ? _host.apply(std::move(spec)) : false;
     if (applied) {
         refuse({});
@@ -1021,9 +1199,9 @@ void FilterMenu::commit(table::FilterSpec spec) {
 }
 
 void FilterMenu::applyValues() {
-    std::uint64_t const serial = _serial;
+    std::uint64_t const serial = _applying;
     resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> const& resolved) {
-        if (serial != _serial) {
+        if (serial != _applying) {
             return;
         }
         if (!resolved) {
@@ -1053,7 +1231,7 @@ void FilterMenu::applyValues() {
             pageAll({}, [this, serial, seeded, listedOnly](
                             std::expected<std::vector<table::DistinctValue>, std::string> const& values,
                             std::int64_t all) {
-                if (serial != _serial) {
+                if (serial != _applying) {
                     return;
                 }
                 if (!values) {
@@ -1070,7 +1248,7 @@ void FilterMenu::applyValues() {
 // The ticks, of the listed values only, against the count of those values: the filter Apply writes.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one plan-then-write sequence.
 void FilterMenu::applyPlanned(ResolvedTicks const& ticks, std::int64_t distinct) {
-    std::uint64_t const serial = _serial;
+    std::uint64_t const serial = _applying;
     ValueFilterPlan const plan = planValueFilter(distinct, ticks, _host.maxSetValues);
     std::string const column = _state.peek().target.column;
     using PlanSide = ValueFilterPlan::Side;
@@ -1110,7 +1288,7 @@ void FilterMenu::applyPlanned(ResolvedTicks const& ticks, std::int64_t distinct)
     // The side names values no operation reached: every value is paged to name them.
     pageAll({}, [this, serial, ticks, include, write](
                     std::expected<std::vector<table::DistinctValue>, std::string> const& values, std::int64_t) {
-        if (serial != _serial) {
+        if (serial != _applying) {
             return;
         }
         if (!values) {
@@ -1131,10 +1309,10 @@ void FilterMenu::applyPlanned(ResolvedTicks const& ticks, std::int64_t distinct)
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one resolve-then-write sequence.
 void FilterMenu::applyGroupValues() {
-    std::uint64_t const serial = _serial;
+    std::uint64_t const serial = _applying;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): the reply's cases are one decision.
     resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> const& resolved) {
-        if (serial != _serial) {
+        if (serial != _applying) {
             return;
         }
         if (!resolved) {
@@ -1144,8 +1322,14 @@ void FilterMenu::applyGroupValues() {
         ResolvedTicks const& ticks = resolved->first;
         auto const write = [this, ticks](std::vector<std::string> ticked) {
             FilterMenuState const& now = _state.peek();
-            std::int64_t count = 0;
-            static_cast<void>(detail::filtermenu::readNumber(now.count, 0, now.count.size(), count));
+            std::int64_t count = -1;
+            if (!wholeCount(now.count, count)) {
+                count = -1;
+            }
+            if (ticked.size() > _host.maxSetValues) {
+                refuse(tableText::tooManyValues());
+                return;
+            }
             auto filter = groupValueFilter(now.target.group, now.target.columns.size(), std::move(ticked),
                                            ticks.blanks, now.match, count);
             if (!filter) {
@@ -1184,7 +1368,7 @@ void FilterMenu::applyGroupValues() {
         }
         pageAll({}, [this, serial, ticks, write](
                         std::expected<std::vector<table::DistinctValue>, std::string> const& values, std::int64_t) {
-            if (serial != _serial) {
+            if (serial != _applying) {
                 return;
             }
             if (!values) {
@@ -1197,10 +1381,6 @@ void FilterMenu::applyGroupValues() {
                 if (held != ticks.covered.end() ? held->second : ticks.ticked) {
                     ticked.push_back(value.operand);
                 }
-            }
-            if (ticked.size() > _host.maxSetValues) {
-                refuse(tableText::tooManyValues());
-                return;
             }
             write(std::move(ticked));
         });
@@ -1228,6 +1408,11 @@ void FilterMenu::applyDates() {
     commit(std::move(spec));
 }
 
+FormatContext const& FilterMenu::format() const {
+    static FormatContext const plain;
+    return _host.format ? _host.format() : plain;
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): reads both condition lines into one filter.
 bool FilterMenu::sendConditions() {
     FilterMenuState const& now = _state.peek();
@@ -1236,11 +1421,11 @@ bool FilterMenu::sendConditions() {
     }
     FilterTarget const& target = now.target;
     table::ColumnKind const kind = target.shown.info.kind;
-    LocaleFacts const locale{.tag = _host.format.locale,
-                             .numeric = _host.format.numeric,
-                             .currency = _host.format.currency,
-                             .datePattern = _host.format.datePattern,
-                             .dateTimePattern = _host.format.dateTimePattern};
+    LocaleFacts const locale{.tag = format().locale,
+                             .numeric = format().numeric,
+                             .currency = format().currency,
+                             .datePattern = format().datePattern,
+                             .dateTimePattern = format().dateTimePattern};
     std::vector<table::FilterEntry> entries;
     std::array<bool, 2> invalid{false, false};
     bool incomplete = false;
@@ -1282,7 +1467,15 @@ bool FilterMenu::sendConditions() {
     table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
     if (target.column.empty()) {
         std::int64_t count = 1;
-        static_cast<void>(detail::filtermenu::readNumber(now.count, 0, now.count.size(), count));
+        if (now.match == GroupMatch::AtLeast || now.match == GroupMatch::Exactly) {
+            // As the ticked values are: an N that does not read, or that no row can answer, is not sent as another.
+            std::int64_t const least = now.match == GroupMatch::AtLeast ? 1 : 0;
+            auto const most = static_cast<std::int64_t>(target.columns.size());
+            if (!wholeCount(now.count, count) || count < least || count > most) {
+                refuse("N is " + std::to_string(least) + " to " + std::to_string(most));
+                return false;
+            }
+        }
         auto const index = groupFilterIndex(spec, target);
         if (entries.empty()) {
             if (index) {
@@ -1310,6 +1503,12 @@ bool FilterMenu::sendConditions() {
     }
     if (_host.filters && spec == _host.filters()) {
         return true;
+    }
+    if (_host.overBounds) {
+        if (std::optional<std::string> why = _host.overBounds(spec)) {
+            refuse(*std::move(why));
+            return false;
+        }
     }
     return _host.apply ? _host.apply(std::move(spec)) : false;
 }
