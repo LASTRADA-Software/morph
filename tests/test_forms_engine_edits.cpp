@@ -289,7 +289,7 @@ TEST_CASE("FormSession: an edit that waits is sent to the record it was made on"
     // Typed twice while the first save is out, then the form shows another record.
     harness.type(*form, "n", "3");
     harness.type(*form, "n", "4");
-    form->reset();
+    (*form).reset();
     shown = "second";
     form->prefill(R"({"n":10})");
     harness.settle();

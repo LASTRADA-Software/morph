@@ -10,6 +10,8 @@
 
 #include "ui_interpreter_support.hpp"
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 using morph::ui::testing::Harness;
@@ -97,3 +99,5 @@ TEST_CASE("interpreter boundary: a scope ends with its node", "[ui][interpreter]
     CHECK_FALSE(loading(h));
     CHECK(h.text("after") == "3");
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

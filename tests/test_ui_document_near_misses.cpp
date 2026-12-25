@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 namespace ui = morph::ui;
@@ -428,3 +430,5 @@ TEST_CASE("ui document near misses: a load is repeated only against a catalog th
     CHECK(differs(
         [](ui::Catalog& it) { it.action = [](std::string_view) { return std::optional<ui::ActionInfo>{}; }; }));
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

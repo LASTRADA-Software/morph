@@ -17,6 +17,8 @@
 
 #include "ui_interpreter_support.hpp"
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 using morph::ui::testing::Harness;
@@ -391,3 +393,5 @@ TEST_CASE("definition form: each way a record gives no definition, or loses the 
         }
     }
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 namespace ui = morph::ui;
@@ -790,3 +792,5 @@ TEST_CASE("ui document near misses: what a watch and a mutation do to a query", 
         {{R"({"kind": "text", "text": "a"})", "loads"}},
         R"("models": {"m": {"type": "M"}}, "state": {"n": {"init": 1}, "l": {"init": {"lit": []}}}, "queries": {"q": {"model": "m", "action": "List"}}, "mutations": {"save": {"model": "m", "action": "Plain", "onSuccess": [{"refetch": "q"}]}}, "watch": [{"on": {"ref": "q"}, "do": [{"run": "save"}]}],)");
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

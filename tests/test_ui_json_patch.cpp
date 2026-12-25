@@ -17,6 +17,8 @@
 #include <variant>
 #include <vector>
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 using morph::ui::Json;
@@ -542,3 +544,5 @@ TEST_CASE("an_operation_that_cannot_apply_is_refused_for_its_path_under_a_budget
         CHECK(applied.error().starts_with(one.why));
     }
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

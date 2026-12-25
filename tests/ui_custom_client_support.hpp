@@ -178,6 +178,7 @@ struct SyncClient {
         bridge.setDefaultSession(std::move(signedIn));
     }
     /// Waits for the calls in flight: the server posts each reply to `owner`, which has to outlive it.
+    // NOLINTNEXTLINE(bugprone-exception-escape): a wait that throws ends the test program, which is a failure too.
     ~SyncClient() {
         static_cast<void>(pump([this] { return bridge.pendingCalls() == 0; }));
     }

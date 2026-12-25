@@ -57,7 +57,7 @@ public:
     /// @return It.
     template <typename Items>
     auto const& of(Items const& items) {
-        return items[below(std::size(items))];
+        return *std::next(std::begin(items), static_cast<std::ptrdiff_t>(below(std::size(items))));
     }
 
 private:
@@ -218,7 +218,7 @@ public:
         _host.backends = {"other"};
         _host.commands = {"ping"};
         _harness.backend.loadsComponents({"lims/plate", "gauge"});
-        _harness.session.setPermitted(kPermitted);
+        _harness.session.setPermitted(allPermitted());
         ActionInfo info;
         info.modelType = "Lims_SampleModel";
         info.effects = std::vector<ActionEffect>{{.kind = "updates", .record = "Lims_SampleModel.samples"}};
@@ -343,9 +343,10 @@ private:
         "Image",       "Splitter",  "DropZone", "Custom",  "Toast",  "Spotlight", "ColorInput", "FilePicker",
         "Collapsible", "Scroll",    "Stack",    "Text",    "Chart",  "KeyValue",  "PageRegion"};
 
-    static inline std::set<std::string, std::less<>> const kPermitted{
-        "Lims_CaptureConcentration", "Lims_ConfirmSample",   "Lims_DeleteSample", "Lims_EditSpecimenCount",
-        "Lims_EditSpecimenRow",      "Lims_RecordSpecimens", "Lims_TagRow",       "Lims_TagRows"};
+    static std::set<std::string, std::less<>> allPermitted() {
+        return {"Lims_CaptureConcentration", "Lims_ConfirmSample",   "Lims_DeleteSample", "Lims_EditSpecimenCount",
+                "Lims_EditSpecimenRow",      "Lims_RecordSpecimens", "Lims_TagRow",       "Lims_TagRows"};
+    }
 
     // The JSON text of one value: now and then of a kind the reader did not ask for.
     std::string anyValue(std::string_view field, std::size_t row) {
@@ -439,6 +440,7 @@ private:
             static std::array<std::string, 7> const kErrors{
                 "error", "conflict", "notFound", "disabled", "offline", "denied", "morph.table.viewChanged"};
             dispatcher.fail(index, _dice.of(kErrors));
+            // NOLINTNEXTLINE(bugprone-branch-clone): asked for before the kind of call, as the corpus drew it.
         } else if (_dice.once(25)) {
             dispatcher.reply(index, anyReply());
         } else if (action.starts_with("Table.") && action.ends_with(".describe")) {
@@ -468,7 +470,7 @@ private:
         };
         switch (_dice.below(14)) {
             case 13: {
-                std::set<std::string, std::less<>> permitted = kPermitted;
+                std::set<std::string, std::less<>> permitted = allPermitted();
                 if (_dice.once(2)) {
                     permitted.erase(std::next(permitted.begin(), static_cast<std::ptrdiff_t>(_dice.below(4))));
                 }
@@ -701,7 +703,7 @@ private:
         }
         // The options are listed as `<key>:<label>,…`; most choices are of one the select has.
         std::string const options = backend.prop(widget, "options");
-        for (std::int64_t number = static_cast<std::int64_t>(_dice.below(4)); number < 6; ++number) {
+        for (auto number = static_cast<std::int64_t>(_dice.below(4)); number < 6; ++number) {
             if (options.contains("i:" + std::to_string(number) + ":")) {
                 backend.choose(widget, Key{number});
                 return;

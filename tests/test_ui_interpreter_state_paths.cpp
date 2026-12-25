@@ -8,6 +8,8 @@
 
 #include "ui_interpreter_support.hpp"
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 using morph::ui::testing::Harness;
@@ -110,3 +112,5 @@ TEST_CASE("interpreter state: a case's input keeps the default layout's draft on
         CHECK(kept == one.shared);
     }
 }
+
+// NOLINTEND(modernize-use-designated-initializers)

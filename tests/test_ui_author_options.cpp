@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 namespace ui = morph::ui::author;
@@ -39,7 +41,6 @@ TEST_CASE("author options: an option left out writes no key, and one given write
     Node const region = ui::pageRegion(Nodes{}, {});
     Node const leaf = ui::text({.text = "a"});
     auto const leaves = [&](ui::DeclScope&) { return Nodes{leaf}; };
-    // NOLINTNEXTLINE(modernize-use-designated-initializers): a table of cases, the node and then its text.
     checkEach({
         {leaf.sizing(ui::stretch(), none), R"({"kind":"text","text":"a","sizing":{"lit":{"width":{"stretch":1}}}})"},
         {leaf.sizing(none, ui::content()), R"({"kind":"text","text":"a","sizing":{"lit":{"height":"content"}}})"},
@@ -126,7 +127,6 @@ TEST_CASE("author options: Continue follows whether each step can continue and w
     auto const pulls = ui::element("pulls");
     ui::StepperStep const ready{.label = "A", .children = leaf, .canContinue = ui::ref<bool>("ok")};
     ui::StepperStep const two{.label = "B", .children = leaf, .canContinue = ui::ref<bool>("two")};
-    // NOLINTNEXTLINE(modernize-use-designated-initializers): a table of cases, the node and then its text.
     checkEach({
         {ui::stepperParts({.step = step, .steps = {ready}}).footer,
          R"({"kind":"actionBar","children":[{"kind":"button","label":"Back","onClick":[{"set":"step","va)"
@@ -202,3 +202,5 @@ TEST_CASE("author options: a head tool writes the commands it is given and no ot
         R"({"id":"lab","kind":"select","label":"Lab","options":"North",)"
         R"("onChoose":[{"set":"query","value":{"ref":"event"}}]}])"));
 }
+
+// NOLINTEND(modernize-use-designated-initializers)
