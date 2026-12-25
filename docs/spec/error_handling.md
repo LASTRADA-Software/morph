@@ -302,9 +302,10 @@ WebSocket client can ever observe it. It is listed here because it is a
 `makeErr` message in the same header, not because it is part of the protocol.
 
 **callId echoing.** The `callId` is copied from the request into the `err`
-reply so the client can correlate it. The one exception: when `wire::decode`
-itself fails, no envelope could be parsed, so `env.callId` is still its default
-`0` and the decode-error reply carries `callId == 0`.
+reply so the client can correlate it. When `wire::decode` itself fails, no
+envelope could be parsed, so the server reads the id out of the message's text:
+the reply carries the `callId` the text shows near its start, and `0` when it
+shows none.
 
 **Encoding/decoding failures.** `wire::encode` and `wire::decode` both throw
 `std::runtime_error` on Glaze failure (`"envelope encode failed: ..."` /
