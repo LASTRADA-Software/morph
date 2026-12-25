@@ -976,6 +976,7 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     return ok(request, detail::writeMessage(reply));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): each refusal of an upload in the order the server makes them
 ::morph::wire::Envelope UiService::file(::morph::wire::Envelope const& request,
                                         ::morph::session::IAuthorizer const& authorizer,
                                         ::morph::backend::ConnectionId cid) {

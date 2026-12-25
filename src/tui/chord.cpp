@@ -88,8 +88,8 @@ constexpr auto kChordModifiers =
     if (symbol > 0x7f) {
         return 0;
     }
-    auto const at = shifted.find(static_cast<char>(symbol));
-    return at == std::string_view::npos ? U'\0' : static_cast<char32_t>(plain.at(at));
+    auto const found = shifted.find(static_cast<char>(symbol));
+    return found == std::string_view::npos ? U'\0' : static_cast<char32_t>(plain.at(found));
 }
 
 /// The terminal's modifiers for those a chord names; `Meta` is the Super key a terminal reports.

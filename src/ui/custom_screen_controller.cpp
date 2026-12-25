@@ -617,6 +617,7 @@ void CustomScreenController::save(WorkspaceTabId tab) {
         }));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per screen the tab may go back to
 void CustomScreenController::discard(WorkspaceTabId tab) {
     ScreenHandle const* const handle = handleOf(tab);
     std::optional<std::string> const screenId = screenOf(tab);

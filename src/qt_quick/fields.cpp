@@ -335,9 +335,9 @@ void SelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
     // An open list's highlight stays on the option it is on, wherever that is in the new ones.
     std::optional<ui::Key> highlighted;
     if (read("listOpen").toBool()) {
-        int const at = read("highlightedOption").toInt();
-        if (at >= 0 && static_cast<std::size_t>(at) < _options.size()) {
-            highlighted = _options.at(static_cast<std::size_t>(at)).key;
+        int const place = read("highlightedOption").toInt();
+        if (place >= 0 && static_cast<std::size_t>(place) < _options.size()) {
+            highlighted = _options.at(static_cast<std::size_t>(place)).key;
         }
     }
     _options = options;

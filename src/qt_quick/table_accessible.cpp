@@ -606,7 +606,7 @@ void reportFocusCell(QQuickItem& table) {
     if (!QAccessible::isActive() || !table.hasActiveFocus()) {
         return;
     }
-    QAccessibleInterface* const node = QAccessible::queryAccessibleInterface(&table);
+    QAccessibleInterface const* const node = QAccessible::queryAccessibleInterface(&table);
     QAccessibleInterface* const cell = node != nullptr ? node->focusChild() : nullptr;
     if (cell != nullptr) {
         QAccessibleEvent event{cell, QAccessible::Focus};

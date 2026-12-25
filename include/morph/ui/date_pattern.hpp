@@ -407,7 +407,8 @@ struct Fields {
     std::optional<time::DateTime> const instant = time::DateTime::fromIso8601(text);
     std::size_t const last = text.find_last_not_of(" \t");
     // A clock time with no `Z` names no zone, so it is the display zone's, as in every form above.
-    if (instant && last != std::string_view::npos && text[last] != 'Z' && text[last] != 'z' && text.contains(':')) {
+    if (instant && last != std::string_view::npos && text.at(last) != 'Z' && text.at(last) != 'z' &&
+        text.contains(':')) {
         return time::DateTime{instant->value - std::chrono::minutes{offsetMinutes}};
     }
     return instant;

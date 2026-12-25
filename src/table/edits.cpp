@@ -569,6 +569,7 @@ void CellEdits::columnsSaved(RowId const& row, std::vector<std::string> const& c
     std::ranges::copy(columns, std::back_inserter(queue->second.front().saved));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a reply's outcomes for one row, each cell settled in order
 void CellEdits::settleRow(std::uint64_t flightId, std::expected<void, std::vector<FieldError>> outcome) {
     auto queue = _rowQueues.begin();
     auto flight = std::deque<RowFlight>::iterator{};

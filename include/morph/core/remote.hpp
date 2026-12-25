@@ -1823,6 +1823,7 @@ private:
     /// @param callerPrincipal The execute's verified principal; empty when none was.
     /// @param asked           This fan-out's `authenticate` answers; extended in place.
     /// @return True when any of @p cid's watches was dropped.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per kind of attachment a new principal may lose
     [[nodiscard]] bool reauthorise(ConnectionId cid, FanOutShare& share,
                                    std::vector<::morph::effects::RecordChange> const& records,
                                    std::vector<::morph::wire::InstanceTopic> const& topics, ConnectionId caller,

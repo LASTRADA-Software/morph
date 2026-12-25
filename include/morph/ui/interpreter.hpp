@@ -1865,7 +1865,7 @@ public:
     std::shared_ptr<BoundaryRuntime> boundary;
     /// @brief For a scope of a table row that holds no cell content (the row's own, a cell menu's) or one cell's: an
     ///        element of another cell of the row, by its id; empty for any other scope.
-    std::function<ElementState*(std::string_view id)> rowElement;
+    std::function<ElementState*(std::string_view element)> rowElement;
     /// @brief For a component fallback's scope, reads the focus key of the `custom` node it is lowered for, so one
     ///        fallback lowered for two uses keys its elements apart; empty for any other scope.
     std::function<std::string()> usePrefix;
@@ -3148,7 +3148,7 @@ private:
     /// @param ctx     Where it runs.
     /// @param found   Whether `focusTarget` found the target now.
     /// @param done    Called with whether the target was found.
-    void focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done done);
+    void focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done const& done);
     void commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common);
     void dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common);
     void layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints& layout);

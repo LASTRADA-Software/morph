@@ -600,7 +600,7 @@ TEST_CASE("tui::Backend: every row of a windowed table without a source is reach
           "[tui][backend][table]") {
     Live live{{.width = 30, .height = 6}};
     std::vector<std::int64_t> all(3000);
-    std::iota(all.begin(), all.end(), std::int64_t{1});
+    std::ranges::iota(all, std::int64_t{1});
     Signal<std::vector<std::int64_t>> rows{live.runtime, all};
     std::vector<ui::Key> activated;
     ui::Mounted const view{live.runtime, live.backend,

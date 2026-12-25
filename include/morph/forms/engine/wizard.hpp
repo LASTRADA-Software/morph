@@ -257,7 +257,7 @@ public:
             _resolved.clear();
             _assigned.clear();
             for (std::size_t index = 0; index < _steps.size(); ++index) {
-                _steps.at(index)->reset();
+                (*_steps.at(index)).reset();
                 _succeeded.at(index)->set(std::nullopt);
             }
             _current.set(0);

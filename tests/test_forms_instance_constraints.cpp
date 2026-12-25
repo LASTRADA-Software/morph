@@ -91,12 +91,14 @@ struct morph::units::UnitTraits<ICTime> {
         }
     }
     static constexpr std::array<morph::units::UnitRelation<ICTime>, 1> relations{
-        {{ICTime::minutes, ICTime::hours, Rational{Numerator{1}, Denominator{60}, DecimalPlaces{2}}}}};
+        {{.from = ICTime::minutes,
+          .to = ICTime::hours,
+          .fromTo = Rational{Numerator{1}, Denominator{60}, DecimalPlaces{2}}}}};
 };
 
 /// @brief An action with a field of two units.
 struct ICTimed {
-    morph::units::Quantity<ICTime::hours, 2> duration{};
+    morph::units::Quantity<ICTime::hours, 2> duration;
 };
 
 namespace {

@@ -124,6 +124,7 @@ std::string writeViewOperation(ViewOperation const& operation) {
     return std::visit(Writer{}, operation);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per operation
 std::expected<ViewOperation, TableError> readViewOperation(std::string_view json) {
     auto const members = detail::readViewsJson<std::map<std::string, glz::raw_json>>(json, "a views operation");
     if (!members) {
@@ -622,6 +623,7 @@ StateDocument fitState(StateDocument document, TableDescription const& descripti
             if (found == columns.end()) {
                 carried.sort.emplace_back(index, key);
                 drop(What::SortKey, key.column, true);
+                // NOLINTNEXTLINE(bugprone-branch-clone): two reasons to drop a key, each named
             } else if (!found->second->sortable || std::ranges::contains(kept, key.column, &SortKey::column)) {
                 drop(What::SortKey, key.column, false);
             } else if (kept.size() >= description.capabilities.maxSortKeys) {

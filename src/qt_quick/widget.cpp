@@ -371,7 +371,7 @@ void ItemBase::takeChords(std::vector<std::string> const& chords, std::function<
             return false;
         }
         // Copies: a report below, or the chord's own handler, may destroy this widget and with it this answer.
-        std::string const chord = *found;
+        std::string const chord = *found;  // NOLINT(performance-unnecessary-copy-initialization)
         auto const handler = onChord;
         QPointer<QQuickItem> const alive{_item.data()};
         if (chord != "Escape" && _item != nullptr && _item->window() != nullptr) {

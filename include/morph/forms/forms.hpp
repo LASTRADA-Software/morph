@@ -1541,6 +1541,7 @@ struct Equals {
         if constexpr (!EngageableField<V> && std::is_default_constructible_v<A>) {
             // A member with no empty state holds its default when it is left out, so a blank field compares as that.
             if (test(A{})) {
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): the subscript of a JSON object adds the member
                 node["blankEquals"] = true;
             }
         }

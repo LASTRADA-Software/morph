@@ -339,8 +339,8 @@ private:
     void keep(std::map<std::string, std::string, std::less<>>& held,
               std::map<std::string, std::string, std::less<>> const& added, std::string_view kind) {
         for (auto const& [action, document] : added) {
-            auto const [at, inserted] = held.emplace(action, document);
-            if (!inserted && at->second != document && clash.empty()) {
+            auto const [found, inserted] = held.emplace(action, document);
+            if (!inserted && found->second != document && clash.empty()) {
                 clash = "two different " + std::string{kind} + " are built over the action `" + action +
                         "`; give each an action of its own";
             }
@@ -2440,15 +2440,13 @@ template <typename T>
         return typeName<typename IsBlankable<T>::Held>() + "?";
     } else if constexpr (std::is_enum_v<T>) {
         return ::morph::json::write(T{}).value_or(std::string{}).starts_with('"') ? "string" : "int";
-    } else if constexpr (std::floating_point<T>) {
-        return "decimal";
     } else if constexpr (std::same_as<T, bool>) {
         return "bool";
     } else if constexpr (std::integral<T>) {
         return "int";
     } else if constexpr (std::same_as<T, std::string>) {
         return "string";
-    } else if constexpr (std::same_as<T, math::Rational> || std::same_as<T, Decimal>) {
+    } else if constexpr (std::floating_point<T> || std::same_as<T, math::Rational> || std::same_as<T, Decimal>) {
         return "decimal";
     } else if constexpr (std::same_as<T, Quantity>) {
         return "quantity";

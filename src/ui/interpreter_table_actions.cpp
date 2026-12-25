@@ -906,6 +906,7 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
         table::RowId const sentRow = request.row;
         model.calls(call.action, call.body)
             .then(model.scope,
+                  // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per outcome of a row's save
                   [&core, &model, settling, finish, unnamed, record, action = call.action, columns = call.columns,
                    sentRow, instance = model.instance.peek(), token = model.token](std::string const& text) {
                       auto const json = parseJson(text);

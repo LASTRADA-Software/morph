@@ -181,6 +181,7 @@ Context::~Context() {
             // Every context of the engine measures alike, so one that lives on lends the theme its own.
             auto const other =
                 std::ranges::find_if(contexts(), [this](Context const* live) { return live->_engine == _engine; });
+            // NOLINTNEXTLINE(misc-const-correctness): the property holds a QObject*
             QObject* const measure = other != contexts().end() ? (*other)->_textMeasure.get() : nullptr;
             theme->setProperty("textMeasure", QVariant::fromValue<QObject*>(measure));
         }

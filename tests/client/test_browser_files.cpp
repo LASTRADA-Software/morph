@@ -407,11 +407,10 @@ TEST_CASE("a saved file takes a free name beside the one that is there, and a fa
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     client::LocalSource source{probe::app(), client::LocalSetup{}};
-    auto const save = [&source](std::filesystem::path const& into, std::string bytes) {
+    auto const save = [&source](std::filesystem::path const& into, std::string const& bytes) {
         client::ApplicationHost host{source, &anyone, into, [](client::SignedIn const&) {}, [] {}};
         std::optional<std::expected<ui::Value, std::string>> result;
-        CHECK(host.saveFile(ui::InlineFile{.name = "report.csv", .mediaType = "text/csv", .bytes = std::move(bytes)},
-                            "dialog",
+        CHECK(host.saveFile(ui::InlineFile{.name = "report.csv", .mediaType = "text/csv", .bytes = bytes}, "dialog",
                             [&result](std::expected<ui::Value, std::string> got) { result = std::move(got); }));
         REQUIRE(result.has_value());
         return *std::move(result);

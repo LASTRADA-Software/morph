@@ -680,6 +680,7 @@ private:
     }
 
     /// By value: a handler may replace itself, or close the client, which clears its slot while it runs.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): see above
     void runHandler(std::function<void()> const handler, char const* which) {
         if (!handler) {
             return;

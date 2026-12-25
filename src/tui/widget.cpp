@@ -428,6 +428,7 @@ bool WidgetBase::wheel(int /*delta*/) { return false; }
 
 EventResult WidgetBase::paste(std::string_view /*text*/) { return EventResult::Ignored; }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the order a key is offered in: own chord, control, ancestors
 EventResult WidgetBase::dispatch(::core::tui::InputEvent const& event) {
     if (escapeEndsDrag(*_context, event)) {
         return EventResult::Handled;
@@ -493,6 +494,7 @@ EventResult WidgetBase::chord(::core::tui::KeyEvent const& key) {
     }
     if (_onChord) {
         auto const handler = _onChord;
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the handler may drop it
         std::string const pressed = *declared;
         // What is typed in the field the key came from is reported first, so a chord that saves saves it. Escape is
         // how an edit is given up, so it reports nothing.
@@ -770,18 +772,18 @@ EventResult WidgetBase::release(::core::tui::MouseEvent const& mouse) {
             if (holder->takesPress() && holder->actionable()) {
                 auto const held = holder->view().screenBounds();
                 auto const cut = holder->drawShift();
-                ::core::tui::Point const at{.x = bounds.x + cell.x - held.x + cut.x,
-                                            .y = bounds.y + cell.y - held.y + cut.y};
-                if (holder->actsAt(at)) {
-                    holder->clickWith(at, mouse.modifiers);
+                ::core::tui::Point const point{.x = bounds.x + cell.x - held.x + cut.x,
+                                               .y = bounds.y + cell.y - held.y + cut.y};
+                if (holder->actsAt(point)) {
+                    holder->clickWith(point, mouse.modifiers);
                 }
                 return EventResult::Handled;
             }
         }
     }
-    ::core::tui::Point const at{.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y};
-    if (inside && actionable() && actsAt(at)) {
-        clickWith(at, mouse.modifiers);
+    ::core::tui::Point const point{.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y};
+    if (inside && actionable() && actsAt(point)) {
+        clickWith(point, mouse.modifiers);
     }
     return EventResult::Handled;
 }

@@ -855,8 +855,8 @@ public:
     /// @return Each cell's display text, tab-separated, a line per row in view order and the columns in layout order;
     ///         a tab or a line break inside a cell written as a space, and each line ended by a line break, so that a
     ///         blank last row is a row when pasted. Empty when no cell is selected or focused.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the clipboard text for the selection or the focus in one walk over the rows and the columns in layout order
     /// @param labelOf Gives a column's label for a first line of labels; null copies the cells alone.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the clipboard text for the selection or the focus in one walk over the rows and the columns in layout order
     [[nodiscard]] std::string copy(std::function<std::string(std::string const& column)> const& labelOf = {}) const;
 
     /// @brief Closes the editor of a row that is gone, whose text nothing can take.

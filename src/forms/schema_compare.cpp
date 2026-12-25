@@ -1096,6 +1096,7 @@ private:
 // Reads the whole text: a schema with something after it is a damaged one, not its first value.
 struct WholeSchemaOpts : glz::opts {
     // Glaze's option, by its name.
+    // NOLINTNEXTLINE(readability-identifier-naming): Glaze reads the option by this name
     bool validate_trailing_whitespace = true;
 };
 constexpr WholeSchemaOpts kWholeSchema{{glz::opts{.null_terminated = false}}};

@@ -675,7 +675,7 @@ public:
     // The value of a key with a closed set of names, @p names, whose first is the default: a computed value that is
     // none of them is reported and reads as the default.
     [[nodiscard]] std::string onceNamed(std::string_view key, std::initializer_list<std::string_view> names) const {
-        std::string const given = onceText(key);
+        std::string given = onceText(key);
         if (given.empty()) {
             return std::string{*names.begin()};
         }

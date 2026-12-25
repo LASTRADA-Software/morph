@@ -70,11 +70,11 @@ struct FormSessionOptions {
     std::function<bool(std::string_view bodyJson)> accepts;
     /// @brief Runs a write the person's gesture makes in a field, for a host that tells the person's writes from its
     ///        own: it calls its argument once, at once. Empty: the write is made as it is.
-    std::function<void(std::function<void()> const& write)> userWrite{};
+    std::function<void(std::function<void()> const& write)> userWrite;
     /// @brief The target of a submission made now. An automatic form takes it when an edit has to wait, for the
     ///        submission in flight or a Choice's options, so the edit is sent to the record it was made on. Empty:
     ///        every submission goes through the session's `Submitter` when it is sent.
-    std::function<SubmitTarget()> target{};
+    std::function<SubmitTarget()> target;
     /// @brief Whether a Choice keeps the value it was loaded with when the options do not list it, instead of blanking
     ///        it. A value the person chose is blanked either way once the options no longer have it.
     bool keepsLoadedChoice = false;

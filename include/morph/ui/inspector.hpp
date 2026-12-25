@@ -176,7 +176,7 @@ public:
     bool refetch(InspectedQuery const& query) {
         detail::ScreenCore& core = *_screen->_core;
         detail::RtScope const* const app = core.session.appScope();
-        for (detail::ScreenCore* const owner : {&core, app != nullptr ? &app->core : nullptr}) {
+        for (detail::ScreenCore const* const owner : {&core, app != nullptr ? &app->core : nullptr}) {
             if (owner == nullptr) {
                 continue;
             }

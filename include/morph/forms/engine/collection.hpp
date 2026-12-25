@@ -317,7 +317,7 @@ namespace detail::engine {
             return column.unit.empty() ? text : text + " " + column.unit;
         }
     }
-    std::string text = displayText(*value);
+    std::string const text = displayText(*value);
     return value->get_if<double>() != nullptr && isCanonicalDecimal(text) ? draftNumber(text, locale) : text;
 }
 
@@ -609,6 +609,7 @@ private:
         std::string body;
     };
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): reads a reply's rows and each refusal of its shape in document order
     [[nodiscard]] std::vector<CollectionRow> parseRows() const {
         using detail::engine::Json;
         std::vector<CollectionRow> rows;

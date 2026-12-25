@@ -424,7 +424,7 @@ std::string shownFailureText(std::exception_ptr const& error, FormatContext cons
         std::rethrow_exception(error);
     } catch (model::ActionRefusal const& refusal) {
         // An empty text would read as no failure at all.
-        std::string text = refusal.what();
+        std::string const text = refusal.what();
         return text.empty() ? shownInternalFailure("a refusal `" + refusal.code() + "` with no message", format)
                             : text;
     } catch (...) {
@@ -2704,9 +2704,11 @@ namespace {
         (node.scope && std::ranges::any_of(node.scope->checks, &CheckDecl::blocking))) {
         return true;
     }
+    // NOLINTBEGIN(misc-no-recursion): as deep as the document nests
     return std::ranges::any_of(node.children, [](auto const& entry) {
         return std::ranges::any_of(entry.second, [](DocNodePtr const& child) { return mayRefuse(*child); });
     });
+    // NOLINTEND(misc-no-recursion)
 }
 
 }  // namespace
@@ -3405,7 +3407,7 @@ void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
             session.confirm(*entry, value);
             // A read under way may have been made before the write, and its reply would take the write back.
             if (entry->pending.peek()) {
-                session.markStale(*entry);
+                Session::markStale(*entry);
             }
         } else {
             std::erase_if(entry->layers, own);

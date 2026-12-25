@@ -578,6 +578,7 @@ void GridController::toggle(CellRef const& cell) {
     _source->committed();
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per direction, each passing over what cannot take the focus
 GridController::Step GridController::next(std::optional<CellRef> const& from, bool forward) const {
     std::vector<std::string> const columns = _source->columns();
     std::size_t const rows = _source->rowCount();

@@ -329,6 +329,7 @@ public:
     /// @return Every violation across every constrained field, in member
     ///         declaration order.
     template <typename A>
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of declared constraint
     [[nodiscard]] std::vector<ConstraintViolation> checkAction(const A& action) const {
         using Plain = std::remove_cvref_t<A>;
         std::vector<ConstraintViolation> violations{};

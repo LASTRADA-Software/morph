@@ -136,7 +136,7 @@ TEST_CASE("qt_quick input: a click on a segment takes the keyboard focus", "[qt_
     auto select = scene.backend().createSelect(column.get(), ui::SelectStyle::Segmented);
     select->setOptions(letters());
     std::optional<ui::Key> chosen;
-    select->setOnSelect([&](ui::Key picked) {
+    select->setOnSelect([&](ui::Key const& picked) {
         chosen = picked;
         select->setSelected(chosen);
     });
@@ -176,6 +176,7 @@ TEST_CASE("qt_quick input: a tall dialog scrolls to the field that takes the foc
     Scene scene;
     auto dialog = scene.backend().createDialog(nullptr);
     std::vector<std::unique_ptr<ui::TextInputWidget>> fields;
+    fields.reserve(60);
     for (int at = 0; at < 60; ++at) {
         fields.push_back(scene.backend().createTextInput(dialog.get(), ui::TextInputMode::SingleLine));
     }
@@ -213,6 +214,7 @@ TEST_CASE("qt_quick input: a menu taller than the window scrolls to its last ent
     auto menu = scene.backend().createMenu(nullptr, ui::MenuStyle::Button);
     menu->setTrigger({.label = "More"});
     std::vector<ui::MenuEntry> entries;
+    entries.reserve(80);
     for (int at = 0; at < 80; ++at) {
         entries.push_back(ui::MenuEntry{.label = "Entry " + std::to_string(at)});
     }

@@ -1110,7 +1110,7 @@ TEST_CASE("Bridge::switchBackend moves a handler that a model's factory makes du
         return morph::model::detail::ModelFactory::create<BbpModel>();
     };
     BridgeHandler<BbpModel> const maker{bridge, &owner, binding};
-    BridgeHandler<BbpModel> after{bridge, &owner};
+    BridgeHandler<BbpModel> const after{bridge, &owner};
     making = true;
     bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
     REQUIRE(made.size() == 16);

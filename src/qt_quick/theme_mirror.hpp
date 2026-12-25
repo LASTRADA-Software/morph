@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QVariant>
+#include <algorithm>
 #include <array>
 #include <string_view>
 
@@ -22,6 +23,7 @@ class ThemeMirror final : public QObject {
 
 public:
     /// Copies @p from to @p onto from now on, until either is destroyed. @p onto owns the mirror.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): read from the first, written to the second, as the names say
     ThemeMirror(QObject& from, QObject& onto) : QObject{&onto}, _from{&from}, _onto{&onto} {
         QMetaObject const* const meta = from.metaObject();
         QMetaMethod const slot = metaObject()->method(metaObject()->indexOfSlot("copyChanged()"));
@@ -48,17 +50,12 @@ private Q_SLOTS:
         }
     }
 
-private:
+private:  // NOLINT(readability-redundant-access-specifiers): ends the slots
     /// Whether @p name is a value, not a record of objects that belong to the engine they were made in.
     [[nodiscard]] static bool carried(std::string_view name) {
         constexpr std::array<std::string_view, 4> kOwn{"objectName", "extraOwnSchemes", "extraSchemes",
                                                        "styledSurfaces"};
-        for (std::string_view const own : kOwn) {
-            if (name == own) {
-                return false;
-            }
-        }
-        return true;
+        return !std::ranges::contains(kOwn, name);
     }
 
     void copy(int index) {

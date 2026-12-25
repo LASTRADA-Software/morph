@@ -1720,6 +1720,7 @@ TEST_CASE("view cache: a view keeps order keys only when its query has an order 
     REQUIRE(detail::answerQuery(scriptedTable(level), query, answer).has_value());
     auto const table = scriptedTable(level);
     std::vector<ColumnInfo> infos;
+    infos.reserve(table.description.columns.size());
     for (auto const& described : table.description.columns) {
         infos.push_back(described.info);
     }

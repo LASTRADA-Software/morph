@@ -1339,7 +1339,8 @@ public:
             enqueue();
             // By index: `enqueue` grows the queue inside the loop.
             for (std::size_t at = 0; at < queue.size() && !staging; ++at) {
-                auto const binding = queue[at];
+                std::shared_ptr<detail::HandlerBinding> const binding =
+                    queue.at(at);  // NOLINT(performance-unnecessary-copy-initialization): `enqueue` grows the queue
                 if (holdsNothing(*binding)) {
                     untouched.push_back(binding);
                     continue;
@@ -1401,6 +1402,7 @@ public:
                 binding.currentId.store(entry.settled->id.v);
                 binding.bindInFlight = false;
                 if (binding.wanted) {
+                    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): engaged by the condition above
                     binding.primary = *std::exchange(binding.wanted, std::nullopt);
                     binding.contextKey = binding.primary;
                 }
@@ -2192,6 +2194,7 @@ private:
     /// @param afterBind The issuing operation's continuation, or empty.
     /// @return A continuation this bind superseded, for the caller to reject
     ///         once its own state is consistent; usually empty.
+    // NOLINTNEXTLINE(misc-no-recursion): a superseded bind starts the next one, which its own continuation ends
     [[nodiscard]] Resume startBind(const std::shared_ptr<detail::HandlerBinding>& binding,
                                    ::morph::backend::detail::BindRequest request,
                                    // By value: a caller passes `binding->wanted`, which this call writes.
@@ -2269,6 +2272,7 @@ private:
     /// @param mid        The bound instance, on success.
     /// @param failure    The failure, or null.
     /// @param identity   What to publish as the binding's primary on success.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the generation, then the released id, as the caller names them
     void applyBind(const std::shared_ptr<detail::HandlerBinding>& binding,
                    const std::shared_ptr<::morph::backend::detail::IBackend>& backend, std::uint64_t generation,
                    std::uint64_t exchanging, ::morph::exec::detail::ModelId mid, const std::exception_ptr& failure,

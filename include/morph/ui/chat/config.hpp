@@ -114,6 +114,7 @@ struct LimitsFile {
 /// How a configuration is read: strictly, and to its end, so a stray closing brace cannot drop what follows it.
 struct ConfigOpts : glz::opts {
     /// Glaze's option, by its name: refuses text after the document other than whitespace.
+    // NOLINTNEXTLINE(readability-identifier-naming): Glaze reads the option by this name
     bool validate_trailing_whitespace = true;
 };
 /// @brief The one set of options every configuration is read with.

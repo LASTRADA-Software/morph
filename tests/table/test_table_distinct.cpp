@@ -37,6 +37,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "table/table_fixtures.hpp"
@@ -570,7 +571,7 @@ TEST_CASE("distinct: a date's operands are read whatever text the host's parser 
             }
             auto const page = apply(*dates, q, options);
             REQUIRE(page);
-            CHECK(static_cast<std::int64_t>(page->rows.size()) == value.count);
+            CHECK(std::cmp_equal(page->rows.size(), value.count));
         }
     }
 }

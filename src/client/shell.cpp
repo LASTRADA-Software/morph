@@ -885,6 +885,7 @@ private:
 
     // What the custom screens chrome works with: the host, the bundle's documents and catalog, the navigator's
     // titles, this shell's way of opening a tab, and its toast.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the chrome's options, one small handler each
     ui::CustomScreenChromeOptions customChromeOptions() {
         ui::CustomScreenChromeOptions options;
         options.runtime = &_context->runtime();
@@ -1609,6 +1610,7 @@ private:
         if (std::optional<ui::NavigateRequest> const dropped = std::exchange(_pending, std::nullopt)) {
             settle(*dropped);
         }
+        // NOLINTNEXTLINE(readability-function-cognitive-complexity): as the function around it
         change([this, signingIn, alive = std::weak_ptr<bool>{_alive}](bool loaded) {
             // Posted, even when the reload answered at once: the document that signed in may still ask to navigate
             // in the same handler, and that navigation is what this mounts.
@@ -1631,7 +1633,8 @@ private:
                 // A screen that signed in in place stays when it is still listed and the new session has no screen
                 // of its own to start on; the frame is rebuilt for the new catalog either way, so it is reopened.
                 std::string const kept = signingIn ? activeScreen() : std::string{};
-                ui::ScreenHandle* const keptHandle = signingIn && _workspace ? _workspace->activeHandle() : nullptr;
+                ui::ScreenHandle const* const keptHandle =
+                    signingIn && _workspace ? _workspace->activeHandle() : nullptr;
                 ui::ParamMap const keptParams =
                     keptHandle == nullptr ? ui::ParamMap{}
                                           : ui::DocumentScreenHost::paramsOf(*keptHandle).value_or(ui::ParamMap{});
@@ -1806,7 +1809,7 @@ private:
 
     // The params the active tab was opened with; nothing for a tab that shows no document screen.
     [[nodiscard]] std::optional<ui::ParamMap> activeParams() const {
-        ui::ScreenHandle* const handle = _workspace ? _workspace->activeHandle() : nullptr;
+        ui::ScreenHandle const* const handle = _workspace ? _workspace->activeHandle() : nullptr;
         return handle == nullptr ? std::nullopt : ui::DocumentScreenHost::paramsOf(*handle);
     }
 
@@ -1821,6 +1824,7 @@ private:
     // A route to a custom screen whose document is not fetched yet: fetched, then opened; or the person is told it was
     // not restored and the start screen opens. A refusal while signed out is a screen the catalog does not list yet:
     // the route is kept and tried again after the sign-in. Answers whether the route was one.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the route, its fetch and each reason it is not opened, in order
     bool openCustomRoute(std::string const& route) {
         std::string const screenId{ui::routeScreen(route)};
         if (!ui::isCustomScreenId(screenId) || _customSync == nullptr) {

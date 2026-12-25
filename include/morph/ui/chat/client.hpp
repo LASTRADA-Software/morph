@@ -530,6 +530,7 @@ private:
         if (!_active) {
             return;
         }
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): every caller runs in an active turn
         Active const ended = *std::exchange(_active, std::nullopt);
         if (ended.draft) {
             hand(ended, *ended.draft);
@@ -555,13 +556,17 @@ private:
              [this, turnId](ExchangeReply const& reply) { stateRead(turnId, reply); });
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per state a turn can be read in
     void stateRead(std::uint64_t turnId, ExchangeReply const& reply) {
         if (!_active || _active->turnId != turnId) {
             return;
         }
         std::vector<TurnEvent> const during = _active->during;
-        if (_active->reads > 0 && --_active->reads == 0) {
-            _active->during.clear();
+        if (_active->reads > 0) {
+            --_active->reads;
+            if (_active->reads == 0) {
+                _active->during.clear();
+            }
         }
         if (!reply || reply->kind != "ok") {
             endReadFailed(reply ? reply->message : reply.error());
@@ -620,6 +625,7 @@ private:
     // turn's last. Past `kEndReads` failures in a row a turn whose end was announced ends with the reason, rather than
     // running on with its last text missing; any other waits for its next event.
     void endReadFailed(std::string reason) {
+        // NOLINTBEGIN(bugprone-unchecked-optional-access): called only while a turn is active
         if (++_active->failedReads < kEndReads) {
             readState();
             return;
@@ -629,6 +635,7 @@ private:
             _active->failedReads = 0;
             return;
         }
+        // NOLINTEND(bugprone-unchecked-optional-access)
         _active->error = "the end of this turn could not be read: " + reason;
         show(*_active);
         settle();

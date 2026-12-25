@@ -89,6 +89,7 @@ std::expected<std::shared_ptr<UnitRegistry const>, TableError> registryOf(TableD
     return std::move(builder).build();
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per display part, refusing in declaration order
 std::expected<void, TableError> validateDisplay(TableDescription const& description) {
     using Refused = std::unexpected<TableError>;
     auto const refuse = [](std::string column, std::string message) {
@@ -115,6 +116,7 @@ std::expected<void, TableError> validateDisplay(TableDescription const& descript
             return refuse(column.info.id, "column `" + column.info.id +
                                               "` names a tooltip and a detail; a cell's tooltip is one or the other");
         }
+        // NOLINTBEGIN(bugprone-unchecked-optional-access): engaged by the condition
         if (column.edit && !column.edit->readonly.empty()) {
             auto const frozen =
                 std::ranges::find(description.columns, column.edit->readonly,
@@ -125,6 +127,7 @@ std::expected<void, TableError> validateDisplay(TableDescription const& descript
                                   "` as what freezes its cells, which is a `Bool` column of the table");
             }
         }
+        // NOLINTEND(bugprone-unchecked-optional-access)
     }
     for (std::string const* const named : {&description.rowTone, &description.rowLock}) {
         if (!named->empty() && !isCompanion(*named)) {

@@ -317,6 +317,7 @@ bool FieldState::blank() const {
         if (std::ranges::all_of(_members, settled)) {
             return std::ranges::all_of(_members, sentBlank);
         }
+        // NOLINTNEXTLINE(misc-no-recursion): a member's own members, as deep as the schema nests
         return std::ranges::all_of(_members, [&](auto const& entry) { return settled(entry) || sentBlank(entry); });
     }
     if (_spec->kind == FieldKind::ObjectArray) {
@@ -635,9 +636,11 @@ detail::engine::Json exactOf(FieldSpec const& spec, detail::engine::Json const& 
         return value;
     }
     Json made;
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): the subscript adds the member
     made["num"] = detail::engine::integer(amount->numerator);
     made["den"] = detail::engine::integer(amount->denominator);
     made["dp"] = detail::engine::integer(spec.decimalPlaces.value_or(0));
+    // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
     return made;
 }
 
@@ -854,6 +857,7 @@ void FieldState::chooseSpelled(std::string const& text, std::string meanwhile) {
 }
 
 void FieldState::settleSpelled(std::vector<ChoiceOption> const& options) {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): called only while a spelled text waits
     auto const [text, meanwhile] = *std::exchange(_spelled, std::nullopt);
     // Something else was entered since.
     if (_text.peek() != meanwhile) {

@@ -652,6 +652,7 @@ void ModelGridSource::editorCancelled(Key const& key, std::string_view column, s
             std::erase(_dirty, cell);
         }
         unit = _opened->unit;
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): an editor is open here
         putBack(*std::exchange(_opened, std::nullopt));
     }
     if (Session const* const session = sessionOf(column); session != nullptr && session->loadedFor == key) {
@@ -676,6 +677,7 @@ void ModelGridSource::editorClosed(Key const& key, std::string_view column) {
         if (!_opened->dirty) {
             std::erase(_dirty, cell);
         }
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): an editor is open here
         putBack(*std::exchange(_opened, std::nullopt));
     }
     if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
@@ -1039,6 +1041,7 @@ void ModelGridSource::send(Key const& row) {
     }
     if (!cells.empty()) {
         std::vector<SentCell> sent;
+        sent.reserve(cells.size());
         for (table::EditCell const& cell : cells) {
             sent.push_back(SentCell{.cell = cell, .draft = _edits->draft(row, cell.column)});
         }
@@ -1189,6 +1192,7 @@ std::optional<CellRef> GridController::focus() const {
         return std::nullopt;
     }
     // Neither is a row the filter took out, of a grid that holds every row it shows.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): a shown row without a key returned above
     if (_source->selectsCells() && !_source->showsRow(*shown->key)) {
         return std::nullopt;
     }

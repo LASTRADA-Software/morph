@@ -1577,6 +1577,7 @@ private:
 
     // Starts the work the requested state needs. While a job runs, a request
     // that makes its result useless stops it; either way the work follows it.
+    // NOLINTNEXTLINE(misc-no-recursion): a job that ends schedules the work asked for meanwhile
     std::expected<void, TableError> schedule() {
         if (_running) {
             if (supersedes(*_runningInput, _runningTicket)) {

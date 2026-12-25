@@ -1347,7 +1347,7 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     ctx.scope->children.push_back(scope.get());
     ctx.scope->noteChildren();
     // Read when asked: a pooled table cell shows another row later.
-    scope->usePrefix = [&node, at = ctx.scope.get()] { return focusKeyOf(node.path, *at) + ">"; };
+    scope->usePrefix = [&node, outer = ctx.scope.get()] { return focusKeyOf(node.path, *outer) + ">"; };
     // A name of the scope and not only a binding, so that what `declare` wires and every nested scope finds it.
     NameRef propsName;
     propsName.category = NameCategory::Let;

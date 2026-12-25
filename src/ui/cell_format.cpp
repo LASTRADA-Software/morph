@@ -351,6 +351,7 @@ CellLook cellLook(table::Cell const& cell, table::TableColumn const& column, Dis
     return CellLook::Text;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per column kind
 std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn const& column,
                                      DisplayUnits const& units) {
     if (CellLook const look = cellLook(cell, column, units); look != CellLook::Text) {

@@ -43,13 +43,13 @@ void collectTabStops(QQuickItem const& item, std::vector<QQuickItem*>& out) {
     }
 }
 
-// Where a view of @p extent at @p offset scrolls to so that @p size from @p at on is inside it. What is longer than
+// Where a view of @p extent at @p offset scrolls to so that @p size from @p start on is inside it. What is longer than
 // the view shows its start: scrolling to its far edge would leave the near one out of view.
-qreal scrolledTo(qreal offset, qreal extent, qreal at, qreal size) {
-    if (at < offset || size > extent) {
-        return at;
+qreal scrolledTo(qreal offset, qreal extent, qreal start, qreal size) {
+    if (start < offset || size > extent) {
+        return start;
     }
-    return at + size > offset + extent ? at + size - extent : offset;
+    return start + size > offset + extent ? start + size - extent : offset;
 }
 
 // Scrolls every flickable around @p target, the innermost first, until the target's box is inside its viewport: any
@@ -124,7 +124,7 @@ void keepWithin(QQuickItem const& layer, QPointerEvent& event) {
             continue;
         }
         for (QPointer<QObject> const& grabber : event.passiveGrabbers(point)) {
-            if (grabber && !inside(grabber)) {
+            if (grabber != nullptr && !inside(grabber)) {
                 event.removePassiveGrabber(point, grabber);
             }
         }
@@ -162,10 +162,10 @@ private:
         QPointer<QQuickItem> const layer = _owner->layerItem();
         _delivering = true;
         QCoreApplication::sendEvent(&window, &event);
-        if (self) {
+        if (self != nullptr) {
             _delivering = false;
         }
-        if (layer) {
+        if (layer != nullptr) {
             keepWithin(*layer, event);
         }
         return true;
@@ -232,7 +232,7 @@ QQuickItem* SpotlightImpl::layerItem() const {
 // Back to what had the focus before the tour, unless the tour ended where that is hidden or disabled: a field there
 // would take what is typed unseen. The focus then goes to the first Tab stop of what is shown.
 void SpotlightImpl::restoreFocus(QQuickWindow const* window) {
-    if (_restore && _restore->isVisible() && _restore->isEnabled()) {
+    if (_restore != nullptr && _restore->isVisible() && _restore->isEnabled()) {
         _restore->forceActiveFocus(Qt::OtherFocusReason);
         return;
     }

@@ -474,6 +474,9 @@ private:
     /// Zero-interval single shot whose `timeout` runs the client's stop drain
     /// on the socket's thread; `wake` starts it from any thread.
     QTimer _cancelWake;
+    /// Zero-interval single shot that reports an attempt refused before it
+    /// began as closed, outside the client's own `open`.
+    QTimer _refusedWake;
     /// The protocol: every table, state and handler. Touched on the socket's
     /// thread, except its event handler and connected flag.
     std::shared_ptr<::morph::backend::detail::ProtocolClient> _client;

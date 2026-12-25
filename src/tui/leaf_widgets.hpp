@@ -49,7 +49,7 @@ public:
 
 protected:
     [[nodiscard]] ::core::tui::Size controlSize() const override;
-    void paintControl(::core::tui::Canvas& canvas) override;
+    void paintControl(::core::tui::Canvas& whole) override;
 
 private:
     // The characters shown: the text, or the runs joined.

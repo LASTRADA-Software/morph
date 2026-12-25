@@ -563,6 +563,7 @@ namespace {
 
 // The base screen @p id with a form of `Lims_Report` that derives through @p derive, and, with @p onSelectionChange, a
 // grid of its `lines` running it.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): three pieces of a document, by name at each call
 std::string withDerivingForm(std::string_view id, std::string_view derive, std::string_view onSelectionChange = {}) {
     std::string nodes =
         R"({"kind":"text","text":"Results"},{"kind":"form","id":"entry","model":"sample","action":"Lims_Report",)"

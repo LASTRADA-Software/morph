@@ -719,6 +719,7 @@ EventResult TableImpl::groupKey(::core::tui::KeyEvent const& key) {
         return EventResult::Handled;
     }
     if (matchesChord("Left", key) || matchesChord("Right", key)) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the focus stands only on a group whose button is drawn
         int const from = *groupFilterX(*_groupFocus);
         bool const right = matchesChord("Right", key);
         std::optional<int> best;
@@ -1441,6 +1442,7 @@ void TableImpl::paint(::core::tui::Canvas& canvas) {
         // A smaller table keeps the focused cell in view, unless the user had scrolled it away.
         if (resized && inView) {
             scrollToRow(_focusCell->first);
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): as above, in view
             revealColumn(_focusCell->second);
         }
         clampView();
@@ -1565,6 +1567,7 @@ void TableImpl::paintMarks(::core::tui::Canvas& canvas, std::vector<DrawnColumn>
 // Shift with an arrow moves as the arrow does and, in Multiple mode, selects from the anchor to the new cursor row;
 // without an anchor among the keys a range covers, the range starts at the row the cursor leaves. A windowed table's
 // anchor holds by key whether or not its row is realized.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per chord
 EventResult TableImpl::modifiedKey(::core::tui::KeyEvent const& key) {
     bool const upward = matchesChord("Shift+Up", key);
     if (upward || matchesChord("Shift+Down", key)) {
@@ -2274,7 +2277,6 @@ bool TableImpl::selectRange(std::size_t anchorRow, std::size_t focusRow, ui::Sel
     return true;
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): the source table's keys share the focus, the selection range and the edit state
 // A view of no rows has nothing to select, and leaves what is selected outside it alone.
 void TableImpl::selectSource() {
     if (_total == 0) {
@@ -2290,6 +2292,7 @@ void TableImpl::selectSource() {
     static_cast<void>(selectRange(0, _total - 1, ui::SelectionChange::Extend));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the source table's keys share the focus, the selection range and the edit state
 EventResult TableImpl::sourceKey(::core::tui::KeyEvent const& key) {
     // The whole view: through the select-all handler when the table has one, else through the mount, which resolves
     // it over the rows not realized; in Single mode it goes on outwards.
@@ -2783,21 +2786,21 @@ TableImpl::WindowMove TableImpl::moveInWindow(::core::tui::KeyEvent const& key) 
     }
     auto const rows = shownChildren();
     auto const room = static_cast<std::size_t>(std::max(_rowRoom, 1));
-    std::size_t const at = _awaitedRow.value_or(_windowFirst + (rows.empty() ? 0 : cursorPlace(rows)));
+    std::size_t const cursor = _awaitedRow.value_or(_windowFirst + (rows.empty() ? 0 : cursorPlace(rows)));
     std::size_t const last = _total - 1;
-    std::size_t target = at;
+    std::size_t target = 0;
     if (isKey(key, KeyCode::Home)) {
         target = 0;
     } else if (isKey(key, KeyCode::End)) {
         target = last;
     } else if (isKey(key, KeyCode::Up) || matchesChord("Shift+Up", key)) {
-        target = at - std::min<std::size_t>(at, 1);
+        target = cursor - std::min<std::size_t>(cursor, 1);
     } else if (isKey(key, KeyCode::Down) || matchesChord("Shift+Down", key)) {
-        target = std::min(at + 1, last);
+        target = std::min(cursor + 1, last);
     } else if (isKey(key, KeyCode::PageUp)) {
-        target = at - std::min(at, room);
+        target = cursor - std::min(cursor, room);
     } else if (isKey(key, KeyCode::PageDown)) {
-        target = std::min(at + room, last);
+        target = std::min(cursor + room, last);
     } else {
         // Any other key acts on the row the cursor is on, and that row is not here yet.
         return _awaitedRow ? WindowMove::Awaited : WindowMove::Realized;
@@ -2807,7 +2810,7 @@ TableImpl::WindowMove TableImpl::moveInWindow(::core::tui::KeyEvent const& key) 
     }
     _awaitedRow = target;
     std::size_t const first = target - std::min(target, room);
-    static_cast<void>(revealRows(first, std::min(2 * room + 1, _total - first)));
+    static_cast<void>(revealRows(first, std::min((2 * room) + 1, _total - first)));
     return WindowMove::Awaited;
 }
 

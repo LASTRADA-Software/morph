@@ -565,6 +565,7 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
             }
             Value const current{std::move(record)};
             Bindings bindings = live.bindings != nullptr ? *live.bindings : Bindings{};
+            // NOLINTNEXTLINE(performance-no-automatic-move): read more than once
             bindings.push_back(Binding{.name = "row", .read = [&current] { return current; }});
             return std::pair{evalIn(*live.scope, &bindings, expr, &current), live.scope->formatting()};
         };
@@ -885,8 +886,8 @@ forms::Submitter ScreenCore::aliasCalls(ModelAlias* alias) {
 // session, which applies the action's effects, as a mutation's success does.
 forms::Submitter ScreenCore::aliasSubmits(ModelAlias* alias, std::string read) {
     return [this, alias, read = std::move(read)](std::string_view actionId,
-                                                 std::string body) -> async::Completion<std::string> {
-        return aliasTarget(alias, read).submit(actionId, std::move(body));
+                                                 std::string const& body) -> async::Completion<std::string> {
+        return aliasTarget(alias, read).submit(actionId, body);
     };
 }
 
@@ -899,7 +900,7 @@ forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read)
     // then.
     target.submit = [this, typeId = alias->decl->type, channel = channelOf(*alias, *this), token = std::move(token),
                      read = std::move(read)](std::string_view actionId,
-                                             std::string body) -> async::Completion<std::string> {
+                                             std::string const& body) -> async::Completion<std::string> {
         if (channel == nullptr) {
             auto [failed, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
             promise.reject(std::make_exception_ptr(std::runtime_error{"the node's model alias is not bound"}));
@@ -1208,7 +1209,8 @@ Node ScreenCore::lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementSt
         runEvent(commands, ctx, Value{});
     };
     if (node.kind == "drawer") {
-        std::string side = node.prop("side") ? textOf(once(ctx, node.prop("side")), ctx.scope->formatting()) : "";
+        std::string const side =
+            node.prop("side") ? textOf(once(ctx, node.prop("side")), ctx.scope->formatting()) : "";
         if (!side.empty() && side != "start" && side != "end") {
             report(pointerAppend(node.path, "side"), "`" + side + "` is not one of the values of `side`");
         }

@@ -552,6 +552,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     // The menu outlives a mount, and `refilter` holds the mount's scope: the menu reaches it weakly, through what the
     // mount keeps, so the element does not keep its own scope alive.
     auto const applying = std::make_shared<std::function<bool(table::FilterSpec const&)>>(
+        // NOLINTNEXTLINE(bugprone-exception-escape): copying what it holds throws only from a valueless `Prop`, which nothing here builds
         [refilter, headerFree](table::FilterSpec const& spec) { return headerFree() && refilter(spec); });
     // The formatting where the table stands, which a `locale` node over it may set, reached the same way.
     using Formatting = std::function<FormatContext const&()>;
@@ -696,10 +697,10 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     // cell's operand, or `isEmpty` on an empty cell, and are disabled on a cell not loaded or not readable, and while
     // the header is disabled, when one chosen anyway is refused as the header's gestures are.
     if (config.heldCell) {
-        // NOLINTNEXTLINE(bugprone-exception-escape, readability-function-cognitive-complexity): builds the cell menu: copy, filter and group entries each gated by the column's kind and the header's state, in menu order; copying a `Prop` throws `bad_variant_access` only from a valueless source, which `copyOf` documents and nothing here builds
         // The scopes of the entries whose commands are not done: the mount drops a menu's entries when it opens
         // another.
         auto const running = std::make_shared<std::vector<std::shared_ptr<RtScope>>>();
+        // NOLINTNEXTLINE(bugprone-exception-escape, readability-function-cognitive-complexity): builds the cell menu: copy, filter and group entries each gated by the column's kind and the header's state, in menu order; copying a `Prop` throws `bad_variant_access` only from a valueless source, which `copyOf` documents and nothing here builds
         options.cellMenu = [this, running, ctx, &config, &node, columns, filterable, copy, refilter, filtersNow, keep,
                             headerOn](Key const& key, std::size_t column) {
             static_cast<void>(keep);
@@ -1301,6 +1302,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             },
         .draft = [&config] { return config.groupDraft.get(); },
         .setDraft = [&config](GroupDraft draft) { config.groupDraft.set(std::move(draft)); },
+        // NOLINTBEGIN(bugprone-exception-escape): copying what it holds throws only from a valueless `Prop`, which nothing here builds
         .onShow =
             [rearrange](std::string const& columnId, bool shown) {
                 if (shown) {
@@ -1351,6 +1353,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                     static_cast<void>(refilter(spec));
                 }
             },
+        // NOLINTEND(bugprone-exception-escape)
         .onClose =
             [&config] {
                 config.chooserOpen.set(false);
@@ -1371,20 +1374,20 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 return out;
             },
         .onEdit =
-            [&config, columns, sortable, resort, headerFree](SortEdit const& edit) {
-                config.touch();
-                if (!headerFree()) {
-                    return;
+            // NOLINTNEXTLINE(bugprone-exception-escape): as the chooser's handlers
+        [&config, columns, sortable, resort, headerFree](SortEdit const& edit) {
+            config.touch();
+            if (!headerFree()) {
+                return;
+            }
+            std::vector<std::string> ids;
+            for (std::size_t at = 0; at < columns->size(); ++at) {
+                if (sortable->at(at)) {
+                    ids.push_back(columns->at(at).id);
                 }
-                std::vector<std::string> ids;
-                for (std::size_t at = 0; at < columns->size(); ++at) {
-                    if (sortable->at(at)) {
-                        ids.push_back(columns->at(at).id);
-                    }
-                }
-                resort(
-                    [&](SortChain const& current) { return applySortEdit(current, ids, edit, config.maxSortKeys()); });
-            },
+            }
+            resort([&](SortChain const& current) { return applySortEdit(current, ids, edit, config.maxSortKeys()); });
+        },
         .onClose = [&config] { config.sortOpen.set(false); },
     });
     std::vector<Node> dialogs{std::move(chooser), std::move(sorter), filterMenuDialog(menu)};

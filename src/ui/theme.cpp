@@ -668,11 +668,12 @@ private:
 
     // Refuses a copy of @p target's resolved value at @p depth inside @p path's value that would take the resolved
     // theme past kMaxResolvedNodes or a value past kMaxJsonDepth: checked before the copy is made.
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the copy's place, then what is copied, as replaceAliases.
     // @p copied is how many nodes the token being resolved already holds copies of, which `_total` counts only once
     // the token is done.
+    // NOLINTBEGIN(bugprone-easily-swappable-parameters): the copy's place, then what is copied, as replaceAliases
     [[nodiscard]] std::optional<std::string> checkCopy(std::string const& path, std::string const& target,
                                                        std::size_t depth, std::size_t copied) const {
+        // NOLINTEND(bugprone-easily-swappable-parameters)
         Size const& size = _sizes.at(target);
         if (_total + copied + size.nodes > kMaxResolvedNodes) {
             return tooBig(path);

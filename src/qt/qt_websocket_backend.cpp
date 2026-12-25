@@ -63,6 +63,13 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
     QObject::connect(&_handshakeTimer, &QTimer::timeout, [this] { _socket.abort(); });
     _cancelWake.setSingleShot(true);
     _cancelWake.setInterval(0);
+    _refusedWake.setSingleShot(true);
+    _refusedWake.setInterval(0);
+    QObject::connect(&_refusedWake, &QTimer::timeout, [this] {
+        if (_client->state() == ::morph::backend::detail::ProtocolClient::State::Connecting) {
+            _client->onClosed();
+        }
+    });
     QObject::connect(&_cancelWake, &QTimer::timeout, [this] { _client->drainStops(); });
     QObject::connect(&_socket, &QWebSocket::connected, [this] {
         _handshakeTimer.stop();
@@ -93,6 +100,7 @@ QtWebSocketBackend::~QtWebSocketBackend() {
     _reconnectTimer.stop();
     _handshakeTimer.stop();
     _cancelWake.stop();
+    _refusedWake.stop();
     // No slot may reach the client once its owner is going.
     _socket.disconnect();
     // Hands the frames already queued -- the cancels the owner's cancelPending
@@ -120,14 +128,7 @@ void QtWebSocketBackend::open() {
         // Refused before it began (a scheme that is not ws or wss, no TLS support): QWebSocket reports an error and
         // never `disconnected`. Queued, because the client is not called back from inside its own `open`.
         _handshakeTimer.stop();
-        QMetaObject::invokeMethod(
-            &_socket,
-            [this] {
-                if (_client->state() == ::morph::backend::detail::ProtocolClient::State::Connecting) {
-                    _client->onClosed();
-                }
-            },
-            Qt::QueuedConnection);
+        _refusedWake.start();
     }
 }
 

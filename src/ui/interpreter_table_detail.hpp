@@ -236,7 +236,7 @@ struct TableConfig {
     bool filtersBound = false;
     /// An element of a shown cell of the row of a canonical key, by its id: what a cell menu's or an activation's
     /// commands name of a cell's content. Empty for a table without cells of its own.
-    std::function<ElementState*(std::string const& rowKey, std::string_view id)> rowElement;
+    std::function<ElementState*(std::string const& rowKey, std::string_view element)> rowElement;
     /// The rows a filter menu's values are asked of.
     std::function<TableRows*()> rows;
     /// A column as a filter menu edits it, by id: its kind, its display and its units; none for a column that is not

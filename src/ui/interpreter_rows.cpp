@@ -138,7 +138,7 @@ Sizing ScreenCore::partWidth(LowerCtx const& ctx, ExprPtr const& width, Sizing c
     Value const value = once(ctx, width);
     if (!isSizing(value) || value.field("percent") != nullptr) {
         report(width->path,
-               "a width is " + canonicalJson(value) + "; it is `\"content\"`, `{\"fixed\": n}` or `{\"stretch\": w}`");
+               "a width is " + canonicalJson(value) + R"(; it is `"content"`, `{"fixed": n}` or `{"stretch": w}`)");
         return fallback;
     }
     return sizingOf(value);

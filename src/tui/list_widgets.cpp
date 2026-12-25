@@ -821,6 +821,7 @@ std::optional<std::size_t> followEntry(std::vector<ui::MenuEntry> const& before,
 
 // Carries @p path and the highlight on row @p highlighted of its level from @p before over to @p after. The path is
 // cut where its entry is gone or opens nothing any more, and the highlight is then where the path was cut.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the entries as they were, then as they are
 std::size_t followMenu(std::vector<ui::MenuEntry> const& before, std::vector<ui::MenuEntry> const& after,
                        std::vector<std::size_t>& path, std::size_t highlighted) {
     std::vector<ui::MenuEntry> const* from = &before;

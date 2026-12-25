@@ -94,6 +94,7 @@ void StackImpl::setCellSlots(std::vector<CellSlot> slots) {
     _slots = std::move(slots);
 }
 
+// NOLINTNEXTLINE(misc-no-recursion): as `StackImpl::leastHeight`
 int leastColumnHeight(std::span<WidgetBase* const> children, int gap) {
     int total = 0;
     int count = 0;
@@ -112,6 +113,7 @@ int leastColumnHeight(std::span<WidgetBase* const> children, int gap) {
     return total + (std::max(0, count - 1) * gap);
 }
 
+// NOLINTNEXTLINE(misc-no-recursion): a stack of stacks, as deep as the view nests
 int StackImpl::leastHeight() const {
     return _axis == ui::Axis::Vertical && _slots.empty() ? leastColumnHeight(children(), _gap) + (2 * _paddingRows)
                                                          : 0;

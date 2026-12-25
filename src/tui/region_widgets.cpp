@@ -418,6 +418,7 @@ EventResult SplitterImpl::key(::core::tui::KeyEvent const& key) {
     return EventResult::Handled;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a handle's place, then its new offset
 bool SplitterImpl::moveHandle(std::size_t index, int wanted) {
     int const pair = _extents.at(index) + _extents.at(index + 1);
     // The handle stays where both panes keep their bounds; where those leave no room it does not move.

@@ -2900,6 +2900,7 @@ private:
         return std::ranges::find(spec.keys, key, &KeySpec::key)->flags;
     }
 
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a kind, then its member
     [[nodiscard]] static bool isCondition(KindSpec const* spec, std::string_view kind, std::string_view key) {
         // A record of a component's props or of a summary's cells: its names are the author's, not a node's keys.
         if (spec == nullptr && kind != "field") {
@@ -2997,6 +2998,7 @@ private:
     // A `focus` target resolves to declarations. Without `row`: the element the scope chain names, else those in the
     // switch cases below the chain, which must all be cases of one switch (at most one case is mounted). With `row`:
     // the one row scope that declares it among the chain's and those below the chain through switch cases.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per kind of target
     void checkFocus(Command const& cmd, CheckContext const& context) {
         FocusTarget target{.candidates = {}, .row = cmd.extra != nullptr};
         if (cmd.extra) {
@@ -4436,7 +4438,7 @@ private:
     // What a grid takes beyond its table, on a `table` over a form or a field overlay's `grid` part: `enterMoves` and
     // `walk` by name, and columns that each edit a member, named by `field`, or show a `value`. A `field` must name a
     // member of the collection's row type, read from the form action's schema when the catalog has it.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the grid's two options, each column's member or value and the field lookup in one pass over the parts, refusing in document order
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters): the grid's two options, each column's member or value and the field lookup in one pass over the parts, refusing in document order
     void checkGridPart(DocNode const& part, DocNode const& form, std::string_view field,
                        std::string const& where) const {
         checkGridWalk(part);
@@ -6676,8 +6678,10 @@ private:
     struct ReadyWalk {
         DocNode const* dialog = nullptr;
         std::vector<std::pair<DocNode const*, ScopeInfo*>> hiders;
+        // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members): lives in one call, beside both
         NamedElements const& elements;
         std::vector<ValueEdge>& edges;
+        // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     };
 
     /// Whether @p node can be what holds readiness back: it names errors of its own, or a check attaches to it.
@@ -6699,6 +6703,7 @@ private:
     /// Adds the values `ready` reads in the content of the walk's dialog: the errors and `visible` of each element
     /// that can fail, the `visible` of each node that holds a scope, that of every container around either, and the
     /// blocking checks. A dialog or drawer inside decides its own readiness.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of node whose readiness reads another
     void readyEdges(DocNode const& node, ScopeInfo* scope, ReadyWalk& walk) const {
         bool const top = &node == walk.dialog;
         if (!top && (node.kind == "dialog" || node.kind == "drawer")) {
@@ -6887,6 +6892,7 @@ private:
 
     // A component's fallback is lowered wherever the component is used, so one that uses its own component, directly
     // or through another's fallback, never ends; it is refused ("the component fallbacks form a cycle: C → C").
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per name a fallback cannot see
     void checkComponentFallbacks() {
         std::map<std::string, std::vector<std::pair<std::string, std::string>>, std::less<>> uses;
         for (auto const& [name, component] : _doc->components) {
@@ -6937,6 +6943,7 @@ private:
         }
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the graph and names its first cycle
     void checkWatchGraph() {
         std::size_t const count = _watches.size();
         std::vector<std::set<NameEntry const*>> observed(count);

@@ -1801,6 +1801,7 @@ void WindowRows::pageFailed(table::PageFetch const& fetch, std::exception_ptr co
     status();
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): each block a page may land in, then what waited for it
 void WindowRows::rowsArrived(table::RowsFetch const& fetch, std::string const& text) {
     auto const flight = std::ranges::find(_rowsFlights, fetch, &RowsFlight::fetch);
     std::uint64_t const stamp = flight == _rowsFlights.end() ? 0 : flight->retained;

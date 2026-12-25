@@ -1269,6 +1269,7 @@ void ChartImpl::paintBarMarks(::core::tui::Canvas& canvas, Plot const& plot, Bar
 }
 
 // A cell holding two points shows the marked one, else the later.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one mark per point, in each of the chart's shapes
 void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot, bool marked) const {
     auto const& theme = canvas.theme();
     struct Cell {
@@ -1324,6 +1325,7 @@ void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot, bool 
 
 // The points' labels, each skipped when it would overlap the last one drawn and the newest always drawn, then the
 // legend for two or more series.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the axis labels, then the legend, as far as the rows reach
 void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const {
     auto const& theme = canvas.theme();
     int row = plot.top + plot.rows;

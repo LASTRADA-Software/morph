@@ -785,9 +785,9 @@ Node ScreenCore::gridTableNode(DocNode const& part, LowerCtx const& ctx, Element
         }
         std::function<std::string(std::string const&)> labelOf;
         if (headers) {
-            labelOf = [&config](std::string const& id) {
-                auto const column = std::ranges::find(config.columns, id, &LayoutColumn::id);
-                return column == config.columns.end() ? id : column->label;
+            labelOf = [&config](std::string const& member) {
+                auto const column = std::ranges::find(config.columns, member, &LayoutColumn::id);
+                return column == config.columns.end() ? member : column->label;
             };
         }
         std::string const text = grid->copy(labelOf);

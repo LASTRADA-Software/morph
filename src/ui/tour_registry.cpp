@@ -157,6 +157,7 @@ TourRegistry::TourRegistry(std::function<std::shared_ptr<ServedBundle const>()> 
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per part of a tour, refusing in order
 std::expected<TourRegistry::Held, TourRefusal> TourRegistry::checked(std::string_view tour,
                                                                      ServedBundle const& bundle) {
     auto json = parseJson(tour);

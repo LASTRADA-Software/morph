@@ -76,6 +76,7 @@ void Context::reportEndedPresses() {
     }
     // By place, not by reference: a handler may destroy a widget still to come, which leaves null in its slot.
     try {
+        // NOLINTNEXTLINE(modernize-loop-convert): by place, as said above
         for (std::size_t at = 0; at < ended.size(); ++at) {
             if (auto* const widget = ended.at(at); widget != nullptr && widget != pressed) {
                 static_cast<void>(widget->pressEnded());

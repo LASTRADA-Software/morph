@@ -712,9 +712,9 @@ private:
         /// `closeItself` as a call that needs no handle: it closes the screen if that is still open.
         [[nodiscard]] std::function<void()> closer(std::function<void(ScreenHandle&)> closed) const;
 
-        /// Runs @p go: at once, or when an unsaved draft is mounted, once the guard answered to discard it. Any other
-        /// answer is what it is to a close.
-        void confirmDraft(std::function<void()> go) const;
+        /// Runs @p proceed: at once, or when an unsaved draft is mounted, once the guard answered to discard it. Any
+        /// other answer is what it is to a close.
+        void confirmDraft(std::function<void()> proceed) const;
 
         /// The screen has answered its call and is about to close: no navigation is answered by showing it.
         void leave() const { _state->leaving = true; }

@@ -666,6 +666,7 @@ bool Mounter::focusAlong(std::string_view focusId, bool forward) {
     return focusAlong(*found->second, forward);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): tries each widget on the path, then what it holds
 bool Mounter::focusAlong(Widget const& from, bool forward) {
     // The chain of the mount the widget is in: Tab in a dialog stays in the dialog.
     Widget const* top = &from;

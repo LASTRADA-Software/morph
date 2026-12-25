@@ -870,11 +870,11 @@ void TableImpl::passFocusOn(ItemBase const& leaving) {
     if (item() == nullptr || leaving.item() == nullptr || leaving.item()->window() == nullptr) {
         return;
     }
-    QQuickItem const* at = leaving.item()->window()->activeFocusItem();
-    while (at != nullptr && at != leaving.item()) {
-        at = at->parentItem();
+    QQuickItem const* holder = leaving.item()->window()->activeFocusItem();
+    while (holder != nullptr && holder != leaving.item()) {
+        holder = holder->parentItem();
     }
-    if (at == nullptr) {
+    if (holder == nullptr) {
         return;
     }
     QQuickItem* next = nullptr;

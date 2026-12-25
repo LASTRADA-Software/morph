@@ -418,6 +418,7 @@ struct ExactNode {
         auto const instant = time::DateTime::fromIso8601(*stamp);
         std::string const exact = instant ? engine::quote(instant->toIso8601()) : std::string{};
         if (encoded.has_value() && encoded->has_value() && exact == raw) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): a value that encoded was read as an instant
             encoded = WireValue{.json = exact, .value = ui::Value{*instant}};
         }
     }

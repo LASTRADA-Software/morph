@@ -314,6 +314,7 @@ void setShadowAndSpace(QObject& theme, ui::ThemeValues const& values, std::vecto
 
 // Each surface's colours, and how it strokes an outline, onto the scheme the theme keeps for it. A surface not in
 // @p surfaces is drawn as when no theme styles it.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): each surface's scheme, then what the engine still lacks
 void setSurfaces(QObject& theme, std::map<std::string, ui::ThemeValues, std::less<>> const& surfaces,
                  std::vector<std::string>& unset) {
     // What the theme before this one styled goes back first: this one may name fewer surfaces, or fewer roles of one.

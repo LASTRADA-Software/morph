@@ -11,7 +11,6 @@ namespace morph::ui::detail {
 
 namespace {
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a download and an upload, each settled.
 /// @brief A transfer's share of its screen's pending count.
 ///
 /// A transfer is pending from the host accepting it to its settle: its completion carries on the command list that
@@ -167,6 +166,7 @@ void ScreenCore::runTransfer(Command const& command, CommandCtx const& ctx, Done
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a download and an upload, each settled.
 void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Value const& file, Done done) {
     Value const name = evalIn(*ctx.scope, ctx.bindings.get(), command.extra);
     auto const hold = std::make_shared<TransferHold>(*this, _alive);

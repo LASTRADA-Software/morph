@@ -305,7 +305,7 @@ struct PtUnmovable {
     PtUnmovable() = default;
     PtUnmovable(const PtUnmovable&) = delete;
     PtUnmovable& operator=(const PtUnmovable&) = delete;
-    // NOLINTNEXTLINE(performance-noexcept-move-constructor,bugprone-exception-escape)
+    // NOLINTNEXTLINE(performance-noexcept-move-constructor,cppcoreguidelines-noexcept-move-operations,bugprone-exception-escape)
     PtUnmovable(PtUnmovable&& /*other*/) { throw std::runtime_error{"the result will not move"}; }
     PtUnmovable& operator=(PtUnmovable&&) = delete;
     ~PtUnmovable() = default;

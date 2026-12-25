@@ -628,11 +628,11 @@ private:
 /// @brief Whether a payload source is an `InProcessPayload`, which its entry records as `LogEntry::inProcess`.
 /// @tparam PayloadOf The payload source.
 template <typename PayloadOf>
-inline constexpr bool ProducesInProcessPayload = false;
+inline constexpr bool kProducesInProcessPayload = false;
 
 /// @brief `true` for an `InProcessPayload`.
 template <typename Action>
-inline constexpr bool ProducesInProcessPayload<InProcessPayload<Action>> = true;
+inline constexpr bool kProducesInProcessPayload<InProcessPayload<Action>> = true;
 
 /// @brief Records @p failure as @p Action's `Outcome::Failed` entry when the action is loggable and @p holder has a
 ///        log attached; otherwise does nothing, and never calls @p payloadOf.
@@ -649,7 +649,7 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
         if (holder.hasActionLog()) {
             recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
                                 std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                actionPayloadSchema<Action>(), failure.what(), ProducesInProcessPayload<PayloadOf>);
+                                actionPayloadSchema<Action>(), failure.what(), kProducesInProcessPayload<PayloadOf>);
         }
     }
 }
@@ -899,7 +899,7 @@ std::string journalSuccess([[maybe_unused]] IModelHolder& holder, [[maybe_unused
                 // entityKey/principal/timestampMs are filled in by recordIfAttached.
                 recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
                                     std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                    actionPayloadSchema<Action>(), resultJson, ProducesInProcessPayload<PayloadOf>);
+                                    actionPayloadSchema<Action>(), resultJson, kProducesInProcessPayload<PayloadOf>);
             }
         }
     } catch (const std::exception& exc) {

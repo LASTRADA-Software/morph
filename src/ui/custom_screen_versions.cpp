@@ -575,8 +575,10 @@ void markHolders(Compared& compared) {
 [[nodiscard]] std::optional<std::string> markedHolder(Json const& json, std::string const& parent,
                                                       std::string const& path = {}) {
     if (auto const* const object = std::get_if<Json::object_t>(&json.data)) {
+        // NOLINTNEXTLINE(readability-qualified-auto): an iterator, a pointer only in some libraries
         if (auto const mark = object->find(kHolderMark); mark != object->end()) {
-            if (auto const* const named = std::get_if<std::string>(&mark->second.data); named && *named == parent) {
+            if (auto const* const named = std::get_if<std::string>(&mark->second.data);
+                named != nullptr && *named == parent) {
                 return path;
             }
         }
@@ -598,6 +600,7 @@ void markHolders(Compared& compared) {
 /// @brief Takes the marks out again.
 void unmark(Json& json) {
     if (auto* const object = std::get_if<Json::object_t>(&json.data)) {
+        // NOLINTNEXTLINE(readability-qualified-auto): an iterator, a pointer only in some libraries
         if (auto const mark = object->find(kHolderMark); mark != object->end()) {
             object->erase(mark);
         }

@@ -369,6 +369,7 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     // said once, for as long as the table lives.
     std::size_t const parts = node.partList("columns").size();
     table.effects.push_back(
+        // NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass from the rows read to the source told
         std::make_unique<reactive::Effect>(runtime(), [this, &table, bindings, rowsExpr = node.prop("rows"), parts] {
             Value const value = evalOf(*table.element, bindings.get(), rowsExpr);
             runtime().untracked([&] {
@@ -488,6 +489,7 @@ void ScreenCore::sortRowsTable(RowsTable& table, Value const& sort) {
     rowsTableChanged(table);
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): acts on a table of this screen, as its siblings do
 void ScreenCore::applyHeldFilter(RowsTable& table) const {
     if (!table.heldFilter || !std::ranges::all_of(table.used, [&table](std::string const& column) {
             return table.source->kindKnown(column);

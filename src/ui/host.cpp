@@ -591,24 +591,24 @@ void DocumentScreenHost::Handle::State::askGuard(std::shared_ptr<State> const& s
     }
 }
 
-void DocumentScreenHost::Handle::confirmDraft(std::function<void()> go) const {
+void DocumentScreenHost::Handle::confirmDraft(std::function<void()> proceed) const {
     std::shared_ptr<State> const state = _state;
     if (state->closing) {
         return;
     }
     if (!state->drafted.peek() || !state->guard || state->self == nullptr) {
-        go();
+        proceed();
         return;
     }
     state->closing = true;
-    State::askGuard(state, [weak = std::weak_ptr<State>{state}, go = std::move(go)](CloseChoice choice) {
+    State::askGuard(state, [weak = std::weak_ptr<State>{state}, proceed = std::move(proceed)](CloseChoice choice) {
         auto const held = weak.lock();
         if (!held || !held->closing) {
             return;
         }
         if (choice == CloseChoice::Discard) {
             held->closing = false;
-            go();
+            proceed();
             // Asked for a close while the guard was open: the screen is closing, by the call it answered.
             held->post(std::exchange(held->waiting, {}), true);
         } else {

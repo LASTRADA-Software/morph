@@ -1205,6 +1205,7 @@ struct RawEntry {
 /// @param slot     0, or 1 for the upper bound of `between`.
 /// @param entry    Receives the parsed operand.
 /// @return `false` when the text does not parse for the kind.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per column kind
 [[nodiscard]] inline bool parseOperand(ColumnInfo const& info, Services const& services, std::string_view text,
                                        std::size_t slot, CompiledFilter::Entry& entry) {
     switch (info.kind) {
@@ -1230,9 +1231,9 @@ struct RawEntry {
         case ColumnKind::Date:
         case ColumnKind::DateTime: {
             auto const& parser = *services.datesOrDefault();
-            auto const parsed = [&](DateParser const& by) {
-                return info.kind == ColumnKind::Date ? by.parseDate(text, info.format)
-                                                     : by.parseDateTime(text, info.format);
+            auto const parsed = [&](DateParser const& dates) {
+                return info.kind == ColumnKind::Date ? dates.parseDate(text, info.format)
+                                                     : dates.parseDateTime(text, info.format);
             };
             // ISO text is an operand whatever parser reads the cells: a values list lists each date by it.
             auto value = parsed(parser);

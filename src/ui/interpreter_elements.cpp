@@ -118,6 +118,7 @@ namespace {
            (left->kind == right->kind && left->literal == right->literal && left->name == right->name &&
             left->fieldPath == right->fieldPath && left->function == right->function &&
             std::ranges::equal(left->args, right->args, sameExpr) &&
+            // NOLINTNEXTLINE(misc-no-recursion): as deep as the expression nests
             std::ranges::equal(left->fields, right->fields, [](auto const& one, auto const& other) {
                 return one.first == other.first && sameExpr(one.second, other.second);
             }));
@@ -591,13 +592,13 @@ void ScreenCore::wireErrors(ElementState& element) {
         return listOfStrings(errors);
     });
     element.errors = &scope.nodes.computed([&element] -> Value {
-        std::string const& id = element.node->id;
+        std::string const& name = element.node->id;
         std::vector<std::string> errors = stringsOf(element.ownErrors->get());
-        // A reply names a field by its id: the element of that id nearest to the mutation's scope is meant. The rows
-        // of a list each have one, so a reply of a mutation outside a row names none of them.
-        std::vector<std::string> const path{"errors", id};
-        for (RtScope const* at = id.empty() ? nullptr : element.scope; at != nullptr; at = at->parent.get()) {
-            if (at != element.scope && at->names.contains(id)) {
+        // A reply names a field by its name: the element of that name nearest to the mutation's scope is meant. The
+        // rows of a list each have one, so a reply of a mutation outside a row names none of them.
+        std::vector<std::string> const path{"errors", name};
+        for (RtScope const* at = name.empty() ? nullptr : element.scope; at != nullptr; at = at->parent.get()) {
+            if (at != element.scope && at->names.contains(name)) {
                 break;
             }
             for (auto const& mutation : at->mutations) {
@@ -623,14 +624,14 @@ void ScreenCore::noteEdited(ElementState& element) const {
 void ScreenCore::partShown(LowerCtx const& ctx, DocNode const& node, std::string_view part,
                            std::function<bool()> shown) {
     // The scope whose elements the node's content was collected into.
-    RtScope* at = ctx.scope.get();
-    while (at->transparent && at->parent != nullptr) {
-        at = at->parent.get();
+    RtScope* holder = ctx.scope.get();
+    while (holder->transparent && holder->parent != nullptr) {
+        holder = holder->parent.get();
     }
-    at->partsShown.insert_or_assign({&node, part}, std::move(shown));
+    holder->partsShown.insert_or_assign({&node, part}, std::move(shown));
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of element.
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): wires an element of this screen, as its siblings do
 void ScreenCore::followFormat(ElementState& element, LowerCtx const& ctx) {
     for (RtScope const* at = ctx.scope.get(); at != nullptr && at != element.scope; at = at->parent.get()) {
         if (at->localeFormat == nullptr) {
@@ -646,6 +647,7 @@ void ScreenCore::followFormat(ElementState& element, LowerCtx const& ctx) {
     element.format.set(nullptr);
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): as `followFormat`
 LowerCtx ScreenCore::keptLower(ElementState& element, LowerCtx const& ctx) const {
     if (element.lowered == nullptr) {
         element.lowered = std::make_shared<DetachedLower>();
@@ -658,6 +660,7 @@ LowerCtx ScreenCore::keptLower(ElementState& element, LowerCtx const& ctx) const
     return kept;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of element.
 void ScreenCore::wireElement(ElementState& element) {
     DocNode const& node = *element.node;
     RtScope& scope = *element.scope;
@@ -1333,10 +1336,9 @@ void ScreenCore::runList(Commands const& commands, CommandCtx const& ctx, Done d
     finish(true);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per command of ui/1.
 // A command of the same batch may show or enable the target, which the widgets follow in the flush the batch ends
 // with. The flush is posted when the batch ends, so a task posted from a task posted now runs behind it.
-void ScreenCore::focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done done) {
+void ScreenCore::focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done const& done) {
     auto const again = [this, command = &command, weak = std::weak_ptr<RtScope>{ctx.scope}, bindings = ctx.bindings,
                         found, done, alive = std::weak_ptr<bool>{_alive}] {
         if (alive.expired()) {
@@ -1363,6 +1365,7 @@ void ScreenCore::focusAfterFlush(Command const& command, CommandCtx const& ctx, 
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per command of ui/1.
 void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done) {
     if (!done) {
         done = [](bool) {};
@@ -1535,9 +1538,13 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
                 if (command.target == "all" || command.target == name) {
                     auto const given = prefDefaults.find(name);
                     bool const none = given == prefDefaults.end() || given->second.isNull();
-                    static_cast<void>(tablePoint(point, none && point.kind == "columns" ? Value{ValueRecord{}}
-                                                        : none                          ? Value{}
-                                                                                        : given->second));
+                    Value back;
+                    if (!none) {
+                        back = given->second;
+                    } else if (point.kind == "columns") {
+                        back = Value{ValueRecord{}};
+                    }
+                    static_cast<void>(tablePoint(point, back));
                 }
             }
             prefs.set(std::move(prefsNow));
@@ -1875,7 +1882,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
             if (element->reload) {
                 runtime().untracked([&] { element->reload(); });
             } else if (element->form != nullptr) {
-                element->form->reset();
+                (*element->form).reset();
             }
             if (element->collection != nullptr) {
                 element->collection->close();

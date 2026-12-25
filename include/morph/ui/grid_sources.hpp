@@ -743,7 +743,7 @@ struct FixedRow {
     std::string label;
     /// @brief The row's name while it follows something, such as the language; read in place of `label` when given.
     ///        Tracked.
-    std::function<std::string()> labelNow{};
+    std::function<std::string()> labelNow;
     /// @brief The row's cells, by column id; a column with no cell here shows nothing and takes no edit.
     std::map<std::string, FixedCell, std::less<>> cells;
 };

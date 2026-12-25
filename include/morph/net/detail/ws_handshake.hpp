@@ -82,7 +82,7 @@ inline ParsedWsUrl parseWsUrl(std::string_view url) {
         throw std::runtime_error("parseWsUrl: URL must include an explicit host and port (e.g. ws://host:1234)");
     }
     std::string host{hostPort.substr(0, colonPos)};
-    if (host.front() == '[' ? host.back() != ']' || host.size() < 3 : host.find(':') != std::string::npos) {
+    if (host.front() == '[' ? host.back() != ']' || host.size() < 3 : host.contains(':')) {
         throw std::runtime_error("parseWsUrl: an IPv6 address is written in brackets (e.g. ws://[::1]:1234)");
     }
     std::string_view portStr = hostPort.substr(colonPos + 1);

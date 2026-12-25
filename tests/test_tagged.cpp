@@ -105,14 +105,14 @@ TEST_CASE("Tagged::JsonSchemaMatchesUnderlyingType", "[tagged][schema]") {
     REQUIRE(taggedSchema.has_value());
     REQUIRE(plainSchema.has_value());
     CHECK(taggedSchema->find(R"("type":"string")") != std::string::npos);
-    CHECK(taggedSchema->find(R"("title":"UserId<std::string>")") != std::string::npos);
+    CHECK(taggedSchema->contains(R"("title":"UserId<std::string>")"));
 
     auto const taggedIntSchema = glz::write_json_schema<EventSeq>();
     auto const plainIntSchema = glz::write_json_schema<std::int64_t>();
     REQUIRE(taggedIntSchema.has_value());
     REQUIRE(plainIntSchema.has_value());
     CHECK(taggedIntSchema->find(R"("type":"integer")") != std::string::npos);
-    CHECK(taggedIntSchema->find(R"("title":"EventSeq<int64_t>")") != std::string::npos);
+    CHECK(taggedIntSchema->contains(R"("title":"EventSeq<int64_t>")"));
     // Same numeric bounds as the underlying int64_t (schema is otherwise
     // untouched by the tag).
     CHECK(taggedIntSchema->find(R"("minimum":-9223372036854775808)") != std::string::npos);

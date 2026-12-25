@@ -868,10 +868,10 @@ void FilterMenu::seek(table::DistinctRequest& request, FilterMenuState const& st
         case table::ColumnKind::Measure:
         case table::ColumnKind::Number: {
             // The list shows a number as the locale writes it, and the rows' values are searched as they are.
-            auto const replace = [&request](std::string_view from, std::string_view to) {
+            auto const replace = [&request](std::string_view from, std::string_view with) {
                 for (std::size_t at = from.empty() ? std::string::npos : request.search.find(from);
-                     at != std::string::npos; at = request.search.find(from, at + to.size())) {
-                    request.search.replace(at, from.size(), to);
+                     at != std::string::npos; at = request.search.find(from, at + with.size())) {
+                    request.search.replace(at, from.size(), with);
                 }
             };
             render::NumericLocale const& numeric = format().numeric;
@@ -1115,6 +1115,7 @@ void FilterMenu::pageAll(
     (*step)();
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of target
 void FilterMenu::resolve(
     std::function<void(std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string>)> const& done) {
     FilterMenuState const& now = _state.peek();

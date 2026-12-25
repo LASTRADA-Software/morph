@@ -1324,7 +1324,7 @@ TEST_CASE(
     harness.type(*form, "b", "2");
     REQUIRE(harness.server.submits().size() == 1);
     SECTION("loaded") { form->prefill(R"({"a":7,"b":7})"); }
-    SECTION("reset") { form->reset(); }
+    SECTION("reset") { (*form).reset(); }
     harness.settle();
     harness.server.resolveSubmit(0, "{}");
     harness.settle();

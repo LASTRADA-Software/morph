@@ -544,6 +544,7 @@ void TextInputImpl::paintText(::core::tui::Canvas& canvas, int reserved) {
 
 // core::tui draws several lines from the first column and does not scroll them across, so a text wider than the field
 // is drawn whole on a scratch buffer and the window that holds the cursor is copied from it.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass over the lines, the caret and the marks at the edges
 void TextInputImpl::paintLines(::core::tui::Canvas& canvas, int width) {
     int widest = 0;
     for (auto const line : splitLines(_field->text())) {
@@ -572,8 +573,9 @@ void TextInputImpl::paintLines(::core::tui::Canvas& canvas, int width) {
         _firstColumn = cursor.x - width + 2;
     }
     _firstColumn = std::clamp(_firstColumn, 0, whole - width);
-    auto const holdsText = [&scratch](int row, int from, int to) {
-        for (int col = from; col < to; ++col) {
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a row, then the first column and the one past the last
+    auto const holdsText = [&scratch](int row, int from, int past) {
+        for (int col = from; col < past; ++col) {
             auto const* const cell = scratch.cellAt({.x = col, .y = row});
             if (cell != nullptr && (cell->isContinuation() || cell->grapheme != " ")) {
                 return true;
