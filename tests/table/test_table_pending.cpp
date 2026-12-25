@@ -670,7 +670,7 @@ TEST_CASE("table: work started after a dropped job reports its failure", "[table
     REQUIRE(errors.size() == 1);
     CHECK(errors[0].code == TableErrorCode::ServiceFailed);
     CHECK(engine.sort().empty());
-    CHECK(engine.sourceRowCount() == 3000);
+    CHECK(engine.sourceRowCount() == 10);  // the order before, over the rows there are now
 }
 
 // Mutation: Engine::afterJob laying out released holds only after a

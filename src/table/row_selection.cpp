@@ -45,10 +45,11 @@ std::string compactFilterJson(FilterSpec const& filters) {
     }
     // Inside a filter entry (an item of `include` or `exclude`) an empty text or list is an operand, not a default:
     // `{"contains":""}` pruned to `{}` would set no operator, which the reader refuses. Only nulls go there.
-    std::function<void(glz::generic_u64&, bool)> prune = [&prune](glz::generic_u64& node, bool entry) {
+    std::function<void(glz::generic_u64&, bool, bool)> prune = [&prune](glz::generic_u64& node, bool entry,
+                                                                        bool columnIds) {
         if (node.is_array()) {
             for (auto& item : node.get_array()) {
-                prune(item, entry);
+                prune(item, entry, false);
             }
             return;
         }
@@ -59,7 +60,9 @@ std::string compactFilterJson(FilterSpec const& filters) {
         // NOLINTNEXTLINE(readability-qualified-auto): the iterator is a pointer in some standard libraries and a class in others.
         for (auto at = members.begin(); at != members.end();) {
             auto& value = at->second;
-            prune(value, !entry && (at->first == "include" || at->first == "exclude"));
+            // The members of `columns` are column ids, whatever they spell.
+            prune(value, !entry && !columnIds && (at->first == "include" || at->first == "exclude"),
+                  !entry && !columnIds && at->first == "columns" && value.is_object());
             bool const empty =
                 value.is_null() ||
                 (!entry && ((value.is_array() && value.get_array().empty()) ||
@@ -68,7 +71,7 @@ std::string compactFilterJson(FilterSpec const& filters) {
             at = empty && at->first != "columns" ? members.erase(at) : std::next(at);
         }
     };
-    prune(dom, false);
+    prune(dom, false, false);
     return morph::json::write(dom).value_or(written);
 }
 
@@ -130,13 +133,14 @@ std::expected<Membership, TableError> membership(ServedTable const& served, Filt
     std::shared_ptr<ViewEntry const> entry;
     // A filter that reads a level is computed here: a cached entry of it also holds what its levels want, which
     // only a page query computes.
-    auto const viewQuery =
-        views != nullptr && !record.empty() && needed.order.empty() ? viewQueryOf(*checked) : std::nullopt;
+    auto const viewQuery = views != nullptr && !record.empty() && needed.order.empty()
+                               ? viewQueryOf(*checked, infos, groups)
+                               : std::nullopt;
     if (viewQuery) {
         auto const* const pinnedSource = dynamic_cast<PinnedSource const*>(served.source.get());
         auto found = views->find(ViewKey{.record = std::string{record}, .scope = served.scope, .query = *viewQuery},
                                  served.source->snapshot(), {}, compute,
-                                 pinnedSource != nullptr ? pinnedSource->pinnedAt() : 0);
+                                 pinnedSource != nullptr ? pinnedSource->pinnedAt() : 0, served.services.units);
         if (!found) {
             return std::unexpected(std::move(found.error()));
         }

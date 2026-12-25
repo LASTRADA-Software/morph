@@ -337,8 +337,6 @@ TEST_CASE("table: every operand of a filter entry is bounded in length", "[table
     };
     auto const longText = std::string{"12345"};
     std::vector<FilterEntry> const tooLong{
-        FilterEntry{.eq = longText},
-        FilterEntry{.ne = longText},
         FilterEntry{.lt = longText},
         FilterEntry{.le = longText},
         FilterEntry{.gt = longText},
@@ -354,7 +352,7 @@ TEST_CASE("table: every operand of a filter entry is bounded in length", "[table
     CHECK(code(filterOn("mass", FilterEntry{.between = std::array<std::string, 2>{"1", "2"}})) == std::nullopt);
 
     FilterSpec excluded;
-    excluded.columns["analysis"].exclude.push_back(FilterEntry{.eq = longText});
+    excluded.columns["analysis"].exclude.push_back(FilterEntry{.contains = longText});
     CHECK(code(excluded) == TableErrorCode::LimitExceeded);
 
     auto const group = [](std::vector<std::string> columns, std::vector<FilterEntry> include) {
@@ -813,8 +811,20 @@ TEST_CASE("table query: value sets are bounded per entry and per query", "[table
                           columns)) == TableErrorCode::LimitExceeded);
     // 1,080,000 bytes, over maxQuerySetBytes
     CHECK(codeOf(validate(setQuery({{"a", texts(9'000, 120)}}), columns)) == TableErrorCode::LimitExceeded);
-    // over maxTextLength
-    CHECK(codeOf(validate(setQuery({{"a", texts(1, 257)}}), columns)) == TableErrorCode::LimitExceeded);
+}
+
+// Mutation: bound a value of a set, or of `eq` and `ne`, by maxTextLength (a cell's own long text, ticked in the
+// filter menu, is stored and then refused with every page).
+TEST_CASE("a cell's own text is a filter value whatever its length, up to the bytes of a query's sets",
+          "[table][query]") {
+    auto const columns = threeTextColumns();
+    CHECK(validate(setQuery({{"a", texts(1, 257)}}), columns).has_value());
+    std::string const cell(5'000, 'x');
+    TableQuery query;
+    query.filters.columns["a"].include = {FilterEntry{.eq = cell}, FilterEntry{.ne = cell}};
+    CHECK(validate(query, columns).has_value());
+    query.filters.columns["a"].include = {FilterEntry{.eq = std::string((std::size_t{1} << 20U) + 1, 'x')}};
+    CHECK(codeOf(validate(query, columns)) == TableErrorCode::LimitExceeded);
 }
 
 // Gate D6. Mutation: one set's bound one below maxSetValues, so 10,000 values are refused.

@@ -1195,8 +1195,10 @@ struct RawEntry {
 
 /// @brief Parses one operand for the column's kind into a slot of @p entry.
 ///
-/// A `Measure` operand is a decimal, or a decimal, a space and a unit id (`detail::splitMeasureOperand`); its unit is
-/// live in `services.units`, its dimension allowed by the column, and its base amount fits.
+/// An exact number's operand is a decimal or a fraction `numerator/denominator` (`detail::parseExact`). A date's is
+/// what the date parser of @p services reads, ISO text, or the whole day or second count. A `Measure` operand is a
+/// decimal, or a decimal, a space and a unit id (`detail::splitMeasureOperand`); its unit is live in `services.units`,
+/// its dimension allowed by the column, and its base amount fits.
 /// @param info     The column.
 /// @param services Collator (text is folded with it), date parser and units.
 /// @param text     The operand text.
@@ -1210,7 +1212,7 @@ struct RawEntry {
         case ColumnKind::Key:
         case ColumnKind::Decimal:
         case ColumnKind::Quantity: {
-            auto const value = parseDecimal(text);
+            auto const value = parseExact(text);
             if (!value) {
                 return false;
             }
@@ -1228,8 +1230,24 @@ struct RawEntry {
         case ColumnKind::Date:
         case ColumnKind::DateTime: {
             auto const& parser = *services.datesOrDefault();
-            auto const value = info.kind == ColumnKind::Date ? parser.parseDate(text, info.format)
-                                                             : parser.parseDateTime(text, info.format);
+            auto const parsed = [&](DateParser const& by) {
+                return info.kind == ColumnKind::Date ? by.parseDate(text, info.format)
+                                                     : by.parseDateTime(text, info.format);
+            };
+            // ISO text is an operand whatever parser reads the cells: a values list lists each date by it.
+            auto value = parsed(parser);
+            if (!value) {
+                value = parsed(IsoDateParser{});
+            }
+            if (!value) {
+                // The day or second count itself: the operand of a year ISO text has no four digits for.
+                std::int64_t count = 0;
+                auto const* const end = std::to_address(text.end());
+                if (auto const read = std::from_chars(std::to_address(text.begin()), end, count);
+                    read.ec == std::errc{} && read.ptr == end && !text.empty()) {
+                    value = count;
+                }
+            }
             if (!value) {
                 return false;
             }

@@ -183,16 +183,38 @@ inline constexpr std::size_t kCheckEvery = 2048;
 #endif
 }
 
-/// @brief Splits a measure operand: a decimal, or a decimal, one space and a unit id.
+/// @brief Parses an exact number's operand: a decimal (`parseDecimal`), or `numerator/denominator`, two whole numbers,
+///        for a value no decimal writes (`1/3`).
+/// @param text The operand.
+/// @return The value, or nothing when @p text has another form, its denominator is not above zero, or it does not fit.
+[[nodiscard]] inline std::optional<math::Rational> parseExact(std::string_view text) {
+    auto const slash = text.find('/');
+    auto const numerator = parseDecimal(text.substr(0, slash));
+    if (!numerator) {
+        return std::nullopt;
+    }
+    if (slash == std::string_view::npos) {
+        return *numerator;
+    }
+    auto const denominator = parseDecimal(text.substr(slash + 1));
+    if (!denominator || numerator->decimalPlaces.value != 0 || denominator->decimalPlaces.value != 0 ||
+        denominator->numerator <= 0) {
+        return std::nullopt;
+    }
+    auto const quotient = math::checkedDiv(*numerator, *denominator);
+    return quotient ? std::optional{*quotient} : std::nullopt;
+}
+
+/// @brief Splits a measure operand: a number, or a number, one space and a unit id.
 ///
 /// The form a filter operand on a `Measure` column has on the wire, whatever the user's locale: `"250 g"`,
-/// `"0.3 kg"`; a decimal with no unit names the ratio's unit `""`. The decimal is read by `parseDecimal`.
+/// `"0.3 kg"`; a decimal with no unit names the ratio's unit `""`. The number is read by `parseExact`.
 /// @param text The operand.
 /// @return The amount and the unit's id, or nothing when @p text has another form.
 [[nodiscard]] inline std::optional<std::pair<math::Rational, std::string_view>> splitMeasureOperand(
     std::string_view text) {
     auto const space = text.find(' ');
-    auto const amount = parseDecimal(text.substr(0, space));
+    auto const amount = parseExact(text.substr(0, space));
     if (!amount) {
         return std::nullopt;
     }
@@ -915,7 +937,8 @@ inline void buildKeys(RowSnapshot const& snapshot, std::size_t column, ColumnInf
             result = sign(keys.exact[left] <=> keys.exact[right]);
             break;
         case ColumnKind::Number:
-            result = sign(std::strong_order(keys.reals[left], keys.reals[right]));
+            // Adding zero makes both zeros one, as the filters and the distinct values have them.
+            result = sign(std::strong_order(keys.reals[left] + 0.0, keys.reals[right] + 0.0));
             break;
         case ColumnKind::Text:
             result = sign(keys.text[left].compare(keys.text[right]) <=> 0);

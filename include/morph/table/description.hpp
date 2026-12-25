@@ -122,8 +122,7 @@ struct ColumnDisplay {
 };
 
 /// @brief The action that edits a column's cells, on a model's table (`docs/spec/table/editing.md`, "Cells of a
-/// model's
-///        table").
+///        model's table").
 struct EditInfo {
     /// @brief The action's id: it takes a `CellEdit` or a `RowEdit` of the column's table.
     std::string action;
@@ -223,6 +222,14 @@ struct TableCapabilities {
     bool distinct = true;
     /// @brief Sort keys a query may hold.
     std::uint32_t maxSortKeys = 8;
+    /// @brief Rows a page may ask for, when the table's bound is below `QueryLimits{}`'s; so are the three below.
+    std::optional<std::uint32_t> maxLimit;
+    /// @brief Columns a query may name.
+    std::optional<std::uint32_t> maxColumns;
+    /// @brief Keys a keyed query may name.
+    std::optional<std::uint32_t> maxKeys;
+    /// @brief Rows a query may retain.
+    std::optional<std::uint32_t> maxRetained;
 
     /// @brief Member-wise equality.
     /// @param other The capabilities to compare with.
@@ -1053,11 +1060,16 @@ struct AnswerContext {
     bool rowScoped = false;
 };
 
-/// @brief The canonical text of a validated query's sort and filter: the part of a view's key the query gives.
+/// @brief The canonical text of a validated query's sort and filter, and of the columns they read as the description
+///        gives them: the part of a view's key the query gives.
 /// @param validated The query as `validate` returned it.
+/// @param columns   The table's columns, as the caller's description has them.
+/// @param groups    The source's column groups.
 /// @return The JSON of `sort`, then of `filters`; nothing when either cannot be written, and the view is then
 ///         computed for the request alone rather than cached under a key two queries could share.
-[[nodiscard]] MORPH_API std::optional<std::string> viewQueryOf(TableQuery const& validated);
+[[nodiscard]] MORPH_API std::optional<std::string> viewQueryOf(TableQuery const& validated,
+                                                               std::span<ColumnInfo const> columns = {},
+                                                               std::span<ColumnGroupInfo const> groups = {});
 
 /// @brief @p served with its source replaced by a `PinnedSource` of one snapshot taken now.
 ///

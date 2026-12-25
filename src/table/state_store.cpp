@@ -156,6 +156,9 @@ std::expected<ViewOperation, TableError> readViewOperation(std::string_view json
         if (!read) {
             return std::unexpected(read.error());
         }
+        if (read->to.empty()) {
+            return detail::viewsError("a saved view has a name");
+        }
         return ViewOperation{std::move(*read)};
     }
     if (name == "remove") {
@@ -440,6 +443,7 @@ std::expected<StateDocument, std::string> readState(std::string_view json) {
     }
     document.filters = std::move(stored.filters);
     document.view = std::move(stored.view);
+    document.viewShared = document.view.has_value() && stored.viewShared.value_or(false);
     return document;
 }
 
@@ -449,6 +453,9 @@ std::string writeState(StateDocument const& document) {
     detail::StoredState out;
     out.version = kStateVersion;
     out.view = document.view;
+    if (document.view && document.viewShared) {
+        out.viewShared = true;
+    }
     if (document.layout || !carried.columns.empty() || !carried.groups.empty()) {
         ColumnLayoutValue layout = document.layout.value_or(ColumnLayoutValue{});
         std::unordered_set<std::string> hidden{layout.hidden.begin(), layout.hidden.end()};
@@ -467,6 +474,7 @@ std::string writeState(StateDocument const& document) {
             if (column.hidden) {
                 hidden.insert(column.id);
             }
+            layout.pinned += column.pinned ? 1U : 0U;
             if (column.width) {
                 layout.widths.insert_or_assign(column.id, *column.width);
             }
@@ -487,7 +495,17 @@ std::string writeState(StateDocument const& document) {
             }
         }
         layout.hidden.insert(layout.hidden.end(), unordered.begin(), unordered.end());
-        layout.groups.insert(layout.groups.end(), carried.groups.begin(), carried.groups.end());
+        for (auto group : carried.groups) {
+            // A group formed while this one waited may have taken its id. Nothing refers to a formed group by id: its
+            // filter names its columns.
+            auto const taken = [&layout](std::string const& groupId) {
+                return std::ranges::contains(layout.groups, groupId, &ColumnGroupInfo::id);
+            };
+            for (std::size_t number = 1; taken(group.id); ++number) {
+                group.id = "g" + std::to_string(number);
+            }
+            layout.groups.push_back(std::move(group));
+        }
         out.layout = std::move(layout);
     }
     if (document.sort || !carried.sort.empty()) {
@@ -538,9 +556,13 @@ StateDocument fitState(StateDocument document, TableDescription const& descripti
         std::unordered_set<std::string> const hidden{layout.hidden.begin(), layout.hidden.end()};
         std::unordered_set<std::string> seen;
         std::string previous;
+        std::size_t toPin = layout.pinned;
         for (auto const& columnId : layout.order) {
+            bool const pinned = toPin > 0 && !hidden.contains(columnId);
+            toPin -= pinned ? 1U : 0U;
             if (!present(columnId) && seen.insert(columnId).second) {
-                CarriedState::Column column{.id = columnId, .after = previous, .hidden = hidden.contains(columnId)};
+                CarriedState::Column column{
+                    .id = columnId, .after = previous, .hidden = hidden.contains(columnId), .pinned = pinned};
                 if (auto const width = layout.widths.find(columnId); width != layout.widths.end()) {
                     column.width = width->second;
                 }
@@ -601,6 +623,10 @@ StateDocument fitState(StateDocument document, TableDescription const& descripti
                 carried.sort.emplace_back(index, key);
                 drop(What::SortKey, key.column, true);
             } else if (!found->second->sortable || std::ranges::contains(kept, key.column, &SortKey::column)) {
+                drop(What::SortKey, key.column, false);
+            } else if (kept.size() >= description.capabilities.maxSortKeys) {
+                // A key carried from a time its column was absent can bring the chain over the table's bound, and a
+                // chain over it is refused whole.
                 drop(What::SortKey, key.column, false);
             } else {
                 kept.push_back(key);

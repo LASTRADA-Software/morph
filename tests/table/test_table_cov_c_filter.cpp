@@ -163,6 +163,9 @@ TEST_CASE("a number's zero matches whichever sign it is written with", "[covc][t
     CHECK(rowsOf(*source, exclude) == Rows{3});
     TableQuery sorted;
     sorted.sort = {SortKey{.column = "n"}};
+    CHECK(rowsOf(*source, sorted) == Rows{0, 1, 2, 3});
+    // The two zeros tie, so the next key decides between them.
+    sorted.sort.push_back(SortKey{.column = "m"});
     CHECK(rowsOf(*source, sorted) == Rows{1, 0, 2, 3});
 }
 

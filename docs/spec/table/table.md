@@ -292,6 +292,10 @@ of the record to a principal who may run the action, and tells a client cache th
 value: an entry whose record is held opaquely is marked by every change of the record, keyed or not, and
 nothing is merged into it ([The client's caches](#the-clients-caches)).
 
+**Kinds the client never described.** A measure cell of a typed list action's table is read as an amount whether or not
+its column was described as one. A `limits.maxColumns` or `limits.maxLevels` a table lowers or raises is said in its
+description, and the client asks for no more columns at a time than it, and accepts a page of as many levels.
+
 ### Columns by session
 
 A table's columns may differ by who asks: a column a user's country adds, a column a role may not see. Nothing
@@ -960,6 +964,10 @@ Windowing must not change what a keyboard or a screen reader can reach.
 - **Selection in server mode** is a set of keys, or the view less a set of keys. A set of keys is not pruned by
   the filter, which the client cannot evaluate; `selectedCount` counts the keys, or the view's total less them.
 
+The arrow keys and a `Shift` range pass over group headings and summary rows. A key that a control inside a cell leaves
+is not the table's. A control in a cell loses the keyboard focus when its slot is given to another row, and what a
+person typed or opened in a column's `cell` belongs to the row it was typed in.
+
 ## Every surface on the pipeline
 
 Every surface that shows rows in columns is on the pipeline.
@@ -1409,8 +1417,8 @@ its page in flight with nothing to settle it.
 | Levels named in one query's `order` and `display` | At most the levels of the description's columns | — | Cannot arise: `levelsNeeded` reads them from the columns |
 | Columns a query names | `QueryLimits::maxColumns` (512), inclusive | Accepted | `LimitExceeded`, before any cell is read |
 | `UnloadedRow`s in a page | At most one per row of the page | Every row unloaded | Refused by the reader (indices unique and within the rows) |
-| Levels in one table's description | `QueryLimits::maxLevels`, 32, inclusive | Accepted | The served description is refused as `LimitExceeded` by `servedDescription`, which both describing the table and answering a query go through, so no page is ever written for it; a page naming more is refused by the reader |
-| A level's name | `QueryLimits::maxTextLength` (256 bytes), inclusive, as a text key is | Accepted | The served description is refused as `LimitExceeded`, naming the column; a page naming a longer one is refused by the reader |
+| Levels in one table's description | `QueryLimits::maxLevels`, 32, inclusive | Accepted | The served description is refused as `LimitExceeded` by `servedDescription`, which both describing the table and answering a query go through, so no page is ever written for it; a client reads a page against the levels its description names |
+| A level's name | `QueryLimits::maxTextLength` (256 bytes), inclusive, as a text key is | Accepted | The served description is refused as `LimitExceeded`, naming the column |
 
 Without the last two bounds, a level's count and name are bounded only by the envelope's size cap, and every
 page repeats the names of its unloaded levels in `unloadedRows`.
@@ -1527,6 +1535,13 @@ std::vector<std::int64_t> patch(RowsFetch const& fetch, Page<Row> reply);
 The window has no clock and sends nothing: it returns what to fetch, and `WindowRows` decides when
 ([When a fetch is sent](#when-a-fetch-is-sent)).
 
+**A reply without a total.** A server that counts to a cap leaves the total out past it. The window then shows the rows
+it has, and takes the larger of the rows the reply reaches and the cap as the least the view holds, so a view of more
+rows than the cap scrolls like any other and its count reads as a lower bound.
+
+**Another instance.** The marks of rows at work and of rows that failed, and the answers still to come, belong to the
+instance the window left: a keyed model's new key starts with none.
+
 ### Pages and columns
 
 - A held page stores its cells by column, so a column that scrolls into the column window is added to the page
@@ -1562,9 +1577,10 @@ The window has no clock and sends nothing: it returns what to fetch, and `Window
 
 - `Pages` (it calls `invalidate`) when the window has no key function; when `awaiting()` is not empty, because
   nearly every arrival then moves rows; or when the keys it would ask for exceed `maxKeys`.
-- Otherwise `Rows`, asking for **every key of the event**, held or not, and for one **probe** per run of held
-  rows: the key of the run's first row. A held row with no unloaded level is asked for too: the event may be an
-  edit.
+- Otherwise `Rows`, asking for **every key of the event**, held or not, and for one **probe** per held page:
+  the key of its first row. A page of its own, not a run of adjoining pages, since two pages fetched on either side of
+  a change lie one row apart however close they are held. A held row with no unloaded level is asked for too: the
+  event may be an edit.
 - `Pages` too when the window holds no row but a reply has told it a total: a view read and found empty has no
   held row whose place could show the change left it so, and the change may bring its first row.
 - `Nothing` when the window holds no row and no reply has told it a total: nothing has been shown yet, and the
@@ -2296,6 +2312,27 @@ distinctValues(DataSource const& source, TableQuery const& query, DistinctReques
 Top-N filters are not included: "the ten largest" is a property of the view's order, not of a cell, and belongs
 with a ranking function over the view.
 
+**A filter the menu cannot show.** The menu shows a filter as ticked values, as two conditions, or not at all: an
+exclusion of a value, a date-time value, and a range that does not run from the first to the last second of days have
+no ticks to show. Opening the menu on one says so in its note, and Apply leaves it as it is until the person ticks a
+box or edits a condition. A date-time condition opens as the two instants it was entered with, never as whole days.
+
+**A stored filter on a column whose kind the rows tell** waits for the first rows: until a cell tells the kind, a
+column is a text column for the moment, which a number's or a day's filter does not fit. The waiting filter is saved
+with the state.
+
+**What Apply refuses before it is sent.** Values past the bounds the description gives (values per column, per query,
+and ticked through "(Select all)" of a group), an `N` that is no whole number of at least 1, and a text longer than a
+filter operand may be are said in the menu, which stays open. "Clear filter" ends an Apply that still pages the values.
+Apply pressed while the search waits for its debounce applies the search first.
+
+**The language of a menu.** The menu reads and writes numbers and days in the session's facts as they are when it
+opens: the search finds a value by the text the list shows, a column's `labels` included, and in a date-time column a
+ticked day is a day of the display zone (`utcOffsetMinutes` crosses with the operand).
+
+**While the header is disabled** (`headerEnabled` false) the column chooser, the sort dialog and the filter menu change
+nothing either.
+
 ### Column groups
 
 Several columns can hold the same kind of thing: `companyA`, `companyB` and `companyC` each hold a company. A
@@ -2435,6 +2472,9 @@ with its own filter button. Its menu is a column's, with two additions:
 
 **On a server.** `apply` evaluates every form above.
 
+A group the user forms while another waits for an absent column is stored beside it. A group's filter that ticks only
+"(Blanks)" opens with that box ticked, and ticking another value keeps it.
+
 ### The status line
 
 A table has one line under its rows where it says what the rows alone cannot. It is part of the table, drawn
@@ -2482,6 +2522,15 @@ by each backend from `Table::status`, and it is where every refusal this documen
 
 Writing a view to a file (CSV, a spreadsheet) is not part of the table: it is an action of the application
 over the same query, which runs on the server and is not bound by what a client holds.
+
+A copy of a selection of the whole view asks the server page by page and goes on from where a reply stopped: a server
+whose `maxLimit` is below the client's page size bounds a reply, and a reply shorter than what was asked for is the end
+of the view only when the view's total says so. A Shift range over rows the client does not hold does the same.
+
+"Copy" and "Copy with headers" of a grid with a rectangle selected copy the rectangle. Every line of a copied block,
+the last one too, ends with a line break, so a block whose last row is one blank cell keeps that row when it is pasted;
+a paste reads a line feed, a carriage return and the pair as one line end each. One focused cell is copied as its
+round-trip text, as a cell of a rectangle is.
 
 ### Persisted state
 
@@ -2669,6 +2718,21 @@ debounce.
   fails the change. A change therefore sends at most three saves and two loads.
 - A mounted table does not follow saves made elsewhere; it reads its state when it mounts.
 
+**One arrangement per place.** The key of a table over `rows` holds, beside the screen and the table's id, the dialogs
+and the `custom` nodes it sits in: two tables of one id in two dialogs, or in two uses of one component, keep apart.
+(`TableStateKey::qualifier`.)
+
+**A state that could not be loaded** is not replaced: a change made before the state was read is applied on top of what
+the server answers once it does, and a sort, a filter or a layout change made while the table waits for its state wins
+over the stored one for the part it touched. A save the connection dropped is sent again after the reconnect
+(`TableStates::retry`), and a table opened again before its save was answered shows the unsaved arrangement.
+
+**Columns that are absent.** What a state says of a column the description lacks (filter, sort key, width, place,
+group, unit) is kept while the user changes something else, and comes back with the column. A returning sort key that
+would make the chain longer than `maxSortKeys` is dropped, not the chain.
+
+**Another person's session** starts with no arrangement of the person before.
+
 #### The framework's stores
 
 | Store | Keeps state in | Use |
@@ -2783,6 +2847,9 @@ when the table mounts and no `state` is stored for it. A stored view is fitted t
     that does not never keeps a "shared" view for one person. `PreferencesTableStateStore` shares: it keeps the
     part under the application's own scope in the preferences store, with no person.
 
+An entry of an open menu acts on the view it was drawn for, whatever views came or went meanwhile. After a reload the
+state still names the shared view its arrangement was taken from. `publish` refuses an empty name.
+
 ## Acting on rows
 
 A table is where a user picks the rows an application's action works on, and where they see what it did: a
@@ -2891,6 +2958,11 @@ take the selection as every row of the table.
 In a document a table's element value `selectionSet` is the selection's JSON on every table, for an action's
 body. `selection` is the list of keys, and is empty while the selection is a view.
 
+A click the application refuses during a selection of the view leaves the view selected. The count in "The rows changed
+since you selected them" reads "about N" when the total is a lower bound, and the question is withdrawn when the
+model's key changes. A `Shift` range still being fetched when the sort, the filter or the model's key changes is
+dropped without a message, and one answered after a later selection does not replace it.
+
 ### The application's menu entries
 
 A table's built-in menus ([Configuring a table](#configuring-a-table)) take the application's entries after
@@ -2954,6 +3026,10 @@ returns the row in its `ChangedRows` with `from`, the key the row had ([A model'
 - Another session's change event names both keys without saying which became which, so there a selected or
   focused old key behaves as any row that left the view: it is dropped from the selection, and focus moves as
   [Keyboard, focus and assistive technology](#keyboard-focus-and-assistive-technology) says.
+
+A reply that gives several rows new keys moves the selection, the active key and the rows left in place from the keys
+as they were, each one step. A row held in place under a deferred reorder is released by the settle timer also when a
+later repair fails.
 
 ### Rows at work, rows that failed
 
@@ -3134,6 +3210,10 @@ shown amount is then the exact conversion, rounded half to even to the display u
 order and filters always use the exact amount. A `Measure` column aligns to the end with digits of one width, as
 an `end` column does, with the symbol after the number, so amounts in one unit line up. Changing the display
 unit changes the cells' text and may widen the column once.
+
+A cell without `decimals` keeps every digit the amount has in the unit shown; a "Display unit" chosen from the menu is
+applied to the cells on screen, and "Filter by this value" filters by the stored amount and never by the rounded text.
+A value with no finite decimal form is filtered by its exact fraction.
 
 ## Performance
 

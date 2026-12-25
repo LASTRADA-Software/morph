@@ -81,8 +81,15 @@ struct DistinctRequest {
     std::string group;
     /// @brief Narrows to values whose text contains this, both folded; empty for all.
     std::string search;
+    /// @brief With `search`: the operands of values it finds whatever their text, such as those a client shows under
+    ///        a label that contains it. Bounded by `QueryLimits::maxSetValues`.
+    std::optional<std::vector<std::string>> also;
     /// @brief For `Date` and `DateTime`: `Value`, or the bucket to count by.
     DateBucket bucket = DateBucket::Value;
+    /// @brief For a bucket of a `DateTime` column: the display zone, in minutes east of UTC, whose days, months and
+    ///        years are counted; absent for UTC. A bucket's operand is the zone's first and last instant of it, in
+    ///        UTC. At most a day either way, else the request is refused.
+    std::optional<std::int32_t> utcOffsetMinutes;
     /// @brief The first value of the reply, in the list's order.
     std::int64_t offset = 0;
     /// @brief Values wanted; clamped to `QueryLimits::maxLimit`.
@@ -267,7 +274,8 @@ struct QueryLimits {
     std::size_t maxGroups = 8;
     /// @brief Columns of one group.
     std::size_t maxGroupColumns = 16;
-    /// @brief Bytes of one filter value.
+    /// @brief Bytes of one filter value written by hand (a bound, a text condition, a search) and of a key. `eq`,
+    ///        `ne` and `oneOf` values, which may be a cell's own text, are bounded by `maxQuerySetBytes` alone.
     std::size_t maxTextLength = 256;
     /// @brief A total above this is not reported.
     std::int64_t totalCap = 100'000;
@@ -322,18 +330,19 @@ namespace detail {
 /// @return The error.
 [[nodiscard]] MORPH_API TableError limitError(std::string column, std::string message);
 
-/// @brief Whether any operand of an entry is longer than @p max bytes.
-/// @param entry The entry.
-/// @param max   The bound.
+/// @brief Whether an operand of an entry is longer than its bound: `maxTextLength`, or for `eq`, `ne` and `oneOf`,
+///        which may hold a cell's own text, `maxQuerySetBytes`.
+/// @param entry  The entry.
+/// @param limits The bounds.
 /// @return `true` when one is.
-[[nodiscard]] MORPH_API bool entryTooLong(FilterEntry const& entry, std::size_t max);
+[[nodiscard]] MORPH_API bool entryTooLong(FilterEntry const& entry, QueryLimits const& limits);
 
-/// @brief Whether any of @p entries has an operand longer than @p max bytes.
+/// @brief Whether any of @p entries has an operand longer than its bound (`entryTooLong`).
 /// @param entries The entries.
-/// @param max     The bound.
+/// @param limits  The bounds.
 /// @return `true` when one has.
-[[nodiscard]] inline bool anyTooLong(std::span<FilterEntry const> entries, std::size_t max) {
-    return std::ranges::any_of(entries, [max](FilterEntry const& entry) { return entryTooLong(entry, max); });
+[[nodiscard]] inline bool anyTooLong(std::span<FilterEntry const> entries, QueryLimits const& limits) {
+    return std::ranges::any_of(entries, [&limits](FilterEntry const& entry) { return entryTooLong(entry, limits); });
 }
 
 /// @brief Checks that a column exists and the principal may read it.
@@ -382,6 +391,13 @@ struct MORPH_API SetTally {
 /// @param groupId The id.
 /// @return The error, naming the id.
 [[nodiscard]] MORPH_API TableError unknownGroup(std::string const& groupId);
+
+/// @brief Refuses filters that hold more than a query may carry, whatever the columns are.
+/// @param filters The filters.
+/// @param limits  The bounds: entries, set values and bytes, of one filter and of all.
+/// @return Why, or nothing.
+[[nodiscard]] MORPH_API std::optional<TableError> checkFilterBounds(FilterSpec const& filters,
+                                                                    QueryLimits const& limits);
 
 /// @brief Checks a filter's columns, entry counts and value lengths.
 /// @param filters The filter.
@@ -761,19 +777,33 @@ struct DistinctInput {
 /// @return The text.
 [[nodiscard]] MORPH_API std::string isoDate(std::int64_t days);
 
-/// @brief A decimal written out to every place its value has, when it has finitely many within
-///        `math::kMaxDecimalPlaces`; else to its own places.
+/// @brief @p value with the fewest decimal places that write it exactly, when they are more than its own.
 ///
-/// The text a filter operand takes, so that the exact comparison it feeds matches the value it came from: a
-/// product or quotient can carry fewer places than its value needs.
+/// A product or quotient carries the places of its operands, which can be fewer than its value needs.
 /// @param value The value.
-/// @return Its decimal text.
+/// @return It, with at least its own places; unchanged when no `math::kMaxDecimalPlaces` places write it.
+[[nodiscard]] MORPH_API math::Rational withExactPlaces(math::Rational value);
+
+/// @brief A number as a filter operand that reads back to exactly it (`detail::parseExact`): a decimal with every
+///        place its value has, or `numerator/denominator` when it has no such decimal.
+/// @param value The value.
+/// @return Its text.
 [[nodiscard]] MORPH_API std::string exactDecimal(math::Rational value);
 
 /// @brief The day a date-time falls on, in UTC.
 /// @param seconds Seconds since 1970-01-01T00:00:00Z.
 /// @return Days since 1970-01-01.
 [[nodiscard]] MORPH_API std::int64_t dayOfSeconds(std::int64_t seconds);
+
+/// @brief A day as a date filter's operand: ISO text, or the count itself when its year has no four digits.
+/// @param days Days since 1970-01-01.
+/// @return The text, which `parseOperand` reads back.
+[[nodiscard]] MORPH_API std::string dateOperand(std::int64_t days);
+
+/// @brief A date-time as a filter's operand: ISO text, or the count itself when its year has no four digits.
+/// @param seconds Seconds since 1970-01-01T00:00:00Z.
+/// @return The text, which `parseOperand` reads back.
+[[nodiscard]] MORPH_API std::string dateTimeOperand(std::int64_t seconds);
 
 /// @brief A date-time as `YYYY-MM-DDTHH:MM:SSZ`.
 /// @param seconds Seconds since 1970-01-01T00:00:00Z.
@@ -869,11 +899,13 @@ void groupRows(std::span<std::uint32_t const> rows, std::span<KeyColumn const* c
 /// @param row      The value's first row.
 /// @param bucket   The request's bucket.
 /// @param units    The registry a `Measure` column's keys were built with.
+/// @param offset   The request's zone in seconds east of UTC, for a bucket of a `DateTime` column.
 /// @return The value, its count zero. A measure's `text` is its first row's amount and its unit's symbol (the ratio's
 ///         unit shows none), its `operand` the amount and the unit's id, as a filter takes it.
 [[nodiscard]] MORPH_API DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column,
                                                     ColumnInfo const& info, KeyColumn const& keys, std::uint32_t row,
-                                                    DateBucket bucket, UnitRegistry const* units = nullptr);
+                                                    DateBucket bucket, UnitRegistry const* units = nullptr,
+                                                    std::int64_t offset = 0);
 
 /// @brief The distinct values of one column, or pooled over a group's columns, over the rows @p input's filter
 ///        admits: the one core that `distinctValues`, `Engine::distinctValues` and a server's reply share.
@@ -1581,7 +1613,7 @@ struct PageFetch {
 
 /// @brief A keyed request a `PageWindow` asks the client to send (`TableQuery::keys`).
 struct RowsFetch {
-    /// @brief The keys to ask for: the event's keys and one probe per run of held rows.
+    /// @brief The keys to ask for: the event's keys and one probe per held page.
     std::vector<RowId> keys;
     /// @brief The columns to ask for: those of the latest `visible` call.
     std::vector<std::string> columns;
@@ -1781,12 +1813,11 @@ public:
 
     /// @brief Plans the answer to a keyed change of the table's record.
     ///
-    /// While any page fetch is in flight the keys are also recorded for `owed`. `Nothing` when no row is held and
-    /// no reply has told a total; `Pages` (the window invalidates) when a reply has and no row is held, without a
-    /// key function, while `awaiting()`
-    /// is not empty, or when the keys to ask for exceed `maxKeys`; otherwise `Rows`, asking for every key of the
-    /// event, held or not, and for the
-    /// first key of each run of consecutive held rows (a probe), which tells the window whether rows shifted.
+    /// While any page fetch is in flight the keys are also recorded for `owed`. `Nothing` when no row is held and no
+    /// reply has told a total; `Pages` (the window invalidates) when a reply has and no row is held, without a key
+    /// function, while `awaiting()` is not empty, or when the keys to ask for exceed `maxKeys`; otherwise `Rows`,
+    /// asking for every key of the event, held or not, and for the first key of each held page (a probe), which tells
+    /// the window whether rows shifted.
     /// @param keys The event's keys.
     /// @return The plan.
     [[nodiscard]] RefreshPlan refresh(std::span<RowId const> keys) {
@@ -2328,16 +2359,15 @@ private:
                 asked.push_back(key);
             }
         }
-        std::int64_t runEnd = -1;
-        for (auto const& [page, held] : _pages) {
+        for (auto const& held : _pages | std::views::values) {
             if (held.rows == 0) {
                 continue;
             }
-            auto const start = page * _pageSize;
-            if (start != runEnd && seen.insert(held.keys.front()).second) {
+            // Each page came by its own reply, which may be of a later view than its neighbour's: every page's first
+            // key is asked for.
+            if (seen.insert(held.keys.front()).second) {
                 asked.push_back(held.keys.front());
             }
-            runEnd = start + held.rows;
         }
         if (asked.size() > _maxKeys) {
             invalidate();

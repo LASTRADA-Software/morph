@@ -119,7 +119,8 @@ TEST_CASE("table state: stale state is fitted", "[table][state]") {
                                                  {W::Filter, "weight", false},
                                                  {W::GroupFilter, "g2", true},
                                                  {W::Unit, "weight/ratio", false}});
-    CHECK(fitted.carried.columns == std::vector<CarriedState::Column>{{.id = "gone", .after = "id", .width = 9}});
+    CHECK(fitted.carried.columns ==
+          std::vector<CarriedState::Column>{{.id = "gone", .after = "id", .pinned = true, .width = 9}});
     std::string const written = writeState(fitted);
     CHECK(written.contains(R"("direction":"desc")"));  // the stored name, not the wire's "dir"
     CHECK_FALSE(written.contains(R"("dir":)"));

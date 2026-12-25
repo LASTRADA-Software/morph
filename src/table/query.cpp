@@ -87,13 +87,17 @@ TableError limitError(std::string column, std::string message) {
         .code = TableErrorCode::LimitExceeded, .column = std::move(column), .message = std::move(message)};
 }
 
-bool entryTooLong(FilterEntry const& entry, std::size_t max) {
+// `eq`, `ne` and `oneOf` hold cells' own texts, which a values list offers whatever their length: `maxQuerySetBytes`
+// bounds them. The other operands are written by hand.
+bool entryTooLong(FilterEntry const& entry, QueryLimits const& limits) {
+    auto const max = limits.maxTextLength;
     auto const tooLong = [max](std::optional<std::string> const& value) { return value && value->size() > max; };
-    return tooLong(entry.eq) || tooLong(entry.ne) || tooLong(entry.lt) || tooLong(entry.le) || tooLong(entry.gt) ||
+    auto const longCell = [bound = std::max(limits.maxQuerySetBytes, max)](std::optional<std::string> const& value) {
+        return value && value->size() > bound;
+    };
+    return longCell(entry.eq) || longCell(entry.ne) || tooLong(entry.lt) || tooLong(entry.le) || tooLong(entry.gt) ||
            tooLong(entry.ge) || tooLong(entry.contains) || tooLong(entry.startsWith) || tooLong(entry.endsWith) ||
-           (entry.between && ((*entry.between)[0].size() > max || (*entry.between)[1].size() > max)) ||
-           (entry.oneOf &&
-            std::ranges::any_of(*entry.oneOf, [max](std::string const& member) { return member.size() > max; }));
+           (entry.between && ((*entry.between)[0].size() > max || (*entry.between)[1].size() > max));
 }
 
 std::optional<TableError> checkColumn(std::string const& columnId, std::span<ColumnInfo const> columns,
@@ -168,7 +172,7 @@ std::optional<TableError> checkFilters(FilterSpec const& filters, std::span<Colu
         if (filter.include.size() + filter.exclude.size() > limits.maxEntries) {
             return limitError(columnId, "too many filter entries");
         }
-        if (anyTooLong(filter.include, limits.maxTextLength) || anyTooLong(filter.exclude, limits.maxTextLength)) {
+        if (anyTooLong(filter.include, limits) || anyTooLong(filter.exclude, limits)) {
             return limitError(columnId, "filter value too long");
         }
         if (auto error = sets.add(filter.include, columnId, limits)) {
@@ -199,7 +203,7 @@ std::optional<TableError> checkFilters(FilterSpec const& filters, std::span<Colu
                 return error;
             }
         }
-        if (anyTooLong(group.include, limits.maxTextLength) || anyTooLong(group.exclude, limits.maxTextLength)) {
+        if (anyTooLong(group.include, limits) || anyTooLong(group.exclude, limits)) {
             return limitError({}, "filter value too long");
         }
         if (auto error = sets.add(group.include, {}, limits)) {
@@ -216,6 +220,27 @@ std::optional<TableError> checkFilters(FilterSpec const& filters, std::span<Colu
         return limitError({}, "set values too long in one query");
     }
     return std::nullopt;
+}
+
+std::optional<TableError> checkFilterBounds(FilterSpec const& filters, QueryLimits const& limits) {
+    // Every name is taken as known, so only what the filters themselves hold is judged.
+    std::vector<ColumnInfo> columns;
+    std::vector<ColumnGroupInfo> groups;
+    auto const know = [&columns](std::string const& columnId) {
+        ColumnInfo info;
+        info.id = columnId;
+        columns.push_back(std::move(info));
+    };
+    for (auto const& [columnId, filter] : filters.columns) {
+        know(columnId);
+    }
+    for (auto const& group : filters.groups) {
+        std::ranges::for_each(group.columns, know);
+        if (!group.group.empty()) {
+            groups.push_back(ColumnGroupInfo{.id = group.group, .label = {}, .columns = {}});
+        }
+    }
+    return checkFilters(filters, columns, limits, {}, groups);
 }
 
 std::optional<TableError> checkDistinct(DistinctRequest& request, std::span<ColumnInfo const> columns,
@@ -246,6 +271,17 @@ std::optional<TableError> checkDistinct(DistinctRequest& request, std::span<Colu
     }
     if (request.search.size() > limits.maxTextLength) {
         return limitError({}, "distinct search too long");
+    }
+    if (request.also && (request.also->size() > limits.maxSetValues ||
+                         std::ranges::any_of(*request.also, [&limits](std::string const& operand) {
+                             return operand.size() > limits.maxTextLength;
+                         }))) {
+        return limitError({}, "distinct search names too many values");
+    }
+    constexpr std::int32_t kDayMinutes = 24 * 60;
+    if (request.utcOffsetMinutes &&
+        (*request.utcOffsetMinutes < -kDayMinutes || *request.utcOffsetMinutes > kDayMinutes)) {
+        return limitError({}, "distinct zone out of range");
     }
     if (request.offset < 0 || request.offset > limits.maxOffset) {
         return limitError({}, "distinct offset out of range");
@@ -756,6 +792,19 @@ std::int64_t dayOfSeconds(std::int64_t seconds) {
     return (seconds / kDay) - (seconds % kDay < 0 ? 1 : 0);
 }
 
+// ISO text has four digits for the year; a value of another year is named by its count, which the date kinds read too.
+std::string dateOperand(std::int64_t days) {
+    auto text = isoDate(days);
+    return text.size() == std::string_view{"YYYY-MM-DD"}.size() && text.front() != '-' ? text : std::to_string(days);
+}
+
+std::string dateTimeOperand(std::int64_t seconds) {
+    auto text = isoDateTime(seconds);
+    return text.size() == std::string_view{"YYYY-MM-DDTHH:MM:SSZ"}.size() && text.front() != '-'
+               ? text
+               : std::to_string(seconds);
+}
+
 std::string isoDateTime(std::int64_t seconds) {
     constexpr std::int64_t kDay = 86'400;
     auto const day = dayOfSeconds(seconds);
@@ -798,7 +847,7 @@ int compareValues(KeyColumn const& left, std::uint32_t leftRow, KeyColumn const&
         case ColumnKind::Quantity:
             return sign(left.exact[leftRow] <=> right.exact[rightRow]);
         case ColumnKind::Number:
-            return sign(std::strong_order(left.reals[leftRow], right.reals[rightRow]));
+            return sign(std::strong_order(left.reals[leftRow] + 0.0, right.reals[rightRow] + 0.0));
         case ColumnKind::Text:
             return sign(left.text[leftRow].compare(right.text[rightRow]) <=> 0);
         case ColumnKind::Measure:
@@ -832,25 +881,53 @@ std::optional<Measure> measureOf(Cell const& cell, UnitRegistry const* units) {
     return std::nullopt;
 }
 
-// A key's places are those of its operands, not of its value: a quantity's canonical amount is `amount *
-// toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
-std::string exactDecimal(math::Rational value) {
+namespace {
+
+// The fewest decimal places that write `value` exactly; nothing when no `kMaxDecimalPlaces` do.
+std::optional<std::uint32_t> placesNeeded(math::Rational const& value) {
     constexpr std::uint64_t kTen = 10;
     auto const denominator = static_cast<std::uint64_t>(value.denominator);
     std::uint64_t power = 1;
     for (std::uint32_t places = 0; places <= math::kMaxDecimalPlaces; ++places, power *= kTen) {
         if (denominator != 0 && power % denominator == 0) {
-            if (places > value.decimalPlaces.value) {
-                value.decimalPlaces = math::DecimalPlaces{places};
-            }
-            break;
+            return places;
         }
     }
-    return units::detail::formatRationalDecimal(value);
+    return std::nullopt;
 }
 
+}  // namespace
+
+// A key's places are those of its operands, not of its value: a quantity's canonical amount is `amount *
+// toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
+math::Rational withExactPlaces(math::Rational value) {
+    if (auto const places = placesNeeded(value); places && *places > value.decimalPlaces.value) {
+        value.decimalPlaces = math::DecimalPlaces{*places};
+    }
+    return value;
+}
+
+std::string exactDecimal(math::Rational value) {
+    if (!placesNeeded(value)) {
+        return std::to_string(value.numerator) + "/" + std::to_string(value.denominator);
+    }
+    return units::detail::formatRationalDecimal(withExactPlaces(value));
+}
+
+namespace {
+
+// The day of an instant in a zone `offset` seconds east of UTC, without forming a sum past the type's ends.
+std::int64_t localDay(std::int64_t seconds, std::int64_t offset) {
+    constexpr std::int64_t kDay = 86'400;
+    auto const day = dayOfSeconds(seconds);
+    return day + dayOfSeconds((seconds - (day * kDay)) + offset);
+}
+
+}  // namespace
+
 DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, ColumnInfo const& info,
-                            KeyColumn const& keys, std::uint32_t row, DateBucket bucket, UnitRegistry const* units) {
+                            KeyColumn const& keys, std::uint32_t row, DateBucket bucket, UnitRegistry const* units,
+                            std::int64_t offset) {
     auto const both = [](std::string const& text) { return DistinctValue{.text = text, .operand = text, .count = 0}; };
     if (info.kind == ColumnKind::Measure) {
         auto const measure = measureOf(snapshot.cell(row, column), units);
@@ -893,11 +970,16 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     bool const dateTime = info.kind == ColumnKind::DateTime;
     if (bucket == DateBucket::Value) {
         if (auto const cell = snapshot.cell(row, column); auto const* const text = std::get_if<std::string>(&cell)) {
-            return both(*text);
+            // The operand is ISO text, which every side of a query reads, whatever parser reads the cells.
+            return DistinctValue{.text = *text,
+                                 .operand = dateTime ? dateTimeOperand(keys.ints[row]) : dateOperand(keys.ints[row]),
+                                 .count = 0};
         }
-        return both(dateTime ? isoDateTime(keys.ints[row]) : isoDate(keys.ints[row]));
+        return DistinctValue{.text = dateTime ? isoDateTime(keys.ints[row]) : isoDate(keys.ints[row]),
+                             .operand = dateTime ? dateTimeOperand(keys.ints[row]) : dateOperand(keys.ints[row]),
+                             .count = 0};
     }
-    auto const day = dateTime ? dayOfSeconds(keys.ints[row]) : keys.ints[row];
+    auto const day = dateTime ? localDay(keys.ints[row], offset) : keys.ints[row];
     auto const [first, last] = bucketDays(day, bucket);
     // The year has as many digits as it needs, so the label drops the fixed-width tail rather than keeping a fixed
     // head: "-MM-DD" for a year, "-DD" for a month.
@@ -907,8 +989,10 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     } else if (bucket == DateBucket::Month) {
         text.resize(text.size() - 3);
     }
-    auto operand = dateTime ? isoDate(first) + "T00:00:00Z.." + isoDate(last) + "T23:59:59Z"
-                            : isoDate(first) + ".." + isoDate(last);
+    constexpr std::int64_t kDay = 86'400;
+    auto operand =
+        dateTime ? dateTimeOperand((first * kDay) - offset) + ".." + dateTimeOperand((last * kDay) + kDay - 1 - offset)
+                 : dateOperand(first) + ".." + dateOperand(last);
     return DistinctValue{.text = std::move(text), .operand = std::move(operand), .count = 0};
 }
 
@@ -1059,13 +1143,15 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
             case ColumnKind::DateTime: {
                 bool const dateTime = info.kind == ColumnKind::DateTime;
                 auto const bucket = validated.bucket;
+                auto const offset = std::int64_t{validated.utcOffsetMinutes.value_or(0)} * 60;
                 groupRows<std::int64_t>(
                     candidates, listedKeys,
-                    [dateTime, bucket](KeyColumn const& keys, std::uint32_t row) {
+                    [dateTime, bucket, offset](KeyColumn const& keys, std::uint32_t row) {
                         if (bucket == DateBucket::Value) {
                             return keys.ints[row];
                         }
-                        return bucketDays(dateTime ? dayOfSeconds(keys.ints[row]) : keys.ints[row], bucket).first;
+                        auto const day = dateTime ? localDay(keys.ints[row], offset) : keys.ints[row];
+                        return bucketDays(day, bucket).first;
                     },
                     groups, out);
                 break;
@@ -1083,16 +1169,27 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         auto const describe = [&](DistinctGroup const& group) {
             auto const column = listed[group.column];
             return describeValue(snapshot, column, input.columns[column], *listedKeys[group.column], group.first,
-                                 validated.bucket, input.services.units.get());
+                                 validated.bucket, input.services.units.get(),
+                                 std::int64_t{validated.utcOffsetMinutes.value_or(0)} * 60);
         };
         if (!validated.search.empty()) {
             auto const& collator = collatorOf(input.services);
             auto const needle = collator.fold(validated.search);
+            std::unordered_set<std::string_view> also;
+            if (validated.also) {
+                also.insert(validated.also->begin(), validated.also->end());
+            }
             std::erase_if(groups, [&](DistinctGroup const& group) {
-                if (info.kind == ColumnKind::Text) {
-                    return !std::string_view{listedKeys[group.column]->folded[group.first]}.contains(needle);
+                if (info.kind == ColumnKind::Text &&
+                    std::string_view{listedKeys[group.column]->folded[group.first]}.contains(needle)) {
+                    return false;
                 }
-                return !collator.fold(describe(group).text).contains(needle);
+                if (info.kind == ColumnKind::Text && also.empty()) {
+                    return true;
+                }
+                DistinctValue const value = describe(group);
+                return !also.contains(value.operand) &&
+                       (info.kind == ColumnKind::Text || !collator.fold(value.text).contains(needle));
             });
         }
         auto const count = static_cast<std::int64_t>(groups.size());

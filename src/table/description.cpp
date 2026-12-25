@@ -26,6 +26,7 @@
 #include <morph/core/action_refusal.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/core/payload_schema.hpp>
 #include <morph/core/records.hpp>
 #include <morph/forms/forms.hpp>
@@ -114,6 +115,16 @@ std::expected<void, TableError> validateDisplay(TableDescription const& descript
             return refuse(column.info.id, "column `" + column.info.id +
                                               "` names a tooltip and a detail; a cell's tooltip is one or the other");
         }
+        if (column.edit && !column.edit->readonly.empty()) {
+            auto const frozen =
+                std::ranges::find(description.columns, column.edit->readonly,
+                                  [](TableColumn const& other) -> auto const& { return other.info.id; });
+            if (frozen == description.columns.end() || frozen->info.kind != ColumnKind::Bool) {
+                return refuse(column.edit->readonly,
+                              "column `" + column.info.id + "` names `" + column.edit->readonly +
+                                  "` as what freezes its cells, which is a `Bool` column of the table");
+            }
+        }
     }
     for (std::string const* const named : {&description.rowTone, &description.rowLock}) {
         if (!named->empty() && !isCompanion(*named)) {
@@ -169,6 +180,9 @@ std::vector<std::string> columnsWithCompanions(TableDescription const& descripti
         if (!overrides.tooltip.contains(columnId)) {
             add(found->tooltip);
         }
+        if (found->edit) {
+            add(found->edit->readonly);
+        }
     }
     if (!overrides.rowTone) {
         add(description.rowTone);
@@ -183,6 +197,9 @@ std::vector<std::string> companionColumns(TableDescription const& description) {
         names.insert(column.tone);
         names.insert(column.tooltip);
         names.insert(column.detail);
+        if (column.edit) {
+            names.insert(column.edit->readonly);
+        }
     }
     names.insert(description.rowTone);
     names.insert(description.rowLock);
@@ -645,8 +662,14 @@ std::expected<GenericPage, TableError> readGenericPage(std::string_view json, Ta
         }
     }
     auto const knownLevels = detail::sortedLevels(std::move(named));
+    // The description's levels are the server's to bound (`ServedTable::limits`): the page is held to them.
+    QueryLimits limits;
+    limits.maxLevels = std::max(limits.maxLevels, knownLevels.size());
+    for (std::string_view const level : knownLevels) {
+        limits.maxTextLength = std::max(limits.maxTextLength, level.size());
+    }
     if (auto problem = detail::partialPageProblem(page.unloadedRows, page.rows.size(), page.awaiting, page.failed,
-                                                  knownLevels, QueryLimits{})) {
+                                                  knownLevels, limits)) {
         return invalid(std::move(*problem));
     }
     // An unloaded cell is written `null`: a value where the sidecar says there is none is a writer that disagrees
@@ -892,6 +915,17 @@ std::expected<TableDescription, TableError> servedDescription(ServedTable const&
     }
     TableDescription description = served.description;
     description.capabilities.maxSortKeys = static_cast<std::uint32_t>(served.limits.maxSortKeys);
+    // A bound a client may not guess, since it is below the default it goes by.
+    QueryLimits const defaults;
+    auto const lowered = [](std::uint64_t bound, std::uint64_t usual) {
+        return bound < usual ? std::optional{static_cast<std::uint32_t>(bound)} : std::nullopt;
+    };
+    description.capabilities.maxLimit =
+        lowered(static_cast<std::uint64_t>(std::max<std::int64_t>(served.limits.maxLimit, 0)),
+                static_cast<std::uint64_t>(defaults.maxLimit));
+    description.capabilities.maxColumns = lowered(served.limits.maxColumns, defaults.maxColumns);
+    description.capabilities.maxKeys = lowered(served.limits.maxKeys, defaults.maxKeys);
+    description.capabilities.maxRetained = lowered(served.limits.maxRetained, defaults.maxRetained);
     auto const measure = std::ranges::find(description.columns, ColumnKind::Measure,
                                            [](TableColumn const& column) { return column.info.kind; });
     if (measure != description.columns.end()) {
@@ -933,13 +967,40 @@ std::shared_ptr<RowSnapshot const> ScopedSource::snapshot() const {
     return _scoped;
 }
 
-std::optional<std::string> viewQueryOf(TableQuery const& validated) {
+std::optional<std::string> viewQueryOf(TableQuery const& validated, std::span<ColumnInfo const> columns,
+                                       std::span<ColumnGroupInfo const> groups) {
     auto sort = morph::json::write(validated.sort);
     auto filters = morph::json::write(validated.filters);
     if (!sort || !filters) {
         return std::nullopt;
     }
-    return *sort + "\n" + *filters;
+    auto out = *sort + "\n" + *filters;
+    // What the columns the query reads are: two descriptions of one source may sort and filter a column differently.
+    std::set<std::string, std::less<>> read;
+    for (auto const& key : validated.sort) {
+        read.insert(key.column);
+    }
+    for (auto const& [column, filter] : validated.filters.columns) {
+        read.insert(column);
+    }
+    for (auto const& filter : validated.filters.groups) {
+        if (auto const named = groupColumns(groups, filter.group)) {
+            read.insert(named->begin(), named->end());
+        }
+        read.insert(filter.columns.begin(), filter.columns.end());
+    }
+    for (auto const& column : columns) {
+        if (!read.contains(column.id)) {
+            continue;
+        }
+        auto text = morph::json::write(
+            std::tuple{column.id, column.kind, column.comparator, column.format, column.level, column.dimensions});
+        if (!text) {
+            return std::nullopt;
+        }
+        out += "\n" + *text;
+    }
+    return out;
 }
 
 ServedTable pinned(ServedTable served) {
@@ -1178,7 +1239,8 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
             if (unloaded) {
                 out.awaiting.push_back(level);
             }
-            if (failed) {
+            // A level that still loads is awaited, whatever has failed of it: a page's two lists share no level.
+            if (failed && !unloaded) {
                 out.failed.push_back(level);
             }
         }
@@ -1186,7 +1248,8 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
     };
     auto const snapshot = leveled.snapshot();
     std::shared_ptr<ViewEntry const> entry;
-    auto const viewQuery = context.views != nullptr && !context.record.empty() ? viewQueryOf(*checked) : std::nullopt;
+    auto const viewQuery =
+        context.views != nullptr && !context.record.empty() ? viewQueryOf(*checked, infos, groups) : std::nullopt;
     if (viewQuery) {
         // The pinned source's snapshot, whose identity survives across requests, and the order levels' states.
         std::vector<std::pair<std::string, std::uint64_t>> generations;
@@ -1200,7 +1263,8 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
         auto const* const pinned = dynamic_cast<PinnedSource const*>(served.source.get());
         auto found = context.views->find(
             ViewKey{.record = std::string{context.record}, .scope = served.scope, .query = *viewQuery},
-            served.source->snapshot(), generations, compute, pinned != nullptr ? pinned->pinnedAt() : 0);
+            served.source->snapshot(), generations, compute, pinned != nullptr ? pinned->pinnedAt() : 0,
+            served.services.units);
         if (!found) {
             return std::unexpected(std::move(found.error()));
         }
@@ -1273,6 +1337,31 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
             outsideOrder.push_back(page.keys.at(static_cast<std::size_t>(row)));
         }
     }
+    // A retained row the filter rejects is in no order key: its value is loaded for the sort alone, also when no
+    // column shown is of the level.
+    if (!rows.unmatched.empty()) {
+        std::vector<RowId> unmatched;
+        unmatched.reserve(rows.unmatched.size());
+        for (auto const row : rows.unmatched) {
+            unmatched.push_back(page.keys.at(static_cast<std::size_t>(row)));
+        }
+        for (auto const& level : needed.order) {
+            auto const source = levelOf(level);
+            if (std::ranges::any_of(rows.unmatched,
+                                    [&](std::int64_t row) {
+                                        return leveled.state(rows.rows.at(static_cast<std::size_t>(row)), level) ==
+                                               LevelRead::Unloaded;
+                                    }) &&
+                !std::ranges::contains(page.awaiting, level)) {
+                page.awaiting.insert(std::ranges::upper_bound(page.awaiting, level), level);
+            }
+            if (source == nullptr || std::ranges::contains(needed.display, level)) {
+                continue;
+            }
+            // NOLINTNEXTLINE(bugprone-unused-return-value): a display want is never refused.
+            static_cast<void>(source->want(unmatched, LevelUse::Display, query.retry));
+        }
+    }
     for (auto const& level : needed.display) {
         if (auto const source = levelOf(level); source != nullptr && !page.keys.empty()) {
             // A level this query also orders by was asked above to retry every key of the view, the page's among
@@ -1300,6 +1389,13 @@ std::string errorCodeName(TableErrorCode code) {
 }
 
 model::ActionRefusal refusalOf(TableError const& error) {
+    // A service's exception is the host's own text: the log has it, and the caller is told only that a service failed.
+    if (error.code == TableErrorCode::ServiceFailed) {
+        ::morph::log::logError("[table] {}", error.message);
+        return model::ActionRefusal{"table." + errorCodeName(error.code),
+                                    {model::RefusalArg{.name = "column", .value = error.column}},
+                                    "a service of the table failed"};
+    }
     return model::ActionRefusal{"table." + errorCodeName(error.code),
                                 {model::RefusalArg{.name = "column", .value = error.column}},
                                 error.message};
