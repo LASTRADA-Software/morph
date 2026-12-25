@@ -1339,8 +1339,8 @@ public:
             enqueue();
             // By index: `enqueue` grows the queue inside the loop.
             for (std::size_t at = 0; at < queue.size() && !staging; ++at) {
-                std::shared_ptr<detail::HandlerBinding> const binding =
-                    queue.at(at);  // NOLINT(performance-unnecessary-copy-initialization): `enqueue` grows the queue
+                // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): `enqueue` grows the queue
+                std::shared_ptr<detail::HandlerBinding> const binding = queue.at(at);
                 if (holdsNothing(*binding)) {
                     untouched.push_back(binding);
                     continue;
@@ -2272,8 +2272,8 @@ private:
     /// @param mid        The bound instance, on success.
     /// @param failure    The failure, or null.
     /// @param identity   What to publish as the binding's primary on success.
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the generation, then the released id, as the caller names them
     void applyBind(const std::shared_ptr<detail::HandlerBinding>& binding,
+                   // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the generation, then the released id
                    const std::shared_ptr<::morph::backend::detail::IBackend>& backend, std::uint64_t generation,
                    std::uint64_t exchanging, ::morph::exec::detail::ModelId mid, const std::exception_ptr& failure,
                    const std::optional<std::string>& identity) {
