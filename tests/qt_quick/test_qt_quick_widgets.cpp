@@ -4714,7 +4714,7 @@ TEST_CASE("qt_quick widgets: a multi-line input without wrapping scrolls sideway
     scene.settle();
     auto* const view = Scene::itemOf(*input).findChild<QQuickItem*>(QStringLiteral("textView"));
     REQUIRE(view != nullptr);
-    QQuickItem& editor = Scene::controlOf(*input);
+    QQuickItem const& editor = Scene::controlOf(*input);
     CHECK(view->property("contentWidth").toReal() > view->width());
     CHECK(view->property("contentX").toReal() == 0);
     input->focus();

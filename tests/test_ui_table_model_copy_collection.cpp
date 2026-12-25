@@ -254,9 +254,16 @@ TEST_CASE("display unit: the cells follow the unit the header menu chose", "[ui]
     std::string names;
     std::string cells;
     for (std::string const& column : columns) {
-        std::string const comma = names.empty() ? "" : ",";
-        names += comma + '"' + column + '"';
-        cells += comma + (column == "weight" ? R"([15,10,"kg"])" : column == "id" ? "1" : "null");
+        if (!names.empty()) {
+            names += ',';
+            cells += ',';
+        }
+        names.append("\"").append(column).append("\"");
+        if (column == "weight") {
+            cells += R"([15,10,"kg"])";
+        } else {
+            cells += column == "id" ? "1" : "null";
+        }
     }
     h.reply(oldestOpen(h, "Table.samples"), R"({"revision":")" + morph::table::describe(kindsDescription()).revision +
                                                 R"(","columns":[)" + names + R"(],"keys":[1],"rows":[[)" + cells +

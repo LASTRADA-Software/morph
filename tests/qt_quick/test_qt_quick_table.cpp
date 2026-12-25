@@ -3999,7 +3999,7 @@ TEST_CASE("qt_quick table window: a press on a pinned column reaches nothing scr
     options.onSort = [&sorts](std::size_t column) { sorts.push_back(column); };
     options.buttonColumn = 1;
     QuickWindowFixture f{10, 60, std::move(options)};
-    QQuickItem* const content = f.item()->property("rowsHolder").value<QQuickItem*>();
+    auto* const content = f.item()->property("rowsHolder").value<QQuickItem*>();
     REQUIRE(content != nullptr);
     auto const pressAt = [&f](QPointF at) {
         QTest::mouseClick(&f.scene.window(), Qt::LeftButton, {}, at.toPoint());
@@ -4221,6 +4221,7 @@ TEST_CASE("qt_quick table: a header that takes the focus outside the viewport is
     scene.window().resize(400, 300);
     Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
     std::vector<ui::TableColumn> columns;
+    columns.reserve(8);
     for (int at = 0; at < 8; ++at) {
         columns.push_back({.label = "Column " + std::to_string(at), .width = ui::Sizing::fixed(20), .sortable = true});
     }

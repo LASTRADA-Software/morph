@@ -24,9 +24,6 @@ namespace {
 using namespace std::chrono_literals;
 namespace table = morph::table;
 using morph::ui::Key;
-using morph::ui::MenuEntry;
-using morph::ui::testing::answerPages;
-using morph::ui::testing::elementValue;
 using morph::ui::testing::headerLabels;
 using morph::ui::testing::lastQuery;
 using morph::ui::testing::mountShown;
@@ -36,7 +33,6 @@ using morph::ui::testing::pageJsonAt;
 using morph::ui::testing::pageJsonOfKeys;
 using morph::ui::testing::readJson;
 using morph::ui::testing::replyDescribe;
-using morph::ui::testing::reportsOf;
 using morph::ui::testing::samplesDescription;
 using morph::ui::testing::TableHarness;
 using morph::ui::testing::tableOf;
