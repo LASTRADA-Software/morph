@@ -55,8 +55,11 @@ struct Ledger {
     int total = 0;
     void attachIdentity(std::string primary) { key = std::move(primary); }
     int execute(Load const& load) { return total += load.amount; }
-    static std::string execute(Long const& action) { return std::string(static_cast<std::size_t>(action.bytes), 'x'); }
-    std::string execute(WhoAmI const& /*action*/) { return key; }
+    static std::string execute(Long const& action) {
+        // NOLINTNEXTLINE(modernize-return-braced-init-list): braces would make it a list of characters
+        return std::string(static_cast<std::size_t>(action.bytes), 'x');
+    }
+    [[nodiscard]] std::string execute(WhoAmI const& /*action*/) const { return key; }
     // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     int execute(Break const& /*action*/) { throw std::runtime_error{"broken"}; }
 };
@@ -229,7 +232,8 @@ TEST_CASE("a result past the envelope's limit is answered with an error that nam
                            size = msg.size();
                            (*waiter)(msg);
                        });
-    REQUIRE(waiter->await());
+    // The result is as long as an envelope may be, which a build under a sanitizer writes slowly.
+    REQUIRE(waiter->await(std::chrono::minutes{2}));
     CHECK(size < 1024);
     CHECK(waiter->env.kind == "err");
     CHECK(waiter->env.callId == 9);
@@ -238,14 +242,13 @@ TEST_CASE("a result past the envelope's limit is answered with an error that nam
 
 // Mutation: answer with call id 0 (no call has it: the client drops the reply, and its call waits for ever).
 TEST_CASE("a request that does not decode is answered under the id it shows", "[remote]") {
-    Server rig;
-    std::string answer;
+    Server const rig;
+    auto const waiter = std::make_shared<morph::testing::WaitReply>();
     rig.server->handle(R"({"kind":"execute","callId":31,"modelId":"no number"})",
-                       [&answer](std::string const& msg) { answer = msg; });
-    REQUIRE(morph::testing::waitUntil([&] { return !answer.empty(); }));
-    auto const reply = decode(answer);
-    CHECK(reply.kind == "err");
-    CHECK(reply.callId == 31);
+                       [waiter](std::string const& msg) { (*waiter)(msg); });
+    REQUIRE(waiter->await());
+    CHECK(waiter->env.kind == "err");
+    CHECK(waiter->env.callId == 31);
 }
 
 // Mutation: catch only `std::exception` around `binaryFrames` (the outer handler answers the hello a second time).

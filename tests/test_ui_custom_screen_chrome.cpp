@@ -1020,8 +1020,11 @@ TEST_CASE("custom screen chrome: Save as... from the source view cancelled durin
     rig.click("source_button_notes.edit");
     rig.click("source_save_as");
     rig.type("save_as_title", "Tset");
+    // Held, so the check cannot be answered, and its save sent, before the cancel.
+    ServerHold hold{rig};
     rig.click("save_as_confirm");
     rig.click("save_as_cancel");
+    hold.release();
     REQUIRE(rig.pump([&rig] { return !rig.find("TextInput", "save_as_title").has_value(); }));
     // A round trip after the check: a save sent from its answer would have reached the store before this answers.
     std::optional<bool> barrier;
