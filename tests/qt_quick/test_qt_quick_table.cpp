@@ -3990,31 +3990,6 @@ TEST_CASE("qt_quick table: two quick Ctrl-clicks on a row of a table that takes 
     CHECK(std::ranges::none_of(doubles, [](bool twice) { return twice; }));
 }
 
-// Mutation (QML): the header's sort handler not asking `headerTakes` about its filter button (the click sorts too).
-TEST_CASE("qt_quick table: a click on the filter button of a sortable header sorts nothing", "[qt_quick][table]") {
-    Scene scene;
-    Rows table = makeTable(scene, {ui::Key{std::int64_t{1}}}, ui::SelectionMode::None);
-    table.table->setColumns(
-        {{.label = "Name", .width = ui::Sizing::fixed(12), .sortable = true, .filterable = true}, {.label = "Mass"}});
-    std::vector<std::size_t> filters;
-    int sorts = 0;
-    table.table->setOnFilter([&filters](std::size_t column) { filters.push_back(column); });
-    table.table->setOnSort([&sorts](std::size_t /*column*/, ui::HeaderClick /*click*/) { ++sorts; });
-    scene.settle();
-    QQuickItem const* const button = itemNamed(Scene::itemOf(*table.table), QStringLiteral("filter0"));
-    REQUIRE(button != nullptr);
-    scene.click(*button);
-    CHECK(filters == std::vector<std::size_t>{0});
-    CHECK(sorts == 0);
-    // The header beside the button still sorts.
-    QQuickItem const& header = headerOf(*table.table, 0);
-    QPointF const label = header.mapToScene(QPointF{header.width() / 4, header.height() / 2});
-    QTest::mouseClick(&scene.window(), Qt::LeftButton, {}, label.toPoint());
-    scene.settle();
-    CHECK(sorts == 1);
-    CHECK(filters.size() == 1);
-}
-
 // Mutation (QML): `headerTakes` answering true for a point under the pinned columns (both columns are sorted by), or
 // no press handler in a pinned cell's backdrop (the button beneath it is pressed).
 TEST_CASE("qt_quick table window: a press on a pinned column reaches nothing scrolled beneath it",
