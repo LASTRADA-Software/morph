@@ -22,6 +22,7 @@
 #include <glaze/glaze.hpp>
 #include <memory>
 #include <morph/forms/forms.hpp>
+#include <morph/table/description.hpp>
 #include <morph/table/query.hpp>
 #include <optional>
 #include <stdexcept>
@@ -836,4 +837,17 @@ TEST_CASE("table query: a 10,000-value set fits the wire bound", "[table][query]
     CHECK(json.size() <= 250'000);
     CHECK(json.size() < QueryLimits{}.maxQuerySetBytes);
     CHECK(validate(q, columns).has_value());
+}
+
+// Mutation: give the caller the error's message (the exception's text, which may name the host's database, reaches the
+// client).
+TEST_CASE("table: a refusal for a failed service does not carry the exception's text", "[table][query]") {
+    auto const refusal = morph::table::detail::refusalOf(morph::table::TableError{
+        .code = TableErrorCode::ServiceFailed, .column = "c", .message = "a service failed: no such host db7"});
+    CHECK(refusal.code() == "table.serviceFailed");
+    CHECK_FALSE(std::string{refusal.what()}.contains("db7"));
+    // Another refusal is about the request, and says what is wrong with it.
+    auto const about = morph::table::detail::refusalOf(morph::table::TableError{
+        .code = TableErrorCode::UnknownColumn, .column = "c", .message = "there is no column c"});
+    CHECK(std::string{about.what()}.contains("there is no column c"));
 }

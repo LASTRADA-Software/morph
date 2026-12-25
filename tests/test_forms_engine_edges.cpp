@@ -718,3 +718,18 @@ TEST_CASE(
     REQUIRE_FALSE(early->has_value());
     CHECK(early->error().code == "below-minimum");
 }
+
+// Mutation: write the hint with a point whatever the locale (a German form suggests `0.000` and refuses it).
+TEST_CASE("engine edges: a number's default placeholder is written as the form reads it", "[forms-engine][edges]") {
+    morph::test::formsengine::Harness harness;
+    morph::forms::FormSessionOptions options{};
+    options.locale = morph::render::NumericLocale{.decimalSeparator = ","};
+    auto const session = harness.session("Edge", R"({"properties":{
+      "amount":{"type":"string","format":"decimal","x-decimalPlaces":3}}})",
+                                         std::move(options));
+    harness.settle();
+    std::string const hint = session->field("amount").placeholder();
+    CHECK(hint == "0,000");
+    harness.type(*session, "amount", hint);
+    CHECK_FALSE(session->field("amount").error().get().has_value());
+}

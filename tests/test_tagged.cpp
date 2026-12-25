@@ -22,6 +22,11 @@ struct TaggedProbe {
     EventSeq seq;
 };
 
+struct TaggedTwins {
+    Tagged<double, "Id"> code;
+    Tagged<std::int64_t, "Id"> number;
+};
+
 TEST_CASE("Tagged::ConstructionAndAccess", "[tagged]") {
     UserId const id{"u-42"};
     CHECK(*id == "u-42");
@@ -112,4 +117,21 @@ TEST_CASE("Tagged::JsonSchemaMatchesUnderlyingType", "[tagged][schema]") {
     // untouched by the tag).
     CHECK(taggedIntSchema->find(R"("minimum":-9223372036854775808)") != std::string::npos);
     CHECK(taggedIntSchema->find(R"("maximum":9223372036854775807)") != std::string::npos);
+}
+
+// Mutation: key the entry by the tag alone (glaze fills a key once, so `number` refers to the schema of `code`).
+TEST_CASE("Tagged::OneTagOverTwoPayloadsIsTwoSchemas", "[tagged][schema]") {
+    auto const schema = glz::write_json_schema<TaggedTwins>();
+    REQUIRE(schema.has_value());
+    CAPTURE(*schema);
+    CHECK(schema->contains(R"("type":"number")"));
+    CHECK(schema->contains(R"("type":"integer")"));
+    auto const refOf = [&](std::string_view member) {
+        std::string const start = "\"" + std::string{member} + R"(":{"$ref":")";
+        auto const at = schema->find(start);
+        REQUIRE(at != std::string::npos);
+        auto const from = at + start.size();
+        return schema->substr(from, schema->find('"', from) - from);
+    };
+    CHECK(refOf("code") != refOf("number"));
 }

@@ -1377,6 +1377,65 @@ TEST_CASE("signing_out_does_not_hang_on_a_lost_connection", "[client][chat]") {
     CHECK(rig.source.kinds.front() == ui::chat::kEndKind);
 }
 
+namespace {
+
+/// A public start screen whose buttons leave it: `goodbye` signs out and asks for another public screen in one list,
+/// `missing` asks for a screen no catalog lists.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> leavingBundle() {
+    constexpr std::string_view kStart =
+        R"({"vocab":"ui/1","id":"probe.start","view":{"kind":"column","children":[)"
+        R"({"kind":"button","testId":"goodbye","label":"bye","onClick":[{"signOut":true},{"navigate":"probe.bye"}]},)"
+        R"({"kind":"button","testId":"missing","label":"missing","onClick":{"navigate":"probe.none"}}]}})";
+    constexpr std::string_view kBye =
+        R"({"vocab":"ui/1","id":"probe.bye","view":{"kind":"text","testId":"bye","text":"Goodbye"}})";
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}};
+    for (auto const& [id, text] : {std::pair{"probe.start", kStart}, std::pair{"probe.bye", kBye}}) {
+        ui::CatalogEntry entry;
+        entry.id = id;
+        entry.isPublic = true;
+        if (auto added = served.addScreen(std::move(entry), std::string{text}); !added) {
+            return std::unexpected(std::move(added.error()));
+        }
+    }
+    return served.build();
+}
+
+}  // namespace
+
+// Mutation: hold the sign-out's reload back until the end of the chat is answered (the navigation opens in the frame
+// that is about to go, and the first public screen shows).
+TEST_CASE("a_navigation_after_a_sign_out_in_one_list_is_what_the_signed_out_shell_shows", "[client][shell]") {
+    ChatRig rig{true, &leavingBundle, "probe.start"};
+    REQUIRE(
+        pumpUntil(rig.context.owner(), [&] { return rig.backend.find("Button", "testId", "goodbye").has_value(); }));
+    rig.backend.click(*rig.backend.find("Button", "testId", "goodbye"));
+    REQUIRE(pumpUntil(rig.context.owner(), [&] { return shown(rig.backend, "bye") == "Goodbye"; }));
+    if (rig.source.pendingEnd) {
+        rig.source.pendingEnd(morph::wire::makeOk(0));
+    }
+    static_cast<void>(pumpUntil(rig.context.owner(), [] { return false; }, std::chrono::milliseconds{50}));
+    CHECK(shown(rig.backend, "bye") == "Goodbye");
+    CHECK_FALSE(rig.backend.find("Button", "testId", "goodbye").has_value());
+}
+
+// Mutation: take the person for signed in as soon as a screen that is not public is asked for (the sign-out button
+// and the navigator stand around the public page).
+TEST_CASE("a_refused_navigation_from_a_public_page_leaves_the_frame_signed_out", "[client][shell]") {
+    ChatRig rig{true, &leavingBundle, "probe.start"};
+    REQUIRE(
+        pumpUntil(rig.context.owner(), [&] { return rig.backend.find("Button", "testId", "missing").has_value(); }));
+    auto const chrome = [&rig] {
+        auto const sidebar = rig.backend.find("Row", "testId", "shell_sidebar");
+        REQUIRE(sidebar.has_value());
+        return rig.backend.prop(*sidebar, "visible") != "false";
+    };
+    REQUIRE_FALSE(chrome());
+    rig.backend.click(*rig.backend.find("Button", "testId", "missing"));
+    REQUIRE(pumpUntil(rig.context.owner(), [&] { return !rig.problems.empty(); }));
+    CHECK(rig.problems.back().contains("Cannot open probe.none"));
+    CHECK_FALSE(chrome());
+}
+
 // Mutation: leave the conversation selected when the active tab changes.
 TEST_CASE("switching_tabs_switches_the_conversation", "[client][chat]") {
     ChatRig rig;

@@ -74,6 +74,16 @@ struct RuleAgreementRationalAction {
     [[nodiscard]] bool validate() const { return morph::forms::allRulesSatisfied(*this); }
 };
 
+// An `equals` over a plain member that may be left out: the server then holds its default, and judges that.
+struct RuleAgreementDefaulted {
+    bool urgent = false;
+    std::optional<std::string> reason;
+
+    static constexpr std::array optionalFields{std::string_view{"urgent"}};
+    static constexpr auto formRules = morph::forms::ruleList(morph::forms::requiredWhen(
+        &RuleAgreementDefaulted::reason, morph::forms::equals(&RuleAgreementDefaulted::urgent, false)));
+};
+
 // A cleared `Blankable` member (`x-blankAs: "empty"`) beside a plain optional one, under each rule kind that asks
 // whether a field is engaged. The engine and the compiled rules must give a cleared member the same verdict.
 struct RuleAgreementClearedExclusive {
@@ -301,4 +311,23 @@ TEST_CASE("a cleared member of an object and of a collection row is sent as null
         CHECK(*form->body() == R"({"id":7,"addr":{"city":"c"}})");
         CHECK(decode(*form->body()).addr->remark.absent());
     }
+}
+
+// Mutation: leave `blankEquals` out of the schema, or read it as false (the untouched form is ready and the server
+// refuses the body it sends).
+TEST_CASE("an equals over a plain optional member judges the default a blank field stands for",
+          "[forms][rules][agreement][forms-engine]") {
+    morph::test::formsengine::Harness harness;
+    auto const form =
+        harness.session("Test_RuleAgreementDefaulted", morph::forms::schemaJson<RuleAgreementDefaulted>());
+    harness.settle();
+    CHECK_FALSE(morph::forms::allRulesSatisfied(RuleAgreementDefaulted{}));
+    CHECK_FALSE(form->ready());
+    CHECK(form->field("reason").required().get());
+    harness.type(*form, "urgent", "true");
+    CHECK(form->ready());
+    harness.type(*form, "urgent", "false");
+    CHECK_FALSE(form->ready());
+    harness.type(*form, "reason", "because");
+    CHECK(form->ready());
 }

@@ -175,6 +175,10 @@ TEST_CASE("cov cell format: numberText follows the display for each numeric cell
     // A quantity shows its canonical amount.
     auto const grams = morph::table::QuantityCell{.amount = dec("250"), .toCanonical = dec("0.001")};
     CHECK(cells::numberText(Cell{grams}, {.decimals = 2}) == "0.25");
+    // Without `decimals`, in as many places as write it exactly, though neither factor has as many.
+    // Mutation: round to the more precise factor's places (it shows 0.002, a third too much).
+    auto const fine = morph::table::QuantityCell{.amount = dec("1.5"), .toCanonical = dec("0.001")};
+    CHECK(cells::numberText(Cell{fine}, {}) == "0.0015");
     auto const overflowing = morph::table::QuantityCell{.amount = huge(), .toCanonical = dec("1000")};
     CHECK_FALSE(cells::numberText(Cell{overflowing}, {}).has_value());
     // A rational too large to round to the asked places has no text.

@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 // File-scope with external linkage: glaze's reflection needs it.
@@ -1578,4 +1579,25 @@ TEST_CASE("compareSchemas: a map's value schema behind a reference is walked, no
     CHECK(input.front().pointer == "/a/additionalProperties/m");
     CHECK(input.front().breaking);
     CHECK(changes(make("integer"), make("integer"), SchemaDirection::Input).empty());
+}
+
+// Mutation: compare the parent's `type` list of two unions (each change of an alternative is `Retyped`, breaking both
+// ways, and nothing inside the union is reported).
+TEST_CASE("compareSchemas: a std::variant that gains an alternative of another JSON type is widened",
+          "[forms][schema-compare]") {
+    auto const two = glz::write_json_schema<std::variant<std::int64_t, std::string>>();
+    auto const three = glz::write_json_schema<std::variant<std::int64_t, std::string, bool>>();
+    REQUIRE(two.has_value());
+    REQUIRE(three.has_value());
+    for (auto const direction : {SchemaDirection::Input, SchemaDirection::Output}) {
+        bool const output = direction == SchemaDirection::Output;
+        auto const gained = changes(object(prop("a", *two)), object(prop("a", *three)), direction);
+        REQUIRE(gained.size() == 1);
+        CHECK(gained.front().kind == SchemaChangeKind::Widened);
+        CHECK(gained.front().breaking == output);
+        auto const lost = changes(object(prop("a", *three)), object(prop("a", *two)), direction);
+        REQUIRE(lost.size() == 1);
+        CHECK(lost.front().kind == SchemaChangeKind::Narrowed);
+        CHECK(lost.front().breaking == !output);
+    }
 }

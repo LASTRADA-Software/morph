@@ -308,3 +308,28 @@ TEST_CASE("covi rows table: a heading follows a row the filter hides", "[covi][u
     h.settle();
     CHECK(h.text("head") == "6");
 }
+
+// Mutation: read the rows untracked where the regrouping depends on them (with no row at the mount, `by` is never
+// read, so nothing follows the state it names).
+TEST_CASE("covi rows table: a state `by` reads regroups rows that came after the table was made",
+          "[covi][ui][table]") {
+    TableHarness h;
+    auto const screen = h.mount(R"({"vocab":"ui/1","id":"late",
+      "state":{"items":{"init":{"lit":[]}},"byName":{"init":false}},
+      "view":{"kind":"column","children":[
+        {"kind":"button","testId":"load","label":"Load","onClick":[{"set":"items","value":{"lit":[
+          {"id":1,"g":"A","name":"a"},{"id":2,"g":"A","name":"b"}]}}]},
+        {"kind":"button","testId":"flip","label":"Flip","onClick":[{"set":"byName","value":true}]},
+        {"kind":"table","testId":"t","rows":{"ref":"items"},"key":{"row":"id"},
+         "group":{"by":{"if":[{"ref":"byName"},{"row":"name"},{"row":"g"}]},
+                  "heading":{"kind":"text","text":{"row":"key"}}},
+         "columns":[{"id":"name","label":"Name"}]}]}})");
+    h.settle();
+    int const table = h.byTestId("Table", "t");
+    h.backend.click(h.byTestId("Button", "load"));
+    h.settle();
+    REQUIRE(rowKeys(h, table).size() == 3);  // one heading and two rows
+    h.backend.click(h.byTestId("Button", "flip"));
+    h.settle();
+    CHECK(rowKeys(h, table).size() == 4);  // a heading for each name
+}
