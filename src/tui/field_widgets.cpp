@@ -75,6 +75,18 @@ constexpr bool isDroppedCharacter(char32_t codepoint) noexcept {
     return ::core::tui::PasteEvent{.text = unicode::convert_to<char>(std::u32string_view{&key->codepoint, 1})};
 }
 
+/// Whether @p key is one of the workspace shell's chords that a text field would take for editing.
+[[nodiscard]] bool isShellChord(::core::tui::KeyEvent const& key) {
+    return matchesChord("Ctrl+W", key) || matchesChord("Ctrl+K", key);
+}
+
+/// Whether @p key moves by a line: core::tui recalls a command history with it in a field of one line, and a field
+/// here has none, so such a field leaves the key to what is around it.
+[[nodiscard]] bool movesByLine(::core::tui::KeyEvent const& key) {
+    return key.key == KeyCode::Up || key.key == KeyCode::Down || matchesChord("Ctrl+P", key) ||
+           matchesChord("Ctrl+N", key);
+}
+
 /// The view of a field widget (see `makeFieldView`).
 class FieldView final : public Hosted<::core::tui::InputField> {
 public:
@@ -92,24 +104,54 @@ public:
         if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
             return owner().pointer(*mouse);
         }
-        if (!owner().actionable()) {
+        if (!owner().actionable() || owner().blockedByDialog()) {
             return EventResult::Ignored;
         }
-        auto* const fields = _fields;
         auto const input = asFieldInput(event);
+        EventResult const own = ownInput(input);
+        auto const* const key = std::get_if<::core::tui::KeyEvent>(&input);
+        // What the field leaves goes to an open spotlight that rings it, as for any widget (`WidgetBase::dispatch`).
+        return key == nullptr || own != EventResult::Ignored || isActivation(*key) ? own : owner().targetChord(*key);
+    }
+
+    /// Completes what was typed, unless the owner is being destroyed (it unregisters this view before clearing the
+    /// focus) or the user cannot reach it. The owner's handler may destroy it, so nothing is touched afterwards.
+    void onBlur() override {
+        if (owner().context().ownerOf(this) != &owner() || !owner().actionable() || owner().readOnly()) {
+            return;
+        }
+        _fields->left();
+    }
+
+private:
+    /// What the field itself does with @p input: its chords first, then its editing keys. The owner is alive after
+    /// `Ignored`.
+    [[nodiscard]] EventResult ownInput(::core::tui::InputEvent const& input) {
+        auto* const fields = _fields;
         if (auto const* key = std::get_if<::core::tui::KeyEvent>(&input)) {
             // The field's own chords come before its editing keys, so a chord it declares takes that key from it.
             if (EventResult const result = owner().chord(*key); result != EventResult::Ignored) {
                 return result;
             }
+            // The shell's chords that core::tui also edits text with: Ctrl+W deletes a word and Ctrl+K to the end.
+            if (isShellChord(*key)) {
+                if (EventResult const result = owner().outerChord(*key); result != EventResult::Ignored) {
+                    return result;
+                }
+            }
             if (key->codepoint == 0 && (key->key == KeyCode::Tab || key->key == KeyCode::Escape)) {
+                return EventResult::Ignored;
+            }
+            if (!owner().readOnly()) {
+                if (auto const handled = fields->intercept(*key)) {
+                    return *handled;
+                }
+            }
+            if (movesByLine(*key) && !isMultiline()) {
                 return EventResult::Ignored;
             }
             if (owner().readOnly()) {
                 return lockedEvent(input);
-            }
-            if (auto const handled = fields->intercept(*key)) {
-                return *handled;
             }
         } else if (owner().readOnly()) {
             return lockedEvent(input);
@@ -128,16 +170,6 @@ public:
         return EventResult::Ignored;
     }
 
-    /// Completes what was typed, unless the owner is being destroyed (it unregisters this view before clearing the
-    /// focus) or the user cannot reach it. The owner's handler may destroy it, so nothing is touched afterwards.
-    void onBlur() override {
-        if (owner().context().ownerOf(this) != &owner() || !owner().actionable() || owner().readOnly()) {
-            return;
-        }
-        _fields->left();
-    }
-
-private:
     /// Enter: the field submits, and the key stops here when the owner submits; otherwise the field has committed
     /// and Enter goes on outwards, to a dialog's default. The commit's handler may destroy the owner and this view,
     /// and then the key stops here too, since nothing may bubble from a destroyed view.
@@ -343,28 +375,41 @@ void TextInputImpl::setText(std::string_view text) {
         // The application replaced the text: Ctrl+Z must not bring back what was typed over another value.
         _field->setText(text);
         _field->clearUndoHistory();
+        // Nor is it the user's to commit as the focus leaves.
+        _uncommitted = false;
         refresh();
     }
     _reported = std::string{_field->text()};
 }
 
 void TextInputImpl::setCursor(std::size_t offset) {
+    // The scrolls around the focused field follow its cursor's row, and this moves the cursor without scrolling: the
+    // row they follow stays until the cursor moves again.
+    auto const followed = _field->focused() ? focusRow() : std::nullopt;
     _field->setCursor(ui::snapToCodePointStart(_field->text(), offset));
+    _placed = followed ? std::optional{Placed{.cursor = _field->cursor(), .row = *followed}} : std::nullopt;
     refresh();
 }
 
 // A field as tall as its lines grows inside the scrolls around it, which follow the focused widget as a whole; this
 // asks each to bring the cursor's own line into view.
 void TextInputImpl::revealCursor() {
+    _placed.reset();
+    if (auto const row = focusRow()) {
+        revealInScrolls(*this, *row);
+    }
+}
+
+std::optional<int> TextInputImpl::focusRow() const {
     if (_mode != ui::TextInputMode::Multiline) {
-        return;
+        return std::nullopt;
+    }
+    if (_placed && _placed->cursor == _field->cursor()) {
+        return _placed->row;
     }
     auto const before = _field->text().substr(0, _field->cursor());
     auto const line = static_cast<int>(std::ranges::count(before, '\n'));
-    int const row = controlSize().height - std::max(3, _field->lineCount()) + line;
-    for (ContainerBase* scroll = container(); scroll != nullptr; scroll = scroll->container()) {
-        scroll->revealFocusedRow(row);
-    }
+    return controlSize().height - std::max(3, _field->lineCount()) + line;
 }
 
 void TextInputImpl::setPlaceholder(std::string_view placeholder) { assign(_placeholder, placeholder); }
@@ -468,8 +513,12 @@ void TextInputImpl::paintControl(::core::tui::Canvas& canvas) {
 // text fits: as it is when unfocused, with the cursor's cell after it while focused. Another text, an empty field
 // and a masked one are drawn from the start.
 void TextInputImpl::paintText(::core::tui::Canvas& canvas, int reserved) {
+    if (_mode == ui::TextInputMode::Multiline) {
+        paintLines(canvas, canvas.width() - reserved);
+        return;
+    }
     int const textWidth = displayWidth(_field->text());
-    int const room = canvas.width() - (_field->focused() ? 1 : 0);
+    int const room = canvas.width() - reserved - (_field->focused() ? 1 : 0);
     bool const aligned = _alignEnd && _mode == ui::TextInputMode::SingleLine && textWidth > 0 && textWidth < room;
     if (!aligned) {
         // Without the focus, a text wider than the field is cut with an ellipsis, as a one-line text is: the editor
@@ -488,8 +537,69 @@ void TextInputImpl::paintText(::core::tui::Canvas& canvas, int reserved) {
         canvas.putString(0, x, _field->text(), text);
         return;
     }
-    auto shifted = canvas.subcanvas({.x = x, .y = 0, .width = canvas.width() - x, .height = canvas.height()});
+    auto shifted =
+        canvas.subcanvas({.x = x, .y = 0, .width = canvas.width() - reserved - x, .height = canvas.height()});
     paintField(*_field, *this, actionable(), shifted, _prominent);
+}
+
+// core::tui draws several lines from the first column and does not scroll them across, so a text wider than the field
+// is drawn whole on a scratch buffer and the window that holds the cursor is copied from it.
+void TextInputImpl::paintLines(::core::tui::Canvas& canvas, int width) {
+    int widest = 0;
+    for (auto const line : splitLines(_field->text())) {
+        widest = std::max(widest, displayWidth(line));
+    }
+    int const whole = widest + 1;
+    int const height = canvas.height();
+    if (width <= 0 || height <= 0 || whole <= width || _field->lineCount() <= 1) {
+        _firstColumn = 0;
+        paintElidedField(*_field, *this, actionable(), canvas, _prominent, false, 0);
+        return;
+    }
+    ::core::tui::Buffer scratch{height, whole};
+    scratch.setCursor(-1, -1);
+    scratch.setCursorVisible(false);
+    ::core::tui::Canvas lines{scratch, {.x = 0, .y = 0, .width = whole, .height = height}, canvas.theme()};
+    paintField(*_field, *this, actionable(), lines, _prominent);
+    auto const cursor = scratch.cursor();
+    bool const following = _field->focused() && scratch.cursorVisible();
+    if (!following) {
+        _firstColumn = 0;
+    } else if (cursor.x <= _firstColumn) {
+        _firstColumn = std::max(0, cursor.x - 1);
+    } else if (cursor.x >= _firstColumn + width - 1) {
+        // One cell stays free past the cursor for the mark of a line that goes on.
+        _firstColumn = cursor.x - width + 2;
+    }
+    _firstColumn = std::clamp(_firstColumn, 0, whole - width);
+    auto const holdsText = [&scratch](int row, int from, int to) {
+        for (int col = from; col < to; ++col) {
+            auto const* const cell = scratch.cellAt({.x = col, .y = row});
+            if (cell != nullptr && (cell->isContinuation() || cell->grapheme != " ")) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto const marked = canvas.theme().textMuted;
+    for (int row = 0; row < height; ++row) {
+        for (int col = 0; col < width; ++col) {
+            auto const* const from = scratch.cellAt({.x = _firstColumn + col, .y = row});
+            if (from == nullptr || from->isContinuation()) {
+                continue;
+            }
+            canvas.putString(row, col, from->grapheme, from->style);
+        }
+        if (holdsText(row, 0, _firstColumn)) {
+            canvas.putString(row, 0, "‹", marked);
+        }
+        if (holdsText(row, _firstColumn + width, whole)) {
+            canvas.putString(row, width - 1, "›", marked);
+        }
+    }
+    if (following) {
+        canvas.setCursor(cursor.y, cursor.x - _firstColumn);
+    }
 }
 
 void TextInputImpl::edited() {
@@ -530,7 +640,23 @@ void TextInputImpl::left() {
     }
 }
 
-void DateTimeInputImpl::setPattern(std::string_view pattern) { assign(_pattern, pattern); }
+// The text is read as the old pattern wrote it and written in the new one, which could not read it.
+void DateTimeInputImpl::setPattern(std::string_view pattern) {
+    if (pattern == _pattern) {
+        return;
+    }
+    auto const text = _field->text();
+    auto const shown = text.empty() ? std::nullopt : instantOf(text);
+    _pattern = pattern;
+    if (shown) {
+        _field->setText(shownOf(*shown));
+        _field->clearUndoHistory();
+        if (shown == _committed) {
+            _committed = instantOf(_field->text());
+        }
+    }
+    refresh();
+}
 
 std::string DateTimeInputImpl::shownOf(morph::time::DateTime instant) const {
     if (_pattern.empty()) {
@@ -576,6 +702,22 @@ void DateTimeInputImpl::paintControl(::core::tui::Canvas& canvas) {
     auto control = paintCaption(canvas);
     paintElidedField(*_field, *this, actionable(), control, false, true, marksWidth());
     paintMarks(control);
+}
+
+void DateTimeInputImpl::settleEdit(bool keep) {
+    if (keep) {
+        left();
+        return;
+    }
+    _invalid = false;
+    _field->setText(_committed ? shownOf(*_committed) : std::string{});
+    refresh();
+}
+
+void DateTimeInputImpl::startEdit(std::string_view text) {
+    _invalid = false;
+    _field->setText(std::string{text});
+    refresh();
 }
 
 void DateTimeInputImpl::edited() { _invalid = false; }
@@ -684,13 +826,16 @@ void FilePickerImpl::setPath(std::string_view path) {
 void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) { _onPicked = std::move(onPicked); }
 
 ::core::tui::Size FilePickerImpl::controlSize() const {
-    return {.width = std::max(30, displayWidth(_field->prompt()) + displayWidth(_field->text()) + 1), .height = 1};
+    int const text = displayWidth(_field->prompt()) + displayWidth(_field->text()) + 1;
+    return {.width = std::max(30, text + marksWidth()), .height = 1};
 }
 
 std::string FilePickerImpl::probeText() const { return std::string{_field->text()}; }
 
 void FilePickerImpl::paintControl(::core::tui::Canvas& canvas) {
-    paintField(*_field, *this, actionable(), canvas);
+    auto path = canvas.subcanvas(
+        {.x = 0, .y = 0, .width = std::max(0, canvas.width() - marksWidth()), .height = canvas.height()});
+    paintField(*_field, *this, actionable(), path);
     paintMarks(canvas);
 }
 
@@ -705,6 +850,8 @@ void FilePickerImpl::left() {
 void FilePickerImpl::pick() {
     std::string path{_field->text()};
     if (path.empty()) {
+        // No path is no pick: the field goes back to the one it stands for.
+        setPath(std::string{_committed});
         return;
     }
     _committed = path;

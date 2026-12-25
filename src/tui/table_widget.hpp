@@ -227,6 +227,8 @@ public:
     void setOnSelectRange(
         std::function<void(std::size_t anchorRow, std::size_t focusRow, ui::SelectionChange)> handler) override;
     void scrollToRow(std::size_t viewRow) override;
+    /// The highlighted row draws `»` in the gutter's cursor cell while it is not the cursor's.
+    void setHighlightedRow(std::optional<std::size_t> viewRow) override;
     /// Throws std::logic_error when @p row is not one of this table's rows.
     void setCellColumn(ui::Widget& row, ui::Widget& cell, std::optional<std::size_t> column) override;
     /// Moves the view sideways to @p scrollX cells into the columns, kept within them, and reports the columns in
@@ -235,9 +237,13 @@ public:
     /// Reports the columns, then the rows, in view, each when it changed since it was last reported. `fit` calls it
     /// before a frame's layout for a table whose last frame found them changed.
     void reportRanges();
+    /// Looks whether the focus is still inside the table and on show, and has `fit` report it when it left.
+    void noteFocus();
     /// The positions among `children()` of the rows the table marks as selected, ascending.
     [[nodiscard]] std::vector<std::size_t> markedRows() const;
     [[nodiscard]] bool wantsFocus() const override { return true; }
+    [[nodiscard]] std::optional<int> focusRow() const override;
+    [[nodiscard]] bool ownKeysFirst() const override { return _headerFocus.has_value() && hasFocus(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
@@ -292,7 +298,8 @@ private:
     [[nodiscard]] std::vector<::core::tui::Rect> spanAreas(::core::tui::Size size,
                                                            std::vector<::core::tui::Rect>* blocks = nullptr) const;
     /// The origin row of the spanning cell at @p cell, or null.
-    [[nodiscard]] WidgetBase* spanOriginAt(::core::tui::Point cell) const;
+    [[nodiscard]] WidgetBase* spanOriginAt(::core::tui::Point cell,
+                                           std::optional<std::size_t>* column = nullptr) const;
     /// The cells before the first column: the marks, and the select column's box when it is drawn.
     [[nodiscard]] int gutter() const noexcept;
     /// The header's box: `[x]` while every shown row is selected, `[-]` while some are, `[ ]` while none are.
@@ -317,14 +324,33 @@ private:
     [[nodiscard]] std::optional<std::size_t> visiblePlace(std::size_t column) const;
     /// Acts on a click on the group line at column @p x: a group's filter button.
     void clickGroups(int x);
+    /// Where the laid-out table's first cell is on the screen, which may be outside what is drawn of it.
+    [[nodiscard]] ::core::tui::Point origin() const;
     /// Draws the group line above the headers.
     void paintGroups(::core::tui::Canvas& canvas, std::vector<DrawnColumn> const& columns) const;
     /// Draws each band run on its level's line, over the drawn columns at the visible places it names.
     void paintBands(::core::tui::Canvas& canvas, std::vector<DrawnColumn> const& columns) const;
     /// The keys of a focused header; Ignored for any other key, which then goes on outwards.
     [[nodiscard]] ::core::tui::EventResult headerKey(::core::tui::KeyEvent const& key);
+    /// The column under @p x of a row of a source table whose cells report clicks, or none.
+    [[nodiscard]] std::optional<std::size_t> clickedColumn(WidgetBase const* row, int x) const;
+    /// Selects every row of a source table: through the select-all handler when it has one, else as a range from the
+    /// first row, which becomes the anchor.
+    void selectSource();
+    /// Forgets that a detail was asked for of the row with @p rowKey.
+    void forgetAskedDetail(std::optional<ui::Key> const& rowKey);
+    /// Where the open menu belongs now, in screen cells.
+    [[nodiscard]] ::core::tui::Rect menuAnchor() const;
+    /// Moves the cursor to the row that holds the focused control; false when none does.
+    bool cursorToFocusedRow();
     /// Focuses the header of the chain's first key, or the first visible column.
     void focusHeader();
+    /// The header's focus goes, and the group line's with it: the keys act on the rows.
+    void leaveHeader();
+    /// A key while a group's filter button has the focus.
+    [[nodiscard]] ::core::tui::EventResult groupKey(::core::tui::KeyEvent const& key);
+    /// Scrolls the columns over a source so that @p column is in view.
+    void revealColumn(std::size_t column);
     /// Opens the menu of @p column's header, or the table's menu, below its place on the header line.
     void openMenu(std::optional<std::size_t> column);
     /// Opens the menu of @p row's cell in @p column below the cell, after making the row the selection alone when it
@@ -428,6 +454,25 @@ private:
     void clampView();
     /// Has the next frame report the ranges in view, when they changed.
     void reportBeforeNextFrame();
+    /// @brief Whether the mount realizes only the rows in view of a table without a source.
+    [[nodiscard]] bool windowedRows() const noexcept;
+    /// @brief Asks the mount for a windowed table's rows now, before a key or the wheel moves onto them.
+    /// @param first The first row, by its place in the whole table.
+    /// @param count How many.
+    /// @return `false` when the handler destroyed this table.
+    [[nodiscard]] bool revealRows(std::size_t first, std::size_t count);
+    /// Whether the row a key moves to, or acts on, in a windowed table without a source has its row widget.
+    enum class WindowMove : std::uint8_t {
+        Realized,  ///< It has, or the table is not windowed: the key acts now.
+        Awaited    ///< It is asked for, and the cursor goes there with it: the key is done.
+    };
+    /// @brief Has the row a key moves onto realized, in a windowed table without a source.
+    /// @param key The key.
+    /// @return `Awaited` also when the handler destroyed this table.
+    [[nodiscard]] WindowMove moveInWindow(::core::tui::KeyEvent const& key);
+    /// @brief Whether the rows in view are others than those last reported, so they are to be reported.
+    /// @return True when they are.
+    [[nodiscard]] bool rowsDue() const;
     /// The columns whose measure grew past what was last reported, with the measure to report.
     [[nodiscard]] std::vector<std::pair<std::size_t, ui::ColumnMeasure>> grownMeasures() const;
     /// Draws the status line on the last line.
@@ -462,6 +507,8 @@ private:
     bool _markGutter = false;
     std::unordered_map<WidgetBase const*, std::vector<ui::RowSpan>> _spans;  ///< Each row's effective spans.
     std::vector<SpanPlace> _plan;                                            ///< The spanning cells, as last planned.
+    /// Whether the last pass lifted or covered cells: a plan forgotten with a row still leaves its cells to put back.
+    bool _cellsMoved = false;
     std::unordered_map<WidgetBase const*, int> _extraLines;  ///< The lines a spanning cell adds to its last row.
     std::vector<ui::Key> _selection;  ///< The keys requested or selected by the user, in that order.
     /// Every key of a windowed table's data, in row order, as `setExistingKeys` told it; empty below its threshold.
@@ -486,6 +533,7 @@ private:
     /// The first click of a possible double click.
     struct LastClick {
         WidgetBase const* row = nullptr;           ///< The row clicked; null for none.
+        std::optional<std::size_t> column;         ///< The column of the cell clicked, where a cell reports a click.
         std::chrono::steady_clock::time_point at;  ///< When.
     };
     LastClick _lastClick;
@@ -509,12 +557,24 @@ private:
     std::function<void(std::size_t)> _onGroupFilter;
     std::function<void()> _onCopy;
     std::optional<std::size_t> _headerFocus;  ///< The focused header's column; none while the rows have the focus.
+    std::optional<std::size_t> _groupFocus;   ///< The group whose filter button has the header's focus, if one has.
+    /// What the open menu is of: a cell, a column's header, or the table itself.
+    struct MenuPlace {
+        std::optional<ui::Key> row;
+        std::optional<std::size_t> column;
+    };
+    MenuPlace _menuAt;
+    int _lastViewport = 0;  ///< The width the columns that scroll had in the last frame, over a source.
     MenuPopup _menuPopup{*this};
 
     /// Whether the rows come from a `TableSource`: the mount places each row by its view index and each cell by its
     /// column.
     bool _source = false;
     std::size_t _total = 0;                                        ///< The rows of the view.
+    std::optional<std::size_t> _highlighted;                       ///< The view row a linked view highlights.
+    std::size_t _windowFirst = 0;                                  ///< The first realized row of a windowed table.
+    std::size_t _windowCount = 0;                                  ///< How many of its rows are realized.
+    std::optional<std::size_t> _awaitedRow;                        ///< The row the cursor goes to once it is realized.
     std::unordered_map<WidgetBase const*, std::size_t> _viewRows;  ///< Each realized row's view index.
     /// Each row's cells' columns, by `setCellColumn`; none for a pooled cell.
     std::unordered_map<WidgetBase const*, std::unordered_map<WidgetBase const*, std::optional<std::size_t>>>

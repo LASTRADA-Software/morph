@@ -6,6 +6,7 @@
 #include <core/tui/Buffer.hpp>
 #include <core/tui/Cell.hpp>
 #include <core/tui/HoverState.hpp>
+#include <core/tui/InputField.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
 #include <core/tui/Screen.hpp>
@@ -105,14 +106,38 @@ WidgetBase const& WidgetBase::of(ui::Widget const& widget) {
 // Last, as the focus following a dialog may run a handler (a field committing as it loses the focus) that destroys
 // this widget.
 void WidgetBase::applyVisible(bool visible) {
+    if (!visible && !completeEdit()) {
+        return;
+    }
     _userVisible = visible;
     syncVisible();
     followDialogs(*_context);
 }
 
 void WidgetBase::setStructuralVisible(bool visible) {
+    if (!visible && !completeEdit()) {
+        return;
+    }
     _structuralVisible = visible;
     syncVisible();
+}
+
+// A field out of reach reports nothing more, so what was typed is completed while it can still be reached.
+bool WidgetBase::completeEdit() {
+    auto* const focused = _context->screen != nullptr ? _context->screen->focusedComponent() : nullptr;
+    if (_view == nullptr || focused == nullptr || !isWithin(focused, *_view)) {
+        return true;
+    }
+    auto* const field = dynamic_cast<::core::tui::InputField*>(focused);
+    if (field == nullptr) {
+        return true;
+    }
+    WidgetBase* alive = this;
+    auto* const context = _context;
+    context->watches.push_back(&alive);
+    field->onBlur();
+    std::erase(context->watches, &alive);
+    return alive != nullptr;
 }
 
 void WidgetBase::syncVisible() {
@@ -126,6 +151,9 @@ void WidgetBase::syncVisible() {
 }
 
 void WidgetBase::applyEnabled(bool enabled) {
+    if (!enabled && !completeEdit()) {
+        return;
+    }
     _enabled = enabled;
     refresh();
     closeUnreachablePopups(*_context);
@@ -295,6 +323,12 @@ void dim(::core::tui::Buffer& buffer, ::core::tui::Rect area) {
 // A view whose drawn bounds are not a part of where it was laid out was not placed by a parent's area (an
 // overlay): it is drawn as it is.
 void WidgetBase::render(::core::tui::Canvas& canvas) {
+    // The buffer keeps the cursor of the last frame. It is hidden before anything is drawn, so only the field that
+    // has the focus shows it.
+    auto const shownRoot = std::ranges::find_if(_context->roots, [](WidgetBase const* root) { return root->shown(); });
+    if (shownRoot != _context->roots.end() && *shownRoot == this) {
+        canvas.buffer().setCursorVisible(false);
+    }
     auto const drawn = _view->screenBounds();
     auto const laidOut = laidOutBounds(*_view);
     if (drawn == laidOut || !laidOut.contains(drawn)) {
@@ -410,8 +444,22 @@ EventResult WidgetBase::dispatch(::core::tui::InputEvent const& event) {
         // A chord the widget declares comes before its own handling of the key: declaring it on this very node is
         // how an author says the key means something else here. Either handler may destroy the widget, so a handled
         // key returns at once.
+        bool const keysFirst = ownKeysFirst();
+        if (keysFirst) {
+            if (EventResult const result = key(*pressed); result != EventResult::Ignored) {
+                return result;
+            }
+            // A chord of one bare key, or one with Shift, is about the widget's content and not what has the focus.
+            auto const held = ::core::tui::withoutLockKeys(pressed->modifiers);
+            if (held == ::core::tui::Modifier::None || held == ::core::tui::Modifier::Shift) {
+                return EventResult::Ignored;
+            }
+        }
         if (EventResult const result = chord(*pressed); result != EventResult::Ignored) {
             return result;
+        }
+        if (keysFirst) {
+            return EventResult::Ignored;
         }
         // Inside a spotlight the card's chords come before this widget's own keys; Enter and Space stay its own.
         if (!isActivation(*pressed)) {
@@ -445,9 +493,28 @@ EventResult WidgetBase::chord(::core::tui::KeyEvent const& key) {
     }
     if (_onChord) {
         auto const handler = _onChord;
-        handler(*declared);
+        std::string const pressed = *declared;
+        // What is typed in the field the key came from is reported first, so a chord that saves saves it. Escape is
+        // how an edit is given up, so it reports nothing.
+        if (pressed != "Escape" && !_view->focused() && !completeEdit()) {
+            return EventResult::Handled;
+        }
+        handler(pressed);
     }
     return EventResult::Handled;
+}
+
+EventResult WidgetBase::outerChord(::core::tui::KeyEvent const& key) {
+    for (auto const* outer = view().parent(); outer != nullptr; outer = outer->parent()) {
+        auto* const widget = _context->ownerOf(outer);
+        if (widget == nullptr || !widget->actionable()) {
+            continue;
+        }
+        if (EventResult const result = widget->chord(key); result != EventResult::Ignored) {
+            return result;
+        }
+    }
+    return EventResult::Ignored;
 }
 
 // The focus is on an open spotlight's target, outside its box, and the target did not take the key: the card's chords
@@ -502,7 +569,18 @@ EventResult WidgetBase::spotlightChord(::core::tui::KeyEvent const& key) {
     return EventResult::Ignored;
 }
 
-void WidgetBase::takeFocus() { static_cast<void>(focusWidget(*_context, this)); }
+// A widget that takes no focus itself gives it to the first one inside it that does.
+void WidgetBase::takeFocus() {
+    WidgetBase* target = this;
+    if (!wantsFocus()) {
+        std::vector<::core::tui::Component*> inside;
+        collectFocusable(*this, inside);
+        if (!inside.empty()) {
+            target = _context->ownerOf(inside.front());
+        }
+    }
+    static_cast<void>(focusWidget(*_context, target));
+}
 
 void paintFieldMarks(::core::tui::Canvas& canvas, std::string_view marks) {
     if (marks.empty() || canvas.height() < 1) {
@@ -587,24 +665,51 @@ EventResult WidgetBase::pointer(::core::tui::MouseEvent const& mouse) {
     return {.x = bounds.x + mouse.x - 1, .y = bounds.y + mouse.y - 1};
 }
 
+// The innermost widget that has a menu takes the press. This widget is the one under the pointer, and it asks those
+// around it itself: core::tui bubbles the event with the coordinates of the view it hit, which say nothing to an
+// ancestor of where the pointer is in it.
+void WidgetBase::contextPressAt(::core::tui::Point point) {
+    for (auto const* outer = &view(); outer != nullptr; outer = outer->parent()) {
+        auto* const widget = _context->ownerOf(outer);
+        if (widget == nullptr || !widget->actionable()) {
+            continue;
+        }
+        auto const drawn = widget->view().screenBounds();
+        auto const cut = widget->drawShift();
+        if (widget->contextPress({.x = point.x - drawn.x + cut.x, .y = point.y - drawn.y + cut.y})) {
+            return;
+        }
+    }
+}
+
 // Any press ends an earlier gesture whose release never arrived, whether or not this widget takes the new one, and
 // the drag it started. A right press goes to `contextPress`. Handling a left press makes this view the screen's
 // pointer capture target, so the moves and the release that follow come here wherever the pointer goes. A widget with
 // a drag key arms a drag, and still takes the press as any other (a slider's thumb jumps to it).
+//
+// core::tui bubbles a press its first view ignored with that view's coordinates, so the first widget notes where on
+// the screen the press was, and one around it reads its own cell from there.
 EventResult WidgetBase::press(::core::tui::MouseEvent const& mouse) {
+    WidgetBase const* const first = std::exchange(_context->ignoredPress.widget, nullptr);
+    bool const bubbled = first != nullptr && first != this && isWithin(&first->view(), view());
+    auto const point = bubbled ? _context->ignoredPress.point : viewportCellOf(mouse);
     _context->endPress();
     // The right button opens a context menu where the widget has one; it starts no gesture, so its release clicks
     // nothing.
     if (mouse.button == 2) {
-        return actionable() && contextPress(cellOf(mouse)) ? EventResult::Handled : EventResult::Ignored;
+        contextPressAt(point);
+        return EventResult::Handled;
     }
     if (mouse.button != 0 || !actionable() || !(takesPress() || _dragKey)) {
+        if (_container != nullptr) {
+            _context->ignoredPress = {.widget = bubbled ? first : this, .point = point};
+        }
         return EventResult::Ignored;
     }
     _context->pressed = this;
     auto* const context = _context;
-    auto const cell = cellOf(mouse);
-    auto const point = viewportCellOf(mouse);
+    auto const bounds = _view->screenBounds();
+    ::core::tui::Point const cell{.x = point.x - bounds.x + _drawShift.x, .y = point.y - bounds.y + _drawShift.y};
     if (focusesOnPress()) {
         // Moving the focus may run a handler that destroys this widget; then `pressed` is cleared, nothing more of
         // the press happens and the release clicks nothing.
@@ -614,7 +719,10 @@ EventResult WidgetBase::press(::core::tui::MouseEvent const& mouse) {
         if (_dragKey) {
             context->drag->press(*this, *_dragKey, point);
         }
-        pressAt(cell);
+        _pressActs = actsAt(cell);
+        if (_pressActs) {
+            pressAt(cell);
+        }
     }
     return EventResult::Handled;
 }
@@ -632,7 +740,7 @@ EventResult WidgetBase::move(::core::tui::MouseEvent const& mouse) {
     }
     if (auto& drag = *_context->drag; drag.source() == this) {
         drag.move(viewportCellOf(mouse));
-    } else if (actionable()) {
+    } else if (actionable() && _pressActs) {
         dragTo(cellOf(mouse));
     }
     return EventResult::Handled;
@@ -661,13 +769,19 @@ EventResult WidgetBase::release(::core::tui::MouseEvent const& mouse) {
         for (auto* holder = container(); holder != nullptr; holder = holder->container()) {
             if (holder->takesPress() && holder->actionable()) {
                 auto const held = holder->view().screenBounds();
-                holder->clickWith({.x = bounds.x + cell.x - held.x, .y = bounds.y + cell.y - held.y}, mouse.modifiers);
+                auto const cut = holder->drawShift();
+                ::core::tui::Point const at{.x = bounds.x + cell.x - held.x + cut.x,
+                                            .y = bounds.y + cell.y - held.y + cut.y};
+                if (holder->actsAt(at)) {
+                    holder->clickWith(at, mouse.modifiers);
+                }
                 return EventResult::Handled;
             }
         }
     }
-    if (inside && actionable()) {
-        clickWith({.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y}, mouse.modifiers);
+    ::core::tui::Point const at{.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y};
+    if (inside && actionable() && actsAt(at)) {
+        clickWith(at, mouse.modifiers);
     }
     return EventResult::Handled;
 }
@@ -1075,6 +1189,26 @@ std::vector<std::string_view> splitLines(std::string_view text) {
     }
 }
 
+std::string printable(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t at = 0; at < text.size(); ++at) {
+        char const letter = text.at(at);
+        if (letter == '\r' && at + 1 < text.size() && text.at(at + 1) == '\n') {
+            continue;
+        }
+        bool const control = static_cast<unsigned char>(letter) < 0x20 && letter != '\n';
+        out += control ? ' ' : letter;
+    }
+    return out;
+}
+
+std::string oneRow(std::string_view text) {
+    std::string out = printable(text);
+    std::ranges::replace(out, '\n', ' ');
+    return out;
+}
+
 int displayWidth(std::string_view text) { return ::core::tui::stringWidth(text); }
 
 std::string elidedLine(std::string_view line, int width) {
@@ -1184,19 +1318,32 @@ bool isActivation(::core::tui::KeyEvent const& key) noexcept {
 
 // A subtree whose root is not actionable has no actionable widget in it, so the walk does not descend into it.
 void collectFocusable(WidgetBase& root, std::vector<::core::tui::Component*>& out) {
-    std::vector<WidgetBase*> pending{&root};
+    struct Pending {
+        WidgetBase* widget;
+        bool entered;  ///< Whether the widgets in it are listed, and it comes after them.
+    };
+    std::vector<Pending> pending{{.widget = &root, .entered = false}};
     while (!pending.empty()) {
-        auto* const widget = pending.back();
+        auto const [widget, entered] = pending.back();
         pending.pop_back();
+        if (entered) {
+            out.push_back(&widget->view());
+            continue;
+        }
         if (!widget->actionable()) {
             continue;
         }
         if (widget->wantsFocus()) {
-            out.push_back(&widget->view());
+            if (widget->focusesLast()) {
+                pending.push_back({.widget = widget, .entered = true});
+            } else {
+                out.push_back(&widget->view());
+            }
         }
         if (auto const* const container = dynamic_cast<ContainerBase const*>(widget)) {
-            auto const children = container->children();
-            pending.insert(pending.end(), children.rbegin(), children.rend());
+            for (WidgetBase* const child : container->children() | std::views::reverse) {
+                pending.push_back({.widget = child, .entered = false});
+            }
         }
     }
 }
@@ -1269,6 +1416,18 @@ void reportWindowRanges(Context& context, std::vector<TableImpl*> const& tables)
 
 }  // namespace
 
+void blankCutCells(::core::tui::Buffer& buffer, ::core::tui::Rect area) {
+    for (int row = area.y; row < area.y + area.height; ++row) {
+        if (auto* const before = buffer.cellAt({.x = area.x - 1, .y = row}); before != nullptr && before->width == 2) {
+            before->reset(before->style);
+        }
+        if (auto* const after = buffer.cellAt({.x = area.x + area.width, .y = row});
+            after != nullptr && after->isContinuation()) {
+            after->reset(after->style);
+        }
+    }
+}
+
 // A root view's own bounds are enough: hit-testing descends only into a view whose bounds hold the point, and a
 // root that is drawn empties those of its descendants itself (see View). A frame is no widget's view, so its
 // descendants are emptied here.
@@ -1276,6 +1435,10 @@ void fit(Context& context) {
     auto& screen = *context.screen;
     if (context.pressed != nullptr && screen.pointerCapture() != &context.pressed->view()) {
         context.endPress();
+    }
+    context.reportEndedPresses();
+    for (auto* const table : std::vector<TableImpl*>{context.focusedTables}) {
+        table->noteFocus();
     }
     // The rows and columns a table's last frame found in view, reported before any size is asked: the mount realizes
     // them here, outside a frame's drawing. The list is taken first, so a report that asks for another frame adds
@@ -1399,6 +1562,10 @@ bool focusWidget(Context& context, WidgetBase* target) {
     auto* const screen = context.screen;
     if (target != nullptr && screen->focusedComponent() == &target->view()) {
         return true;
+    }
+    // One that cannot take the focus leaves it where it is.
+    if (target != nullptr && (!target->focusable() || target->blockedByDialog())) {
+        return false;
     }
     auto* const alive = blurWatching(context, target);
     if (alive == nullptr || !alive->focusable()) {

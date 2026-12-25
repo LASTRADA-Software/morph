@@ -31,6 +31,9 @@ void CollapsibleImpl::setHeader(ui::Widget& header) {
 }
 
 void CollapsibleImpl::setOpen(bool open) {
+    if (!open && !completeEdit()) {
+        return;
+    }
     _open = open;
     syncChildren();
 }
@@ -75,11 +78,16 @@ void CollapsibleImpl::syncChildren() {
         titleRow += 1 + requestedSize(*_header).width;
     }
     if (!_open) {
-        return {.width = titleRow, .height = 1};
+        return {.width = titleRow, .height = headRows()};
     }
     auto const inner = body();
     auto const content = stackNaturalSize(inner, ui::Axis::Vertical, 0);
-    return {.width = std::max(titleRow, content.width), .height = 1 + content.height};
+    return {.width = std::max(titleRow, content.width), .height = headRows() + content.height};
+}
+
+// The title takes one row; a header field with a caption takes as many as it asks for.
+int CollapsibleImpl::headRows() const {
+    return _header != nullptr && _header->shown() ? std::max(1, requestedSize(*_header).height) : 1;
 }
 
 std::vector<::core::tui::Rect> CollapsibleImpl::childAreas(::core::tui::Size size) const {
@@ -87,15 +95,17 @@ std::vector<::core::tui::Rect> CollapsibleImpl::childAreas(::core::tui::Size siz
     auto const inner = body();
     std::vector<::core::tui::Rect> bodyAreas;
     if (_open) {
-        bodyAreas = stackAreas(inner, {.x = 0, .y = 1, .width = size.width, .height = std::max(0, size.height - 1)},
-                               StackSpec{.axis = ui::Axis::Vertical});
+        int const top = headRows();
+        bodyAreas =
+            stackAreas(inner, {.x = 0, .y = top, .width = size.width, .height = std::max(0, size.height - top)},
+                       StackSpec{.axis = ui::Axis::Vertical});
     }
     std::size_t next = 0;
     std::size_t index = 0;
     for (auto const* const child : children()) {
         if (child == _header) {
             int const left = displayWidth(heading()) + 1;
-            areas.at(index) = {.x = left, .y = 0, .width = std::max(0, size.width - left), .height = 1};
+            areas.at(index) = {.x = left, .y = 0, .width = std::max(0, size.width - left), .height = headRows()};
         } else if (next < bodyAreas.size()) {
             areas.at(index) = bodyAreas.at(next++);
         }
@@ -147,9 +157,7 @@ int SplitterImpl::along(::core::tui::Point cell) const noexcept {
 }
 
 // The pane at @p index; a span has no checked access before C++26.
-WidgetBase const* SplitterImpl::paneAt(std::size_t index) const {
-    return *std::next(children().begin(), static_cast<std::ptrdiff_t>(index));
-}
+WidgetBase const* SplitterImpl::paneAt(std::size_t index) const { return shownPanes().at(index); }
 
 // The bounds of a pane along the splitter's axis.
 layout::Bounds SplitterImpl::boundsOfPane(WidgetBase const& pane) const {
@@ -158,28 +166,47 @@ layout::Bounds SplitterImpl::boundsOfPane(WidgetBase const& pane) const {
                                          : layout::boundsOf(hints.minHeight, hints.maxHeight);
 }
 
+std::vector<WidgetBase*> SplitterImpl::shownPanes() const {
+    std::vector<WidgetBase*> panes;
+    std::ranges::copy_if(children(), std::back_inserter(panes), [](WidgetBase const* pane) { return pane->shown(); });
+    return panes;
+}
+
+std::vector<int> SplitterImpl::shownSizes() const {
+    std::vector<int> sizes;
+    if (_sizes.size() == children().size()) {
+        for (auto const [pane, size] : std::views::zip(children(), _sizes)) {
+            if (pane->shown()) {
+                sizes.push_back(size);
+            }
+        }
+    }
+    return sizes;
+}
+
 // The sizes asked for, each at least a cell and within its pane's bounds, the last pane taking what is left or giving
 // up what does not fit. Without sizes, or with a count other than the panes', each pane is placed by its own sizing
 // along a horizontal splitter (content counts as a stretch of weight 1, a percent as a share of the whole width, the
 // handles included) and equally along a vertical one, each within its bounds and at least a cell.
 std::vector<int> SplitterImpl::layoutExtents(int total) const {
-    auto const panes = children().size();
+    auto const panes = shownPanes().size();
     if (panes == 0) {
         return {};
     }
     int const handles = static_cast<int>(panes) - 1;
-    return _sizes.size() != panes ? extentsBySizing(total) : extentsBySizes(std::max(0, total - handles));
+    return shownSizes().empty() ? extentsBySizing(total) : extentsBySizes(std::max(0, total - handles));
 }
 
 // Each pane placed by its own sizing; @p total is the splitter's whole length, of which the handles take a cell each.
 std::vector<int> SplitterImpl::extentsBySizing(int total) const {
-    auto const panes = children().size();
+    auto const shown = shownPanes();
+    auto const panes = shown.size();
     int const room = std::max(0, total - (static_cast<int>(panes) - 1));
     std::vector<layout::Item> items;
     items.reserve(panes);
     std::vector<std::size_t> sharing;
     bool stretches = false;
-    for (auto const* pane : children()) {
+    for (auto const* pane : shown) {
         ui::Sizing sizing = ui::Sizing::stretch(1);
         if (_axis == ui::Axis::Horizontal) {
             sizing = pane->layout().width;
@@ -238,28 +265,42 @@ void SplitterImpl::evenOutShares(std::vector<layout::Item> const& items, std::ve
 
 // The sizes asked for, each within its pane's bounds, the last pane taking what is left.
 std::vector<int> SplitterImpl::extentsBySizes(int room) const {
-    auto const panes = children().size();
+    auto const sizes = shownSizes();
+    auto const panes = sizes.size();
     std::vector<int> extents(panes, 0);
     int used = 0;
     for (std::size_t index = 0; index + 1 < panes; ++index) {
         // Room is left for every pane after this one, a cell each.
-        int const most = std::max(1, room - used - 1);
+        int const most = std::max(1, room - used - static_cast<int>(panes - 1 - index));
         layout::Bounds const bounds = boundsOfPane(*paneAt(index));
         int const low = std::min(bounds.minimum, most);
         extents.at(index) =
-            std::clamp(std::clamp(_sizes.at(index), 1, most), low, std::max(low, std::min(bounds.maximum, most)));
+            std::clamp(std::clamp(sizes.at(index), 1, most), low, std::max(low, std::min(bounds.maximum, most)));
         used += extents.at(index);
     }
-    extents.back() = std::max(0, room - used);
+    int last = std::max(0, room - used);
+    layout::Bounds const bounds = boundsOfPane(*paneAt(panes - 1));
+    // What the last pane lacks of its minimum, or has past its maximum, the panes before it give or take, the nearest
+    // first and each within its own bounds.
+    for (std::size_t index = panes - 1; index-- > 0 && (last < bounds.minimum || last > bounds.maximum);) {
+        layout::Bounds const own = boundsOfPane(*paneAt(index));
+        int const spare = last < bounds.minimum
+                              ? -std::clamp(extents.at(index) - std::max(1, own.minimum), 0, bounds.minimum - last)
+                              : std::clamp(own.maximum - extents.at(index), 0, last - bounds.maximum);
+        extents.at(index) += spare;
+        last -= spare;
+    }
+    extents.back() = last;
     return extents;
 }
 
 ::core::tui::Size SplitterImpl::measureNatural() const {
     auto const content = summedNaturalSize(children(), _axis, 1);
-    if (_sizes.size() != children().size() || _sizes.empty()) {
+    auto const sizes = shownSizes();
+    if (sizes.empty()) {
         return content;
     }
-    int const along = std::accumulate(_sizes.begin(), _sizes.end(), 0) + static_cast<int>(_sizes.size()) - 1;
+    int const along = std::accumulate(sizes.begin(), sizes.end(), 0) + static_cast<int>(sizes.size()) - 1;
     return _axis == ui::Axis::Horizontal ? ::core::tui::Size{.width = along, .height = content.height}
                                          : ::core::tui::Size{.width = content.width, .height = along};
 }
@@ -268,9 +309,15 @@ std::vector<::core::tui::Rect> SplitterImpl::childAreas(::core::tui::Size size) 
     bool const across = _axis == ui::Axis::Horizontal;
     _extents = layoutExtents(across ? size.width : size.height);
     std::vector<::core::tui::Rect> areas;
-    areas.reserve(_extents.size());
+    areas.reserve(children().size());
     int start = 0;
-    for (int const extent : _extents) {
+    std::size_t shown = 0;
+    for (auto const* pane : children()) {
+        if (!pane->shown()) {
+            areas.emplace_back();
+            continue;
+        }
+        int const extent = _extents.at(shown++);
         areas.push_back(across ? ::core::tui::Rect{.x = start, .y = 0, .width = extent, .height = size.height}
                                : ::core::tui::Rect{.x = 0, .y = start, .width = size.width, .height = extent});
         start += extent + 1;
@@ -280,19 +327,24 @@ std::vector<::core::tui::Rect> SplitterImpl::childAreas(::core::tui::Size size) 
 
 void SplitterImpl::paint(::core::tui::Canvas& canvas) {
     auto const areas = childAreas(canvas.size());
-    auto const& style = _dragging ? canvas.theme().textAccent : canvas.theme().textMuted;
+    std::size_t const handles = _extents.empty() ? 0 : _extents.size() - 1;
+    std::size_t const held = std::min(_handle, handles == 0 ? 0 : handles - 1);
     bool const across = _axis == ui::Axis::Horizontal;
-    for (std::size_t index = 0; index + 1 < areas.size(); ++index) {
-        auto const& pane = areas.at(index);
+    int handle = 0;
+    for (std::size_t index = 0; index + 1 < _extents.size(); ++index) {
+        handle += _extents.at(index);
+        bool const marked = _dragging || (hasFocus() && index == held);
+        auto const& style = marked ? canvas.theme().textAccent : canvas.theme().textMuted;
         if (across) {
             for (int row = 0; row < canvas.height(); ++row) {
-                canvas.putString(row, pane.x + pane.width, "│", style);
+                canvas.putString(row, handle, "│", style);
             }
         } else {
             for (int col = 0; col < canvas.width(); ++col) {
-                canvas.putString(pane.y + pane.height, col, "─", style);
+                canvas.putString(handle, col, "─", style);
             }
         }
+        ++handle;
     }
     placeChildren(areas);
 }
@@ -322,6 +374,51 @@ void SplitterImpl::dragTo(::core::tui::Point cell) {
     for (std::size_t pane = 0; pane < index; ++pane) {
         before += _extents.at(pane) + 1;
     }
+    _moved = moveHandle(index, along(cell) - before) || _moved;
+}
+
+// The handle's arrows move it a cell, Home and End as far as it goes; with several, the arrows across choose one.
+EventResult SplitterImpl::key(::core::tui::KeyEvent const& key) {
+    bool const plain =
+        ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None && key.codepoint == 0;
+    if (!hasFocus() || !plain || _extents.size() < 2) {
+        return EventResult::Ignored;
+    }
+    bool const across = _axis == ui::Axis::Horizontal;
+    std::size_t const handles = _extents.size() - 1;
+    _handle = std::min(_handle, handles - 1);
+    int const now = _extents.at(_handle);
+    std::optional<int> wanted;
+    using ::core::tui::KeyCode;
+    if (key.key == (across ? KeyCode::Left : KeyCode::Up)) {
+        wanted = now - 1;
+    } else if (key.key == (across ? KeyCode::Right : KeyCode::Down)) {
+        wanted = now + 1;
+    } else if (key.key == KeyCode::Home) {
+        wanted = 0;
+    } else if (key.key == KeyCode::End) {
+        wanted = now + _extents.at(_handle + 1);
+    } else if (key.key == (across ? KeyCode::Up : KeyCode::Left) && _handle > 0) {
+        --_handle;
+        refresh();
+        return EventResult::Handled;
+    } else if (key.key == (across ? KeyCode::Down : KeyCode::Right) && _handle + 1 < handles) {
+        ++_handle;
+        refresh();
+        return EventResult::Handled;
+    } else {
+        return EventResult::Ignored;
+    }
+    if (moveHandle(_handle, *wanted) && _onResize) {
+        // Copies: the handler may destroy this splitter.
+        auto sizes = _sizes;
+        auto const handler = _onResize;
+        handler(std::move(sizes));
+    }
+    return EventResult::Handled;
+}
+
+bool SplitterImpl::moveHandle(std::size_t index, int wanted) {
     int const pair = _extents.at(index) + _extents.at(index + 1);
     // The handle stays where both panes keep their bounds; where those leave no room it does not move.
     layout::Bounds const lead = boundsOfPane(*paneAt(index));
@@ -330,18 +427,24 @@ void SplitterImpl::dragTo(::core::tui::Point cell) {
         std::max({1, lead.minimum, trail.maximum == std::numeric_limits<int>::max() ? 1 : pair - trail.maximum});
     int const most = std::min({std::max(1, pair - 1), lead.maximum, pair - trail.minimum});
     if (least > most) {
-        return;
+        return false;
     }
-    int const first = std::clamp(along(cell) - before, least, most);
+    int const first = std::clamp(wanted, least, most);
     if (first == _extents.at(index)) {
-        return;
+        return false;
     }
-    _sizes = _extents;
-    _sizes.at(index) = first;
-    _sizes.at(index + 1) = pair - first;
-    _extents = _sizes;
-    _moved = true;
+    _extents.at(index) = first;
+    _extents.at(index + 1) = pair - first;
+    // A hidden pane keeps the size it was given, for when it is shown again.
+    _sizes.resize(children().size(), 1);
+    std::size_t shown = 0;
+    for (auto const [pane, size] : std::views::zip(children(), _sizes)) {
+        if (pane->shown()) {
+            size = _extents.at(shown++);
+        }
+    }
     refresh();
+    return true;
 }
 
 bool SplitterImpl::pressEnded() {
@@ -352,7 +455,7 @@ bool SplitterImpl::pressEnded() {
     if (!moved) {
         return false;
     }
-    auto sizes = _extents;
+    auto sizes = _sizes;
     auto const handler = _onResize;
     if (handler) {
         handler(std::move(sizes));
@@ -389,10 +492,20 @@ namespace {
         return uri;
     }
     std::string_view rest = std::string_view{uri}.substr(kScheme.size());
-    if (auto const slash = rest.find('/'); slash != std::string_view::npos) {
-        rest = rest.substr(slash);  // A host before the path (`file://localhost/...`) is not part of it.
-    }
     std::string path;
+    if (auto const slash = rest.find('/'); slash != std::string_view::npos) {
+        // Another machine's share is `//host/share/...`; this machine's own name is not part of the path.
+        std::string_view const host = rest.substr(0, slash);
+        if (!host.empty() && host != "localhost") {
+            path = "//" + std::string{host};
+        }
+        rest = rest.substr(slash);
+        bool const drive =
+            rest.size() >= 3 && rest.at(2) == ':' && lowered(rest.at(1)) >= 'a' && lowered(rest.at(1)) <= 'z';
+        if (path.empty() && drive) {
+            rest.remove_prefix(1);  // `/C:/data` names a drive, which no slash comes before.
+        }
+    }
     for (std::size_t index = 0; index < rest.size(); ++index) {
         if (rest.at(index) == '%' && index + 2 < rest.size()) {
             int const high = hexValue(rest.at(index + 1));
@@ -417,6 +530,8 @@ std::vector<std::string> parsePastedPaths(std::string_view text) {
     bool inPath = false;
     // A token that starts with a drive letter or `\\` is a Windows path, whose backslashes are separators.
     bool windows = false;
+    // A quote means something only in a path that begins with one: elsewhere it is a letter of the name.
+    bool quoted = false;
     char quote = 0;
     auto const blank = [](char letter) { return letter == ' ' || letter == '\t' || letter == '\n' || letter == '\r'; };
     for (std::size_t index = 0; index < text.size(); ++index) {
@@ -433,10 +548,11 @@ std::vector<std::string> parsePastedPaths(std::string_view text) {
         if (!inPath && !blank(letter)) {
             bool const drive = ((letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z')) && next == ':';
             windows = drive || (letter == '\\' && next == '\\');
+            quoted = letter == '\'' || letter == '"';
         }
         // A backslash escapes only what a shell would have to escape in a path: a blank, a quote or a backslash.
         bool const escapes = !windows && (blank(next) || next == '\'' || next == '"' || next == '\\');
-        if (letter == '\'' || letter == '"') {
+        if (quoted && (letter == '\'' || letter == '"')) {
             quote = letter;
             inPath = true;
         } else if (letter == '\\' && escapes) {
@@ -526,11 +642,30 @@ std::vector<::core::tui::Rect> PageRegionImpl::childAreas(::core::tui::Size size
                       StackSpec{.axis = ui::Axis::Vertical});
 }
 
+namespace {
+
+/// The `…` in the corner of a region whose content does not fit. A component of its own, above the region's children,
+/// as they are drawn after the region itself. It takes no press.
+class CutMark final : public ::core::tui::Component {
+public:
+    void render(::core::tui::Canvas& canvas) override { canvas.putString(0, 0, "…", canvas.theme().textMuted); }
+};
+
+}  // namespace
+
+PageRegionImpl::PageRegionImpl(Context& context, ui::RegionGeometry const& geometry)
+    : TuiContainer{context}, _geometry{geometry}, _mark{std::make_unique<CutMark>()} {
+    adopt(makeView(*this));
+    _mark->setZIndex(1);
+    view().addChild(*_mark);
+}
+
 void PageRegionImpl::paint(::core::tui::Canvas& canvas) {
     placeChildren(childAreas(canvas.size()));
-    if (_overflow && canvas.height() > 0) {
-        canvas.putString(canvas.height() - 1, std::max(0, canvas.width() - 1), "…", canvas.theme().textMuted);
-    }
+    bool const marked = _overflow && canvas.height() > 0 && canvas.width() > 0;
+    _mark->setArea(marked
+                       ? ::core::tui::Rect{.x = canvas.width() - 1, .y = canvas.height() - 1, .width = 1, .height = 1}
+                       : ::core::tui::Rect{});
 }
 
 std::vector<PageImpl::Placed> PageImpl::place() const {
@@ -572,7 +707,10 @@ std::vector<::core::tui::Rect> PageImpl::childAreas(::core::tui::Size size) cons
     return areas;
 }
 
-bool PageImpl::wantsFocus() const { return _viewport < frameWidth() && ScrollViewport::wantsFocus(*this); }
+// A page not drawn yet has no width to be too narrow by: it takes the focus once a frame finds it scrolls.
+bool PageImpl::wantsFocus() const {
+    return _viewport > 0 && _viewport < frameWidth() && ScrollViewport::wantsFocus(*this);
+}
 
 void PageImpl::followFocus(::core::tui::Size viewport) {
     auto const* const focused = context().screen->focusedComponent();

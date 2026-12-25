@@ -56,7 +56,8 @@ StackImpl::WrappedLines StackImpl::wrappedLines(int width) const {
             continue;
         }
         ui::LayoutHints const& hints = child->layout();
-        layout::Bounds const bounds = layout::boundsOf(hints.minWidth, hints.maxWidth);
+        layout::Bounds bounds = layout::boundsOf(hints.minWidth, hints.maxWidth);
+        bounds.minimum = std::max(bounds.minimum, child->contentMinimumWidth());
         lines.shown.push_back(child);
         items.push_back(layout::Item{.sizing = hints.width,
                                      .natural = child->naturalSize().width,
@@ -91,6 +92,29 @@ void StackImpl::setCellSlots(std::vector<CellSlot> slots) {
         context().sizesChanged();
     }
     _slots = std::move(slots);
+}
+
+int leastColumnHeight(std::span<WidgetBase* const> children, int gap) {
+    int total = 0;
+    int count = 0;
+    for (WidgetBase* const& child : children) {
+        if (!child->shown()) {
+            continue;
+        }
+        ++count;
+        if (child->layout().height.kind == ui::Sizing::Kind::Stretch) {
+            auto const* const stack = dynamic_cast<StackImpl const*>(child);
+            total += child->layout().minHeight.value_or(stack != nullptr ? stack->leastHeight() : 0);
+        } else {
+            total += stackNaturalSize(std::span{&child, 1}, ui::Axis::Vertical, 0).height;
+        }
+    }
+    return total + (std::max(0, count - 1) * gap);
+}
+
+int StackImpl::leastHeight() const {
+    return _axis == ui::Axis::Vertical && _slots.empty() ? leastColumnHeight(children(), _gap) + (2 * _paddingRows)
+                                                         : 0;
 }
 
 ::core::tui::Size StackImpl::measureNatural() const {
@@ -321,7 +345,8 @@ std::vector<::core::tui::Rect> SlotImpl::childAreas(::core::tui::Size size) cons
     return areas;
 }
 
-bool SlotImpl::wantsFocus() const { return scrolls(height()) && ScrollViewport::wantsFocus(*this); }
+// A slot not laid out yet has no height to be too low by: it takes the focus once a frame finds it scrolls.
+bool SlotImpl::wantsFocus() const { return height() > 0 && scrolls(height()) && ScrollViewport::wantsFocus(*this); }
 
 void SlotImpl::paint(::core::tui::Canvas& canvas) {
     if (scrolls(canvas.size().height)) {
@@ -337,10 +362,8 @@ void SlotImpl::paint(::core::tui::Canvas& canvas) {
 
 bool SlotImpl::wheel(int delta) { return scrolls(height()) && _scroller.wheel(*this, delta); }
 
-void SlotImpl::revealFocusedRow(int row) {
-    if (scrolls(height())) {
-        _scroller.revealRow(*this, row);
-    }
+std::optional<int> SlotImpl::revealRow(WidgetBase const& inner, int row) {
+    return scrolls(height()) ? _scroller.revealRow(*this, inner, row) : std::nullopt;
 }
 
 void SlotImpl::setScrollable(bool scrollable) {
@@ -352,24 +375,14 @@ void SlotImpl::setScrollable(bool scrollable) {
 
 int SlotImpl::height() const { return view().area().height; }
 
-// A child that stretches down fills the slot, so only content-height children scroll, and only once they are taller
-// than the slot; a stretching child whose `minHeight` is more than the slot is tall keeps that height instead, and
-// the slot scrolls it.
+// The slot scrolls once its content needs more rows than it has: a child that stretches down needs its `minHeight`,
+// or, without one, what its own content needs at least, and any other child its natural height.
 bool SlotImpl::scrolls(int height) const {
     if (!_scrollable) {
         return false;
     }
     int const padding = 2 * contentInsets().height;
-    bool stretches = false;
-    for (auto const* child : children()) {
-        if (child->shown() && child->layout().height.kind == ui::Sizing::Kind::Stretch) {
-            if (child->layout().minHeight.value_or(0) + padding > height) {
-                return true;
-            }
-            stretches = true;
-        }
-    }
-    return !stretches && stackNaturalSize(children(), ui::Axis::Vertical, 0).height + padding > height;
+    return leastColumnHeight(children(), 0) + padding > height;
 }
 
 void GridImpl::setColumns(int columns) { assign(_columns, columns); }
@@ -498,7 +511,9 @@ std::vector<::core::tui::Rect> GridImpl::childAreas(::core::tui::Size size) cons
         // Across a column of the grid the cell fills its width; in its row, the grid's or the cell's own
         // alignment places it.
         ui::LayoutHints const& hints = child->layout();
-        area.width = layout::crossExtent(hints.width, area.width, layout::boundsOf(hints.minWidth, hints.maxWidth));
+        layout::Bounds width = layout::boundsOf(hints.minWidth, hints.maxWidth);
+        width.minimum = std::max(width.minimum, child->contentMinimumWidth());
+        area.width = layout::crossExtent(hints.width, area.width, width);
         // A track places a cell drawn at its natural width at its start, centre or end; a spanning cell by its
         // first track.
         if (!_tracks.empty() && child->placedAcrossColumn()) {
@@ -545,6 +560,9 @@ void PanelImpl::setPadding(int padding) {
 void PanelImpl::setCollapsible(bool collapsible) { assign(_collapsible, collapsible); }
 
 void PanelImpl::setCollapsed(bool collapsed) {
+    if (collapsed && !completeEdit()) {
+        return;
+    }
     _collapsed = collapsed;
     syncChildren();
 }
@@ -583,8 +601,8 @@ void PanelImpl::syncChildren() {
     auto& shared = context();
     auto const* const focused = shared.screen->focusedComponent();
     refresh();
-    // The focused widget is inside, so out of reach by now: losing the focus commits nothing and runs no handler,
-    // unless it is the header, which stays reachable while collapsed.
+    // The focused widget is inside, so out of reach by now, its edit completed before the panel collapsed: losing
+    // the focus commits nothing and runs no handler, unless it is the header, which stays reachable while collapsed.
     if (_collapsed && focused != nullptr && focused != &view() && isWithin(focused, view()) &&
         (_header == nullptr || !isWithin(focused, _header->view()))) {
         static_cast<void>(focusWidget(shared, focusable() ? this : nullptr));
@@ -697,7 +715,15 @@ void PanelImpl::click(::core::tui::Point cell) {
 
 std::vector<::core::tui::Rect> ScrollViewport::contentAreas(ContainerBase const& owner,
                                                             ::core::tui::Size viewport) const {
-    auto const natural = stackNaturalSize(owner.children(), _axis, 0);
+    auto natural = stackNaturalSize(owner.children(), _axis, 0);
+    bool const stretches = dynamic_cast<SlotImpl const*>(&owner) != nullptr &&
+                           std::ranges::any_of(owner.children(), [](WidgetBase const* child) {
+                               return child->shown() && child->layout().height.kind == ui::Sizing::Kind::Stretch;
+                           });
+    // A slot's child that stretches is as tall as the slot leaves it, not as its content would have it.
+    if (_axis == ui::Axis::Vertical && stretches) {
+        natural.height = leastColumnHeight(owner.children(), 0);
+    }
     // The owner's padding lies inside the scroll, around the content.
     auto const inset = owner.contentInsets();
     auto content = ::core::tui::Rect{.x = inset.width,
@@ -749,9 +775,13 @@ namespace {
 // it. Where one does not say, or puts the next out of its own area, the last area known is the answer.
 std::optional<::core::tui::Rect> ScrollViewport::focusedArea(ContainerBase const& owner,
                                                              ::core::tui::Size viewport) const {
+    return areaInside(owner, viewport, owner.context().ownerOf(owner.context().screen->focusedComponent()));
+}
+
+std::optional<::core::tui::Rect> ScrollViewport::areaInside(ContainerBase const& owner, ::core::tui::Size viewport,
+                                                            WidgetBase const* inner) const {
     std::vector<WidgetBase const*> chain;
-    for (auto const* widget = owner.context().ownerOf(owner.context().screen->focusedComponent()); widget != nullptr;
-         widget = widget->container()) {
+    for (auto const* widget = inner; widget != nullptr; widget = widget->container()) {
         chain.push_back(widget);
         if (widget->container() == &owner) {
             break;
@@ -761,15 +791,15 @@ std::optional<::core::tui::Rect> ScrollViewport::focusedArea(ContainerBase const
         return std::nullopt;
     }
     auto area = areaOf(owner, contentAreas(owner, viewport), chain.back());
-    for (auto const [inner, outer] :
+    for (auto const [within, outer] :
          std::views::zip(chain | std::views::reverse | std::views::drop(1), chain | std::views::reverse)) {
         auto const* const container = dynamic_cast<ContainerBase const*>(outer);
         if (container == nullptr || area.empty()) {
             break;
         }
-        auto const within = areaOf(*container, container->childAreas(area.size()), inner);
-        auto const placed = within.offset(area.x, area.y).intersect(area);
-        if (within.empty() || placed.empty()) {
+        auto const place = areaOf(*container, container->childAreas(area.size()), within);
+        auto const placed = place.offset(area.x, area.y).intersect(area);
+        if (place.empty() || placed.empty()) {
             break;
         }
         area = placed;
@@ -789,22 +819,36 @@ void ScrollViewport::followFocus(ContainerBase const& owner, ::core::tui::Size v
         _followed = {};
         return;
     }
-    auto const area = focusedArea(owner, viewport);
-    Followed const now{.view = focused, .area = area.value_or(::core::tui::Rect{}), .viewport = viewport};
+    Followed const now = followed(owner, viewport);
     if (now == _followed) {
         return;
     }
     _followed = now;
-    if (!area) {
+    if (now.area.empty()) {
         return;
     }
     bool const vertical = _axis == ui::Axis::Vertical;
-    int const first = vertical ? area->y : area->x;
-    int const last = first + (vertical ? area->height : area->width);
+    int const first = vertical ? now.area.y : now.area.x;
+    int const last = first + (vertical ? now.area.height : now.area.width);
+    // A widget taller than the view cannot be shown whole, so its own row in use is what is kept in view.
+    if (vertical && now.row && last - first > _viewport) {
+        int const line = first + *now.row;
+        _offset = std::clamp(_offset, line + 1 - _viewport, line);
+        return;
+    }
     if (last > _offset + _viewport) {
         _offset = last - _viewport;
     }
     _offset = std::min(_offset, first);
+}
+
+ScrollViewport::Followed ScrollViewport::followed(ContainerBase const& owner, ::core::tui::Size viewport) const {
+    auto const* const focused = owner.context().screen->focusedComponent();
+    auto const* const widget = owner.context().ownerOf(focused);
+    return {.view = focused,
+            .area = focusedArea(owner, viewport).value_or(::core::tui::Rect{}),
+            .viewport = viewport,
+            .row = widget != nullptr ? widget->focusRow() : std::nullopt};
 }
 
 void ScrollViewport::paint(ContainerBase const& owner, ::core::tui::Canvas& canvas) {
@@ -828,31 +872,39 @@ bool ScrollViewport::scrollBy(ContainerBase const& owner, int cells) {
         return false;
     }
     _offset = target;
-    auto const* const focused = owner.context().screen->focusedComponent();
-    _followed = {.view = focused,
-                 .area = focusedArea(owner, _viewportSize).value_or(::core::tui::Rect{}),
-                 .viewport = _viewportSize};
+    _followed = followed(owner, _viewportSize);
     owner.refresh();
     return true;
 }
 
 bool ScrollViewport::wheel(ContainerBase const& owner, int delta) { return scrollBy(owner, delta); }
 
-void ScrollViewport::revealRow(ContainerBase const& owner, int row) {
+std::optional<int> ScrollViewport::revealRow(ContainerBase const& owner, WidgetBase const& inner, int row) {
     if (_axis != ui::Axis::Vertical) {
-        return;
+        return std::nullopt;
     }
-    auto const area = focusedArea(owner, _viewportSize);
+    auto const area = areaInside(owner, _viewportSize, &inner);
     if (!area) {
-        return;
+        return std::nullopt;
     }
     int const line = area->y + row;
     if (line + 1 > _offset + _viewport) {
         _offset = line + 1 - _viewport;
     }
     _offset = std::max(0, std::min(_offset, line));
-    _followed = {.view = owner.context().screen->focusedComponent(), .area = *area, .viewport = _viewportSize};
+    _followed = followed(owner, _viewportSize);
     owner.refresh();
+    return line - _offset;
+}
+
+void revealInScrolls(WidgetBase const& widget, int row) {
+    WidgetBase const* inner = &widget;
+    for (ContainerBase* scroll = widget.container(); scroll != nullptr; scroll = scroll->container()) {
+        if (auto const line = scroll->revealRow(*inner, row)) {
+            inner = scroll;
+            row = *line;
+        }
+    }
 }
 
 // Each widget below says whether it wants the focus; a scroll among them asks its own content in turn.
@@ -1153,6 +1205,7 @@ bool OverlayCore::showsFrame() const {
 // bytes and so can cut a UTF-8 sequence in two.
 void OverlayCore::paintFrame(::core::tui::Canvas& canvas) {
     auto const& theme = canvas.theme();
+    blankCutCells(canvas.buffer(), canvas.area());
     canvas.fill(canvas.area(), ' ', theme.dialogBackground);
     canvas.drawBox(canvas.area(), ::core::tui::BorderStyle::Single, theme.dialogBorder);
     int const rowWidth = std::max(0, canvas.width() - 4);
@@ -1206,18 +1259,25 @@ void OverlayCore::paintFrame(::core::tui::Canvas& canvas) {
     if (auto const* const mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
         if (mouse->type == ::core::tui::MouseEvent::Type::Press) {
             _self->context().endPress();
+            _self->context().ignoredPress = {};
             // core::tui made the event relative to the box, so this is the cell in it.
             auto const [first, width] = dismissCells();
             int const column = mouse->x - 1;
             bool const onDismiss =
                 (_sheet || hasCloseControl()) && mouse->y - 1 == 0 && column >= first && column < first + width;
-            if (onDismiss && _open && _self->actionable()) {
+            if (onDismiss && mouse->button == 0 && _open && _self->actionable()) {
                 dismiss();
             }
         }
         return ::core::tui::EventResult::Handled;
     }
     auto const* const key = std::get_if<::core::tui::KeyEvent>(&event);
+    // The overlay's own chords, before Escape dismisses it: its widget is no ancestor of the box's views.
+    if (key != nullptr && _open && _self->actionable()) {
+        if (auto const result = _self->chord(*key); result != ::core::tui::EventResult::Ignored) {
+            return result;
+        }
+    }
     if (key == nullptr || key->key != ::core::tui::KeyCode::Escape || !_open || !_dismissible ||
         !_self->actionable()) {
         return ::core::tui::EventResult::Ignored;
@@ -1515,7 +1575,7 @@ void TreeImpl::apply(ui::TreeStep const& step) {
     if (step.focus && *step.focus < _rows.size()) {
         _focused = _rows.at(*step.focus).key;
         refresh();
-        revealRow(*step.focus);
+        revealRowAt(*step.focus);
     }
     auto const onToggle = _onToggle;
     auto const onSelect = _onSelect;
@@ -1533,18 +1593,25 @@ void TreeImpl::apply(ui::TreeStep const& step) {
     }
 }
 
+std::optional<int> TreeImpl::focusRow() const {
+    auto const found = std::ranges::find_if(_rows, [this](ui::TreeRow const& row) { return row.key == _focused; });
+    auto const index = static_cast<std::size_t>(std::distance(_rows.begin(), found));
+    if (found == _rows.end() || index >= children().size()) {
+        return std::nullopt;
+    }
+    return stackNaturalSize(children().first(index), ui::Axis::Vertical, 0).height;
+}
+
 // The row's place is its children's natural heights above it, not the drawn bounds, which a scroll may clip.
-void TreeImpl::revealRow(std::size_t index) {
+void TreeImpl::revealRowAt(std::size_t index) {
     auto const rows = children();
     if (index >= rows.size()) {
         return;
     }
     int const top = stackNaturalSize(rows.first(index), ui::Axis::Vertical, 0).height;
     int const bottom = top + std::max(1, stackNaturalSize(rows.subspan(index, 1), ui::Axis::Vertical, 0).height) - 1;
-    for (ContainerBase* scroll = container(); scroll != nullptr; scroll = scroll->container()) {
-        scroll->revealFocusedRow(bottom);
-        scroll->revealFocusedRow(top);
-    }
+    revealInScrolls(*this, bottom);
+    revealInScrolls(*this, top);
 }
 
 ::core::tui::EventResult TreeImpl::key(::core::tui::KeyEvent const& key) {
@@ -1594,12 +1661,13 @@ void TreeImpl::revealRow(std::size_t index) {
 }
 
 void TreeImpl::click(::core::tui::Point cell) {
-    auto const drawn = view().screenBounds();
-    auto const areas = childAreas({.width = drawn.width, .height = drawn.height});
-    // The row the press is on: the last whose top is index or above it.
+    // The laid-out size, as `cell` counts from the tree's own top: a scroll may draw only a part of it.
+    auto const areas = childAreas(view().area().size());
+    // The row the press is on; none below the last one.
     std::optional<std::size_t> hit;
     for (std::size_t index = 0; index < areas.size() && index < _rows.size(); ++index) {
-        if (areas.at(index).y <= cell.y) {
+        ::core::tui::Rect const& area = areas.at(index);
+        if (area.y <= cell.y && cell.y < area.y + area.height) {
             hit = index;
         }
     }

@@ -77,6 +77,7 @@ public:
     ui::ContainerWidget& content() override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void click(::core::tui::Point cell) override;
+    [[nodiscard]] bool actsAt(::core::tui::Point cell) const override;
     void setLabel(std::string_view label) override;
     void setOnClick(ui::Action onClick) override;
     void setEmphasis(ui::ButtonEmphasis emphasis) override;
@@ -136,6 +137,7 @@ public:
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] std::string probeText() const override { return _label; }
     [[nodiscard]] bool placedAcrossColumn() const override { return true; }
+    [[nodiscard]] bool actsAt(::core::tui::Point cell) const override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
 

@@ -2,6 +2,7 @@
 
 #include "tui/chord.hpp"
 
+#include <algorithm>
 #include <array>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
@@ -10,6 +11,7 @@
 #include <morph/ui/detail/chord.hpp>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace morph::tui::detail {
 
@@ -78,6 +80,18 @@ constexpr auto kChordModifiers =
     }
 }
 
+/// The character on the key that Shift turns into @p symbol on a US keyboard, or 0 for one Shift does not make.
+[[nodiscard]] constexpr char32_t unshifted(char32_t symbol) noexcept {
+    constexpr std::string_view shifted = "~!@#$%^&*()_+{}|:\"<>?";
+    constexpr std::string_view plain = "`1234567890-=[]\\;',./";
+    static_assert(shifted.size() == plain.size());
+    if (symbol > 0x7f) {
+        return 0;
+    }
+    auto const at = shifted.find(static_cast<char>(symbol));
+    return at == std::string_view::npos ? U'\0' : static_cast<char32_t>(plain.at(at));
+}
+
 /// The terminal's modifiers for those a chord names; `Meta` is the Super key a terminal reports.
 [[nodiscard]] std::uint8_t modifiersOf(ui::detail::Chord const& chord) noexcept {
     std::uint8_t modifiers = 0;
@@ -116,12 +130,44 @@ bool matchesChord(std::string_view chord, ::core::tui::KeyEvent const& key) noex
         return false;
     }
     auto pressed = static_cast<std::uint8_t>(static_cast<std::uint8_t>(key.modifiers) & kChordModifiers);
-    auto code = static_cast<std::uint32_t>(key.key);
+    // A key of the number pad is the character it types, as the main key with that character is.
+    char32_t const typed = ::core::tui::numpadCodepoint(key.key);
+    auto code = typed != 0 ? static_cast<std::uint32_t>(typed) : static_cast<std::uint32_t>(key.key);
     if (code >= U'A' && code <= U'Z') {
         code = code - U'A' + U'a';
         pressed = static_cast<std::uint8_t>(pressed | static_cast<std::uint8_t>(Modifier::Shift));
     }
-    return code == static_cast<std::uint32_t>(wanted->key) && pressed == static_cast<std::uint8_t>(wanted->modifiers);
+    auto const wantedCode = static_cast<std::uint32_t>(wanted->key);
+    auto const wantedModifiers = static_cast<std::uint8_t>(wanted->modifiers);
+    if (code == wantedCode && pressed == wantedModifiers) {
+        return true;
+    }
+    // A terminal with the kitty protocol reports the symbol Shift made and no Shift: `Ctrl+Shift+=` arrives as Ctrl
+    // with `+`.
+    constexpr auto shift = static_cast<std::uint8_t>(Modifier::Shift);
+    return pressed != 0 && (pressed & shift) == 0 && unshifted(code) == wantedCode &&
+           static_cast<std::uint8_t>(pressed | shift) == wantedModifiers;
+}
+
+::core::tui::KeyEvent mainKey(::core::tui::KeyEvent key) noexcept {
+    constexpr std::array<std::pair<KeyCode, KeyCode>, 11> kKeypad = {{
+        {KeyCode::KpEnter, KeyCode::Enter},
+        {KeyCode::KpLeft, KeyCode::Left},
+        {KeyCode::KpRight, KeyCode::Right},
+        {KeyCode::KpUp, KeyCode::Up},
+        {KeyCode::KpDown, KeyCode::Down},
+        {KeyCode::KpPageUp, KeyCode::PageUp},
+        {KeyCode::KpPageDown, KeyCode::PageDown},
+        {KeyCode::KpHome, KeyCode::Home},
+        {KeyCode::KpEnd, KeyCode::End},
+        {KeyCode::KpInsert, KeyCode::Insert},
+        {KeyCode::KpDelete, KeyCode::Delete},
+    }};
+    auto const* const found = std::ranges::find(kKeypad, key.key, &std::pair<KeyCode, KeyCode>::first);
+    if (found != kKeypad.end()) {
+        key.key = found->second;
+    }
+    return key;
 }
 
 }  // namespace morph::tui::detail

@@ -159,6 +159,10 @@ public:
     }
     [[nodiscard]] std::string probeText() const override { return _alt; }
     void paint(::core::tui::Canvas& canvas) override;
+    /// The row of the region the cursor is on.
+    [[nodiscard]] std::optional<int> focusRow() const override {
+        return _regions.empty() ? std::nullopt : std::optional{static_cast<int>(_cursor) + 1};
+    }
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
     void click(::core::tui::Point cell) override;
@@ -268,7 +272,7 @@ private:
     void paintBands(::core::tui::Canvas& canvas, Plot const& plot) const;
     void paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool byLines, BarLayout const& bars) const;
     void paintBarMarks(::core::tui::Canvas& canvas, Plot const& plot, BarLayout const& bars) const;
-    void paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const;
+    void paintPoints(::core::tui::Canvas& canvas, Plot const& plot, bool marked) const;
     void paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const;
 
     ui::ChartData _data;

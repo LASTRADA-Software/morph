@@ -95,9 +95,9 @@ core::tui::InputEvent escape() { return core::tui::test::specialKey(KeyCode::Esc
 /// Where @p widget was drawn in the last frame.
 core::tui::Rect drawnAt(ui::Widget const& widget) { return WidgetBase::of(widget).view().screenBounds(); }
 
-/// The middle cell of @p area.
-core::tui::Point middleOf(core::tui::Rect area) {
-    return {.x = area.x + (area.width / 2), .y = area.y + (area.height / 2)};
+/// A cell of what a button given @p area draws: its label starts at the left edge.
+core::tui::Point labelIn(core::tui::Rect area) {
+    return {.x = area.x + std::min(area.width / 2, 2), .y = area.y + (area.height / 2)};
 }
 
 }  // namespace
@@ -406,7 +406,7 @@ TEST_CASE("tui dialog: no onDismiss runs after the dialog was destroyed", "[tui]
     scene.dialog->setOnDismiss([&] { ++dismissed; });
     scene.dialog->setOpen(true);
     static_cast<void>(harness.draw());
-    auto const target = middleOf(drawnAt(*scene.buttons.at(0)));
+    auto const target = labelIn(drawnAt(*scene.buttons.at(0)));
     scene.destroyDialog();
     CHECK(harness.context().openDialogs.empty());
     static_cast<void>(harness.key(KeyCode::Escape));
@@ -514,7 +514,7 @@ TEST_CASE("tui dialog: a reopened dialog takes no click at its old places until 
     scene.buttons.at(0)->setOnClick([&] { ++clicks; });
     scene.dialog->setOpen(true);
     static_cast<void>(harness.draw());
-    auto const old = middleOf(drawnAt(*scene.buttons.at(0)));
+    auto const old = labelIn(drawnAt(*scene.buttons.at(0)));
     auto const shifted = [&] {
         auto added = harness.make<TextImpl>(scene.body.get());
         added->setText("Moved down");
@@ -536,7 +536,7 @@ TEST_CASE("tui dialog: a reopened dialog takes no click at its old places until 
     static_cast<void>(harness.click(old));
     CHECK(clicks == 0);
     static_cast<void>(harness.draw());
-    auto const now = middleOf(drawnAt(*scene.buttons.at(0)));
+    auto const now = labelIn(drawnAt(*scene.buttons.at(0)));
     REQUIRE(now.y == old.y + 1);
     static_cast<void>(harness.click(now));
     CHECK(clicks == 1);
@@ -559,7 +559,7 @@ TEST_CASE("tui dialog: a child squeezed out of the dialog keeps no drawn bounds"
     buttons.back()->setOnClick([&] { ++clicks; });
     dialog->setOpen(true);
     static_cast<void>(harness.draw());
-    auto const old = middleOf(drawnAt(*buttons.back()));
+    auto const old = labelIn(drawnAt(*buttons.back()));
 
     terminal.resize({.width = 30, .height = 4});
     static_cast<void>(harness.send(core::tui::ResizeEvent{.columns = 30, .rows = 4}));
@@ -580,7 +580,7 @@ TEST_CASE("tui dialog: a root hidden for a frame takes no click at its old place
     int clicks = 0;
     button->setOnClick([&] { ++clicks; });
     static_cast<void>(harness.draw());
-    auto const old = middleOf(drawnAt(*button));
+    auto const old = labelIn(drawnAt(*button));
     column->setVisible(false);
     CHECK(harness.draw().empty());
     auto const note = harness.make<TextImpl>(column.get());
@@ -590,7 +590,7 @@ TEST_CASE("tui dialog: a root hidden for a frame takes no click at its old place
     static_cast<void>(harness.click(old));
     CHECK(clicks == 0);
     static_cast<void>(harness.draw());
-    static_cast<void>(harness.click(middleOf(drawnAt(*button))));
+    static_cast<void>(harness.click(labelIn(drawnAt(*button))));
     CHECK(clicks == 1);
 }
 
