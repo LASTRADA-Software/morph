@@ -9,6 +9,7 @@
 #include <exception>
 #include <expected>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <morph/attributes.hpp>
@@ -49,7 +50,12 @@ std::string const& SessionCore::pattern(bool date) const {
     return date ? _options.datePattern : _options.dateTimePattern;
 }
 
-void SessionCore::setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern) {
+void SessionCore::setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
+                            std::optional<int> displayOffsetMinutes) {
+    if (displayOffsetMinutes) {
+        _options.displayOffsetMinutes = *displayOffsetMinutes;
+        _values.displayOffsetMinutes = *displayOffsetMinutes;
+    }
     _options.locale = locale;
     _options.datePattern = std::move(datePattern);
     _options.dateTimePattern = std::move(dateTimePattern);
@@ -132,6 +138,60 @@ async::Completion<std::string> SessionCore::sharedChoices(std::string const& act
 namespace morph::forms {
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's or ObjectArray row's members are fields, to the model's depth.
+namespace {
+
+// What an untouched draft encodes to: the loaded amount itself where the draft shows it rounded, in the canonical
+// unit's places or in another unit, so that a form saves back what it was given. @p entered is what the draft reads
+// as.
+Encoding asLoaded(Encoding entered, FieldSpec const& spec, std::optional<detail::engine::Json> const& wire) {
+    if (!wire.has_value()) {
+        return entered;
+    }
+    using detail::engine::SchemaReader;
+    if (spec.kind == FieldKind::Number && (spec.readOnly || spec.computed || spec.derived)) {
+        // Nobody can shorten what this field shows, so the places an entry may have do not bound it.
+        auto const digits =
+            wire->is_object() ? detail::engine::decimalObjectText(*wire) : detail::engine::numberText(*wire);
+        return digits && entered.has_value() && !entered->has_value()
+                   ? Encoding{WireValue{.json = *digits, .value = detail::engine::decimalValue(*digits)}}
+                   : entered;
+    }
+    if (!entered.has_value() || !entered->has_value()) {
+        return entered;
+    }
+    if (spec.kind == FieldKind::DateTime) {
+        // The draft shows whole seconds.
+        auto const* const text = wire->get_if<std::string>();
+        auto const instant = text == nullptr ? std::nullopt : time::DateTime::fromIso8601(*text);
+        bool const fraction = instant && std::chrono::floor<std::chrono::seconds>(instant->value) != instant->value;
+        return fraction ? Encoding{WireValue{.json = detail::engine::quote(instant->toIso8601()),
+                                             .value = ui::Value{*instant}}}
+                        : entered;
+    }
+    if (spec.kind != FieldKind::Decimal && spec.kind != FieldKind::Quantity) {
+        return entered;
+    }
+    auto const num = SchemaReader::signedOf(detail::engine::member(*wire, "num"));
+    auto const den = SchemaReader::signedOf(detail::engine::member(*wire, "den"));
+    auto const* const shown = (*entered)->value.asDecimal();
+    if (!num || !den || *den == 0 || shown == nullptr) {
+        return entered;
+    }
+    auto const own = SchemaReader::unsignedOf(detail::engine::member(*wire, "dp"));
+    std::uint32_t const places =
+        std::max(spec.decimalPlaces.value_or(0),
+                 static_cast<std::uint32_t>(std::min<std::uint64_t>(own.value_or(0), math::kMaxDecimalPlaces)));
+    math::Rational const loaded{math::Numerator{*num}, math::Denominator{*den}, math::DecimalPlaces{places}};
+    if (loaded == shown->value) {
+        return entered;
+    }
+    return WireValue{.json = R"({"num":)" + std::to_string(*num) + R"(,"den":)" + std::to_string(*den) + R"(,"dp":)" +
+                             std::to_string(places) + "}",
+                     .value = ui::Value{ui::Decimal{loaded}}};
+}
+
+}  // namespace
+
 FieldState::FieldState(detail::engine::SessionCore& core MORPH_LIFETIMEBOUND,
                        FieldSpec const& spec MORPH_LIFETIMEBOUND, std::string path,
                        std::vector<std::unique_ptr<FieldState>> const* siblings, FieldState const* parent)
@@ -143,6 +203,7 @@ FieldState::FieldState(detail::engine::SessionCore& core MORPH_LIFETIMEBOUND,
       _text{core.runtime(), std::string{}},
       _unit{core.runtime(), spec.entryUnit},
       _places{core.runtime(), std::optional<std::uint32_t>{}},
+      _wireVersion{core.runtime(), std::uint64_t{0}},
       _engaged{core.runtime(), false},
       _opened{core.runtime(), false},
       _narrow{core.runtime(), std::optional<std::vector<std::string>>{}},
@@ -206,6 +267,23 @@ std::string FieldState::label() const {
     return resolveSlot(i18n::FieldSlot::Label, _spec->title);
 }
 
+std::string FieldState::retryLabel() const {
+    _core->trackTexts();
+    return render::resolveText(_core->options().translations, _core->options().bcp47, std::nullopt, "morph.retry",
+                               "Try again");
+}
+
+std::string FieldState::memberLabel(FieldSpec const& member) const {
+    _core->trackTexts();
+    FormSessionOptions const& options = _core->options();
+    if (auto const key = i18n::explicitFieldKey(member.i18nKey, i18n::FieldSlot::Label); key && options.translations) {
+        if (auto hit = options.translations(*key, options.bcp47)) {
+            return *std::move(hit);
+        }
+    }
+    return member.title;
+}
+
 std::string FieldState::help() const {
     _core->trackTexts();
     return resolveSlot(i18n::FieldSlot::Help, _spec->help);
@@ -231,7 +309,15 @@ bool FieldState::blank() const {
         // A cleared member is sent, so the object holding it is not blank.
         // NOLINTNEXTLINE(misc-no-recursion): each member answers for itself.
         auto const sentBlank = [](auto const& entry) { return entry->blank() && !entry->sendsCleared(); };
-        return std::ranges::all_of(_members, sentBlank);
+        // A member the person cannot edit does not keep the object: once every other is empty, so is the object.
+        auto const settled = [](auto const& entry) {
+            FieldSpec const& spec = entry->spec();
+            return spec.computed || spec.derived || spec.readOnly;
+        };
+        if (std::ranges::all_of(_members, settled)) {
+            return std::ranges::all_of(_members, sentBlank);
+        }
+        return std::ranges::all_of(_members, [&](auto const& entry) { return settled(entry) || sentBlank(entry); });
     }
     if (_spec->kind == FieldKind::ObjectArray) {
         if (_spec->truncated) {
@@ -239,11 +325,23 @@ bool FieldState::blank() const {
         }
         return _rows.get().empty() && !_engaged.get();
     }
-    return detail::engine::trim(_text.get()).empty();
+    return detail::engine::trim(_text.get()).empty() && !loadedEmptyList();
+}
+
+bool FieldState::loadedEmptyList() const {
+    static_cast<void>(_wireVersion.get());
+    return _spec->kind == FieldKind::Array && _wire.has_value() && _wire->is_array() && _wire->get_array().empty();
 }
 
 bool FieldState::sendsCleared() const {
     return _spec->blankAs == BlankAs::Empty && _engaged.get() && !_required.get();
+}
+
+std::optional<std::string> FieldState::shownError() const {
+    if (std::optional<FieldError> const& error = _error.get(); error.has_value()) {
+        return error->message;
+    }
+    return _core->refusalOf(*this);
 }
 
 RuleOperand FieldState::ruleOperand() const { return operandOf(_encoded.get()); }
@@ -269,6 +367,21 @@ void FieldState::openOptions() {
         _opened.set(true);
     }
     retryOptions();
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's cells are fields.
+void FieldState::reloadOptions() {
+    if (_optionsQuery != nullptr && !_optionsQuery->pending()) {
+        _optionsQuery->refetch();
+    }
+    for (auto const& entry : _members) {
+        entry->reloadOptions();
+    }
+    for (auto const& row : _rows.peek()) {
+        for (auto const& cell : row->fields()) {
+            cell->reloadOptions();
+        }
+    }
 }
 
 void FieldState::retryOptions() {
@@ -297,7 +410,8 @@ void FieldState::switchUnit(std::size_t index) {
     _core->runtime().batch([&] {
         _unit.set(index);
         if (!detail::engine::trim(_text.peek()).empty()) {
-            _text.set(converted.value_or(std::string{}));
+            // A draft that is no number, or is too large to convert, is kept for the person to correct.
+            _text.set(converted.value_or(_text.peek()));
         }
     });
 }
@@ -329,18 +443,71 @@ void FieldState::showAtPlaces(std::optional<std::uint32_t> places) {
 }
 
 void FieldState::keepWire(detail::engine::Json const* value) {
-    bool const exact =
-        _spec->kind == FieldKind::Number || _spec->kind == FieldKind::Decimal || _spec->kind == FieldKind::Quantity;
+    bool const exact = _spec->kind == FieldKind::Number || _spec->kind == FieldKind::Decimal ||
+                       _spec->kind == FieldKind::Quantity || _spec->kind == FieldKind::DateTime ||
+                       _spec->kind == FieldKind::Array;
     if (exact && value != nullptr && !value->is_null()) {
         _wire = *value;
     } else {
         _wire.reset();
     }
+    _wireVersion.set(_wireVersion.peek() + 1);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
+void FieldState::forgetWire() {
+    // A draft that still shows the loaded value goes on sending it exactly; one that was changed and saved does not
+    // stand for it any more, whatever is typed next.
+    if (_wire.has_value() && !(loadedEmptyList() && detail::engine::trim(_text.peek()).empty()) && !showsLoaded()) {
+        keepWire(nullptr);
+    }
+    for (auto const& entry : _members) {
+        entry->forgetWire();
+    }
+    for (auto const& row : _rows.peek()) {
+        for (auto const& cell : row->fields()) {
+            cell->forgetWire();
+        }
+    }
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
+void FieldState::collectRespelled(std::vector<std::pair<FieldState*, detail::engine::Json>>& out, bool instants) {
+    bool const list = _spec->kind == FieldKind::Array && _spec->itemType == "number";
+    bool const instant = _spec->kind == FieldKind::DateTime || _spec->kind == FieldKind::EpochDateTime;
+    if (list || (instants && instant)) {
+        Encoding const& encoding = _encoded.peek();
+        if (encoding.has_value() && encoding->has_value()) {
+            if (auto dom = detail::engine::parseJson((*encoding)->json)) {
+                out.emplace_back(this, *std::move(dom));
+            }
+        }
+    }
+    for (auto const& entry : _members) {
+        entry->collectRespelled(out, instants);
+    }
+    for (auto const& row : _rows.peek()) {
+        for (auto const& cell : row->fields()) {
+            cell->collectRespelled(out, instants);
+        }
+    }
+}
+
+void FieldState::showList(detail::engine::Json const& value) {
+    _text.set(decodeScalar(*_spec, value, _core->values()));
 }
 
 FieldState* FieldState::member(std::string_view name) const noexcept {
     auto const found = std::ranges::find_if(_members, [&](auto const& entry) { return entry->spec().name == name; });
     return found == _members.end() ? nullptr : found->get();
+}
+
+void FieldState::userWrite(std::function<void()> const& write) {
+    if (auto const& around = _core->options().userWrite) {
+        around(write);
+    } else {
+        write();
+    }
 }
 
 std::uint64_t FieldState::addRow() {
@@ -350,9 +517,11 @@ std::uint64_t FieldState::addRow() {
     auto row = std::make_shared<RowState>(*_core, *_spec, _path, _nextRowKey++, this);
     row->start();
     std::uint64_t const key = row->key();
-    _core->runtime().batch([&] {
-        _rows.mutate([&](auto& rows) { rows.push_back(std::move(row)); });
-        _engaged.set(true);
+    userWrite([&] {
+        _core->runtime().batch([&] {
+            _rows.mutate([&](auto& rows) { rows.push_back(std::move(row)); });
+            _engaged.set(true);
+        });
     });
     return key;
 }
@@ -364,12 +533,14 @@ std::uint64_t FieldState::insertRow(std::size_t position) {
     auto row = std::make_shared<RowState>(*_core, *_spec, _path, _nextRowKey++, this);
     row->start();
     std::uint64_t const key = row->key();
-    _core->runtime().batch([&] {
-        _rows.mutate([&](auto& rows) {
-            auto const offset = static_cast<std::ptrdiff_t>(std::min(position, rows.size()));
-            rows.insert(rows.begin() + offset, std::move(row));
+    userWrite([&] {
+        _core->runtime().batch([&] {
+            _rows.mutate([&](auto& rows) {
+                auto const offset = static_cast<std::ptrdiff_t>(std::min(position, rows.size()));
+                rows.insert(rows.begin() + offset, std::move(row));
+            });
+            _engaged.set(true);
         });
-        _engaged.set(true);
     });
     return key;
 }
@@ -383,8 +554,10 @@ std::vector<RemovedRow> FieldState::removeRows(std::span<std::uint64_t const> ke
         }
     }
     if (!removed.empty()) {
-        _rows.mutate([&](auto& held) {
-            std::erase_if(held, [&](auto const& row) { return std::ranges::contains(keys, row->key()); });
+        userWrite([&] {
+            _rows.mutate([&](auto& held) {
+                std::erase_if(held, [&](auto const& row) { return std::ranges::contains(keys, row->key()); });
+            });
         });
     }
     return removed;
@@ -394,14 +567,16 @@ void FieldState::restoreRows(std::vector<RemovedRow> rows) {
     if (rows.empty()) {
         return;
     }
-    _core->runtime().batch([&] {
-        _rows.mutate([&](auto& held) {
-            for (RemovedRow& removed : rows) {
-                auto const offset = static_cast<std::ptrdiff_t>(std::min(removed.position, held.size()));
-                held.insert(held.begin() + offset, std::move(removed.row));
-            }
+    userWrite([&] {
+        _core->runtime().batch([&] {
+            _rows.mutate([&](auto& held) {
+                for (RemovedRow& removed : rows) {
+                    auto const offset = static_cast<std::ptrdiff_t>(std::min(removed.position, held.size()));
+                    held.insert(held.begin() + offset, std::move(removed.row));
+                }
+            });
+            _engaged.set(true);
         });
-        _engaged.set(true);
     });
 }
 
@@ -421,7 +596,9 @@ bool FieldState::encodesLike(detail::engine::Json const* value) const {
     std::size_t const unit = _unit.peek();
     std::string const draft =
         present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
-    Encoding const incoming = encodeScalar(*_spec, draft, unit, _core->values(), _places.peek());
+    Encoding const incoming =
+        asLoaded(encodeScalar(*_spec, draft, unit, _core->values(), _places.peek()), *_spec,
+                 present ? std::optional<detail::engine::Json>{*value} : std::optional<detail::engine::Json>{});
     Encoding const& current = _encoded.peek();
     if (incoming.has_value() != current.has_value()) {
         return false;
@@ -432,6 +609,49 @@ bool FieldState::encodesLike(detail::engine::Json const* value) const {
     return incoming->has_value() && current->has_value() && (*incoming)->json == (*current)->json;
 }
 
+namespace {
+
+// @p value as @p spec's wire form: a plain number, or its text, in a Decimal or Quantity field is its exact value in
+// the canonical unit, and a whole number's text in an Integer field is the number. Any other value is returned as it
+// is.
+detail::engine::Json exactOf(FieldSpec const& spec, detail::engine::Json const& value) {
+    using detail::engine::Json;
+    bool const exact = spec.kind == FieldKind::Decimal || spec.kind == FieldKind::Quantity;
+    if (!exact && spec.kind != FieldKind::Integer) {
+        return value;
+    }
+    auto const* const typed = value.get_if<std::string>();
+    std::optional<std::string> const text = typed != nullptr ? std::optional{std::string{detail::engine::trim(*typed)}}
+                                                             : detail::engine::numberText(value);
+    if (!text) {
+        return value;
+    }
+    if (!exact) {
+        auto whole = detail::engine::isCanonicalInteger(*text) ? detail::engine::parseJson(*text) : std::nullopt;
+        return whole ? *std::move(whole) : value;
+    }
+    auto const amount = render::parseDecimal(*text, render::NumericLocale{});
+    if (!amount) {
+        return value;
+    }
+    Json made;
+    made["num"] = detail::engine::integer(amount->numerator);
+    made["den"] = detail::engine::integer(amount->denominator);
+    made["dp"] = detail::engine::integer(spec.decimalPlaces.value_or(0));
+    return made;
+}
+
+// Whether @p value, which is neither null nor an empty text or list, has no draft in a field of @p spec.
+bool blankDraft(FieldSpec const& spec, detail::engine::Json const& value, ValueContext const& context) {
+    auto const* const text = value.get_if<std::string>();
+    if (value.is_null() || (text != nullptr && text->empty()) || (value.is_array() && value.get_array().empty())) {
+        return false;
+    }
+    return decodeScalar(spec, value, context).empty();
+}
+
+}  // namespace
+
 std::expected<void, std::string> FieldState::edit(detail::engine::Json const& value) {
     if (!value.is_null() && !_spec->truncated) {
         if (_spec->kind == FieldKind::Object && !value.is_object()) {
@@ -441,7 +661,14 @@ std::expected<void, std::string> FieldState::edit(detail::engine::Json const& va
             return std::unexpected(std::string{"a list field takes a JSON array"});
         }
     }
-    _core->runtime().batch([&] { load(&value); });
+    using detail::engine::Json;
+    Json const read = exactOf(*_spec, value);
+    // A value the field cannot show would empty it, and lose what it held without a word.
+    bool const scalar = !_spec->truncated && _spec->kind != FieldKind::Object && _spec->kind != FieldKind::ObjectArray;
+    if (scalar && blankDraft(*_spec, read, _core->values())) {
+        return std::unexpected(std::string{"it is not a value this field takes"});
+    }
+    _core->runtime().batch([&] { load(&read); });
     return {};
 }
 
@@ -480,6 +707,7 @@ void FieldState::load(detail::engine::Json const* value) {
     // The wire value is in the canonical unit; the draft is shown in the entry unit.
     std::size_t const unit = _spec->entryUnit;
     std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
+    _loadedText = draft;
     _text.set(std::move(draft));
     _unit.set(unit);
     // A stored string or `null` (cleared) reloads engaged, so a blank draft is sent as cleared again.
@@ -488,7 +716,7 @@ void FieldState::load(detail::engine::Json const* value) {
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
 void FieldState::clear() {
-    _wire.reset();
+    keepWire(nullptr);
     _text.set(std::string{});
     _unit.set(_spec->entryUnit);
     _engaged.set(false);
@@ -581,7 +809,7 @@ FieldState* FieldState::sibling(std::string_view name) const {
 }
 
 std::optional<std::string> FieldState::optionsRequest() const {
-    if (inRow() && !_opened.get()) {
+    if (_core->held() || (inRow() && !_opened.get())) {
         return std::nullopt;
     }
     std::string body = "{";
@@ -602,7 +830,45 @@ std::optional<std::string> FieldState::optionsRequest() const {
     return body + "}";
 }
 
+std::optional<std::string> optionSpelled(std::vector<ChoiceOption> const& options, std::string const& text) {
+    std::string const quoted = detail::engine::quote(text);
+    for (auto const& matches :
+         {std::function<bool(ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == text; }},
+          std::function<bool(ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == quoted; }},
+          std::function<bool(ChoiceOption const&)>{[&](auto const& one) { return one.label == text; }}}) {
+        if (auto const found = std::ranges::find_if(options, matches); found != options.end()) {
+            return found->valueJson;
+        }
+    }
+    return std::nullopt;
+}
+
+void FieldState::chooseSpelled(std::string const& text, std::string meanwhile) {
+    openOptions();
+    std::optional<std::string> found = _core->runtime().untracked([&] { return optionSpelled(options(), text); });
+    _spelled.reset();
+    if (!found) {
+        _spelled.emplace(text, meanwhile);
+    }
+    _text.set(found ? std::move(*found) : std::move(meanwhile));
+}
+
+void FieldState::settleSpelled(std::vector<ChoiceOption> const& options) {
+    auto const [text, meanwhile] = *std::exchange(_spelled, std::nullopt);
+    // Something else was entered since.
+    if (_text.peek() != meanwhile) {
+        return;
+    }
+    if (std::optional<std::string> found = optionSpelled(options, text)) {
+        _text.set(std::move(*found));
+    }
+}
+
 void FieldState::clearStaleSelection() {
+    // Nobody could choose another value here, so the record's own stays whatever is offered.
+    if (_readonly.get()) {
+        return;
+    }
     if (_optionsQuery->pending() || _optionsQuery->error() != nullptr) {
         return;
     }
@@ -612,9 +878,15 @@ void FieldState::clearStaleSelection() {
         return;
     }
     std::vector<ChoiceOption> const& current = _fetched->get();
+    if (_spelled) {
+        settleSpelled(current);
+    }
     std::string_view const selected = detail::engine::trim(_text.get());
     if (selected.empty() ||
         std::ranges::any_of(current, [&](ChoiceOption const& option) { return option.valueJson == selected; })) {
+        return;
+    }
+    if (_core->options().keepsLoadedChoice && selected == detail::engine::trim(_loadedText)) {
         return;
     }
     _core->runtime().batch([&] {
@@ -667,7 +939,13 @@ Encoding FieldState::computeEncoding() const {
     }
     if (_spec->kind == FieldKind::Object) {
         if (blank()) {
-            return std::nullopt;
+            // A required object of checkboxes alone is complete as it stands, each one unchecked.
+            bool const answered =
+                _spec->required && !_members.empty() && std::ranges::all_of(_members, [](auto const& entry) {
+                    return entry->spec().kind == FieldKind::Boolean && entry->spec().required;
+                });
+            auto untouched = answered ? encodeMembers(_members) : std::unexpected(FieldError{});
+            return untouched ? Encoding{WireValue{.json = *std::move(untouched), .value = ui::Value{}}} : std::nullopt;
         }
         auto json = encodeMembers(_members);
         if (!json) {
@@ -690,7 +968,16 @@ Encoding FieldState::computeEncoding() const {
         }
         return WireValue{.json = json + "]", .value = ui::Value{}};
     }
-    return encodeScalar(*_spec, _text.get(), _unit.get(), _core->values(), _places.get());
+    if (detail::engine::trim(_text.get()).empty() && loadedEmptyList()) {
+        return WireValue{.json = "[]", .value = ui::Value{ui::ValueList{}}};
+    }
+    Encoding entered = encodeScalar(*_spec, _text.get(), _unit.get(), _core->values(), _places.get());
+    if (_spec->maxValueBytes != 0 && entered.has_value() && entered->has_value() &&
+        (*entered)->json.size() > _spec->maxValueBytes) {
+        return std::unexpected(fieldError("too-long", _core->values()));
+    }
+    static_cast<void>(_wireVersion.get());
+    return showsLoaded() ? asLoaded(std::move(entered), *_spec, _wire) : entered;
 }
 
 Encoding FieldState::answerEncoding() const {
@@ -728,6 +1015,7 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
       _body{runtime, [this] { return _ready.get() ? _assembled.get() : std::optional<std::string>{}; }},
       _mutation{runtime, [this](std::string body) { return send(std::move(body)); }},
       _attempts{runtime, std::uint64_t{0}},
+      _heldEditsVersion{runtime, std::uint64_t{0}},
       _loadGeneration{runtime, std::uint64_t{0}},
       _loads{runtime, std::uint64_t{0}},
       _record{runtime, std::uint64_t{0}},
@@ -766,10 +1054,35 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
         static_cast<void>(_mutation.successCount());
         runtime.untracked([&] { acceptSent(); });
     });
+    _core->onRefusal([this](FieldState const& state) { return refusalOf(state); });
     _refused = std::make_unique<reactive::Effect>(runtime, [this, &runtime] {
         std::uint64_t const successes = _mutation.successCount();
         std::exception_ptr const error = _mutation.error();
         runtime.untracked([&] { takeFieldErrors(successes, error); });
+    });
+}
+
+// The separator of a list of numbers follows the locale's decimal separator, so the same text would read as another
+// list: such a draft is written again from the list it held.
+void FormSession::setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
+                            std::optional<int> displayOffsetMinutes) {
+    bool const moved = displayOffsetMinutes.value_or(options().displayOffsetMinutes) != options().displayOffsetMinutes;
+    std::vector<std::pair<FieldState*, detail::engine::Json>> lists;
+    runtime().untracked([&] {
+        for (auto const& field : _fields) {
+            field->collectRespelled(lists, moved);
+        }
+    });
+    std::vector<FieldState*> targets;
+    targets.reserve(lists.size());
+    for (auto const& entry : lists) {
+        targets.push_back(entry.first);
+    }
+    writeKeepingLoaded(targets, [&] {
+        _core->setFormat(locale, std::move(datePattern), std::move(dateTimePattern), displayOffsetMinutes);
+        for (auto const& [field, value] : lists) {
+            field->showList(value);
+        }
     });
 }
 
@@ -880,18 +1193,21 @@ void FormSession::submit() {
 }
 
 void FormSession::newRecord() {
+    _heldRefill.clear();
     _record.set(_record.peek() + 1);
     // A refusal is about the record that was sent; the record loaded now was not.
     _refusals.set({});
 }
 
 async::Completion<std::string> FormSession::send(std::string body) {
-    std::uint64_t const record = _record.peek();
+    std::optional<Waiting> const via = std::exchange(_via, std::nullopt);
+    std::uint64_t const record = via ? via->record : _record.peek();
+    Submitter const& submit = via ? via->target.submit : _submit;
     auto [completion, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
     auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
     // The record is noted as the call settles, before the mutation applies its outcome: every Effect the outcome
     // wakes then reads which record it is about, in whatever order they run.
-    async::callHost(runtime().owner(), [&] { return _submit(_core->model().actionType(), std::move(body)); })
+    async::callHost(runtime().owner(), [&] { return submit(_core->model().actionType(), std::move(body)); })
         .then(_submitScope,
               [this, record, settle](std::string const& reply) {
                   _outcomeRecord.set(record);
@@ -909,10 +1225,12 @@ void FormSession::prefill(std::string_view bodyJson) {
     if (!dom || !dom->is_object()) {
         return;
     }
+    holdUnsent();
     runtime().batch([&] {
         for (auto const& field : _fields) {
             field->load(detail::engine::member(*dom, field->spec().name));
         }
+        noteRecord(*dom);
         // Every field is replaced, so no edit is left to send.
         markSeen();
     });
@@ -926,15 +1244,48 @@ void FormSession::refill(std::string_view bodyJson) {
     if (!dom || !dom->is_object()) {
         return;
     }
+    std::vector<std::size_t> indexes;
+    for (std::size_t index = 0; index < _fields.size(); ++index) {
+        std::string const now = _fields.at(index)->snapshot();
+        if (now == _loaded.at(index)) {
+            indexes.push_back(index);
+            continue;
+        }
+        // The reply's effects are applied before the submission is settled here: what the record now says of a field
+        // still holding what was sent is kept until then. A record that says what it said before the submission is a
+        // read older than it.
+        if (_mutation.pending() && index < _sent.size() && now == _sent.at(index) &&
+            recordText(*dom, index) != _recordTexts.at(index)) {
+            detail::engine::Json const* const incoming = detail::engine::member(*dom, _fields.at(index)->spec().name);
+            _heldRefill.insert_or_assign(
+                index, incoming == nullptr ? std::optional<detail::engine::Json>{} : std::optional{*incoming});
+        }
+    }
+    noteRecord(*dom);
+    refillFields(indexes,
+                 [&](std::size_t index) { return detail::engine::member(*dom, _fields.at(index)->spec().name); });
+}
+
+std::string FormSession::recordText(detail::engine::Json const& record, std::size_t index) const {
+    detail::engine::Json const* const value = detail::engine::member(record, _fields.at(index)->spec().name);
+    return value == nullptr ? std::string{} : detail::engine::toJson(*value);
+}
+
+void FormSession::noteRecord(detail::engine::Json const& record) {
+    _recordTexts.clear();
+    for (std::size_t index = 0; index < _fields.size(); ++index) {
+        _recordTexts.push_back(recordText(record, index));
+    }
+}
+
+void FormSession::refillFields(std::vector<std::size_t> const& indexes,
+                               std::function<detail::engine::Json const*(std::size_t)> const& valueOf) {
     std::vector<std::size_t> loaded;
     runtime().batch([&] {
         _core->beginProgrammatic();
-        for (std::size_t index = 0; index < _fields.size(); ++index) {
+        for (std::size_t const index : indexes) {
             FieldState& field = *_fields.at(index);
-            if (field.snapshot() != _loaded.at(index)) {
-                continue;
-            }
-            detail::engine::Json const* const incoming = detail::engine::member(*dom, field.spec().name);
+            detail::engine::Json const* const incoming = valueOf(index);
             // An automatic form's saved field is a finished edit only while the record differs from what the
             // person typed: the record's form of the same value (`1.000` for `1`) is left out, so a refill
             // never rewrites text the person may still be typing.
@@ -971,6 +1322,10 @@ void FormSession::assign(std::string_view path, std::string_view jsonValue) {
         target.load(&*dom);
         _core->markProgrammatic();
     });
+    countLoaded(path);
+}
+
+void FormSession::countLoaded(std::string_view path) {
     // A programmatic value is not an edit: the top-level field holding the target counts as loaded. A row is named by
     // position (`rows[0]`) or by key (`rows#3`), so all three separators end the field's name.
     for (std::size_t index = 0; index < _fields.size(); ++index) {
@@ -983,7 +1338,18 @@ void FormSession::assign(std::string_view path, std::string_view jsonValue) {
     }
 }
 
+void FormSession::clearField(std::string_view path) {
+    FieldState& state = field(path);
+    runtime().batch([&] {
+        _core->beginProgrammatic();
+        state.clear();
+        _core->markProgrammatic();
+    });
+    countLoaded(path);
+}
+
 void FormSession::reset() {
+    holdUnsent();
     runtime().batch([&] {
         for (auto const& field : _fields) {
             field->clear();
@@ -1025,18 +1391,52 @@ bool FormSession::rowModified(std::string_view arrayPath, std::uint64_t key) con
 }
 
 std::optional<std::string> FormSession::refusal(std::string_view path) const {
-    auto const& held = _refusals.get();
     FieldState const* state = nullptr;
     try {
         state = &field(path);
     } catch (std::out_of_range const&) {
         return std::nullopt;
     }
-    auto const found = held.find(state->path());
-    if (found == held.end() || state->draft() != found->second.draft) {
+    return refusalOf(*state);
+}
+
+std::optional<std::string> FormSession::refusalOf(FieldState const& state) const {
+    auto const& held = _refusals.get();
+    auto const found = held.find(state.path());
+    if (found == held.end() || entryOf(state) != found->second.entry) {
         return std::nullopt;
     }
     return found->second.message;
+}
+
+std::string FormSession::entryOf(FieldState const& state) {
+    FieldSpec const& spec = state.spec();
+    if (spec.truncated || (spec.kind != FieldKind::Object && spec.kind != FieldKind::ObjectArray)) {
+        return state.draft();
+    }
+    // An object and a list have no draft of their own: what they hold is their members', which the encoding follows.
+    static_cast<void>(state.encoded().get());
+    return state.snapshot();
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
+void FormSession::recordEntries(FieldState const& state, std::map<std::string, std::string, std::less<>>& out) {
+    out.insert_or_assign(state.path(), entryOf(state));
+    for (auto const& member : state.members()) {
+        recordEntries(*member, out);
+    }
+    for (auto const& row : state.rows()) {
+        for (auto const& member : row->fields()) {
+            recordEntries(*member, out);
+        }
+    }
+}
+
+std::optional<std::string> FormSession::refusedBy(std::string const& reply) const {
+    return runtime().untracked([&]() -> std::optional<std::string> {
+        auto const errors = fieldErrorsOf(reply);
+        return errors.empty() ? std::nullopt : std::optional{errors.begin()->second.message};
+    });
 }
 
 void FormSession::revert(std::string_view path) {
@@ -1256,11 +1656,22 @@ void FormSession::rememberSent() {
         if (_mutation.pending()) {
             return;
         }
-        // A success the accept effect has not yet seen belongs to the snapshots about to be replaced.
+        // A success the accept effect has not yet seen belongs to the snapshots about to be replaced, and so do the
+        // field errors of a reply the refusal effect has not: they name rows by their place in what was sent.
+        takeFieldErrors(_mutation.successCount(), _mutation.error());
         acceptSent();
         _sent.clear();
+        _heldRefill.clear();
         for (auto const& field : _fields) {
             _sent.push_back(field->snapshot());
+        }
+        _sentCells.clear();
+        for (auto const& field : _fields) {
+            recordCells(*field, _sentCells);
+        }
+        _sentEntries.clear();
+        for (auto const& field : _fields) {
+            recordEntries(*field, _sentEntries);
         }
         _sentRows.rowKeys.clear();
         for (auto const& field : _fields) {
@@ -1299,28 +1710,58 @@ void FormSession::acceptSent() {
     _acceptedSuccesses = successes;
     // A reply that names field errors did not save the record: what was sent stays an edit. A reply about a record
     // loaded before the one held saved nothing of it, even where a field holds the value that was sent.
+    std::map<std::size_t, std::optional<detail::engine::Json>> const held = std::exchange(_heldRefill, {});
     if (std::optional<std::string> const& reply = _mutation.lastResult();
         _outcomeRecord.peek() != _record.peek() || (reply.has_value() && !saves(*reply))) {
         _sent.clear();
         return;
     }
+    std::vector<std::size_t> follow;
     for (std::size_t index = 0; index < _sent.size(); ++index) {
-        if (_fields.at(index)->snapshot() == _sent.at(index) && endsEditOnSave(*_fields.at(index))) {
-            _loaded.at(index) = _sent.at(index);
-            reloaded(*_fields.at(index));
+        FieldState const& field = *_fields.at(index);
+        if (!endsEditOnSave(field)) {
+            continue;
+        }
+        // The record holds what was sent, for a field changed since too: what it shows now is an edit of that, the
+        // value it was loaded with included.
+        _loaded.at(index) = _sent.at(index);
+        replaceLoaded(field, _sentCells);
+        _fields.at(index)->forgetWire();
+        if (field.snapshot() == _sent.at(index) && held.contains(index)) {
+            follow.push_back(index);
         }
     }
     _sent.clear();
+    if (!follow.empty()) {
+        refillFields(follow, [&held](std::size_t index) {
+            std::optional<detail::engine::Json> const& value = held.at(index);
+            return value ? &*value : nullptr;
+        });
+    }
+}
+
+bool FormSession::edited() {
+    return runtime().untracked([&] {
+        // A success the accept effect has not yet seen is what the fields are compared with.
+        acceptSent();
+        for (std::size_t index = 0; index < _fields.size(); ++index) {
+            if (_fields.at(index)->snapshot() != _loaded.at(index)) {
+                return true;
+            }
+        }
+        return false;
+    });
 }
 
 void FormSession::markLoaded() {
     _loaded.clear();
+    _recordTexts.resize(_fields.size());
     for (auto const& field : _fields) {
         _loaded.push_back(field->snapshot());
     }
     _loadedCells.clear();
     for (auto const& field : _fields) {
-        recordLoaded(*field);
+        recordCells(*field, _loadedCells);
     }
     _loadGeneration.set(_loadGeneration.peek() + 1);
     _loads.set(_loads.peek() + 1);
@@ -1335,29 +1776,36 @@ std::map<std::string, FormSession::Refused, std::less<>> FormSession::fieldError
         return out;
     }
     for (auto const& [path, entry] : errors->get_object()) {
-        std::string message;
+        // An empty list says nothing about the field; an empty text still refuses it.
+        std::optional<std::string> given;
         if (entry.is_string()) {
-            message = entry.get_string();
+            given = entry.get_string();
         } else if (entry.is_array() && !entry.get_array().empty() && entry.get_array().front().is_string()) {
-            message = entry.get_array().front().get_string();
+            given = entry.get_array().front().get_string();
         }
-        if (message.empty()) {
+        if (!given) {
             continue;
         }
+        std::string message = given->empty() ? fieldError("refused", _core->values()).message : *std::move(given);
+        // What the field held when it was sent, which is what the message is about.
+        auto const entryAtSend = [this](FieldState const& state) {
+            auto const sent = _sentEntries.find(state.path());
+            return sent == _sentEntries.end() ? entryOf(state) : sent->second;
+        };
         if (path.contains('[')) {
             // A row is named by its place in the body sent: resolve it through the keys the rows had then.
             Resolved const sent = resolve(_sentRows, path);
             if (sent.kind == Resolved::Kind::Found) {
                 out.insert_or_assign(sent.field->path(),
-                                     Refused{.message = std::move(message), .draft = sent.field->draft()});
+                                     Refused{.message = std::move(message), .entry = entryAtSend(*sent.field)});
             } else if (sent.kind == Resolved::Kind::Dropped) {
-                out.insert_or_assign(path, Refused{.message = std::move(message), .draft = {}});
+                out.insert_or_assign(path, Refused{.message = std::move(message), .entry = {}});
             }
             continue;
         }
         try {
             FieldState const& state = field(path);
-            out.insert_or_assign(state.path(), Refused{.message = std::move(message), .draft = state.draft()});
+            out.insert_or_assign(state.path(), Refused{.message = std::move(message), .entry = entryAtSend(state)});
         } catch (std::out_of_range const&) {  // NOLINT(bugprone-empty-catch)
             // A path the form has no field for is not shown at any field.
         }
@@ -1378,7 +1826,7 @@ void FormSession::takeFieldErrors(std::uint64_t successes, std::exception_ptr co
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
-void FormSession::recordLoaded(FieldState const& state) {
+void FormSession::recordCells(FieldState const& state, LoadedCells& cells) const {
     FieldSpec const& spec = state.spec();
     if (spec.truncated) {
         return;
@@ -1387,18 +1835,18 @@ void FormSession::recordLoaded(FieldState const& state) {
     runtime().untracked([&] {
         if (spec.kind == FieldKind::Object) {
             for (auto const& member : state.members()) {
-                recordLoaded(*member);
+                recordCells(*member, cells);
             }
         } else if (spec.kind == FieldKind::ObjectArray) {
-            _loadedCells.insert_or_assign(state.path(), LoadedCell{.engaged = state.engaged().get()});
+            cells.insert_or_assign(state.path(), LoadedCell{.engaged = state.engaged().get()});
             for (auto const& row : state.rows()) {
-                _loadedCells.insert_or_assign(state.path() + "#" + std::to_string(row->key()), LoadedCell{});
+                cells.insert_or_assign(state.path() + "#" + std::to_string(row->key()), LoadedCell{});
                 for (auto const& member : row->fields()) {
-                    recordLoaded(*member);
+                    recordCells(*member, cells);
                 }
             }
         } else {
-            _loadedCells.insert_or_assign(
+            cells.insert_or_assign(
                 state.path(),
                 LoadedCell{.text = state.draft(), .unit = state.unit().get(), .engaged = state.engaged().get()});
         }
@@ -1412,13 +1860,20 @@ void FormSession::noteLoads(std::size_t written) {
 }
 
 void FormSession::reloaded(FieldState const& state) {
+    LoadedCells now;
+    recordCells(state, now);
+    replaceLoaded(state, now);
+}
+
+void FormSession::replaceLoaded(FieldState const& state, LoadedCells const& cells) {
     std::string const& name = state.path();
-    std::erase_if(_loadedCells, [&name](auto const& entry) {
+    auto const within = [&name](auto const& entry) {
         std::string const& path = entry.first;
         return path == name || (path.size() > name.size() && path.starts_with(name) &&
                                 (path.at(name.size()) == '.' || path.at(name.size()) == '#'));
-    });
-    recordLoaded(state);
+    };
+    std::erase_if(_loadedCells, within);
+    std::ranges::copy_if(cells, std::inserter(_loadedCells, _loadedCells.end()), within);
     _loadGeneration.set(_loadGeneration.peek() + 1);
     _loads.set(_loads.peek() + 1);
 }
@@ -1510,23 +1965,39 @@ std::optional<std::string> FormSession::assemble() const {
 }
 
 void FormSession::autoSubmit() {
-    if (_core->model().submitMode() != SubmitMode::Automatic) {
+    if (_core->model().submitMode() != SubmitMode::Automatic || _core->held()) {
         return;
     }
     // While a Choice's options are in flight its selection is unjudged: a parent just changed, and the selection
     // may be one the new options no longer back. Waiting lets the stale selection be cleared first; the settled
     // query wakes this Effect again.
-    if (std::ranges::any_of(_fields, [](auto const& field) { return field->optionsPending(); })) {
-        return;
-    }
+    bool const unjudged = std::ranges::any_of(_fields, [](auto const& field) { return field->optionsPending(); });
     // The submission is Exclusive: while one is in flight a new run would be refused and its body lost. Waiting
     // here sends the latest body once the one in flight settles, which wakes this Effect again.
-    if (_mutation.pending()) {
+    bool const waits = _mutation.pending() || unjudged;
+    static_cast<void>(_heldEditsVersion.get());
+    std::optional<std::string> const& body = _body.get();
+    bool const unsent = body.has_value() && body != _lastSubmitted;
+    if (unsent && (waits || _waiting)) {
+        runtime().untracked([&] {
+            if (snapshots() != _seenSnapshots) {
+                noteWaiting(*body);
+            }
+        });
+    }
+    if (waits) {
         return;
     }
-    std::optional<std::string> const& body = _body.get();
-    if (!body.has_value() || body == _lastSubmitted) {
+    if (!_heldEdits.empty()) {
+        runtime().untracked([&] { sendHeld(); });
         return;
+    }
+    std::optional<Waiting> waiting = std::exchange(_waiting, std::nullopt);
+    if (!unsent) {
+        return;
+    }
+    if (waiting && waiting->body == *body && _core->options().target) {
+        _via = std::move(waiting);
     }
     _lastSubmitted = body;
     _seenSnapshots = snapshots();
@@ -1537,7 +2008,61 @@ void FormSession::autoSubmit() {
         if (_mutation.run(toSend)) {
             _attempts.set(_attempts.peek() + 1);
         }
+        _via.reset();
     });
+}
+
+void FormSession::noteWaiting(std::string const& body) {
+    if (_waiting && _waiting->body == body) {
+        return;
+    }
+    auto const& target = _core->options().target;
+    Waiting next{.target = target ? target() : SubmitTarget{.id = {}, .submit = _submit},
+                 .body = body,
+                 .record = _record.peek()};
+    if (_waiting && _waiting->target.id != next.target.id) {
+        _heldEdits.push_back(*std::move(_waiting));
+    }
+    _waiting = std::move(next);
+}
+
+void FormSession::holdUnsent() {
+    if (_core->model().submitMode() != SubmitMode::Automatic) {
+        return;
+    }
+    runtime().untracked([&] {
+        std::optional<std::string> const& body = _body.peek();
+        if (body.has_value() && body != _lastSubmitted && snapshots() != _seenSnapshots) {
+            noteWaiting(*body);
+        }
+    });
+    if (std::optional<Waiting> waiting = std::exchange(_waiting, std::nullopt)) {
+        _heldEdits.push_back(*std::move(waiting));
+        _heldEditsVersion.set(_heldEditsVersion.peek() + 1);
+    }
+}
+
+void FormSession::reloadOptions() {
+    runtime().batch([&] {
+        for (auto const& field : _fields) {
+            field->reloadOptions();
+        }
+    });
+}
+
+void FormSession::sendHeld() {
+    Waiting held = std::move(_heldEdits.front());
+    _heldEdits.pop_front();
+    // What is sent belongs to a record no longer shown: its success ends no edit of the one that is.
+    _sent.clear();
+    _heldRefill.clear();
+    _runBody = held.body;
+    std::string const body = held.body;
+    _via = std::move(held);
+    if (_mutation.run(body)) {
+        _attempts.set(_attempts.peek() + 1);
+    }
+    _via.reset();
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.

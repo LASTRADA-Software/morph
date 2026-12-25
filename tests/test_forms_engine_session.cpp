@@ -167,10 +167,12 @@ TEST_CASE("FormSession: refill keeps the fields the user changed since the last 
     form->prefill(R"({"a":6,"b":7})");
     harness.settle();
     CHECK(form->field("b").text().peek() == "7");
-    // The loads sent nothing of their own; the "8" waited for the save in flight and was replaced by the prefill.
+    // The loads sent nothing of their own; the "8" waited for the save in flight and is sent after it, for the record
+    // it was typed on.
     harness.server.resolveSubmit(0, R"({"ok":true})");
     harness.settle();
-    CHECK(harness.server.submits().size() == 1);
+    REQUIRE(harness.server.submits().size() == 2);
+    CHECK(harness.server.lastBody() == R"({"a":5,"b":8})");
 }
 
 // Mutation: leave the baseline where the last load put it -> the saved "9" counts as an edit and the record's 5 is
@@ -1205,13 +1207,15 @@ TEST_CASE("FormSession: a programmatic write never submits by itself and never s
         harness.settle();
     }
     std::size_t const editSends = edit == Edit::WhileSaving ? 1U : 0U;
-    if (write == Write::Reset || edit == Edit::None || edit == Edit::NotReady) {
-        // A reset leaves no edit to send; a write over a form holding no unsent edit sends nothing.
+    if (edit == Edit::None || edit == Edit::NotReady) {
+        // A write over a form holding no unsent edit sends nothing.
         CHECK(harness.server.submits().size() == editSends);
     } else {
         REQUIRE(harness.server.submits().size() == editSends + 1);
         std::string const a = edit == Edit::WhileSaving ? "11" : "10";
-        CHECK(harness.server.lastBody() == R"({"a":)" + a + R"(,"b":2,"c":30})");
+        // A reset loads another record: the edit goes as it was typed.
+        std::string const c = write == Write::Reset ? "3" : "30";
+        CHECK(harness.server.lastBody() == R"({"a":)" + a + R"(,"b":2,"c":)" + c + "}");
     }
     if (edit == Edit::NotReady && write != Write::Reset) {
         // The person's next edit sends what the write left.
@@ -1252,4 +1256,222 @@ TEST_CASE("FormSession: an automatic form's saved field in a finer unit keeps it
     harness.settle();
     CHECK(form->field("mass").text().peek() == "2650500.2");
     CHECK(form->field("mass").unit().peek() == 1);
+}
+
+// Mutation: encode the draft of a field nobody touched (1.2345 kg, shown as 1.235, is saved as 1.235).
+TEST_CASE("FormSession: an untouched value finer than its field's places is sent as it was loaded",
+          "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Probe", kProbe);
+    form->prefill(R"({"slot":1,"mass":{"num":12345,"den":10000,"dp":4},"when":"2026-07-05T14:30:00Z"})");
+    harness.settle();
+    REQUIRE(form->field("mass").text().peek() == "1.235");
+    harness.type(*form, "slot", "2");
+    REQUIRE(form->body().has_value());
+    CHECK(form->body()->contains(R"("mass":{"num":12345,"den":10000,"dp":4})"));
+    // Typed, even as it is shown, it is what the person entered.
+    harness.type(*form, "mass", "1.23");
+    harness.type(*form, "mass", "1.235");
+    CHECK(form->body()->contains(R"("mass":{"num":1235,"den":1000,"dp":3})"));
+}
+
+// Mutation: skip a field that holds what is being sent and forget the value that arrived (the form keeps "x ").
+TEST_CASE("FormSession: a record that arrives while its save is in flight is loaded once the save succeeds",
+          "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session(
+        "Note",
+        R"({"properties":{"code":{"type":"string","x-order":0},"note":{"type":"string","x-order":1}},"required":["code"]})",
+        FormSessionOptions{});
+    form->prefill(R"({"code":"a","note":"n"})");
+    harness.settle();
+    form->field("code").text().set("x ");
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 1);
+    form->refill(R"({"code":"X","note":"n"})");
+    harness.settle();
+    SECTION("saved") {
+        harness.server.resolveSubmit(0, "{}");
+        harness.settle();
+        CHECK(form->field("code").text().peek() == "X");
+        CHECK(harness.server.submits().size() == 1);
+    }
+    SECTION("refused") {
+        harness.server.rejectSubmit(0, "no");
+        harness.settle();
+        CHECK(form->field("code").text().peek() == "x ");
+    }
+    SECTION("typed on") {
+        form->field("code").text().set("x y");
+        harness.settle();
+        harness.server.resolveSubmit(0, "{}");
+        harness.settle();
+        CHECK(form->field("code").text().peek() == "x y");
+    }
+}
+
+// Mutation: drop `holdUnsent` from `reset` (the edit typed during the save is lost).
+TEST_CASE(
+    "FormSession: an automatic form's edit that waits is sent when another record is loaded or the form is reset",
+    "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session("Two", kTwoInts);
+    harness.type(*form, "a", "1");
+    harness.type(*form, "b", "1");
+    REQUIRE(harness.server.submits().size() == 1);
+    harness.type(*form, "b", "2");
+    REQUIRE(harness.server.submits().size() == 1);
+    SECTION("loaded") { form->prefill(R"({"a":7,"b":7})"); }
+    SECTION("reset") { form->reset(); }
+    harness.settle();
+    harness.server.resolveSubmit(0, "{}");
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 2);
+    CHECK(harness.server.lastBody() == R"({"a":1,"b":2})");
+    harness.server.resolveSubmit(1, "{}");
+    harness.settle();
+    CHECK(harness.server.submits().size() == 2);
+}
+
+// Mutation: take the saved value as loaded only for a field that still holds it (the "1" typed back reads as
+// untouched, and the record's 2 replaces it).
+TEST_CASE("FormSession: the loaded value typed back during a save stays an edit of what was saved",
+          "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session(
+        "TestAction",
+        R"({"properties":{"a":{"type":"integer","x-order":0}},"required":["a"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"a":1})");
+    harness.settle();
+    harness.type(*form, "a", "2");
+    form->submit();
+    harness.settle();
+    harness.type(*form, "a", "1");
+    harness.server.resolveSubmit(0, R"({"ok":true})");
+    harness.settle();
+    CHECK(form->modified("a"));
+    form->refill(R"({"a":2})");
+    harness.settle();
+    CHECK(form->field("a").text().peek() == "1");
+    form->revert("a");
+    harness.settle();
+    CHECK(form->field("a").text().peek() == "2");
+}
+
+// Mutation: leave `DateTime` or `Array` out of `keepWire` (the untouched value is sent rounded, or not at all).
+TEST_CASE("FormSession: an untouched instant keeps its fraction and an untouched empty list stays a list",
+          "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Keep", R"({"properties":{
+        "at":{"type":"string","format":"date-time","x-order":0},
+        "tags":{"type":"array","items":{"type":"string"},"x-order":1},
+        "note":{"type":"string","x-order":2}},"required":["at","tags"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"at":"2026-07-05T14:30:15.250Z","tags":[]})");
+    harness.settle();
+    harness.type(*form, "note", "x");
+    REQUIRE(form->ready());
+    CHECK(form->body() == R"({"at":"2026-07-05T14:30:15.250Z","tags":[],"note":"x"})");
+    harness.type(*form, "at", "2026-07-05T14:30:16");
+    CHECK(form->body() == R"({"at":"2026-07-05T14:30:16Z","tags":[],"note":"x"})");
+}
+
+// Mutation: judge a computed or read-only number by the places and bounds of an entry (the form is never ready).
+TEST_CASE("FormSession: a number nobody can edit does not keep the form from being ready", "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Fixed", R"({"properties":{
+        "ratio":{"type":"number","x-displayDecimals":2,"x-readonly":true,"x-order":0},
+        "total":{"type":"integer","minimum":10,"x-readonly":true,"x-computed":{"inputs":["n"]},"x-order":1},
+        "n":{"type":"integer","x-order":2}},"required":["ratio","n"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"ratio":0.123456,"total":3,"n":1})");
+    harness.settle();
+    CHECK(form->ready());
+    CHECK_FALSE(form->field("total").error().get().has_value());
+    REQUIRE(form->body().has_value());
+    CHECK(form->body()->contains(R"("ratio":0.123456)"));
+}
+
+// Mutation: blank the draft a unit switch cannot convert.
+TEST_CASE("FormSession: a unit switch keeps a draft that is no number", "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Probe", kProbe);
+    harness.type(*form, "mass", "12x");
+    form->field("mass").switchUnit(1);
+    harness.settle();
+    CHECK(form->field("mass").text().peek() == "12x");
+    CHECK(form->field("mass").error().get()->code == "malformed");
+}
+
+// Mutation: let `setFormat` replace the locale alone (the list reads as other numbers, or as none).
+TEST_CASE("FormSession: a list of numbers is written again when the number format changes",
+          "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("List", R"({"properties":{
+        "xs":{"type":"array","items":{"type":"number"},"x-order":0}},"required":["xs"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"xs":[1.5,2]})");
+    harness.settle();
+    form->setFormat({.decimalSeparator = ",", .groupSeparator = {}}, {}, {});
+    harness.settle();
+    CHECK(form->field("xs").text().peek() == "1,5; 2");
+    CHECK(form->body() == R"({"xs":[1.5,2]})");
+    CHECK_FALSE(form->modified("xs"));
+}
+
+// Mutation: compare a refusal with the draft the field holds when the reply arrives.
+TEST_CASE("FormSession: a refusal does not mark a value typed after the submission", "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::nullopt; });
+    auto const form = harness.session(
+        "Refuse", R"({"properties":{"a":{"type":"integer","x-order":0}},"required":["a"],"x-submitMode":"explicit"})");
+    harness.type(*form, "a", "3");
+    form->submit();
+    harness.settle();
+    harness.type(*form, "a", "4");
+    harness.server.resolveSubmit(0, R"({"errors":{"a":"3 is taken"}})");
+    harness.settle();
+    CHECK_FALSE(form->field("a").shownError().has_value());
+    harness.type(*form, "a", "3");
+    CHECK(form->field("a").shownError() == "3 is taken");
+}
+
+// Mutation: skip a field error whose text is empty.
+TEST_CASE("FormSession: a refusal with no text still marks its field", "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::optional<std::string>{R"({"errors":{"a":""}})"}; });
+    auto const form = harness.session(
+        "Refuse", R"({"properties":{"a":{"type":"integer","x-order":0}},"required":["a"],"x-submitMode":"explicit"})");
+    harness.type(*form, "a", "3");
+    form->submit();
+    harness.settle();
+    CHECK(form->field("a").shownError() == "Not accepted");
+}
+
+// Mutation: read the loaded value of a derived member in the rules (the server clears it before it judges them).
+TEST_CASE("FormSession: the rules read a derived member as blank", "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Derived", R"({"properties":{
+        "stamp":{"type":["string","null"],"x-derived":true,"x-order":0},
+        "a":{"type":["integer","null"],"x-order":1}},"required":[],"x-submitMode":"explicit",
+        "x-rules":[{"kind":"requiredWhen","fields":["a"],"when":{"kind":"engaged","fields":["stamp"]}}]})");
+    form->prefill(R"({"stamp":"yesterday"})");
+    harness.settle();
+    CHECK_FALSE(form->field("a").required().get());
+    CHECK(form->ready());
+}
+
+// Mutation: let a member nobody can edit keep the object, or send nothing for one whose members all have an answer.
+TEST_CASE("FormSession: an object is blank once every member the person edits is", "[forms-engine][session]") {
+    Harness harness;
+    auto const form = harness.session("Nest", R"({"properties":{
+        "opt":{"type":["object","null"],"x-order":0,"properties":{
+            "x":{"type":"integer","x-order":0},"sum":{"type":"integer","x-readonly":true,"x-order":1}},"required":["x"]},
+        "flags":{"type":"object","x-order":1,"properties":{"on":{"type":"boolean","x-order":0}},"required":["on"]}},
+        "required":["flags"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"opt":{"x":1,"sum":5}})");
+    harness.settle();
+    harness.type(*form, "opt.x", "");
+    REQUIRE(form->ready());
+    CHECK(form->body() == R"({"flags":{"on":false}})");
 }

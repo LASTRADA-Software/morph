@@ -313,32 +313,17 @@ public:
     ///         satisfies every declared key.
     [[nodiscard]] std::vector<ConstraintViolation> checkValue(std::string_view field,
                                                               const math::Rational& value) const {
-        std::vector<ConstraintViolation> violations{};
-        const auto* entry = forField(field);
-        if (entry == nullptr) {
-            return violations;
-        }
-        if (entry->minimum.has_value() && (value <=> *entry->minimum) == std::strong_ordering::less) {
-            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::BelowMinimum});
-        }
-        if (entry->maximum.has_value() && (value <=> *entry->maximum) == std::strong_ordering::greater) {
-            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::AboveMaximum});
-        }
-        if (entry->decimalPlaces.has_value() && !detail::exactAtDecimals(value, *entry->decimalPlaces)) {
-            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::PrecisionExceeded});
-        }
-        return violations;
+        return checkValueStated(field, value, false);
     }
 
-    /// @brief Checks every constrained `Quantity` member of @p action.
+    /// @brief Checks every constrained `Quantity` and `Rational` member of @p action.
     ///
-    /// Walks the action's reflected members in declaration order and runs
-    /// `checkValue` for each engaged `Quantity` whose wire name carries a
-    /// constraint. An empty `Quantity` is skipped (emptiness is `required`'s
-    /// business, not a bound's), as is any member that is not a `Quantity` —
-    /// bounds and decimal precision are exact-value concepts, and `Quantity`
-    /// is the only field type morph forms carry an exact value in. A no-op for
-    /// an action type glaze cannot reflect.
+    /// Walks the action's reflected members in declaration order and runs `checkValue` for each engaged `Quantity`,
+    /// `math::Rational` and `std::optional<math::Rational>` whose wire name carries a constraint. A `Quantity` one of
+    /// its unit's alternatives states exactly at that unit's own places is not `PrecisionExceeded`: a form accepts it
+    /// entered so. An empty member is skipped (emptiness is `required`'s business, not a bound's), as is any member of
+    /// another type — bounds and decimal precision are exact-value concepts. A no-op for an action type glaze cannot
+    /// reflect.
     /// @tparam A     Action type (a reflectable aggregate).
     /// @param action The decoded action to check.
     /// @return Every violation across every constrained field, in member
@@ -353,6 +338,18 @@ public:
                 using Member = std::remove_cvref_t<decltype(member)>;
                 if constexpr (units::isQuantity<Member>) {
                     if (member.hasValue()) {
+                        // A value entered in another of the field's units is kept as entered, at the places it needs.
+                        bool const stated = Member::unitAlternatives().size() > 0 && detail::storedAsStated(member);
+                        for (auto& violation : checkValueStated(name, *member, stated)) {
+                            violations.push_back(std::move(violation));
+                        }
+                    }
+                } else if constexpr (std::is_same_v<Member, math::Rational>) {
+                    for (auto& violation : checkValue(name, member)) {
+                        violations.push_back(std::move(violation));
+                    }
+                } else if constexpr (std::is_same_v<Member, std::optional<math::Rational>>) {
+                    if (member.has_value()) {
                         for (auto& violation : checkValue(name, *member)) {
                             violations.push_back(std::move(violation));
                         }
@@ -369,6 +366,27 @@ public:
     }
 
 private:
+    // `checkValue`; with @p stated a value of more places than declared is accepted, as one of the field's units
+    // states it exactly.
+    [[nodiscard]] std::vector<ConstraintViolation> checkValueStated(std::string_view field,
+                                                                    const math::Rational& value, bool stated) const {
+        std::vector<ConstraintViolation> violations{};
+        const auto* entry = forField(field);
+        if (entry == nullptr) {
+            return violations;
+        }
+        if (entry->minimum.has_value() && (value <=> *entry->minimum) == std::strong_ordering::less) {
+            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::BelowMinimum});
+        }
+        if (entry->maximum.has_value() && (value <=> *entry->maximum) == std::strong_ordering::greater) {
+            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::AboveMaximum});
+        }
+        if (entry->decimalPlaces.has_value() && !stated && !detail::exactAtDecimals(value, *entry->decimalPlaces)) {
+            violations.push_back({.field = std::string{field}, .kind = ConstraintViolationKind::PrecisionExceeded});
+        }
+        return violations;
+    }
+
     std::vector<FieldConstraint> _fields{};
 };
 

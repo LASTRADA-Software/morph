@@ -235,7 +235,7 @@ TEST_CASE("formView: a failed submission shows its error; an automatic form has 
     mounted.harness.server.rejectSubmit(0, "refused");
     mounted.harness.settle();
     int const result = mounted.widget("Text", "form_result");
-    CHECK(mounted.backend.prop(result, "text") == "error: refused");
+    CHECK(mounted.backend.prop(result, "text") == "error: This could not be completed.");
     CHECK(mounted.backend.prop(result, "role") == "Error");
 }
 
@@ -260,7 +260,28 @@ TEST_CASE("formView: a form with no status line shows a failure and no reply", "
     mounted.harness.server.rejectSubmit(1, "refused");
     mounted.harness.settle();
     CHECK(mounted.backend.prop(result, "visible") == "true");
-    CHECK(mounted.backend.prop(result, "text") == "error: refused");
+    CHECK(mounted.backend.prop(result, "text") == "error: This could not be completed.");
+}
+
+// Mutation: draw a field's encoding error alone, or take the reply as a success (the refused save shows nowhere).
+TEST_CASE("formView: a reply that refuses a field shows at the field and as a failed save", "[forms-engine][view]") {
+    constexpr std::string_view kSchema =
+        R"({"x-submitMode":"explicit","properties":{"name":{"type":"string","x-order":0}},"required":["name"]})";
+    Mounted mounted{kSchema, FormViewOptions{.showStatus = false}};
+    mounted.harness.server.replyWith([](morph::test::formsengine::Call const&) {
+        return std::optional<std::string>{R"({"errors":{"name":"already taken"}})"};
+    });
+    int const name = mounted.widget("TextInput", "field_name");
+    int const result = mounted.widget("Text", "form_result");
+    mounted.edit("name", "ana");
+    mounted.backend.click(mounted.widget("Button", "form_submit"));
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(name, "errors") == "[already taken]");
+    CHECK(mounted.backend.prop(result, "visible") == "true");
+    CHECK(mounted.backend.prop(result, "text") == "error: already taken");
+    CHECK(mounted.backend.prop(result, "role") == "Error");
+    mounted.edit("name", "bea");
+    CHECK(mounted.backend.prop(name, "errors") == "[]");
 }
 
 TEST_CASE("formView: a field's error shows on its control", "[forms-engine][view]") {
@@ -371,6 +392,60 @@ TEST_CASE("formView: an object is a panel of member cells; a collection adds and
     CHECK(mounted.backend.find("Panel", "title", "Lines 1").has_value());
     CHECK_FALSE(mounted.backend.find("Panel", "title", "Lines 2").has_value());
     CHECK(mounted.form->body() == R"({"address":{"street":"Main"},"lines":[{"sku":"B"}]})");
+}
+
+// Mutation: draw "Add" and "Remove" always enabled -> a read-only list's rows are added and removed.
+TEST_CASE("formView: a read-only collection's rows are neither added nor removed", "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{
+      "locked":{"type":["string","null"],"x-order":0},
+      "lines":{"type":"array","x-order":1,
+               "items":{"type":"object","properties":{"sku":{"type":"string","x-order":0}},"required":["sku"]}}},
+      "required":["lines"],
+      "x-rules":[{"kind":"readonlyWhen","fields":["lines"],"when":{"kind":"engaged","fields":["locked"]}}]})";
+    Mounted mounted{kSchema};
+    mounted.backend.click(mounted.widget("Button", "add_lines"));
+    mounted.harness.settle();
+    int const add = mounted.widget("Button", "add_lines");
+    int const remove = mounted.widget("Button", "remove_lines#1");
+    CHECK(mounted.backend.prop(add, "enabled") == "true");
+    CHECK(mounted.backend.prop(remove, "enabled") == "true");
+    mounted.form->field("locked").text().set("yes");
+    mounted.harness.settle();
+    REQUIRE(mounted.form->field("lines").readonly().peek());
+    CHECK(mounted.backend.prop(add, "enabled") == "false");
+    CHECK(mounted.backend.prop(remove, "enabled") == "false");
+}
+
+// Mutation: only refetch what failed when the select opens -> a row's options were never asked for and stay empty.
+TEST_CASE("formView: a Choice in a collection's row is offered its options", "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{"lines":{"type":"array","x-order":0,
+      "items":{"type":"object","properties":{"slot":{"type":["integer","null"],"x-order":0,
+        "x-optionsAction":"ListRows","x-optionValue":"id","x-optionLabel":"name"}},"required":["slot"]}}},
+      "required":["lines"]})";
+    Harness harness;
+    harness.server.optionsWith([](morph::test::formsengine::Call const&) {
+        return std::optional<std::string>{R"([{"id":1,"name":"One"},{"id":2,"name":"Two"}])"};
+    });
+    RecordingBackend backend;
+    auto const form = harness.session("Probe", kSchema);
+    {
+        ui::Mounted const view{harness.rt, backend, morph::forms::formView(*form)};
+        harness.settle();
+        auto const add = backend.find("Button", "testId", "add_lines");
+        REQUIRE(add.has_value());
+        backend.click(*add);
+        harness.settle();
+        auto const select = backend.find("Select", "testId", "field_lines#1.slot");
+        REQUIRE(select.has_value());
+        CHECK(harness.server.fetches().empty());
+        backend.open(*select);
+        harness.settle();
+        CHECK(backend.prop(*select, "options") == R"(["1":One,"2":Two])");
+        backend.choose(*select, ui::Key{std::string{"2"}});
+        harness.settle();
+        CHECK(form->ready());
+        CHECK(form->body() == R"({"lines":[{"slot":2}]})");
+    }
 }
 
 TEST_CASE("Overrides: field beats widget beats unit beats kind; a miss draws the built-in control",
@@ -726,4 +801,21 @@ TEST_CASE("formView: a fractional slider moves over its track's positions and wr
     CHECK_FALSE(mounted.has("Slider", "field_huge"));
     CHECK(mounted.has("TextInput", "field_wide"));
     CHECK_FALSE(mounted.has("Slider", "field_wide"));
+}
+
+// Mutation: give the unit select no field state (it opens on a read-only amount, and choosing kg saves 1230 g).
+TEST_CASE("formView: the unit select of a read-only amount is read-only with it", "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{
+      "frozen":{"type":["boolean","null"],"x-order":0},
+      "mass":{"type":["object","null"],"x-decimalPlaces":0,"ExtUnits":{"unitAscii":"g","unitUnicode":"g"},
+              "x-unitAlternatives":[{"id":"kg","display":"kg","decimals":2,"num":1000,"den":1}],"x-order":1}},
+      "required":[],
+      "x-rules":[{"kind":"readonlyWhen","fields":["mass"],"when":{"kind":"engaged","fields":["frozen"]}}]})";
+    Mounted mounted{kSchema};
+    int const unit = mounted.widget("Select", "unit_mass");
+    CHECK(mounted.backend.prop(unit, "readonly") == "false");
+    mounted.form->field("frozen").text().set("true");
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(mounted.widget("TextInput", "field_mass"), "readonly") == "true");
+    CHECK(mounted.backend.prop(unit, "readonly") == "true");
 }

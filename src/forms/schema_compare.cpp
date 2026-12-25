@@ -1013,7 +1013,10 @@ private:
         }
         auto const oldTypes = typeNames(before);
         auto const newTypes = typeNames(after);
-        if (oldTypes != newTypes) {
+        // The type of a union is the list of its alternatives' types: what changed is told by the alternatives.
+        bool const unions = alternativesOf(before, "oneOf") != nullptr && alternativesOf(after, "oneOf") != nullptr &&
+                            !closedSet(before).has_value() && !closedSet(after).has_value();
+        if (oldTypes != newTypes && !unions) {
             report(SchemaChangeKind::Retyped, pointer, "type " + joined(oldTypes) + " -> " + joined(newTypes));
             return;
         }
@@ -1090,9 +1093,16 @@ private:
 };
 // NOLINTEND(misc-no-recursion)
 
+// Reads the whole text: a schema with something after it is a damaged one, not its first value.
+struct WholeSchemaOpts : glz::opts {
+    // Glaze's option, by its name.
+    bool validate_trailing_whitespace = true;
+};
+constexpr WholeSchemaOpts kWholeSchema{{glz::opts{.null_terminated = false}}};
+
 std::expected<Dom, std::string> parse(std::string_view text, std::string_view which) {
     Dom dom{};
-    if (auto const error = glz::read_json(dom, text)) {
+    if (auto const error = glz::read<kWholeSchema>(dom, text)) {
         return std::unexpected(std::string{which} + " schema is not JSON: " + glz::format_error(error, text));
     }
     if (!isObject(dom) || !Comparer::describesObject(dom)) {

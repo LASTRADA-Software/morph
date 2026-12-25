@@ -9,6 +9,7 @@
 // that declares 1, and the out-of-range value passed `validate()` with nothing
 // anywhere in the framework able to name the bound it broke.
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -72,6 +73,30 @@ struct ICCapture {
     /// @brief Field-level readiness, exactly as an action declares it.
     /// @return `true` when the reading is engaged.
     [[nodiscard]] bool validate() const noexcept { return morph::forms::allRequiredEngaged(*this); }
+};
+
+/// @brief A duration entered in hours or in minutes, a sixtieth of one.
+enum class ICTime : std::uint8_t { hours, minutes };
+
+template <>
+struct morph::units::UnitTraits<ICTime> {
+    static constexpr morph::units::UnitMeta meta(ICTime unit) noexcept {
+        switch (unit) {
+            case ICTime::hours:
+                return {.id = "h", .display = "h", .defaultDecimals = 2};
+            case ICTime::minutes:
+                return {.id = "min", .display = "min", .defaultDecimals = 0};
+            default:
+                return {.id = "?", .display = "?", .defaultDecimals = 0};
+        }
+    }
+    static constexpr std::array<morph::units::UnitRelation<ICTime>, 1> relations{
+        {{ICTime::minutes, ICTime::hours, Rational{Numerator{1}, Denominator{60}, DecimalPlaces{2}}}}};
+};
+
+/// @brief An action with a field of two units.
+struct ICTimed {
+    morph::units::Quantity<ICTime::hours, 2> duration{};
 };
 
 namespace {
@@ -597,4 +622,17 @@ TEST_CASE("The decorated schema drives the engine's entry precision", "[forms][i
     using morph::test::formsengine::modelOf;
     CHECK(modelOf("ICCapture", boundsCorpus().schemas.at("decorated")).find("value")->decimalPlaces == 1U);
     CHECK(modelOf("ICCapture", boundsCorpus().schemas.at("compiled")).find("value")->decimalPlaces == 3U);
+}
+
+// Mutation: judging the canonical amount by the declared places alone reports ten minutes, which the form accepts.
+TEST_CASE("checkAction accepts an amount one of the field's units states exactly", "[forms][instance-constraints]") {
+    InstanceConstraints constraints;
+    constraints.declare(FieldConstraint{.field = "duration", .decimalPlaces = 2});
+    ICTimed action;
+    action.duration = exact(1, 6, 2);  // 10 min
+    CHECK(constraints.checkAction(action).empty());
+    action.duration = exact(1, 120, 2);  // half a minute: exact in neither unit
+    auto const violations = constraints.checkAction(action);
+    REQUIRE(violations.size() == 1);
+    CHECK(violations.front().kind == ConstraintViolationKind::PrecisionExceeded);
 }

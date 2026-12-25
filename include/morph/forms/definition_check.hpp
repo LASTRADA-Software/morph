@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,6 +27,7 @@
 #include "../core/action_refusal.hpp"
 #include "definition_values.hpp"
 #include "engine/field_model.hpp"
+#include "engine/rules.hpp"
 #include "engine/values.hpp"
 #include "forms.hpp"
 
@@ -51,16 +53,17 @@ enum class ValuesViolationKind : std::uint8_t {
     AboveMaximum,          ///< A number above the field's maximum.
     NotAMultiple,          ///< A number that is not a multiple of the field's step.
     NotAnOption,           ///< A value that is not one of the field's options.
-    OutOfRange             ///< A number too large to hold exactly.
+    OutOfRange,            ///< A number too large to hold exactly.
+    RuleBroken             ///< A rule of the definition (`x-rules`) does not hold for the values.
 };
 
 /// @brief The stable name of a violation kind: the last part of its refusal code.
 /// @param kind The kind.
 /// @return `"idTooLong"`, `"tooManyFields"`, `"nameTooLong"`, `"valueTooLarge"`, `"nestedTooDeep"`,
-///         `"definitionMismatch"`, `"unknownDefinition"`, `"unreadableDefinition"`, `"unsupportedField"`,
-///         `"unknownField"`, `"required"`,
-///         `"malformed"`, `"tooPrecise"`, `"belowMinimum"`, `"aboveMaximum"`, `"notAMultiple"`, `"notAnOption"` or
-///         `"outOfRange"`.
+///         `"definitionMismatch"`, `"unknownDefinition"`, `"unreadableDefinition"`,
+///         `"unsupportedField"`, `"unknownField"`, `"required"`, `"malformed"`, `"tooPrecise"`,
+///         `"belowMinimum"`, `"aboveMaximum"`, `"notAMultiple"`, `"notAnOption"`, `"outOfRange"` or
+///         `"ruleBroken"`.
 [[nodiscard]] constexpr std::string_view valuesViolationName(ValuesViolationKind kind) noexcept {
     switch (kind) {
         case ValuesViolationKind::IdTooLong:
@@ -99,6 +102,8 @@ enum class ValuesViolationKind : std::uint8_t {
             return "notAnOption";
         case ValuesViolationKind::OutOfRange:
             return "outOfRange";
+        case ValuesViolationKind::RuleBroken:
+            return "ruleBroken";
         // -Wswitch-default wants a default; every enumerator is listed above.
         default:
             return "malformed";
@@ -137,6 +142,10 @@ struct ValuesViolation {
         return std::unexpected(SchemaError{
             .path = "properties",
             .message = "the schema declares more than " + std::to_string(kMaxDefinitionFields) + " fields"});
+    }
+    if (model) {
+        // The server refuses a longer value, so the form says so at the field.
+        model->boundValues(kMaxDefinitionValueBytes);
     }
     return model;
 }
@@ -282,6 +291,73 @@ struct ExactNode {
            engine::compareDecimal(digits, "-9223372036854775808") == std::strong_ordering::less;
 }
 
+/// The draft that states @p sent in @p entry at the unit's own places, or `std::nullopt` when none states it exactly.
+[[nodiscard]] inline std::optional<std::string> draftIn(ExactNode const& sent, UnitOption const& entry) {
+    std::int64_t den = sent.den;
+    std::int64_t num = sent.num;
+    // The scaled digits are num * entry.den * scale / (den * entry.num): each factor is reduced against the divisor
+    // first, so the product overflows only where the digits do.
+    std::int64_t const common = std::gcd(num, den);
+    num /= common;
+    den /= common;
+    for (std::int64_t factor : {entry.den, math::detail::powerOfTen(entry.decimals)}) {
+        std::int64_t const shared = std::gcd(factor, den);
+        den /= shared;
+        factor /= shared;
+        if (math::detail::mulOverflows(num, factor)) {
+            return std::nullopt;
+        }
+        num *= factor;
+    }
+    if (den != 1 || entry.num == 0 || num % entry.num != 0) {
+        return std::nullopt;
+    }
+    num /= entry.num;
+    std::string digits = std::to_string(num);
+    std::string const sign = digits.starts_with('-') ? "-" : "";
+    digits.erase(0, sign.size());
+    if (digits.size() <= entry.decimals) {
+        digits.insert(0, entry.decimals + 1 - digits.size(), '0');
+    }
+    if (entry.decimals > 0) {
+        digits.insert(digits.size() - entry.decimals, ".");
+    }
+    return sign + digits;
+}
+
+/// Whether what was sent holds the amount encoded again for it, at no more places than the schema gives. A form may
+/// show the field at fewer, and then sends those.
+[[nodiscard]] inline bool sameAmount(ExactNode const& sent, ExactNode const& back) {
+    return sent.dp <= back.dp &&
+           math::Rational{math::Numerator{sent.num}, math::Denominator{sent.den}, math::DecimalPlaces{0}} ==
+               math::Rational{math::Numerator{back.num}, math::Denominator{back.den}, math::DecimalPlaces{0}};
+}
+
+/// The violation of an amount stated exactly in one of the field's units but the first, which is how a form submits
+/// what is entered in an alternative unit; nothing at all when no such unit states it.
+[[nodiscard]] inline std::optional<std::optional<ValuesViolationKind>> checkInAlternative(
+    FieldSpec const& spec, ExactNode const& sent, ValueContext const& context) {
+    for (std::size_t unit = 1; unit < spec.units.size(); ++unit) {
+        std::optional<std::string> const draft = draftIn(sent, spec.units.at(unit));
+        if (!draft) {
+            continue;
+        }
+        Encoding const encoded = encodeScalar(spec, *draft, unit, context);
+        if (!encoded.has_value()) {
+            continue;
+        }
+        if (!encoded->has_value()) {
+            return std::optional{kindOfFieldError(encoded->error().code)};
+        }
+        auto const dom = engine::parseJson((*encoded)->json);
+        auto const back = dom ? exactNode(*dom) : std::nullopt;
+        if (back && sameAmount(sent, *back)) {
+            return std::optional<ValuesViolationKind>{};
+        }
+    }
+    return std::nullopt;
+}
+
 /// The violation of one submitted value, or `std::nullopt`; a JSON `null` is no value and is never a violation here.
 ///
 /// The value must be the exact text the engine encodes for it, byte for byte, because the handler receives that text:
@@ -298,8 +374,27 @@ struct ExactNode {
         return std::nullopt;
     }
     ValueContext const context{};
+    if (spec.kind == FieldKind::EpochDateTime) {
+        // The form reads the wall clock in its own display zone, which the server does not know: the seconds are
+        // judged themselves, in the editable years widened by the largest zone offset.
+        constexpr std::int64_t kLargestOffset = std::int64_t{14} * 60 * 60;
+        auto const seconds = engine::SchemaReader::signedOf(&*given);
+        if (!seconds || std::to_string(*seconds) != raw || *seconds < engine::kFirstEditableSecond - kLargestOffset ||
+            *seconds > engine::kLastEditableSecond + kLargestOffset) {
+            return ValuesViolationKind::Malformed;
+        }
+        auto const violation = engine::integerBounds(spec, std::string{raw}, context);
+        return violation ? std::optional{kindOfFieldError(violation->code)} : std::nullopt;
+    }
     std::string draft;
-    if (numberLiteral(spec.kind)) {
+    if (spec.kind == FieldKind::Array && given->is_array() && given->get_array().empty()) {
+        // An empty list is a value, though no draft of its own shows it.
+        return raw == "[]" ? std::nullopt : std::optional{ValuesViolationKind::Malformed};
+    }
+    if (spec.kind == FieldKind::Array && spec.itemType == "number" && given->is_array()) {
+        // The items' own digits: a double keeps neither a trailing zero nor more than its own places.
+        draft = std::string{raw.substr(1, raw.size() - 2)};
+    } else if (numberLiteral(spec.kind)) {
         bool const isNumber = given->get_if<double>() != nullptr || given->get_if<std::int64_t>() != nullptr ||
                               given->get_if<std::uint64_t>() != nullptr;
         if (!isNumber) {
@@ -309,7 +404,23 @@ struct ExactNode {
     } else {
         draft = decodeScalar(spec, *given, context);
     }
-    Encoding const encoded = encodeScalar(spec, draft, 0, context);
+    std::optional<ExactNode> const sent = exactObject(spec.kind) ? exactNode(*given) : std::nullopt;
+    if (sent && !(spec.units.empty() || draftIn(*sent, spec.units.front()))) {
+        // The canonical unit does not state it at its places: another of the field's units may.
+        if (auto const checked = checkInAlternative(spec, *sent, context)) {
+            return *checked;
+        }
+    }
+    Encoding encoded = encodeScalar(spec, draft, 0, context);
+    if (auto const* const stamp = given->get_if<std::string>(); spec.kind == FieldKind::DateTime && stamp != nullptr) {
+        // A draft shows whole seconds. An instant with a part of one is sent back as it was read, so its exact text
+        // is accepted beside the one a draft encodes to.
+        auto const instant = time::DateTime::fromIso8601(*stamp);
+        std::string const exact = instant ? engine::quote(instant->toIso8601()) : std::string{};
+        if (encoded.has_value() && encoded->has_value() && exact == raw) {
+            encoded = WireValue{.json = exact, .value = ui::Value{*instant}};
+        }
+    }
     if (!encoded.has_value()) {
         return ValuesViolationKind::Malformed;
     }
@@ -318,17 +429,12 @@ struct ExactNode {
     }
     std::string const& literal = (*encoded)->json;
     if (exactObject(spec.kind)) {
-        auto const sent = exactNode(*given);
         auto const encodedDom = engine::parseJson(literal);
         auto const back = encodedDom ? exactNode(*encodedDom) : std::nullopt;
         if (!sent || !back) {
             return ValuesViolationKind::Malformed;
         }
-        bool const same =
-            sent->dp == back->dp &&
-            math::Rational{math::Numerator{sent->num}, math::Denominator{sent->den}, math::DecimalPlaces{0}} ==
-                math::Rational{math::Numerator{back->num}, math::Denominator{back->den}, math::DecimalPlaces{0}};
-        return same ? std::nullopt : std::optional{ValuesViolationKind::TooPrecise};
+        return sameAmount(*sent, *back) ? std::nullopt : std::optional{ValuesViolationKind::TooPrecise};
     }
     if (literal != raw) {
         return ValuesViolationKind::Malformed;
@@ -339,6 +445,39 @@ struct ExactNode {
         return ValuesViolationKind::OutOfRange;
     }
     return std::nullopt;
+}
+
+/// What a rule reads of each value sent.
+[[nodiscard]] inline RuleLookup lookupOf(FormModel const& model, DefinitionFieldValues const& fields) {
+    return [&model, &fields](std::string_view name) {
+        FieldSpec const* const spec = model.find(name);
+        auto const found = fields.find(name);
+        if (spec == nullptr || found == fields.end()) {
+            return RuleOperand{};
+        }
+        auto const given = engine::parseJson(engine::trim(found->second.str));
+        if (!given || given->is_null()) {
+            return RuleOperand{};
+        }
+        if (auto const sent = exactObject(spec->kind) ? exactNode(*given) : std::nullopt) {
+            return RuleOperand{
+                .state = RuleOperand::State::Valid,
+                .value =
+                    ui::Value{ui::Decimal{math::Rational{math::Numerator{sent->num}, math::Denominator{sent->den},
+                                                         math::DecimalPlaces{static_cast<std::uint32_t>(sent->dp)}}}}};
+        }
+        ValueContext const context{};
+        std::string const draft = numberLiteral(spec->kind) ? std::string{engine::trim(found->second.str)}
+                                                            : decodeScalar(*spec, *given, context);
+        Encoding const encoded = encodeScalar(*spec, draft, 0, context);
+        if (!encoded.has_value()) {
+            return RuleOperand{};
+        }
+        if (!encoded->has_value()) {
+            return RuleOperand{.state = RuleOperand::State::Invalid, .value = {}};
+        }
+        return RuleOperand{.state = RuleOperand::State::Valid, .value = (*encoded)->value};
+    };
 }
 
 }  // namespace detail::definition_check
@@ -384,7 +523,8 @@ struct ExactNode {
 }
 
 /// @brief Checks submitted values against a definition's schema text: every value names a field the schema declares,
-///        every required field has a value, and each value is one a form built from the schema would submit.
+///        every field required by itself or by a rule has a value, each value is one a form built from the schema
+///        would submit, and the definition's rules hold for them together.
 ///
 /// The schema is read by `definitionModel`. A field `unsupportedDefinitionField` names refuses the definition, never
 /// a nearest kind. The limits are not checked here; see
@@ -392,7 +532,8 @@ struct ExactNode {
 /// @param schemaJson The schema.
 /// @param fields     The values, by field name.
 /// @return The violations: unreadable or unsupported definition alone, else unknown and invalid values in name order,
-///         then required fields without a value in schema order. Empty when the values pass.
+///         then required fields without a value in schema order, then a broken rule when nothing else is wrong. Empty
+///         when the values pass.
 [[nodiscard]] inline std::vector<ValuesViolation> checkValuesAgainst(std::string_view schemaJson,
                                                                      DefinitionFieldValues const& fields) {
     auto const model = definitionModel({}, schemaJson);
@@ -411,14 +552,18 @@ struct ExactNode {
             violations.push_back({.kind = *kind, .field = name});
         }
     }
+    RuleLookup const lookup = detail::definition_check::lookupOf(*model, fields);
     for (FieldSpec const& spec : model->fields()) {
-        if (!spec.required) {
+        if (!spec.required && requiredVerdict(model->rules(), spec.name, lookup) != Tri::True) {
             continue;
         }
         auto const found = fields.find(spec.name);
         if (found == fields.end() || detail::engine::trim(found->second.str) == "null") {
             violations.push_back({.kind = ValuesViolationKind::Required, .field = spec.name});
         }
+    }
+    if (violations.empty() && gatingVerdict(model->rules(), lookup) == Tri::False) {
+        violations.push_back({.kind = ValuesViolationKind::RuleBroken, .field = {}});
     }
     return violations;
 }

@@ -295,8 +295,10 @@ namespace detail::engine {
 ///        column's unit, anything else as `displayText`, an absent or null member as empty.
 /// @param row    The row.
 /// @param column The column.
+/// @param locale The locale its numbers are written in, without grouping.
 /// @return The text.
-[[nodiscard]] inline std::string cellText(Json const& row, CollectionColumn const& column) {
+[[nodiscard]] inline std::string cellText(Json const& row, CollectionColumn const& column,
+                                          render::NumericLocale const& locale = {}) {
     Json const* const value = member(row, column.field);
     if (value == nullptr || value->is_null()) {
         return {};
@@ -308,12 +310,15 @@ namespace detail::engine {
             auto const places = SchemaReader::unsignedOf(member(*value, "dp"));
             std::uint32_t const decimals =
                 places ? static_cast<std::uint32_t>(*places) : column.decimalPlaces.value_or(0);
-            std::string const text = decimalText(
-                math::Rational{math::Numerator{*num}, math::Denominator{*den}, math::DecimalPlaces{0}}, decimals);
+            std::string const text = draftNumber(
+                decimalText(math::Rational{math::Numerator{*num}, math::Denominator{*den}, math::DecimalPlaces{0}},
+                            decimals),
+                locale);
             return column.unit.empty() ? text : text + " " + column.unit;
         }
     }
-    return displayText(*value);
+    std::string text = displayText(*value);
+    return value->get_if<double>() != nullptr && isCanonicalDecimal(text) ? draftNumber(text, locale) : text;
 }
 
 /// @brief A row member as a table cell: an integer as `int64` (its digits as text past int64), an exact value as a
@@ -386,18 +391,27 @@ public:
     /// @param submit  Executes the query and every action. Required.
     /// @param choices Fetches the editor's Choice options; may be empty.
     /// @param options The editor's session options.
+    /// @param reachable Whether there is anything to list yet (`restart`); without it nothing is asked.
     /// @throws std::invalid_argument when @p submit is empty.
     CollectionSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, CollectionModel model,
                       SchemaLookup const& schemas, Submitter submit, ChoiceFetcher choices,
-                      FormSessionOptions options = {})
+                      FormSessionOptions options = {}, bool reachable = true)
         : _rt{&runtime},
           _model{std::move(model)},
           _submit{std::move(submit)},
+          _reachable{runtime, reachable},
+          _asked{runtime, std::uint64_t{0}},
+          _shown{runtime, std::uint64_t{0}},
           _source{std::make_shared<table::VectorSource>(detail::engine::tableColumns(_model))},
           _openRow{runtime, std::nullopt},
+          _texts{.locale = options.locale,
+                 .displayOffsetMinutes = options.displayOffsetMinutes,
+                 .translations = options.translations,
+                 .bcp47 = options.bcp47},
+          _textsVersion{runtime, std::uint64_t{0}},
           _pending{runtime, std::nullopt},
           _list{runtime, [this](std::string const& body) { return _submit(_model.query(), body); },
-                [] { return std::optional<std::string>{"{}"}; }},
+                [this] { return _reachable.get() ? std::optional<std::string>{"{}"} : std::nullopt; }},
           _rows{runtime, [this] { return parseRows(); }},
           _actions{
               runtime, [this](Call call) { return _submit(call.action, std::move(call.body)); },
@@ -406,10 +420,13 @@ public:
         if (!_submit) {
             throw std::invalid_argument{"CollectionSession: a Submitter is required"};
         }
+        _answered = std::make_unique<reactive::Effect>(runtime, [this] { noteAnswered(); });
         _syncSource = std::make_unique<reactive::Effect>(runtime, [this] { syncSource(); });
         if (_model.rowAction().has_value() && schemas) {
             if (auto const schema = schemas(_model.rowAction()->action)) {
                 if (auto editorModel = FormModel::fromSchema(_model.rowAction()->action, *schema)) {
+                    // Nothing is sent or asked for before a row is opened.
+                    options.held = true;
                     _editor = std::make_unique<FormSession>(runtime, *std::move(editorModel), _submit,
                                                             std::move(choices), std::move(options));
                     _editorWatch = std::make_unique<reactive::Effect>(runtime, [this] { watchEditor(); });
@@ -451,16 +468,22 @@ public:
     /// @brief Fires `model().actions()[action]`, on @p rowKey for a row action. A confirm-guarded action waits in
     ///        `pendingConfirm()` instead. While another action is in flight the call does nothing (the actions are
     ///        one `Exclusive` mutation, and a view disables its buttons while `actionPending()`).
-    /// @param action Index into `model().actions()`.
+    /// @param action Index into `model().actions()`. The body is read from the row now, and nothing
+    ///        is sent for a row the list does not have.
     /// @param rowKey The row's exact key text, for a row action.
     /// @throws std::out_of_range for an index past the actions.
     void fire(std::size_t action, std::string_view rowKey = {}) {
         CollectionAction const& entry = detail::engine::elementAt(_model.actions(), action);
+        std::optional<std::string> body = bodyOf(entry, rowKey);
+        if (!body) {
+            return;
+        }
         if (entry.confirm) {
+            _askedBody = *std::move(body);
             _pending.set(PendingConfirm{.action = action, .rowKey = std::string{rowKey}});
             return;
         }
-        run(entry, rowKey);
+        _actions.run(Call{.action = entry.action, .body = *std::move(body)});
     }
 
     /// @brief The action waiting for confirmation. Tracked.
@@ -472,7 +495,8 @@ public:
         std::optional<PendingConfirm> const pending = _pending.peek();
         _pending.set(std::nullopt);
         if (pending.has_value()) {
-            run(detail::engine::elementAt(_model.actions(), pending->action), pending->rowKey);
+            _actions.run(Call{.action = detail::engine::elementAt(_model.actions(), pending->action).action,
+                              .body = std::exchange(_askedBody, {})});
         }
     }
 
@@ -492,6 +516,28 @@ public:
         _rt->batch([&] {
             _openRow.set(std::string{rowKey});
             _editor->prefill(body);
+            if (_editor->held()) {
+                _editor->release();
+            } else {
+                // The row may refer to a record made since the options were last asked for.
+                _editor->reloadOptions();
+            }
+        });
+    }
+
+    /// @brief Lists another instance: the rows, the open editor and an action waiting to be confirmed are the earlier
+    ///        one's and go, and the list is asked for again.
+    /// @param reachable Whether there is an instance; without one nothing is asked until the next call.
+    void restart(bool reachable) {
+        _rt->batch([&] {
+            bool const same = _reachable.peek() == reachable;
+            close();
+            cancelConfirm();
+            _asked.set(_asked.peek() + 1);
+            _reachable.set(reachable);
+            if (same && reachable) {
+                _list.refetch();
+            }
         });
     }
 
@@ -506,22 +552,30 @@ public:
     /// @return The editor, or null when the view has no row action or its schema is unknown or malformed.
     [[nodiscard]] FormSession* editor() const noexcept { return _editor.get(); }
 
-    /// @brief Replaces the number locale and the date patterns the editor reads (`FormSession::setFormat`); nothing
-    ///        when the collection has no editor.
+    /// @brief Replaces the number locale the list and the editor write numbers in, and the date patterns the editor
+    ///        reads (`FormSession::setFormat`).
     /// @param locale          The number format. Its views must outlive the session or the next call.
     /// @param datePattern     The date pattern; empty keeps ISO.
     /// @param dateTimePattern The date-time pattern; empty keeps ISO.
-    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern) {
+    /// @param displayOffsetMinutes The display zone's offset from UTC; `nullopt` keeps the one held.
+    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
+                   std::optional<int> displayOffsetMinutes = std::nullopt) {
+        _texts.locale = locale;
+        _texts.displayOffsetMinutes = displayOffsetMinutes.value_or(_texts.displayOffsetMinutes);
+        _textsVersion.set(_textsVersion.peek() + 1);
         if (_editor) {
-            _editor->setFormat(locale, std::move(datePattern), std::move(dateTimePattern));
+            _editor->setFormat(locale, std::move(datePattern), std::move(dateTimePattern), displayOffsetMinutes);
         }
     }
 
-    /// @brief Replaces the translations and the locale the editor resolves its texts in
-    ///        (`FormSession::setTranslations`); nothing when the collection has no editor.
+    /// @brief Replaces the translations and the locale the collection's own sentences and the editor's texts are
+    ///        resolved in (`FormSession::setTranslations`).
     /// @param translations The catalog; empty shows every schema literal.
     /// @param bcp47        The locale.
     void setTranslations(render::TranslationProvider translations, std::string bcp47) {
+        _texts.translations = translations;
+        _texts.bcp47 = bcp47;
+        _textsVersion.set(_textsVersion.peek() + 1);
         if (_editor) {
             _editor->setTranslations(std::move(translations), std::move(bcp47));
         }
@@ -535,6 +589,20 @@ public:
     /// @return The exception, or null; cleared by the next success.
     [[nodiscard]] std::exception_ptr actionError() const { return _actions.error(); }
 
+    /// @brief What the last action's reply refuses: a reply with an `errors` member saved nothing. Tracked.
+    /// @return The first message, or `std::nullopt`; cleared by the next success.
+    [[nodiscard]] std::optional<std::string> actionRefusal() const {
+        std::optional<std::string> const& reply = _actions.lastResult();
+        return reply && !_actions.pending() ? detail::engine::refusalIn(*reply, texts()) : std::nullopt;
+    }
+
+    /// @brief The translations and the locale the collection's own sentences are worded in. Tracked.
+    /// @return The catalogue and the locale.
+    [[nodiscard]] ValueContext const& texts() const {
+        static_cast<void>(_textsVersion.get());
+        return _texts;
+    }
+
 private:
     struct Call {
         std::string action;
@@ -544,6 +612,10 @@ private:
     [[nodiscard]] std::vector<CollectionRow> parseRows() const {
         using detail::engine::Json;
         std::vector<CollectionRow> rows;
+        // The last reply is about the instance listed before until the present one has answered.
+        if (_shown.get() != _asked.get()) {
+            return rows;
+        }
         std::optional<std::string> const& reply = _list.value();
         auto const dom = reply.has_value() ? detail::engine::parseJson(*reply) : std::nullopt;
         if (!dom) {
@@ -572,12 +644,20 @@ private:
             entry.json = detail::engine::toJson(row);
             for (CollectionColumn const& column : _model.columns()) {
                 if (!column.hidden) {
-                    entry.cells.push_back(detail::engine::cellText(row, column));
+                    entry.cells.push_back(detail::engine::cellText(row, column, texts().locale));
                 }
             }
             rows.push_back(std::move(entry));
         }
         return rows;
+    }
+
+    // The reply the list holds is the present instance's once no call for it is out and none failed.
+    void noteAnswered() {
+        std::uint64_t const asked = _asked.get();
+        if (_reachable.get() && !_list.pending() && _list.error() == nullptr) {
+            _shown.set(asked);
+        }
     }
 
     void syncSource() {
@@ -607,17 +687,26 @@ private:
         bool first = true;
         for (auto const& [field, rowField] : action.bind) {
             detail::engine::Json const* const value = row ? detail::engine::member(*row, rowField) : nullptr;
-            body += (first ? "" : ",") + detail::engine::quote(field) + ":" +
-                    (value == nullptr ? std::string{"null"} : detail::engine::toJson(*value));
+            if (value == nullptr) {
+                // A member the row leaves out is left out: a null would tell the action it was cleared.
+                continue;
+            }
+            body += (first ? "" : ",") + detail::engine::quote(field) + ":" + detail::engine::toJson(*value);
             first = false;
         }
         return body + "}";
     }
 
-    void run(CollectionAction const& action, std::string_view rowKey) {
-        std::string body =
-            action.scope == CollectionActionScope::Collection ? std::string{"{}"} : bindBody(action, rowKey);
-        _actions.run(Call{.action = action.action, .body = std::move(body)});
+    // The body of an action fired on a row, or none for a row the list no longer has.
+    [[nodiscard]] std::optional<std::string> bodyOf(CollectionAction const& action, std::string_view rowKey) const {
+        if (action.scope == CollectionActionScope::Collection) {
+            return "{}";
+        }
+        std::vector<CollectionRow> const& rows = _rows.peek();
+        if (std::ranges::find(rows, rowKey, &CollectionRow::key) == rows.end()) {
+            return std::nullopt;
+        }
+        return bindBody(action, rowKey);
     }
 
     // Each success of the editor's submission ticks its count: close the editor and reload the list. A reply that
@@ -635,8 +724,10 @@ private:
                 return;
             }
             bool const openRowSaved = _editor->outcomeCurrent();
+            bool const edited = _editor->edited();
             _rt->batch([&] {
-                if (openRowSaved) {
+                // What was typed while the save ran is not saved: the editor stays open on it.
+                if (openRowSaved && !edited) {
                     _openRow.set(std::nullopt);
                 }
                 _list.refetch();
@@ -649,14 +740,24 @@ private:
     reactive::Runtime* _rt;
     CollectionModel _model;
     Submitter _submit;
+    // Whether there is an instance to list, how often it changed, and the change the rows held are from.
+    reactive::Signal<bool> _reachable;
+    reactive::Signal<std::uint64_t> _asked;
+    reactive::Signal<std::uint64_t> _shown;
     std::shared_ptr<table::VectorSource> _source;
     reactive::Signal<std::optional<std::string>> _openRow;
+    // The body is the one the row had when the action was fired: the list may have changed under the question.
+    std::string _askedBody;
+    // What the list's numbers and the collection's own sentences are written with, and how often it changed.
+    ValueContext _texts;
+    reactive::Signal<std::uint64_t> _textsVersion;
     reactive::Signal<std::optional<PendingConfirm>> _pending;
     reactive::Query<std::string, std::string> _list;
     reactive::Computed<std::vector<CollectionRow>> _rows;
     reactive::Mutation<Call, std::string> _actions;
     std::unique_ptr<FormSession> _editor;
     std::uint64_t _editorSuccesses = 0;
+    std::unique_ptr<reactive::Effect> _answered;
     std::unique_ptr<reactive::Effect> _syncSource;
     std::unique_ptr<reactive::Effect> _editorWatch;
 };

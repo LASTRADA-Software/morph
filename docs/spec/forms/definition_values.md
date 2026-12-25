@@ -115,7 +115,8 @@ action needs another guard as well calls `requireDefinitionValues(model.definiti
 action)` from that guard.
 
 **The check is not optional.** An action carrying a `DefinitionValues` must declare a guard; it carries at most one,
-as a top-level member; and it never holds one inside an optional, a container, a map or a nested struct, where no check
+as a top-level member; and it never holds one inside an optional, a smart pointer, a variant, a pair, a tuple, a
+container, a map or a nested struct, where no check
 reaches it. Each of these fails to compile at the action's registration (a `static_assert` in `prepareAction`, which
 every execution path instantiates), so values cannot reach a handler unchecked by omission.
 
@@ -148,10 +149,17 @@ names the violation otherwise. So a value passes the server exactly when a form 
 submit that very text, and the client's check and the server's are one implementation. The server's is the one that
 counts: any client, or a script, can send any body.
 
-The one exception is a Decimal or Quantity node, whose spelling is not unique (`{"num":712,"den":100,"dp":2}` and
-`{"num":356,"den":50,"dp":2}` are one value). It **must** have exactly the keys `num`, `den` and `dp`, each an
-integer literal, with `den` positive, and agree with the encoding on the exact rational and on `dp`; anything else is
-`malformed`. An integer field holds an int64: digits outside it are `outOfRange`. Consequences a reader would
+An array of numbers is encoded from its items' own digits, as a number is. Two values have a second spelling a form
+sends, because a draft cannot show them: `[]`, for a list loaded empty, and an instant with a part of a second as
+`time::DateTime` writes it (`2026-07-05T14:30:15.250Z`). An `epochDateTime` is judged as the integer it is: the form
+read the wall clock in its own display zone, so the years 0000 to 9999 are widened by the largest zone offset, 14
+hours.
+
+The other exception is a Decimal or Quantity node, whose spelling is not unique (`{"num":712,"den":100,"dp":2}` and
+`{"num":356,"den":50,"dp":2}` are one value). It **must** have exactly the keys `num`, `den` and `dp`, each an integer
+literal, with `den` positive, and agree with the encoding on the exact rational, with a `dp` no larger than the
+encoding's (a form may show the field at fewer places, and then sends those); a larger `dp` is `tooPrecise`, anything
+else `malformed`. An integer field holds an int64: digits outside it are `outOfRange`. Consequences a reader would
 otherwise have to derive:
 
 - `5.0` and `1e2` for an integer are `malformed`; a plain number given as a Decimal node is `malformed`.
@@ -177,6 +185,15 @@ field is `unsupportedField`, naming that field, for every submission, and a form
 compiled action the dispatch path clears or recomputes such members before the handler runs; nothing does that for a
 runtime field, so accepting one would hand the handler a value the client chose for a field the client may not set.
 
+**An amount in an alternative unit.** A form sends a quantity entered in one of the field's alternative units as the
+exact amount in the canonical unit, which the canonical unit's places may not state (10 min in hours). The check takes
+an amount that one of the field's units states exactly at that unit's own places, judging its bounds on the exact
+value.
+
+**The definition's rules.** `x-rules` are checked over the values together, as the form checks them: a field a
+`requiredWhen` requires and that has no value is `required`, and when nothing else is wrong and a gating rule is false
+the values are `ruleBroken`. A rule still undecided, or of a kind this version does not know, refuses nothing.
+
 ### The closed set of violations
 
 `ValuesViolationKind`, with its refusal code `morph.forms.values.<name>`:
@@ -201,6 +218,7 @@ runtime field, so accepting one would hand the handler a value the client chose 
 | `NotAMultiple` | `notAMultiple` | yes |
 | `NotAnOption` | `notAnOption` | yes |
 | `OutOfRange` | `outOfRange` | yes |
+| `RuleBroken` | `ruleBroken` | no |
 
 An engine error code not in this table maps to `malformed`.
 

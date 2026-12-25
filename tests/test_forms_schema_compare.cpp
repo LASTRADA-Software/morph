@@ -893,7 +893,7 @@ TEST_CASE("compareSchemas: a recursive definition inside an unknown keyword is c
           "[forms][schema-compare]") {
     auto const make = [](std::string_view leafType) {
         return leafWithDefs(R"({"type":"string","foo":{"$ref":"#/$defs/T"}})",
-                            R"("T":{"x":{"$ref":"#/$defs/T"},"y":")" + std::string{leafType} + R"("}})");
+                            R"("T":{"x":{"$ref":"#/$defs/T"},"y":")" + std::string{leafType} + R"("})");
     };
     expectNone(make("p"), make("p"));
     expectChanges(make("p"), make("q"), Direction::Input,
@@ -917,7 +917,7 @@ TEST_CASE("compareSchemas: a chain of references is followed, to a bounded depth
     auto const chain = [](std::string_view type) {
         return leafWithDefs(
             R"({"$ref":"#/$defs/A"})",
-            R"("A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/C"},"C":{"type":")" + std::string{type} + R"("}})");
+            R"("A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/C"},"C":{"type":")" + std::string{type} + R"("})");
     };
     expectNone(chain("integer"), chain("integer"));
     expectChanges(chain("integer"), chain("string"), Direction::Input,
@@ -1155,7 +1155,7 @@ TEST_CASE("compareSchemas: a union that appears or disappears retypes the node",
 TEST_CASE("compareSchemas: a union alternative is titled through its reference", "[forms][schema-compare]") {
     auto const make = [](std::string_view type) {
         return leafWithDefs(R"({"anyOf":[{"$ref":"#/$defs/A"},{"title":"B","type":"integer"}]})",
-                            R"("A":{"title":"A","type":")" + std::string{type} + R"("}})");
+                            R"("A":{"title":"A","type":")" + std::string{type} + R"("})");
     };
     expectNone(make("string"), make("string"));
     expectChanges(make("string"), make("boolean"), Direction::Input,
