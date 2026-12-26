@@ -811,6 +811,7 @@ target_sources(morph
         include/morph/ui/testing/fake_dictation_recorder.hpp
         include/morph/ui/testing/fake_transcriber.hpp
         include/morph/ui/testing/backend_conformance.hpp
+        include/morph/ui/testing/keyboard_walk.hpp
         include/morph/render/i18n.hpp
         include/morph/render/locale_format.hpp
         include/morph/core/file_io_ops.hpp

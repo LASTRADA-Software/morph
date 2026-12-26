@@ -8,22 +8,31 @@
 #include <QAccessible>
 #include <QAccessibleInterface>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QMetaObject>
+#include <QPoint>
 #include <QPointF>
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QRectF>
 #include <QTest>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QWheelEvent>
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <memory>
 #include <morph/qt_quick/backend.hpp>
 #include <morph/ui/backend.hpp>
 #include <morph/ui/testing/backend_conformance.hpp>
+#include <morph/ui/testing/keyboard_walk.hpp>
 #include <optional>
 #include <set>
 #include <string>
@@ -49,7 +58,7 @@ enum class Fault : std::uint8_t {
     WrongText,  // every widget reads as showing other text
 };
 
-class QtProbe final : public ui::testing::ConformanceProbe {
+class QtProbe final : public ui::testing::WalkProbe {
 public:
     explicit QtProbe(Fault fault = Fault::None) : _fault{fault} {}
 
@@ -437,8 +446,114 @@ public:
                                          .height = label->height() / unitHeight};
     }
 
+    void pressKey(std::string_view chord) override {
+        settle();
+        std::optional<QKeyCombination> const key = detail::chordKey(chord);
+        REQUIRE(key.has_value());
+        if (_fault == Fault::DeadInput) {
+            return;
+        }
+        // A character arrives with its text, as a keyboard sends it.
+        if (chord.size() == 1) {
+            _scene.type(detail::toQString(chord));
+        } else {
+            _scene.key(key->key(), key->keyboardModifiers());
+        }
+    }
+
+    // One wheel event a notch, at the middle of what the widget shows in the window, and then the time a Flickable
+    // takes to come to rest.
+    void wheel(ui::Widget& over, int steps) override {
+        settle();
+        QQuickItem const* const item = base(over).item();
+        if (item == nullptr || !item->isVisible() || _fault == Fault::DeadInput) {
+            return;
+        }
+        constexpr int notch = 120;
+        QRectF const shown = item->mapRectToScene(QRectF{0, 0, item->width(), item->height()})
+                                 .intersected(QRectF{0, 0, static_cast<qreal>(_scene.window().width()),
+                                                     static_cast<qreal>(_scene.window().height())});
+        QPointF const at = shown.center();
+        for (int step = 0; step < std::abs(steps); ++step) {
+            QWheelEvent event{at,
+                              _scene.window().mapToGlobal(at),
+                              QPoint{},
+                              QPoint{0, steps > 0 ? -notch : notch},
+                              Qt::NoButton,
+                              Qt::NoModifier,
+                              Qt::NoScrollPhase,
+                              false};
+            // Notches a hand would turn: a Flickable takes its speed from the time between them.
+            _wheelTime += 100;
+            event.setTimestamp(_wheelTime);
+            QCoreApplication::sendEvent(&_scene.window(), &event);
+            REQUIRE(QTest::qWaitFor([this] { return !scrolling(*_scene.window().contentItem()); }));
+        }
+        settle();
+    }
+
+    ui::testing::WidgetBounds surface() override {
+        return unitsOf(
+            QRectF{0, 0, static_cast<qreal>(_scene.window().width()), static_cast<qreal>(_scene.window().height())});
+    }
+
+    // A header that sorts is a Tab stop, so Shift+Tab reaches it, going round the window when it must.
+    bool walkToHeader(ui::Widget& table, std::size_t column) override {
+        settle();
+        QQuickItem const* const header = named(table, QStringLiteral("header%1").arg(column));
+        constexpr int most = 60;
+        for (int press = 0; press < most && header != nullptr && !header->hasActiveFocus(); ++press) {
+            pressKey("Shift+Tab");
+        }
+        return header != nullptr && header->hasActiveFocus();
+    }
+
+    std::optional<ui::testing::WidgetBounds> headerBoundsOf(ui::Widget const& table, std::size_t column) override {
+        settle();
+        QQuickItem const* const header = named(table, QStringLiteral("header%1").arg(column));
+        if (header == nullptr || !header->isVisible()) {
+            return std::nullopt;
+        }
+        return unitsOf(header->mapRectToScene(QRectF{0, 0, header->width(), header->height()}));
+    }
+
+    // The row whose highlight frame is shown.
+    std::optional<std::size_t> highlightedRow(ui::Widget const& table) override {
+        settle();
+        auto const& children = core(dynamic_cast<ui::ContainerWidget const&>(table)).children();
+        for (std::size_t row = 0; row < children.size(); ++row) {
+            QQuickItem const* const item = children.at(row)->item();
+            QQuickItem const* const frame =
+                item == nullptr ? nullptr : item->findChild<QQuickItem*>(QStringLiteral("highlightFrame"));
+            if (frame != nullptr && frame->isVisible()) {
+                return row;
+            }
+        }
+        return std::nullopt;
+    }
+
 private:
     using Backend = morph::qt_quick::Backend;
+
+    // A rectangle of the window in units: pixels over the theme's unit width and height.
+    ui::testing::WidgetBounds unitsOf(QRectF const& pixels) {
+        auto const* const theme =
+            _scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        REQUIRE(theme != nullptr);
+        qreal const unitWidth = theme->property("unitWidth").toReal();
+        qreal const unitHeight = theme->property("unitHeight").toReal();
+        return {.x = pixels.x() / unitWidth,
+                .y = pixels.y() / unitHeight,
+                .width = pixels.width() / unitWidth,
+                .height = pixels.height() / unitHeight};
+    }
+
+    // Whether a Flickable under @p root is still moving.
+    static bool scrolling(QQuickItem& root) {
+        auto const flickables = Scene::itemsOf(root, "QQuickFlickable");
+        return std::ranges::any_of(flickables,
+                                   [](QQuickItem const* item) { return item->property("moving").toBool(); });
+    }
 
     // The item named @p name under the table's item: the headers are a Repeater's delegates, items under the table's
     // item and not QObject children of it.
@@ -536,6 +651,8 @@ private:
         _scene.click(*item, modifiers);
     }
 
+    // The time of the last wheel event, in milliseconds.
+    quint64 _wheelTime = 1000;
     Fault _fault;
     Scene _scene;
 };
@@ -602,5 +719,36 @@ TEST_CASE("qt_quick conformance: the suite flags a probe that drops input or mis
          {"a Text shows its constant text", "a bound Text updates once per batch and not for an equal write"}) {
         INFO(name);
         CHECK(wrongText.contains(name));
+    }
+}
+
+// What Qt Quick cannot do yet. A case listed here must fail with this message: one that passes fails the test.
+constexpr std::array<ui::testing::WalkGap, 2> kWalkGaps{{
+    {.name = "a table of fixed height keeps its current row in view",
+     .failure = "lies outside the area",
+     .reason = "a table that realizes every row draws them past its fixed height instead of scrolling them"},
+    {.name = "an area of plain text is a stop that the keys scroll",
+     .failure = "Tab passes over a scroll that has text to show",
+     .reason = "a scroll takes no focus, so without a control in it only the wheel and the bar move it"},
+}};
+
+// Mutation: let `follow` in MorphReveal.js return at once.
+TEST_CASE("qt_quick conformance: the Qt Quick backend passes every step of the keyboard and scrolling walk",
+          "[qt_quick][conformance][walk]") {
+    std::vector<std::string> const problems =
+        ui::testing::walkProblems([] { return std::make_unique<QtProbe>(); }, kWalkGaps);
+    for (std::string const& problem : problems) {
+        UNSCOPED_INFO(problem);
+    }
+    CHECK(problems.empty());
+}
+
+// A walk that no key and no wheel reaches walks nothing, so every case must fail then.
+TEST_CASE("qt_quick conformance: every step of the walk flags a front end that no input reaches",
+          "[qt_quick][conformance][walk]") {
+    for (auto const& walkCase : ui::testing::walkCases()) {
+        QtProbe probe{Fault::DeadInput};
+        INFO(walkCase.name);
+        CHECK(walkCase.run(probe).has_value());
     }
 }
