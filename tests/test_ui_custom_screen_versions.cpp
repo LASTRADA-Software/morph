@@ -625,3 +625,19 @@ TEST_CASE("custom screen versions: a dropped overlay of id-less forms of one act
         CHECK(overlays(kept, "/view/children/1", "oldField") == second);
     }
 }
+
+// Mutation: in `addElements`, look for the element in the copy before asking whether its holder comes (`deep` is
+// listed beside the panel that brings it, and leaving it out does nothing).
+TEST_CASE("custom screen versions: what an added element holds is not listed, though the copy has a part of it",
+          "[ui][custom-screens][versions]") {
+    std::string const base = R"({"vocab":"ui/1","id":"b","view":{"kind":"column","id":"main","children":[)"
+                             R"({"kind":"column","id":"panel","since":"2.0","children":[)"
+                             R"({"kind":"dialog","id":"ask","children":[)"
+                             R"({"kind":"text","id":"deep","since":"2.0","text":"d"}]}]}]}})";
+    std::string const copy = R"({"vocab":"ui/1","id":"custom:x","knownVersion":"1.0",)"
+                             R"("view":{"kind":"column","id":"main","children":[)"
+                             R"({"kind":"dialog","id":"ask","children":[]}]}})";
+    auto const changes = changesOf(base, copy);
+    REQUIRE(changes.added.size() == 1);
+    CHECK(changes.added.front().key == "panel");
+}

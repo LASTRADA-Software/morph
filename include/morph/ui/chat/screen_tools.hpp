@@ -106,7 +106,10 @@ private:
             _aliases[model.name].push_back(&model);
         }
         for (QueryDecl const& query : scope.queries) {
-            add(query.model, query.action, false);
+            // An evaluation is a dry run of the action's checks. A call of a tool runs the action itself.
+            if (!query.evaluate) {
+                add(query.model, query.action, false);
+            }
         }
         for (MutationDecl const& mutation : scope.mutations) {
             add(mutation.model, mutation.action, true);
@@ -123,9 +126,16 @@ private:
         if (view.scope) {
             enter(*view.scope);
         }
-        // A model-bound node such as a form submits its action, so it changes data.
+        // A form or a wizard submits its action, so it changes data; a table, a collection and the rest list or show
+        // what theirs answers.
         if (std::string_view const model = view.name("model"); !model.empty()) {
-            add(model, view.name("action"), true);
+            add(model, view.name("action"), view.kind == "form" || view.kind == "wizard");
+            // A model's table reads its rows and its columns by two actions named after it.
+            if (std::string_view const table = view.name("table"); view.kind == "table" && !table.empty()) {
+                std::string const query = "Table." + std::string{table};
+                add(model, query, false);
+                add(model, query + ".describe", false);
+            }
         }
         for (auto const& [key, children] : view.children) {
             static_cast<void>(key);

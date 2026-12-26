@@ -104,6 +104,8 @@ public:
     void setText(std::string_view text) override;
     void setCursor(std::size_t offset) override;
     void revealCursor() override;
+    /// The cursor's line, in a multi-line field.
+    [[nodiscard]] std::optional<int> focusRow() const override;
     void setPlaceholder(std::string_view placeholder) override;
     void setOnChange(std::function<void(std::string)> onChange) override;
     void setOnSubmit(std::function<void(std::string)> onSubmit) override;
@@ -113,7 +115,7 @@ public:
     void setPrefix(std::string_view prefix) override;
     /// Every face of a terminal is monospace, so a mono field draws nothing new.
     void setMono(bool mono) override { static_cast<void>(mono); }
-    /// A terminal field shows each line as written, so there is no wrapping to turn off.
+    /// A terminal field shows each line as written and scrolls sideways, so there is no wrapping to turn off.
     void setWrap(bool wrap) override { static_cast<void>(wrap); }
     /// An end-aligned field draws its text against the field's right edge while the text fits.
     void setAlign(ui::Align align) override;
@@ -145,6 +147,8 @@ protected:
 private:
     /// Draws the text in @p canvas; @p reserved cells at its right edge are drawn over by the control's marks.
     void paintText(::core::tui::Canvas& canvas, int reserved);
+    /// Draws a multi-line text in the first @p width columns, scrolled sideways to the cursor.
+    void paintLines(::core::tui::Canvas& canvas, int width);
     void edited() override;
     void submitted() override;
     /// Only a field given a submit handler takes Enter for itself.
@@ -156,8 +160,16 @@ private:
     [[nodiscard]] std::string_view placeholder() const override { return _placeholder; }
     [[nodiscard]] bool invalid() const override { return false; }
 
+    /// A cursor `setCursor` placed in the focused field, with the row the scrolls around it followed before.
+    struct Placed {
+        std::size_t cursor = 0;
+        int row = 0;
+    };
+
     ui::TextInputMode _mode;
+    std::optional<Placed> _placed;
     ::core::tui::InputField* _field;
+    int _firstColumn = 0;  ///< The first column a multi-line text wider than the field is drawn from.
     std::string _reported;
     std::string _placeholder;
     std::string _unit;  ///< Drawn muted at the right edge, before the marks; the editable width ends a cell before it.
@@ -185,6 +197,8 @@ public:
     void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) override;
     /// Shows the value and reads typed text in @p pattern; ISO is always read too.
     void setPattern(std::string_view pattern) override;
+    void settleEdit(bool keep) override;
+    void startEdit(std::string_view text) override;
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] std::string probeText() const override;
@@ -200,8 +214,9 @@ private:
     [[nodiscard]] std::optional<morph::time::DateTime> instantOf(std::string_view text) const;
     void edited() override;
     void submitted() override;
-    /// Enter commits what was typed, and stops here.
-    [[nodiscard]] bool submits() const override { return true; }
+    /// Enter commits what was typed and goes on outwards, to a grid cell's editor or a dialog's default. Text that
+    /// names no instant keeps it here: there is nothing to commit, and the field marks it.
+    [[nodiscard]] bool submits() const override { return !_field->text().empty() && !instantOf(_field->text()); }
     void left() override;
     [[nodiscard]] std::optional<::core::tui::EventResult> intercept(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] std::string_view placeholder() const override { return {}; }

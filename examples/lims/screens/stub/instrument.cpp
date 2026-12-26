@@ -222,7 +222,7 @@ ui::Node bookDialog(Instrument const& instrument) {
                            .testId("book-worksheet"),
                        layout::captioned(ui::dateTimeInput({.value = instrument.bookStart,
                                                             .label = "From",
-                                                            .mode = "date-time",
+                                                            .mode = "dateTime",
                                                             .onChange = ui::set(instrument.bookStart, ui::event())}))
                            .testId("book-start")},
                       {.title = "Book HPLC-02",

@@ -17,6 +17,8 @@
 #include <variant>
 #include <vector>
 
+// NOLINTBEGIN(modernize-use-designated-initializers): tables of cases, one per line.
+
 namespace {
 
 using morph::ui::Json;
@@ -459,3 +461,88 @@ TEST_CASE("test_compares_numbers_by_value_and_a_move_onto_itself_is_a_no_op", "[
     REQUIRE(sibling.has_value());
     CHECK(same(*sibling, json(R"({"ab":1,"b":[2]})")));
 }
+
+// Mutations: `equalForTest` comparing sizes only, taking a record for a list, or an unsigned number above 2^63 for its
+// negative twin; `sameNumber` converting a double outside the integer's range.
+TEST_CASE("test_takes_two_values_for_equal_by_what_they_hold", "[ui][json_patch]") {
+    struct Case {
+        std::string_view held;
+        std::string_view expected;
+        bool equal;
+    };
+    std::vector<Case> const cases = {
+        {R"({"a":1,"b":[2]})", R"({"b":[2.0],"a":1.0})", true},
+        {R"({"a":1})", R"({"a":1,"b":2})", false},
+        {R"({"a":1})", R"({"b":1})", false},
+        {R"({"a":1})", R"({"a":2})", false},
+        {R"({"a":1})", "[1]", false},
+        {"[1]", R"({"a":1})", false},
+        {R"({"a":1})", "1", false},
+        {"1", R"({"a":1})", false},
+        {"[1,2]", "[1,2]", true},
+        {"[1,2]", "[2,1]", false},
+        {"[1,2]", "[1]", false},
+        {"[1]", "1", false},
+        {"1", "[1]", false},
+        {"null", "null", true},
+        {"null", "false", false},
+        {"true", "true", true},
+        {"true", "false", false},
+        {"true", "1", false},
+        {R"("a")", R"("a")", true},
+        {R"("a")", R"("b")", false},
+        {R"("1")", "1", false},
+        {"18446744073709551615", "18446744073709551615", true},
+        {"18446744073709551615", "-1", false},
+        {"-1", "-1.0", true},
+        {"-1.0", "-1", true},
+        {"1.5", "1", false},
+        {"1.5", "1.5", true},
+        {"1", "1e300", false},
+        {"-1", "-1e300", false},
+        {"0", "-1.0", false},
+    };
+    for (Case const& one : cases) {
+        CAPTURE(one.held, one.expected);
+        Json const document = json(R"({"v":)" + std::string{one.held} + "}");
+        auto const applied = morph::ui::applyJsonPatch(
+            document, json(R"([{"op":"test","path":"/v","value":)" + std::string{one.expected} + "}]"));
+        CHECK(applied.has_value() == one.equal);
+        if (!applied) {
+            CHECK(applied.error().contains("the value at the path is not the one the test expects"));
+        }
+    }
+}
+
+// Mutations: `growthOf` counting an operation that cannot apply, so its refusal names the budget and not the path;
+// `placeOf` taking a path without a slash for a member.
+TEST_CASE("an_operation_that_cannot_apply_is_refused_for_its_path_under_a_budget_too", "[ui][json_patch]") {
+    struct Case {
+        std::string_view operation;
+        std::string_view why;
+    };
+    std::vector<Case> const cases = {
+        {R"({"op":"add","path":"/no/where","value":1})", "op 0 (add /no/where): the path does not exist"},
+        {R"({"op":"add","path":"plain","value":1})", "op 0 (add plain): the path is not a valid JSON Pointer"},
+        {R"({"op":"remove","path":"/no"})", "op 0 (remove /no): the path does not exist"},
+        {R"({"op":"remove","path":"/no/where"})", "op 0 (remove /no/where): the path does not exist"},
+        {R"({"op":"replace","path":"/no","value":1})", "op 0 (replace /no): the path does not exist"},
+        {R"({"op":"copy","from":"/no","path":"/a"})", "op 0 (copy /a): the path does not exist"},
+        {R"({"op":"copy","from":"/no/where","path":"/a"})", "op 0 (copy /a): the path does not exist"},
+        {R"({"op":"move","from":"/a","path":"/no/where"})", "op 0 (move /no/where): the path does not exist"},
+        {R"({"op":"move","from":"/no","path":"/no"})", "op 0 (move /no): the path does not exist"},
+        {R"({"op":"test","path":"/no","value":1})", "op 0 (test /no): the path does not exist"},
+        {R"({"op":"test","path":"plain","value":1})", "op 0 (test plain): the path is not a valid JSON Pointer"},
+        {R"({"op":"add","path":"/a/9","value":1})", "op 0 (add /a/9): "},
+    };
+    Json const document = json(R"({"a":[1,2],"b":{"c":"x"}})");
+    for (Case const& one : cases) {
+        CAPTURE(one.operation);
+        auto const applied =
+            morph::ui::applyJsonPatch(document, json("[" + std::string{one.operation} + "]"), std::size_t{4096});
+        REQUIRE_FALSE(applied.has_value());
+        CHECK(applied.error().starts_with(one.why));
+    }
+}
+
+// NOLINTEND(modernize-use-designated-initializers)

@@ -74,6 +74,7 @@ A single `detail::LogState` singleton holds:
   the level a cheap, contention-free fast path that both `detail::log` and
   `detail::logFormat` consult before doing any expensive work.
 - **`sink` is mutex-guarded.** `setLogger` acquires `mtx` to swap the sink, and
+  destroys the replaced one after releasing it, so a sink's destructor may log;
   `detail::log` holds `mtx` for the duration of the sink call, so sink
   invocations are serialised with respect to each other and to `setLogger` /
   `ScopedLoggerOverride`.

@@ -49,7 +49,7 @@ TEST_CASE("a reply's field errors show at the fields they name, in either of two
 }
 
 TEST_CASE("a reply with no errors member, or one that is not an object, refuses nothing", "[covc][forms][session]") {
-    for (std::string const reply : {R"({"ok":true})", R"({"errors":[1]})", R"(not json)", R"({"errors":{"a":""}})"}) {
+    for (std::string const reply : {R"({"ok":true})", R"({"errors":[1]})", R"(not json)"}) {
         CAPTURE(reply);
         Harness harness;
         harness.server.replyWith([reply](auto const&) { return std::optional<std::string>{reply}; });

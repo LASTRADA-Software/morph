@@ -103,6 +103,9 @@ step that holds it), each command's key, target and path, and the number of the 
 
 Misuses are counted with atomics, because a misuse off the owner is reported from the thread that made it.
 
+Two scopes may each declare a query of one name. An entry of `queries()` therefore names its scope
+(`InspectedQuery::place`), and `refetch(InspectedQuery)` fetches that one; `refetch(name)` the first in the screen.
+
 ## Reaching the focused screen
 
 A frontend does not know the shell's screens. `MountedShell::inspectFocused(visit)` hands the focused screen's

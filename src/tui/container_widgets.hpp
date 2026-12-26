@@ -26,7 +26,10 @@
 
 namespace morph::tui::detail {
 
-/// Column or Row (and ForEach, and a Table row): children along one axis, with a gap.
+/// The rows a column of @p children needs at least, @p gap apart: a stretching child's `minHeight` if it has one, else
+/// what its own content needs at least, and any other's natural height.
+[[nodiscard]] int leastColumnHeight(std::span<WidgetBase* const> children, int gap);
+
 class StackImpl final : public TuiContainer<ui::StackWidget> {
 public:
     StackImpl(Context& context, ui::Axis axis) : TuiContainer{context}, _axis{axis} { adopt(makeView(*this)); }
@@ -53,6 +56,8 @@ public:
     [[nodiscard]] std::optional<ui::Axis> arrangesAlong() const override { return _axis; }
     /// The gap in cells along the axis: the spacing step `setGap` was given, mapped by `layout::stepCells`.
     [[nodiscard]] int gap() const noexcept { return _gap; }
+    /// The rows a column needs at least (`leastColumnHeight`) with its padding; zero for a row.
+    [[nodiscard]] int leastHeight() const;
     /// Fixed main-axis extents, their gap and each cell's place, for a Table row, whose cells are then placed by
     /// their column rather than by the row's own alignment; an empty list returns the row to the solver and its own
     /// alignment.
@@ -234,9 +239,10 @@ public:
     [[nodiscard]] ::core::tui::EventResult key(ContainerBase const& owner, ::core::tui::KeyEvent const& key);
     /// Moves the view a cell per notch; whether it moved.
     [[nodiscard]] bool wheel(ContainerBase const& owner, int delta);
-    /// Moves a vertical view so that row @p row of the focused widget inside @p owner is in it, and counts the move
-    /// as having followed the focus, so the next frame does not undo it. Nothing when the focus is not inside.
-    void revealRow(ContainerBase const& owner, int row);
+    /// Moves a vertical view so that row @p row of @p inner, a widget inside @p owner, is in it, and counts the move
+    /// as having followed the focus, so the next frame does not undo it. Returns the line of the view the row is on;
+    /// nothing when @p inner is not inside or the view scrolls sideways.
+    std::optional<int> revealRow(ContainerBase const& owner, WidgetBase const& inner, int row);
 
 private:
     /// Where the children go at scroll position 0, for a viewport of @p viewport.
@@ -246,6 +252,9 @@ private:
     /// on the way to it say; nothing when the focus is not inside.
     [[nodiscard]] std::optional<::core::tui::Rect> focusedArea(ContainerBase const& owner,
                                                                ::core::tui::Size viewport) const;
+    /// The same of @p inner, whatever has the focus.
+    [[nodiscard]] std::optional<::core::tui::Rect> areaInside(ContainerBase const& owner, ::core::tui::Size viewport,
+                                                              WidgetBase const* inner) const;
     /// Moves the view to the focused widget inside when it, its place in the content or the view's size changed
     /// since the scroll last followed it.
     void followFocus(ContainerBase const& owner, ::core::tui::Size viewport);
@@ -264,9 +273,12 @@ private:
         ::core::tui::Component const* view = nullptr;
         ::core::tui::Rect area{};      ///< Where its widget lay in the content.
         ::core::tui::Size viewport{};  ///< The view's size then.
+        std::optional<int> row;        ///< The widget's row in use, where it has one (`WidgetBase::focusRow`).
 
         bool operator==(Followed const&) const = default;
     };
+    /// The focus as it is now, seen from a view of @p viewport.
+    [[nodiscard]] Followed followed(ContainerBase const& owner, ::core::tui::Size viewport) const;
 
     Followed _followed;
 };
@@ -279,7 +291,9 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] bool wheel(int delta) override;
-    void revealFocusedRow(int row) override { _scroller.revealRow(*this, row); }
+    std::optional<int> revealRow(WidgetBase const& inner, int row) override {
+        return _scroller.revealRow(*this, inner, row);
+    }
 
 protected:
     [[nodiscard]] ::core::tui::Size measureNatural() const override;
@@ -307,7 +321,7 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] bool wheel(int delta) override;
-    void revealFocusedRow(int row) override;
+    std::optional<int> revealRow(WidgetBase const& inner, int row) override;
 
 protected:
     [[nodiscard]] ::core::tui::Size measureNatural() const override;
@@ -642,6 +656,8 @@ public:
     void setOnMove(std::function<void(ui::Key, ui::Key, ui::DropPosition)> onMove) override {
         _onMove = std::move(onMove);
     }
+    /// The focused row's first line.
+    [[nodiscard]] std::optional<int> focusRow() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] bool focusesOnPress() const override { return false; }
     [[nodiscard]] std::string probeText() const override { return _label; }
@@ -661,7 +677,7 @@ private:
     void apply(ui::TreeStep const& step);
     /// Asks each scroll around the tree to bring row @p index into view: a scroll follows the tree as one widget,
     /// whichever of its rows has the focus.
-    void revealRow(std::size_t index);
+    void revealRowAt(std::size_t index);
 
     std::vector<ui::TreeRow> _rows;
     std::optional<ui::Key> _selected;

@@ -57,12 +57,14 @@ ElementState::ElementState(reactive::Runtime& runtime)
       touched{runtime, false},
       focused{runtime, false},
       open{runtime, false},
+      openings{runtime, 0},
       submitted{runtime, false},
       selection{runtime, Value{ValueList{}}},
       sort{runtime, Value{ValueList{}}},
       activeKey{runtime},
       checksVersion{runtime, 0},
-      inner{runtime, nullptr} {}
+      inner{runtime, nullptr},
+      format{runtime} {}
 
 ElementState::~ElementState() = default;
 
@@ -96,7 +98,12 @@ RtScope::~RtScope() {
     }
     if (RtScope* const lister = parent != nullptr ? parent.get() : contentOf.get(); lister != nullptr) {
         std::erase(lister->children, this);
-        lister->noteChildren();
+        if (!coreAlive.expired()) {
+            lister->noteChildren();
+        }
+    }
+    if (coreAlive.expired()) {
+        return;
     }
     if (core.recording) {
         std::erase(core.scopes, this);
@@ -108,6 +115,63 @@ RtScope::~RtScope() {
         }
     }
 }
+
+void ScreenCore::placeColumn(DocNode const& part, LowerCtx const& ctx, Align tableValign, TableColumn& column) {
+    if (ExprPtr const role = part.prop("role")) {
+        // Read once, with the rest of the column; a value that names no role is reported, as a text's is.
+        Value const value = once(ctx, role);
+        std::optional<TextRole> const named = roleNamed(textOf(value, ctx.scope->formatting()));
+        if (!named) {
+            report(role->path, "role is " + canonicalJson(value) + "; " + std::string{kRoleNames});
+        }
+        column.role = named.value_or(TextRole::Normal);
+    }
+    ExprPtr const width = part.prop("width");
+    column.width = width ? partWidth(ctx, width, Sizing::content()) : Sizing::content();
+    column.align = cellPlaceNamed(part.name("align")).value_or(Align::Start);
+    column.valign = cellPlaceNamed(part.name("valign")).value_or(tableValign);
+    column.wrap = part.flag("wrap", true);
+    column.shrink = shrinkOf(part, column.width);
+}
+
+Sizing ScreenCore::partWidth(LowerCtx const& ctx, ExprPtr const& width, Sizing const& fallback) {
+    Value const value = once(ctx, width);
+    if (!isSizing(value) || value.field("percent") != nullptr) {
+        report(width->path,
+               "a width is " + canonicalJson(value) + R"(; it is `"content"`, `{"fixed": n}` or `{"stretch": w}`)");
+        return fallback;
+    }
+    return sizingOf(value);
+}
+
+bool ScreenCore::shrinkOf(DocNode const& part, Sizing const& width) {
+    if (!part.flag("shrink")) {
+        return false;
+    }
+    if (width.kind != Sizing::Kind::Stretch) {
+        report(part.path + "/shrink",
+               "`shrink` lets a stretch column go narrower than its header; this column's width does not stretch");
+        return false;
+    }
+    return true;
+}
+
+namespace {
+
+// Whether a value reads as a cell of @p kind; a whole number is no date, whose cells count days by one.
+bool ofKind(Value const& value, std::optional<table::ColumnKind> const& kind) {
+    if (!kind) {
+        return true;
+    }
+    if ((*kind == table::ColumnKind::Date || *kind == table::ColumnKind::DateTime) && value.asInt() != nullptr) {
+        return false;
+    }
+    table::TableColumn column = columnFor(value, table::ColumnDisplay{});
+    column.info.kind = *kind;
+    return cellLook(cellOfRecord(&value, column, nullptr), column) != CellLook::Invalid;
+}
+
+}  // namespace
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): lowers one `rows` table: its columns, groups, summaries, selection and options in document order, each reading the element and config the previous set up
 Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
@@ -230,35 +294,12 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
     }
     for (DocNodePtr const& part : node.partList("columns")) {
         ExprPtr const label = part->prop("label");
-        ExprPtr const width = part->prop("width");
-        ExprPtr const role = part->prop("role");
-        TextRole columnRole = TextRole::Normal;
-        if (role) {
-            // Read once, with the rest of the column; a value that names no role is reported, as a text's is.
-            Value const value = once(ctx, role);
-            std::optional<TextRole> const named = roleNamed(textOf(value, format));
-            if (!named) {
-                report(role->path, "role is " + canonicalJson(value) + "; " + std::string{kRoleNames});
-            }
-            columnRole = named.value_or(TextRole::Normal);
-        }
-        bool const shrink = part->flag("shrink");
-        Sizing const sized = width ? sizingOf(once(ctx, width)) : Sizing::content();
-        if (shrink && sized.kind != Sizing::Kind::Stretch) {
-            report(part->path + "/shrink",
-                   "`shrink` lets a stretch column go narrower than its header; this column's width does not stretch");
-        }
-        columns.push_back(TableColumn{
-            .label = label ? textOf(once(ctx, label), format) : std::string{},
-            .width = sized,
-            .role = columnRole,
-            .align = cellPlaceNamed(part->name("align")).value_or(Align::Start),
-            .valign = cellPlaceNamed(part->name("valign")).value_or(tableValign),
-            .sortable = part->flag("sortable"),
-            .unit = std::string{part->name("unit")},
-            .wrap = part->flag("wrap", true),
-            .shrink = shrink && sized.kind == Sizing::Kind::Stretch,
-        });
+        TableColumn column{.label = label ? textOf(once(ctx, label), format) : std::string{},
+                           .sortable = part->flag("sortable"),
+                           .unit = std::string{part->name("unit")}};
+        placeColumn(*part, ctx, tableValign, column);
+        TextRole const columnRole = column.role;
+        columns.push_back(std::move(column));
         // A cell's accent comes from a model's table: a rows table's cells draw no tone or tooltip.
         for (std::string_view const key : {"tone", "tooltip"}) {
             if (part->prop(key) != nullptr) {
@@ -284,6 +325,13 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
     // A column's filter menu: a column part's values, of the kind its cells infer, shown by its display parts. A
     // derived column and one whose part says `filterable: false` have none.
     table->config.beginMount();
+    for (DocNodePtr const& part : node.partList("groups")) {
+        ExprPtr const label = part->prop("label");
+        auto const group = std::ranges::find(table->groups, part->id, &table::ColumnGroupInfo::id);
+        if (label && label->kind != ExprKind::Literal && group != table->groups.end()) {
+            group->label = textOf(once(ctx, label), format);
+        }
+    }
     table->config.filterTarget = [table, cells, displays](std::string const& columnId) -> std::optional<FilterTarget> {
         std::vector<LayoutColumn> const& arranged = table->config.columns;
         auto const found = std::ranges::find(arranged, columnId, &LayoutColumn::id);
@@ -305,6 +353,29 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         target.label = found->label;
         target.shown =
             table::TableColumn{.info = *info, .display = displays.at(index).value_or(table::ColumnDisplay{})};
+        target.shown.info.kind = table->source->columnKind(columnId).value_or(info->kind);
+        target.units.units = table->registry.get();
+        target.keep = table->registry;
+        if (target.shown.info.kind == table::ColumnKind::Measure && table->registry != nullptr) {
+            // The dimensions the rows' quantities are of; before any quantity came, every one the screen has.
+            table::UnitRegistry const& units = *table->registry;
+            std::set<std::string_view> dimensions;
+            for (std::string const& seen : table->unitsSeen) {
+                if (auto const unit = units.find(seen)) {
+                    dimensions.insert(units.info(*unit).dimension);
+                }
+            }
+            for (std::size_t at = 0; at < units.size(); ++at) {
+                auto const unit = static_cast<table::UnitId>(at);
+                if (!units.contains(unit) || units.info(unit).id.empty()) {
+                    continue;
+                }
+                target.unitList.push_back(units.info(unit));
+                if (dimensions.empty() || dimensions.contains(units.info(unit).dimension)) {
+                    target.unitChoices.push_back(units.info(unit).id);
+                }
+            }
+        }
         target.listed = true;
         return target;
     };
@@ -339,6 +410,16 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
     for (DocNode const* const column : cells) {
         source.rowScopedCells.push_back(column != nullptr && !column->nodes("cell").empty());
     }
+    table->config.rowElement = [registry](std::string const& rowKey, std::string_view elementId) -> ElementState* {
+        auto const row = registry->scopes.find(rowKey);
+        std::shared_ptr<RtScope> const scope = row == registry->scopes.end() ? nullptr : row->second.lock();
+        if (scope == nullptr) {
+            return nullptr;
+        }
+        auto const found = scope->names.find(elementId);
+        return found == scope->names.end() || found->second.category != NameCategory::Element ? nullptr
+                                                                                              : found->second.element;
+    };
     source.rowView = [this, ctx, &node, cellContent, registry, keyText, toneReported, spansReported, fields, own,
                       table](reactive::Signal<Value> const& row) -> TableRowLook {
         std::string key = keyText(row.peek());
@@ -396,10 +477,13 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
     // A field's text as a column's default cell shows it: by the column's display parts, of the kind the column
     // declares or else the kind the value has, or the value's own text. The declared kind is the one its menu and
     // filter read, so the three agree. A copy writes it for every column, one with its own `cell` too.
+    // A summary's value is of its own kind: a count under a date column is a number, a word under a number column
+    // text.
     auto const plainText = [displays, declared](Value const* value, std::size_t column,
-                                                FormatContext const& formatting) {
+                                                FormatContext const& formatting, bool summary = false) {
         std::optional<table::ColumnDisplay> const& display = displays.at(column);
-        std::optional<table::ColumnKind> const kindDeclared = declared.at(column);
+        std::optional<table::ColumnKind> const kindDeclared =
+            summary && value != nullptr && !ofKind(*value, declared.at(column)) ? std::nullopt : declared.at(column);
         if (display || kindDeclared) {
             Value const shown = value == nullptr ? Value{} : *value;
             table::TableColumn kind = columnFor(shown, display.value_or(table::ColumnDisplay{}));
@@ -484,7 +568,7 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
                 Value const& now = record->get();
                 std::optional<Value> const value =
                     summaryValue(node, now, columnId, ctx, rowsSummaryScope(*table, now));
-                return value ? plainText(&*value, column, ctx.scope->formatting()) : std::string{};
+                return value ? plainText(&*value, column, ctx.scope->formatting(), true) : std::string{};
             });
             return ui::text(std::move(text));
         };
@@ -696,10 +780,10 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
             std::optional<TableRowRef> const ref = engineRows.row(row);
             if (ref && ref->key == key) {
                 return HeldCell{.record = ref->row,
-                                .cell = cellOfRecord(ref->row.field(fields.at(index)), shown, nullptr),
+                                .cell = cellOfRecord(ref->row.field(fields.at(index)), shown, table->registry.get()),
                                 .shown = shown,
-                                .units = {},
-                                .keep = nullptr};
+                                .units = DisplayUnits{.units = table->registry.get(), .byDimension = {}},
+                                .keep = table->registry};
             }
         }
         return std::nullopt;
@@ -759,17 +843,23 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
     // `null` (a query not answered yet) shows the table. The column is placed as the table would be: it takes the
     // node's visibility and layout, and every other common property stays on the table, so its test id and the
     // element id `focus` finds name the table.
-    auto const listed = [scope = ctx.scope, bindings = ctx.bindings, rowsExpr] {
-        Value const itemsValue = evalIn(*scope, bindings.get(), rowsExpr);
+    auto const hasRows = [bindings = ctx.bindings, rowsExpr](RtScope const& scope) {
+        Value const itemsValue = evalIn(scope, bindings.get(), rowsExpr);
         ValueList const* const items = itemsValue.asList();
         return items == nullptr || !items->empty();
     };
+    auto const listed = [scope = ctx.scope, hasRows] { return hasRows(*scope); };
     Column wrapper;
     wrapper.common.visible = std::move(options.common.visible);
     wrapper.common.layout = options.common.layout;
     options.common.layout = wrappedTableLayout(options.common.layout);
     options.common.visible = slotProp<bool>(listed);
     Column content{.children = {lowerAll(empty, ctx)}};
+    // The scope keeps this one, which therefore does not keep the scope.
+    partShown(ctx, node, "empty", [weak = std::weak_ptr{ctx.scope}, hasRows] {
+        std::shared_ptr<RtScope const> const scope = weak.lock();
+        return scope != nullptr && !hasRows(*scope);
+    });
     content.common.visible = slotProp<bool>([listed] { return !listed(); });
     wrapper.children.push_back(ui::table(std::move(columns), std::move(source), std::move(options)));
     wrapper.children.push_back(ui::column(std::move(content)));
@@ -859,6 +949,45 @@ void rowReadsOf(Commands const& commands, RowReads& out) {
     }
 }
 
+void rowReadsOf(ScopeDecl const& scope, RowReads& out) {
+    auto const read = [&out](ExprPtr const& expr) {
+        if (expr) {
+            rowReadsOf(*expr, out);
+        }
+    };
+    for (ModelDecl const& model : scope.models) {
+        read(model.key);
+    }
+    for (StateDecl const& state : scope.state) {
+        read(state.init);
+    }
+    for (LetDecl const& let : scope.lets) {
+        read(let.value);
+    }
+    for (QueryDecl const& query : scope.queries) {
+        read(query.body);
+        read(query.when);
+    }
+    for (MutationDecl const& mutation : scope.mutations) {
+        read(mutation.body);
+        read(mutation.serialKey);
+        if (mutation.optimistic) {
+            read(mutation.optimistic->key);
+            read(mutation.optimistic->with);
+        }
+        rowReadsOf(mutation.onSuccess, out);
+        rowReadsOf(mutation.onError, out);
+    }
+    for (WatchDecl const& watch : scope.watches) {
+        read(watch.on);
+        rowReadsOf(watch.body, out);
+    }
+    for (CheckDecl const& check : scope.checks) {
+        read(check.assertion);
+        read(check.message);
+    }
+}
+
 void rowReadsOf(DocNode const& node, RowReads& out) {
     for (auto const& [key, expr] : node.props) {
         static_cast<void>(key);
@@ -869,6 +998,13 @@ void rowReadsOf(DocNode const& node, RowReads& out) {
     for (auto const& [key, commands] : node.events) {
         static_cast<void>(key);
         rowReadsOf(commands, out);
+    }
+    for (auto const& [chord, commands] : node.keys) {
+        static_cast<void>(chord);
+        rowReadsOf(commands, out);
+    }
+    if (node.scope) {
+        rowReadsOf(*node.scope, out);
     }
     for (auto const& [key, nodes] : node.children) {
         static_cast<void>(key);
@@ -941,7 +1077,8 @@ namespace {
 
 }  // namespace
 
-void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
+std::expected<void, table::TableError> startRowsEngine(RowsTable& table, reactive::Runtime& runtime,
+                                                       ValueList const& rows) {
     auto const registry = registryOfUnits(table.units, table.unitsSeen);
     auto source = std::make_shared<ValueRowsSource>(runtime, table.columns, table.keyOfRow, registry);
     source->setGroups(table.groups);
@@ -949,6 +1086,9 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     if (table.byOf) {
         source->setGroup(table.byOf, table.units);
     }
+    // The rows come before a column is put in use and before the filter: a column's kind is read off them, and the
+    // filter compiles against it.
+    source->assign(rows);
     table::EngineOptions options;
     options.owner = &runtime.owner();
     options.worker = nullptr;
@@ -975,6 +1115,7 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     engine->setRestoring(restoring);
     table.source = std::move(source);
     table.engine = engine;
+    table.registry = registry;
     if (table.rows != nullptr) {
         table.rows->setEngine(engine);
     } else {
@@ -993,9 +1134,15 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     }
     ordered.insert(ordered.end(), table.sort.begin(), table.sort.end());
     std::ignore = (engine->setSort(std::move(ordered)));
+    std::expected<void, table::TableError> kept;
     if (!filter.empty()) {
-        std::ignore = (engine->setFilter(filter));
+        kept = engine->setFilter(filter);
     }
+    // The engine was made over these rows, so it tells of none of them.
+    if (!rows.empty()) {
+        table.heard(table::ViewChange{});
+    }
+    return kept;
 }
 
 [[nodiscard]] std::vector<std::string> usedColumns(RowsTable const& table, SortChain const& sort,
@@ -1009,17 +1156,24 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime) {
     for (table::SortKey const& key : sort) {
         add(key.column);
     }
-    for (auto const& [columnId, column] : filter.columns) {
-        static_cast<void>(column);
-        add(columnId);
-    }
-    for (table::GroupFilter const& group : filter.groups) {
-        auto const declared = std::ranges::find(table.groups, group.group, &table::ColumnGroupInfo::id);
-        std::vector<std::string> const members =
-            !group.group.empty() && declared != table.groups.end() ? declared->columns : group.columns;
-        for (std::string const& columnId : members) {
+    auto const addFiltered = [&](table::FilterSpec const& spec) {
+        for (auto const& [columnId, column] : spec.columns) {
+            static_cast<void>(column);
             add(columnId);
         }
+        for (table::GroupFilter const& group : spec.groups) {
+            auto const declared = std::ranges::find(table.groups, group.group, &table::ColumnGroupInfo::id);
+            std::vector<std::string> const members =
+                !group.group.empty() && declared != table.groups.end() ? declared->columns : group.columns;
+            for (std::string const& columnId : members) {
+                add(columnId);
+            }
+        }
+    };
+    addFiltered(filter);
+    // A held filter waits for the kinds of its columns, which only a column in use infers.
+    if (table.heldFilter) {
+        addFiltered(*table.heldFilter);
     }
     for (std::string const& columnId : table.listedColumns) {
         add(columnId);

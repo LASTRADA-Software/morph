@@ -790,18 +790,18 @@ TEST_CASE("assignPrimary promotes an anonymous instance and ignores unusable inp
     backend.assignPrimary(mid, "SHI_CounterModel", "");
     REQUIRE(backend.listInstances("SHI_CounterModel").empty());
 
-    backend.assignPrimary(mid, "SHI_CounterModel", "new");
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"new"});
+    backend.assignPrimary(mid, "SHI_CounterModel", "11");
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"11"});
 
     // Already keyed, so a second promotion is a no-op: instances never change
     // key once they have a real one.
-    backend.assignPrimary(mid, "SHI_CounterModel", "other");
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"new"});
+    backend.assignPrimary(mid, "SHI_CounterModel", "12");
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"11"});
 
     // Neither of these names something actionable, so both are also no-ops.
     backend.assignPrimary(mid, "SHI_CounterModel", "");
-    backend.assignPrimary(morph::exec::detail::ModelId{99999}, "SHI_CounterModel", "ghost");
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"new"});
+    backend.assignPrimary(morph::exec::detail::ModelId{99999}, "SHI_CounterModel", "13");
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"11"});
 }
 
 TEST_CASE("a promoted instance is held by its one handler and dies with it", "[shared-instances][backend]") {
@@ -811,8 +811,8 @@ TEST_CASE("a promoted instance is held by its one handler and dies with it", "[s
     auto mid = morph::testing::bindShared(
         backend, "SHI_CounterModel", [] { return morph::model::detail::ModelFactory::create<ShiCounterModel>(); },
         std::string{});
-    backend.assignPrimary(mid, "SHI_CounterModel", "promoted");
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"promoted"});
+    backend.assignPrimary(mid, "SHI_CounterModel", "14");
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"14"});
 
     // The handler that created it is its only attachment, so releasing that
     // handler destroys it and frees the key.
@@ -834,17 +834,16 @@ TEST_CASE("listInstances filters by type when the directory holds more than one"
 
     auto counterMid = morph::testing::bindShared(
         backend, "SHI_CounterModel", [] { return morph::model::detail::ModelFactory::create<ShiCounterModel>(); },
-        "counter-1");
+        "15");
     auto awareMid = morph::testing::bindShared(
-        backend, "SHI_AwareModel", [] { return morph::model::detail::ModelFactory::create<ShiAwareModel>(); },
-        "aware-1");
+        backend, "SHI_AwareModel", [] { return morph::model::detail::ModelFactory::create<ShiAwareModel>(); }, "41");
     (void)counterMid;
     (void)awareMid;
 
     // Both types now occupy the directory, so each answer has to exclude the
     // other type's key rather than returning everything live.
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"counter-1"});
-    REQUIRE(backend.listInstances("SHI_AwareModel") == std::vector<std::string>{"aware-1"});
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"15"});
+    REQUIRE(backend.listInstances("SHI_AwareModel") == std::vector<std::string>{"41"});
 }
 
 TEST_CASE("a shared handler survives switchBackend", "[shared-instances]") {
@@ -1074,25 +1073,20 @@ TEST_CASE("a subscriber with no executor is called inline", "[shared-instances]"
     REQUIRE(seen == 6);
 }
 
-TEST_CASE("instances() surfaces a key this client cannot decode", "[shared-instances]") {
-    morph::testing::InlineExecutor exec;
+// Mutation: file any text under a type (every client of it lists a key none of them can read).
+TEST_CASE("a server refuses a text that is no key of the type, and lists none", "[shared-instances]") {
     morph::exec::ThreadPoolExecutor pool{2};
     auto server = std::make_shared<morph::backend::RemoteServer>(pool);
-
-    // A key the server is happy to file but that no `std::int64_t` can hold.
-    // The wire carries keys as strings, so nothing upstream rejects it; the
-    // decode has to fail somewhere, and failing loudly at the client boundary
-    // beats handing the caller a silently-wrong 0.
-    auto reg = morph::wire::decode(server->handleInline(
-        morph::wire::encode(morph::wire::makeRegisterShared("SHI_CounterModel", "not-a-number"))));
-    REQUIRE(reg.kind == "ok");
-
-    Bridge bridge{std::make_unique<morph::backend::SimulatedRemoteBackend>(*server), exec};
-    BridgeHandler<ShiCounterModel, AllowShared> handler{bridge, &exec};
-
-    auto failed = std::make_shared<std::atomic<bool>>(false);
-    handler.instances().onError([failed](const std::exception_ptr&) { failed->store(true); });
-    REQUIRE(morph::testing::waitUntil([&] { return failed->load(); }));
+    for (std::string const text : {"not-a-number", "007", "9223372036854775808"}) {
+        INFO(text);
+        auto const reg = morph::wire::decode(
+            server->handleInline(morph::wire::encode(morph::wire::makeRegisterShared("SHI_CounterModel", text))));
+        CHECK(reg.kind == "err");
+        CHECK(reg.message == "invalid primary key for SHI_CounterModel: '" + text + "'");
+    }
+    auto const listed =
+        morph::wire::decode(server->handleInline(morph::wire::encode(morph::wire::makeInstances("SHI_CounterModel"))));
+    CHECK(listed.body == "[]");
 }
 
 TEST_CASE("an attached shared handler re-registers through a remote backend on switch", "[shared-instances]") {
@@ -1172,19 +1166,18 @@ TEST_CASE("the server refuses to re-file an already-keyed instance onto a differ
     auto server = std::make_shared<morph::backend::RemoteServer>(pool);
 
     auto reg = morph::wire::decode(
-        server->handleInline(morph::wire::encode(morph::wire::makeRegisterShared("SHI_CounterModel", "old"))));
+        server->handleInline(morph::wire::encode(morph::wire::makeRegisterShared("SHI_CounterModel", "16"))));
     REQUIRE(reg.kind == "ok");
 
-    // The instance already has a real key ("old"); assign must leave it there
-    // rather than silently moving it, which would strand any other client
-    // still attached under "old".
-    server->handleInline(morph::wire::encode(morph::wire::makeAssign("SHI_CounterModel", "new", reg.modelId)));
+    // The instance already has a real key ("16"); assign must leave it there rather than silently moving it, which
+    // would strand any other client still attached under "16".
+    server->handleInline(morph::wire::encode(morph::wire::makeAssign("SHI_CounterModel", "11", reg.modelId)));
 
     auto listed =
         morph::wire::decode(server->handleInline(morph::wire::encode(morph::wire::makeInstances("SHI_CounterModel"))));
     std::vector<std::string> keys;
     REQUIRE_FALSE(glz::read_json(keys, listed.body));
-    REQUIRE(keys == std::vector<std::string>{"old"});
+    REQUIRE(keys == std::vector<std::string>{"16"});
 }
 
 // Mutation: let an attach with no type id through -- the registry's own unknown-type error would answer in its place.
@@ -1266,7 +1259,7 @@ TEST_CASE("a local bind journals a keyless shared instance under its primary, an
         return holder;
     };
 
-    morph::testing::bindShared(backend, "SHI_CounterModel", factory, "p1");
+    morph::testing::bindShared(backend, "SHI_CounterModel", factory, "17");
     REQUIRE(made != nullptr);
     CHECK(made->hasActionLog());
 
@@ -1743,21 +1736,16 @@ TEST_CASE("the server does not hand out an instance between its first action fai
 }
 #endif  // MORPH_OBSERVABILITY_DISABLED
 
-// An instance that was *created* for a directory key can never be
-// promoted onto a second one, and "created for a key" outlives being filed
-// under it. `InstanceDirectory::attach` clears the `sharedKey` of an instance it
-// evicts as poisoned, so from the directory's side an evicted instance looks
-// anonymous -- but it was told its own key once, permanently, at construction
-// (`ModelRegistryFactory::create(typeId, primary)` ->
-// `IModelHolder::attachIdentity`, plus the action log's `contextKey`), and
-// nothing updates that afterwards. Re-filing it under "B" would hand every later
-// attacher to "B" a model that still identifies itself as "A", which is the
-// re-keying `docs/spec/core/shared_instances.md` ("Re-pointing, not re-keying")
-// forbids; and carrying its poison along instead would make the very next attach
-// to "B" evict it again and silently create a duplicate under the key the host
-// had just assigned by hand. Refusing the promotion outright is what the spec's
-// Failure modes section already asks for: the handler that hit the failure keeps
-// its broken instance, and the key stays free for a healthy one.
+// An instance that was *created* for a directory key can never be promoted onto a second one, and "created for a key"
+// outlives being filed under it. `InstanceDirectory::attach` clears the `sharedKey` of an instance it evicts as
+// poisoned, so from the directory's side an evicted instance looks anonymous -- but it was told its own key once,
+// permanently, at construction (`ModelRegistryFactory::create(typeId, primary)` -> `IModelHolder::attachIdentity`,
+// plus the action log's `contextKey`), and nothing updates that afterwards. Re-filing it under "22" would hand every
+// later attacher to "22" a model that still identifies itself as "21", which is the re-keying
+// `docs/spec/core/shared_instances.md` ("Re-pointing, not re-keying") forbids; and carrying its poison along instead
+// would make the very next attach to "22" evict it again and silently create a duplicate under the key the host had
+// just assigned by hand. Refusing the promotion outright is what the spec's Failure modes section already asks for:
+// the handler that hit the failure keeps its broken instance, and the key stays free for a healthy one.
 TEST_CASE("an instance evicted from its key as poisoned is never re-keyed by assignPrimary",
           "[shared-instances][backend]") {
     morph::exec::ThreadPoolExecutor pool{2};
@@ -1765,7 +1753,7 @@ TEST_CASE("an instance evicted from its key as poisoned is never re-keyed by ass
     morph::backend::LocalBackend backend{pool};
     auto factory = [] { return morph::model::detail::ModelFactory::create<ShiCounterModel>(); };
 
-    auto const first = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "A");
+    auto const first = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "21");
 
     morph::backend::detail::ActionCall call;
     call.modelTypeId = "SHI_CounterModel";
@@ -1779,28 +1767,26 @@ TEST_CASE("an instance evicted from its key as poisoned is never re-keyed by ass
     });
     REQUIRE(morph::testing::pumpOwnerUntil(callbackExec, [&] { return errored.load(); }));
 
-    // A second attacher evicts it from "A". It stays live -- its creator never
+    // A second attacher evicts it from "21". It stays live -- its creator never
     // released it -- but it no longer holds a key.
-    auto const replacement = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "A");
+    auto const replacement = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "21");
     REQUIRE(replacement != first);
 
-    // The host tries to file that still-live instance under a key of its own
-    // choosing. It must be a silent no-op, like every other case `assignPrimary`
-    // declines: the directory still lists only the replacement under "A".
-    backend.assignPrimary(first, "SHI_CounterModel", "B");
-    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"A"});
+    // The host tries to file that still-live instance under a key of its own choosing. It must be a silent no-op, like
+    // every other case `assignPrimary` declines: the directory still lists only the replacement under "21".
+    backend.assignPrimary(first, "SHI_CounterModel", "22");
+    REQUIRE(backend.listInstances("SHI_CounterModel") == std::vector<std::string>{"21"});
 
-    // "B" was therefore left free, and attaching to it creates a healthy
-    // instance rather than joining the poisoned one.
-    auto const joined = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "B");
+    // "22" was therefore left free, and attaching to it creates a healthy instance rather than joining the poisoned
+    // one.
+    auto const joined = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "22");
     REQUIRE(joined != first);
     REQUIRE(joined != replacement);
     REQUIRE(backend.listInstances("SHI_CounterModel").size() == 2);
 
-    // And it is a *single* instance under "B": had the promotion gone through
-    // carrying the poison, this second attach would have evicted `joined`'s
-    // predecessor and created a duplicate instead of joining it.
-    auto const rejoined = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "B");
+    // And it is a *single* instance under "22": had the promotion gone through carrying the poison, this second attach
+    // would have evicted `joined`'s predecessor and created a duplicate instead of joining it.
+    auto const rejoined = morph::testing::bindShared(backend, "SHI_CounterModel", factory, "22");
     REQUIRE(rejoined == joined);
     REQUIRE(backend.listInstances("SHI_CounterModel").size() == 2);
 }

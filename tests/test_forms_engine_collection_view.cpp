@@ -245,7 +245,7 @@ TEST_CASE("collectionView: a failed list shows its error", "[forms-engine][colle
     mounted.harness.settle();
     int const error = mounted.widget("Text", "collection_error");
     CHECK(mounted.backend.prop(error, "visible") == "true");
-    CHECK(mounted.backend.prop(error, "text") == "error: list refused");
+    CHECK(mounted.backend.prop(error, "text") == "error: This could not be completed.");
 }
 
 TEST_CASE("collectionView: a row key past 2^53 addresses its cells and buttons exactly",

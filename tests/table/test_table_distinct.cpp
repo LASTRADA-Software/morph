@@ -22,6 +22,7 @@
 //  - the request's group columns not passed through checkColumn: "a group's values are pooled" fails.
 //  - levelsNeeded leaving a group's columns out: "a group's levels are order levels of the request" fails.
 
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -36,6 +37,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "table/table_fixtures.hpp"
@@ -202,8 +204,11 @@ TEST_CASE("distinct: a year and a month past 9999 keep their whole labels", "[ta
     auto const years = distinctValues(*dates, {}, {.column = "d", .bucket = DateBucket::Year});
     REQUIRE(years);
     CHECK(names(years) == std::vector<std::string>{"9999", "10000", "10183"});
-    CHECK(years->values[2].operand ==
-          (dateTime ? "10183-01-01T00:00:00Z..10183-12-31T23:59:59Z" : "10183-01-01..10183-12-31"));
+    // An operand's date text has four year digits, so a later one is its count.
+    CHECK(years->values[1].operand == (dateTime ? "253402300800..253433923199" : "2932897..2933262"));
+    CHECK(years->values[2].operand == (dateTime ? "259177276800..259208812799" : "2999737..3000101"));
+    CHECK(years->values[0].operand ==
+          (dateTime ? "9999-01-01T00:00:00Z..9999-12-31T23:59:59Z" : "9999-01-01..9999-12-31"));
     auto const months = distinctValues(*dates, {}, {.column = "d", .bucket = DateBucket::Month});
     REQUIRE(months);
     CHECK(names(months) == std::vector<std::string>{"9999-12", "10000-01", "10183-09"});
@@ -496,4 +501,102 @@ TEST_CASE("distinct: the typed apply answers a distinct request", "[table][disti
     CHECK(*page->distinct == *distinctValues(source, q, *q.distinct));
     REQUIRE(page->distinct->values.size() == 2);
     CHECK(page->distinct->values[1].count == 2);  // "open", "Open"
+}
+
+// Mutation: such a value offered with its decimal text, which is another number (its tick finds no row).
+TEST_CASE("distinct: a decimal without a finite form is found by the operand it is offered with",
+          "[table][distinct]") {
+    morph::math::Rational const third{morph::math::Numerator{1}, morph::math::Denominator{3},
+                                      morph::math::DecimalPlaces{2}};
+    auto const source = tabletest::column(ColumnKind::Decimal, {third, tabletest::dec("0.33")});
+    auto const listed = distinctValues(*source, {}, {.column = "c"});
+    REQUIRE(listed);
+    REQUIRE(listed->values.size() == 2);
+    for (DistinctValue const& value : listed->values) {
+        CAPTURE(value.operand);
+        TableQuery q;
+        q.filters.columns["c"] =
+            ColumnFilter{.combine = Combine::Any, .include = {oneOf({value.operand})}, .exclude = {}};
+        auto const page = apply(*source, q);
+        REQUIRE(page);
+        CHECK(page->rows.size() == 1);
+    }
+}
+
+namespace {
+
+// Reads dates written day first, and no other text.
+class DayFirstDates final : public DateParser {
+public:
+    [[nodiscard]] std::optional<std::int64_t> parseDate(std::string_view text,
+                                                        std::string_view /*format*/) const override {
+        if (text.size() != 10 || text[2] != '.' || text[5] != '.') {
+            return std::nullopt;
+        }
+        std::string const iso =
+            std::string{text.substr(6)} + "-" + std::string{text.substr(3, 2)} + "-" + std::string{text.substr(0, 2)};
+        return IsoDateParser{}.parseDate(iso, {});
+    }
+    [[nodiscard]] std::optional<std::int64_t> parseDateTime(std::string_view /*text*/,
+                                                            std::string_view /*format*/) const override {
+        return std::nullopt;
+    }
+};
+
+}  // namespace
+
+// Mutation: a filter's date read with the host's parser alone (every value the list offers is refused).
+TEST_CASE("distinct: a date's operands are read whatever text the host's parser reads", "[table][distinct]") {
+    using namespace std::chrono;
+    auto const dates = tabletest::column(
+        ColumnKind::Date, {std::string{"15.01.2026"}, epochDays(2026y / January / 20), epochDays(2025y / May / 1)},
+        "d");
+    ApplyOptions options;
+    options.services.dates = std::make_shared<DayFirstDates>();
+    for (DateBucket const bucket : {DateBucket::Year, DateBucket::Month, DateBucket::Day, DateBucket::Value}) {
+        CAPTURE(static_cast<int>(bucket));
+        auto const listed = distinctValues(*dates, {}, {.column = "d", .bucket = bucket}, options);
+        REQUIRE(listed);
+        REQUIRE_FALSE(listed->values.empty());
+        for (DistinctValue const& value : listed->values) {
+            CAPTURE(value.operand);
+            TableQuery q;
+            q.filters.columns["d"] =
+                ColumnFilter{.combine = Combine::Any, .include = {FilterEntry{.eq = value.operand}}, .exclude = {}};
+            if (bucket != DateBucket::Value) {
+                auto const dots = value.operand.find("..");
+                REQUIRE(dots != std::string::npos);
+                q.filters.columns["d"].include = {
+                    FilterEntry{.between = std::array{value.operand.substr(0, dots), value.operand.substr(dots + 2)}}};
+            }
+            auto const page = apply(*dates, q, options);
+            REQUIRE(page);
+            CHECK(std::cmp_equal(page->rows.size(), value.count));
+        }
+    }
+}
+
+// Mutation: a time's bucket counted in UTC whatever the request's zone (22:30 on the 15th is listed on the 15th, which
+// a client two hours east shows as the 16th).
+TEST_CASE("distinct: a time's days are the request's zone's", "[table][distinct]") {
+    using namespace std::chrono;
+    std::int64_t const midnight = epochDays(2026y / January / 15) * 86'400;
+    auto const stamps = tabletest::column(ColumnKind::DateTime, {midnight + 81'000, midnight + 3'600}, "t");
+    auto const listed =
+        distinctValues(*stamps, {}, {.column = "t", .bucket = DateBucket::Day, .utcOffsetMinutes = 120});
+    REQUIRE(listed);
+    REQUIRE(listed->values.size() == 2);
+    CHECK(listed->values[0].text == "2026-01-15");
+    CHECK(listed->values[0].operand == "2026-01-14T22:00:00Z..2026-01-15T21:59:59Z");
+    CHECK(listed->values[1].text == "2026-01-16");
+    CHECK(codeOf(distinctValues(*stamps, {}, {.column = "t", .bucket = DateBucket::Day, .utcOffsetMinutes = 1'441})) ==
+          TableErrorCode::LimitExceeded);
+}
+
+// Mutation: a search that reads the values' texts alone (a value a client shows under a label is never found).
+TEST_CASE("distinct: a search also lists the values the request names", "[table][distinct]") {
+    auto const source = tabletest::distinctSource();
+    CHECK(names(distinctValues(*source, {},
+                               {.column = "status", .search = "clo", .also = std::vector<std::string>{"hold"}})) ==
+          std::vector<std::string>{"closed", "hold"});
 }

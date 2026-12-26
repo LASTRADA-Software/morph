@@ -157,7 +157,7 @@ public:
         if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
             return owner().pointer(*mouse);
         }
-        if (!owner().actionable()) {
+        if (!owner().actionable() || owner().blockedByDialog()) {
             return EventResult::Ignored;
         }
         if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
@@ -165,18 +165,30 @@ public:
             if (EventResult const result = owner().chord(*key); result != EventResult::Ignored) {
                 return result;
             }
-            if (isKey(*key, KeyCode::Tab) || isKey(*key, KeyCode::Escape)) {
-                return EventResult::Ignored;
+            if (!isActivation(*key)) {
+                if (EventResult const result = owner().spotlightChord(*key); result != EventResult::Ignored) {
+                    return result;
+                }
             }
-            if (auto const handled = _lists->listKey(*key)) {
-                return *handled;
-            }
-            return List::onEvent(event);
+            EventResult const own = ownKey(*key, event);
+            return own != EventResult::Ignored || isActivation(*key) ? own : owner().targetChord(*key);
         }
         return List::onEvent(event);
     }
 
 private:
+    /// What the list itself does with @p key. A key with a modifier is a chord of what is around the list: List would
+    /// take an arrow or Enter whatever is held with it.
+    [[nodiscard]] EventResult ownKey(::core::tui::KeyEvent const& key, ::core::tui::InputEvent const& event) {
+        if (isKey(key, KeyCode::Tab) || isKey(key, KeyCode::Escape)) {
+            return EventResult::Ignored;
+        }
+        if (auto const handled = _lists->listKey(key)) {
+            return *handled;
+        }
+        return isPlain(key) ? List::onEvent(event) : EventResult::Ignored;
+    }
+
     ListOwner* _lists;
 };
 
@@ -186,9 +198,15 @@ std::unique_ptr<::core::tui::List> makeListView(WidgetBase& owner, ListOwner& li
     return std::make_unique<ListView>(owner, lists);
 }
 
+// The highlight stays on its option, by key, while that is still offered.
 void RadioSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
+    auto const row = _list->selectedIndex();
+    auto const highlighted = row < _options.size() ? std::optional{_options.at(row).key} : std::nullopt;
     _options = options;
     rebuild();
+    if (auto const index = indexOf(_options, highlighted)) {
+        _list->setSelectedIndex(*index);
+    }
 }
 
 void RadioSelectImpl::setSelected(std::optional<ui::Key> const& selected) {
@@ -203,7 +221,8 @@ void RadioSelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) { _onSe
 
 ::core::tui::Size RadioSelectImpl::controlSize() const {
     // "▶ " or "  ", then "(•) " or "( ) ", then the label.
-    return withCaption({.width = widestLabel(_options) + 6, .height = std::max(1, static_cast<int>(_options.size()))});
+    return withCaption(
+        {.width = widestLabel(_options) + 6 + marksWidth(), .height = std::max(1, static_cast<int>(_options.size()))});
 }
 
 std::string RadioSelectImpl::probeText() const { return labelOf(_options, _selected); }
@@ -269,6 +288,7 @@ public:
     explicit View(OverlayList& host) : _host{&host} {}
 
     void render(::core::tui::Canvas& canvas) override {
+        blankCutCells(canvas.buffer(), canvas.area());
         _host->_top = scrolledTop(*this, {.top = _host->_top, .rows = canvas.height()});
         paintRows(*this, _host->_top, {.reachable = true, .focused = true}, canvas);
     }
@@ -313,7 +333,10 @@ public:
     }
 
     /// The focus left for another place, which took it: the list closes and leaves the focus there.
-    void onBlur() override { _host->close(); }
+    void onBlur() override {
+        _host->_closedByPress = _host->_owner->context().pressed == _host->_owner;
+        _host->close();
+    }
 
 private:
     // A press here ends a gesture elsewhere whose release never arrived; the release of a left press that started
@@ -482,6 +505,8 @@ void SegmentedSelectImpl::paintControl(::core::tui::Canvas& canvas) {
             style = theme.textMuted;
         } else if (marked == index) {
             style = hasFocus() ? theme.buttonFocused : theme.listItemSelected;
+        } else if (!marked && hasFocus()) {
+            style = theme.textAccent;
         }
         column += control.putString(0, column, segmentText(_options.at(index)), style);
     }
@@ -493,10 +518,15 @@ EventResult SegmentedSelectImpl::key(::core::tui::KeyEvent const& key) {
         return EventResult::Ignored;
     }
     auto const marked = indexOf(_options, _selected);
-    if (!marked) {
-        return EventResult::Ignored;
-    }
     bool const left = isKey(key, KeyCode::Left);
+    // With no option marked, the keys enter at either end.
+    if (!marked) {
+        if (_options.empty()) {
+            return EventResult::Ignored;
+        }
+        choose(left ? _options.size() - 1 : 0);
+        return EventResult::Handled;
+    }
     if ((left && *marked > 0) || (!left && *marked + 1 < _options.size())) {
         choose(left ? *marked - 1 : *marked + 1);
     }
@@ -534,11 +564,15 @@ void SegmentedSelectImpl::choose(std::size_t index) {
 }
 
 void DropdownSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
+    // The open list's highlight stays on its option, wherever the new options have it.
+    std::size_t const highlight = _popup.rows().selectedIndex();
+    std::optional<ui::Key> const highlighted =
+        _popup.isOpen() && highlight < _options.size() ? std::optional{_options.at(highlight).key} : std::nullopt;
     _options = options;
     if (_popup.isOpen() && _options.empty()) {
         _popup.close();
     } else if (_popup.isOpen()) {
-        fillPopup();
+        fillPopup(highlighted);
     }
     refresh();
 }
@@ -556,7 +590,7 @@ void DropdownSelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) { _o
 void DropdownSelectImpl::setOnOpen(ui::Action onOpen) { _onOpen = std::move(onOpen); }
 
 ::core::tui::Size DropdownSelectImpl::controlSize() const {
-    return withCaption({.width = widestLabel(_options) + 4, .height = 1});
+    return withCaption({.width = widestLabel(_options) + 4 + marksWidth(), .height = 1});
 }
 
 std::string DropdownSelectImpl::probeText() const { return labelOf(_options, _selected); }
@@ -577,11 +611,20 @@ void DropdownSelectImpl::paintControl(::core::tui::Canvas& canvas) {
 }
 
 EventResult DropdownSelectImpl::key(::core::tui::KeyEvent const& key) {
-    if (isActivation(key) || (isPlain(key) && isKey(key, KeyCode::Down))) {
-        return open() ? EventResult::Handled : EventResult::Ignored;
+    // Alt+Down opens a drop-down where Down alone is the container's, as in an edited table cell.
+    bool const down = isKey(key, KeyCode::Down) && (isPlain(key) || matchesChord("Alt+Down", key));
+    if (!isActivation(key) && !down) {
+        return EventResult::Ignored;
     }
-    return EventResult::Ignored;
+    if (!canOpen()) {
+        return EventResult::Ignored;
+    }
+    // Taken even when there is nothing to list yet: the user opened the select. Nothing of it is read after this.
+    static_cast<void>(open());
+    return EventResult::Handled;
 }
+
+bool DropdownSelectImpl::canOpen() const { return !_popup.isOpen() && actionable() && !readOnly() && fieldDrawn(); }
 
 void DropdownSelectImpl::activate() { static_cast<void>(open()); }
 
@@ -589,7 +632,7 @@ void DropdownSelectImpl::activate() { static_cast<void>(open()); }
 // typed), which may destroy this select, or close the list by putting the select out of reach. `onOpen` runs last for
 // the same reason, from a copy, and nothing of this select is touched after it.
 bool DropdownSelectImpl::open() {
-    if (_popup.isOpen() || !actionable() || readOnly() || !fieldDrawn()) {
+    if (!canOpen()) {
         return false;
     }
     if (_options.empty()) {
@@ -600,7 +643,7 @@ bool DropdownSelectImpl::open() {
         }
         return false;
     }
-    fillPopup();
+    fillPopup(_selected);
     ui::Action const onOpen = _onOpen;
     bool const focused = _popup.open(anchor());
     if (focused && onOpen) {
@@ -624,14 +667,14 @@ void DropdownSelectImpl::choose(std::size_t index) {
     }
 }
 
-void DropdownSelectImpl::fillPopup() {
+void DropdownSelectImpl::fillPopup(std::optional<ui::Key> const& highlighted) {
     std::vector<::core::tui::ListItem> rows;
     rows.reserve(_options.size());
     for (auto const& option : _options) {
         rows.push_back(::core::tui::ListItem{.label = option.label});
     }
     replaceRows(_popup.rows(), std::move(rows));
-    if (auto const index = indexOf(_options, _selected)) {
+    if (auto const index = indexOf(_options, highlighted)) {
         _popup.rows().setSelectedIndex(*index);
     }
 }
@@ -639,7 +682,9 @@ void DropdownSelectImpl::fillPopup() {
 // The field draws on its first row below its caption, whatever height it was laid out at.
 ::core::tui::Rect DropdownSelectImpl::anchor() const {
     auto const field = view().screenBounds();
-    return {.x = field.x, .y = field.y + captionRows(), .width = field.width, .height = 1};
+    // The bounds are what is drawn: rows scrolled off the top took the caption with them.
+    int const row = std::max(0, captionRows() - drawShift().y);
+    return {.x = field.x, .y = field.y + row, .width = field.width, .height = 1};
 }
 
 int DropdownSelectImpl::overlayWidth() const {
@@ -706,7 +751,7 @@ bool menuPathEnabled(std::vector<ui::MenuEntry> const& entries, std::vector<std:
     return true;
 }
 
-// The rows of one level: a separator a row the cursor skips, an entry disabled when it or the level is.
+// The rows of one level: a separator a row the cursor skips, an entry disabled when it or the level is, or a heading.
 std::vector<::core::tui::ListItem> menuRows(std::vector<ui::MenuEntry> const& level, bool enabled) {
     std::vector<::core::tui::ListItem> rows;
     rows.reserve(level.size());
@@ -714,20 +759,21 @@ std::vector<::core::tui::ListItem> menuRows(std::vector<ui::MenuEntry> const& le
         if (entry.separator) {
             rows.push_back(::core::tui::ListItem{.filterText = std::string{kSeparatorRow}, .enabled = false});
         } else {
-            rows.push_back(::core::tui::ListItem{
-                .label = menuRowLabel(entry), .description = entry.description, .enabled = enabled && entry.enabled});
+            rows.push_back(::core::tui::ListItem{.label = menuRowLabel(entry),
+                                                 .description = entry.description,
+                                                 .enabled = enabled && entry.enabled && !entry.heading});
         }
     }
     return rows;
 }
 
-// The path to choose for the entry at @p index of the level @p path shows: none for a separator, an entry with a
-// submenu, or an entry that is disabled or inside a disabled one.
+// The path to choose for the entry at @p index of the level @p path shows: none for a separator, a heading, an entry
+// with a submenu, or an entry that is disabled or inside a disabled one.
 std::optional<std::vector<std::size_t>> menuChoice(std::vector<ui::MenuEntry> const& entries,
                                                    std::vector<std::size_t> const& path, std::size_t index) {
     auto const& level = menuLevel(entries, path);
-    if (index >= level.size() || level.at(index).separator || !level.at(index).items.empty() ||
-        !level.at(index).enabled || !menuPathEnabled(entries, path)) {
+    if (index >= level.size() || level.at(index).separator || level.at(index).heading ||
+        !level.at(index).items.empty() || !level.at(index).enabled || !menuPathEnabled(entries, path)) {
         return std::nullopt;
     }
     auto chosen = path;
@@ -739,18 +785,67 @@ std::optional<std::vector<std::size_t>> menuChoice(std::vector<ui::MenuEntry> co
 
 // The level shown is kept while it still exists in the new tree, so a binding that relabels an entry does not throw
 // the user out of the submenu they are in.
-void MenuImpl::setItems(std::vector<ui::MenuEntry> const& entries) {
-    _entries = entries;
-    std::vector<ui::MenuEntry> const* level = &_entries;
-    std::size_t depth = 0;
-    for (; depth < _path.size(); ++depth) {
-        if (_path.at(depth) >= level->size() || level->at(_path.at(depth)).items.empty()) {
-            break;
-        }
-        level = &level->at(_path.at(depth)).items;
+namespace {
+
+// Gives @p list the level of @p entries at @p path, the highlight on @p highlighted or the entry nearest to it, after
+// it first, that the cursor can rest on.
+void fillMenuLevel(::core::tui::List& list, std::vector<ui::MenuEntry> const& entries,
+                   std::vector<std::size_t> const& path, std::size_t highlighted) {
+    auto rows = menuRows(menuLevel(entries, path), menuPathEnabled(entries, path));
+    auto const count = rows.size();
+    list.setItems(std::move(rows));
+    if (count == 0) {
+        return;
     }
-    _path.resize(depth);
-    showLevel(_list->selectedIndex());
+    list.setSelectedIndex(std::min(highlighted, count - 1));
+    auto const rests = [&list] { return list.items().at(list.selectedIndex()).enabled; };
+    if (!rests()) {
+        list.selectNext();
+    }
+    if (!rests()) {
+        list.selectPrevious();
+    }
+}
+
+// Where the entry at @p index of @p before is in @p after: found by its place in the list both were made from, or at
+// the same index when the lists name no places. None when it is gone.
+std::optional<std::size_t> followEntry(std::vector<ui::MenuEntry> const& before, std::size_t index,
+                                       std::vector<ui::MenuEntry> const& after) {
+    if (index < before.size() && before.at(index).place) {
+        auto const found = std::ranges::find(after, before.at(index).place, &ui::MenuEntry::place);
+        return found == after.end() ? std::nullopt
+                                    : std::optional{static_cast<std::size_t>(std::distance(after.begin(), found))};
+    }
+    return index < after.size() ? std::optional{index} : std::nullopt;
+}
+
+// Carries @p path and the highlight on row @p highlighted of its level from @p before over to @p after. The path is
+// cut where its entry is gone or opens nothing any more, and the highlight is then where the path was cut.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the entries as they were, then as they are
+std::size_t followMenu(std::vector<ui::MenuEntry> const& before, std::vector<ui::MenuEntry> const& after,
+                       std::vector<std::size_t>& path, std::size_t highlighted) {
+    std::vector<ui::MenuEntry> const* from = &before;
+    std::vector<ui::MenuEntry> const* into = &after;
+    for (std::size_t depth = 0; depth < path.size(); ++depth) {
+        std::size_t const step = path.at(depth);
+        auto const now = followEntry(*from, step, *into);
+        if (!now || step >= from->size() || into->at(*now).items.empty()) {
+            path.resize(depth);
+            return now.value_or(step);
+        }
+        path.at(depth) = *now;
+        from = &from->at(step).items;
+        into = &into->at(*now).items;
+    }
+    return followEntry(*from, highlighted, *into).value_or(highlighted);
+}
+
+}  // namespace
+
+void MenuImpl::setItems(std::vector<ui::MenuEntry> const& entries) {
+    std::size_t const highlighted = followMenu(_entries, entries, _path, _list->selectedIndex());
+    _entries = entries;
+    showLevel(highlighted);
 }
 
 void MenuImpl::setTrigger(ui::MenuTrigger const& trigger) { static_cast<void>(trigger); }
@@ -764,12 +859,7 @@ std::vector<ui::MenuEntry> const& MenuImpl::shown() const { return menuLevel(_en
 bool MenuImpl::levelEnabled() const { return menuPathEnabled(_entries, _path); }
 
 void MenuImpl::showLevel(std::size_t highlighted) {
-    std::vector<::core::tui::ListItem> rows = menuRows(shown(), levelEnabled());
-    auto const count = rows.size();
-    _list->setItems(std::move(rows));
-    if (count > 0) {
-        _list->setSelectedIndex(std::min(highlighted, count - 1));
-    }
+    fillMenuLevel(*_list, _entries, _path, highlighted);
     _top = 0;
     refresh();
 }
@@ -897,39 +987,17 @@ LevelMove levelMove(::core::tui::KeyEvent const& key, std::vector<ui::MenuEntry>
     return LevelMove::None;
 }
 
-// Gives @p list the level of @p entries at @p path, the highlight on @p highlighted or the first entry after it the
-// cursor can rest on.
-void fillMenuLevel(::core::tui::List& list, std::vector<ui::MenuEntry> const& entries,
-                   std::vector<std::size_t> const& path, std::size_t highlighted) {
-    auto rows = menuRows(menuLevel(entries, path), menuPathEnabled(entries, path));
-    auto const count = rows.size();
-    list.setItems(std::move(rows));
-    if (count > 0) {
-        list.setSelectedIndex(std::min(highlighted, count - 1));
-        if (!list.items().at(list.selectedIndex()).enabled) {
-            list.selectNext();
-        }
-    }
-}
-
 }  // namespace
 
 // The level shown is kept while it still exists in the new tree, so a binding that relabels an entry does not throw
 // the user out of the submenu they are in.
 void MenuButtonImpl::setItems(std::vector<ui::MenuEntry> const& entries) {
+    std::size_t const highlighted = followMenu(_entries, entries, _path, _popup.rows().selectedIndex());
     _entries = entries;
-    std::size_t depth = 0;
-    for (std::vector<ui::MenuEntry> const* level = &_entries; depth < _path.size(); ++depth) {
-        if (_path.at(depth) >= level->size() || level->at(_path.at(depth)).items.empty()) {
-            break;
-        }
-        level = &level->at(_path.at(depth)).items;
-    }
-    _path.resize(depth);
     if (_popup.isOpen() && _entries.empty()) {
         _popup.close();
     } else if (_popup.isOpen()) {
-        fillPopup(_popup.rows().selectedIndex());
+        fillPopup(highlighted);
     }
     refresh();
 }
@@ -1077,6 +1145,11 @@ bool MenuPopup::open(std::vector<ui::MenuEntry> entries, ::core::tui::Rect ancho
     _path.clear();
     fill(0);
     return _list.open(_anchor);
+}
+
+void MenuPopup::place(::core::tui::Rect anchor) {
+    _anchor = anchor;
+    _list.place(_anchor, false);
 }
 
 void MenuPopup::pick(std::size_t index) {

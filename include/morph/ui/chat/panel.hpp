@@ -36,6 +36,10 @@ inline constexpr std::string_view kChatPanelDocument = R"json({
   "vocab": "ui/1", "id": "morph.chat",
   "state": { "draft": { "init": "" } },
   "watch": [
+    { "on": { "host": "chat.refused" },
+      "do": [ { "if": [ { "fn": "isEmpty", "args": [ { "ref": "draft" } ] },
+                        [ { "set": "draft", "value": { "fn": "coalesce", "args": [
+                              { "get": { "host": "chat.refused" }, "path": "text" }, "" ] } } ] ] } ] },
     { "on": { "host": "chat.dictated" },
       "do": [ { "set": "draft", "value": { "if": [
         { "fn": "isEmpty", "args": [
@@ -140,6 +144,13 @@ public:
         host.add(HostValue{.name = "chat.running", .version = 1, .type = "bool", .initial = Value{false}});
         host.add(HostValue{.name = "chat.onScreen", .version = 1, .type = "bool", .initial = Value{false}});
         host.add(HostValue{.name = "chat.canSend", .version = 1, .type = "bool", .initial = Value{false}});
+        // For the panel document alone, as a transcript is: it is what the person wrote.
+        host.add(
+            HostValue{.name = "chat.refused",
+                      .version = 1,
+                      .type = "record",
+                      .initial = Value{ValueRecord{{"seq", Value{std::int64_t{0}}}, {"text", Value{std::string{}}}}},
+                      .documents = std::set<std::string, std::less<>>{std::string{kChatPanelId}}});
         host.add(HostCommand{.name = "chat.send",
                              .version = 1,
                              .args = {HostArg{.name = "text", .type = "string"}},
@@ -167,6 +178,7 @@ public:
         _recorder->onStarted = nullptr;
         _recorder->onProgress = nullptr;
         _recorder->onClip = nullptr;
+        _recorder->onAvailability = nullptr;
         if (_state == DictationState::Recording) {
             _recorder->stop();
         }
@@ -191,6 +203,9 @@ public:
         _host->set("chat.running", Value{running});
         _host->set("chat.onScreen", Value{onScreen});
         _host->set("chat.canSend", Value{onScreen && !running});
+        ChatClient::Refused const& refused = _client->lastRefused();
+        _host->set("chat.refused", Value{ValueRecord{{"seq", Value{static_cast<std::int64_t>(refused.seq)}},
+                                                     {"text", Value{refused.text}}}});
         publishDictation();
     }
 
@@ -248,6 +263,8 @@ private:
             }
         };
         _recorder->onClip = [this](std::expected<std::string, std::string> clip) { clipped(std::move(clip)); };
+        // Published alone: a recording whose microphone went is ended by the recorder, with the reason.
+        _recorder->onAvailability = [this] { publishDictation(); };
     }
 
     [[nodiscard]] bool shown() const { return _visible && _visible(); }

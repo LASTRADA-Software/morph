@@ -8,6 +8,7 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/forms/forms.hpp>
+#include <morph/journal/journal.hpp>
 #include <morph/util/quantity.hpp>
 #include <morph/util/rational.hpp>
 #include <optional>
@@ -373,4 +374,43 @@ TEST_CASE("Forms::NoDrift::ActionDispatcherRejectsAnOutOfBoundsRowValue", "[form
         CHECK(std::string{err.what()}.contains("rows[0].share"));
     }
     CHECK_FALSE(QDVBatchModel::last.has_value());
+}
+
+// Mutation: `replay()` not telling the holder that an entry ran in process (its quantities are rounded to the declared
+// precision, which the live call did not do, and one outside its bounds makes every replay throw).
+TEST_CASE("journal::replay: an action that ran in process gets the quantities the live model got",
+          "[action_log][journal][decode]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), owner};
+    auto log = std::make_shared<morph::journal::InMemoryActionLog>(owner);
+    auto binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->typeId = "QDV_BatchModel";
+    binding->modelFactory = [log] {
+        auto holder = morph::model::detail::ModelFactory::create<QDVBatchModel>();
+        holder->attachActionLog(log, "batch-1");
+        return holder;
+    };
+    morph::bridge::BridgeHandler<QDVBatchModel> handler{bridge, &owner, binding};
+
+    QDVBatch batch{};
+    batch.top = massAtThreePlaces();
+    batch.rows = {QDVRow{.mass = massAtThreePlaces(), .share = percentOf(250)}};  // past the 100 its unit allows
+    QDVBatchModel::last.reset();
+    std::atomic<bool> done{false};
+    handler.execute(batch).then([&done](QDVResult const&) { done = true; }).onError([](std::exception_ptr const&) {});
+    REQUIRE(morph::testing::pumpOwnerUntil(owner, [&done] { return done.load(); }));
+    REQUIRE(QDVBatchModel::last.has_value());
+    QDVBatch const live = *QDVBatchModel::last;
+    REQUIRE(live.top.value()->decimalPlaces.value == 3);
+
+    std::vector<morph::journal::LogEntry> const entries = log->entries();
+    REQUIRE(entries.size() == 1);
+    CHECK(entries.front().inProcess);
+    QDVBatchModel::last.reset();
+    static_cast<void>(morph::journal::replay("QDV_BatchModel", entries));
+    REQUIRE(QDVBatchModel::last.has_value());
+    CHECK(QDVBatchModel::last->top == live.top);
+    CHECK(QDVBatchModel::last->top.value()->decimalPlaces.value == 3);
+    CHECK(QDVBatchModel::last->rows.at(0).share == live.rows.at(0).share);
 }

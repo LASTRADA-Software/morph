@@ -79,7 +79,9 @@ public:
             // Left set until a screen with a route consumes it, not only while `open` runs: a shell may show the
             // screen once a fetch answers, or show a screen with no route first.
             _replaceNext = true;
-            _open(route);
+            // A copy: it may destroy this, and with it the function it runs from.
+            auto const opening = _open;
+            opening(route);
         });
     }
 

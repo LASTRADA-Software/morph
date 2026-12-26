@@ -10,7 +10,10 @@ MorphWidget {
     property bool active: false
     property string label: ""
 
-    implicitWidth: row.implicitWidth
+    defaultName: root.active ? root.label : ""
+    defaultRole: Accessible.Animation
+    accessibleItem: indicator
+    implicitWidth: root.active ? indicator.width + row.spacing + labelItem.implicitWidth : 0
     implicitHeight: row.implicitHeight
 
     Row {
@@ -18,6 +21,9 @@ MorphWidget {
         spacing: Theme.unitWidth
 
         BusyIndicator {
+            id: indicator
+            Accessible.role: root.accessibleRole
+            Accessible.name: root.accessibleName
             running: root.active
             visible: root.active
             height: Theme.unitHeight * 1.5
@@ -27,7 +33,13 @@ MorphWidget {
         Label {
             textFormat: Text.PlainText
             font: Theme.bodyFont
+            id: labelItem
             objectName: "label"
+            width: Math.min(implicitWidth, Math.max(0, root.width - indicator.width - row.spacing))
+            wrapMode: Text.Wrap
+            color: root.scheme.text
+            // The indicator is named by it.
+            Accessible.ignored: true
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
             visible: root.active

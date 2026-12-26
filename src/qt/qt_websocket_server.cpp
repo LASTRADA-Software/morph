@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <memory>
 #include <morph/core/connection_writer.hpp>
 #include <morph/core/detail/saturating_deadline.hpp>
@@ -24,6 +25,19 @@
 #include <vector>
 
 namespace morph::qt {
+
+namespace {
+
+/// How long the server waits after a failed accept before it accepts again.
+constexpr std::chrono::milliseconds kAcceptRetry{50};
+
+/// @p delay as the interval a `QTimer` takes: at most `INT_MAX` milliseconds, about 24 days, so a limit meant as
+/// "practically never" is not cut to a short one.
+std::chrono::milliseconds timerInterval(std::chrono::milliseconds delay) {
+    return std::clamp(delay, std::chrono::milliseconds{0}, std::chrono::milliseconds{std::numeric_limits<int>::max()});
+}
+
+}  // namespace
 
 QtWebSocketServer::QtWebSocketServer(::morph::backend::RemoteServer& server, quint16 port,
 #ifndef QT_NO_SSL
@@ -47,9 +61,24 @@ QtWebSocketServer::QtWebSocketServer(::morph::backend::RemoteServer& server, qui
     }
 #endif
     connect(&_wsServer, &QWebSocketServer::newConnection, this, &QtWebSocketServer::onNewConnection);
-    if (_cfg.idleTimeout.count() > 0) {
+    connect(&_wsServer, &QWebSocketServer::acceptError, this, &QtWebSocketServer::onAcceptError);
+    if (sweeps()) {
         connect(&_housekeepingTimer, &QTimer::timeout, this, &QtWebSocketServer::onHousekeepingTick);
     }
+}
+
+bool QtWebSocketServer::sweeps() const { return _cfg.idleTimeout.count() > 0 || _cfg.sendTimeout.count() > 0; }
+
+void QtWebSocketServer::onAcceptError(QAbstractSocket::SocketError error) {
+    ::morph::log::logWarn("[QtWebSocketServer] a connection was not accepted (error {}): {}", static_cast<int>(error),
+                          _wsServer.errorString().toStdString());
+    // Qt has paused accepting by now and leaves resuming to the owner. Most causes pass: descriptors are freed, or the
+    // peer that went away before it was accepted is gone from the queue.
+    QTimer::singleShot(kAcceptRetry, this, [this] {
+        if (_wsServer.isListening() && !_acceptingEnded) {
+            _wsServer.resumeAccepting();
+        }
+    });
 }
 
 QtWebSocketServer::~QtWebSocketServer() { close(); }
@@ -72,8 +101,17 @@ bool QtWebSocketServer::listen() {
     if (!_wsServer.listen(_cfg.bindAddress, _requestedPort)) {
         return false;
     }
+    _acceptingEnded = false;
+    // A table's state is sent in parts of 1 MiB of text, which its JSON envelope can make up to twice as long.
+    if (constexpr std::size_t kLargestRequest = std::size_t{2} << 20U; _cfg.maxMessageBytes < kLargestRequest) {
+        ::morph::log::logWarn(
+            "[qt_websocket_server] maxMessageBytes is {}: file uploads need about 345 KiB and saved table states up "
+            "to "
+            "{}, and a message of more than twice the cap closes its connection",
+            _cfg.maxMessageBytes, kLargestRequest);
+    }
     // Here, not in the constructor: close() stops the sweep, and a server that listens again needs it again.
-    if (_cfg.idleTimeout.count() > 0) {
+    if (sweeps()) {
         _housekeepingTimer.start(1000);  // 1s sweep granularity — see ClientState::lastActivity doc comment
     }
     return true;
@@ -104,8 +142,11 @@ bool QtWebSocketServer::closeGracefully(std::chrono::milliseconds deadline) {
     auto const absoluteDeadline =
         ::morph::async::detail::saturatingDeadline(std::chrono::steady_clock::now(), deadline);
 
-    // Step 1: stop taking new connections.
-    _wsServer.pauseAccepting();
+    // Step 1: stop taking new connections. Only while listening: Qt has no socket to pause otherwise.
+    _acceptingEnded = true;
+    if (_wsServer.isListening()) {
+        _wsServer.pauseAccepting();
+    }
     // Step 2: new register/execute envelopes now fail fast on every existing
     // connection.
     _server.beginShutdown();
@@ -247,7 +288,7 @@ void QtWebSocketServer::onNewConnection() {
                 socket->close();
             }
         });
-        timer->start(static_cast<int>(_cfg.handshakeTimeout.count()));
+        timer->start(timerInterval(_cfg.handshakeTimeout));
         state.handshakeTimer = timer;
     }
 
@@ -388,6 +429,9 @@ void QtWebSocketServer::onBytesWritten(qint64 bytes) {
         return;
     }
     ClientState& state = iter->second;
+    if (bytes > 0) {
+        state.lastProgress = std::chrono::steady_clock::now();
+    }
     std::size_t const released = state.unwritten.written(bytes, pendingBytes(state));
     if (released != 0) {
         releaseBacklog(state, released);
@@ -404,9 +448,14 @@ void QtWebSocketServer::armSendTimer(ClientState& state) const {
         state.sendTimer->stop();
         return;
     }
-    auto const due = *oldest + _cfg.sendTimeout;
+    auto const due = sendDue(state, *oldest);
     auto const remaining = std::chrono::ceil<std::chrono::milliseconds>(due - std::chrono::steady_clock::now());
-    state.sendTimer->start(std::max(std::chrono::milliseconds{0}, remaining));
+    state.sendTimer->start(timerInterval(remaining));
+}
+
+std::chrono::steady_clock::time_point QtWebSocketServer::sendDue(
+    ClientState const& state, std::chrono::steady_clock::time_point waitingSince) const {
+    return ::morph::async::detail::saturatingDeadline(std::max(waitingSince, state.lastProgress), _cfg.sendTimeout);
 }
 
 void QtWebSocketServer::onSendTimer(QWebSocket* socket) {
@@ -419,12 +468,16 @@ void QtWebSocketServer::onSendTimer(QWebSocket* socket) {
     if (!oldest) {
         return;
     }
-    if (std::chrono::steady_clock::now() - *oldest < _cfg.sendTimeout) {
+    if (std::chrono::steady_clock::now() < sendDue(state, *oldest)) {
         armSendTimer(state);
         return;
     }
+    abortUnread(socket, state);
+}
+
+void QtWebSocketServer::abortUnread(QWebSocket* socket, ClientState const& state) const {
     ::morph::log::logWarn("[QtWebSocketServer] connection {} closed: send timeout, {} bytes unwritten after {} ms",
-                          state.cid, state.backlog->load(), _cfg.sendTimeout.count());
+                          state.cid, pendingBytes(state), _cfg.sendTimeout.count());
     // An abort, not a close: a close frame would queue behind what the peer
     // is not reading. It may disconnect synchronously, erasing `state`.
     socket->abort();
@@ -601,18 +654,40 @@ void QtWebSocketServer::onDisconnected() {
 }
 
 void QtWebSocketServer::onHousekeepingTick() {
-    if (_cfg.idleTimeout.count() <= 0) {
-        return;
-    }
     auto const now = std::chrono::steady_clock::now();
-    std::vector<QWebSocket*> toClose;
+    // Collected first: ending a connection may erase it from `_clients` before the call returns.
+    std::vector<QWebSocket*> unread;
+    std::vector<QWebSocket*> idle;
     for (auto& [socket, state] : _clients) {
-        if (now - state.lastActivity > _cfg.idleTimeout) {
-            toClose.push_back(socket);
+        bool const pending = pendingBytes(state) > 0;
+        if (!pending) {
+            state.pendingSince.reset();
+        } else if (!state.pendingSince) {
+            state.pendingSince = now;
+        }
+        // What QWebSocket writes on its own, the pong to each ping, is no frame of this server's, so no send timer
+        // runs for it; a peer that pings and never reads would otherwise grow the socket's buffer without a bound.
+        if (pending && _cfg.sendTimeout.count() > 0 && now >= sendDue(state, *state.pendingSince)) {
+            unread.push_back(socket);
+        } else if (_cfg.idleTimeout.count() > 0 &&
+                   now > ::morph::async::detail::saturatingDeadline(state.lastActivity, _cfg.idleTimeout)) {
+            idle.push_back(socket);
         }
     }
-    for (auto* socket : toClose) {
-        socket->close();
+    for (auto* socket : unread) {
+        if (auto const iter = _clients.find(socket); iter != _clients.end()) {
+            abortUnread(socket, iter->second);
+        }
+    }
+    for (auto* socket : idle) {
+        if (auto const iter = _clients.find(socket); iter != _clients.end()) {
+            if (pendingBytes(iter->second) > 0) {
+                // A close frame would queue behind what the peer is not reading.
+                socket->abort();
+            } else {
+                socket->close();
+            }
+        }
     }
 }
 

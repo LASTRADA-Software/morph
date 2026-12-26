@@ -464,3 +464,127 @@ TEST_CASE("model table: a value error of one of two CellEdit calls of a row comm
         CHECK(!cellMarks(h, 1, saved).contains('e'));
     }
 }
+
+// Mutation: a new description's grid starting with no held cells (the row leaves, and neither cell is sent).
+
+TEST_CASE("model table: a new description keeps the row's edits and the open editor's text",
+          "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"editMode":"row")"));
+    typeCell(h, 0, "label", "a");
+    int const table = h.byTestId("Table", "t");
+    h.backend.clickCell(table, 0, columnIndex(h, "remark"));
+    h.settle();
+    h.backend.typeInto(table, "b");  // the editor stays open
+    h.settle();
+    table::TableDescription next = editDescription();
+    next.label = "Samples, renamed";
+    next.columns.at(1).label = "Sample name";
+    next = table::describe(std::move(next));
+    std::string const before = table::describe(editDescription()).revision;
+    auto const renamed = [&before, &next](std::string page) {
+        REQUIRE(page.contains(before));
+        return page.replace(page.find(before), before.size(), next.revision);
+    };
+    change(h, {2});
+    replyPage(h, renamed(editPage(h, {editRow(2), editRow(1)}, {1, 0})));  // row 1 is asked for with it
+    replyDescribe(h, describeJson(next));
+    replyPage(h, renamed(editPage(h, {editRow(1), editRow(2), editRow(3)})));
+    REQUIRE(std::ranges::contains(headerLabels(h, "t"), std::string{"Sample name"}));  // mounted again
+    CHECK(h.dispatcher.count("Lims_EditSpecimenRow") == 0);
+    h.backend.clickCell(h.byTestId("Table", "t"), 1, columnIndex(h, "label"));
+    h.settle();
+    h.backend.clickCell(h.byTestId("Table", "t"), 0, columnIndex(h, "label"));
+    h.settle();
+    h.backend.clickCell(h.byTestId("Table", "t"), 1, columnIndex(h, "label"));
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_EditSpecimenRow") == 1);
+    CHECK(h.dispatcher.calls.at(h.dispatcher.last("Lims_EditSpecimenRow")).body.contains(R"("label":"a")"));
+    CHECK(h.dispatcher.calls.at(h.dispatcher.last("Lims_EditSpecimenRow")).body.contains(R"("remarkText":"b")"));
+}
+
+// Mutation: a call's failed row compared only with the key the row has now (the count's refusal is lost).
+
+TEST_CASE(
+    "model table: a refusal by the key the call was sent with lands on its cell after the row's other call "
+    "renamed it",
+    "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"editMode":"row")"));
+    typeCell(h, 0, "label", "a");
+    typeCell(h, 0, "count", "4");
+    h.backend.clickCell(h.byTestId("Table", "t"), 1, columnIndex(h, "label"));
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_EditSpecimenRow") == 1);
+    REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 1);
+    h.reply(h.dispatcher.last("Lims_EditSpecimenRow"), R"({"rows":{"rows":[{"key":9,"from":1}]}})");
+    h.reply(h.dispatcher.last("Lims_EditSpecimenCount"),
+            R"({"rows":{"rows":[],"failed":[{"key":1,"message":"No such row"}]}})");
+    change(h, {1, 9});
+    answerKeyed(h, 9);
+    CHECK(cellMarks(h, 9, "count").contains('e'));
+}
+
+namespace {
+
+// Types @p text into `count` of view row 0 and commits it.
+void commitCount(TableHarness& h, std::string const& text) {
+    int const table = h.byTestId("Table", "t");
+    h.backend.clickCell(table, 0, columnIndex(h, "count"));
+    h.settle();
+    h.backend.typeInto(table, text);
+    h.settle();
+    h.backend.press(table, "Enter");
+    h.settle();
+}
+
+}  // namespace
+
+// Mutation: put the exception's own text on the cell -> a person reads an internal message, and no log line has it.
+TEST_CASE("model table: an edit that failed inside says so in general words and logs the text",
+          "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    LoggedLines const logged;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"enterMoves":"none")"));
+    commitCount(h, "4");
+    h.dispatcher.failWithMessage(h.dispatcher.last("Lims_EditSpecimenCount"), "index 7 is out of range");
+    h.settle();
+    REQUIRE(cellMarks(h, 1, "count") == "e");
+    CHECK_FALSE(cellAccent(h, 1, "count").tooltip.empty());
+    CHECK_FALSE(cellAccent(h, 1, "count").tooltip.contains("out of range"));
+    CHECK(logged.hold("index 7 is out of range"));
+}
+
+// Mutation: move only the cells' edits to the new key -> the selection keeps a key no row has.
+TEST_CASE("model table: a selected row an edit gives a new key stays selected", "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"enterMoves":"none","selectionMode":"multiple")"));
+    h.backend.clickRow(h.byTestId("Table", "t"), std::int64_t{1});
+    h.settle();
+    REQUIRE(elementValue(h, "t", "selection") == value("[1]"));
+    commitCount(h, "4");
+    h.reply(h.dispatcher.last("Lims_EditSpecimenCount"), R"({"rows":{"rows":[{"key":9,"from":1}]}})");
+    CHECK(elementValue(h, "t", "selection") == value("[9]"));
+}
+
+// Mutation: retain the rows of runs only -> an edited row leaves the view it no longer matches.
+TEST_CASE("model table: with retainChanged an edited row is asked for as one to keep",
+          "[ui][table][edit][retain][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"enterMoves":"none","retainChanged":true,)"
+                                              R"("filters":{"columns":{"count":{"include":[{"eq":"1"}]}}})"));
+    commitCount(h, "4");
+    h.reply(h.dispatcher.last("Lims_EditSpecimenCount"), R"({"rows":{"rows":[{"key":1}]}})");
+    change(h, {1});
+    CHECK(lastQuery(h).retain == std::vector<table::RowId>{table::RowId{std::int64_t{1}}});
+}

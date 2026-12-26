@@ -1538,6 +1538,13 @@ struct Equals {
                 }
             }
         }
+        if constexpr (!EngageableField<V> && std::is_default_constructible_v<A>) {
+            // A member with no empty state holds its default when it is left out, so a blank field compares as that.
+            if (test(A{})) {
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): the subscript of a JSON object adds the member
+                node["blankEquals"] = true;
+            }
+        }
         return node;
     }
 };
@@ -3073,6 +3080,22 @@ void annotateNestedAggregateRef(SchemaDomRef dom, glz::generic_u64& propertyOrIt
 template <typename Member>
 void recurseIntoNestedAggregateIfAny(SchemaDomRef dom, glz::generic_u64& property, NestedDefsVisited& visited);
 
+/// @brief The `$defs` entry @p node refers to, or @p node itself when it refers to none.
+/// @param dom  The whole schema DOM.
+/// @param node A property, an `items` node or an `anyOf` branch.
+/// @return The node its keywords are on.
+[[nodiscard]] inline glz::generic_u64& referredNode(SchemaDomRef dom, glz::generic_u64& node) {
+    constexpr std::string_view kDefsPrefix = "#/$defs/";
+    auto* const refNode = findMember(node, "$ref");
+    auto const* const ref = refNode == nullptr ? nullptr : refNode->get_if<std::string>();
+    if (ref == nullptr || !std::string_view{*ref}.starts_with(kDefsPrefix)) {
+        return node;
+    }
+    auto* const defs = findMember(dom.value(), "$defs");
+    auto* const entry = defs == nullptr ? nullptr : findMember(*defs, ref->substr(kDefsPrefix.size()));
+    return entry == nullptr ? node : *entry;
+}
+
 /// @brief Recurses into @p property's own object schema if @p Member (or, for
 ///        `std::vector<Sub>` and `std::optional<Sub>`, the `Sub`) is itself a
 ///        `ReflectableAggregate` -- the single decision point shared by
@@ -3123,7 +3146,14 @@ void recurseIntoNestedAggregateIfAny(SchemaDomRef dom, glz::generic_u64& propert
         annotateNestedAggregateRef<Member>(dom, property, visited);
     } else if constexpr (IsStdVector<Member>::value && ReflectableAggregate<typename IsStdVector<Member>::ValueType>) {
         using ItemType = typename IsStdVector<Member>::ValueType;
-        if (auto* const items = findMember(property, "items")) {
+        // glaze writes a list type used more than once as one `$defs` entry its properties refer to. A list inside its
+        // own item type is reached again through that entry, so the entry is annotated once.
+        auto& list = referredNode(dom, property);
+        auto const* const ref = &list == &property ? nullptr : findMember(property, "$ref");
+        if (ref != nullptr && !visited.insert(ref->get<std::string>()).second) {
+            return;
+        }
+        if (auto* const items = findMember(list, "items")) {
             // A read, so it goes through findMember: a `std::vector<Sub>`
             // property glaze emitted without an `items` node is left alone
             // rather than given an empty one. The `contains` + `operator[]`
@@ -3923,9 +3953,8 @@ template <typename T>
 concept NestedAggregate = ReflectableAggregate<T> && !EmptyCapableField<T>;
 
 /// @brief Calls @p visit on every nested aggregate directly inside @p object: a member of a `NestedAggregate` type,
-/// each
-///        element of a `std::vector` of them, and either of those inside an engaged `std::optional`: the shapes the
-///        schema describes a nested aggregate's members in (`recurseIntoNestedAggregateIfAny`). The walk reads no
+///        each element of a `std::vector` of them, and either of those inside an engaged `std::optional`: the shapes
+///        the schema describes a nested aggregate's members in (`recurseIntoNestedAggregateIfAny`). The walk reads no
 ///        member name, so it compiles for a type local to an unnamed namespace.
 /// @tparam A     The object's type.
 /// @tparam Visit A callable taking any nested aggregate by reference.
@@ -4034,6 +4063,28 @@ template <auto MemberPtr>
 
 namespace detail {
 
+/// @brief Whether one of the units the schema offers for the field states @p quantity exactly at that unit's own
+/// places.
+/// @tparam Q       The `Quantity` type.
+/// @param quantity The quantity.
+/// @return `true` when one does; `false` for an empty quantity.
+template <typename Q>
+[[nodiscard]] constexpr bool storedAsStated(Q const& quantity) {
+    if (!quantity.hasValue()) {
+        return false;
+    }
+    for (auto const& alternative : Q::unitAlternatives()) {
+        auto const meta = units::UnitTraits<std::remove_const_t<decltype(Q::unit)>>::meta(alternative.unit);
+        auto const stated = math::checkedMul(
+            *quantity, math::Rational{math::Numerator{alternative.den}, math::Denominator{alternative.num},
+                                      math::DecimalPlaces{meta.defaultDecimals}});
+        if (stated && math::roundToDecimalPlaces(*stated, math::DecimalPlaces{meta.defaultDecimals}) == *stated) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /// @brief @p quantity as the dispatch path stores it: at the field's declared precision, unless one of the units the
 ///        schema offers for the field states the value exactly.
 ///
@@ -4047,25 +4098,15 @@ namespace detail {
 template <typename Q>
 [[nodiscard]] constexpr Q storedPrecision(Q const& quantity) {
     Q const rounded = quantity.atDeclaredPrecision();
-    if (!quantity.hasValue() || *rounded == *quantity) {
+    if (!quantity.hasValue() || *rounded == *quantity || !storedAsStated(quantity)) {
         return rounded;
     }
-    for (auto const& alternative : Q::unitAlternatives()) {
-        auto const meta = units::UnitTraits<std::remove_const_t<decltype(Q::unit)>>::meta(alternative.unit);
-        auto const stated = math::checkedMul(
-            *quantity, math::Rational{math::Numerator{alternative.den}, math::Denominator{alternative.num},
-                                      math::DecimalPlaces{meta.defaultDecimals}});
-        if (!stated || math::roundToDecimalPlaces(*stated, math::DecimalPlaces{meta.defaultDecimals}) != *stated) {
-            continue;
+    for (std::uint32_t places = Q::declaredDecimals; places <= math::kMaxDecimalPlaces; ++places) {
+        if (math::roundToDecimalPlaces(*quantity, math::DecimalPlaces{places}) == *quantity) {
+            return quantity.withDecimalPlaces(math::DecimalPlaces{places});
         }
-        for (std::uint32_t places = Q::declaredDecimals; places <= math::kMaxDecimalPlaces; ++places) {
-            if (math::roundToDecimalPlaces(*quantity, math::DecimalPlaces{places}) == *quantity) {
-                return quantity.withDecimalPlaces(math::DecimalPlaces{places});
-            }
-        }
-        return quantity.withDecimalPlaces(Q::declaredPrecision());
     }
-    return rounded;
+    return quantity.withDecimalPlaces(Q::declaredPrecision());
 }
 
 }  // namespace detail

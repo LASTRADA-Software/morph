@@ -1341,6 +1341,9 @@ private:
         }
         auto const first = localDay(from);
         auto const last = localDay(until);
+        if (!inIsoRange(first) || !inIsoRange(last)) {
+            return mismatch(expr, "the date is out of range");
+        }
         auto const month = [](std::chrono::year_month_day day) {
             return std::string{detail::dates::kMonths.at(static_cast<unsigned>(day.month()) - 1)};
         };
@@ -1411,9 +1414,9 @@ private:
             std::chrono::year_month_day const date = addMonths(std::chrono::year_month_day{day}, months);
             moved = time::DateTime{std::chrono::sys_days{date} + (local - day) - offset};
         } else if (unitIndex == 4) {
-            moved = time::DateTime{reading.instant.value + std::chrono::hours{*amount}};
+            moved = time::DateTime{reading.instant.value + std::chrono::seconds{*amount * 3600}};
         } else if (unitIndex == 5) {
-            moved = time::DateTime{reading.instant.value + std::chrono::minutes{*amount}};
+            moved = time::DateTime{reading.instant.value + std::chrono::seconds{*amount * 60}};
         } else {
             moved = time::DateTime{reading.instant.value + std::chrono::days{static_cast<int>(days)}};
         }

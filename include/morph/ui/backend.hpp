@@ -764,8 +764,7 @@ struct TableMeasure {
 };
 
 /// @brief What a backend measured of one table column (`TableWidget::setOnColumnMeasured`), in its own measure with
-/// the
-///        column's padding added. A width of 0 reports nothing of that kind.
+///        the column's padding added. A width of 0 reports nothing of that kind.
 struct ColumnMeasure {
     /// @brief The width of the column's header: its label, and the marks and button it draws.
     int header = 0;
@@ -837,7 +836,8 @@ public:
 
     /// @brief Tells the table which key a row stands for; called once per row, right after it is built, and again
     ///        when a table over a `TableSource` gives a row it holds to another key. Marks the row
-    ///        when its key is requested.
+    ///        when its key is requested. A row given another key hands keyboard focus held by a widget in it to the
+    ///        table, so a key pressed next never reaches a control that shows another row now.
     /// @param row One of this table's rows.
     /// @param key The row's key.
     virtual void setRowKey(Widget& row, Key const& key) = 0;
@@ -1187,12 +1187,10 @@ public:
     }
 
     /// @brief Sets what the backend calls with the widths a column's header and cells measured, so the mount can grow
-    /// a
-    ///        content column and fit the stretch columns to the table. A report only ever adds to what the mount
+    ///        a content column and fit the stretch columns to the table. A report only ever adds to what the mount
     ///        knows: it keeps the largest of each width reported.
     /// @param handler The handler, with the column (an index into the columns `setColumns` gave) and what was
-    /// measured,
-    ///        in the backend's measure (`tableMeasure`), padding included; empty does nothing.
+    ///        measured, in the backend's measure (`tableMeasure`), padding included; empty does nothing.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides take `handler` by value to move it into their widget, and an override must match this signature; the default only discards it
     virtual void setOnColumnMeasured(std::function<void(std::size_t column, ColumnMeasure const& measure)> handler) {
         static_cast<void>(handler);
@@ -1237,9 +1235,8 @@ public:
     /// @brief Draws a rectangle of selected cells in place of a row selection, or none. Never calls the handler
     ///        `setOnCellSelect` gave.
     /// @param rect `{firstRow, rowCount, firstPosition, positionCount}`: view rows, and places among the visible
-    /// columns
-    ///        in layout order (a rectangle is of the layout, so these are positions, not indices into the columns
-    ///        `setColumns` gave); empty draws none.
+    ///        columns in layout order (a rectangle is of the layout, so these are positions, not indices into the
+    ///        columns `setColumns` gave); empty draws none.
     virtual void setCellSelection(std::optional<std::array<std::size_t, 4>> rect) { static_cast<void>(rect); }
 
     /// @brief Makes the table select cells, not rows: it draws no row selection and reports no `onSelectionChange`.
@@ -1361,6 +1358,17 @@ public:
     ///        in the new pattern. A new field shows ISO.
     /// @param pattern The pattern, such as `dd-MMM-yyyy HH:mm`.
     virtual void setPattern(std::string_view pattern) = 0;
+
+    /// @brief Ends an edit in progress now, for text typed and not reported yet: a field that reports as it is left is
+    ///        told before a key of its container acts on its value. The default does nothing, as a field that reports
+    ///        each change needs.
+    /// @param keep `true` reports what was typed as leaving the field does; `false` drops it and shows the value held.
+    virtual void settleEdit(bool keep) { static_cast<void>(keep); }
+
+    /// @brief Starts an edit in place of the value shown, with text the user already typed: a grid's cell opened by a
+    ///        character. The text is not reported until the field is left. The default does nothing.
+    /// @param text The text.
+    virtual void startEdit(std::string_view text) { static_cast<void>(text); }
 
     /// @brief Sets the field's label, and whether the input draws it as a visible caption above its control.
     ///        Without `shown`, the caption is drawn elsewhere (a form's cell), or not at all.
@@ -2165,6 +2173,11 @@ public:
         static_cast<void>(text);
         return false;
     }
+
+    /// @brief A chord as the platform's user reads it, for a text that names one, such as the search field's hint.
+    /// @param chord The chord, as a document writes it: `Ctrl+K`.
+    /// @return The text; a backend with no platform spelling keeps this default, the chord itself.
+    [[nodiscard]] virtual std::string chordText(std::string_view chord) const { return std::string{chord}; }
 
     /// @brief Reads the system clipboard's text, what a grid's paste writes into its cells. A backend that cannot
     ///        read a clipboard keeps this default.

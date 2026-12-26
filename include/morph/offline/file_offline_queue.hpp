@@ -260,10 +260,10 @@ private:
             // file shape makes that safe there.
             load();
             compact();
-            _file = _io.fopen(_path.string(), "a");
+            _file = _io.fopen(::morph::core::utf8Path(_path), "a");
             ::morph::core::positionAtEnd(_file);
             if (_file == nullptr) {
-                throw std::runtime_error("FileOfflineQueue: failed to open " + _path.string());
+                throw std::runtime_error("FileOfflineQueue: failed to open " + ::morph::core::utf8Path(_path));
             }
         }
 
@@ -388,7 +388,7 @@ private:
         void writeLine(const std::string& json) {
             if (_tornTail) {
                 throw std::runtime_error(
-                    "FileOfflineQueue: refusing to write to " + _path.string() +
+                    "FileOfflineQueue: refusing to write to " + ::morph::core::utf8Path(_path) +
                     " after a short write that could not be rolled back; reopen the queue to have it repaired");
             }
             std::string line = json;
@@ -418,7 +418,7 @@ private:
                     // without it.
                     _tornTail = true;
                 }
-                throw std::runtime_error("FileOfflineQueue: " + what + " " + _path.string());
+                throw std::runtime_error("FileOfflineQueue: " + what + " " + ::morph::core::utf8Path(_path));
             };
             if (_io.fwrite(line.data(), line.size(), _file) != line.size()) {
                 // The file is opened "a" (append), so a short write's partial bytes
@@ -465,7 +465,11 @@ private:
             if (!std::filesystem::exists(_path)) {
                 return;
             }
-            std::ifstream input{_path};
+            // Binary, so no byte reads as the end of the file; the '\r' a text-mode write puts before each '\n' is
+            // dropped from the line below.
+            std::error_code sizeError;
+            auto const fileSize = std::filesystem::file_size(_path, sizeError);
+            std::ifstream input{_path, std::ios::binary};
             if (!input) {
                 // The file exists (checked above) but cannot be read. Returning an
                 // empty `_items` here is not "an empty queue": the constructor calls
@@ -473,29 +477,40 @@ private:
                 // that empty set and destroy every pending item. Throw so the caller
                 // learns the queue could not be opened, instead of being handed one
                 // that silently reports no work.
-                throw std::runtime_error("FileOfflineQueue: cannot read " + _path.string());
+                throw std::runtime_error("FileOfflineQueue: cannot read " + ::morph::core::utf8Path(_path));
             }
             std::vector<std::string> lines;
             std::string line;
+            std::uintmax_t consumed = 0;
             while (std::getline(input, line)) {
+                consumed += line.size() + 1;
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
                 if (!line.empty()) {
                     lines.push_back(line);
                 }
             }
             uint64_t highestId = 0;
-            if (input.bad()) {
+            if (input.bad() || sizeError || consumed < fileSize) {
                 // A read error mid-file, not end-of-file: `lines` is a prefix of the
                 // queue, and compact() would commit that prefix over the whole file.
-                throw std::runtime_error("FileOfflineQueue: read error on " + _path.string());
+                // The byte count catches it where the runtime reports a failed read
+                // as the end of the file; a last line without its '\n' counts one
+                // byte more than the file holds.
+                throw std::runtime_error("FileOfflineQueue: read error on " + ::morph::core::utf8Path(_path));
             }
+            // The last line ends in its '\n' when every byte read was counted once. A record and its '\n' are one
+            // write, so a complete line that does not decode is damage, not a torn write, wherever it is.
+            bool const lastLineComplete = consumed == fileSize;
             for (std::size_t i = 0; i < lines.size(); ++i) {
                 detail::FileQueueRecord record;
                 try {
                     record = detail::fromJson(lines.at(i));
                 } catch (const std::exception& exc) {
-                    if (i + 1 == lines.size()) {
+                    if (i + 1 == lines.size() && !lastLineComplete) {
                         ::morph::log::logWarn("FileOfflineQueue: skipping malformed trailing line in " +
-                                              _path.string() + ": " + std::string{exc.what()});
+                                              ::morph::core::utf8Path(_path) + ": " + std::string{exc.what()});
                         break;
                     }
                     throw;
@@ -534,7 +549,9 @@ private:
         ///        Called once from the constructor, after `load()` and before the
         ///        append-mode `_file` handle is opened for new writes.
         void compact() {
-            std::string const tmp = _path.string() + ".compact-tmp";
+            auto tmpPath = _path;
+            tmpPath += ".compact-tmp";
+            std::string const tmp = ::morph::core::utf8Path(tmpPath);
             std::FILE* out = _io.fopen(tmp, "w");
             if (out == nullptr) {
                 throw std::runtime_error("FileOfflineQueue: failed to open " + tmp + " for compaction");
@@ -548,7 +565,7 @@ private:
             // open handle would also block the unlink on Windows.
             class TempFileGuard {
             public:
-                TempFileGuard(std::FILE* file, std::string path) : _file{file}, _path{std::move(path)} {}
+                TempFileGuard(std::FILE* file, std::filesystem::path path) : _file{file}, _path{std::move(path)} {}
 
                 ~TempFileGuard() {
                     if (_file != nullptr) {
@@ -575,16 +592,17 @@ private:
 
             private:
                 std::FILE* _file;
-                std::string _path;
+                std::filesystem::path _path;
                 bool _committed = false;
             };
-            TempFileGuard guard{out, tmp};
+            TempFileGuard guard{out, tmpPath};
 
             auto writeRecord = [&](const detail::FileQueueRecord& record) {
                 std::string outLine = detail::toJson(record);
                 outLine.push_back('\n');
                 if (_io.fwrite(outLine.data(), outLine.size(), out) != outLine.size()) {
-                    throw std::runtime_error("FileOfflineQueue: short write during compaction of " + _path.string());
+                    throw std::runtime_error("FileOfflineQueue: short write during compaction of " +
+                                             ::morph::core::utf8Path(_path));
                 }
             };
 
@@ -623,7 +641,7 @@ private:
             // NOLINTNEXTLINE(cert-err33-c, cppcoreguidelines-owning-memory) — the data is already fsynced above
             std::fclose(out);
             guard.releaseHandle();  // closed here; the rename needs the handle gone on Windows
-            std::filesystem::rename(tmp, _path);
+            std::filesystem::rename(tmpPath, _path);
             guard.commit();  // `tmp` no longer exists under that name
             // The rename is a directory mutation, not a file-content one -- fsync
             // on `out` above made the compacted *data* durable, but not the
@@ -634,14 +652,14 @@ private:
             auto const dirSync = ::morph::core::classifyDirectorySync(_io.syncPath(_path.parent_path()));
             if (dirSync == ::morph::core::DirectorySync::failed) {
                 throw std::runtime_error("FileOfflineQueue: failed to fsync directory after compacting " +
-                                         _path.string());
+                                         ::morph::core::utf8Path(_path));
             }
             if (dirSync == ::morph::core::DirectorySync::unsupported) {
                 ::morph::log::logWarn(
                     "FileOfflineQueue: cannot fsync the directory containing {}; the queue's contents are still "
                     "fsynced, "
                     "but its directory entry is only as durable as this filesystem makes it",
-                    _path.string());
+                    ::morph::core::utf8Path(_path));
             }
         }
 

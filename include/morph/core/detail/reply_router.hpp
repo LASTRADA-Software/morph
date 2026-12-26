@@ -75,7 +75,8 @@ enum class ExecuteReplyKind : std::uint8_t {
     if (env.kind == "ok") {
         return ExecuteReplyKind::Value;
     }
-    if (env.message == ::morph::wire::kExecuteTimeoutMessage) {
+    // A refusal is the model's own answer, whatever its message says: the server's timeout reply never carries one.
+    if (!env.refusal && env.message == ::morph::wire::kExecuteTimeoutMessage) {
         return ExecuteReplyKind::Timeout;
     }
     return ExecuteReplyKind::Error;

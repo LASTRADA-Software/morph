@@ -246,12 +246,12 @@ TEST_CASE("RemoteServer: a first attach over the cap answers err too many models
     serverConfig.limits = morph::backend::LimitPolicy{.maxLiveModels = 1};
     auto server = std::make_shared<morph::backend::RemoteServer>(pool, serverConfig);
 
-    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "A"), 33).kind == "ok");
+    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "1"), 33).kind == "ok");
 
     // A different key needs a second instance, and the cap is the admission
     // check inside the directory-miss path -- not the early one register uses,
     // which a shared request skips precisely because it may create nothing.
-    auto const refused = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "B"), 34);
+    auto const refused = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "2"), 34);
     CHECK(refused.kind == "err");
     CHECK(refused.callId == 34U);
     CHECK(refused.message == "too many models");
@@ -264,7 +264,7 @@ TEST_CASE("RemoteServer: attach on a scope that is already gone answers err conn
 
     // Directory miss: the instance is built, then refused admission because the
     // scope it would be attributed to no longer exists.
-    auto const onMiss = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "C"), 35, kNeverOpened);
+    auto const onMiss = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "3"), 35, kNeverOpened);
     CHECK(onMiss.kind == "err");
     CHECK(onMiss.callId == 35U);
     CHECK(onMiss.message == "connection closed");
@@ -272,8 +272,8 @@ TEST_CASE("RemoteServer: attach on a scope that is already gone answers err conn
     // Directory hit: the same refusal from the other call site. The instance
     // exists (created unscoped just above), so this is the attach-to-existing
     // path rather than the creating one.
-    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "D"), 36).kind == "ok");
-    auto const onHit = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "D"), 37, kNeverOpened);
+    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "4"), 36).kind == "ok");
+    auto const onHit = ask(*server, morph::wire::makeAttach("RRE_CounterModel", "4"), 37, kNeverOpened);
     CHECK(onHit.kind == "err");
     CHECK(onHit.callId == 37U);
     CHECK(onHit.message == "connection closed");
@@ -323,14 +323,14 @@ TEST_CASE("RemoteServer: instances answers ok whose body is the live key set", "
     CHECK(empty.callId == 50U);
     CHECK(empty.body == "[]");  // an empty directory is an empty list, not an absent body
 
-    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "k1"), 51).kind == "ok");
+    REQUIRE(ask(*server, morph::wire::makeAttach("RRE_CounterModel", "5"), 51).kind == "ok");
 
     auto const listed = ask(*server, morph::wire::makeInstances("RRE_CounterModel"), 52);
     CHECK(listed.kind == "ok");
     CHECK(listed.callId == 52U);
     std::vector<std::string> keys{};
     REQUIRE_FALSE(glz::read_json(keys, listed.body));
-    CHECK(keys == std::vector<std::string>{"k1"});
+    CHECK(keys == std::vector<std::string>{"5"});
 }
 
 TEST_CASE("RemoteServer: a refused instances answers err unauthorized, correlated", "[remote][reply]") {

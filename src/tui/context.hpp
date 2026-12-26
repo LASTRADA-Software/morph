@@ -66,6 +66,18 @@ struct Context {
     /// Tables over a `TableSource` whose last frame found the rows or the columns in view changed: `fit` reports
     /// them before any size is asked, so the mount realizes them outside a frame's drawing.
     std::vector<TableImpl*> windowTables;
+    /// Tables over a `TableSource` that had the focus inside them when they were last looked at: `fit` looks again, as
+    /// a table on a page that was hidden with the focus in it draws no frame that could find it gone.
+    std::vector<TableImpl*> focusedTables;
+    /// Widgets whose press `endPress` ended: `fit` finishes their gesture as the release would have.
+    std::vector<WidgetBase*> endedPresses;
+    /// The widget a press was over that did not take it, and the cell of the screen it was on, while the press goes
+    /// outwards; null once a widget took it or it reached the last one.
+    struct IgnoredPress {
+        WidgetBase const* widget = nullptr;
+        ::core::tui::Point point{};
+    };
+    IgnoredPress ignoredPress;
     /// Counts the changes that may alter a widget's natural size; a widget's kept measure is used only while this
     /// stands where it stood when the measure was taken. Starts past 0, which no kept measure holds.
     std::uint64_t sizeEpoch = 1;
@@ -82,9 +94,12 @@ struct Context {
     [[nodiscard]] WidgetBase* ownerOf(::core::tui::Component const* view) const;
     /// Drops every reference to a widget being destroyed.
     void forget(WidgetBase& widget);
-    /// Ends the press waiting for its release, if any, and the drag it started: nothing of that gesture happens
-    /// afterwards. A new press calls it, as does a press whose pointer capture ended without its release.
+    /// Ends the press waiting for its release, if any, and the drag it started. It clicks nothing, and a move the
+    /// widget made by it (a slider's thumb, a splitter's handle) is finished where it stands before the next frame. A
+    /// new press calls it, as does a press whose pointer capture ended without its release.
     void endPress();
+    /// Tells the widgets of `endedPresses` that their gesture ended. Their handlers may destroy any widget.
+    void reportEndedPresses();
     /// Tells every live spotlight that a test id, a widget's visibility or the set of widgets changed: each picks its
     /// target again. A widget made or destroyed, a test id set, a widget shown or hidden, and every frame call it.
     void targetsChanged() const;

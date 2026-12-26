@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <format>
+#include <memory>
 #include <morph/core/logger.hpp>
 #include <stdexcept>
 #include <string>
@@ -583,4 +584,29 @@ TEST_CASE("with neither --log-level nor MORPH_TEST_LOG_LEVEL, the suite is silen
 
     REQUIRE(morph::testkit::resolvedLogLevel() == morph::log::LogLevel::off);
     REQUIRE(morph::log::getLogLevel() == morph::log::LogLevel::off);
+}
+
+// Mutation: destroy the replaced sink while the log lock is held (its destructor's own line waits for that lock).
+TEST_CASE("a replaced log sink is destroyed outside the log lock, so its destructor may log", "[logger]") {
+    struct LogsWhenGone {
+        LogsWhenGone() = default;
+        LogsWhenGone(LogsWhenGone const&) = delete;
+        LogsWhenGone& operator=(LogsWhenGone const&) = delete;
+        LogsWhenGone(LogsWhenGone&&) = delete;
+        LogsWhenGone& operator=(LogsWhenGone&&) = delete;
+        ~LogsWhenGone() { morph::log::logError("closing"); }
+    };
+    std::vector<std::string> lines;
+    LogGuard const outer{[&lines](morph::log::LogLevel, std::string_view text) { lines.emplace_back(text); }};
+    morph::log::setLogLevel(morph::log::LogLevel::error);
+    auto const sink = [&lines](morph::log::LogLevel, std::string_view text) { lines.emplace_back(text); };
+    SECTION("by setLogger") {
+        morph::log::setLogger([held = std::make_shared<LogsWhenGone>()](morph::log::LogLevel, std::string_view) {});
+        morph::log::setLogger(sink);
+    }
+    SECTION("by the end of an override") {
+        LogGuard const inner;
+        morph::log::setLogger([held = std::make_shared<LogsWhenGone>()](morph::log::LogLevel, std::string_view) {});
+    }
+    CHECK(lines == std::vector<std::string>{"closing"});
 }

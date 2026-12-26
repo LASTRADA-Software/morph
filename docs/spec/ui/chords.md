@@ -110,6 +110,9 @@ Matching rules every backend follows:
 
 - A key press matches a chord only when the modifiers pressed are exactly the chord's. Modifiers that are not chord
   modifiers (the keypad flag on Qt, Caps Lock and Num Lock on the terminal) are ignored.
+- On the terminal the keypad's keys are the main keys: its Enter is `Enter`, its digits, signs and arrows theirs.
+- On the terminal a chord of Shift and a symbol or a digit is matched by the symbol typed and, for a terminal that
+  reports the key without Shift, by the key a US keyboard types it with: `Ctrl+Shift+=` matches `+` and `=` with Shift.
 - `chordKey(chord)` gives the press the platform sends for the chord, and that press always matches the chord.
 
 ## Platform

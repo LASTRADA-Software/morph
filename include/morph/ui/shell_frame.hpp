@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <morph/export.hpp>
@@ -279,6 +280,13 @@ public:
     /// @return It.
     [[nodiscard]] SpotlightWidget& spotlight();
 
+    /// @brief Whether the top bar shows any part of its own: search, the inbox, the principal, help or tours.
+    /// @return True when it does; a screen's head then belongs in the page.
+    [[nodiscard]] bool barParts() const noexcept {
+        return _parts.search.shown || _parts.inbox.shown || _parts.principal.shown || _parts.help.shown ||
+               _toursView.shown();
+    }
+
 private:
     // A row that wraps, made wrapping before it gets its children: a stack's wrap is set once, before it has any.
     [[nodiscard]] static std::unique_ptr<StackWidget> wrappingRow(IViewBackend& backend, ContainerWidget* parent);
@@ -374,11 +382,6 @@ private:
 
     void chooseTour(std::size_t entry);
 
-    [[nodiscard]] bool barParts() const noexcept {
-        return _parts.search.shown || _parts.inbox.shown || _parts.principal.shown || _parts.help.shown ||
-               _toursView.shown();
-    }
-
     // The widgets the parts are drawn with, all hidden until `setParts` says otherwise.
     void buildParts();
 
@@ -407,6 +410,16 @@ private:
     [[nodiscard]] MenuEntry principalMenuEntry();
 
     void answerConfirm(bool yes);
+    // The questions asked while another waits for its answer, first asked first.
+    struct Question {
+        std::string message;
+        std::string yes;
+        std::string noLabel;
+        std::function<void(bool)> done;
+    };
+
+    void openSearchOverlay(bool open);
+    void ask(Question question);
 
     void choosePrincipal(std::size_t entry);
 
@@ -524,12 +537,14 @@ private:
     std::unique_ptr<TextWidget> _inboxError;
     std::unique_ptr<MenuWidget> _principalMenu;
     std::unique_ptr<DialogWidget> _overlay;
+    bool _overlayOpen = false;
     std::unique_ptr<TextInputWidget> _overlayInput;
     std::unique_ptr<StackWidget> _overlayBody;
     std::unique_ptr<DialogWidget> _confirm;
     std::unique_ptr<ButtonWidget> _confirmYes;
     std::unique_ptr<ButtonWidget> _confirmNo;
     std::function<void(bool)> _confirmDone;
+    std::deque<Question> _questions;
     ResultsColumn _panelResults;
     ResultsColumn _overlayResults;
     // Rows replaced while one of their own handlers ran; destroyed at the next `showSearch` outside a handler.

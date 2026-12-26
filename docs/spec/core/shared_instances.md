@@ -387,8 +387,19 @@ tell from "never attached". `handler.attach("")` is refused through the channel
 above, with `std::invalid_argument`; a strong id with no value is refused the
 same way, with `keyToString`'s `std::runtime_error`. A payload-keyed
 `execute()` whose action names `""` is rejected through its `Completion`, and
-the raw `Bridge::attach` throws `std::invalid_argument`. None of them binds
+the raw `Bridge::attach` throws `std::invalid_argument`. A server answers an
+`attach` or a procedure's `acquire` naming `""` with an `err`. None of them binds
 anything.
+
+**A text that is not a key of the type is refused.** Both backends accept a key
+for `attach`, `assign` and a procedure's `acquire` only when decoding it to the
+model's primary key type and encoding it again gives the same text
+(`ModelRegistryFactory::requireKey`). `"007"` is therefore no key of an integer
+key type: it would be a second name for record 7, and a text that does not decode
+at all would be listed to every client of the type, none of which could read it.
+A model without a primary key accepts any text. `BridgeHandler::instances()`
+leaves out, with a `warn` line, a key its own type cannot read, so one such text
+from another version of the program does not cost the caller the others.
 
 **Attaches for one handler are serialised.** A keyed call made while an attach
 is in flight for its handler is held until that attach settles, then finds the
@@ -636,8 +647,11 @@ What it does not do:
   by one compare-exchange, so a reader can never land between "the first action
   has settled" and "…and it failed". Only an action that reaches the
   instance counts: a call refused before it, such as one naming an action no
-  handler is registered for, never settles the first action's outcome, on
-  `LocalBackend` as on a server, which refuses it at admission. The
+  handler is registered for or one whose payload does not decode or fails a
+  check of the payload alone, never settles the first action's outcome, on
+  `LocalBackend` as on a server. An action that ran and could only not be
+  recorded in the journal did hydrate the instance, so it settles it as
+  healthy while its caller gets the failure. The
   instance itself is not destroyed; it stays alive (and still counts against
   `LimitPolicy::maxLiveModels`) until whoever created it releases it
   normally, the same as any other instance. The handler that hit the failure

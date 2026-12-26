@@ -4,6 +4,7 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <morph/client/browser_files.hpp>
 #include <morph/client/shell.hpp>
@@ -18,6 +19,12 @@
 #include <testkit/wait.hpp>
 #include <utility>
 #include <vector>
+
+#ifdef __linux__
+#include <sys/resource.h>
+
+#include <csignal>
+#endif
 
 #include "probe_app.hpp"
 
@@ -343,18 +350,85 @@ TEST_CASE("client files: an upload whose name is not valid UTF-8 sends the name 
 }
 
 #ifdef __linux__
-// Mutation: check the stream before it is closed (the save to a full device reports success).
-TEST_CASE("client files: a download whose last bytes cannot be written fails", "[client][files]") {
+namespace {
+
+// Lets no file of this process grow past @p bytes, as a full disk does, while it stands.
+class FileSizeLimit final {
+public:
+    explicit FileSizeLimit(rlim_t bytes) : _before{std::signal(SIGXFSZ, SIG_IGN)} {
+        getrlimit(RLIMIT_FSIZE, &_limit);
+        rlimit lowered = _limit;
+        lowered.rlim_cur = bytes;
+        setrlimit(RLIMIT_FSIZE, &lowered);
+    }
+    ~FileSizeLimit() {
+        setrlimit(RLIMIT_FSIZE, &_limit);
+        static_cast<void>(std::signal(SIGXFSZ, _before));
+    }
+    FileSizeLimit(FileSizeLimit const&) = delete;
+    FileSizeLimit& operator=(FileSizeLimit const&) = delete;
+    FileSizeLimit(FileSizeLimit&&) = delete;
+    FileSizeLimit& operator=(FileSizeLimit&&) = delete;
+
+private:
+    rlimit _limit{};
+    void (*_before)(int);
+};
+
+}  // namespace
+
+// Mutations: check the stream before it is closed (the save to a full disk reports success); write under the
+// download's own name (a cut file stays there and reads as the download).
+TEST_CASE("client files: a download whose last bytes cannot be written fails and leaves nothing", "[client][files]") {
     Opened opened;
+    ScratchFolder const folder{"morph-client-files-full"};
     std::string const token = opened.table->add({.name = "full", .mediaType = {}, .bytes = "abc"});
     auto const ref = opened.upload(token, "Probe_Attach");
     REQUIRE(ref.has_value());
-    client::ApplicationHost saving{opened.source, &anyone, "/dev", [](client::SignedIn const&) {}, [] {}};
+    client::ApplicationHost saving{opened.source, &anyone, folder.path, [](client::SignedIn const&) {}, [] {}};
     std::optional<std::expected<ui::Value, std::string>> saved;
-    CHECK(saving.download(*ref, "dialog", ui::Value{"full"},
-                          [&saved](std::expected<ui::Value, std::string> got) { saved = std::move(got); }));
-    REQUIRE(pumpUntil(opened.context.owner(), [&saved] { return saved.has_value(); }));
+    {
+        FileSizeLimit const full{1};
+        CHECK(saving.download(*ref, "dialog", ui::Value{"full"},
+                              [&saved](std::expected<ui::Value, std::string> got) { saved = std::move(got); }));
+        static_cast<void>(pumpUntil(opened.context.owner(), [&saved] { return saved.has_value(); }));
+    }
+    REQUIRE(saved.has_value());
     REQUIRE_FALSE(saved->has_value());
-    CHECK(saved->error() == "cannot write /dev/full");
+    CHECK(saved->error() == "cannot write " + utf8((folder.path / "full").u8string()));
+    CHECK(std::filesystem::is_empty(folder.path));
 }
 #endif
+
+// Mutations: open the target itself (the earlier file is replaced); leave the partial file after a failed write.
+TEST_CASE("a saved file takes a free name beside the one that is there, and a failed save leaves nothing",
+          "[client][browser-files]") {
+    auto const directory = std::filesystem::temp_directory_path() / "morph-saved-files";
+    std::filesystem::remove_all(directory);
+    std::filesystem::create_directories(directory);
+    client::LocalSource source{probe::app(), client::LocalSetup{}};
+    auto const save = [&source](std::filesystem::path const& into, std::string const& bytes) {
+        client::ApplicationHost host{source, &anyone, into, [](client::SignedIn const&) {}, [] {}};
+        std::optional<std::expected<ui::Value, std::string>> result;
+        CHECK(host.saveFile(ui::InlineFile{.name = "report.csv", .mediaType = "text/csv", .bytes = bytes}, "dialog",
+                            [&result](std::expected<ui::Value, std::string> got) { result = std::move(got); }));
+        REQUIRE(result.has_value());
+        return *std::move(result);
+    };
+    auto const read = [&directory](std::string const& name) {
+        std::ifstream in{directory / name, std::ios::binary};
+        return std::string{std::istreambuf_iterator<char>{in}, {}};
+    };
+    REQUIRE(save(directory, "first").has_value());
+    auto const second = save(directory, "second");
+    REQUIRE(second.has_value());
+    REQUIRE(second->asString() != nullptr);
+    CHECK(second->asString()->ends_with("report (1).csv"));
+    REQUIRE(save(directory, "third").has_value());
+    CHECK(read("report.csv") == "first");
+    CHECK(read("report (1).csv") == "second");
+    CHECK(read("report (2).csv") == "third");
+    CHECK(std::distance(std::filesystem::directory_iterator{directory}, {}) == 3);
+    std::filesystem::remove_all(directory);
+    CHECK_FALSE(save(directory, "nowhere").has_value());
+}

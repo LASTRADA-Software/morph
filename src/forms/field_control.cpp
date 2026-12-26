@@ -14,6 +14,7 @@
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/reactive/control.hpp>
 #include <morph/render/locale_format.hpp>
+#include <morph/ui/expression.hpp>
 #include <morph/ui/view.hpp>
 #include <morph/util/datetime.hpp>
 #include <morph/util/rational.hpp>
@@ -23,6 +24,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "../ui/shown_failure.hpp"
 
 namespace morph::forms::detail::engine {
 
@@ -111,16 +114,34 @@ struct SliderTrack {
 
 }  // namespace
 
+bool saveFailed(FormSession const& session) {
+    if (session.lastError() != nullptr) {
+        return true;
+    }
+    std::optional<std::string> const& reply = session.lastReply();
+    return reply.has_value() && !session.saves(*reply);
+}
+
+std::string failureLine(std::exception_ptr const& error, render::TranslationProvider const& translations,
+                        std::string const& bcp47) {
+    return "error: " +
+           ui::detail::shownFailureText(error, ui::FormatContext{.locale = bcp47, .translations = translations});
+}
+
 std::string resultText(FormSession const& session) {
     // The outcome of a save of another record says nothing about the one loaded.
     if (!session.outcomeCurrent()) {
         return {};
     }
     if (std::exception_ptr const error = session.lastError()) {
-        return "error: " + reactive::errorMessage(error);
+        return failureLine(error, session.trackedOptions().translations, session.trackedOptions().bcp47);
     }
     std::optional<std::string> const& reply = session.lastReply();
-    return reply.has_value() ? "ok: " + *reply : std::string{};
+    if (!reply.has_value()) {
+        return {};
+    }
+    std::optional<std::string> const refused = session.refusedBy(*reply);
+    return refused ? "error: " + *refused : "ok: " + *reply;
 }
 
 std::optional<time::Timestamp> draftInstant(std::string_view text, bool date, int offsetMinutes) {
@@ -155,8 +176,8 @@ ui::FieldState fieldState(FieldState const* field) {
         .required = [field] { return field->required().get(); },
         .errors =
             [field] {
-                auto const& error = field->error().get();
-                return error.has_value() ? std::vector<std::string>{error->message} : std::vector<std::string>{};
+                std::optional<std::string> const message = field->shownError();
+                return message ? std::vector<std::string>{*message} : std::vector<std::string>{};
             },
         .stale = false,
         .description = [field] { return field->help(); },
@@ -187,10 +208,10 @@ ui::Node optionSelect(FieldState* field, ui::SelectStyle style) {
         .onSelect =
             [field](ui::Key const& key) {
                 if (auto const* const value = std::get_if<std::string>(&key)) {
-                    field->text().set(*value);
+                    field->userWrite([&] { field->text().set(*value); });
                 }
             },
-        .onOpen = [field] { field->retryOptions(); },
+        .onOpen = [field] { field->openOptions(); },
         .style = style,
         // The cell draws the caption, so the select is told its label and not to show it.
         .label = [field] { return field->label(); },
@@ -207,7 +228,7 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
     auto const textInput = [field](ui::TextInputMode mode, std::string unit = {}, ui::Prop<int> decimals = -1) {
         return ui::textInput(ui::TextInput{
             .value = [field] { return field->text().get(); },
-            .onChange = [field](std::string text) { field->text().set(std::move(text)); },
+            .onChange = [field](std::string text) { field->userWrite([&] { field->text().set(std::move(text)); }); },
             .onSubmit = {},
             .onCommit = {},
             .placeholder = [field] { return field->placeholder(); },
@@ -254,7 +275,7 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
             .value = [field, date, offset] { return draftInstant(trim(field->text().get()), date, offset); },
             .onChange =
                 [field, date, offset](std::optional<time::Timestamp> const& value) {
-                    field->text().set(instantDraft(value, date, offset));
+                    field->userWrite([&] { field->text().set(instantDraft(value, date, offset)); });
                 },
             .mode = date ? ui::DateMode::Date : ui::DateMode::DateTime,
             .offsetMinutes = offset,
@@ -295,11 +316,13 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
                                  [field](ui::Key const& key) {
                                      if (auto const* const index = std::get_if<std::int64_t>(&key);
                                          index != nullptr && *index >= 0) {
-                                         field->switchUnit(static_cast<std::size_t>(*index));
+                                         field->userWrite(
+                                             [&] { field->switchUnit(static_cast<std::size_t>(*index)); });
                                      }
                                  },
                              .style = ui::SelectStyle::Dropdown,
-                             .field = {},
+                             // The amount is written in the unit chosen, so a field that takes no edit takes no unit.
+                             .field = ui::FieldState{.readonly = fieldState(field).readonly},
                              .common = std::move(unitCommon),
                          })},
             .gap = 4,
@@ -309,7 +332,8 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
         return ui::checkbox(ui::Checkbox{
             .label = [field] { return field->label(); },
             .checked = [field] { return trim(field->text().get()) == "true"; },
-            .onToggle = [field](bool checked) { field->text().set(checked ? "true" : "false"); },
+            .onToggle =
+                [field](bool checked) { field->userWrite([&] { field->text().set(checked ? "true" : "false"); }); },
             .field = fieldState(field),
             .common = controlCommon(field),
         });
@@ -318,12 +342,21 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
         return optionSelect(field, spec.widget == "radio" ? ui::SelectStyle::Radio : ui::SelectStyle::Dropdown);
     }
     if (spec.kind == FieldKind::Choice) {
-        return ui::row(ui::Row{
-            .children =
-                {optionSelect(field, spec.widget == "radio" ? ui::SelectStyle::Radio : ui::SelectStyle::Dropdown),
-                 ui::busy(ui::Busy{.active = [field] { return field->optionsPending(); }, .label = std::string{}})},
-            .gap = 4,
-        });
+        bool const radio = spec.widget == "radio";
+        std::vector<ui::Node> children{
+            optionSelect(field, radio ? ui::SelectStyle::Radio : ui::SelectStyle::Dropdown),
+            ui::busy(ui::Busy{.active = [field] { return field->optionsPending(); }, .label = std::string{}})};
+        if (radio) {
+            // A radio group is never opened, which is what fetches the options of a row's member and repeats a fetch
+            // that failed: the first happens as the group is drawn, the second by a button.
+            field->openOptions();
+            ui::Button again{.label = [field] { return field->retryLabel(); },
+                             .onClick = [field] { field->retryOptions(); }};
+            again.common.testId = "retry_" + field->path();
+            again.common.visible = [field] { return field->optionsFailed(); };
+            children.push_back(ui::button(std::move(again)));
+        }
+        return ui::row(ui::Row{.children = std::move(children), .gap = 4});
     }
     if (spec.kind == FieldKind::DateTime || spec.kind == FieldKind::EpochDateTime) {
         return dateInput(false);
@@ -345,7 +378,10 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
                     .minimum = track->minimum.numerator,
                     .maximum = track->maximum.numerator,
                     .step = track->step.numerator,
-                    .onChange = [field](std::int64_t value) { field->text().set(std::to_string(value)); },
+                    .onChange =
+                        [field](std::int64_t value) {
+                            field->userWrite([&] { field->text().set(std::to_string(value)); });
+                        },
                     .field = fieldState(field),
                     .common = controlCommon(field),
                 });
@@ -355,9 +391,14 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
                 .minimum = 0,
                 .maximum = track->positions,
                 .step = 1,
-                .valueText = [field, drawn = *track] { return drawn.valueOf(field->text().get()); },
-                .onChange = [field,
-                             drawn = *track](std::int64_t position) { field->text().set(drawn.valueAt(position)); },
+                .valueText =
+                    [field, drawn = *track] {
+                        return detail::engine::draftNumber(drawn.valueOf(field->text().get()), field->numberLocale());
+                    },
+                .onChange =
+                    [field, drawn = *track](std::int64_t position) {
+                        field->userWrite([&] { field->text().set(drawn.valueAt(position)); });
+                    },
                 .field = fieldState(field),
                 .common = controlCommon(field),
             });

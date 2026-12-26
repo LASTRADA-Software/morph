@@ -175,6 +175,10 @@ TEST_CASE("cov cell format: numberText follows the display for each numeric cell
     // A quantity shows its canonical amount.
     auto const grams = morph::table::QuantityCell{.amount = dec("250"), .toCanonical = dec("0.001")};
     CHECK(cells::numberText(Cell{grams}, {.decimals = 2}) == "0.25");
+    // Without `decimals`, in as many places as write it exactly, though neither factor has as many.
+    // Mutation: round to the more precise factor's places (it shows 0.002, a third too much).
+    auto const fine = morph::table::QuantityCell{.amount = dec("1.5"), .toCanonical = dec("0.001")};
+    CHECK(cells::numberText(Cell{fine}, {}) == "0.0015");
     auto const overflowing = morph::table::QuantityCell{.amount = huge(), .toCanonical = dec("1000")};
     CHECK_FALSE(cells::numberText(Cell{overflowing}, {}).has_value());
     // A rational too large to round to the asked places has no text.
@@ -285,6 +289,11 @@ TEST_CASE("cov cell format: operandOf writes each cell kind as the text a filter
     CHECK_FALSE(operandOf(Cell{overflowing}, column(ColumnKind::Quantity)).has_value());
     CHECK(operandOf(Cell{morph::table::Measure{.amount = dec("2.5"), .unit = units.kg}}, column(ColumnKind::Measure),
                     shown) == "2.5 kg");
+    // An amount finer than its places is written in full: rounded, it would select another row.
+    morph::math::Rational const quarter{morph::math::Numerator{5}, morph::math::Denominator{8},
+                                        morph::math::DecimalPlaces{1}};
+    CHECK(operandOf(Cell{morph::table::Measure{.amount = quarter, .unit = units.kg}}, column(ColumnKind::Measure),
+                    shown) == "0.625 kg");
     CHECK_FALSE(operandOf(Cell{std::string{"abc"}}, column(ColumnKind::Integer)).has_value());
 }
 

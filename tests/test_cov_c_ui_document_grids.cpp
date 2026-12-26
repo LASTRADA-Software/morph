@@ -108,7 +108,7 @@ TEST_CASE("a fixed grid that breaks a rule of its rows is refused with its path"
         {.name = "a form that is not one",
          .table = fixed(R"("form":"nope")"),
          .path = "",
-         .reason = "is not a form of this document"},
+         .reason = "is not a form of this scope"},
         {.name = "a block without a form",
          .table =
              R"({"kind":"table","id":"g",)" + std::string{kColumns} +
@@ -193,7 +193,7 @@ TEST_CASE("a fixed grid that breaks a rule of its rows is refused with its path"
         {.name = "a form grid over a missing form",
          .table = R"({"kind":"table","id":"g","form":"nope","field":"specimens"})",
          .path = "/view/children/1/form",
-         .reason = "is not a form of this document"},
+         .reason = "is not a form of this scope"},
         {.name = "a form grid with a bad enterMoves",
          .table = R"({"kind":"table","id":"g","form":"rec","field":"specimens","enterMoves":"diagonal"})",
          .path = "/view/children/1/enterMoves",

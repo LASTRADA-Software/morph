@@ -558,3 +558,285 @@ TEST_CASE("ui document rules: a row key reads no name its own row scope declares
         CHECK(refusal(tree(R"(, "key": )" + std::string{read})) == "loads");
     }
 }
+
+// Mutations: leave `ready` out of the element graph (a dialog's field shown once the dialog is ready loads); follow no
+// state from an element (the state and the panel read each other).
+TEST_CASE("ui document rules: ready and a state's init are in the graph of the element values",
+          "[ui][document][cycle]") {
+    auto const dialog = [](std::string_view field) {
+        return document(R"({"kind": "dialog", "id": "d", "title": "D", "children": [)" + std::string{field} + "]}");
+    };
+    CHECK(refusal(dialog(R"({"kind": "textInput", "id": "b", "required": true, "visible": {"ref": "d.ready"}})"))
+              .contains("d.ready"));
+    CHECK(refusal(dialog(R"({"kind": "column", "visible": {"ref": "d.ready"}, "children": [
+              {"kind": "textInput", "id": "b", "required": true}]})"))
+              .contains("d.ready"));
+    // A text has nothing to be ready about, so it may wait for the dialog.
+    CHECK(refusal(dialog(R"({"kind": "textInput", "id": "b", "required": true},
+              {"kind": "text", "text": "done", "visible": {"ref": "d.ready"}})")) == "loads");
+    CHECK(refusal(document(R"({"kind": "text", "id": "panel", "text": "p", "visible": {"ref": "open"}})",
+                           R"("state": {"open": {"init": {"ref": "panel.visible"}}},)"))
+              .contains("panel.visible"));
+}
+
+// Mutation: follow a chain of any length (each entry is a frame, and a long one ends the process).
+TEST_CASE("ui document rules: a chain of names has a bound", "[ui][document][cycle]") {
+    auto const lets = [](std::size_t count) {
+        std::string text = R"("let": {)";
+        for (std::size_t at = 0; at + 1 < count; ++at) {
+            text += R"("a)" + std::to_string(at) + R"(": {"ref": "a)" + std::to_string(at + 1) + R"("}, )";
+        }
+        return text + R"("a)" + std::to_string(count - 1) + R"(": 1},)";
+    };
+    std::string const view = R"({"kind": "text", "text": "x"})";
+    CHECK(refusal(document(view, lets(64))) == "loads");
+    CHECK(refusal(document(view, lets(65))).contains("64"));
+    CHECK(refusal(document(view, lets(5000))).contains("64"));
+    auto const elements = [](std::size_t count) {
+        std::string text = R"({"kind": "column", "children": [)";
+        for (std::size_t at = 0; at + 1 < count; ++at) {
+            text += R"({"kind": "text", "text": "x", "id": "a)" + std::to_string(at) + R"(", "visible": {"ref": "a)" +
+                    std::to_string(at + 1) + R"(.visible"}}, )";
+        }
+        return text + R"({"kind": "text", "text": "x", "id": "a)" + std::to_string(count - 1) + R"("}]})";
+    };
+    CHECK(refusal(document(elements(20))) == "loads");
+    CHECK(refusal(document(elements(4000))).contains("64"));
+}
+
+// Mutation: accept the declaration (nothing declares it at run time, so its use finds no name).
+TEST_CASE("ui document rules: a grid over a form declares nothing", "[ui][document][grid]") {
+    std::string const grid = R"({"kind": "column", "children": [
+        {"kind": "form", "id": "f", "model": "sample", "action": "Lims_RecordSpecimens"},
+        {"kind": "table", "form": "f", "field": "specimens", "columns": [{"field": "label"}])";
+    CHECK(refusal(document(grid + "}]}", kModels)) == "loads");
+    CHECK(refusal(document(grid + R"(, "scope": {"mutations": {"go": {"model": "sample", "action": "Lims_Do"}}}}]})",
+                           kModels))
+              .contains("/view/children/1/mutations"));
+}
+
+// Mutation: count the ids of a node's children alone, not those in its cases and tabs (the switch's twin loads).
+TEST_CASE("ui document rules: an arrange point names one container, wherever its twin is", "[ui][document][arrange]") {
+    std::string const text = R"({"kind": "text", "id": "a", "text": "x"})";
+    auto const container = [&](std::string_view extra = "") {
+        return R"({"kind": "row", "id": "c", "children": [)" + text + "]" + std::string{extra} + "}";
+    };
+    auto const arranged = [&](std::string const& children) {
+        return refusal(document(R"({"kind": "column", "children": [)" + children + "]}",
+                                R"("customize": {"o": {"kind": "arrange", "of": "c"}},)"));
+    };
+    std::string_view const twice =
+        "/customize/o/of: an `arrange` point names one container; more than one node of the view has the id `c`";
+    CHECK(arranged(container()) == "loads");
+    CHECK(arranged(R"({"kind": "switch", "on": 1, "cases": [{"when": 1, "children": [)" + container() +
+                   R"(]}, {"when": 2, "children": [)" + container() + "]}]}") == twice);
+    CHECK(arranged(container() + R"(, {"kind": "switch", "on": 1, "cases": [{"when": 1, "children": [)" + container() +
+                   "]}]}") == twice);
+    CHECK(arranged(container() + R"(, {"kind": "forEach", "rows": {"lit": []}, "key": {"row": "k"}, "children": [)" +
+                   container() + "]}") == twice);
+    CHECK(arranged(container(R"(, "divided": true)")).starts_with("/view/children/0/divided: an arranged `row`"));
+    CHECK(arranged(container(R"(, "align": "center")")).starts_with("/view/children/0/align: "));
+    CHECK(arranged(text).starts_with("/customize/o/of: an `arrange` point names a column or row"));
+    CHECK(refusal(document(text, R"("customize": {"all": {"kind": "arrange", "of": "c"}},)")) ==
+          "/customize/all: `all` names every customization point in `resetPrefs`");
+}
+
+// Mutation: compare the keys of `keys` as they are spelled (the second spelling loads and never runs).
+TEST_CASE("ui document rules: one chord has one list of commands, however it is spelled", "[ui][document]") {
+    std::string const view = R"({"kind": "text", "text": "x"})";
+    CHECK(refusal(document(view, R"("keys": {"Ctrl+S": [], "Ctrl+s": []},)")) ==
+          "/keys/Ctrl+s: `Ctrl+s` is the chord `Ctrl+S`, which has commands already; one chord runs one list");
+    CHECK(refusal(document(view, R"("keys": {"Ctrl+S": [], "Ctrl+D": []},)")) == "loads");
+}
+
+// Mutations: let a prefetched body read any name; keep a comprehension's variable bound after its operand, or bind it
+// in the operand that yields the list.
+TEST_CASE("ui document rules: a prefetched query reads the screen's params and what it binds itself",
+          "[ui][document][prefetch]") {
+    auto const prefetch = [](std::string_view body, std::string_view when = "") {
+        return refusal(document(R"({"kind": "text", "text": "x"})",
+                                std::string{kModels} +
+                                    R"("params": {"p": "string"}, "state": {"s": {"init": "x"}}, "prefetch": ["a"],
+            "queries": {"a": {"model": "sample", "action": "Lims_ListResults", "body": {"obj": )" +
+                                    std::string{body} + "}" + std::string{when} + "}},"));
+    };
+    for (std::string_view const body :
+         {R"({"x": {"ref": "p"}})", R"({"x": {"list": [{"ref": "p"}, "z"]}})",
+          R"({"x": {"if": [true, {"ref": "p"}, "z"]}})",
+          R"({"x": {"map": {"lit": [1]}, "as": "v", "to": {"ref": "v"}}})",
+          R"({"x": {"map": {"list": [{"ref": "p"}]}, "as": "v", "to": {"ref": "p"}}})"}) {
+        CAPTURE(body);
+        CHECK(prefetch(body) == "loads");
+    }
+    std::string_view const reads =
+        "/prefetch/0: the body of `a` reads more than the screen's params, so it cannot prefetch";
+    for (std::string_view const body :
+         {R"({"x": {"ref": "s"}})", R"({"x": {"list": [{"ref": "s"}]}})", R"({"x": {"pending": "a"}})",
+          R"({"x": {"map": {"lit": [1]}, "as": "v", "to": {"ref": "s"}}})",
+          R"({"x": {"map": {"list": [{"ref": "s"}]}, "as": "s", "to": {"ref": "s"}}})",
+          R"({"x": {"map": {"lit": [1]}, "as": "s", "to": {"ref": "s"}}, "y": {"ref": "s"}})"}) {
+        CAPTURE(body);
+        CHECK(prefetch(body) == reads);
+    }
+    CHECK(prefetch(R"({"x": 1})", R"(, "when": {"fn": "gt", "args": [{"ref": "p"}, "a"]})") == "loads");
+    CHECK(prefetch(R"({"x": 1})", R"(, "when": {"fn": "gt", "args": [{"ref": "s"}, "a"]})") == reads);
+    CHECK(refusal(document(R"({"kind": "text", "text": "x"})", R"("prefetch": ["zz"],)")) ==
+          "/prefetch/0: `zz` is not a query of the screen");
+}
+
+// Mutation: look for a `ref` alone (a key that reads its own row's query through `pending` loads).
+TEST_CASE("ui document rules: a row key reads no query its own row scope declares, in any control form",
+          "[ui][document]") {
+    for (std::string_view const form : {"pending", "query", "error", "errorKind", "refusal", "can"}) {
+        CAPTURE(form);
+        CHECK(refusal(document(R"({"kind": "forEach", "rows": {"lit": []}, "key": {")" + std::string{form} +
+                               R"(": "a"}, "scope": {
+            "models": {"m": {"type": "Lims_SampleModel", "instance": {"row": "id"}}},
+            "queries": {"a": {"model": "m", "action": "Lims_ListResults"}}},
+            "children": [{"kind": "text", "text": "x"}]})")) ==
+              "/view/key: `key` is read before its row's scope exists, so it cannot read `a`, which that scope "
+              "declares");
+    }
+}
+
+// Mutation: refuse bars alone on a log horizontal axis (the box loads).
+TEST_CASE("ui document rules: a log horizontal axis draws points placed by x, never bars or boxes",
+          "[ui][document][chart]") {
+    CHECK(refusal(chart(R"(, "xScale": "log")", R"(, "style": "box", "q1": 1, "q3": 2, "low": 1, "high": 3,
+        "x": {"row": "x"})"))
+              .starts_with("/view/series/0/style: "));
+    CHECK(refusal(chart(R"(, "xScale": "log")")).starts_with("/view/xScale: a logarithmic horizontal axis places"));
+    CHECK(refusal(chart(R"(, "xScale": "log")", R"(, "x": {"row": "x"})")) == "loads");
+}
+
+// Mutations: drop the check of a table with no rows; let a grid over a form take `pageSize`, `rowTone`, `empty` or a
+// cell; let `mode` be computed.
+TEST_CASE("ui document rules: each kind of table takes its own keys", "[ui][document][table]") {
+    CHECK(refusal(document(R"({"kind": "table", "columns": []})")) ==
+          "/view: a table takes `rows`, or a `model` and `action`");
+    CHECK(refusal(document(R"({"kind": "table", "rows": {"lit": []}, "columns": {"lit": []}})")) == "loads");
+    CHECK(refusal(modelTable(R"(, "columns": {"lit": []})")).starts_with("/view/columns: `columns` is an expression"));
+    CHECK(refusal(modelTable(R"(, "mode": "server")")) == "loads");
+    CHECK(refusal(modelTable(R"(, "mode": "client")")).starts_with("/view/mode: "));
+    CHECK(refusal(rowsTable(R"(, "filters": {"lit": []})")).starts_with("/view/filters: "));
+
+    auto const grid = [](std::string_view columns, std::string_view extra) {
+        return refusal(document(R"({"kind": "column", "children": [
+            {"kind": "form", "id": "f", "model": "sample", "action": "Lims_RecordSpecimens"},
+            {"kind": "table", "form": "f", "field": "specimens", "columns": )" +
+                                    std::string{columns} + std::string{extra} + "}]}",
+                                kModels));
+    };
+    std::string_view const label = R"([{"field": "label"}])";
+    CHECK(grid(label, "") == "loads");
+    CHECK(grid(R"({"lit": []})", "").starts_with("/view/children/1/columns: `columns` is an expression"));
+    CHECK(grid(label, R"(, "rowTone": "ok")").starts_with("/view/children/1/rowTone: "));
+    CHECK(grid(label, R"(, "pageSize": 3)").starts_with("/view/children/1/pageSize: "));
+    CHECK(grid(label, R"(, "empty": [{"kind": "text", "text": "x"}])").starts_with("/view/children/1/empty: "));
+    CHECK(grid(label, R"(, "filters": {"lit": []})").contains("a form's grid shows every row"));
+    CHECK(grid(R"([{"field": "label", "cell": [{"kind": "text", "text": "x"}]}])", "") != "loads");
+
+    std::string_view const noForm = "is not a form of this scope";
+    CHECK(refusal(document(R"({"kind": "table", "form": "zz", "field": "x", "columns": [{"field": "a"}]})"))
+              .contains(noForm));
+    CHECK(refusal(document(R"({"kind": "column", "children": [{"kind": "text", "id": "f", "text": "x"},
+        {"kind": "table", "form": "f", "field": "x", "columns": [{"field": "a"}]}]})"))
+              .contains(noForm));
+}
+
+// Mutations: let a dialog take the id `self`; let a drawer take `sheet`; let a size pass 2147483647.
+TEST_CASE("ui document rules: an overlay's id, a drawer's sheet and a size's limit", "[ui][document]") {
+    for (std::string_view const kind : {"dialog", "drawer"}) {
+        CAPTURE(kind);
+        CHECK(refusal(document(R"({"kind": ")" + std::string{kind} +
+                               R"(", "id": "self", "title": "x", "children": []})")) ==
+              "/view/id: `self` names the dialog a `close` is inside, or the screen");
+    }
+    CHECK(refusal(document(R"({"kind": "drawer", "id": "d", "title": "x", "sheet": true, "children": []})")) ==
+          "/view/sheet: `sheet` is a dialog's; a drawer already fills the height");
+    CHECK(refusal(document(R"({"kind": "dialog", "id": "d", "title": "x", "sheet": true, "children": []})")) ==
+          "loads");
+    for (std::string_view const form : {"fixed", "stretch"}) {
+        CAPTURE(form);
+        auto const sized = [&](std::string_view amount) {
+            return refusal(document(R"({"kind": "text", "text": "x", "sizing": {"lit": {")" + std::string{form} +
+                                    R"(": )" + std::string{amount} + "}}}"));
+        };
+        CHECK(sized("2147483648") == "/view/sizing: a size is at most 2147483647");
+        CHECK(sized("2147483647") == "loads");
+    }
+}
+
+// Mutation: follow a focus target in the view alone, not in a case beside the `default` that declares it.
+TEST_CASE("ui document rules: a focus finds an element in a case, in a default and in both", "[ui][document][focus]") {
+    std::string const input = R"({"kind": "textInput", "id": "x"})";
+    std::string const button = R"({"kind": "button", "label": "Go", "onClick": [{"focus": "x"}]})";
+    auto const view = [&](std::string const& before, std::string const& inCase, std::string const& inDefault) {
+        return refusal(document(R"({"kind": "column", "children": [)" + before +
+                                R"(, {"kind": "switch", "on": 1, "cases": [{"when": 1, "children": [)" + inCase +
+                                R"(]}], "default": [)" + inDefault + "]}]}"));
+    };
+    CHECK(view(button, input, input) == "loads");
+    CHECK(view(button + ", " + input, input, R"({"kind": "text", "text": "x"})") == "loads");
+    CHECK(view(R"({"kind": "text", "text": "x"})", input, button + ", " + input) == "loads");
+    CHECK(view(button, R"({"kind": "text", "text": "x"})", button) ==
+          "/view/children/0/onClick/0: `x` is not an element of this scope");
+}
+
+// Mutations: leave a dialog's blocking checks, its switches, or the containers around an input out of what its `ready`
+// reads; leave a table's page or a select's option out of the graph.
+TEST_CASE("ui document rules: every value an element's own properties read back is a cycle", "[ui][document][cycle]") {
+    std::string_view const cycle = "the element values form a cycle: ";
+    auto const dialog = [](std::string_view children, std::string_view extra = "") {
+        return refusal(document(R"({"kind": "dialog", "id": "d", "title": "D", "children": [)" +
+                                std::string{children} + "]" + std::string{extra} + "}"));
+    };
+    std::string_view const ready = R"({"ref": "d.ready"})";
+    std::string_view const required = R"({"kind": "textInput", "required": true})";
+    std::string const hidden = R"({"kind": "textInput", "required": true, "visible": )" + std::string{ready} + "}";
+    auto const check = [](std::string_view assertion, std::string_view extra) {
+        return R"({"checks": [{"id": "c", "message": "m", "assert": )" + std::string{assertion} + std::string{extra} +
+               "}]}";
+    };
+
+    CHECK(dialog(hidden).contains(cycle));
+    CHECK(dialog(R"({"kind": "column", "visible": {"ref": "d.ready"}, "children": [)" + std::string{required} + "]}")
+              .contains(cycle));
+    CHECK(dialog(R"({"kind": "tabs", "tabs": [{"id": "t", "label": "T", "children": [)" + hidden + "]}]}")
+              .contains(cycle));
+    // A dialog or drawer inside decides its own readiness.
+    CHECK(dialog(R"({"kind": "dialog", "id": "e", "title": "E", "children": [)" + hidden + "]}") == "loads");
+    CHECK(dialog(R"({"kind": "drawer", "id": "e", "title": "E", "children": [)" + hidden + "]}") == "loads");
+    CHECK(dialog(required, R"(, "open": {"fn": "not", "args": [{"ref": "d.open"}]})") ==
+          "/view/open: the element values form a cycle: d.open → d.open");
+    CHECK(dialog(R"({"kind": "textInput", "id": "b", "errors": {"if": [{"ref": "d.ready"}, {"lit": []},
+        {"lit": ["x"]}]}})")
+              .contains(cycle));
+
+    CHECK(dialog(required, R"(, "scope": )" + check(ready, R"(, "blocking": true)")).contains(cycle));
+    CHECK(dialog(required, R"(, "scope": )" + check(ready, "")) == "loads");
+    CHECK(
+        dialog(R"({"kind": "textInput", "id": "b", "visible": {"ref": "d.ready"}})",
+               R"(, "scope": )" + check(R"({"fn": "gt", "args": [{"ref": "b.value"}, "a"]})", R"(, "targets": ["b"])"))
+            .contains(cycle));
+    CHECK(dialog(R"({"kind": "switch", "on": 1, "cases": [{"when": 1, "scope": )" +
+                 check(ready, R"(, "blocking": true)") + R"(, "children": [{"kind": "text", "text": "x"}]}]})")
+              .contains(cycle));
+
+    auto const chosen = [&](std::string_view on, std::string_view when, std::string_view inDefault) {
+        return dialog(R"({"kind": "switch", "on": )" + std::string{on} + R"(, "cases": [{"when": )" +
+                      std::string{when} + R"(, "children": [)" + std::string{required} + R"(]}], "default": [)" +
+                      std::string{inDefault} + "]}");
+    };
+    CHECK(chosen(ready, "true", required).contains(cycle));
+    CHECK(chosen("1", ready, required).contains(cycle));
+    CHECK(chosen("1", "1", required) == "loads");
+
+    CHECK(refusal(rowsTable(R"(, "id": "t", "pageSize": {"ref": "t.viewCount"})")) ==
+          "/view/pageSize: the element values form a cycle: t.page → t.page");
+    CHECK(refusal(rowsTable(R"(, "id": "t", "pageSize": 5, "page": {"ref": "t.pageCount"})")) ==
+          "/view/page: the element values form a cycle: t.page → t.page");
+    CHECK(refusal(document(R"({"kind": "select", "id": "s", "options": {"if": [{"fn": "isEmpty",
+        "args": [{"ref": "s.selectedOption"}]}, {"lit": []}, {"lit": []}]}})"))
+              .contains(cycle));
+}

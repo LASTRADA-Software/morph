@@ -342,6 +342,10 @@ the keyed-instance, optimistic, optimistic `at` and offline rules can, and regis
 their paths. An `Optimistic`'s `at` names the list member of a record result, and is written only when set; one
 without a query is refused at registration.
 
+Two actions whose types give one schema name different facts are refused at registration with both named
+(`CatalogFacts`), instead of the later one replacing the earlier. The type of a member is named as the wire carries it:
+an enumeration as its string, a `double` as `number`, and a `Blankable<T>` as an optional `T`.
+
 ## Accessibility rules
 
 `checkAccessibility(document)` runs the rules of spec 5 §11 on a loaded document, after the

@@ -192,12 +192,18 @@ FormRowsSource::FormRowsSource(forms::FormSession& form, std::string arrayPath, 
             throw std::invalid_argument{"morph::ui::FormRowsSource: no member `" + name + "` in `" + _arrayPath + "`"};
         }
     }
+    _groupVersion = std::make_unique<reactive::Signal<std::uint64_t>>(form.runtime(), 0);
     // Reading it is free while nothing it tracks changed, and walks every member once after a change.
     _version = std::make_unique<reactive::Computed<std::uint64_t>>(form.runtime(), [this] {
+        static_cast<void>(_groupVersion->get());
         for (auto const& row : _array->rows()) {
             for (auto const& member : row->fields()) {
                 static_cast<void>(member->encoded().get());
                 static_cast<void>(member->draft());
+            }
+            // What `by` reads besides the row regroups the rows when it changes.
+            if (_group) {
+                static_cast<void>(_group(*row));
             }
         }
         return ++_versions;
@@ -238,6 +244,9 @@ void FormRowsSource::setGroup(std::function<Value(forms::RowState const&)> group
         _members.pop_back();
         _perRow.pop_back();
     }
+    // The version reads `by`, so it is computed anew over the one set now, and what is held is built with it.
+    _groupVersion->set(_groupVersion->peek() + 1);
+    _synced = currentVersion();
     _held = build();
     _listeners.notify(table::RowChange{.kind = table::ChangeKind::Reset, .rows = {}});
 }

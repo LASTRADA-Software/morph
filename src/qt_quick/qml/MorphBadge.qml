@@ -151,7 +151,17 @@ MorphWidget {
             Accessible.name: root.removeLabel
             Accessible.role: Accessible.Button
             onClicked: root.removeIt()
+            Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => {
+                event.accepted = false
+                if (root.takeOwnChord(event)) {
+                    event.accepted = true
+                    return
+                }
+                if (!root.plainKey(event)) {
+                    event.accepted = false
+                    return
+                }
                 if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace || event.key === Qt.Key_Return
                         || event.key === Qt.Key_Enter) {
                     event.accepted = true

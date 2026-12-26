@@ -16,7 +16,10 @@ Item {
     // The last translation of the drag under way: the handler resets its own before it reports the drag ended.
     property real dragged: 0
 
-    visible: edge.table !== null && edge.table.resizable
+    // Whether the pinned columns cover the edge, which then takes nothing.
+    property bool covered: false
+
+    visible: edge.table !== null && edge.table.resizable && !edge.covered
     objectName: "edge" + edge.column
     // Above the header's filter button, which sits at the same edge and would otherwise take the strip's input.
     z: 1
@@ -28,7 +31,7 @@ Item {
     HoverHandler {
         cursorShape: Qt.SplitHCursor
     }
-    DragHandler {
+    MorphReleaseDrag {
         id: drag
         yAxis.enabled: false
         target: null
@@ -37,12 +40,13 @@ Item {
                 edge.dragged = drag.activeTranslation.x
         }
         onActiveChanged: {
-            if (drag.active) {
+            if (drag.active)
                 edge.dragged = 0
-            } else if (edge.parent) {
+        }
+        onDropped: {
+            if (edge.parent)
                 edge.table.fire("columnResize", {"column": edge.column,
                                                  "width": Math.max(1, edge.parent.width + edge.dragged)})
-            }
         }
     }
     TapHandler {

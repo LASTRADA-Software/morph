@@ -649,7 +649,14 @@ void EngineRows::sync() const {
         return;
     }
     auto const made = std::ranges::find(_log, current, &Logged::snapshot);
-    auto const end = made == _log.end() ? _log.end() : std::next(made);
+    if (made == _log.end()) {
+        // A snapshot no change was logged with: how the texts held relate to it is unknown, and each change logged may
+        // still be ahead of it.
+        _memo.clear();
+        _memoSnapshot = current;
+        return;
+    }
+    auto const end = std::next(made);
     for (auto at = _log.begin(); at != end; ++at) {
         if (at->whole) {
             _memo.clear();
@@ -1133,6 +1140,16 @@ std::size_t ValueRowsSource::runOf(std::size_t sourceRow) const {
     return sourceRow < _runs.size() ? _runs[sourceRow] : 0;
 }
 
+bool ValueRowsSource::groupsStale() const {
+    if (!_group) {
+        return false;
+    }
+    std::size_t index = 0;
+    return std::ranges::any_of(*_rows, [&](Value const& row) {
+        return !detail::sameElement(readBy(row), _byValues.at(index++), _groupUnits);
+    });
+}
+
 void ValueRowsSource::use(std::string_view column) {
     auto const columnIndex = columnOf(column);
     if (!columnIndex) {
@@ -1207,6 +1224,17 @@ std::optional<table::ColumnKind> ValueRowsSource::columnKind(std::string_view co
         ++counts.at(static_cast<std::size_t>(vote));
     }
     return detail::inferredKind(counts, votes);
+    // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+}
+
+bool ValueRowsSource::kindKnown(std::string_view column) const {
+    auto const index = columnOf(column);
+    if (!index) {
+        return true;
+    }
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): columnOf returns an index into `_columns`, and `_held` holds one entry per column
+    return _columns[*index].kind.has_value() || std::ranges::any_of(std::span{_held[*index].counts}.subspan(1),
+                                                                    [](std::size_t count) { return count > 0; });
     // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 }
 
@@ -1519,23 +1547,22 @@ std::optional<JsonDecimal> jsonDecimal(glz::generic_u64 const& member) {
     auto const num = integer("num");
     auto const den = integer("den");
     auto const places = integer("dp");
-    if (!num || !den || !places || *den == 0 || *places < 0 || std::cmp_greater(*places, math::kMaxDecimalPlaces)) {
+    auto const* const named = object->find("unit");
+    std::string const* const unit = named == object->end() ? nullptr : named->second.get_if<std::string>();
+    // `{num, den, dp}`, `{num, den, dp, unit}`, or a `MeasureValue`'s `{num, den, unit}`, whose places are its
+    // amount's.
+    bool const measure = !places && object->size() == 3 && unit != nullptr;
+    bool const decimal = places && (object->size() == 3 || unit != nullptr) && *places >= 0 &&
+                         std::cmp_less_equal(*places, math::kMaxDecimalPlaces);
+    if (!num || !den || *den == 0 || (!measure && !decimal)) {
         return std::nullopt;
     }
-    std::string const* unit = nullptr;
-    if (object->size() == 4) {
-        auto const* const found = object->find("unit");
-        unit = found == object->end() ? nullptr : found->second.get_if<std::string>();
-        if (unit == nullptr) {
-            return std::nullopt;
-        }
-    }
     auto const amount = math::Rational::from(math::Numerator{*num}, math::Denominator{*den},
-                                             math::DecimalPlaces{static_cast<std::uint32_t>(*places)});
+                                             math::DecimalPlaces{static_cast<std::uint32_t>(places.value_or(0))});
     if (!amount) {
         return std::nullopt;
     }
-    return JsonDecimal{.amount = *amount, .unit = unit};
+    return JsonDecimal{.amount = measure ? table::detail::withExactPlaces(*amount) : *amount, .unit = unit};
 }
 
 }  // namespace morph::ui::detail

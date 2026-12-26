@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import "MorphShares.js" as Shares
 import QtQuick.Controls
 import QtQuick.Layouts
+import "MorphReveal.js" as Reveal
 
 // Where a switch case or a tabs page is shown: its children as they are, inset by `contentInset` on every side. A
 // scrollable slot scrolls only while its content does not fit: a child that does not stretch down is shown at its
@@ -25,8 +27,8 @@ MorphWidget {
     needWidth: root.needX
     haveWidth: root.width
     overflowKind: "page"
-    // Whether the content is wider, or taller, than the slot: a child that stretches down is as tall as the slot
-    // unless its `minHeight` is taller.
+    // Whether the content is wider, or taller, than the slot: with a child that stretches down it is as tall as the
+    // slot unless what the children need at least is taller.
     readonly property bool overX: scrollable && needX > root.width + 2
     readonly property bool overY: scrollable && (stretchesDown ? stretchFloor + 2 * root.contentInset > root.height
                                                                : needY > root.height + 0.5)
@@ -53,15 +55,9 @@ MorphWidget {
         return false
     }
 
-    // The tallest `minHeight` among the shown children that stretch down, in pixels; zero for none.
-    readonly property real stretchFloor: {
-        let floor = 0
-        for (const child of column.children) {
-            if (child.visible && child.heightKind === 2 && child.minHeightUnits > 0)
-                floor = Math.max(floor, child.minHeightUnits * Theme.unitHeight)
-        }
-        return floor
-    }
+    // The least height of the content while a child stretches down: that child's own least and the others' heights.
+    readonly property real stretchFloor: root.stretchesDown ? Shares.leastHeight(column.children, 0, Theme.unitHeight)
+                                                            : 0
 
     // Scrolls so that `item`, somewhere inside the content, is in view.
     function reveal(item: Item) {
@@ -76,16 +72,11 @@ MorphWidget {
             return
         for (let up = item; up; up = up.parent) {
             if (up === column) {
-                const at = item.mapToItem(column, x, y)
-                if (at.y < flick.contentY)
-                    flick.contentY = at.y
-                else if (at.y + height > flick.contentY + flick.height)
-                    flick.contentY = at.y + height - flick.height
+                // In the scrolled content, whose edge the column lies off by the page's padding.
+                const at = item.mapToItem(flick.contentItem, x, y)
+                flick.contentY = Theme.revealedAt(flick.contentY, flick.height, at.y, height)
                 if (root.overX) {
-                    if (at.x < flick.contentX)
-                        flick.contentX = at.x
-                    else if (at.x + width > flick.contentX + flick.width)
-                        flick.contentX = at.x + width - flick.width
+                    flick.contentX = Theme.revealedAt(flick.contentX, flick.width, at.x, width)
                 }
                 return
             }
@@ -150,7 +141,7 @@ MorphWidget {
     Connections {
         target: root.Window.window
         function onActiveFocusItemChanged() {
-            root.reveal(root.Window.activeFocusItem)
+            Reveal.follow(root, root.Window.activeFocusItem)
         }
     }
 }

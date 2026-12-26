@@ -417,27 +417,29 @@ TEST_CASE("cove: a menu runs only an enabled entry without a submenu", "[ui][cov
     CHECK(paths.size() == 2);
 }
 
-// Mutation: let Left or Right step a segmented select that marks nothing, marks a key it does not offer, or sits at
-// the end the step leads past.
-TEST_CASE("cove: a segmented select steps only from an offered option and stops at its ends", "[ui][cove]") {
+// Mutations: let Right or Left do nothing on a segmented select that marks nothing, or marks a key it does not offer
+// (the keyboard cannot give it a first value); let them step past its ends.
+TEST_CASE("cove: a segmented select with nothing marked takes its nearest end, and stops at its ends", "[ui][cove]") {
     RecordingBackend backend;
     auto select = backend.createSelect(nullptr, ui::SelectStyle::Segmented);
     select->setOptions({{.key = intKey(1), .label = "one"}, {.key = intKey(2), .label = "two"}});
     int picked = 0;
     select->setOnSelect([&picked](ui::Key const&) { ++picked; });
-    CHECK(backend.press(1, "Right"));  // nothing marked: no neighbour
-    CHECK(picked == 0);
-    select->setSelected(intKey(9));  // a key the options do not offer
-    CHECK(backend.press(1, "Right"));
-    CHECK(picked == 0);
+    CHECK(backend.press(1, "Right"));  // nothing marked: forward takes the first
+    CHECK(picked == 1);
+    CHECK(backend.prop(1, "selected") == "1");
+    select->setSelected(intKey(9));  // a key the options do not offer: back takes the last
+    CHECK(backend.press(1, "Left"));
+    CHECK(picked == 2);
+    CHECK(backend.prop(1, "selected") == "2");
     select->setSelected(intKey(1));
     CHECK(backend.press(1, "Left"));  // at the start
-    CHECK(picked == 0);
+    CHECK(picked == 2);
     CHECK(backend.press(1, "Right"));
-    CHECK(picked == 1);
+    CHECK(picked == 3);
     CHECK(backend.prop(1, "selected") == "2");
     CHECK(backend.press(1, "Right"));  // at the end
-    CHECK(picked == 1);
+    CHECK(picked == 3);
 }
 
 // Mutation: drop the collapsed-panel or the closed-collapsible check of `shownInStore`, or let a closed section's

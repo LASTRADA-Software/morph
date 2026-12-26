@@ -14,6 +14,7 @@
 #include <morph/core/registry.hpp>
 #include <morph/forms/sections.hpp>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -367,6 +368,37 @@ TEST_CASE("SectionSet: a failing dispatch reaches the onError callback", "[secti
     drain(cbExec);
     CHECK(sections.resolved("SectionsTest_Profile.id").has_value());
     CHECK(errors.load() == 1);
+}
+
+// Mutation: call the member itself: what the callback captured ends with the set, while the callback still runs.
+TEST_CASE("SectionSet: an onError that destroys the set keeps its captures until it returns", "[sections]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::testing::StepExecutor cbExec;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    morph::bridge::BridgeHandler<SecModel> handler{bridge, &cbExec};
+
+    using Sections = morph::forms::SectionSet<SecModel, ProfileSection, ExplodesSection>;
+    std::optional<Sections> sections;
+    std::atomic<int> errors{0};
+    bool held = false;
+    auto token = std::make_shared<int>(1);
+    std::weak_ptr<int> const watched = token;
+    sections.emplace(handler, [&sections, &errors, &held, &watched, token](const std::exception_ptr&) {
+        // Read before the set goes: without a copy of the callback these captures go with it.
+        std::atomic<int>& count = errors;
+        bool& out = held;
+        std::weak_ptr<int> const& seen = watched;
+        sections.reset();
+        out = !seen.expired();
+        count.fetch_add(1);
+    });
+    token.reset();
+    recorder().clear();
+    sections->set<&SecExplodes::label>("boom");
+    drainUntil(cbExec, [&errors] { return errors.load() != 0; });
+    REQUIRE(errors.load() == 1);
+    CHECK_FALSE(sections.has_value());
+    CHECK(held);
 }
 
 TEST_CASE("SectionSet: an unhandled failure logs instead of escaping", "[sections]") {

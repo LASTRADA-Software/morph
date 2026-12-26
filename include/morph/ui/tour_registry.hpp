@@ -153,7 +153,6 @@ private:
     mutable std::mutex _mutex;
     std::vector<Held> _tours;
     std::string _checkedDigest;
-    std::uint64_t _revisions = 0;
     bool _warnedUnpublished = false;
     std::function<void()> _onChanged;
     std::function<void(TourRefusal const&)> _onDropped;

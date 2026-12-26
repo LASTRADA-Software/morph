@@ -324,6 +324,18 @@ public:
         return std::move(comp);
     }
 
+    /// @brief Asks the server for the live shared primary keys of @p typeId without blocking the calling thread.
+    /// @param typeId String type-id to enumerate.
+    /// @param cbExec Executor the answer is delivered on. Borrowed: it must outlive the returned `Completion`.
+    /// @return A `Completion` resolved with the keys, or rejected with the server's error, or with
+    ///         `DisconnectedError` when the socket is down or drops before the reply.
+    ::morph::async::Completion<std::vector<std::string>> instances(const std::string& typeId,
+                                                                   ::morph::exec::IExecutor& cbExec) override {
+        auto [comp, state] = completionOn<std::vector<std::string>>(&cbExec);
+        _loop->post([core = _core, typeId, state = std::move(state)] { core->client->instances(typeId, state); });
+        return std::move(comp);
+    }
+
     /// @brief Asks the server for the live shared primary keys of @p typeId
     ///        and waits for the reply, never on the loop's own thread.
     /// @param typeId String type-id to enumerate.
@@ -331,11 +343,8 @@ public:
     /// @throws std::runtime_error if the server replies with an error, the
     ///         socket is down, or this is the loop's own thread.
     std::vector<std::string> listInstances(const std::string& typeId) override {
-        return awaitReply<std::vector<std::string>>("instances", [&](::morph::exec::IExecutor& waiter) {
-            auto [comp, state] = completionOn<std::vector<std::string>>(&waiter);
-            _loop->post([core = _core, typeId, state = std::move(state)] { core->client->instances(typeId, state); });
-            return std::move(comp);
-        });
+        return awaitReply<std::vector<std::string>>(
+            "instances", [&](::morph::exec::IExecutor& waiter) { return instances(typeId, waiter); });
     }
 
     /// @brief Sends one request envelope of a kind the other verbs do not build (`IEnvelopeTransport::request`),
@@ -461,6 +470,12 @@ public:
         _loop->post([core = _core, handler = std::move(handler), exec]() mutable {
             core->client->setReconnectHandler(std::move(handler), exec);
         });
+    }
+
+    /// @brief How many times the socket has been re-established. Safe from any thread.
+    /// @return The count.
+    [[nodiscard]] std::optional<std::uint64_t> reconnectCount() const noexcept override {
+        return _core->client->reconnectsAnyThread();
     }
 
     /// @brief Installs the handler run after every successful connect, the
@@ -632,7 +647,8 @@ private:
 
         void armReconnect(std::chrono::milliseconds delay) override {
             noteOwner("SocketBackend::reconnect");
-            backoffTimer = loop.loop().addTimer(loop.loop().clock().now() + delay, &Core::onBackoff, this);
+            backoffTimer = loop.loop().addTimer(
+                ::morph::async::detail::saturatingDeadline(loop.loop().clock().now(), delay), &Core::onBackoff, this);
         }
 
         void wake() noexcept override {
@@ -760,7 +776,7 @@ private:
             {
                 ::core::net::DialOptions options;
                 options.connectTimeout = self->cfg.connectTimeout;
-                auto dialed = co_await ::core::net::connect(&self->loop.loop(), self->url.host, self->url.port,
+                auto dialed = co_await ::core::net::connect(&self->loop.loop(), self->url.dialHost(), self->url.port,
                                                             &::core::net::defaultAsyncResolver(), options);
                 if (self->closed) {
                     co_return;

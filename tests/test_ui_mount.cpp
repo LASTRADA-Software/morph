@@ -841,8 +841,8 @@ TEST_CASE("ui::Mounted: a node is created, then given Common, then its own props
                 "create Text#4 in Grid#3",    "set Text#4 text=one",       "set Text#4 role=Normal",
                 "create Spacer#5 in Grid#3",  "set Spacer#5 span=2",       "create Panel#6 in Row#1",
                 "set Panel#6 title=P",        "set Panel#6 padding=0",     "set Panel#6 collapsible=true",
-                "set Panel#6 collapsed=true", "create Text#7 in Panel#6",  "set Text#7 text=in",
-                "set Text#7 role=Normal"});
+                "create Text#7 in Panel#6",   "set Text#7 text=in",        "set Text#7 role=Normal",
+                "set Panel#6 collapsed=true"});
 }
 
 TEST_CASE("ui::Mounted: a binding that throws is reported, and its widget keeps its last value", "[ui]") {
@@ -2611,15 +2611,15 @@ TEST_CASE("source: the recording table hands a range and Ctrl+A to onSelectRange
     REQUIRE(backend.focusCell(widget).first == 0);
     CHECK(backend.press(widget, "Shift+Down"));
     settle();
-    CHECK(backend.focusCell(widget).first == 1);
-    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace"});
+    CHECK(backend.focusCell(widget).first == 2);  // past the summary row, from the row the focus left
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-2/replace"});
     CHECK(backend.prop(widget, "selection") == "[1]");
     CHECK(reports.size() == before);
     // A Ctrl-click makes its row the anchor, so the next range starts there.
     backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Toggle);
     backend.clickRow(widget, Key{std::int64_t{2}}, ui::RowClick::Range);
     settle();
-    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace", "3-2/replace"});
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-2/replace", "3-2/replace"});
     CHECK(backend.prop(widget, "selection") == "[1,3]");
 }
 

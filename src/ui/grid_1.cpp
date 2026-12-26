@@ -104,6 +104,12 @@ void GridSource::revertCell(Key const& key, std::string_view column) {
     static_cast<void>(column);
 }
 
+std::size_t GridSource::draftUnit(Key const& key, std::string_view column) const {
+    static_cast<void>(key);
+    static_cast<void>(column);
+    return 0;
+}
+
 void GridSource::editorOpened(Key const& key, std::string_view column) {
     static_cast<void>(key);
     static_cast<void>(column);
@@ -153,15 +159,17 @@ namespace {
 // Copies one field's draft into another, in the unit the first is entered in: a draft is text in its own unit.
 bool copyField(forms::FieldState const& from, forms::FieldState& destination) {
     bool changed = false;
-    std::size_t const unit = from.unit().peek();
-    if (destination.unit().peek() != unit && unit < destination.spec().units.size()) {
-        destination.switchUnit(unit);
-        changed = true;
-    }
-    if (std::string const& text = from.draft(); destination.draft() != text) {
-        destination.text().set(text);
-        changed = true;
-    }
+    destination.userWrite([&] {
+        std::size_t const unit = from.unit().peek();
+        if (destination.unit().peek() != unit && unit < destination.spec().units.size()) {
+            destination.switchUnit(unit);
+            changed = true;
+        }
+        if (std::string const& text = from.draft(); destination.draft() != text) {
+            destination.text().set(text);
+            changed = true;
+        }
+    });
     return changed;
 }
 
@@ -181,6 +189,7 @@ GridRows::GridRows(std::shared_ptr<FormRowsSource> source) : _source{checked(std
     // order changed only in content; anything else is a reset.
     _engine->onChange([this](table::ViewChange const& change) {
         _unheard = false;
+        _told = true;
         bool const alignedBefore = _aligned;
         std::vector<table::RowId> const before = keys();
         rebuild();
@@ -296,18 +305,38 @@ void GridRows::locateRow(table::RowId key, ::core::async::StopToken stop,
 std::expected<void, table::TableError> GridRows::setSort(SortChain sort) {
     sync();
     _sorted = !sort.empty();
-    _appended.clear();
-    auto result = _engine->setSort(std::move(sort));
-    rebuild();
-    return result;
+    return arranged([&] { return _engine->setSort(std::move(sort)); });
 }
 
 std::expected<void, table::TableError> GridRows::setFilter(table::FilterSpec filter) {
     sync();
     _filtered = !(filter == table::FilterSpec{});
+    return arranged([&] { return _engine->setFilter(std::move(filter)); });
+}
+
+std::unordered_set<table::RowId> GridRows::keysOf(table::RowSnapshot const& rows) {
+    std::unordered_set<table::RowId> keys;
+    keys.reserve(rows.rowCount());
+    for (std::size_t row = 0; row < rows.rowCount(); ++row) {
+        keys.insert(rows.rowId(row));
+    }
+    return keys;
+}
+
+std::expected<void, table::TableError> GridRows::arranged(
+    std::function<std::expected<void, table::TableError>()> const& apply) {
+    bool const shownApart = !_appended.empty();
+    _known = keysOf(*_source->snapshot());
     _appended.clear();
-    auto result = _engine->setFilter(std::move(filter));
+    _told = false;
+    auto result = apply();
     rebuild();
+    // The rows shown past the view are dropped, and an engine whose own view did not move told nobody.
+    if (shownApart && !_told && _onChange) {
+        table::ViewChange reset;
+        reset.ops.push_back(table::ViewOp{.kind = table::ViewOp::Kind::Reset, .first = 0, .count = 0, .to = 0});
+        _onChange(reset);
+    }
     return result;
 }
 
@@ -360,13 +389,25 @@ std::shared_ptr<FormRowsSource> GridRows::checked(std::shared_ptr<FormRowsSource
 
 void GridRows::rowsChanged(table::RowChange const& change) {
     _records.clear();
-    if (change.kind == table::ChangeKind::Inserted && (_sorted || _filtered)) {
+    if (_sorted || _filtered) {
         auto const snapshot = _source->snapshot();
-        for (std::size_t const row : change.rows) {
-            if (row < snapshot->rowCount()) {
-                _appended.push_back(snapshot->rowId(row));
+        std::unordered_set<table::RowId> now = keysOf(*snapshot);
+        if (change.kind == table::ChangeKind::Inserted) {
+            for (std::size_t const row : change.rows) {
+                if (row < snapshot->rowCount()) {
+                    _appended.push_back(snapshot->rowId(row));
+                }
+            }
+        } else if (change.kind == table::ChangeKind::Reset && !_known.empty() &&
+                   std::ranges::all_of(_known, [&now](table::RowId const& key) { return now.contains(key); })) {
+            // Rows came between others whose cells changed with them (a run's ordinal): the new keys are the inserted.
+            for (std::size_t row = 0; row < snapshot->rowCount(); ++row) {
+                if (!_known.contains(snapshot->rowId(row))) {
+                    _appended.push_back(snapshot->rowId(row));
+                }
             }
         }
+        _known = std::move(now);
     }
     if (!_filtered) {
         return;  // Every row is in the engine's view, so it tells every change.
@@ -787,21 +828,37 @@ bool spellsLiteral(std::string_view text) {
     return literal && !literal->is_object() && !literal->is_array() && !literal->is_null();
 }
 
-// The draft a pasted text is for a choice of @p options: the option it spells, holds as text or is labelled.
-std::optional<std::string> optionOf(std::vector<forms::ChoiceOption> const& options, std::string const& text) {
-    std::string const quoted = forms::detail::engine::quote(text);
-    for (auto const& matches :
-         {std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == text; }},
-          std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.valueJson == quoted; }},
-          std::function<bool(forms::ChoiceOption const&)>{[&](auto const& one) { return one.label == text; }}}) {
-        if (auto const found = std::ranges::find_if(options, matches); found != options.end()) {
-            return found->valueJson;
-        }
-    }
-    return std::nullopt;
-}
-
 }  // namespace
+
+GridSource::Typing typingOf(forms::FieldState const* field) {
+    using forms::FieldKind;
+    if (field == nullptr) {
+        return GridSource::Typing::Draft;
+    }
+    switch (field->spec().kind) {
+        case FieldKind::DateTime:
+        case FieldKind::Date:
+        case FieldKind::EpochDateTime:
+        case FieldKind::EpochDate:
+            return GridSource::Typing::Instant;
+        case FieldKind::Enum:
+        case FieldKind::Choice:
+            return GridSource::Typing::Nothing;
+        case FieldKind::Text:
+        case FieldKind::Multiline:
+        case FieldKind::Integer:
+        case FieldKind::Number:
+        case FieldKind::Decimal:
+        case FieldKind::Quantity:
+        case FieldKind::Boolean:
+        case FieldKind::Slider:
+        case FieldKind::Array:
+        case FieldKind::Object:
+        case FieldKind::ObjectArray:
+        default:  // A kind outside the enumeration is edited as text.
+            return GridSource::Typing::Draft;
+    }
+}
 
 std::string copiedText(forms::FieldState& state, std::string_view column, FormatContext const& format) {
     using forms::FieldKind;
@@ -842,7 +899,10 @@ std::string copiedText(forms::FieldState& state, std::string_view column, Format
     }
 }
 
-void pasteField(forms::FieldState& state, std::string text) {
+namespace {
+
+// Writes a field from pasted text, which the user's locale spells.
+void takePasted(forms::FieldState& state, std::string text, render::NumericLocale const& locale) {
     using forms::FieldKind;
     forms::FieldSpec const& spec = state.spec();
     std::string const trimmed{forms::detail::engine::trim(text)};
@@ -851,13 +911,13 @@ void pasteField(forms::FieldState& state, std::string text) {
         return;
     }
     if (spec.kind == FieldKind::Enum) {
-        state.text().set(optionOf(spec.enumOptions, trimmed).value_or(trimmed));
+        state.text().set(forms::optionSpelled(spec.enumOptions, trimmed).value_or(trimmed));
         return;
     }
     if (spec.kind == FieldKind::Choice) {
         // Options not fetched yet cannot say what the text is: a literal is one, anything else is a text value.
         std::string const unknown = spellsLiteral(trimmed) ? trimmed : forms::detail::engine::quote(trimmed);
-        state.text().set(optionOf(state.options(), trimmed).value_or(unknown));
+        state.chooseSpelled(trimmed, unknown);
         return;
     }
     if (spec.kind == FieldKind::Quantity) {
@@ -882,7 +942,17 @@ void pasteField(forms::FieldState& state, std::string text) {
                 std::string{forms::detail::engine::trim(std::string_view{trimmed}.substr(0, trimmed.size() - length))};
         }
     }
+    if (spec.kind == FieldKind::Slider) {
+        // A slider's draft is its position, in canonical spelling whatever the locale.
+        text = render::normalizeLocaleNumber(trimmed, locale).value_or(trimmed);
+    }
     state.text().set(std::move(text));
+}
+
+}  // namespace
+
+void pasteField(forms::FieldState& state, std::string text, render::NumericLocale const& locale) {
+    state.userWrite([&] { takePasted(state, std::move(text), locale); });
 }
 
 std::string fieldText(forms::FieldState& state, std::string_view column, FormatContext const& format,
@@ -1033,6 +1103,10 @@ bool FormGridSource::toggles(Key const& key, std::string_view column) const {
     return state != nullptr && state->spec().kind == forms::FieldKind::Boolean;
 }
 
+GridSource::Typing FormGridSource::typing(Key const& key, std::string_view column) const {
+    return detail::typingOf(field(key, column));
+}
+
 bool FormGridSource::readOnly(Key const& key, std::string_view column) const {
     GridColumn const* const declared = columnOf(column);
     bool overlay = false;
@@ -1068,6 +1142,11 @@ void FormGridSource::setSpans(std::function<std::vector<CellSpan>(forms::RowStat
     _coverage.reset();
 }
 
+std::size_t FormGridSource::draftUnit(Key const& key, std::string_view column) const {
+    forms::FieldState const* const state = field(key, column);
+    return state == nullptr ? 0 : state->unit().peek();
+}
+
 std::string FormGridSource::draft(Key const& key, std::string_view column) const {
     forms::FieldState const* const state = field(key, column);
     return state == nullptr ? std::string{} : _form->runtime().untracked([&] { return state->draft(); });
@@ -1097,7 +1176,7 @@ std::string FormGridSource::copied(Key const& key, std::string_view column) cons
 
 void FormGridSource::pasted(Key const& key, std::string_view column, std::string text) {
     if (forms::FieldState* const state = field(key, column)) {
-        detail::pasteField(*state, std::move(text));
+        detail::pasteField(*state, std::move(text), _format.numeric);
     }
 }
 
@@ -1112,7 +1191,7 @@ std::optional<std::string> FormGridSource::error(Key const& key, std::string_vie
 
 void FormGridSource::write(Key const& key, std::string_view column, std::string draft) {
     if (forms::FieldState* const state = field(key, column)) {
-        state->text().set(std::move(draft));
+        state->userWrite([&] { state->text().set(std::move(draft)); });
     }
 }
 
@@ -1126,6 +1205,10 @@ void FormGridSource::committed() {
 void FormGridSource::editorOpened(Key const& key, std::string_view column) {
     if (forms::FieldState* const state = field(key, column)) {
         _openedUnit = state->unit().peek();
+        _form->runtime().untracked([&] {
+            _openedModified = _form->modified(state->path());
+            _openedLoads = _form->loadGeneration();
+        });
         state->openOptions();
     }
 }
@@ -1138,6 +1221,11 @@ void FormGridSource::editorCancelled(Key const& key, std::string_view column, st
     // The unit first: the draft is text in the unit it was entered in.
     if (state->unit().peek() != _openedUnit && _openedUnit < state->spec().units.size()) {
         state->switchUnit(_openedUnit);
+    }
+    // A record loaded while the editor was open replaced what it opened on: that is what a cancel goes back to.
+    if (!_openedModified && _form->runtime().untracked([&] { return _form->loadGeneration(); }) != _openedLoads) {
+        revertCell(key, column);
+        return;
     }
     state->text().set(std::move(kept));
 }
@@ -1214,6 +1302,7 @@ bool FormGridSource::removeRows(std::span<Key const> keys) {
     _removed = array.removeRows(numbers);
     _rows->sync();
     _afterRemove = array.snapshot();
+    _removedRecord = _form->runtime().untracked([&] { return _form->recordGeneration(); });
     return _form->runtime().untracked(
         [&] { return std::ranges::any_of(_removed, [](forms::RemovedRow const& row) { return !row.row->blank(); }); });
 }
@@ -1221,7 +1310,9 @@ bool FormGridSource::removeRows(std::span<Key const> keys) {
 void FormGridSource::undoRemove() {
     forms::FieldState& array = _rowsSource->array();
     std::vector<forms::RemovedRow> rows = std::exchange(_removed, {});
-    if (rows.empty() || array.snapshot() != _afterRemove) {
+    // The form holds another record since, whose list only looks the same.
+    if (rows.empty() || _form->runtime().untracked([&] { return _form->recordGeneration(); }) != _removedRecord ||
+        array.snapshot() != _afterRemove) {
         return;
     }
     array.restoreRows(std::move(rows));
@@ -1296,6 +1387,9 @@ std::optional<std::pair<table::Cell, table::TableColumn>> FormGridSource::filter
         return std::pair{detail::perRowCell(*state), shown};
     }
     shown.info = table::ColumnInfo{.id = std::string{column}, .kind = detail::columnKindOf(state->spec())};
+    if (declared != nullptr) {
+        shown.display = declared->display;
+    }
     return std::pair{detail::memberCell(*state, shown.info.kind), shown};
 }
 
@@ -1318,6 +1412,12 @@ forms::FieldState* FormGridSource::memberOf(GridColumn const& column, forms::Row
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): applies each column's overlay to each row's member in one pass over the rows; the places, entry unit, options and placeholder steps read the same row state
 void FormGridSource::applyOverlays() {
+    if (std::uint64_t const generation = _form->loadGeneration(); generation != _unitGeneration) {
+        // A load puts a field back to its entry unit; one the user changed keeps the unit they left it in.
+        _form->runtime().untracked(
+            [&] { std::erase_if(_unitApplied, [this](auto const& entry) { return !_form->modified(entry.first); }); });
+        _unitGeneration = generation;
+    }
     // Forget the units applied to members of rows that are gone: a reload builds every row anew.
     if (!_unitApplied.empty()) {
         std::unordered_set<std::string> present;
@@ -1529,7 +1629,10 @@ forms::FieldState* FixedGridSource::field(Key const& key, std::string_view colum
 
 std::string FixedGridSource::label(Key const& key) const {
     Expanded const* const row = expandedOf(key);
-    return row == nullptr ? std::string{} : row->row->label;
+    if (row == nullptr) {
+        return {};
+    }
+    return row->row->labelNow ? row->row->labelNow() : row->row->label;
 }
 
 Node FixedGridSource::editor(Key const& key, std::string_view column) {
@@ -1543,6 +1646,10 @@ Node FixedGridSource::editor(Key const& key, std::string_view column) {
 bool FixedGridSource::toggles(Key const& key, std::string_view column) const {
     forms::FieldState const* const state = field(key, column);
     return state != nullptr && state->spec().kind == forms::FieldKind::Boolean;
+}
+
+GridSource::Typing FixedGridSource::typing(Key const& key, std::string_view column) const {
+    return detail::typingOf(field(key, column));
 }
 
 bool FixedGridSource::readOnly(Key const& key, std::string_view column) const {
@@ -1574,6 +1681,11 @@ bool FixedGridSource::spanning() const {
     });
 }
 
+std::size_t FixedGridSource::draftUnit(Key const& key, std::string_view column) const {
+    forms::FieldState const* const state = field(key, column);
+    return state == nullptr ? 0 : state->unit().peek();
+}
+
 std::string FixedGridSource::draft(Key const& key, std::string_view column) const {
     forms::FieldState const* const state = field(key, column);
     return state == nullptr ? std::string{} : _rt->untracked([&] { return state->draft(); });
@@ -1592,7 +1704,9 @@ std::string FixedGridSource::text(Key const& key, std::string_view column) const
         return {};
     }
     static_cast<void>(_formatVersion.get());
-    return detail::fieldText(*state, column, _format);
+    auto const declared = std::ranges::find(_columns, column, &GridColumn::id);
+    return detail::fieldText(*state, column, _format,
+                             declared != _columns.end() ? declared->display : table::ColumnDisplay{});
 }
 
 std::string FixedGridSource::copied(Key const& key, std::string_view column) const {
@@ -1602,7 +1716,7 @@ std::string FixedGridSource::copied(Key const& key, std::string_view column) con
 
 void FixedGridSource::pasted(Key const& key, std::string_view column, std::string text) {
     if (forms::FieldState* const state = field(key, column)) {
-        detail::pasteField(*state, std::move(text));
+        detail::pasteField(*state, std::move(text), _format.numeric);
     }
 }
 
@@ -1617,7 +1731,7 @@ std::optional<std::string> FixedGridSource::error(Key const& key, std::string_vi
 
 void FixedGridSource::write(Key const& key, std::string_view column, std::string draft) {
     if (forms::FieldState* const state = field(key, column)) {
-        state->text().set(std::move(draft));
+        state->userWrite([&] { state->text().set(std::move(draft)); });
     }
 }
 
@@ -1630,6 +1744,10 @@ void FixedGridSource::committed() {
 void FixedGridSource::editorOpened(Key const& key, std::string_view column) {
     if (forms::FieldState* const state = field(key, column)) {
         _openedUnit = state->unit().peek();
+        _form->runtime().untracked([&] {
+            _openedModified = _form->modified(state->path());
+            _openedLoads = _form->loadGeneration();
+        });
         state->openOptions();
     }
 }
@@ -1642,6 +1760,11 @@ void FixedGridSource::editorCancelled(Key const& key, std::string_view column, s
     // The unit first: the draft is text in the unit it was entered in.
     if (state->unit().peek() != _openedUnit && _openedUnit < state->spec().units.size()) {
         state->switchUnit(_openedUnit);
+    }
+    // A record loaded while the editor was open replaced what it opened on: that is what a cancel goes back to.
+    if (!_openedModified && _form->runtime().untracked([&] { return _form->loadGeneration(); }) != _openedLoads) {
+        revertCell(key, column);
+        return;
     }
     state->text().set(std::move(kept));
 }
@@ -1743,6 +1866,10 @@ std::span<FixedRow const> FixedGridSource::rowsOf(Part const& part) {
 forms::FieldSpec const* FixedGridSource::specAt(std::span<forms::FieldSpec const> fields, std::string_view path) {
     forms::FieldSpec const* found = nullptr;
     while (!path.empty()) {
+        // Below a list there are its rows, each with the members: a path without a row names none.
+        if (found != nullptr && found->kind == forms::FieldKind::ObjectArray) {
+            return nullptr;
+        }
         std::size_t const dot = path.find('.');
         std::string_view const name = path.substr(0, dot);
         path = dot == std::string_view::npos ? std::string_view{} : path.substr(dot + 1);

@@ -17,11 +17,13 @@ QtObject {
         if (!window || !popup.parent)
             return
         const length = Math.max(popup.width, popup.implicitWidth)
+        // In the window's own coordinates throughout: the trigger may stand in a page drawn at another scale.
         const origin = trigger.mapToItem(null, 0, 0).x
+        const across = trigger.mapToItem(null, trigger.width, 0).x - origin
         const mirrored = trigger.LayoutMirroring.enabled
-        const startsAt = mirrored ? origin + trigger.width - length : origin
+        const startsAt = mirrored ? origin + across - length : origin
         const fits = startsAt >= 0 && startsAt + length <= window.width
-        const endsAt = mirrored ? origin : origin + trigger.width - length
-        popup.x = (fits ? startsAt : endsAt) - popup.parent.mapToItem(null, 0, 0).x
+        const endsAt = mirrored ? origin : origin + across - length
+        popup.x = popup.parent.mapFromItem(null, fits ? startsAt : endsAt, 0).x
     }
 }

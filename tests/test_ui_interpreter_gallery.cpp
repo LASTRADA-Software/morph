@@ -49,13 +49,14 @@ TEST_CASE("gallery: an unbound tabs node's selected is the user's pick, else its
     CHECK(h.backend.prop(bar, "selected") == "1");
 }
 
-// Mutation: read the first tab's empty id as a name (the value then reads `""`).
-TEST_CASE("gallery: a tabs node whose tabs have no ids has no selected tab to name", "[ui][interpreter]") {
-    Harness h;
-    auto const screen = h.mount(R"({
+// Mutation: load it (no selected tab could be named).
+TEST_CASE("gallery: a tabs node that names its selected tab needs ids on its tabs", "[ui][interpreter]") {
+    auto const loaded = ui::loadDocumentText(R"({
       "vocab": "ui/1", "id": "anonymous",
-      "view": { "kind": "tabs", "id": "t", "tabs": [ { "label": "One", "children": [ { "kind": "spacer" } ] } ] } })");
-    CHECK(ui::testing::readJson(*screen, R"({ "ref": "t.selected" })") == "null");
+      "view": { "kind": "tabs", "id": "t", "tabs": [ { "label": "One", "children": [ { "kind": "spacer" } ] } ] } })",
+                                             ui::LoadOptions{});
+    REQUIRE_FALSE(loaded);
+    CHECK(loaded.error().path == "/view/tabs/0");
 }
 
 // Mutation: report a bound value that names no tab on every read (the count is then 2 after the second write).
@@ -389,8 +390,9 @@ TEST_CASE("gallery: a list entry's content of several nodes is drawn as a column
     }));
 }
 
-// Mutation: let a segmented select with nothing chosen step from its first option (Right then picks `b`).
-TEST_CASE("gallery: a segmented select steps only from a chosen option, and not past either end",
+// Mutation: let a segmented select with nothing chosen step from its first option (Right then picks `b`), or nowhere
+// (the keyboard can never set it).
+TEST_CASE("gallery: a segmented select with nothing chosen takes its first option on Right and its last on Left",
           "[ui][interpreter]") {
     Harness h;
     auto const screen = h.mount(R"({
@@ -398,7 +400,6 @@ TEST_CASE("gallery: a segmented select steps only from a chosen option, and not 
       "state": { "picked": { "type": "string?", "init": null } },
       "view": { "kind": "column", "children": [
         { "kind": "text", "testId": "picked", "text": { "fn": "coalesce", "args": [ { "ref": "picked" }, "-" ] } },
-        { "kind": "button", "testId": "first", "label": "first", "onClick": [ { "set": "picked", "value": "a" } ] },
         { "kind": "button", "testId": "stray", "label": "stray", "onClick": [ { "set": "picked", "value": "z" } ] },
         { "kind": "select", "testId": "seg", "label": "Show", "style": "segmented",
           "options": { "lit": [ "a", "b" ] }, "selected": { "ref": "picked" },
@@ -406,18 +407,16 @@ TEST_CASE("gallery: a segmented select steps only from a chosen option, and not 
     int const segments = h.byTestId("Select", "seg");
     CHECK(h.backend.press(segments, "Right"));
     h.settle();
-    CHECK(h.text("picked") == "-");
-    h.backend.click(h.byTestId("Button", "first"));
-    h.settle();
+    CHECK(h.text("picked") == "a");
     CHECK(h.backend.press(segments, "Left"));
     h.settle();
     CHECK(h.text("picked") == "a");
-    // A selected key no option has steps nowhere.
+    // A selected key no option has marks none.
     h.backend.click(h.byTestId("Button", "stray"));
     h.settle();
-    CHECK(h.backend.press(segments, "Right"));
+    CHECK(h.backend.press(segments, "Left"));
     h.settle();
-    CHECK(h.text("picked") == "z");
+    CHECK(h.text("picked") == "b");
 }
 
 // Mutation: let chooseMenuEntry run a disabled entry (the log then reads `off`).

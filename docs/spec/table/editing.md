@@ -98,8 +98,8 @@ over `rows` does: a grid of specimens grouped by sample is one declaration.
 
 A grid's column names a member of the row type: `{"id": "mass", "field": "mass"}`. The member's `FieldSpec`
 gives the column its kind, its places, its units, its options and its bounds, so a grid needs no column
-declaration beyond layout. A column without `field` is a display column: its `cell` or `value` expression is
-read in the row's scope and it takes no edit.
+declaration beyond layout. A column without `field` is a display column: its `value` expression is read in
+the row's scope and it takes no edit. A grid's column draws a control or a value, so the loader refuses `cell` on it.
 
 **Per row.** A column's field part may be an expression in the row's scope, naming a different member per row:
 `{"field": {"if": [{"ref": "row.isChoice"}, "choice", "amount"]}}`. A row type that holds a value
@@ -119,6 +119,11 @@ row's places and unit from its exact value, never from text rounded to the field
 ([`../forms/engine.md`](../forms/engine.md)). The display-only
 keys (`rounding`, `padPlaces`, `grouping`, `empty`, `labels`, `date`) keep their meaning on a grid; they are the
 column's, so `labels` are not read per row.
+
+A column's `width`, `align`, `valign`, `role`, `wrap`, `shrink` and `locked`, and the grid's `showHeader`, work as a
+table's do. A grid takes no `rowTone`, `rowLabel`, `pageSize`, `page` or `empty`, and `columns` written as an
+expression is refused on a grid and on a model's table: the loader says so instead of ignoring them. The automatic grid
+leaves out a row member marked `x-hidden`.
 
 ### Derived values
 
@@ -274,6 +279,15 @@ struct TableColumn {
   ([Walking](#walking)), so entering a column of a sorted table continues down the rows that were below, and
   does not follow the edited row.
 
+**A commit sent as several calls.** A row's edits can go out as more than one call. Each call's reply settles the cells
+it carried: the saved ones lose their draft at once, and only the cells of a refused call are sent again with the next
+commit, together with the ones changed since. A reply that renames the row is followed by the calls after it. A refusal
+marks the value that was sent; a draft typed since keeps its own error. A cell whose save failed for a reason of the
+connection is sent again with the same value. The text of an internal failure is logged and a general sentence shown.
+
+**A frozen cell.** The column that `EditInfo::readonly` names is asked for with every page, shown or not, and it must
+be a `Bool` column of the table or the registration is refused.
+
 ## The cell
 
 ### The editor
@@ -290,6 +304,14 @@ smaller frame.
 - **Nullable numbers** are blank: a blank optional cell is no value and is left out of its row object, as the
   forms engine encodes it. `Delete` on a focused cell makes it blank.
 
+A slider's draft is a position in canonical spelling whatever the locale, so a slider's cell copies and pastes its
+number in the user's locale and reads it back from it. A column's unit is kept through a round of derived values. A
+summary row shows no edit mark: a slot a data row left takes its marks with it.
+
+**What typing on a cell does** follows its field's kind (`GridSource::typing`): a character opens a text cell's editor
+in place of its value, opens a date cell's editor with that character typed, and picks the option a choice cell's key
+names. Escape in a cell with no open editor is not the grid's: it goes on to the dialog around the grid.
+
 ### Entering and leaving
 
 | Gesture | Effect |
@@ -304,6 +326,16 @@ smaller frame.
 | Focus leaving the table | Commits |
 
 A cell that is read-only opens no editor; typing on it says so in the status line.
+
+**A draft has a unit.** What the editor of a quantity cell holds is a text and
+the unit it was entered in, and both are kept with the draft (`HeldDraft::unit`),
+restored by a cancel, and compared by a commit: `5 g` after `5 kg` is a change.
+A second activation of the open cell, a double click in its text, does not start
+the edit anew. A cell whose column the layout hides takes no typing, paste or
+clear.
+
+Tab past the last cell and Shift+Tab before the first leave the grid for the next control the person can reach: one in
+a closed collapsible, a collapsed panel or a hidden tab is passed over.
 
 ### Validation
 
@@ -341,6 +373,9 @@ row's header draws the row's modified mark while any of its cells does.
 - In a model's table a cell is modified from its commit until the window next fetches its row.
 - "Revert cell" in the cell's menu restores the loaded value (`FormSession::revert(path)`); "Revert row" restores
   the row's. The element values `modifiedCount` and `errorCount` count such cells, and `modifiedRows` the rows.
+
+"Revert cell" and "Revert row" are offered where the source can revert (`GridSource::reverts`): a grid of a form, not a
+model's table, whose cells are saved one by one.
 
 ## Walking
 
@@ -407,6 +442,9 @@ A grid of a form adds and removes rows of its field.
 
 Rows of a model's table are added and removed by the application's actions, through its menu entries
 ([`table.md`](table.md#the-applications-menu-entries)).
+
+"Undo" of a deletion puts rows back only into the record they were taken from. A filter that leaves no row leaves no
+row focused, so a key acts on none. A selection whose corner is filtered out or whose column is hidden is cleared.
 
 ## Layouts
 

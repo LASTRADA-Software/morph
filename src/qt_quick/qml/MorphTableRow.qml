@@ -55,6 +55,8 @@ MorphWidget {
     // row it now shows, and is striped by the view row's parity, not by its place among the children.
     property int viewRow: -1
     onViewRowChanged: {
+        if (root.viewRow < 0)
+            root.forgetHeight()
         if (root.viewRow >= 0) {
             root.alternate = root.viewRow % 2 === 1
             root.schedulePlace()
@@ -116,6 +118,22 @@ MorphWidget {
     // The table's `windowEpoch` when `measuredHeight` was measured, or -1 when it was measured before the mount laid the
     // columns out.
     property int measuredEpoch: 0
+    // The columns whose cells were measured for `measuredHeight`, in order.
+    property string measuredCells: ""
+    // The table's layout of the row (`MorphTable.layoutRows`): the column window its height was last taken in (-1 for
+    // none), that height, what was measured for it and over which cells, and the least height it keeps while that window
+    // stays. A row given another key keeps nothing of the record it showed before.
+    property int keptEpoch: -1
+    property real keptHeight: 0
+    property real keptMeasured: 0
+    property string keptCells: ""
+    property real keptFloor: 0
+    onRowKeyChanged: root.forgetHeight()
+    function forgetHeight() {
+        root.keptEpoch = -1
+        if (root.table)
+            root.table.scheduleRows()
+    }
     onMeasuredEpochChanged: {
         if (root.table)
             root.table.scheduleRows()
@@ -275,6 +293,11 @@ MorphWidget {
         return column
     }
 
+    // Where the leading strip starts (the select box, or the row's header in a table that selects cells): it stays at
+    // the view's edge with the pinned columns, and at the row's start without any.
+    readonly property real leadStart: root.table && !root.heading && root.table.arranged && root.table.pinnedShown > 0
+                                      ? root.table.scrollX : 0
+
     // The column of the cell under `x`, in the row's own coordinates: by the window over a source the mount lays out,
     // a pinned column before the scrolled ones under it, else by the table's widths; -1 for none.
     function columnAt(x: real): int {
@@ -282,6 +305,9 @@ MorphWidget {
         if (!table)
             return -1
         if (table.arranged) {
+            // The strip that stands beside the pinned columns covers what scrolls under it.
+            if (x < root.leadStart + table.lead)
+                return -1
             for (let place = 0; place < table.windowColumns.length; ++place) {
                 const entry = table.windowColumns[place]
                 const left = table.lead + entry.offset + (place < table.pinnedShown ? table.scrollX : 0)
@@ -302,7 +328,10 @@ MorphWidget {
     function openCellMenu(x: real) {
         if (!root.table || !root.table.hasCellMenu || root.heading || root.summary)
             return
-        const column = root.columnAt(x)
+        // A covered column's cell is not shown: the spanning cell's own row answers for it.
+        if (root.coveredColumns.indexOf(root.columnAt(x)) >= 0)
+            return
+        const column = root.clickedColumn(x, false)
         if (column < 0)
             return
         if (root.table.sourceRows && !root.holdsFocus(root.Window.activeFocusItem))
@@ -487,6 +516,9 @@ MorphWidget {
         }
     }
 
+    // The cells drawn dim now, as their value is being saved, computed again or only the last known one.
+    property var dimmedCells: []
+
     // Each placed cell in its column (`table.columnSlot`); a pooled cell (no column, hidden by C++) is left where it is.
     function placeWindowed() {
         const table = root.table
@@ -494,9 +526,11 @@ MorphWidget {
         const insetY = Theme.tableCellPaddingY
         const measure = !table.allOneLine
         const placed = []
+        const measuredColumns = []
         const marks = []
         const accents = []
         const marked = []
+        const dimmedNow = []
         let tallest = 0
         for (let i = 0; i < cells.children.length; ++i) {
             const cell = cells.children[i]
@@ -521,29 +555,36 @@ MorphWidget {
                 cell.x = left + inset
             }
             cell.z = pinned ? 1 : 0
-            const accent = root.accentOf(column)
-            const loaded = root.loadOf(column)
+            // A cell a span covers is hidden, and so are its marks.
+            const accent = cell.visible ? root.accentOf(column) : null
+            const loaded = cell.visible ? root.loadOf(column) : 0
             // A value that could not be read draws the error mark in place of its text, as a failed load does.
             const load = loaded !== 0 ? loaded : accent && accent.invalid ? 2 : 0
             // Assigning the opacity replaces the cell's own binding, which dims a stale field, so a cell shown again
             // gets it back; a cell that was never hidden keeps the binding it has.
+            const cellMark = root.cellMarks[String(column)] ?? null
+            const dimmed = cellMark !== null && (cellMark.muted || cellMark.stale)
             if (load !== 0)
                 cell.opacity = 0
-            else if (cell.opacity === 0)
+            else if (dimmed)
+                cell.opacity = cellMark.muted ? Theme.mutedOpacity : Theme.staleOpacity
+            else if (cell.opacity === 0 || root.dimmedCells.indexOf(cell) >= 0)
                 cell.opacity = cell.stale !== undefined ? Qt.binding(() => cell.stale ? Theme.staleOpacity : 1.0) : 1
+            if (dimmed && load === 0)
+                dimmedNow.push(cell)
             root.quietCell(cell, load !== 0)
             if (load !== 0)
-                marks.push({"x": left + inset, "width": room, "load": load, "align": across, "pinned": pinned,
+                marks.push({"x": (pinned ? slot.offset : left) + inset, "width": room, "load": load, "align": across, "pinned": pinned,
                             "tip": loaded === 0 && accent ? accent.tooltip : ""})
             if (accent && (accent.tone >= 0 || accent.tooltip !== "" || accent.detail))
                 accents.push({"x": left, "offset": slot.offset, "width": slotWidth, "column": column,
                               "tone": accent.tone, "tooltip": accent.tooltip, "detail": accent.detail,
+                              "turn": accent.turn ?? 0,
                               "pinned": pinned})
-            const cellMark = root.cellMarks[String(column)] ?? null
             if (cellMark && cell.visible)
-                marked.push({"x": left, "width": slotWidth, "column": column, "readOnly": cellMark.readOnly,
-                             "modified": cellMark.modified, "error": cellMark.error,
-                             "muted": cellMark.muted || cellMark.stale})
+                marked.push({"x": pinned ? slot.offset : left, "pinned": pinned, "width": slotWidth,
+                             "column": column, "readOnly": cellMark.readOnly,
+                             "modified": cellMark.modified, "error": cellMark.error})
             if (cell.textAlign !== undefined && !cell.ownAlign)
                 cell.textAlign = across === 3 ? Qt.AlignRight : across === 2 ? Qt.AlignHCenter : Qt.AlignLeft
             if (cell.singleLine !== undefined)
@@ -555,14 +596,31 @@ MorphWidget {
             if (measure && cell.visible && !spanning) {
                 ++table.rowMeasures
                 tallest = Math.max(tallest, cell.implicitHeight)
+                measuredColumns.push(column)
             }
             placed.push(cell)
         }
+        root.dimmedCells = dimmedNow
         const own = measure ? tallest + 2 * insetY : table.oneLineRowHeight
+        root.measuredCells = measuredColumns.sort((a, b) => a - b).join(",")
         root.measuredEpoch = table.arranged ? table.windowEpoch : -1
         root.measuredHeight = Math.max(own, root.backgroundItem ? root.backgroundItem.implicitHeight : 0)
         cells.implicitWidth = table.columnsWidth
         cells.implicitHeight = root.measuredHeight
+        root.placeDown(placed)
+        if (JSON.stringify(marks) !== JSON.stringify(root.loadMarks))
+            root.loadMarks = marks
+        if (JSON.stringify(accents) !== JSON.stringify(root.accentMarks))
+            root.accentMarks = accents
+        if (JSON.stringify(marked) !== JSON.stringify(root.cellMarkSlots))
+            root.cellMarkSlots = marked
+        root.placeBackdrop()
+    }
+
+    // Places cells over a source down the row, by the height it has now: what a height the table gave it asks for, since
+    // nothing across the row or in the cells' own sizes follows it.
+    function placeDown(placed: var) {
+        const insetY = Theme.tableCellPaddingY
         const space = Math.max(0, (root.height > 0 ? root.height : root.measuredHeight) - 2 * insetY)
         for (const cell of placed) {
             const down = cell.measuredIndex < root.columns.length ? root.columns[cell.measuredIndex].valign : 2
@@ -573,12 +631,15 @@ MorphWidget {
             const spare = deep - cell.height
             cell.y = insetY + (down === 3 ? spare : down === 2 ? Math.floor(spare / 2) : 0)
         }
-        if (JSON.stringify(marks) !== JSON.stringify(root.loadMarks))
-            root.loadMarks = marks
-        if (JSON.stringify(accents) !== JSON.stringify(root.accentMarks))
-            root.accentMarks = accents
-        if (JSON.stringify(marked) !== JSON.stringify(root.cellMarkSlots))
-            root.cellMarkSlots = marked
+    }
+    function placeDownAgain() {
+        const placed = []
+        for (let i = 0; i < cells.children.length; ++i) {
+            const cell = cells.children[i]
+            if (cell !== root.pinnedBackdrop && cell.measuredIndex !== undefined && root.table.columnSlot(cell.measuredIndex))
+                placed.push(cell)
+        }
+        root.placeDown(placed)
         root.placeBackdrop()
     }
 
@@ -597,6 +658,12 @@ MorphWidget {
             Rectangle {
                 anchors.fill: parent
                 color: root.scheme.surface
+            }
+            // A press on what the pinned cells leave free stops here, not at a control of a scrolled cell beneath; the
+            // row's own handlers hear it all the same.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
             }
             Loader {
                 id: backdropLoader
@@ -658,8 +725,8 @@ MorphWidget {
             return
         root.pinnedBackdrop.visible = shown
         if (shown) {
-            root.pinnedBackdrop.x = table.lead + table.scrollX
-            root.pinnedBackdrop.width = table.pinnedEdge
+            root.pinnedBackdrop.x = root.leadStart
+            root.pinnedBackdrop.width = table.lead + table.pinnedEdge
             root.pinnedBackdrop.height = root.height
         }
     }
@@ -690,8 +757,6 @@ MorphWidget {
                                                     : root.columns[cell.measuredIndex].align === 2 ? 0.5 : 0) : 0)
         }
         root.placeBackdrop()
-        if (root.loadMarks.some(mark => mark.pinned))
-            root.place()
     }
     Connections {
         target: root.table
@@ -708,8 +773,12 @@ MorphWidget {
     // A height change while placing is the placing's own (the row's implicit height follows its cells), and the
     // placing already reads the new height; placing again for it would only repeat the pass.
     onHeightChanged: {
-        if (root.table && root.table.sourceRows && !root.placing)
+        if (!root.table || !root.table.sourceRows || root.placing)
+            return
+        if (root.heading)
             root.place()
+        else
+            root.placeDownAgain()
     }
 
     Connections {
@@ -721,7 +790,13 @@ MorphWidget {
             root.placeForTable()
         }
     }
-    onWidthsChanged: placeForTable()
+    // With the column window's own changes, over a source: the table works its widths out again for each of them.
+    onWidthsChanged: {
+        if (root.overSource)
+            root.schedulePlace()
+        else
+            root.placeForTable()
+    }
     onHeadingChanged: {
         placeForTable()
         recount()
@@ -838,6 +913,16 @@ MorphWidget {
         z: 3
         color: Theme.tableLocked
     }
+    // The row a linked view highlights: a frame, so that it shows beside a selection, a tone or a busy mark.
+    Rectangle {
+        objectName: "highlightFrame"
+        visible: root.table !== null && root.viewRow >= 0 && root.table.highlightedRow === root.viewRow
+        anchors.fill: parent
+        z: 3
+        color: "transparent"
+        border.width: 2
+        border.color: root.scheme.accent
+    }
     // A summary row's surface, over its background and under nothing it draws: translucent, so cells read through.
     Rectangle {
         objectName: "summaryFill"
@@ -943,8 +1028,8 @@ MorphWidget {
             readonly property bool focusedCell: root.current && root.table !== null
                                                 && root.table.focusedColumnIndex === modelData.column
             objectName: "cellAccent" + modelData.column
-            // A pinned slot is placed in the backdrop, which follows the sideways scroll itself.
-            x: modelData.pinned ? modelData.offset : modelData.x
+            // A pinned slot is placed in the backdrop, which follows the sideways scroll itself and starts at the strip.
+            x: modelData.pinned ? (root.table ? root.table.lead : 0) + modelData.offset : modelData.x
             width: modelData.width
             height: root.height
             Rectangle {
@@ -979,9 +1064,11 @@ MorphWidget {
                 running: accentMark.modelData.detail && (accentMark.hovered || accentMark.focusedCell)
                 onTriggered: root.fire("cellDetail", {"column": accentMark.modelData.column})
             }
-            ToolTip.visible: accentMark.modelData.tooltip !== "" && (accentMark.hovered || accentMark.focusedCell)
-            ToolTip.delay: accentMark.focusedCell ? 0 : Application.styleHints.mousePressAndHoldInterval
-            ToolTip.text: accentMark.modelData.tooltip
+            MorphLazyTip {
+                shown: accentMark.modelData.tooltip !== "" && (accentMark.hovered || accentMark.focusedCell)
+                delay: accentMark.focusedCell ? 0 : Application.styleHints.mousePressAndHoldInterval
+                text: accentMark.modelData.tooltip
+            }
             // The cell names itself; its slot carries only the tooltip, and only when there is one.
             Accessible.role: Accessible.ToolTip
             Accessible.name: accentMark.modelData.tooltip
@@ -996,15 +1083,13 @@ MorphWidget {
     }
 
     // A read-only cell's wash, under the cells; a modified cell's corner mark and an error outline over them.
-    Repeater {
-        objectName: "cellMarks"
-        model: root.cellMarkSlots
-        delegate: Item {
+    Component {
+        id: cellMarkSlot
+        Item {
             id: cellMark
             required property var modelData
             objectName: "cellMark" + modelData.column
             x: modelData.x
-            z: 2
             width: modelData.width
             height: root.height
             Rectangle {
@@ -1030,7 +1115,6 @@ MorphWidget {
                 border.width: 1
                 border.color: root.scheme.error
             }
-            opacity: modelData.muted ? Theme.mutedOpacity : 1.0
         }
     }
 
@@ -1057,16 +1141,15 @@ MorphWidget {
     }
 
     // A cell not loaded draws a rounded bar; one that failed, an error mark; each 3 em wide in its column's alignment.
-    Repeater {
-        model: root.loadMarks
-        delegate: Item {
+    Component {
+        id: loadMarkSlot
+        Item {
             id: mark
             required property var modelData
             readonly property real markWidth: Math.min(3 * Theme.bodyFont.pixelSize, modelData.width)
             objectName: modelData.load === 2 ? "failedMark" : "unloadedMark"
             x: modelData.x + (modelData.align === 3 ? modelData.width - markWidth
                                                     : modelData.align === 2 ? (modelData.width - markWidth) / 2 : 0)
-            z: 2
             width: markWidth
             height: root.height
             Rectangle {
@@ -1097,9 +1180,53 @@ MorphWidget {
                 HoverHandler {
                     id: failedHover
                 }
-                ToolTip.visible: failedHover.hovered
-                ToolTip.text: mark.modelData.tip ? mark.modelData.tip : "Could not be loaded"
+                MorphLazyTip {
+                    shown: failedHover.hovered
+                    text: mark.modelData.tip ? mark.modelData.tip : "Could not be loaded"
+                }
             }
+        }
+    }
+
+    // The marks of the scrolled cells, cut off where the pinned columns begin to cover them, and the marks of the
+    // pinned cells, which stay with them as the row scrolls sideways.
+    readonly property real pinnedStart: root.table ? root.table.lead + root.table.scrollX : 0
+    readonly property real pinnedCover: !root.heading && root.table && root.table.arranged && root.table.pinnedShown > 0
+                                        ? root.table.pinnedEdge : 0
+    Item {
+        objectName: "scrolledMarks"
+        z: 2
+        x: root.pinnedCover > 0 ? root.pinnedStart + root.pinnedCover : 0
+        width: Math.max(0, root.width - x)
+        height: root.height
+        clip: root.pinnedCover > 0
+        Item {
+            x: -parent.x
+            Repeater {
+                model: root.cellMarkSlots.filter(mark => !mark.pinned)
+                delegate: cellMarkSlot
+            }
+            Repeater {
+                model: root.loadMarks.filter(mark => !mark.pinned)
+                delegate: loadMarkSlot
+            }
+        }
+    }
+    Item {
+        objectName: "pinnedMarks"
+        z: 2
+        x: root.pinnedStart
+        width: root.pinnedCover
+        height: root.height
+        clip: true
+        visible: root.pinnedCover > 0
+        Repeater {
+            model: root.cellMarkSlots.filter(mark => mark.pinned)
+            delegate: cellMarkSlot
+        }
+        Repeater {
+            model: root.loadMarks.filter(mark => mark.pinned)
+            delegate: loadMarkSlot
         }
     }
 
@@ -1108,8 +1235,8 @@ MorphWidget {
     CheckBox {
         id: selectBox
         objectName: "selectBox"
-        visible: root.table && !root.heading ? root.table.selectColumn : false
-        x: Math.floor(((root.table ? root.table.lead : 0) - width) / 2)
+        visible: root.table && !root.heading && !root.summary ? root.table.selectColumn : false
+        x: root.leadStart + Math.floor(((root.table ? root.table.lead : 0) - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
         padding: 0
         indicator: MorphCheckIndicator {
@@ -1126,8 +1253,50 @@ MorphWidget {
         nextCheckState: function() {
             return checkState
         }
-        onClicked: root.fire("tap", {"ctrl": true})
+        // A click leaves the focus with the table, as a click on the row does: the box would otherwise keep it when the
+        // row is scrolled away.
+        focusPolicy: Qt.TabFocus
+        onClicked: {
+            if (root.table && !visualFocus)
+                root.table.forceActiveFocus(Qt.MouseFocusReason)
+            root.fire("tap", {"ctrl": true})
+        }
         Accessible.name: root.accessibleName
+    }
+
+    // The cell a point in the row's coordinates lies on, the uppermost of two; null for none. Untyped, because the items
+    // are a cell's own, of any type.
+    function cellUnder(x: real, y: real): var {
+        let found = null
+        let highest = -Infinity
+        for (let i = 0; i < cells.children.length; ++i) {
+            const cell = cells.children[i]
+            if (cell === root.pinnedBackdrop || !cell.visible || cell.z < highest)
+                continue
+            const point = cell.mapFromItem(root, x, y)
+            if (point.x >= 0 && point.x < cell.width && point.y >= 0 && point.y < cell.height) {
+                found = cell
+                highest = cell.z
+            }
+        }
+        return found
+    }
+    // Whether a point in the row's coordinates lies on an enabled control of a cell: a button, a check box, a field, a
+    // link.
+    function onControl(x: real, y: real): bool {
+        let at = root.cellUnder(x, y)
+        let point = at ? at.mapFromItem(root, x, y) : null
+        while (at) {
+            const item = at
+            if (item.enabled && (item.activeFocusOnTab
+                                 || (item.focusPolicy !== undefined && item.focusPolicy !== Qt.NoFocus)))
+                return true
+            const next = at.childAt(point.x, point.y)
+            if (next)
+                point = next.mapFromItem(at, point.x, point.y)
+            at = next
+        }
+        return false
     }
 
     // A click, as the row takes it: by the row's own handler, or by a spanning cell's backdrop, which passes its point
@@ -1138,16 +1307,24 @@ MorphWidget {
         // The backdrop takes a tap in a spanning or covered column; the row's own handler leaves it.
         if (fromRow && root.inSpannedColumn(x))
             return
+        // A click on the select box is the box's own.
+        if (fromRow && selectBox.visible && selectBox.contains(selectBox.mapFromItem(root, Qt.point(x, y))))
+            return
         const held = modifiers & (Qt.ControlModifier | Qt.ShiftModifier)
+        // The second of two quick plain clicks opens the row or the cell; a third is a single click again, and a click
+        // on a control in a cell is that control's and opens nothing.
+        const opens = tapCount === 2 && held === Qt.NoModifier && !root.onControl(x, y)
         // A table that selects cells takes a click on the row's header, the leading strip before the first column, as
         // the row's cells, and a Shift-click on a cell as a rectangle from its focused cell; it selects no row.
         if (root.table && root.table.selectsCells) {
-            if (x < root.table.lead) {
+            if (x >= root.leadStart && x < root.leadStart + root.table.lead) {
+                root.table.takeFocus()
                 root.table.selectRowCells(root.viewRow)
                 return
             }
             const at = root.clickedColumn(x, fromRow)
             if (held === Qt.ShiftModifier && at >= 0) {
+                root.table.takeFocus()
                 root.table.selectCellsTo(root.viewRow, at)
                 return
             }
@@ -1158,20 +1335,17 @@ MorphWidget {
             if (column >= 0) {
                 if (root.table.sourceRows && !root.holdsFocus(root.Window.activeFocusItem))
                     root.table.forceActiveFocus(Qt.MouseFocusReason)
-                root.fire("cellClick", {"column": column, "double": tapCount >= 2 && held === Qt.NoModifier})
+                root.fire("cellClick", {"column": column, "double": opens})
                 // A plain second tap opened the cell; one with a modifier still toggles the row below.
-                if (tapCount >= 2 && held === Qt.NoModifier)
+                if (opens)
                     return
             }
         }
         // Only plain clicks make a double click, so two quick Ctrl-clicks toggle a row twice.
-        if (tapCount >= 2 && held === Qt.NoModifier) {
+        if (opens) {
             root.fire("activate", undefined)
             return
         }
-        // A click on the select box is the box's own.
-        if (fromRow && selectBox.visible && selectBox.contains(selectBox.mapFromItem(root, Qt.point(x, y))))
-            return
         // Over a source the table takes the focus, never the row, which a recycled slot would take away; a
         // Shift-click selects through the mount, from the table's anchor, and any other click makes this row the anchor.
         // Otherwise the row takes the focus unless a control in one of its cells took it with the press.

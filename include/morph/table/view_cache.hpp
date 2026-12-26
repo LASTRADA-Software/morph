@@ -175,11 +175,12 @@ public:
     /// @param levels   Each order level the query reads, with its snapshot's generation.
     /// @param compute  Computes the view over the request's snapshots.
     /// @param newness  How recently @p snapshot was taken, larger for later; 0 when unknown.
+    /// @param units    The registry the view is computed with. An entry computed with another is no hit.
     /// @return The entry, or what the computation refused.
     [[nodiscard]] Found find(ViewKey const& key, std::shared_ptr<RowSnapshot const> const& snapshot,
                              std::span<std::pair<std::string, std::uint64_t> const> levels,
                              std::function<std::expected<ViewComputation, TableError>()> const& compute,
-                             std::uint64_t newness = 0);
+                             std::uint64_t newness = 0, std::shared_ptr<UnitRegistry const> const& units = nullptr);
 
     /// @brief What an entry under @p key counts besides its view: the entry itself and the key, which is held twice.
     /// @param key The view's key.
@@ -206,6 +207,7 @@ private:
         ViewKey key;
         void const* identity = nullptr;
         UnitRegistry const* rules = nullptr;
+        std::shared_ptr<UnitRegistry const> units;
         std::vector<std::pair<std::string, std::uint64_t>> levels;
         std::shared_ptr<RowSnapshot const> snapshot;
         std::uint64_t newness = 0;
@@ -216,6 +218,8 @@ private:
 
     struct Slot {
         std::shared_ptr<ViewEntry const> entry;
+        // Held, so that no later registry has its address.
+        std::shared_ptr<UnitRegistry const> units;
         std::uint64_t newness = 0;
         std::uint64_t order = 0;
         std::size_t bytes = 0;

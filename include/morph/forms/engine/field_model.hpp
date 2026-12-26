@@ -139,6 +139,14 @@ struct ChoiceOption {
     bool operator==(ChoiceOption const& other) const = default;
 };
 
+/// @brief The option a text spells: the one whose literal it is, else the one that holds it as text, else the one
+///        labelled so.
+/// @param options The options.
+/// @param text    The text.
+/// @return The option's JSON literal; `nullopt` when none matches.
+[[nodiscard]] MORPH_API std::optional<std::string> optionSpelled(std::vector<ChoiceOption> const& options,
+                                                                 std::string const& text);
+
 /// @brief Where a Choice's options come from (`x-optionsAction` and its companions).
 struct ChoiceSpec {
     /// @brief The action whose result rows are the options.
@@ -233,6 +241,8 @@ struct FieldSpec {
     /// @brief A Slider's increment (`x-step`), as canonical decimal text; `1` when the schema gives none or one that
     ///        is not positive.
     std::string sliderStep = "1";
+    /// @brief The longest JSON the field's value may have, in bytes; 0 for no bound.
+    std::size_t maxValueBytes = 0;
     /// @brief An Array's item JSON type (`"string"` when undeclared).
     std::string itemType;
     /// @brief An Array's or ObjectArray's `minItems`: the fewest rows it holds, which a grid's row deletion keeps.
@@ -663,6 +673,16 @@ private:
         }
         spec.instanceMinimum = rationalOf(either(raw, prop, "x-minimum"));
         spec.instanceMaximum = rationalOf(either(raw, prop, "x-maximum"));
+        if (spec.computed || spec.derived) {
+            // The server works the value out and judges it itself; the person could not bring it within a bound.
+            spec.minimum.reset();
+            spec.maximum.reset();
+            spec.multipleOf.reset();
+            spec.exactMinimum.reset();
+            spec.exactMaximum.reset();
+            spec.instanceMinimum.reset();
+            spec.instanceMaximum.reset();
+        }
         if (auto const places = unsignedOf(either(raw, prop, "x-decimalPlaces"))) {
             spec.decimalPlaces = static_cast<std::uint32_t>(std::min<std::uint64_t>(*places, math::kMaxDecimalPlaces));
         }
@@ -937,6 +957,14 @@ public:
     /// @brief The top-level fields, in `x-order`.
     /// @return The fields.
     [[nodiscard]] std::span<FieldSpec const> fields() const noexcept { return _fields; }
+
+    /// @brief Bounds the JSON of every top-level field's value (`FieldSpec::maxValueBytes`).
+    /// @param bytes The bound; 0 for none.
+    void boundValues(std::size_t bytes) noexcept {
+        for (FieldSpec& field : _fields) {
+            field.maxValueBytes = bytes;
+        }
+    }
 
     /// @brief The layout groups: the declared `x-layout` groups, then an implicit group of the
     ///        fields none names; without `x-layout`, one implicit group of every field.

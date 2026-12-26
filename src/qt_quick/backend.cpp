@@ -46,6 +46,8 @@ bool Backend::copyText(std::string_view text) {
     return true;
 }
 
+std::string Backend::chordText(std::string_view chord) const { return detail::toUtf8(detail::chordText(chord)); }
+
 std::optional<std::string> Backend::pasteText() {
     QClipboard const* const clipboard = QGuiApplication::clipboard();
     if (clipboard == nullptr) {

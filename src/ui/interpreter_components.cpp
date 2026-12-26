@@ -2,13 +2,15 @@
 
 // Transfers, component properties and the value helpers lowering shares.
 
+#include <morph/ui/service_client.hpp>
+
 #include "interpreter_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui::detail {
 
 namespace {
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a download and an upload, each settled.
 /// @brief A transfer's share of its screen's pending count.
 ///
 /// A transfer is pending from the host accepting it to its settle: its completion carries on the command list that
@@ -164,17 +166,27 @@ void ScreenCore::runTransfer(Command const& command, CommandCtx const& ctx, Done
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a download and an upload, each settled.
 void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Value const& file, Done done) {
     Value const name = evalIn(*ctx.scope, ctx.bindings.get(), command.extra);
     auto const hold = std::make_shared<TransferHold>(*this, _alive);
     bool const preview = command.option == "preview";
     std::uint64_t serial = 0;
+    StateSlot* overtaken = nullptr;
     if (NameRef const* const found = preview ? ctx.scope->find(command.target) : nullptr;
         found != nullptr && found->category == NameCategory::State) {
         serial = ++found->state->previews;
+        overtaken = found->state;
     }
-    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target, preview, serial,
-                          done, hold](std::expected<Value, std::string> const& reply) {
+    // A preview that is never asked for overtakes no other.
+    auto const notSent = [&] {
+        if (overtaken != nullptr && overtaken->previews == serial) {
+            --overtaken->previews;
+        }
+        done(false);
+    };
+    auto const settled = [this, weak = std::weak_ptr<RtScope>{ctx.scope}, target = command.target, path = command.path,
+                          preview, serial, done, hold](std::expected<Value, std::string> const& reply) {
         auto const held = weak.lock();
         if (!held) {
             hold->release();
@@ -185,9 +197,14 @@ void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Valu
             NameRef const* const found = succeeded && preview ? held->find(target) : nullptr;
             // A preview overtaken by a later one into the same state is not written: the later one is shown.
             if (found != nullptr && found->category == NameCategory::State && found->state->previews == serial) {
-                initState(*found->state->scope, *found->state);
-                session.noteWrite();
-                found->state->value->set(*reply);
+                StateSlot& slot = *found->state;
+                initState(*slot.scope, slot);
+                if (std::optional<Value> next = admittedWrite(slot.decl->type, slot.value->peek(), {}, *reply)) {
+                    session.noteWrite();
+                    slot.value->set(*std::move(next));
+                } else {
+                    report(path, "a preview writes a reference that is not a " + slot.decl->type.name());
+                }
             }
             done(succeeded);
             hold->release();
@@ -196,12 +213,12 @@ void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Valu
     if (command.bytes) {
         std::optional<InlineFile> const inlined = inlineDownload(command, ctx, file, name);
         if (!inlined) {
-            done(false);
+            notSent();
             return;
         }
         if (host == nullptr || !host->saveFile(*inlined, command.option, settled)) {
             unsupported(command, "`download`");
-            done(false);
+            notSent();
             return;
         }
         hold->take();
@@ -209,7 +226,7 @@ void ScreenCore::runDownload(Command const& command, CommandCtx const& ctx, Valu
     }
     if (host == nullptr || !host->download(file, command.option, name, settled)) {
         unsupported(command, "`download`");
-        done(false);
+        notSent();
         return;
     }
     hold->take();
@@ -259,14 +276,28 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
             transfer->progress.set(std::move(fraction));
         }
     };
-    // Settles with the members the mutation's body gets beside its own (the reference or the inline file), or the
-    // failure.
-    auto const settled = [this, weak, kept = detached(ctx), transfer, command = &command, done,
-                          hold](std::expected<ValueRecord, std::string> reply) {
+    // The body and the instance are the command's moment, as a `run`'s are: the screen may show another record by the
+    // time the file has been sent.
+    NameRef const* const target = scope.find(command.target);
+    MutationRuntime const* const attaching =
+        target != nullptr && target->category == NameCategory::Mutation ? target->mutation : nullptr;
+    Value const base = attaching == nullptr ? Value{} : attaching->declaredBody(*ctx.bindings);
+    std::optional<RunTarget> const instance = attaching == nullptr ? std::nullopt : std::optional{attaching->target()};
+    // Settles with the members the mutation's body gets beside its own (the reference or the inline
+    // file), or the failure. One-shot: a host that throws after it answered, or answers twice,
+    // settles the transfer once.
+    auto const settled = [this, weak, kept = detached(ctx), transfer, command = &command, done, base, instance, hold,
+                          over = std::make_shared<bool>(false)](std::expected<ValueRecord, std::string> reply) {
+        if (std::exchange(*over, true)) {
+            return;
+        }
         auto const held = weak.lock();
         if (!held) {
             hold->release();
             return;
+        }
+        if (!reply && reply.error() == kUndelivered) {
+            reply = std::unexpected(shownInternalFailure(reply.error(), session.formatting()));
         }
         runtime().batch([&] {
             if (transfer != nullptr) {
@@ -296,14 +327,14 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
                 hold->release();
                 return;
             }
-            Value const base = mutation.declaredBody(*kept.bindings);
             ValueRecord fields = base.asRecord() == nullptr ? ValueRecord{} : *base.asRecord();
             for (auto& [member, value] : *reply) {
                 fields.insert_or_assign(member, std::move(value));
             }
             // The run takes its own count before this one is given back, so pending never reads zero in between.
-            mutation.run(Value{std::move(fields)}, std::make_shared<Bindings const>(*kept.bindings),
-                         [done](bool succeeded, Value const&) { done(succeeded); });
+            mutation.run(
+                Value{std::move(fields)}, std::make_shared<Bindings const>(*kept.bindings),
+                [done](bool succeeded, Value const&) { done(succeeded); }, instance);
             hold->release();
         });
     };
@@ -323,44 +354,60 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
         transfer->progress.set(Value{std::int64_t{0}});
         transfer->error.set(Value{});
     }
-    NameRef const* const target = scope.find(command.target);
     UploadRequest request{.file = file, .modelType = {}, .action = {}};
-    if (target != nullptr && target->category == NameCategory::Mutation && target->mutation != nullptr) {
-        request.modelType = target->mutation->typeId();
-        request.action = target->mutation->decl().action;
+    if (attaching != nullptr) {
+        request.modelType = attaching->typeId();
+        request.action = attaching->decl().action;
     }
     std::string const member = command.binding.empty() ? std::string{"file"} : command.binding;
     bool started = false;
+    // The host's own text may name what the user has no use for, or no right to.
+    auto const threw = [&] {
+        ::morph::log::logWarn("[ui] the host failed on an upload: {}", failureText(std::current_exception()));
+        hold->take();
+        settled(std::unexpected(std::string{"the file could not be sent"}));
+    };
     if (command.bytes) {
         std::size_t const cap = session.options().maxInlineFileBytes;
-        started = host->readFile(
-            file, cap,
-            [this, settled, progress, cap, member, command = &command](std::expected<InlineFile, std::string> read) {
-                if (!read) {
-                    settled(std::unexpected(read.error()));
-                    return;
-                }
-                if (read->bytes.size() > cap) {
-                    // The host should have refused it; the cap holds whether or not it did.
-                    std::string why = "upload: " + sizeText(read->bytes.size()) + " is over the " + sizeText(cap) +
-                                      " inline cap; send it through the file store";
-                    report(command->path, why);
-                    settled(std::unexpected(std::move(why)));
-                    return;
-                }
-                progress(Value{std::int64_t{1}});
-                ValueRecord added;
-                added.insert_or_assign(member, Value{base64Encode(read->bytes)});
-                if (!command->nameAs.empty()) {
-                    added.insert_or_assign(command->nameAs, Value{read->name});
-                }
-                if (!command->typeAs.empty()) {
-                    added.insert_or_assign(command->typeAs, Value{read->mediaType});
-                }
-                settled(std::move(added));
-            });
+        auto const taken = [this, weak, settled, progress, cap, member,
+                            command = &command](std::expected<InlineFile, std::string> read) {
+            // The screen, and the document the command is in, may be gone by the time the host answers.
+            auto const held = weak.lock();
+            if (!held) {
+                settled(std::unexpected(std::string{"the screen is closed"}));
+                return;
+            }
+            if (!read) {
+                settled(std::unexpected(read.error()));
+                return;
+            }
+            if (read->bytes.size() > cap) {
+                // The host should have refused it; the cap holds whether or not it did.
+                std::string why = "upload: " + sizeText(read->bytes.size()) + " is over the " + sizeText(cap) +
+                                  " inline cap; send it through the file store";
+                report(command->path, why);
+                settled(std::unexpected(std::move(why)));
+                return;
+            }
+            progress(Value{std::int64_t{1}});
+            ValueRecord added;
+            added.insert_or_assign(member, Value{base64Encode(read->bytes)});
+            if (!command->nameAs.empty()) {
+                added.insert_or_assign(command->nameAs, Value{read->name});
+            }
+            if (!command->typeAs.empty()) {
+                added.insert_or_assign(command->typeAs, Value{read->mediaType});
+            }
+            settled(std::move(added));
+        };
+        try {
+            started = host->readFile(file, cap, taken);
+        } catch (...) {
+            threw();
+            return;
+        }
     } else {
-        started = host->uploadFor(request, progress, [settled, member](std::expected<Value, std::string> reference) {
+        auto const sent = [settled, member](std::expected<Value, std::string> reference) {
             if (!reference) {
                 settled(std::unexpected(reference.error()));
                 return;
@@ -368,7 +415,13 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
             ValueRecord added;
             added.insert_or_assign(member, *std::move(reference));
             settled(std::move(added));
-        });
+        };
+        try {
+            started = host->uploadFor(request, progress, sent);
+        } catch (...) {
+            threw();
+            return;
+        }
     }
     if (!started) {
         if (transfer != nullptr) {
@@ -623,14 +676,19 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
 }
 
 [[nodiscard]] Sizing sizingOf(Value const& value) {
+    // A computed amount above what a size holds is the largest there is.
+    auto const amount = [](Value const& given, std::int64_t fallback) {
+        return static_cast<int>(
+            std::clamp<std::int64_t>(intOf(given, fallback), 0, std::numeric_limits<std::int32_t>::max()));
+    };
     if (Value const* const fixed = value.field("fixed")) {
-        return Sizing::fixed(static_cast<int>(intOf(*fixed, 0)));
+        return Sizing::fixed(amount(*fixed, 0));
     }
     if (Value const* const percent = value.field("percent")) {
         return Sizing::percent(static_cast<int>(intOf(*percent, 1)));
     }
     if (Value const* const stretch = value.field("stretch")) {
-        return Sizing::stretch(static_cast<int>(intOf(*stretch, 1)));
+        return Sizing::stretch(amount(*stretch, 1));
     }
     return Sizing::content();
 }
@@ -1007,6 +1065,10 @@ ImageSource ScreenCore::imageSourceOf(Value const& file, bool bytes, std::string
         fetch.path = path;
         found = _images.emplace(*ref, std::move(fetch)).first;
         _imageQueue.push_back(*ref);
+        // A fetch the lost connection failed is made again once it is back.
+        if (_imagesReconnect == nullptr) {
+            _imagesReconnect = session.onReconnected([this] { runtime().batch([&] { fetchImagesAgain(); }); });
+        }
         // Started from the owner's next turn, not from the slot that asked: a host may answer at once, and the answer
         // writes the state the slot is reading.
         try {
@@ -1024,6 +1086,18 @@ ImageSource ScreenCore::imageSourceOf(Value const& file, bool bytes, std::string
     }
     claim.follow(*ref);
     return found->second.source->get();
+}
+
+void ScreenCore::fetchImagesAgain() {
+    for (auto& [ref, fetch] : _images) {
+        if (fetch.claims == 0 || fetch.source->peek().state != ImageSource::State::Failed ||
+            std::ranges::contains(_imageQueue, ref)) {
+            continue;
+        }
+        fetch.source->set(ImageSource{});
+        _imageQueue.push_back(ref);
+    }
+    pumpImages();
 }
 
 void ScreenCore::pumpImages() {
@@ -1049,22 +1123,28 @@ void ScreenCore::pumpImages() {
                                        : failedSource(std::move(reply.error()));
             runtime().batch([&] { entry->second.source->set(std::move(source)); });
         };
-        bool const started =
-            host != nullptr && host->fetchFile(Value{ref}, kMaxImageFileBytes,
-                                               [this, alive = std::weak_ptr<bool>{_alive}, settled,
-                                                settle](std::expected<InlineFile, std::string> reply) {
-                                                   if (*settled || !alive.lock()) {
-                                                       return;
-                                                   }
-                                                   *settled = true;
-                                                   --_imagesFetching;
-                                                   settle(std::move(reply));
-                                                   pumpImages();
-                                               });
+        auto const answered = [this, alive = std::weak_ptr<bool>{_alive}, settled,
+                               settle](std::expected<InlineFile, std::string> reply) {
+            if (*settled || !alive.lock()) {
+                return;
+            }
+            *settled = true;
+            --_imagesFetching;
+            settle(std::move(reply));
+            pumpImages();
+        };
+        std::string refused = "this client cannot fetch files";
+        bool started = false;
+        try {
+            started = host != nullptr && host->fetchFile(Value{ref}, kMaxImageFileBytes, answered);
+        } catch (...) {
+            // The host's own text may name what the user has no use for, or no right to.
+            refused = "the file could not be fetched";
+        }
         if (!started && !*settled) {
             *settled = true;
             --_imagesFetching;
-            settle(std::unexpected(std::string{"this client cannot fetch files"}));
+            settle(std::unexpected(std::move(refused)));
         }
     }
 }

@@ -250,14 +250,18 @@ ModelGridSource::ModelGridSource(std::shared_ptr<TableRows> rows, table::CellEdi
         if (column.edit && column.model != nullptr && !column.path.empty()) {
             // The submitter is never called: an edit is sent as a row commit, by the table's own `CellEdits`.
             exec::IExecutor* const owner = &_rt->owner();
+            forms::FormSessionOptions options = _context.session;
+            // An edit is what the person made: a reference the options do not list stays until another is chosen.
+            options.keepsLoadedChoice = true;
             auto session = std::make_unique<forms::FormSession>(
                 *_rt, *column.model,
                 [owner](std::string_view, std::string const&) {
                     return async::Completion<std::string>::makeSettleable(owner).first;
                 },
-                _context.choices, _context.session);
+                _context.choices, std::move(options));
             _sessions.insert_or_assign(
-                column.id, Session{.form = std::move(session), .loadedFor = {}, .base = {}, .loadedBody = {}});
+                column.id,
+                Session{.form = std::move(session), .loadedFor = {}, .base = {}, .loadedBody = {}, .baseUnit = 0});
         }
     }
     _view = std::make_unique<Rows>(*this);
@@ -277,6 +281,9 @@ void ModelGridSource::setDescription(table::TableDescription const& description)
     for (auto& [row, cells] : _held) {
         std::erase_if(cells, [&ids](table::EditCell const& cell) { return !std::ranges::contains(ids, cell.column); });
     }
+    for (auto& [row, cells] : _again) {
+        std::erase_if(cells, [&ids](SentCell const& sent) { return !std::ranges::contains(ids, sent.cell.column); });
+    }
     std::erase_if(_resend, [&ids](CellRef const& cell) { return !std::ranges::contains(ids, cell.column); });
     _positionsVersion.reset();
     bump();
@@ -294,18 +301,77 @@ void ModelGridSource::setFormat(FormatContext format) {
     bump();
 }
 
+void ModelGridSource::setSessionFormat(std::shared_ptr<FormatContext const> format) {
+    if (format == nullptr || format == _sessionFormat) {
+        return;
+    }
+    for (auto& [column, session] : _sessions) {
+        forms::FieldState const* const field = fieldOf(column);
+        bool const drafted = session.loadedFor && field != nullptr && field->draft() != session.base;
+        session.form->setFormat(withoutGrouping(format->numeric), format->datePattern, format->dateTimePattern,
+                                format->utcOffsetMinutes);
+        session.form->setTranslations(format->translations, format->locale);
+        // A cell with nothing typed is read again, in the new locale.
+        if (!drafted) {
+            session.loadedFor.reset();
+        }
+    }
+    _sessionFormat = std::move(format);
+    bump();
+}
+
 void ModelGridSource::rowsAbsent(std::span<table::RowId const> keys) {
     for (table::RowId const& key : keys) {
         _edits->rowAbsent(key);
         _held.erase(key);
-        std::erase_if(_resend, [&key](CellRef const& cell) { return cell.key == key; });
+        _again.erase(key);
+        auto const ofRow = [&key](CellRef const& cell) { return cell.key == key; };
+        std::erase_if(_resend, ofRow);
+        std::erase_if(_dirty, ofRow);
+        if (_open.peek() && ofRow(*_open.peek())) {
+            _open.set(std::nullopt);
+        }
+        if (_opened && ofRow(_opened->cell)) {
+            _opened.reset();
+        }
     }
+    bump();
+}
+
+ModelGridSource::Unsent ModelGridSource::takeUnsent() {
+    if (_mode == EditMode::Row) {
+        committed();
+    } else {
+        std::vector<CellRef> cells = std::exchange(_dirty, {});
+        if (std::optional<CellRef> const open = _open.peek(); open && !std::ranges::contains(cells, *open)) {
+            cells.push_back(*open);
+        }
+        for (CellRef& cell : cells) {
+            if (loaded(cell.key, cell.column) == nullptr) {
+                continue;
+            }
+            hold(cell.key, cell.column);
+            if (_edits->draft(cell.key, cell.column) && !std::ranges::contains(_resend, cell)) {
+                _resend.push_back(std::move(cell));
+            }
+        }
+        _open.set(std::nullopt);
+        _opened.reset();
+    }
+    return Unsent{.held = std::exchange(_held, {}), .resend = std::exchange(_resend, {})};
+}
+
+void ModelGridSource::adopt(Unsent unsent) {
+    _held = std::move(unsent.held);
+    _resend = std::move(unsent.resend);
     bump();
 }
 
 void ModelGridSource::forgetRows() {
     _edits->forgetRows();
     _held.clear();
+    _sent.clear();
+    _again.clear();
     _resend.clear();
     _dirty.clear();
     _opened.reset();
@@ -319,6 +385,12 @@ void ModelGridSource::moveKey(Key const& from, Key const& destination) {
     }
     _rows->moveKey(from, destination);
     _edits->moveRow(from, destination);
+    if (auto sent = _sent.extract(from); !sent.empty()) {
+        std::ranges::move(sent.mapped(), std::back_inserter(_sent[destination]));
+    }
+    if (auto again = _again.extract(from); !again.empty()) {
+        std::ranges::move(again.mapped(), std::back_inserter(_again[destination]));
+    }
     if (auto const held = _held.extract(from); !held.empty()) {
         std::vector<table::EditCell>& target = _held[destination];
         for (table::EditCell& cell : held.mapped()) {
@@ -375,7 +447,11 @@ std::optional<std::string> ModelGridSource::heldText(Key const& key, std::string
     forms::FieldState const* const field = fieldOf(column);
     if (held && !held->empty() && shown != nullptr && shown->info.kind == table::ColumnKind::Measure &&
         field != nullptr && !field->spec().unit.empty()) {
-        *held += " " + field->spec().unit;
+        std::optional<CellRef> const open = _open.get();
+        bool const editing = open && open->key == key && open->column == column;
+        std::size_t const unit = editing ? field->unit().get() : _edits->heldDraft(key, column).unit;
+        bool const named = unit != 0 && unit < field->spec().units.size();
+        *held += " " + (named ? field->spec().units.at(unit).display : field->spec().unit);
     }
     return held;
 }
@@ -421,6 +497,11 @@ bool ModelGridSource::toggles(Key const& key, std::string_view column) const {
     return field != nullptr && field->spec().kind == forms::FieldKind::Boolean;
 }
 
+GridSource::Typing ModelGridSource::typing(Key const& key, std::string_view column) const {
+    static_cast<void>(key);
+    return detail::typingOf(fieldOf(column));
+}
+
 bool ModelGridSource::covered(Key const& key, std::string_view column) const {
     static_cast<void>(key);
     static_cast<void>(column);
@@ -448,6 +529,13 @@ std::string ModelGridSource::draft(Key const& key, std::string_view column) cons
     });
 }
 
+std::size_t ModelGridSource::draftUnit(Key const& key, std::string_view column) const {
+    if (Session const* const session = sessionOf(column); session != nullptr && session->loadedFor == key) {
+        return fieldOf(column)->unit().peek();
+    }
+    return _edits->heldDraft(key, column).unit;
+}
+
 std::string ModelGridSource::text(Key const& key, std::string_view column) const {
     if (std::optional<std::string> held = heldText(key, column)) {
         return std::move(*held);
@@ -469,8 +557,31 @@ void ModelGridSource::noteOpened(CellRef const& cell) {
     if (!_opened || !(_opened->cell == cell)) {
         _opened = Opened{.cell = cell,
                          .dirty = std::ranges::contains(_dirty, cell),
-                         .held = _edits->heldDraft(cell.key, cell.column)};
+                         .held = _edits->heldDraft(cell.key, cell.column),
+                         .unit = draftUnit(cell.key, cell.column),
+                         .landings = _edits->landing(cell.key, cell.column).count,
+                         .written = false};
     }
+}
+
+void ModelGridSource::putBack(Opened opened) {
+    Key const& key = opened.cell.key;
+    std::string const& column = opened.cell.column;
+    // Nothing typed: the edits hold what they held, or what an answer made of it.
+    if (!opened.written) {
+        return;
+    }
+    if (table::CellEdits::Landing landing = _edits->landing(key, column); landing.count != opened.landings) {
+        if (landing.saved && !_edits->modified(key, column)) {
+            // Saved and fetched: the row's value is the newer one.
+            _edits->clearDraft(key, column);
+            return;
+        }
+        // Refused, the draft carries the reason; saved, it shows until the row's fetch.
+        opened.held.settled = landing.saved;
+        opened.held.error = std::move(landing.refused);
+    }
+    _edits->restoreDraft(key, column, std::move(opened.held));
 }
 
 void ModelGridSource::write(Key const& key, std::string_view column, std::string draft) {
@@ -528,19 +639,30 @@ void ModelGridSource::editorOpened(Key const& key, std::string_view column) {
     noteOpened(cell);
     _open.set(cell);
     fieldOf(column)->openOptions();
+    // One session serves the column as long as the table lives, so its options may be older than the row.
+    fieldOf(column)->reloadOptions();
 }
 
 void ModelGridSource::editorCancelled(Key const& key, std::string_view column, std::string kept) {
     CellRef const cell{.key = key, .column = std::string{column}};
+    std::optional<std::size_t> unit;
     if (_opened && _opened->cell == cell) {
         if (!_opened->dirty) {
             std::erase(_dirty, cell);
         }
-        _edits->restoreDraft(key, column, std::move(_opened->held));
-        _opened.reset();
+        unit = _opened->unit;
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): an editor is open here
+        putBack(*std::exchange(_opened, std::nullopt));
     }
     if (Session const* const session = sessionOf(column); session != nullptr && session->loadedFor == key) {
-        _rt->untracked([&] { fieldOf(column)->text().set(std::move(kept)); });
+        _rt->untracked([&] {
+            forms::FieldState& field = *fieldOf(column);
+            _rt->batch([&] {
+                // The unit first: the draft is text in the unit it was entered in.
+                field.switchUnit(unit.value_or(field.unit().peek()));
+                field.text().set(std::move(kept));
+            });
+        });
     }
     if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
         _open.set(std::nullopt);
@@ -554,8 +676,8 @@ void ModelGridSource::editorClosed(Key const& key, std::string_view column) {
         if (!_opened->dirty) {
             std::erase(_dirty, cell);
         }
-        _edits->restoreDraft(key, column, std::move(_opened->held));
-        _opened.reset();
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): an editor is open here
+        putBack(*std::exchange(_opened, std::nullopt));
     }
     if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
         _open.set(std::nullopt);
@@ -757,7 +879,8 @@ CellFacts ModelGridSource::factsOf(Key const& key, std::string_view column) cons
     if (described != nullptr && described->edit && !described->edit->readonly.empty()) {
         Value const* const companion = row->record.field(described->edit->readonly);
         bool const* const frozen = companion == nullptr ? nullptr : companion->asBool();
-        facts.companionReadOnly = frozen != nullptr && *frozen;
+        // A companion not fetched yet says nothing: the cell waits for it rather than take an edit it may refuse.
+        facts.companionReadOnly = companion == nullptr || (frozen != nullptr && *frozen);
     }
     facts.busy = _rows->states().isBusy(key);
     facts.locked = _description && lockText(TableRowRef{.key = key, .row = row->record}, *_description).has_value();
@@ -789,8 +912,11 @@ ModelGridSource::Session* ModelGridSource::loaded(Key const& key, std::string_vi
             session.form->prefill(body);
             forms::FieldState& field = *fieldOf(column);
             session.base = field.draft();
-            if (std::optional<std::string> held = _edits->draft(key, column)) {
-                field.text().set(std::move(*held));
+            session.baseUnit = field.unit().peek();
+            if (table::HeldDraft held = _edits->heldDraft(key, column); held.draft) {
+                // The unit first: the draft is text in the unit it was entered in.
+                field.switchUnit(held.unit);
+                field.text().set(std::move(*held.draft));
             }
         });
         session.loadedBody = std::move(body);
@@ -815,27 +941,37 @@ void ModelGridSource::hold(Key const& key, std::string_view column) {
         return;
     }
     Session* const session = &found->second;
+    if (_opened && _opened->cell.key == key && _opened->cell.column == column) {
+        _opened->written = true;
+    }
     _rt->untracked([&] {
         // "No change" is against the row's present value: a refetch while a draft was held may have changed it
-        // since the session was loaded, and the text read for it is read again.
-        if (session->loadedFor == key) {
+        // since the session was loaded, and the text read for it is read again. A row not held now has no present
+        // value: what was typed is a draft whatever it is.
+        bool const held = locate(key).has_value();
+        if (held && session->loadedFor == key) {
             if (std::string present = prefillBody(key, column); present != session->loadedBody) {
                 std::string const typed = field->text().peek();
+                std::size_t const unit = field->unit().peek();
                 _rt->batch([&] {
                     session->form->prefill(present);
                     session->base = field->draft();
+                    session->baseUnit = field->unit().peek();
+                    field->switchUnit(unit);
                     field->text().set(typed);
                 });
                 session->loadedBody = std::move(present);
             }
         }
         std::string const text = field->draft();
-        if (text == session->base && !_edits->stale(key, column) && !_edits->modified(key, column)) {
+        std::size_t const unit = field->unit().peek();
+        if (held && text == session->base && unit == session->baseUnit && !_edits->stale(key, column) &&
+            !_edits->modified(key, column)) {
             _edits->clearDraft(key, column);
             return;
         }
         std::optional<forms::FieldError> const& failed = field->error().get();
-        _edits->setDraft(key, column, text, failed ? std::optional{failed->message} : std::nullopt);
+        _edits->setDraft(key, column, text, failed ? std::optional{failed->message} : std::nullopt, unit);
     });
     bump();
 }
@@ -850,7 +986,9 @@ std::optional<table::EditCell> ModelGridSource::encode(Key const& key, std::stri
     if (!draft || _edits->error(key, column)) {
         return std::nullopt;
     }
-    if (_rt->untracked([&] { return readOnly(key, column); })) {
+    // A held cell is asked again when its row is sent, so one whose row is being fetched again is held meanwhile.
+    bool const askedLater = _mode == EditMode::Row && _rt->untracked([&] { return !locate(key); });
+    if (!askedLater && _rt->untracked([&] { return readOnly(key, column); })) {
         // Refused at the cell, as a held cell is: the draft keeps why, and its next commit sends it.
         std::optional<std::string> const why = _rt->untracked([&] { return refusal(key, column); });
         _edits->setDraft(key, column, *draft, why.value_or(std::string{kReadOnlyText}));
@@ -892,7 +1030,21 @@ void ModelGridSource::send(Key const& row) {
             _resend.push_back(std::move(cell));
         }
     }
+    if (auto const again = _again.extract(row); !again.empty()) {
+        for (SentCell const& waiting : again.mapped()) {
+            if (_edits->draft(row, waiting.cell.column) == waiting.draft &&
+                !std::ranges::contains(cells, waiting.cell.column, &table::EditCell::column)) {
+                cells.push_back(waiting.cell);
+            }
+        }
+    }
     if (!cells.empty()) {
+        std::vector<SentCell> sent;
+        sent.reserve(cells.size());
+        for (table::EditCell const& cell : cells) {
+            sent.push_back(SentCell{.cell = cell, .draft = _edits->draft(row, cell.column)});
+        }
+        _sent[row].push_back(std::move(sent));
         _edits->commitRow(table::RowEditRequest{.row = row, .cells = std::move(cells)});
     }
     bump();
@@ -900,6 +1052,25 @@ void ModelGridSource::send(Key const& row) {
 
 void ModelGridSource::rowSettled(table::RowId const& row, bool refused) {
     bump();
+    if (auto const commits = _sent.find(row); commits != _sent.end() && !commits->second.empty()) {
+        std::vector<SentCell> const settled = std::move(commits->second.front());
+        commits->second.erase(commits->second.begin());
+        if (commits->second.empty()) {
+            _sent.erase(commits);
+        }
+        if (refused) {
+            std::ranges::copy_if(settled, std::back_inserter(_again[row]), [&](SentCell const& sent) {
+                return !_edits->modified(row, sent.cell.column) && _edits->draft(row, sent.cell.column) == sent.draft;
+            });
+        }
+    }
+    // A cell that came back with an error is sent again by its next commit, the same value included.
+    for (std::string const& column : _layout) {
+        CellRef const cell{.key = row, .column = column};
+        if (_edits->error(row, column) && !std::ranges::contains(_resend, cell)) {
+            _resend.push_back(cell);
+        }
+    }
     if (_mode != EditMode::Row || !refused || !_refocus) {
         return;
     }
@@ -1015,7 +1186,13 @@ GridController::~GridController() {
 
 std::optional<CellRef> GridController::focus() const {
     std::optional<GridFocus> const shown = place();
-    if (!shown || !shown->key) {
+    // A cell whose column the layout hides is not shown, so nothing is typed, pasted or cleared there.
+    if (!shown || !shown->key || !std::ranges::contains(_source->columns(), shown->column)) {
+        return std::nullopt;
+    }
+    // Neither is a row the filter took out, of a grid that holds every row it shows.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): a shown row without a key returned above
+    if (_source->selectsCells() && !_source->showsRow(*shown->key)) {
         return std::nullopt;
     }
     return CellRef{.key = *shown->key, .column = shown->column};
@@ -1057,7 +1234,7 @@ void GridController::focusCell(CellRef cell) {
         return;
     }
     setPlace(GridFocus{.key = cell.key, .viewRow = *position, .column = cell.column});
-    if (_selection.peek() && !inBlock(cell)) {
+    if (_rt->untracked([&] { return selection(); }) && !inBlock(cell)) {
         setSelection(std::nullopt);
     }
     clearNotice();
@@ -1065,6 +1242,12 @@ void GridController::focusCell(CellRef cell) {
 
 void GridController::activate(CellRef cell) {
     focusCell(cell);
+    // A row that is not held is no read-only one: the focus is given again, which brings the row back into view.
+    if (std::optional<GridFocus> const shown = _place.peek();
+        shown && shown->key == cell.key && !_rt->untracked([&] { return _source->positionOf(cell.key); })) {
+        setPlace(GridFocus{.key = std::nullopt, .viewRow = shown->viewRow, .column = shown->column});
+        return;
+    }
     if (_rt->untracked([&] { return _source->readOnly(cell.key, cell.column); })) {
         if (_options.onActivate) {
             _options.onActivate(cell.key);
@@ -1076,7 +1259,12 @@ void GridController::activate(CellRef cell) {
     if (_source->toggles(cell.key, cell.column)) {
         return;
     }
+    // A double click in the open editor's own text lands here too: what the cell held when it opened stays its start.
+    if (std::optional<CellRef> const open = _editing.peek(); open && *open == cell) {
+        return;
+    }
     _kept = _source->draft(cell.key, cell.column);
+    _keptUnit = _source->draftUnit(cell.key, cell.column);
     _source->holdRow(cell.key);
     _editing.set(cell);
     _source->editorOpened(cell.key, cell.column);
@@ -1087,12 +1275,11 @@ std::vector<std::string> GridController::keyChords() const {
         return {"Enter", "Tab", "Shift+Tab", "Escape", "Ctrl+Enter"};
     }
     if (!_source->selectsCells()) {
-        return {"Tab",    "Shift+Tab", "Enter",      "F2",           "Space",
-                "Delete", "Escape",    "Ctrl+Enter", "Ctrl+Shift+=", "Ctrl+-"};
+        return {"Tab", "Shift+Tab", "Enter", "F2", "Space", "Delete", "Ctrl+Enter", "Ctrl+Shift+=", "Ctrl+-"};
     }
-    return {"Tab",    "Shift+Tab",  "Enter",    "F2",           "Space",      "Delete",
-            "Escape", "Ctrl+Enter", "Shift+Up", "Shift+Down",   "Shift+Left", "Shift+Right",
-            "Ctrl+A", "Ctrl+V",     "Ctrl+D",   "Ctrl+Shift+=", "Ctrl+-"};
+    // `Escape` is the container's while no editor is open: a dialog closes on it.
+    return {"Tab",        "Shift+Tab",  "Enter",       "F2",     "Space",  "Delete", "Ctrl+Enter",   "Shift+Up",
+            "Shift+Down", "Shift+Left", "Shift+Right", "Ctrl+A", "Ctrl+V", "Ctrl+D", "Ctrl+Shift+=", "Ctrl+-"};
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): dispatches one chord across the focus, editing, selection and clipboard states; each branch checks the state the one before left
@@ -1209,8 +1396,19 @@ void GridController::type(std::string_view text) {
         return;
     }
     _kept = _source->draft(focused->key, focused->column);
+    _keptUnit = _source->draftUnit(focused->key, focused->column);
     _source->holdRow(focused->key);
-    _source->write(focused->key, focused->column, std::string{text});
+    switch (_source->typing(focused->key, focused->column)) {
+        case GridSource::Typing::Instant:
+            _typed = text;
+            break;
+        case GridSource::Typing::Nothing:
+            break;
+        case GridSource::Typing::Draft:
+        default:  // A value outside the enumeration is taken as text.
+            _source->write(focused->key, focused->column, std::string{text});
+            break;
+    }
     _editing.set(focused);
     _source->editorOpened(focused->key, focused->column);
 }
@@ -1281,6 +1479,9 @@ std::vector<MenuItem> GridController::cellEntries(Key const& row, std::string_vi
         source->committed();
     };
     std::vector<MenuItem> entries;
+    if (!_source->reverts()) {
+        return rowEntries(row);
+    }
     entries.push_back(std::move(cell));
     entries.push_back(std::move(whole));
     std::vector<MenuItem> rows = rowEntries(row);
@@ -1329,14 +1530,30 @@ void GridController::copySummaries(std::shared_ptr<SummaryRows> rows,
     _summaryText = std::move(text);
 }
 
+void GridController::rowsGone(std::span<table::RowId const> keys) {
+    if (std::optional<CellRef> const open = _editing.peek(); open && std::ranges::contains(keys, open->key)) {
+        _editing.set(std::nullopt);
+    }
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the clipboard text for the selection or the focus in one walk over the rows and the columns in layout order
-std::string GridController::copy() const {
+std::string GridController::copy(std::function<std::string(std::string const& column)> const& labelOf) const {
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): the untracked body of `copy`: its row and column walk shares the running text, so it is one lambda
     return _rt->untracked([&] {
         std::optional<Block> const cells = block();
         if (!cells) {
             return std::string{};
         }
+        std::vector<std::string> labels;
+        if (labelOf) {
+            for (std::string const& column : cells->columns) {
+                labels.push_back(labelOf(column));
+            }
+        }
+        // Every line ends in a line break: without one a blank last row reads as none when pasted.
+        auto const text = [&labels](std::vector<std::vector<std::optional<std::string>>> const& lines) {
+            return lines.empty() && labels.empty() ? std::string{} : copyText(labels, lines).text + "\n";
+        };
         std::vector<std::vector<std::optional<std::string>>> rows;
         if (_summaries != nullptr && _summaryText && !cells->keys.empty()) {
             std::optional<std::size_t> const first = _source->positionOf(cells->keys.front());
@@ -1367,7 +1584,7 @@ std::string GridController::copy() const {
                     }
                     rows.push_back(std::move(line));
                 }
-                return copyText({}, rows).text;
+                return text(rows);
             }
         }
         for (Key const& key : cells->keys) {
@@ -1377,7 +1594,7 @@ std::string GridController::copy() const {
             }
             rows.push_back(std::move(line));
         }
-        return copyText({}, rows).text;
+        return text(rows);
     });
 }
 
@@ -1412,6 +1629,10 @@ PasteResult GridController::paste(std::string_view text) {
     std::size_t firstColumn = 0;
     // The focused cell, else the selection's top left corner.
     std::optional<CellRef> start = _rt->untracked([&] { return focus(); });
+    if (!start && _rt->untracked([&] { return place().has_value(); })) {
+        // The focus is on a cell that is not shown: there is no place the person pastes at.
+        return {};
+    }
     if (!start) {
         if (std::optional<Block> const cells = _rt->untracked([&] { return block(); });
             cells && !cells->keys.empty() && !cells->columns.empty()) {
@@ -1419,9 +1640,13 @@ PasteResult GridController::paste(std::string_view text) {
         }
     }
     if (start) {
-        firstRow = _source->positionOf(start->key).value_or(0);
+        std::optional<std::size_t> const row = _source->positionOf(start->key);
         auto const found = std::ranges::find(columns, start->column);
-        firstColumn = found == columns.end() ? 0 : static_cast<std::size_t>(found - columns.begin());
+        if (!row || found == columns.end()) {
+            return {};
+        }
+        firstRow = *row;
+        firstColumn = static_cast<std::size_t>(found - columns.begin());
     }
     // The keys each line lands on: the rows there, then the rows appended for the lines past the last.
     std::vector<std::optional<Key>> keys;

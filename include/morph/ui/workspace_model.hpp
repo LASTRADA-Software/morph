@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../attributes.hpp"
+#include "../core/logger.hpp"
 #include "../reactive/runtime.hpp"
 #include "../reactive/scheduler.hpp"
 #include "../reactive/scope.hpp"
@@ -216,7 +217,7 @@ public:
         WorkspaceTabId const tabId = *opened;
         if (replaced) {
             moveTab(tabId, indexOf(*replaced));
-            removeTab(*replaced, true);
+            replaceTab(*replaced);
         }
         activateTab(tabId, false);
         return WorkspaceOpened{.tab = tabId, .mounted = true};
@@ -485,7 +486,7 @@ private:
                                      std::optional<std::string> const& identity,
                                      std::optional<WorkspaceTabId> except) const {
         for (auto const& tab : _tabs) {
-            if (tab->id != except && tab->screenId == screenId &&
+            if (tab->id != except && tab->screenId == screenId && !tab->handle->leaving() &&
                 (facts.singleton || (identity && identityText(*tab) == *identity))) {
                 return tab.get();
             }
@@ -588,7 +589,14 @@ private:
             return;
         }
         if (_options.scheduler == nullptr) {
-            _options.onRecord(record());
+            // The tabs have changed whether or not the application could keep a record of it.
+            try {
+                _options.onRecord(record());
+            } catch (std::exception const& error) {
+                log::logWarn("the workspace's record was not kept: {}", error.what());
+            } catch (...) {
+                log::logWarn("the workspace's record was not kept");
+            }
             return;
         }
         std::weak_ptr<bool> const alive = _alive;
@@ -618,6 +626,31 @@ private:
         if (_options.unmountPage) {
             _options.unmountPage(tabId);
         }
+    }
+
+    // Takes a tab out of the strip now and closes its screen in a task of its own: the screen may be the one whose
+    // command list is opening the tab that replaces it.
+    void replaceTab(WorkspaceTabId tabId) {
+        std::size_t const where = indexOf(tabId);
+        std::shared_ptr<Tab> const replaced = std::move(_tabs.at(where));
+        _tabs.erase(_tabs.begin() + static_cast<std::ptrdiff_t>(where));
+        std::erase(_recent, tabId);
+        _walk.reset();
+        _replaced.push_back(replaced);
+        std::weak_ptr<bool> const alive = _alive;
+        _runtime->owner().post([this, alive, weak = std::weak_ptr<Tab>{replaced}] {
+            std::shared_ptr<Tab> const gone = weak.lock();
+            if (alive.expired() || gone == nullptr) {
+                return;
+            }
+            std::erase(_replaced, gone);
+            gone->handle->forceClose();
+            if (_options.unmountPage) {
+                _options.unmountPage(gone->id);
+            }
+        });
+        recordChanged();
+        changed();
     }
 
     void removeTab(WorkspaceTabId tabId, bool force) {
@@ -715,6 +748,8 @@ private:
     DocumentScreenHost* _host;
     WorkspaceModelOptions _options;
     std::vector<std::unique_ptr<Tab>> _tabs;
+    // Tabs taken out of the strip whose screens close in the next task.
+    std::vector<std::shared_ptr<Tab>> _replaced;
     std::vector<WorkspaceTabId> _recent;
     std::optional<WorkspaceTabId> _active;
     std::optional<Walk> _walk;

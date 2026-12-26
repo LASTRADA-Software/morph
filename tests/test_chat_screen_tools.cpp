@@ -274,3 +274,13 @@ TEST_CASE("a_schema_that_is_not_an_object_becomes_one", "[chat][tools]") {
     // A description that is not text is left out.
     CHECK(named(tools, "lab__List").spec.description == "Reads data: runs List on lab.");
 }
+
+// Mutation: walk every query (the preview becomes a tool that runs `Add`, described as a read).
+TEST_CASE("a_query_that_evaluates_gets_no_tool", "[chat][tools]") {
+    auto const loaded = document(R"({
+      "vocab": "ui/1", "id": "lab.preview",
+      "models": { "lab": { "type": "Lab" } },
+      "queries": { "preview": { "model": "lab", "evaluate": "Add", "body": { "obj": {} } } },
+      "view": { "kind": "text", "text": "Lab" } })");
+    CHECK(chat::screenTools(loaded, refs(loaded), Permitted{"Add", "List"}, {}).empty());
+}

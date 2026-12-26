@@ -53,8 +53,8 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 - **Reached from the keyboard.** Every control a pointer can operate can also be reached with Tab and operated
   from the keyboard. A backend that draws a control the pointer alone moves gives it a focus stop and keys that make
   the same report: a splitter's handle is a focus stop whose arrow keys along the axis move it one unit and whose
-  Home and End move it as far as it goes, each move reported through `onResize` as a drag is. The terminal draws no
-  handle a pointer moves, so this asks nothing of it there.
+  Home and End move it as far as it goes, each move reported through `onResize` as a drag is. The terminal gives all of
+  a splitter's handles one stop, after what the panes hold.
 - **Status messages are announced.** On a backend with an accessibility tree (Qt Quick), a toast's `show` is
   announced to assistive technology as it appears, with its text, without moving the focus: politely, and
   assertively for `Tone::Err`. The dismiss interval stands still while the pointer is over the toast and starts
@@ -77,27 +77,27 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   that takes no input (below) goes to none. A key pressed with focus on a widget goes, the same on every backend:
   1. to a chord the focused widget declares itself, since declaring it on that very node is how an author says the
      key means something else there;
-  2. then to the widget's own handling of the key, for the keys its kind takes. A button takes Enter and Space,
-     which click it. A single-line or password text input takes Enter only when it has a submit handler: it commits,
-     submits, and the key stops there; without one it commits, and Enter goes on. A segmented select takes Left and Right, which
-     choose the previous or the next option (`onSelect` once) and stop at the ends; Space and Enter on it go on, so
-     Enter reaches a dialog's `default`. It is one Tab stop, entered at the marked option, as ARIA's radio group is.
-     A check box takes Space, which
-     toggles it, and lets Enter go on. A table takes Enter, which activates the current row, and, while it or one of
-     its rows holds the focus itself, the arrows, Home, End, PageUp, PageDown, Space, Shift+Up, Shift+Down and, in
-     `Multiple` mode, Ctrl+A ([Selection by key](#selection-by-key)); a `Single` table's Ctrl+A, and a key a control
-     inside a cell leaves, go on. Every other key a kind handles (editing keys, arrows, a list's navigation) is its
-     own as before;
+  2. then to the widget's own handling of the key, for the keys its kind takes. A button takes Enter and Space, which
+     click it. A single-line or password text input takes Enter only when it has a submit handler: it commits, submits,
+     and the key stops there; without one it commits, and Enter goes on. A segmented select, one with no option marked
+     included (Right chooses the first, Left the last), takes Left and Right, which choose the previous or the next
+     option (`onSelect` once) and stop at the ends; Space and Enter on it go on, so Enter reaches a dialog's `default`.
+     It is one Tab stop, entered at the marked option, as ARIA's radio group is. A check box takes Space, which toggles
+     it, and lets Enter go on. A table takes Enter, which activates the current row, and, while it or one of its rows
+     holds the focus itself, the arrows, Home, End, PageUp, PageDown, Space, Shift+Up, Shift+Down and, in `Multiple`
+     mode, Ctrl+A ([Selection by key](#selection-by-key)); a `Single` table's Ctrl+A, and a key a control inside a cell
+     leaves, go on. Every other key a kind handles (editing keys, arrows, a list's navigation) is its own as before;
   3. then to the ancestors' chords, innermost first, for a key the widget left. A dialog's Enter chord (a document's
      `default`) is one of them, so it runs for Enter that no focused widget took.
 
   The mount gives `setOnSubmit` an empty handler for a text input without `onSubmit`, and a backend reads an empty
   handler as "this field does not submit".
-- **Read-only.** A field made read-only by `setReadOnly(true)` shows its value, takes focus and
-  lets its text be selected, and reports no edit, submit or commit; `setReadOnly(false)` makes it
-  editable again. It is drawn so that it does not look editable: on Qt Quick on the page's background colour
-  instead of the input fill, keeping its border and focus ring; on the terminal, where no field has an input fill,
-  as its text in place in the normal text colour, distinct from a disabled field's muted text.
+- **Read-only.** A field made read-only by `setReadOnly(true)` shows its value, takes focus and lets its text be
+  selected, and reports no edit, submit or commit; `setReadOnly(false)` makes it editable again. What was typed and not
+  yet reported (a date, a colour) is reported as the field becomes read-only, so it never shows a value it has not. It
+  is drawn so that it does not look editable: on Qt Quick on the page's background colour instead of the input fill,
+  keeping its border and focus ring; on the terminal, where no field has an input fill, as its text in place in the
+  normal text colour, distinct from a disabled field's muted text.
 - **A cut single-line text.** A single-line text input (not masked) and a date input's typed field that has neither the
   focus nor a selection and holds text wider than the room it has for it show the text from the start, cut at the end
   with an ellipsis, as a one-line text is, read-only or editable. The cut is only drawn: it is never written into the
@@ -215,9 +215,9 @@ reorders children, and only through this.
 | `GridWidget` | Row-major in `setColumns` equal columns (each `stretch(1)`; its natural width is the column count times its widest cell), or in `setTracks` columns sized by their tracks, `setGap` apart; `setSpan(child, n)` widens one, and a child spans 1 until told; `setAlign` places each cell's content in its row; `setMinColumnWidth(units)` shows `max(1, min(columns, floor((W + g) / (m * u + g) + 1e-6)))` columns, W the width inside the grid, g the gap, m the least width, u the unit and the epsilon keeping a width that exactly holds n columns at n; the natural width stays the full column count's, the natural height follows the columns shown at the width the grid was last laid out at, so a grid whose columns drop pushes its siblings down on both frontends |
 | `PanelWidget` | A card unless the node names a surface: filled with the card scheme's surface, which its content inherits, with the card's border, radius and shadow; on a card it draws no shadow. Inside the frame, `setPadding` in; a collapsed panel hides its content, which takes no input. `setHeader`'s widget is not part of "its content" for this: it stays shown and usable while collapsed |
 | `ScrollWidget` | One scrolled viewport, on the axis fixed at creation, that keeps the focused child visible; in a tree, which is one focused child whatever row has the focus, the focused row must be brought into view |
-| `SlotWidget` | Shown as they are; hosts a Switch case or a Tabs page. A scrollable slot (`setScrollable(true)`) shows a child that does not stretch in height at its natural height in a vertical viewport of its own height, which keeps the focused widget in view, and scrolls only while that child is taller than the slot (a slot whose content fits takes no input and, on the terminal, no focus); a child that stretches in height fills it, as in a slot that does not scroll, but is never shorter than its `minHeight`: while the slot is shorter than that, the slot scrolls it at that height. The slot reads its shown child's height sizing itself. A Tabs page is a slot that fills the tabs node's page area (the mount lays it out `stretch` both ways), is scrollable, and pads its own content by the node's page inset inside its scroll |
+| `SlotWidget` | Shown as they are; hosts a Switch case or a Tabs page. A scrollable slot (`setScrollable(true)`) shows a child that does not stretch in height at its natural height in a vertical viewport of its own height, which keeps the focused widget in view, and scrolls only while that child is taller than the slot (a slot whose content fits takes no input and, on the terminal, no focus); a child that stretches in height fills it, as in a slot that does not scroll, but is never shorter than its `minHeight` or, for a column that states none, than what its own children need at least (the sum, with the gaps, of the least height of each that stretches and the natural height of the others): while the slot is shorter than that and the other children together, the slot scrolls them at that height. The slot reads its shown child's height sizing itself. A Tabs page is a slot that fills the tabs node's page area (the mount lays it out `stretch` both ways), is scrollable, and pads its own content by the node's page inset inside its scroll |
 | `TabsWidget` | `setInset(step)` makes the strip and its rule span the widget, starts the first tab that step in and, unless `setPageInset` is called, pads each page by it on every side with nothing else between the strip's rule and the page; the page slot does the padding, inside its own scroll, so a page that scrolls clips at the node's edges, its bar sits there and a bleeding child reaches them; `setPageInset(step)` (the mount calls it once, only when the view gives a page inset, which may be 0) pads each page by its own step in place of the inset's; `setStripSurface(name)` draws the strip, and nothing else, on that surface across the widget (the mount calls each once, only for a nonzero step and a nonempty name). Page slots in the order first shown; the mount keeps exactly the selected page's slot visible, and `setSelected` moves the bar's highlight only |
-| `DialogWidget` | The overlay's content; a focus trap while open; a closed dialog shows nothing and takes no input, its children included. `footer()` is a container the overlay owns and lays out after its content, showing nothing while it is empty; the mount puts the overlay's actions there. A `DrawerWidget` has the same footer. `setSheet(true)` draws the dialog as a sheet that fills the window, square, with a head holding a dismiss control (`setDismissLabel`, "Close" by default) before the title, which dismisses exactly as Escape does; a press outside is not possible. A sheet keeps every rule of the dialog, and changing it while open keeps the content and its state. The sheet's dismiss control is drawn as a ghost button (its label in the accent). On Qt Quick a modal dialog or drawer dims the window behind it with `color.scrim`; a sheet fills the window and draws none, and the terminal draws none |
+| `DialogWidget` | The overlay's content; a focus trap while open, which `focus()` of a widget behind it does not leave; a closed dialog shows nothing and takes no input, its children included. `footer()` is a container the overlay owns and lays out after its content, showing nothing while it is empty; the mount puts the overlay's actions there. A `DrawerWidget` has the same footer. `setSheet(true)` draws the dialog as a sheet that fills the window, square, with a head holding a dismiss control (`setDismissLabel`, "Close" by default) before the title, which dismisses exactly as Escape does; a press outside is not possible. A sheet keeps every rule of the dialog, and changing it while open keeps the content and its state. The sheet's dismiss control is drawn as a ghost button (its label in the accent). On Qt Quick a modal dialog or drawer dims the window behind it with `color.scrim`; a sheet fills the window and draws none, and the terminal draws none |
 | `TableWidget` | Rows, each a horizontal stack of cells in column order; `setSelectColumn(true)` once, before any row, for a table that draws its selection as check boxes; `setRowKey(row, key)` once per row, right after it is built, then `setRowHeading(row)` for a heading row, whose one cell spans every column and the select column, then `setRowTone(row, tone)` for a toned row and `setRowLabel(row, label)` for a named one, and again on every change; `setRowSpans(row, spans)` for a row with spans, once the change's rows are placed, in any order relative to tone and label. A hidden cell keeps its column: the cells after it stay under their own headers |
 
 **Spacing.** `setGap` and `setPadding` take a spacing step, 0 to `kMaxSpacingStep` (5); the mount clamps a document's
@@ -587,7 +587,7 @@ the list it refers to may arrive in either order.
   a key without a row. A paged table's backend sees one page: the interpreter keeps the selected keys
   of the rows on other pages when a report is an `Extend`, so a backend reports only the keys it
   holds, by the same drop rule.
-- **The table's selection model** is the same on every backend; the document says nothing of it:
+- **The table's selection model** is the same on every backend; the document says nothing of it. Enter never selects:
 
   | Input | `Single` | `Multiple` | Reports |
   |---|---|---|---|

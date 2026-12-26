@@ -23,6 +23,9 @@ namespace morph::qt_quick::detail {
 /// The key `encodeKey` wrote, or none for text it cannot have written.
 [[nodiscard]] std::optional<ui::Key> decodeKey(QString const& text);
 
+/// @p chord as the platform writes it, `⌘K` for `Ctrl+K` on macOS; text that is no chord is returned as it is.
+[[nodiscard]] QString chordText(std::string_view chord);
+
 /// Whether pressing @p key with @p modifiers is the chord a document wrote as @p chord, such as `"Ctrl+S"`.
 ///
 /// The chord is read by `ui::detail::parseChord` (docs/spec/ui/chords.md) and its key mapped to Qt's. The modifiers

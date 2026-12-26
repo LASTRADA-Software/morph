@@ -1708,3 +1708,83 @@ TEST_CASE("FileActionLog::rotate: an unsupported directory fsync warns for each 
 
     std::filesystem::remove_all(sealedDir);
 }
+
+// Mutation: roll back only the entry that failed and forget the ones before it (the flush succeeds, and an outbox
+// marks their rows relayed though the file does not hold them).
+TEST_CASE("FileActionLog::append: a short write takes the unflushed entries before it along, and flush says so",
+          "[action_log][phase2][file][fault-injection]") {
+    TempFile const tmp{"file_fault_append_short_write_unflushed"};
+    auto shouldFail = std::make_shared<bool>(false);
+    morph::core::FileIoOps ioOps;
+    ioOps.fwrite = [shouldFail](const void* buffer, std::size_t size, std::FILE* file) {
+        return std::fwrite(buffer, 1, *shouldFail ? size - 1 : size, file);
+    };
+    auto const entry = [](std::string key) {
+        auto made = makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10");
+        made.idempotencyKey = std::move(key);
+        return made;
+    };
+    FileActionLog log{morph::testing::storageOwner(), tmp.path, ioOps};
+    log.append(entry("row-1"));
+    log.flush();
+    log.append(entry("row-2"));
+    *shouldFail = true;
+    CHECK_THROWS_AS(log.append(entry("row-3")), std::runtime_error);
+    *shouldFail = false;
+    CHECK_THROWS_AS(log.flush(), std::runtime_error);
+    log.append(entry("row-2"));  // its key is not taken for recorded
+    log.flush();
+    auto const entries = log.entries();
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].idempotencyKey == "row-1");
+    CHECK(entries[1].idempotencyKey == "row-2");
+}
+
+// Mutation: in `entries`, keep a line's '\r'; in `entries`, refuse a log whose file is not there.
+TEST_CASE(
+    "FileActionLog: a journal with '\\r\\n' line ends and blank lines reads as one without, and a removed one as "
+    "empty",
+    "[action_log][phase2][file]") {
+    TempFile const active{"file_crlf"};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
+        log.append(makeEntry("P2_Model", "acct-2", "P2_Deposit", "{}", "20"));
+        log.flush();
+    }
+    std::string text;
+    {
+        std::ifstream in{active.path, std::ios::binary};
+        for (std::string line; std::getline(in, line);) {
+            text += line + "\r\n\r\n";
+        }
+    }
+    std::ofstream{active.path, std::ios::binary | std::ios::trunc} << text;
+    FileActionLog const log{morph::testing::storageOwner(), active.path};
+    auto const entries = log.entries();
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].result == "10");
+    CHECK(entries[1].entityKey == "acct-2");
+#ifndef _WIN32
+    // Windows removes no file that is open.
+    std::filesystem::remove(active.path);
+    CHECK(log.entries().empty());
+#endif
+}
+
+// Mutation: in `rotate`, leave the sealed file's directory out of the failure.
+TEST_CASE("FileActionLog::rotate: a failing fsync of the sealed file's own directory throws",
+          "[action_log][phase2][file][fault-injection]") {
+    TempFile const active{"file_fault_rotate_other_dir"};
+    std::filesystem::path const other = active.path.parent_path() / (active.path.filename().string() + ".sealed");
+    std::filesystem::create_directory(other);
+    morph::core::FileIoOps ioOps;
+    ioOps.syncPath = [&other](std::filesystem::path const& dir) { return dir == other ? EIO : 0; };
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path, ioOps};
+        log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
+        CHECK_THROWS_AS(log.rotate(other / "1.ndjson"), std::runtime_error);
+        CHECK(std::filesystem::exists(other / "1.ndjson"));
+    }
+    std::filesystem::remove_all(other);
+}

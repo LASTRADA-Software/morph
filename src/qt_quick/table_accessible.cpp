@@ -31,6 +31,7 @@
 #include <QWindow>
 #include <algorithm>
 #include <map>
+#include <tuple>
 #include <utility>
 
 namespace morph::qt_quick::detail {
@@ -220,13 +221,36 @@ QQuickItem* cellOf(QQuickItem const& row, int column) {
     return nullptr;
 }
 
+/// The place of the cell that is shown at row @p index and @p column of @p rows: the place itself, or that of the cell
+/// whose span covers it.
+std::pair<int, int> shownAt(Rows const& rows, int index, int column) {
+    for (int above = index; above >= 0; --above) {
+        QQuickItem const* const row = rows.at(above);
+        if (row == nullptr) {
+            break;
+        }
+        for (QVariant const& entry : listOf(row->property("spanPlan"))) {
+            QVariantMap const span = entry.toMap();
+            if (above + span.value(QStringLiteral("rows"), 1).toInt() > index &&
+                std::ranges::any_of(listOf(span.value(QStringLiteral("over"))),
+                                    [column](QVariant const& over) { return over.toInt() == column; })) {
+                return {above, span.value(QStringLiteral("column")).toInt()};
+            }
+        }
+        if (listOf(row->property("coveredColumns")).isEmpty()) {
+            break;
+        }
+    }
+    return {index, column};
+}
+
 /// How many rows and columns the cell of @p row in @p column covers: its span, if it has one.
 std::pair<int, int> extentOf(QQuickItem const& row, int column) {
     for (QVariant const& entry : listOf(row.property("spanPlan"))) {
         QVariantMap const span = entry.toMap();
         if (span.value(QStringLiteral("column")).toInt() == column) {
             return {std::max(1, span.value(QStringLiteral("rows"), 1).toInt()),
-                    std::max(1, span.value(QStringLiteral("columns"), 1).toInt())};
+                    std::max(1, static_cast<int>(listOf(span.value(QStringLiteral("over"))).size()))};
         }
     }
     return {1, 1};
@@ -304,6 +328,11 @@ public:
         }
         state.selectable = true;
         state.selected = isSelected();
+        // Over a source the table holds the focus for its cells.
+        state.focusable = _table->property("sourceRows").toBool();
+        state.focused = state.focusable && _table->hasActiveFocus() &&
+                        _table->property("focusedColumnIndex").toInt() == _column &&
+                        _table->property("focusedRowIndex").toInt() == _rowIndex;
         state.invisible = !_cell->isVisible();
         return state;
     }
@@ -376,6 +405,14 @@ public:
         return index >= 0 && index < nodes.size() ? QAccessible::queryAccessibleInterface(nodes.at(index)) : nullptr;
     }
     [[nodiscard]] int childCount() const override { return static_cast<int>(children().size()); }
+    // The cell the keys are on, while the table holds the focus for it.
+    [[nodiscard]] QAccessibleInterface* focusChild() const override {
+        QQuickItem const* const table = item();
+        if (table == nullptr || !table->hasActiveFocus() || !table->property("sourceRows").toBool()) {
+            return QAccessibleObject::focusChild();
+        }
+        return cellAt(table->property("focusedRowIndex").toInt(), table->property("focusedColumnIndex").toInt());
+    }
     [[nodiscard]] int indexOfChild(QAccessibleInterface const* node) const override {
         auto* const childItem = node != nullptr ? qobject_cast<QQuickItem*>(node->object()) : nullptr;
         return childItem != nullptr ? static_cast<int>(children().indexOf(childItem)) : -1;
@@ -439,6 +476,8 @@ public:
             return nullptr;
         }
         Rows const rows{*table};
+        // A covered cell is not shown: the cell that spans it stands for it.
+        std::tie(row, column) = shownAt(rows, row, column);
         QQuickItem* const rowItem = rows.at(row);
         QQuickItem* const cellItem = rowItem != nullptr ? cellOf(*rowItem, column) : nullptr;
         if (cellItem == nullptr) {
@@ -562,5 +601,17 @@ QAccessibleInterface* tableFactory(QString const& /*className*/, QObject* object
 }  // namespace
 
 void installTableAccessibility() { QAccessible::installFactory(&tableFactory); }
+
+void reportFocusCell(QQuickItem& table) {
+    if (!QAccessible::isActive() || !table.hasActiveFocus()) {
+        return;
+    }
+    QAccessibleInterface const* const node = QAccessible::queryAccessibleInterface(&table);
+    QAccessibleInterface* const cell = node != nullptr ? node->focusChild() : nullptr;
+    if (cell != nullptr) {
+        QAccessibleEvent event{cell, QAccessible::Focus};
+        QAccessible::updateAccessibility(&event);
+    }
+}
 
 }  // namespace morph::qt_quick::detail

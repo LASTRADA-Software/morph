@@ -10,6 +10,7 @@
 #include <QSslConfiguration>
 #include <QSslKey>
 #include <QSslSocket>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QThread>
 #include <QWebSocket>
@@ -50,6 +51,10 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#ifdef __linux__
+#include <sys/resource.h>
+#endif
 
 #include "../push_conformance.hpp"
 #include "../test_support.hpp"
@@ -3700,6 +3705,22 @@ public:
     /// Reads again, without limit.
     void resume() { _socket->setReadBufferSize(0); }
 
+    /// Reads and drops at most @p bytes, as a peer on a slow link takes them in.
+    void readSome(qint64 bytes) {
+        _socket->setReadBufferSize(bytes);
+        static_cast<void>(_socket->read(bytes));
+    }
+
+    /// Sends one masked ping of the largest size a control frame has.
+    void ping() {
+        QByteArray frame{"\x89\xFD\0\0\0\0", 6};
+        frame.append(QByteArray(125, 'p'));
+        _socket->write(frame);
+    }
+
+    /// Whether the connection is still up.
+    [[nodiscard]] bool connected() const { return _socket->state() == QAbstractSocket::ConnectedState; }
+
     /// Pumps and reads until @p count whole text messages have arrived.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a message count, then an optional pump bound; swapped, the read ends early and the check after it fails.
     std::vector<std::string> readMessages(std::size_t count, int maxIterations = 500) {
@@ -4434,3 +4455,183 @@ TEST_CASE("QtWebSocketServer binary frames: a binary message that is not UTF-8 c
     REQUIRE(client.closed);
     CHECK(client.socket.closeCode() == QWebSocketProtocol::CloseCodeWrongDatatype);
 }
+
+// ── Attempts that never complete, long limits, and slow or silent peers ──────
+
+namespace {
+
+/// Pumps Qt for @p window.
+void pumpFor(std::chrono::milliseconds window) {
+    auto const until = std::chrono::steady_clock::now() + window;
+    pumpUntil([until] { return std::chrono::steady_clock::now() >= until; }, 100000);
+}
+
+/// Whether a private bind made on @p backend is rejected within a few seconds.
+bool bindIsRejected(morph::qt::QtWebSocketBackend& backend) {
+    morph::exec::MainThreadExecutor owner;
+    bool rejected = false;
+    auto bound = backend.bindModel(
+        {.typeId = "WsEchoModel", .factory = nullptr, .contextKey = {}, .primary = {}, .current = {}}, owner);
+    bound.then([](morph::exec::detail::ModelId) {}).onError([&](const std::exception_ptr&) { rejected = true; });
+    pumpUntil(
+        [&] {
+            owner.drain();
+            return rejected;
+        },
+        300);
+    return rejected;
+}
+
+}  // namespace
+
+// Mutation: rely on `disconnected` alone (QWebSocket never emits it for a URL it refuses at once).
+TEST_CASE("QtWebSocketBackend: an attempt QWebSocket refuses at once ends as a failed connect",
+          "[qt][ws][lifecycle]") {
+    ensureApp();
+    morph::qt::QtWebSocketBackend backend{QUrl{"http://127.0.0.1:9"}};
+    CHECK(bindIsRejected(backend));
+}
+
+// Mutation: leave the attempt to Qt, which bounds the TCP connect and nothing after it.
+TEST_CASE("QtWebSocketBackend: a peer that never answers the upgrade is a failed connect", "[qt][ws][lifecycle]") {
+    ensureApp();
+    QTcpServer silent;
+    REQUIRE(silent.listen(QHostAddress::LocalHost));
+    morph::qt::QtWebSocketBackendConfig cfg;
+    cfg.handshakeTimeout = std::chrono::milliseconds{150};
+    morph::qt::QtWebSocketBackend backend{QUrl{QString("ws://127.0.0.1:%1").arg(silent.serverPort())}, std::nullopt,
+                                          cfg};
+    CHECK(bindIsRejected(backend));
+}
+
+// Mutation: cut the delay to an `int` (2^32 ms becomes no delay, and the client dials in a loop).
+TEST_CASE("QtWebSocketBackend: a reconnect delay past the timer's range is a long one", "[qt][ws][lifecycle]") {
+    ensureApp();
+    QTcpServer refusing;
+    REQUIRE(refusing.listen(QHostAddress::LocalHost));
+    int dials = 0;
+    QObject::connect(&refusing, &QTcpServer::newConnection, [&] {
+        while (auto* const socket = refusing.nextPendingConnection()) {
+            ++dials;
+            socket->abort();
+            socket->deleteLater();
+        }
+    });
+    morph::qt::QtWebSocketBackendConfig cfg;
+    cfg.retryFirstConnect = true;
+    cfg.initialReconnectDelay = std::chrono::milliseconds{std::int64_t{1} << 32};
+    cfg.maxReconnectDelay = std::chrono::milliseconds::max();
+    morph::qt::QtWebSocketBackend const backend{QUrl{QString("ws://127.0.0.1:%1").arg(refusing.serverPort())},
+                                                std::nullopt, cfg};
+    pumpUntil([&] { return dials > 0; }, 300);
+    pumpFor(std::chrono::milliseconds{300});
+    CHECK(dials == 1);
+}
+
+// Mutation: pause accepting without asking whether the server listens (Qt has no socket to pause).
+TEST_CASE("QtWebSocketServer: closeGracefully on a server that does not listen ends it", "[qt][ws][shutdown]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServer wsServer{*server, 0};
+    SECTION("before listen") {}
+    SECTION("after close") {
+        REQUIRE(wsServer.listen());
+        wsServer.close();
+    }
+    wsServer.closeGracefully(std::chrono::milliseconds{200});
+    CHECK_FALSE(wsServer.port() != 0);
+}
+
+// Mutation: cut `handshakeTimeout` to an `int`, or add `sendTimeout` to the clock without saturating.
+TEST_CASE("QtWebSocketServer: limits past the clock's and the timer's range never expire", "[qt][ws][limits]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServerConfig cfg;
+    cfg.handshakeTimeout =
+        GENERATE(std::chrono::milliseconds{std::int64_t{1} << 32}, std::chrono::milliseconds::max());
+    cfg.sendTimeout = std::chrono::milliseconds::max();
+    cfg.idleTimeout = std::chrono::milliseconds::max();
+    morph::qt::QtWebSocketServer wsServer{*server, 0, std::nullopt, cfg};
+    REQUIRE(wsServer.listen());
+    auto const cid = nextQtConnectionId(*server);
+    RawWsPeer peer{wsServer.port(), RawWsPeer::Transport::Plain};
+    peer.stall();
+    std::chrono::steady_clock::time_point lastPost;
+    REQUIRE(postUntilStalled(*server, cid, wsServer, lastPost) > 0);
+    // Past one housekeeping sweep.
+    pumpFor(std::chrono::milliseconds{1500});
+    CHECK_FALSE(wsServer.findChildren<QTcpSocket*>().isEmpty());
+    CHECK(peer.connected());
+}
+
+// Mutation: time the oldest frame from the moment it was queued (a peer that reads all the time is cut off).
+TEST_CASE("QtWebSocketServer: sendTimeout spares a peer that reads slowly", "[qt][ws][limits]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    auto const wsServer = makePushServer(*server, RawWsPeer::Transport::Plain, std::chrono::milliseconds{400});
+    auto const cid = nextQtConnectionId(*server);
+    RawWsPeer peer{wsServer->port(), RawWsPeer::Transport::Plain};
+    peer.stall();
+    std::chrono::steady_clock::time_point lastPost;
+    REQUIRE(postUntilStalled(*server, cid, *wsServer, lastPost) > 0);
+    auto const until = std::chrono::steady_clock::now() + std::chrono::milliseconds{1500};
+    while (std::chrono::steady_clock::now() < until && peer.connected()) {
+        peer.readSome(qint64{256} << 10);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        std::this_thread::sleep_for(std::chrono::milliseconds{20});
+    }
+    CHECK_FALSE(wsServer->findChildren<QTcpSocket*>().isEmpty());
+}
+
+// Mutation: arm the send timer for the server's own frames alone (the pongs QWebSocket queues grow without a bound).
+TEST_CASE("QtWebSocketServer: a peer that pings and never reads is closed after sendTimeout", "[qt][ws][limits]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    auto const wsServer = makePushServer(*server, RawWsPeer::Transport::Plain, std::chrono::milliseconds{200});
+    RawWsPeer peer{wsServer->port(), RawWsPeer::Transport::Plain};
+    peer.stall();
+    auto const until = std::chrono::steady_clock::now() + std::chrono::seconds{20};
+    auto const gone = [&] { return wsServer->findChildren<QTcpSocket*>().isEmpty(); };
+    while (!gone() && std::chrono::steady_clock::now() < until) {
+        for (int i = 0; i < 2000 && peer.connected(); ++i) {
+            peer.ping();
+        }
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+    CHECK(gone());
+}
+
+#ifdef __linux__
+// Mutation: leave accepting paused, as Qt does after a failed accept (no later client is let in).
+TEST_CASE("QtWebSocketServer: accepts again after a moment without descriptors", "[qt][ws][lifecycle]") {
+    ensureApp();
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+    QTcpSocket first;
+    rlimit before{};
+    REQUIRE(::getrlimit(RLIMIT_NOFILE, &before) == 0);
+    {
+        // The client's connect completes in the kernel; the server's accept then finds no descriptor.
+        first.connectToHost(QHostAddress::LocalHost, wsServer.port());
+        REQUIRE(first.waitForConnected(2000));
+        rlimit none = before;
+        none.rlim_cur = 0;
+        REQUIRE(::setrlimit(RLIMIT_NOFILE, &none) == 0);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        ::setrlimit(RLIMIT_NOFILE, &before);
+    }
+    QWebSocket sock;
+    sock.open(url);
+    pumpUntil([&] { return sock.state() == QAbstractSocket::ConnectedState; }, 200);
+    CHECK(sock.state() == QAbstractSocket::ConnectedState);
+}
+#endif

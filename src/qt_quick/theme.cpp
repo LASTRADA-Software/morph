@@ -312,9 +312,22 @@ void setShadowAndSpace(QObject& theme, ui::ThemeValues const& values, std::vecto
     }
 }
 
-// Each surface's colours, and how it strokes an outline, onto the scheme the theme keeps for it.
+// Each surface's colours, and how it strokes an outline, onto the scheme the theme keeps for it. A surface not in
+// @p surfaces is drawn as when no theme styles it.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): each surface's scheme, then what the engine still lacks
 void setSurfaces(QObject& theme, std::map<std::string, ui::ThemeValues, std::less<>> const& surfaces,
                  std::vector<std::string>& unset) {
+    // What the theme before this one styled goes back first: this one may name fewer surfaces, or fewer roles of one.
+    for (QString const& name : theme.property("styledSurfaces").toStringList()) {
+        QMetaObject::invokeMethod(&theme, "restoreSurface", Qt::DirectConnection, QVariant{name});
+    }
+    QStringList styled;
+    for (auto const& [name, surface] : surfaces) {
+        styled.append(QString::fromStdString(name));
+    }
+    if (!theme.setProperty("styledSurfaces", styled)) {
+        unset.emplace_back("styledSurfaces");
+    }
     for (auto const& [name, surface] : surfaces) {
         QVariant made;
         QMetaObject::invokeMethod(&theme, "schemeObject", Qt::DirectConnection, qReturnArg(made),

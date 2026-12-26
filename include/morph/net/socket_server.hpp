@@ -37,25 +37,24 @@ namespace detail {
 ///        unusable, so every later attempt fails the same way and retrying
 ///        cannot help.
 ///
-/// A socket that is no longer listening answers `EINVAL`; a closed or foreign
-/// descriptor `EBADF`/`ENOTSOCK`; a non-stream socket `EOPNOTSUPP`. core-cpp
-/// classifies these as `BadHandle` and `Unsupported`; a failure it leaves
-/// unclassified arrives as `SystemError` with the `errno` in `systemCode`, so
-/// that spelling is recognised too. Exhaustion (`ResourceExhausted`: `EMFILE`,
-/// `ENFILE`, `ENOBUFS`, `ENOMEM`) is not in the list: it clears once
-/// descriptors or memory are freed, so it is retried.
+/// A socket that is no longer listening answers `EINVAL`; a closed or foreign descriptor `EBADF`/`ENOTSOCK`. core-cpp
+/// classifies these as `BadHandle`; a failure it leaves unclassified arrives as `SystemError` with the `errno` in
+/// `systemCode`, so that spelling is recognised too. `EOPNOTSUPP` (`Unsupported`) is not in the list: every listener
+/// here is a stream, so it is an error already pending on the one connection being accepted. Exhaustion
+/// (`ResourceExhausted`: `EMFILE`, `ENFILE`, `ENOBUFS`, `ENOMEM`) is not in the list: it clears once descriptors or
+/// memory are freed, so it is retried.
 /// @param error The error `IListener::accept()` reported.
 /// @return `true` when the listener can never accept again.
 [[nodiscard]] inline bool acceptListenerIsDead(::core::net::NetError const& error) noexcept {
     using ::core::net::NetErrorCode;
-    if (error.code == NetErrorCode::BadHandle || error.code == NetErrorCode::Unsupported) {
+    if (error.code == NetErrorCode::BadHandle) {
         return true;
     }
     if (error.code != NetErrorCode::SystemError) {
         return false;
     }
     int const code = error.systemCode;
-    return code == EINVAL || code == EBADF || code == ENOTSOCK || code == EOPNOTSUPP;
+    return code == EINVAL || code == EBADF || code == ENOTSOCK;
 }
 
 }  // namespace detail

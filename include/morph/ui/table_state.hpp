@@ -244,6 +244,12 @@ public:
     /// @param parts    The parts that changed.
     void changed(table::TableStateKey const& key, table::StateDocument const& document, StateParts parts);
 
+    /// @brief Lays over a loaded state the parts that were changed before it arrived, so a table that shows it keeps
+    ///        what its user did meanwhile, as the save does.
+    /// @param key      The table.
+    /// @param document The loaded state; its changed parts are replaced.
+    void keepEarly(table::TableStateKey const& key, table::StateDocument& document) const;
+
     /// @brief Takes @p document as the key's state now, without saving it, as a table does when it starts from a view
     ///        while nothing is stored: the next change is saved on top of it, so the rest of what it started from is
     ///        kept. Ignored until the key's load settles, and once a change has been made.
@@ -251,9 +257,17 @@ public:
     /// @param document The state the table started from.
     void start(table::TableStateKey const& key, table::StateDocument document);
 
+    /// @brief Forgets every state, as when another person signs in: unsaved changes and the answers still to come are
+    ///        dropped, and a load still waited for finds nothing stored.
+    void clear();
+
     /// @brief Saves a key's unsaved change now, as a table does when it unmounts; held until its load settles.
     /// @param key The key.
     void flush(table::TableStateKey const& key);
+
+    /// @brief Saves again every change whose save the store did not answer, as a session does once its connection is
+    ///        back; a change over a state that could not be loaded loads it first.
+    void retry();
 
     /// @brief Sets the one handler told of every save that did not end `Saved`: the store's completion failed (as
     ///        `Refused` with the failure worded by `wordFailures` as `reason`), or it answered `Refused` or
@@ -333,8 +347,14 @@ private:
         /// Changes made before the load settled, and which parts they touch.
         table::StateDocument held;
         StateParts heldParts{};
+        /// The parts that were changed before the load settled.
+        StateParts earlyParts{};
         bool dirty = false;
         bool saving = false;
+        /// Whether the last save was not kept, so that `kept` is behind `current`.
+        bool unsaved = false;
+        /// Whether that save got no answer: it is made again, by `flush` and `retry`.
+        bool unanswered = false;
         reactive::TimerHandle timer;
     };
 

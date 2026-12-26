@@ -21,7 +21,9 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "../test_support.hpp"
@@ -504,4 +506,120 @@ TEST_CASE("definition values: an action carrying them without a guard, or nestin
     std::string_view const nested = MORPH_DEFINITION_VALUES_PROBE_NESTED;
     CHECK(unguarded == "refused");
     CHECK(nested == "refused");
+}
+
+namespace {
+
+// A mass in kg at three places that is also entered in grams at one place, and a time in hours entered in minutes.
+constexpr std::string_view kUnits = R"({"type":"object","properties":{
+    "mass":{"type":"object","x-decimalPlaces":3,"maximum":2,"ExtUnits":{"unitAscii":"kg"},
+            "x-unitAlternatives":[{"id":"g","display":"g","decimals":1,"num":1,"den":1000}]},
+    "time":{"type":"object","x-decimalPlaces":2,"ExtUnits":{"unitAscii":"h"},
+            "x-unitAlternatives":[{"id":"min","display":"min","decimals":0,"num":1,"den":60}]}}})";
+
+[[nodiscard]] std::vector<ValuesViolation> violationsOf(std::string_view schema, std::string name, std::string value) {
+    morph::forms::DefinitionFieldValues fields;
+    fields.emplace(std::move(name), glz::raw_json{std::move(value)});
+    return morph::forms::checkValuesAgainst(schema, fields);
+}
+
+}  // namespace
+
+// Mutation: judge an amount in the canonical unit alone (what a form sends for 1234.5 g is refused as too precise).
+TEST_CASE("Definition values: an amount entered in an alternative unit passes as the form sends it",
+          "[forms][definition-values]") {
+    CHECK(violationsOf(kUnits, "mass", R"({"num":12345,"den":10000,"dp":3})").empty());
+    CHECK(violationsOf(kUnits, "time", R"({"num":10,"den":60,"dp":2})").empty());
+    // Finer than any unit takes.
+    auto const finer = violationsOf(kUnits, "mass", R"({"num":123456,"den":100000,"dp":3})");
+    REQUIRE(finer.size() == 1);
+    CHECK(finer.front().kind == ValuesViolationKind::TooPrecise);
+    // The bounds hold for the exact value.
+    auto const above = violationsOf(kUnits, "mass", R"({"num":20005,"den":10000,"dp":3})");
+    REQUIRE(above.size() == 1);
+    CHECK(above.front().kind == ValuesViolationKind::AboveMaximum);
+}
+
+// Mutation: drop the rules from the check (values the form would never send are stored).
+TEST_CASE("Definition values: the definition's rules hold for the values together", "[forms][definition-values]") {
+    constexpr std::string_view kRules = R"({"type":"object","properties":{
+        "phone":{"type":"string"},"email":{"type":"string"},"reason":{"type":"string"},"late":{"type":"boolean"}},
+        "x-rules":[{"kind":"atLeastOneOf","fields":["phone","email"]},
+                   {"kind":"requiredWhen","fields":["reason"],"when":{"kind":"equals","fields":["late"],"value":true}}]})";
+    auto const check = [&](std::string const& json) {
+        morph::forms::DefinitionFieldValues fields;
+        REQUIRE_FALSE(glz::read_json(fields, json));
+        return morph::forms::checkValuesAgainst(kRules, fields);
+    };
+    CHECK(check(R"({"phone":"1"})").empty());
+    auto const broken = check(R"({"late":false})");
+    REQUIRE(broken.size() == 1);
+    CHECK(broken.front().kind == ValuesViolationKind::RuleBroken);
+    CHECK(broken.front().field.empty());
+    auto const missing = check(R"({"phone":"1","late":true})");
+    REQUIRE(missing.size() == 1);
+    CHECK(missing.front().kind == ValuesViolationKind::Required);
+    CHECK(missing.front().field == "reason");
+    CHECK(check(R"({"phone":"1","late":true,"reason":"rain"})").empty());
+}
+
+// Mutation: compare the items through the DOM, or refuse the list that holds none.
+TEST_CASE("Definition values: a list of numbers passes with the digits typed", "[forms][definition-values]") {
+    constexpr std::string_view kList =
+        R"({"type":"object","properties":{"xs":{"type":"array","items":{"type":"number"}}}})";
+    CHECK(violationsOf(kList, "xs", "[1.50,2.0]").empty());
+    CHECK(violationsOf(kList, "xs", "[0.12345678901234567890]").empty());
+    CHECK(violationsOf(kList, "xs", "[]").empty());
+    CHECK_FALSE(violationsOf(kList, "xs", "[1, 2]").empty());
+    CHECK_FALSE(violationsOf(kList, "xs", R"(["1"])").empty());
+}
+
+// Mutation: ask for the schema's own places (a field a form shows at fewer can never be saved).
+TEST_CASE("Definition values: an amount of fewer places than the schema's passes", "[forms][definition-values]") {
+    CHECK(violationsOf(kUnits, "mass", R"({"num":15,"den":10,"dp":1})").empty());
+    CHECK_FALSE(violationsOf(kUnits, "mass", R"({"num":15,"den":10,"dp":4})").empty());
+}
+
+// Mutation: accept only whole seconds.
+TEST_CASE("Definition values: an instant passes with its fraction", "[forms][definition-values]") {
+    constexpr std::string_view kWhen =
+        R"({"type":"object","properties":{"at":{"type":"string","format":"date-time"}}})";
+    CHECK(violationsOf(kWhen, "at", R"("2026-07-05T14:30:15.250Z")").empty());
+    CHECK(violationsOf(kWhen, "at", R"("2026-07-05T14:30:15Z")").empty());
+    CHECK_FALSE(violationsOf(kWhen, "at", R"("2026-07-05 14:30")").empty());
+}
+
+namespace {
+
+struct HeldInVariant {
+    std::variant<std::string, morph::forms::DefinitionValues> values;
+};
+struct HeldInPointer {
+    std::shared_ptr<morph::forms::DefinitionValues> values;
+};
+struct HeldInPair {
+    std::pair<int, morph::forms::DefinitionValues> values;
+};
+struct HeldInTuple {
+    std::tuple<int, std::vector<morph::forms::DefinitionValues>> values;
+};
+
+}  // namespace
+
+// Mutation: drop a branch of `holdsDefinitionValues` (the values reach the handler unchecked).
+static_assert(morph::forms::detail::nestsDefinitionValues<HeldInVariant>());
+static_assert(morph::forms::detail::nestsDefinitionValues<HeldInPointer>());
+static_assert(morph::forms::detail::nestsDefinitionValues<HeldInPair>());
+static_assert(morph::forms::detail::nestsDefinitionValues<HeldInTuple>());
+
+// Mutation: read the seconds back through the UTC wall clock.
+TEST_CASE("Definition values: a second in the last year passes from every display zone",
+          "[forms][definition-values]") {
+    constexpr std::string_view kEpoch =
+        R"({"type":"object","properties":{"until":{"type":"integer","x-widget":"epochSeconds","minimum":0}}})";
+    CHECK(violationsOf(kEpoch, "until", "253402318740").empty());
+    CHECK(violationsOf(kEpoch, "until", "0").empty());
+    CHECK_FALSE(violationsOf(kEpoch, "until", "253402351200").empty());
+    CHECK_FALSE(violationsOf(kEpoch, "until", "-1").empty());
+    CHECK_FALSE(violationsOf(kEpoch, "until", "1.5").empty());
 }

@@ -3,6 +3,8 @@
 #include "qt_quick/keys.hpp"
 
 #include <QByteArray>
+#include <QKeyCombination>
+#include <QKeySequence>
 #include <charconv>
 #include <cstdint>
 #include <expected>
@@ -119,6 +121,11 @@ std::optional<QKeyCombination> chordKey(std::string_view chord) {
         return QKeyCombination{parsed->keyboardModifiers(), Qt::Key_Backtab};
     }
     return parsed;
+}
+
+QString chordText(std::string_view chord) {
+    std::optional<QKeyCombination> const parsed = parseChord(chord);
+    return parsed ? QKeySequence{*parsed}.toString(QKeySequence::NativeText) : toQString(chord);
 }
 
 bool chordMatches(std::string_view chord, int key, Qt::KeyboardModifiers modifiers) {

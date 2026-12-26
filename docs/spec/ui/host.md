@@ -229,6 +229,21 @@ one that settles after its scope is gone gives its count back; an upload's mutat
 transfer gives back its own, so `pending()` does not read `false` in between. The handle watches `pending()` with an
 Effect, so it waits without polling.
 
+**Which of several screens ends.** `InterpreterHost::closeInstance(instance,
+screen, result)` ends the one mounted screen that ran `return` or `close: self`,
+told apart by its `Screen::instance()`; two opened instances of one screen id
+are different screens. The default forwards to `closeSelf`, which knows the id
+alone. The opener's `onResult` runs before the screen that answered is closed,
+and may open another or replace it.
+
+**What a guard throws** is logged and the screen stays open, as it does for a guard that answers no: closing on an
+error could lose what the person typed.
+
+**A `return` from `onMount`** ends the screen as soon as it is mounted, with its result, and the opener hears it once.
+
+**A result from a screen that shows a draft of itself** (a custom screen's unpublished version) asks the guard first,
+as a close does. The opener hears the result once the person discards the draft, and not at all while they stay.
+
 ## Routes
 
 A route is the string form of a screen instance (spec 6 §20): `<screen id>?<param>=<value>&…`, the params in their

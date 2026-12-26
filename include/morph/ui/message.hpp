@@ -821,6 +821,30 @@ inline void formatPattern(std::vector<MessagePart> const& pattern, ValueRecord c
     }
 }
 
+/// @brief Records, once a variable, each selector whose argument cannot choose a variant: the `*` it falls to says
+///        nothing of why.
+/// @param message The message.
+/// @param args    The named arguments.
+/// @param out     The message being built.
+inline void checkSelectors(MessagePattern const& message, ValueRecord const& args, FormattedMessage& out) {
+    std::vector<std::string_view> checked;
+    for (std::string const& selector : message.selectors) {
+        if (std::ranges::find(checked, selector) != checked.end()) {
+            continue;
+        }
+        checked.push_back(selector);
+        auto const declared =
+            std::ranges::find(message.inputs, selector, [](auto const& input) { return input.first; });
+        bool const text = declared != message.inputs.end() && declared->second == MessageFunction::String;
+        auto const found = args.find(selector);
+        if (found == args.end() || found->second.isNull()) {
+            out.errors.push_back("the argument `" + selector + "` is missing");
+        } else if (text ? found->second.asString() == nullptr : !numberOf(numberOperand(found->second))) {
+            out.errors.push_back("the argument `" + selector + "` is not a " + (text ? "string" : "number"));
+        }
+    }
+}
+
 }  // namespace detail
 
 /// @brief Formats a parsed message with named arguments.
@@ -838,6 +862,7 @@ inline void formatPattern(std::vector<MessagePart> const& pattern, ValueRecord c
         detail::formatPattern(message.pattern, args, message.inputs, locale, out);
         return out;
     }
+    detail::checkSelectors(message, args, out);
     MessageVariant const* best = nullptr;
     std::vector<int> bestScore;
     for (MessageVariant const& variant : message.variants) {

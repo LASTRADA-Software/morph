@@ -137,7 +137,7 @@ constexpr std::size_t idIndex() {
 /// @param info The entry being built.
 template <typename T, typename... Opts>
 void applyKey(RecordInfo& info) {
-    constexpr bool keyless_ = (std::is_same_v<Opts, keyless> || ...);
+    constexpr bool keyless_ = std::disjunction_v<std::is_same<Opts, keyless>...>;
     constexpr int explicitKeys = (static_cast<int>(KeyOption<Opts>::value) + ... + 0);
     static_assert(explicitKeys <= 1, "BRIDGE_REGISTER_RECORD: at most one key<> option");
     static_assert(!(keyless_ && explicitKeys > 0), "BRIDGE_REGISTER_RECORD: keyless and key<> contradict");
@@ -183,7 +183,7 @@ inline bool registerRecordOnce(std::string_view name) noexcept {
            "the first dispatch.");
     RecordInfo info{.name = std::string{name}, .type = std::type_index{typeid(T)}, .keyField = {}, .derivedFrom = {}};
     applyKey<T, Opts...>(info);
-    info.privateKeys = (std::is_same_v<Opts, privateKeys> || ... || false);
+    info.privateKeys = std::disjunction_v<std::is_same<Opts, privateKeys>...>;
     // Unused when the record takes no options: the fold below is then empty.
     [[maybe_unused]] auto const addSources = []<typename O>(RecordInfo& target) {
         if constexpr (IsDerivedFrom<O>::value) {
@@ -216,7 +216,7 @@ inline bool registerTableRecordOnce(std::string const& name) noexcept {
     RecordInfo info{.name = name, .type = std::type_index{typeid(T)}, .keyField = "key", .derivedFrom = {}};
     info.table = true;
     info.previousKeyField = "from";
-    info.privateKeys = (std::is_same_v<Opts, privateKeys> || ... || false);
+    info.privateKeys = std::disjunction_v<std::is_same<Opts, privateKeys>...>;
     // Unused when the table takes no options: the fold below is then empty.
     [[maybe_unused]] auto const addSources = []<typename O>(RecordInfo& target) {
         if constexpr (IsDerivedFrom<O>::value) {

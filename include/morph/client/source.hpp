@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,8 +56,7 @@ struct LocalApp {
     ///        a local MCP server and a test's simulated source run the application on.
     std::function<std::shared_ptr<session::IAuthorizer>()> serverAuthorizer;
     /// @brief The dispatcher its actions run through, in process: a `LocalSource`'s calls, schemas and evaluations,
-    /// and
-    ///        `makeLocalServer`'s server. Null for the process's (`model::detail::defaultDispatcher`), where
+    ///        and `makeLocalServer`'s server. Null for the process's (`model::detail::defaultDispatcher`), where
     ///        `BRIDGE_REGISTER_ACTION` registers. One of its own keeps what is registered on it, such as
     ///        `ui::registerTours`, from reaching any other source in the process.
     std::shared_ptr<model::detail::ActionDispatcher> dispatcher = nullptr;
@@ -131,6 +131,11 @@ public:
     /// @param done      Called once, on the owner, once the catalog for the new session is current, with whether it
     ///                  loaded; not called after `close`.
     void signIn(std::string principal, std::string token, std::function<void(bool)> done);
+
+    /// @brief Asks the server again which actions the session may run, and puts the answer into `catalogReply()`; an
+    ///        ask while one is out is dropped, and so is an answer of a session replaced meanwhile.
+    /// @param done Called once the list is the server's; not called when it did not arrive.
+    void refreshPermitted(std::function<void()> done);
 
     /// @brief Ends the session: back to the principal before any sign-in, with no token, and the catalog reloaded
     ///        for it.
@@ -207,6 +212,11 @@ public:
     ///        listeners.
     /// @param listener Called on the owner; it must stay callable while the source is open.
     void onConnected(std::function<void()> const& listener) final;
+
+    /// @brief How many connections there have been. A listener that finds the count unchanged was called because the
+    ///        handshake of the same connection was accepted at last, so nothing that runs on it has ended.
+    /// @return The count.
+    [[nodiscard]] std::uint64_t connections() const noexcept { return _connects; }
 
     /// @brief Whether the source's transport is connected now: false from the moment the transport drops until it
     ///        connects again. An in-process source has no transport to lose and stays true.
@@ -305,6 +315,13 @@ private:
     std::map<std::string, LoadedDocument, std::less<>> _documents;
     // Counts the catalogs loaded, so a document loaded against an older one is loaded again.
     std::uint64_t _catalogLoads = 0;
+    // Raised with each session installed: a poll's or a reload's answer of an earlier one is dropped.
+    std::uint64_t _generation = 0;
+    // A session change whose reload failed: loaded again by the next connect, with the caller told the outcome.
+    std::function<void(bool)> _owedReload;
+    // The model types whose schemas did not arrive: asked for again by the next connect.
+    std::set<std::string, std::less<>> _owedSchemas;
+    bool _permittedAsked = false;
     session::Context _session;
     std::shared_ptr<bool> _alive;
     std::unique_ptr<bridge::Bridge> _bridge;
@@ -336,9 +353,16 @@ private:
     std::uint64_t _connects = 0;
     // The wait before a refused `ui-hello` is sent again.
     reactive::TimerHandle _helloAgain;
+    // The connection's `ui-hello` was refused and none has been accepted since.
+    bool _helloRefused = false;
     reactive::Scheduler* _scheduler = nullptr;
     // Fetches the schemas of every model type the catalog names, then calls @p done; nothing after `close`.
     void loadSchemas(std::shared_ptr<bool> const& alive, std::function<void()> done);
+    // Asks for the schemas of `types`, records what arrives and calls `done` once each is answered.
+    void fetchSchemasOf(std::shared_ptr<bool> const& alive, std::vector<std::string> const& types,
+                        std::function<void()> done);
+    // Reloads for the session installed now; a failure is kept for the next connect.
+    void reloadSession(std::function<void(bool)> done);
     // The model types the loaded catalog names: its models, and the model of each action it has facts for.
     [[nodiscard]] std::vector<std::string> modelTypes() const;
     // Asks the server for the texts in `textsLocale()`, keeps the answer in `_texts`, then calls @p done; nothing

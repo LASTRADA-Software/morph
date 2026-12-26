@@ -423,9 +423,9 @@ TEST_CASE("window: an ordinary edit on a held row is a keyed fetch, a move inval
     }
     auto const plan = window.refresh(ids({7}));
     REQUIRE(plan.kind == Refresh::Rows);
-    CHECK(std::ranges::is_permutation(plan.rows.keys, ids({7, 0})));  // one run, rows 0–19: one probe
-    auto const replaced = window.patch(plan.rows, keyedOf({{0, 0}, {7, 7}}, cols, 20));
-    CHECK(replaced == std::vector<std::int64_t>{0, 7});
+    CHECK(std::ranges::is_permutation(plan.rows.keys, ids({7, 0, 10})));  // two pages: a probe of each
+    auto const replaced = window.patch(plan.rows, keyedOf({{0, 0}, {7, 7}, {10, 10}}, cols, 20));
+    CHECK(replaced == std::vector<std::int64_t>{0, 7, 10});
     auto const again = window.refresh(ids({7}));
     auto const before = window.revision();
     CHECK(window.patch(again.rows, keyedOf({{0, 0}, {7, 12}}, cols, 20)).empty());
@@ -576,9 +576,9 @@ TEST_CASE("window: a row the window never held", "[table][window]") {
     SECTION("another total on the latest fetch") { CHECK(invalidates({50}, {{0, 0}}, 101).first); }
     SECTION("a requested held key missing") { CHECK(invalidates({5}, {{0, 0}}, 100).first); }
     SECTION("an unheld key outside the held pages") {
-        auto const [invalidated, replaced] = invalidates({80}, {{0, 0}, {80, 80}}, 100);
+        auto const [invalidated, replaced] = invalidates({80}, {{0, 0}, {10, 10}, {80, 80}}, 100);
         CHECK_FALSE(invalidated);
-        CHECK(replaced == std::vector<std::int64_t>{0});
+        CHECK(replaced == std::vector<std::int64_t>{0, 10});
     }
 }
 
@@ -591,17 +591,17 @@ TEST_CASE("window: an older keyed reply never overwrites a newer one", "[table][
     auto const f2 = window.refresh(ids({7}));
     REQUIRE(f1.kind == Refresh::Rows);
     REQUIRE(f2.kind == Refresh::Rows);
-    auto newer = keyedOf({{0, 0}, {7, 7}}, cols, 20);
+    auto newer = keyedOf({{0, 0}, {7, 7}, {10, 10}}, cols, 20);
     newer.rows[1][0] = Cell{std::int64_t{2}};
     auto const patchedNewer = window.patch(f2.rows, std::move(newer));
-    CHECK(patchedNewer == std::vector<std::int64_t>{0, 7});
-    auto older = keyedOf({{0, 0}, {7, 7}}, cols, 20);
+    CHECK(patchedNewer == std::vector<std::int64_t>{0, 7, 10});
+    auto older = keyedOf({{0, 0}, {7, 7}, {10, 10}}, cols, 20);
     older.rows[1][0] = Cell{std::int64_t{1}};
     auto const patchedOlder = window.patch(f1.rows, std::move(older));
     CHECK(patchedOlder.empty());
     CHECK(intCell(window, 7, "a") == 2);
     auto const before = window.revision();
-    CHECK(window.patch(f1.rows, keyedOf({{0, 0}}, cols, 20)).empty());
+    CHECK(window.patch(f1.rows, keyedOf({{0, 0}, {10, 10}}, cols, 20)).empty());
     CHECK(window.revision() == before);
 }
 
@@ -614,7 +614,7 @@ TEST_CASE("window: the totals of an old keyed reply are not compared", "[table][
     auto const f2 = window.refresh(ids({7}));
     REQUIRE(f2.kind == Refresh::Rows);
     auto const before = window.revision();
-    static_cast<void>(window.patch(f1.rows, keyedOf({{0, 0}, {7, 7}}, cols, 30)));
+    static_cast<void>(window.patch(f1.rows, keyedOf({{0, 0}, {7, 7}, {10, 10}}, cols, 30)));
     CHECK(window.revision() == before);
 }
 
@@ -632,9 +632,9 @@ TEST_CASE("window: an awaited order or too many keys refetches pages", "[table][
     CHECK(awaited.refresh(ids({3})).kind == Refresh::Pages);
     CHECK(awaited.revision() == before + 1);
 
-    Win few{10, 8, 3};
+    Win few{10, 8, 4};
     holdTwoPages(few, cols, 20);
-    CHECK(few.refresh(ids({3, 4, 5})).kind == Refresh::Pages);  // three keys and one probe
+    CHECK(few.refresh(ids({3, 4, 5})).kind == Refresh::Pages);  // three keys and two probes
     CHECK(few.refresh(ids({3, 4})).kind == Refresh::Rows);
 }
 

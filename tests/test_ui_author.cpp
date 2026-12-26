@@ -919,47 +919,44 @@ ui::Screen paletteScreen() {
         auto side = ui::element("side");
         auto density = screen.choicePoint("density", {"comfortable", "compact"});
 
-        auto inputs = ui::column({ui::text({.text = "Plain", .role = "heading", .stale = header.pending()}),
-                                  ui::textInput({.value = choice,
-                                                 .label = "Choice",
-                                                 .placeholder = "Type",
-                                                 .mode = "multiline",
-                                                 .commitOn = ui::Commit::Enter,
-                                                 .onChange = ui::set(choice, ui::event()),
-                                                 .onCommit = ui::set(checked, false),
-                                                 .onSubmit = ui::open(confirm)})
-                                      .readonly(false)
-                                      .required(true)
-                                      .errors(ui::list({}))
-                                      .stale(false),
-                                  ui::textInput({.value = choice, .label = "Blur", .commitOn = ui::Commit::Blur}),
-                                  ui::textInput({.label = "Change", .commitOn = ui::Commit::Change}),
-                                  ui::checkbox({.label = "Checked",
-                                                .checked = checked,
-                                                .onToggle = ui::set(checked, ui::event()),
-                                                .onChange = ui::set(checked, true)}),
-                                  ui::select({.options = ui::list({ui::obj({{"key", "a"}, {"label", "A"}})}),
-                                              .selected = choice,
-                                              .label = "Pick",
-                                              .style = "radio",
-                                              .onStale = ui::OnStale::Clear,
-                                              .onChoose = ui::set(choice, ui::event()),
-                                              .onChange = ui::set(choice, "x")}),
-                                  ui::select({.label = "Keep", .onStale = ui::OnStale::Keep}),
-                                  ui::dateTimeInput(ui::ref("choice"), "When", ui::set(choice, "")),
-                                  ui::slider({.value = 1,
-                                              .label = "Level",
-                                              .min = 0,
-                                              .max = 10,
-                                              .step = 1,
-                                              .onChange = ui::set(checked, true),
-                                              .onCommit = ui::set(checked, false)}),
-                                  ui::filePicker({.label = "File",
-                                                  .accept = ".csv",
-                                                  .multiple = false,
-                                                  .mode = "open",
-                                                  .onPick = ui::set(choice, "picked")})},
-                                 {.gap = 8});
+        auto inputs =
+            ui::column({ui::text({.text = "Plain", .role = "heading", .stale = header.pending()}),
+                        ui::textInput({.value = choice,
+                                       .label = "Choice",
+                                       .placeholder = "Type",
+                                       .mode = "multiline",
+                                       .commitOn = ui::Commit::Enter,
+                                       .onChange = ui::set(choice, ui::event()),
+                                       .onCommit = ui::set(checked, false),
+                                       .onSubmit = ui::open(confirm)})
+                            .readonly(false)
+                            .required(true)
+                            .errors(ui::list({}))
+                            .stale(false),
+                        ui::textInput({.value = choice, .label = "Blur", .commitOn = ui::Commit::Blur}),
+                        ui::textInput({.label = "Change", .commitOn = ui::Commit::Change}),
+                        ui::checkbox({.label = "Checked",
+                                      .checked = checked,
+                                      .onToggle = ui::set(checked, ui::event()),
+                                      .onChange = ui::set(checked, true)}),
+                        ui::select({.options = ui::list({ui::obj({{"key", "a"}, {"label", "A"}})}),
+                                    .selected = choice,
+                                    .label = "Pick",
+                                    .style = "radio",
+                                    .onStale = ui::OnStale::Clear,
+                                    .onChoose = ui::set(choice, ui::event()),
+                                    .onChange = ui::set(choice, "x")}),
+                        ui::select({.label = "Keep", .onStale = ui::OnStale::Keep}),
+                        ui::dateTimeInput(ui::ref("choice"), "When", ui::set(choice, "")),
+                        ui::slider({.value = 1,
+                                    .label = "Level",
+                                    .min = 0,
+                                    .max = 10,
+                                    .step = 1,
+                                    .onChange = ui::set(checked, true),
+                                    .onCommit = ui::set(checked, false)}),
+                        ui::filePicker({.label = "File", .mode = "open", .onPick = ui::set(choice, "picked")})},
+                       {.gap = 8});
 
         auto layout = ui::row(
             {ui::grid({ui::spacer().span(2)}, {.gap = 4, .columns = 3}),
@@ -1023,7 +1020,7 @@ ui::Screen paletteScreen() {
              ui::table(results.value(), {.key = ui::row(&ResultView::id),
                                          .columns = {{.name = "id",
                                                       .label = "Id",
-                                                      .width = 80,
+                                                      .width = ui::fixed(80),
                                                       .cell = ui::text({.text = ui::row("id")}),
                                                       .sortable = true,
                                                       .sortBy = ui::row("id")},
@@ -1042,7 +1039,7 @@ ui::Screen paletteScreen() {
                                           .highlightKey = ui::ref("choice"),
                                           .onActivate = ui::run(pick, {{&LoadSample::id, ui::row("id")}})})
                  .a11y("Projects"),
-             ui::dataTable<ListProjects>(sample, {.selectionMode = ui::Selection::None, .mode = ui::TableMode::Client})
+             ui::dataTable<ListProjects>(sample, {.selectionMode = ui::Selection::None, .mode = ui::TableMode::Server})
                  .a11y("All projects")});
 
         auto feedback = ui::column(

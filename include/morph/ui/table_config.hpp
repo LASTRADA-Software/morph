@@ -160,6 +160,12 @@ inline constexpr std::string_view kHeaderBusy = "Sorting, filtering and arrangin
 /// @return `The list may grow while data loads`.
 [[nodiscard]] inline std::string mayGrow() { return "The list may grow while data loads"; }
 
+/// @brief The note in a menu whose column or group has a filter neither the values nor the two conditions can show.
+/// @return `This filter cannot be shown here; Apply keeps it unless you change something`.
+[[nodiscard]] inline std::string filterNotShown() {
+    return "This filter cannot be shown here; Apply keeps it unless you change something";
+}
+
 /// @brief The note under a values list about invalid cells.
 /// @param cells     How many cells could not be read.
 /// @param separator The grouping separator.

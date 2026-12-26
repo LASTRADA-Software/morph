@@ -498,6 +498,20 @@ each on `Table` and `TableOptions` alike:
   the visible columns' ids and handed to `onCellSelect`; a corner outside the view or the visible columns reports
   nothing. A grid binds it to `GridController::selection` and `select`.
 
+**A field that reports when it is left.** A date input reports what was typed
+only when focus leaves it. The mount therefore settles the date inputs of a
+table's open editor before a key or a loss of focus of the table acts on the
+cell's value (`Widget::settleEdit(keep)`): `Enter`, `Tab` and leaving the table
+report the text, `Escape` drops it.
+
+**Rows a table realizes on demand.** On the terminal, a table without a source
+that realizes only the rows in view asks for the rows a key or the wheel leads
+to before it moves onto them, so `End`, `PageDown` and several keys between two
+frames reach rows that were not realized.
+
+**`autofocus` in a row** made outside a mount pass is dropped with the pass that
+made it: it never moves focus when something else mounts later.
+
 ### Callbacks
 
 Every callback the mount hands a widget, a drop's `accepts` predicate included, runs:

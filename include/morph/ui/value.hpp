@@ -809,11 +809,19 @@ inline constexpr std::size_t kMaxJsonDepth = 64;
 
 namespace detail {
 
-/// @brief Whether JSON text nests objects and arrays deeper than `kMaxJsonDepth`.
+/// @brief How the objects and arrays of JSON text nest.
+struct JsonNesting {
+    /// @brief The most objects and arrays any point of the text is inside.
+    std::size_t deepest = 0;
+    /// @brief The objects and arrays the text ends inside: 0 for a text that is whole.
+    std::size_t open = 0;
+};
+
+/// @brief Reads how JSON text nests, without parsing it.
 /// @param text The JSON text; brackets inside string literals do not count.
-/// @return True when some point of the text is inside more than `kMaxJsonDepth` objects and arrays.
-[[nodiscard]] inline bool nestsTooDeep(std::string_view text) {
-    std::size_t depth = 0;
+/// @return The nesting.
+[[nodiscard]] inline JsonNesting nestingOf(std::string_view text) {
+    JsonNesting nesting;
     bool inString = false;
     bool escaped = false;
     for (char const character : text) {
@@ -828,15 +836,18 @@ namespace detail {
         } else if (character == '"') {
             inString = true;
         } else if (character == '{' || character == '[') {
-            if (++depth > kMaxJsonDepth) {
-                return true;
-            }
-        } else if ((character == '}' || character == ']') && depth > 0) {
-            --depth;
+            nesting.deepest = std::max(nesting.deepest, ++nesting.open);
+        } else if ((character == '}' || character == ']') && nesting.open > 0) {
+            --nesting.open;
         }
     }
-    return false;
+    return nesting;
 }
+
+/// @brief Whether JSON text nests objects and arrays deeper than `kMaxJsonDepth`.
+/// @param text The JSON text; brackets inside string literals do not count.
+/// @return True when some point of the text is inside more than `kMaxJsonDepth` objects and arrays.
+[[nodiscard]] inline bool nestsTooDeep(std::string_view text) { return nestingOf(text).deepest > kMaxJsonDepth; }
 
 /// @brief Read options of a whole JSON document: only whitespace may follow its one value.
 struct WholeDocumentOpts : glz::opts {
@@ -849,18 +860,24 @@ struct WholeDocumentOpts : glz::opts {
 
 /// @brief Parses JSON text into the document layer's JSON tree.
 ///
-/// The text must be one JSON value: anything but whitespace after it is refused, so a stray closing brace never
-/// silently drops the rest of a document.
+/// The text must be one whole JSON value: anything but whitespace after it is refused, so a stray closing brace never
+/// silently drops the rest of a document, and so is a text that ends before its value does, so a document cut short
+/// is never read as a smaller one.
 /// @param text The JSON text.
 /// @return The tree, or the reason the text is not one JSON value or nests deeper than `kMaxJsonDepth`.
 [[nodiscard]] inline std::expected<Json, std::string> parseJson(std::string_view text) {
-    if (detail::nestsTooDeep(text)) {
+    detail::JsonNesting const nesting = detail::nestingOf(text);
+    if (nesting.deepest > kMaxJsonDepth) {
         return std::unexpected("the JSON nests deeper than " + std::to_string(kMaxJsonDepth) + " levels");
     }
     Json json;
     static constexpr detail::WholeDocumentOpts kWhole{{glz::opts{.null_terminated = false}}};
     if (auto const error = glz::read<kWhole>(json, text)) {
         return std::unexpected("not JSON: " + glz::format_error(error, text));
+    }
+    // The parser takes the end of the text for the end of a value it is inside.
+    if (nesting.open > 0) {
+        return std::unexpected("not JSON: the text ends inside an object or array");
     }
     return json;
 }

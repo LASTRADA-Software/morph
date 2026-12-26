@@ -150,6 +150,12 @@ public:
     /// The live widgets of this context, by test id.
     [[nodiscard]] WidgetIndex& widgets() noexcept { return _widgets; }
 
+    /// Notes that @p overlay, a modal dialog or drawer, opened (then it is the top one) or closed.
+    void setOverlayOpen(ContainerCore const& overlay, bool open);
+
+    /// Whether @p widget lies behind the modal dialog or drawer on top: one shown that it is not declared in.
+    [[nodiscard]] bool behindOverlay(ItemBase const& widget) const;
+
     /// Runs once, before the next frame, what a burst of changes asks of a container or a table.
     [[nodiscard]] Settler& settler() const noexcept { return *_settler; }
 
@@ -177,6 +183,8 @@ private:
     QPointer<QQuickItem> _holder;
     // An item of the holder, which deletes it.
     Settler* _settler = nullptr;
+    // The open dialogs and drawers, the one opened last at the end.
+    std::vector<ContainerCore const*> _overlays;
     std::unique_ptr<ContainerCore> _roots;
     // What `Theme.textMeasure` is told to measure the pieces of a wrapping text with.
     std::unique_ptr<TextMeasure> _textMeasure;

@@ -150,7 +150,7 @@ struct Loaded {
     if (!json) {
         return refusedAt("", std::move(json.error()));
     }
-    auto document = loadDocument(*json, LoadOptions{});
+    auto document = loadDocument(*json, LoadOptions{.chartTypes = ChartTypes::Any});
     if (!document) {
         return std::unexpected(std::move(document.error()));
     }
@@ -246,6 +246,25 @@ struct SchemaField {
     return found == layout.forms.end() ? nullptr : &*found;
 }
 
+/// @brief Every form of @p layout that @p form of the base stands for: the one of its id, or for a form without one
+///        each form of its action without one, and the first of the action when each has an id.
+[[nodiscard]] std::vector<Form const*> counterparts(Walked const& layout, Form const& form) {
+    std::vector<Form const*> found;
+    if (form.id.empty()) {
+        for (Form const& candidate : layout.forms) {
+            if (candidate.id.empty() && candidate.action == form.action) {
+                found.push_back(&candidate);
+            }
+        }
+    }
+    if (found.empty()) {
+        if (Form const* const first = counterpart(layout, form)) {
+            found.push_back(first);
+        }
+    }
+    return found;
+}
+
 /// @brief Where @p element sits under its holder in @p json: the member's pointer from the holder and, when the
 ///        member is an array, the index.
 [[nodiscard]] LayoutPlace placeOf(Element const& element, Json& json) {
@@ -265,22 +284,22 @@ struct SchemaField {
 }
 
 /// @brief The elements of the base that are added: newer than @p known, and absent from @p layout. An element held by
-///        another added element comes with it and is not listed.
+///        another added element comes with it and is not listed. @p paths gets each one's place in the base, in the
+///        same order.
 void addElements(Walked const& base, Json& baseJson, Walked const& layout, FieldVersion const& known,
-                 std::vector<LayoutAddition>& added) {
+                 std::vector<LayoutAddition>& added, std::vector<std::string>& paths) {
+    // The places of the elements that come. What one holds comes with it, an element the copy has elsewhere too.
     std::set<std::string, std::less<>> coming;
     for (Element const& element : base.elements) {
-        if (layout.byId.contains(element.id)) {
+        if (coming.contains(element.parentPath)) {
+            coming.insert(element.path);
             continue;
         }
-        if (coming.contains(element.parent)) {
-            coming.insert(element.id);
+        if (layout.byId.contains(element.id) || forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
             continue;
         }
-        if (forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
-            continue;
-        }
-        coming.insert(element.id);
+        coming.insert(element.path);
+        paths.push_back(element.path);
         added.push_back(LayoutAddition{.kind = LayoutItemKind::Element,
                                        .key = element.id,
                                        .id = element.id,
@@ -297,6 +316,9 @@ struct Compared {
     /// Every place in the copy each removal's key stands for: an id one element holds in each of several scopes, and
     /// a field two forms of one action without ids both overlay, are one removal at several places.
     std::map<std::string, std::vector<std::string>, std::less<>> removedPaths;
+    /// Where each added element is in the base, in the order of `changes.added`, which lists the elements first: two
+    /// elements of one id in two dialogs are two additions with one key.
+    std::vector<std::string> addedPaths;
     Loaded base;
     Loaded layout;
     Walked baseWalk;
@@ -308,15 +330,17 @@ struct Compared {
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the base, then the copy, as everywhere here.
 void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup const& schemas, LayoutChanges& changes) {
     for (Form const& form : base.forms) {
-        Form const* const mine = counterpart(layout, form);
-        if (mine == nullptr) {
-            continue;
-        }
+        std::vector<Form const*> const mine = counterparts(layout, form);
         auto const fields = schemaFields(schemas, form);
         for (SchemaField const& field : fields->value_or(std::vector<SchemaField>{})) {
-            if (field.version > changes.knownVersion && !mine->overlays.contains(field.name)) {
+            std::string const key = form.key() + "/" + field.name;
+            // Two forms of one action without ids are one key, listed once.
+            if (field.version > changes.knownVersion &&
+                std::ranges::any_of(mine, [&field](Form const* own) { return !own->overlays.contains(field.name); }) &&
+                std::ranges::none_of(changes.added,
+                                     [&key](LayoutAddition const& listed) { return listed.key == key; })) {
                 changes.added.push_back(LayoutAddition{.kind = LayoutItemKind::Field,
-                                                       .key = form.key() + "/" + field.name,
+                                                       .key = key,
                                                        .id = field.name,
                                                        .since = field.since,
                                                        .place = {},
@@ -343,10 +367,20 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
     };
     for (Element const& element : layout.elements) {
         if (!element.since.empty() && !base.byId.contains(element.id)) {
-            note(
-                LayoutRemoval{
-                    .kind = LayoutItemKind::Element, .key = element.id, .id = element.id, .form = {}, .action = {}},
-                element.path);
+            std::vector<std::string> holds;
+            for (Element const& inside : layout.elements) {
+                if (inside.path.starts_with(element.path + "/") &&
+                    (inside.since.empty() || base.byId.contains(inside.id))) {
+                    holds.push_back(inside.id);
+                }
+            }
+            note(LayoutRemoval{.kind = LayoutItemKind::Element,
+                               .key = element.id,
+                               .id = element.id,
+                               .form = {},
+                               .action = {},
+                               .holds = std::move(holds)},
+                 element.path);
         }
     }
     for (Form const& form : layout.forms) {
@@ -395,7 +429,8 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
     LayoutChanges& changes = compared.changes;
     changes.baseVersion = std::move(*version);
     changes.knownVersion = knownVersionOf(compared.layout.json);
-    addElements(compared.baseWalk, compared.base.json, compared.layoutWalk, changes.knownVersion, changes.added);
+    addElements(compared.baseWalk, compared.base.json, compared.layoutWalk, changes.knownVersion, changes.added,
+                compared.addedPaths);
     addFields(compared.baseWalk, compared.layoutWalk, schemas, changes);
     if (auto refusal = addRemovals(compared.baseWalk, compared.layoutWalk, schemas, changes, compared.removedPaths)) {
         return std::unexpected(std::move(*refusal));
@@ -479,15 +514,20 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
             (choice != choices.added.end() && choice->second == AddedChoice::TakeOver)) {
             continue;
         }
-        Form const* const form = counterpart(
-            compared.layoutWalk, Form{.id = addition.form, .action = addition.action, .path = {}, .overlays = {}});
-        std::string const fields = pointerAppend(form->path, "fields");
-        if (resolve(compared.layout.json, fields) == nullptr && !withFields.contains(fields)) {
-            operations.push_back(operation("add", fields, Json(Json::object_t{})));
+        for (Form const* const form :
+             counterparts(compared.layoutWalk,
+                          Form{.id = addition.form, .action = addition.action, .path = {}, .overlays = {}})) {
+            if (form->overlays.contains(addition.id)) {
+                continue;
+            }
+            std::string const fields = pointerAppend(form->path, "fields");
+            if (resolve(compared.layout.json, fields) == nullptr && !withFields.contains(fields)) {
+                operations.push_back(operation("add", fields, Json(Json::object_t{})));
+            }
+            withFields.insert(fields);
+            operations.push_back(
+                operation("add", pointerAppend(fields, addition.id), Json(Json::object_t{{"omit", Json(true)}})));
         }
-        withFields.insert(fields);
-        operations.push_back(
-            operation("add", pointerAppend(fields, addition.id), Json(Json::object_t{{"omit", Json(true)}})));
     }
     std::vector<std::string> removals;
     for (LayoutRemoval const& removal : compared.changes.removed) {
@@ -509,31 +549,86 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
     return patched(std::move(compared.layout.json), std::move(operations));
 }
 
-/// @brief @p json with the base's element @p addition inserted at its place.
-[[nodiscard]] std::expected<Json, Refusal> inserted(Json const& json, Compared& compared,
-                                                    LayoutAddition const& addition) {
-    auto text = written(json);
-    if (!text) {
-        return std::unexpected(std::move(text.error()));
+/// The member that marks the holder of an addition while the choices are applied: no document has a key of this name.
+constexpr std::string_view kHolderMark = "\x01holder";
+
+/// @brief Marks in the copy's JSON each element an addition goes into, so it is found again whatever the choices
+///        before it moved. The document between two choices need not load: one may name what the next one brings.
+void markHolders(Compared& compared) {
+    for (LayoutAddition const& addition : compared.changes.added) {
+        auto const found = compared.layoutWalk.byId.find(addition.place.parent);
+        if (addition.place.parent.empty() || found == compared.layoutWalk.byId.end()) {
+            continue;
+        }
+        Json* const holder = resolve(compared.layout.json, compared.layoutWalk.elements.at(found->second).path);
+        if (auto* const object = holder == nullptr ? nullptr : std::get_if<Json::object_t>(&holder->data)) {
+            object->insert_or_assign(std::string{kHolderMark}, Json(addition.place.parent));
+        }
     }
-    auto current = load(*text);
-    if (!current) {
-        return std::unexpected(std::move(current.error()));
+}
+
+// NOLINTBEGIN(misc-no-recursion): JSON nests; parseJson bounds the depth at 64.
+
+/// @brief The pointer of the element marked as holder @p parent in @p json; nothing when it has none.
+[[nodiscard]] std::optional<std::string> markedHolder(Json const& json, std::string const& parent,
+                                                      std::string const& path = {}) {
+    if (auto const* const object = std::get_if<Json::object_t>(&json.data)) {
+        // NOLINTNEXTLINE(readability-qualified-auto): an iterator, a pointer only in some libraries
+        if (auto const mark = object->find(kHolderMark); mark != object->end()) {
+            if (auto const* const named = std::get_if<std::string>(&mark->second.data);
+                named != nullptr && *named == parent) {
+                return path;
+            }
+        }
+        for (auto const& [key, value] : *object) {
+            if (auto found = markedHolder(value, parent, pointerAppend(path, key))) {
+                return found;
+            }
+        }
+    } else if (auto const* const array = std::get_if<Json::array_t>(&json.data)) {
+        for (std::size_t at = 0; at < array->size(); ++at) {
+            if (auto found = markedHolder(array->at(at), parent, pointerAppend(path, at))) {
+                return found;
+            }
+        }
     }
-    Walked const now = walk(current->document);
+    return std::nullopt;
+}
+
+/// @brief Takes the marks out again.
+void unmark(Json& json) {
+    if (auto* const object = std::get_if<Json::object_t>(&json.data)) {
+        // NOLINTNEXTLINE(readability-qualified-auto): an iterator, a pointer only in some libraries
+        if (auto const mark = object->find(kHolderMark); mark != object->end()) {
+            object->erase(mark);
+        }
+        for (auto& [key, value] : *object) {
+            unmark(value);
+        }
+    } else if (auto* const array = std::get_if<Json::array_t>(&json.data)) {
+        for (Json& item : *array) {
+            unmark(item);
+        }
+    }
+}
+
+// NOLINTEND(misc-no-recursion)
+
+/// @brief @p json with the base's element at @p from, which is @p addition, inserted at its place.
+[[nodiscard]] std::expected<Json, Refusal> inserted(Json json, Compared& compared, LayoutAddition const& addition,
+                                                    std::string const& from) {
     std::string holder;
     if (!addition.place.parent.empty()) {
-        auto const found = now.byId.find(addition.place.parent);
-        if (found == now.byId.end()) {
+        auto found = markedHolder(json, addition.place.parent);
+        if (!found) {
             return refusedAt("", "`" + addition.id + "` sits inside `" + addition.place.parent +
                                      "` in the base, which this custom screen does not have");
         }
-        holder = now.elements.at(found->second).path;
+        holder = *std::move(found);
     }
     std::string const member = holder + addition.place.path;
-    Element const& source = compared.baseWalk.elements.at(compared.baseWalk.byId.at(addition.id));
-    Json value = *resolve(compared.base.json, source.path);
-    Json* const target = resolve(current->json, member);
+    Json value = *resolve(compared.base.json, from);
+    Json* const target = resolve(json, member);
     std::string path = member;
     if (addition.place.index) {
         if (target == nullptr) {
@@ -550,7 +645,7 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
     }
     Json::array_t operations;
     operations.push_back(operation("add", std::move(path), std::move(value)));
-    return patched(std::move(current->json), std::move(operations));
+    return patched(std::move(json), std::move(operations));
 }
 
 /// @brief Refuses a choice whose key names no change.
@@ -609,18 +704,20 @@ std::expected<std::string, Refusal> applyLayoutChoices(std::string_view base, Ac
     if (auto refusal = unknownChoice(compared->changes, choices)) {
         return std::unexpected(std::move(*refusal));
     }
+    markHolders(*compared);
     auto json = trimmed(*compared, choices);
-    for (LayoutAddition const& addition : compared->changes.added) {
+    for (std::size_t at = 0; at < compared->addedPaths.size(); ++at) {
+        LayoutAddition const& addition = compared->changes.added.at(at);
         auto const choice = choices.added.find(addition.key);
-        if (!json || addition.kind != LayoutItemKind::Element || choice == choices.added.end() ||
-            choice->second != AddedChoice::TakeOver) {
+        if (!json || choice == choices.added.end() || choice->second != AddedChoice::TakeOver) {
             continue;
         }
-        json = inserted(*json, *compared, addition);
+        json = inserted(*std::move(json), *compared, addition, compared->addedPaths.at(at));
     }
     if (!json) {
         return std::unexpected(std::move(json.error()));
     }
+    unmark(*json);
     auto* const object = std::get_if<Json::object_t>(&json->data);
     object->insert_or_assign(std::string{kKnownVersionKey}, Json(compared->changes.baseVersion.text()));
     auto text = written(*json);

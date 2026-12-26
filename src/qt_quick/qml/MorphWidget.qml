@@ -247,14 +247,14 @@ MorphItem {
         return root.host ? root.host.ask(name, payload) : false
     }
 
-    // Runs the chord a key is, when this widget declares it; returns whether it did. A control calls it before its
-    // own handling of a key, so a chord declared on the very node takes that key from the control.
     // Whether a key press carries no modifier but the keypad's: a control's own Enter or Space is the plain key, so a
     // chord with modifiers reaches the ancestor that declares it.
     function plainKey(event: var): bool {
         return (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
     }
 
+    // Runs the chord a key is, when this widget declares it; returns whether it did. A control calls it before its
+    // own handling of a key, so a chord declared on the very node takes that key from the control.
     function takeOwnChord(event: var): bool {
         return root.chords.length > 0 && root.question("chord", [event.key, event.modifiers])
     }
@@ -270,11 +270,50 @@ MorphItem {
     function takeAncestorChord(event: var): bool {
         for (let item = root.parent; item; item = item.parent) {
             const widget = item as MorphItem
-            if (widget && widget.chords.length > 0)
-                return root.ownChordOf(widget, event)
+            if (widget && widget.chords.length > 0 && root.ownChordOf(widget, event))
+                return true
         }
         return false
     }
+    // Runs the chord of an ancestor when it is one the shell reserves, Ctrl+W or Ctrl+K: a text control asks before its
+    // own handling, since some platforms edit text with them.
+    function takeReservedChord(event: var): bool {
+        return (event.modifiers & ~Qt.KeypadModifier) === Qt.ControlModifier
+               && (event.key === Qt.Key_W || event.key === Qt.Key_K) && root.takeAncestorChord(event)
+    }
+    // The chords a control that reads its keys itself asks for first: the widget's own for any key, and an ancestor's for
+    // Tab, which Qt takes to move the focus, and for a key with Ctrl, Alt or Meta, which the control would act on without
+    // looking at the modifier. Returns whether one ran.
+    function takeControlChord(event: var): bool {
+        if (root.takeOwnChord(event))
+            return true
+        const held = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+        return (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab || held !== Qt.NoModifier)
+               && root.takeAncestorChord(event)
+    }
+
+    // A control's Return or Enter: the widget's own chord first, then `press` for the plain key; one with modifiers goes
+    // on to the ancestors' chords.
+    function enterPresses(event: var, press: var) {
+        if (root.takeOwnChord(event)) {
+            event.accepted = true
+        } else if (root.plainKey(event)) {
+            event.accepted = true
+            press()
+        } else {
+            event.accepted = false
+        }
+    }
+
+    // Has a text control draw its placeholder as the characters it holds: the style's own label reads markup, and a
+    // placeholder is a document's text. Called once the control is made.
+    function plainPlaceholder(control: Item) {
+        for (const child of control.children) {
+            if ("textFormat" in child)
+                child["textFormat"] = Text.PlainText
+        }
+    }
+
     // Runs @p widget's own chord for @p event. Untyped: `takeOwnChord` is MorphWidget's, and a check against a type
     // declared in QML fails for an object of an engine other than the newest (module_types.hpp).
     function ownChordOf(widget: var, event: var): bool {
@@ -459,8 +498,15 @@ MorphItem {
 
     // A widget the user cannot see keeps no keyboard focus, so it takes no keys.
     onVisibleChanged: {
-        if (!visible && root.focusTarget && root.focusTarget.activeFocus)
-            root.focusTarget.focus = false
+        if (visible)
+            return
+        const focused = root.Window.activeFocusItem
+        for (let at = focused; at; at = at.parent) {
+            if (at === root) {
+                focused.focus = false
+                return
+            }
+        }
     }
 
     // The keys a kind takes itself, after the widget's own chords: answers whether it took the key. A kind that takes
@@ -482,16 +528,21 @@ MorphItem {
         }
     }
 
-    DragHandler {
+    MorphReleaseDrag {
         id: dragHandler
         enabled: root.draggable
         target: root.dragProxy
-        onActiveChanged: {
-            if (!active && root.dragProxy !== null) {
+        onDropped: {
+            if (root.dragProxy !== null)
                 root.dragProxy.Drag.drop()
-                root.dragProxy.x = 0
-                root.dragProxy.y = 0
-            }
+        }
+        onEndingChanged: {
+            // Let go or taken away, the proxy goes back; without a drop, that is all.
+            if (dragHandler.ending || dragHandler.active || root.dragProxy === null)
+                return
+            root.dragProxy.Drag.cancel()
+            root.dragProxy.x = 0
+            root.dragProxy.y = 0
         }
     }
 
@@ -536,7 +587,8 @@ MorphItem {
             dragKey: root.dragKey
             width: 1
             height: 1
-            Drag.active: dragHandler.active
+            // Held until the grab is given up, so a drop still has a drag to end.
+            Drag.active: dragHandler.active || dragHandler.ending
             Drag.keys: ["morph-key"]
             Drag.source: proxy
         }
@@ -559,7 +611,8 @@ MorphItem {
             enabled: root.dropEnabled
             keys: ["morph-key"]
             onEntered: drag => {
-                drag.accepted = root.question("accepts", root.keyOf(drag.source))
+                const key = root.keyOf(drag.source)
+                drag.accepted = (key === "" || key !== root.dragKey) && root.question("accepts", key)
                 root.dropPosition = root.positionAt(drag.x, drag.y)
             }
             onPositionChanged: drag => {
@@ -567,6 +620,9 @@ MorphItem {
             }
             onDropped: drop => {
                 const key = root.keyOf(drop.source)
+                // A widget dropped on itself moves nothing.
+                if (key !== "" && key === root.dragKey)
+                    return
                 if (root.question("accepts", key)) {
                     drop.accept()
                     root.fire("drop", [key, root.positionAt(drop.x, drop.y)])

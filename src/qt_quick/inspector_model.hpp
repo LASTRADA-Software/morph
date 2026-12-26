@@ -18,8 +18,8 @@ class InspectorModel final : public QObject {
     Q_PROPERTY(QString log READ log NOTIFY changed)
 
 public:
-    /// A model whose buttons call @p refetch with the query's name.
-    explicit InspectorModel(std::function<void(QString const&)> refetch, QObject* parent = nullptr)
+    /// A model whose buttons call @p refetch with the query's place in `queries`.
+    explicit InspectorModel(std::function<void(int)> refetch, QObject* parent = nullptr)
         : QObject{parent}, _refetch{std::move(refetch)} {}
 
     [[nodiscard]] QString counters() const { return _counters; }
@@ -37,9 +37,9 @@ public:
     }
 
     /// What a query's refetch button calls.
-    Q_INVOKABLE void refetch(QString const& query) {
+    Q_INVOKABLE void refetch(int index) {
         if (_refetch) {
-            _refetch(query);
+            _refetch(index);
         }
     }
 
@@ -48,7 +48,7 @@ Q_SIGNALS:
     void changed();
 
 private:
-    std::function<void(QString const&)> _refetch;
+    std::function<void(int)> _refetch;
     QString _counters;
     QVariantList _queries;
     QString _nodes;

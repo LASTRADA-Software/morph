@@ -24,24 +24,21 @@ MorphWidget {
 
     // Clicks @p button for a plain Return or Enter; leaves one with modifiers unaccepted.
     function pressEntry(event: var, button: var) {
-        if (root.plainKey(event))
-            button.clicked()
-        else
-            event.accepted = false
+        root.enterPresses(event, () => button.clicked())
     }
 
-    // Selects and focuses the shown tab @p step from @p index for a plain arrow; leaves any other key unaccepted.
+    // Selects and focuses the shown tab @p step from @p index for a plain arrow, which does nothing past the first or
+    // the last; leaves any other key unaccepted. The focus moves first, so what the selection focuses keeps it.
     function stepTab(event: var, index: int, step: int) {
-        const next = index + step
-        if (event.modifiers !== Qt.NoModifier || next < 0 || next >= root.shownCount) {
-            event.accepted = false
-            return
-        }
-        event.accepted = true
-        root.fire("select", next)
-        const button = tabs.itemAt(next)
-        if (button)
-            button.forceActiveFocus(Qt.TabFocusReason)
+        root.enterPresses(event, () => {
+            const next = index + step
+            if (next < 0 || next >= root.shownCount)
+                return
+            const button = tabs.itemAt(next)
+            if (button)
+                button.forceActiveFocus(Qt.TabFocusReason)
+            root.fire("select", next)
+        })
     }
 
     property list<string> labels: []
@@ -128,6 +125,11 @@ MorphWidget {
         Qt.callLater(root.refit)
     }
 
+    // With every tab in the bar the More list has nothing to show.
+    onTabsInMoreChanged: {
+        if (!root.tabsInMore)
+            popup.close()
+    }
     onLabelsChanged: scheduleFit()
     onMoreLabelChanged: scheduleFit()
 
@@ -187,6 +189,12 @@ MorphWidget {
                     currentIndex: -1
                     spacing: 0
                     onWidthChanged: root.keepChosenInView()
+                    // The tabs take the arrows: the list would move its current tab alone, and tell nobody.
+                    Component.onCompleted: {
+                        const list = bar.contentItem as ListView
+                        if (list)
+                            list.keyNavigationEnabled = false
+                    }
                     background: Item {
                     }
 
@@ -217,14 +225,14 @@ MorphWidget {
                             rightPadding: Theme.tabInsetX
                             // An arrow selects the neighbouring tab and reports it, as a click does; past the last
                             // shown tab Right goes to More.
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
                             Keys.onLeftPressed: event => root.stepTab(event, index, -1)
                             Keys.onRightPressed: event => {
-                                if (index === root.shownCount - 1 && more.visible && event.modifiers === Qt.NoModifier) {
-                                    more.forceActiveFocus()
-                                    event.accepted = true
-                                    return
-                                }
-                                root.stepTab(event, index, 1)
+                                if (index === root.shownCount - 1 && more.visible)
+                                    root.enterPresses(event, () => more.forceActiveFocus())
+                                else
+                                    root.stepTab(event, index, 1)
                             }
                             contentItem: Text {
                                 textFormat: Text.PlainText
@@ -288,15 +296,22 @@ MorphWidget {
                             color: root.scheme.accent
                         }
                     }
-                    onClicked: popup.open()
-                    Keys.onReturnPressed: clicked()
-                    Keys.onEnterPressed: clicked()
-                    Keys.onDownPressed: clicked()
-                    Keys.onLeftPressed: {
+                    onClicked: {
+                        if (popup.visible)
+                            popup.close()
+                        else
+                            popup.open()
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+                    Keys.onReturnPressed: event => root.pressEntry(event, more)
+                    Keys.onEnterPressed: event => root.pressEntry(event, more)
+                    Keys.onDownPressed: event => root.pressEntry(event, more)
+                    Keys.onLeftPressed: event => root.enterPresses(event, () => {
                         const last = tabs.itemAt(root.shownCount - 1) as TabButton
                         if (last)
                             last.forceActiveFocus()
-                    }
+                    })
                 }
 
                 Item {
@@ -328,7 +343,10 @@ MorphWidget {
     Popup {
         id: popup
         objectName: "moreMenu"
-        y: tabArea.y + tabArea.height
+        // More's own: a press on it closes the list by its click, and any other press outside closes it at once.
+        parent: more
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        y: more.height
         padding: 2
         // The popup takes the focus and puts it on its first entry; Up and Down step between the entries, Return or
         // Enter chooses one, and Escape closes the popup and gives the focus back to More.
@@ -336,8 +354,10 @@ MorphWidget {
         onAboutToShow: placement.place(popup, more)
         onOpened: root.focusMoreEntry(0)
         onClosed: {
-            if (!more.activeFocus)
-                more.forceActiveFocus(Qt.PopupFocusReason)
+            // More goes with the list when every tab fits: the focus is then the chosen tab's.
+            const back = more.visible ? more : tabs.itemAt(Math.max(0, bar.currentIndex))
+            if (back && !back.activeFocus)
+                back.forceActiveFocus(Qt.PopupFocusReason)
         }
 
         MorphPopupPlacement {
@@ -347,39 +367,45 @@ MorphWidget {
         background: MorphPopupBackground {
         }
 
-        contentItem: ColumnLayout {
-            spacing: 0
+        contentItem: MorphEntryScroll {
+            column: entryColumn
 
-            Repeater {
-                id: moreEntries
-                model: root.tabsInMore ? root.labels.length - root.shownCount : 0
+            ColumnLayout {
+                id: entryColumn
+                width: parent.width
+                spacing: 0
 
-                ItemDelegate {
-                    id: entry
-                    objectName: "moreEntry"
-                    required property int index
-                    readonly property int tabIndex: root.shownCount + index
-                    Layout.fillWidth: true
-                    font: Theme.bodyFont
-                    text: root.labels[tabIndex]
-                    contentItem: MorphPlainContent {
-                        control: entry
-                        color: entry.palette.text
-                        alignment: Qt.AlignLeft
-                    }
-                    background: Rectangle {
-                        radius: Theme.radiusControl
-                        color: entry.down || entry.hovered || entry.visualFocus
-                               ? Theme.cardScheme.hover : "transparent"
-                    }
-                    Accessible.role: Accessible.MenuItem
-                    Keys.onUpPressed: root.focusMoreEntry(index - 1)
-                    Keys.onDownPressed: root.focusMoreEntry(index + 1)
-                    Keys.onReturnPressed: event => root.pressEntry(event, entry)
-                    Keys.onEnterPressed: event => root.pressEntry(event, entry)
-                    onClicked: {
-                        popup.close()
-                        root.fire("select", tabIndex)
+                Repeater {
+                    id: moreEntries
+                    model: root.tabsInMore ? root.labels.length - root.shownCount : 0
+
+                    ItemDelegate {
+                        id: entry
+                        objectName: "moreEntry"
+                        required property int index
+                        readonly property int tabIndex: root.shownCount + index
+                        Layout.fillWidth: true
+                        font: Theme.bodyFont
+                        text: root.labels[tabIndex]
+                        contentItem: MorphPlainContent {
+                            control: entry
+                            color: Theme.cardScheme.text
+                            alignment: Qt.AlignLeft
+                        }
+                        background: Rectangle {
+                            radius: Theme.radiusControl
+                            color: entry.down || entry.hovered || entry.visualFocus
+                                   ? Theme.cardScheme.hover : "transparent"
+                        }
+                        Accessible.role: Accessible.MenuItem
+                        Keys.onUpPressed: root.focusMoreEntry(index - 1)
+                        Keys.onDownPressed: root.focusMoreEntry(index + 1)
+                        Keys.onReturnPressed: event => root.pressEntry(event, entry)
+                        Keys.onEnterPressed: event => root.pressEntry(event, entry)
+                        onClicked: {
+                            popup.close()
+                            root.fire("select", tabIndex)
+                        }
                     }
                 }
             }

@@ -235,6 +235,13 @@ and the drain that runs once the reply has set the capabilities sends it.
 pending id and is dropped, as an unmatched reply is. Nothing reads that reply,
 so an entry for it would only be one more thing to sweep.
 
+**A late reply to a swept bind.** A `register` or `attach` rejected by
+`cancelPending` while the connection stays up leaves a note of its call id and
+of the instance it was to give up. When its reply comes, the client deregisters
+the instance an `ok` names, or, after an `err`, the one that was not given up:
+nobody holds either any more. A drop clears the notes, since the server then
+releases the connection's instances itself.
+
 **Control entries.** A control entry is a pair of closures, not a struct with
 one nullable state per result type. Each verb builds its own pair, so a new
 verb adds no field to a shared struct.
@@ -448,16 +455,19 @@ routine. After any settle it reads only its own members.
 | a stop watch | its entry ends |
 | the armed timer | it fires, or the transport cancels it at teardown |
 | capabilities | the connection drops |
+| a note of a swept bind | its late reply comes, or the connection drops |
 
 ## Limits
 
 | Limit | Value | Edge |
 |---|---|---|
 | call id | `uint64_t`, from 1, never reused within a client | 0 is never issued; a reply with id 0 matches nothing. The counter does not wrap in practice (2^64 requests). |
-| backoff delay | starts at `initialReconnectDelay`; after each arm, `min(delay × backoffMultiplier, maxReconnectDelay)`, truncated to whole milliseconds | It is not validated: a multiplier ≤ 1 holds or shrinks the delay, and a zero delay retries on the next turn of the owner's loop. It resets to `initialReconnectDelay` on `onOpened`. |
+| backoff delay | starts at `initialReconnectDelay`; after each arm, `min(delay × backoffMultiplier, maxReconnectDelay)`, truncated to whole milliseconds, compared before the conversion so a product past the count's range is the cap | It is not validated: a multiplier ≤ 1 holds or shrinks the delay, and a zero delay retries on the next turn of the owner's loop. It resets to `initialReconnectDelay` on `onOpened`. |
 | held calls | unbounded | Bounded only by `Over`, which rejects new ones. |
 | pending calls | unbounded | The server's `LimitPolicy` bounds what it accepts. |
-| message size | the transport's (`QWebSocket`'s, `WsFrameReader`'s) | enforced by the transport; the client sets none |
+| message size sent | `wire::kMaxEnvelopeBytes`, inclusive | A longer request is not sent: its call is rejected with `std::length_error`. A server closes the connection for one, and every other call in flight with it. |
+| message size received | the transport's (`QWebSocket`'s, `WsFrameReader`'s) | enforced by the transport |
+| reconnect count | `uint64_t`; readable from any thread | Moves on `onOpened`, before the client reads as connected. |
 
 ## Key scope
 

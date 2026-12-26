@@ -64,7 +64,7 @@ TEST_CASE("table rows: a keyed refetch that returns no row reports it absent", "
         [&absent](std::span<table::RowId const> keys) { absent.emplace_back(keys.begin(), keys.end()); });
     h.change({2, 3});
     REQUIRE(rows->stats().rowsFetches == 1);
-    h.replyPage(keyedJson({{0, 0}, {2, 2}}, 300, h.columns));  // row 3 is gone
+    h.replyPage(keyedJson({{0, 0}, {2, 2}, {200, 200}}, 300, h.columns));  // row 3 is gone
     REQUIRE(absent.size() == 1);
     CHECK(absent.at(0) == std::vector<table::RowId>{table::RowId{std::int64_t{3}}});
 }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "MorphReveal.js" as Reveal
 import QtQuick.Templates as T
 
 // The body a dialog's or a drawer's popup draws, as the theme's card: the head (a sheet's, or the title's row), the
@@ -26,8 +27,17 @@ ColumnLayout {
     // What a rule's margin adds to the column's spacing to stand step 3 off the item on each side.
     readonly property real ruleMargin: Theme.spaceOf(3) - contentColumn.spacing
 
+    // Whether C++ has the overlay open. The popup shows while it does and the owner can be seen: the popup stands in the
+    // window's overlay, so a hidden page does not hide it.
+    property bool wanted: false
+
     // Opens or closes the popup without a dismissal.
     function show(open: bool) {
+        contentColumn.wanted = open
+        contentColumn.settle()
+    }
+    function settle() {
+        const open = contentColumn.wanted && contentColumn.owner.visible
         if (contentColumn.popup.visible === open)
             return
         contentColumn.owner.programmatic = true
@@ -36,6 +46,39 @@ ColumnLayout {
         else
             contentColumn.popup.close()
         contentColumn.owner.programmatic = false
+    }
+    Connections {
+        target: contentColumn.owner
+        function onVisibleChanged() {
+            contentColumn.settle()
+        }
+    }
+    enabled: contentColumn.owner.enabled
+
+    // Gives the focus to the first control of the content, else of the footer, else to the body, unless something in it
+    // has the focus: keys go up from the focused item, so a chord of the body runs from the start.
+    function focusFirst() {
+        for (let at = contentColumn.Window.activeFocusItem; at; at = at.parent) {
+            if (at === contentColumn)
+                return
+        }
+        for (const area of [column, footerArea]) {
+            const next = area.nextItemInFocusChain(true)
+            for (let at = next; at; at = at.parent) {
+                if (at === area && next !== area) {
+                    next.forceActiveFocus(Qt.TabFocusReason)
+                    return
+                }
+            }
+        }
+        column.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // The chords declared on the overlay's own node: the popup's items are not its children, so its own handler never
+    // sees their keys.
+    Keys.onPressed: event => {
+        if (contentColumn.owner.takeOwnChord(event))
+            event.accepted = true
     }
 
     // Closes the popup as Escape would.
@@ -48,8 +91,13 @@ ColumnLayout {
     Connections {
         target: contentColumn.popup
         function onAboutToHide() {
-            if (!contentColumn.owner.programmatic)
-                contentColumn.owner.fire("dismiss", undefined)
+            if (contentColumn.owner.programmatic)
+                return
+            contentColumn.wanted = false
+            contentColumn.owner.fire("dismiss", undefined)
+        }
+        function onOpened() {
+            contentColumn.focusFirst()
         }
     }
 
@@ -65,26 +113,14 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.spaceOf(2)
 
-        Button {
+        MorphSmallButton {
             id: dismissButton
             objectName: "sheetDismiss"
-            flat: true
+            owner: contentColumn.owner
             text: contentColumn.owner.dismissLabel
             font: Theme.bodyFont
-            leftPadding: Theme.spaceOf(1)
-            rightPadding: Theme.spaceOf(1)
-            palette.buttonText: Theme.cardScheme.accent
-            contentItem: MorphPlainContent {
-                control: dismissButton
-                color: dismissButton.palette.buttonText
-            }
-            background: MorphButtonBackground {
-                scheme: Theme.cardScheme
-                ghost: true
-                hovered: dismissButton.hovered
-                pressed: dismissButton.down
-                focused: dismissButton.visualFocus
-            }
+            scheme: Theme.cardScheme
+            textColor: Theme.cardScheme.accent
             Accessible.name: contentColumn.owner.dismissLabel
             onClicked: contentColumn.popup.close()
         }
@@ -148,27 +184,15 @@ ColumnLayout {
             text: contentColumn.owner.headNote
         }
 
-        Button {
+        MorphSmallButton {
             id: headClose
             objectName: "headClose"
+            owner: contentColumn.owner
             visible: contentColumn.owner.closeButton && !contentColumn.sheet
-            flat: true
             text: contentColumn.owner.dismissLabel
             font: Theme.bodyFont
-            leftPadding: Theme.spaceOf(1)
-            rightPadding: Theme.spaceOf(1)
-            palette.buttonText: Theme.cardScheme.accent
-            contentItem: MorphPlainContent {
-                control: headClose
-                color: headClose.palette.buttonText
-            }
-            background: MorphButtonBackground {
-                scheme: Theme.cardScheme
-                ghost: true
-                hovered: headClose.hovered
-                pressed: headClose.down
-                focused: headClose.visualFocus
-            }
+            scheme: Theme.cardScheme
+            textColor: Theme.cardScheme.accent
             Accessible.name: contentColumn.owner.dismissLabel
             onClicked: contentColumn.popup.close()
         }
@@ -176,6 +200,8 @@ ColumnLayout {
 
     Label {
         id: descriptionLabel
+        // The body reads it as its description; its own text is markup while it has runs.
+        Accessible.ignored: true
         objectName: "description"
         textFormat: contentColumn.owner.descriptionRuns.length > 0 ? Text.RichText : Text.PlainText
         font: Theme.bodyFont
@@ -205,6 +231,26 @@ ColumnLayout {
     // being claimed by the scroll gesture's own press handling.
     ScrollView {
         id: scroll
+
+        // Scrolls so that the rectangle at (`x`, `y`) of size `width` by `height`, in `item`'s own coordinates and with
+        // `item` somewhere inside the body, is in view.
+        function revealRect(item: Item, x: real, y: real, width: real, height: real) {
+            const view = scroll.contentItem as Flickable
+            for (let up = item; view && up; up = up.parent) {
+                if (up === column) {
+                    const at = Theme.revealedAt(view.contentY, view.height, item.mapToItem(column, x, y).y, height)
+                    view.contentY = Math.max(0, Math.min(at, column.naturalHeight - view.height))
+                    return
+                }
+            }
+        }
+        Connections {
+            target: scroll.Window.window
+            function onActiveFocusItemChanged() {
+                Reveal.follow(scroll, scroll.Window.activeFocusItem)
+            }
+        }
+
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.maximumHeight: Math.max(0, contentColumn.heightCap - (titleRow.visible ? titleRow.height : 0) - footerArea.height -

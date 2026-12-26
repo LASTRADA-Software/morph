@@ -166,6 +166,9 @@ TEST_CASE("tui forms: a collection document lists rows; Enter on a row opens its
     CHECK_FALSE(client.shows("Concentration"));  // the editor dialog is closed
     client.backend.focusFirst();
     client.settle();
+    client.key(KeyCode::Enter);  // no row is chosen yet
+    CHECK_FALSE(client.shows("Concentration"));
+    client.key(KeyCode::Down);
     client.key(KeyCode::Enter);
     INFO(client.drawn());
     CHECK(client.shows("9007199254740993"));

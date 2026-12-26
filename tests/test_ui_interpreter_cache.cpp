@@ -402,7 +402,8 @@ TEST_CASE("failed_watch_is_asked_for_again_at_the_next_read", "[ui][interpreter]
     REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
     REQUIRE(h.watches.size() == 2);
     CHECK(h.watches.back().kind == "watch");
-    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":false})");
+    // A lost request may have left the server with any set, so the whole set goes again.
+    CHECK(h.watches.back().body == R"({"records":["T_Row"],"instances":[],"replace":true})");
     CHECK(h.watches.back().callsBefore == 1);
 }
 
