@@ -231,17 +231,29 @@ jobs:
         shell: pwsh
         env:
           GHCR_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number || '' }}
         run: |
-          $ref = "ghcr.io/$($env:GITHUB_REPOSITORY_OWNER.ToLower())/morph-pace-seed-windows:${{ matrix.preset }}"
-          "PACE_SEED_REF=$ref" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          # A pull request starts from the seed its own last run saved, and from
+          # master's until it has one; see the pace-image action.
+          $registry = "ghcr.io/$($env:GITHUB_REPOSITORY_OWNER.ToLower())"
+          $refs = @("$registry/morph-pace-seed-windows:${{ matrix.preset }}")
+          if ($env:PR_NUMBER) { $refs = @("$registry/morph-pr-seed-windows:pr-$($env:PR_NUMBER)-${{ matrix.preset }}") + $refs }
+          "PACE_SEED_REF=$($refs[0])" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $env:GHCR_TOKEN | oras login ghcr.io -u $env:GITHUB_ACTOR --password-stdin
           $dir = "$env:RUNNER_TEMP\seed"
           New-Item -ItemType Directory -Force $dir | Out-Null
           Push-Location $dir
-          oras pull $ref
-          $pulled = $LASTEXITCODE -eq 0
+          $pulled = $false
+          foreach ($ref in $refs) {
+            oras pull $ref
+            $pulled = $LASTEXITCODE -eq 0 -and (Test-Path "$dir\seed.cow")
+            if ($pulled) { break }
+            # A pull that breaks off leaves part of the file, which the cache refuses to open.
+            Remove-Item -Force -ErrorAction Ignore "$dir\seed.cow"
+          }
           Pop-Location
-          if ($pulled -and (Test-Path "$dir\seed.cow")) {
+          if ($pulled) {
+            Write-Host "starting from $ref"
             Get-Item "$dir\seed.cow" | Format-Table Name, Length
           } else {
             Write-Host "::warning title=compile-cache seed::no seed at $ref; this leg builds cold"
@@ -309,15 +321,24 @@ jobs:
         continue-on-error: true
         run: pace-cc --show-stats
 
-      # Master's pushes keep the seeds current; pull requests only read them.
-      # A failed test does not make the objects wrong, so only a failed build
-      # holds the publish back. --storage-max-disk above bounds the store, so
+      # Master's pushes keep master's seeds current. A failed test does not make
+      # the objects wrong, so only a failed build holds that publish back. A
+      # pull request saves its own seed, also after a build that failed or that a
+      # newer push cancelled, unless it compiled next to nothing itself.
+      # --storage-max-disk above bounds the store, so
       # republishing a store that started from the last seed does not grow it
       # without end.
       - name: Publish this preset's seed
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        if: ${{ always() && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.build.outcome != 'skipped' || !cancelled() && github.event_name != 'pull_request' && steps.build.outcome == 'success') }}
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         shell: pwsh
         run: |
+          $misses = 0
+          if ((pace-cc --show-stats | Out-String) -match '(?m)^\s*misses\s*:\s*(\d+)') { $misses = [int]$Matches[1] }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $misses -lt 20) {
+            Write-Host "$misses compiles were not served from the seed; leaving it as it is"
+            exit 0
+          }
           Stop-Process -Name pace-kv -Force
           Start-Sleep 2
           Push-Location "$env:RUNNER_TEMP\seed"
@@ -369,6 +390,7 @@ jobs:
         uses: ./.github/actions/pace-image
         with:
           seed: linux-${{ matrix.preset }}
+          pr-seed: "true"
           probe-compiler: ${{ startsWith(matrix.preset, 'gcc-') && 'g++-15' || 'clang++-22' }}
 
       # Configure is retried when it comes out with caching off. Its pace-kv
@@ -451,10 +473,14 @@ jobs:
         if: always()
         run: bash scripts/ci_pace_report.sh
 
-      # Master's pushes keep this leg's seed current; pull requests only read it.
-      # Only after a build that succeeded, so a seed never holds a half build.
+      # Master's pushes keep master's seed current, only after a build that
+      # succeeded, so that seed never holds a half build. A pull request saves
+      # its own, also when the build failed or a newer push cancelled it: what
+      # was compiled by then is what the next push need not compile again.
+      # Failing to save it only makes the next push slower.
       - name: Publish this leg's compile-cache seed
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        if: ${{ always() && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.build.outcome != 'skipped' || !cancelled() && github.event_name != 'pull_request' && steps.build.outcome == 'success') }}
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: ./.github/actions/pace-image-publish
   # ── A fix's tests fail without the fix ────────────────────────────────
   # For each commit of a pull request whose subject starts with `fix` and that
@@ -600,6 +626,7 @@ jobs:
         uses: ./.github/actions/pace-image
         with:
           seed: linux-${{ matrix.preset }}
+          pr-seed: "true"
           probe-compiler: clang++-22
 
       # morph::net and the SQLite offline queue are opt-in, but they are also
@@ -764,10 +791,14 @@ jobs:
         if: always()
         run: bash scripts/ci_pace_report.sh
 
-      # Master's pushes keep this leg's seed current; pull requests only read it.
-      # Only after a build that succeeded, so a seed never holds a half build.
+      # Master's pushes keep master's seed current, only after a build that
+      # succeeded, so that seed never holds a half build. A pull request saves
+      # its own, also when the build failed or a newer push cancelled it: what
+      # was compiled by then is what the next push need not compile again.
+      # Failing to save it only makes the next push slower.
       - name: Publish this leg's compile-cache seed
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        if: ${{ always() && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.build.outcome != 'skipped' || !cancelled() && github.event_name != 'pull_request' && steps.build.outcome == 'success') }}
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: ./.github/actions/pace-image-publish
   # ── Linux: coverage (clang, ladder + Qt) ─────────────────────────────
   #
@@ -1090,11 +1121,16 @@ jobs:
       # (libsqlite3-dev, libyaml-cpp-dev, libzip-dev, unixodbc-dev and the
       # SQLite ODBC driver its fixtures open), and pace-cc; see the pace-image
       # action.
+      # This job compiles the most files of any, and a store at its limit can
+      # end up dropping new objects before the next run reads them. 9g is the
+      # most that fits: the registry refuses a layer over 10 GB.
       - name: Start the shared CI image and its compile-cache seed
         if: steps.filter.outputs.run == 'true'
         uses: ./.github/actions/pace-image
         with:
-          seed: ladder-gcc-debug
+          seed: ladder-gcc-debug-9g
+          max-disk: 9g
+          pr-seed: "true"
           probe-compiler: g++-15
 
       # No -DCMAKE_..._COMPILER_LAUNCHER: an explicit launcher makes
@@ -1295,11 +1331,14 @@ jobs:
         if: always() && steps.filter.outputs.run == 'true'
         run: bash scripts/ci_pace_report.sh
 
-      # Master's pushes keep the seed current; pull requests only read it. A
-      # failed test does not make the objects wrong, so only a failed build
-      # holds the publish back.
+      # Master's pushes keep master's seed current, only after a build that
+      # succeeded, so that seed never holds a half build. A pull request saves
+      # its own, also when the build failed or a newer push cancelled it: what
+      # was compiled by then is what the next push need not compile again.
+      # Failing to save it only makes the next push slower.
       - name: Publish this job's compile-cache seed
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        if: ${{ always() && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.build.outcome != 'skipped' || !cancelled() && github.event_name != 'pull_request' && steps.build.outcome == 'success') }}
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: ./.github/actions/pace-image-publish
 
   # ── Benchmarks: count gate ────────────────────────────────────────────
