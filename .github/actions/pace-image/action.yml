@@ -5,7 +5,8 @@ description: >
   this job's compile-cache seed, pulled from
   ghcr.io/<owner>/morph-pace-seed-linux:<seed>. Sets IN_IMAGE, the prefix
   later steps run their commands through. pace-image-publish pushes the
-  store back after a build.
+  store back after a build. With pr-seed, a pull request starts from the seed
+  its own last run saved, and from master's only until it has one.
 
 inputs:
   seed:
@@ -18,6 +19,12 @@ inputs:
     description: pace-kv's --storage-max-disk, which bounds the published seed.
     required: false
     default: 6g
+  pr-seed:
+    description: >
+      Whether a pull request keeps a seed of its own. A job that sets it also
+      publishes on pull requests, so it needs `packages: write`.
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -50,21 +57,45 @@ runs:
         SEED: ${{ inputs.seed }}
         PROBE_CXX: ${{ inputs.probe-compiler }}
         MAX_DISK: ${{ inputs.max-disk }}
+        # A fork's token cannot write packages, so a fork's pull request has no
+        # seed of its own.
+        PR_NUMBER: ${{ inputs.pr-seed == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number || '' }}
       run: |
         set -euo pipefail
         printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         bash scripts/ci_pull_image.sh "$IMAGE"
-        ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/morph-pace-seed-linux:${SEED}"
-        echo "PACE_SEED_REF=$ref" >> "$GITHUB_ENV"
+        registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+        master_ref="$registry/morph-pace-seed-linux:${SEED}"
         dir="$RUNNER_TEMP/pace-seed"
         mkdir -p "$dir"
-        if (cd "$dir" && oras pull "$ref") && [ -f "$dir/seed.cow" ]; then
-          ls -l "$dir/seed.cow"
-        else
-          # A pull that breaks off leaves part of the file, which the cache refuses to open.
+        pull_seed() {
+          # A pull that breaks off leaves part of the file, which the cache
+          # refuses to open.
           rm -f "$dir/seed.cow"
-          echo "::warning title=compile-cache seed::no seed at ${ref}; this job builds cold"
+          if (cd "$dir" && oras pull "$1") && [ -f "$dir/seed.cow" ]; then
+            ls -l "$dir/seed.cow"
+          else
+            rm -f "$dir/seed.cow"
+            return 1
+          fi
+        }
+        # Pull requests' seeds are a package of their own, so nothing that
+        # writes or deletes them can reach master's. One exists only once a run
+        # of the pull request saved it, so its absence is not worth a warning.
+        if [ -n "$PR_NUMBER" ]; then
+          own_ref="$registry/morph-pr-seed-linux:pr-${PR_NUMBER}-${SEED}"
+          echo "PACE_SEED_REF=$own_ref" >> "$GITHUB_ENV"
+        else
+          own_ref=""
+          echo "PACE_SEED_REF=$master_ref" >> "$GITHUB_ENV"
+        fi
+        if [ -n "$own_ref" ] && pull_seed "$own_ref"; then
+          echo "starting from this pull request's own seed"
+        elif pull_seed "$master_ref"; then
+          echo "starting from master's seed"
+        else
+          echo "::warning title=compile-cache seed::no seed at ${master_ref}; this job builds cold"
         fi
         docker run -d --init --name ci-image \
           --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
