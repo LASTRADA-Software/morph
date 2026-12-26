@@ -511,6 +511,26 @@ TEST_CASE("values: a numeric array reads its items in the locale and separates t
 
 // The editable range is what the date input can show: years 0000 to 9999 in the display zone. A count outside it is
 // a mismatched wire value and decodes blank, rather than to a date that encodes to another count.
+// Mutation: check no item against the bounds in encodeArray, or read the rounded bound before the exact one.
+TEST_CASE("values: an integer item is held to the bounds its schema states, exact digits first",
+          "[forms-engine][values]") {
+    FieldSpec const narrow =
+        field(R"({"type":"array","items":{"type":"integer","minimum":-2147483648,"maximum":2147483647}})");
+    CHECK(json(morph::forms::encodeScalar(narrow, "-2147483648, 2147483647", 0, plainContext())) ==
+          "[-2147483648,2147483647]");
+    CHECK(error(morph::forms::encodeScalar(narrow, "1, 2147483648", 0, plainContext())) == "above-maximum");
+    CHECK(error(morph::forms::encodeScalar(narrow, "-2147483649, 1", 0, plainContext())) == "below-minimum");
+    // The rounded number is above the greatest item, so only the exact digits refuse the one past it.
+    FieldSpec const wide = field(
+        R"({"type":"array","items":{"type":"integer","maximum":9223372036854775808,"x-exactMaximum":"9223372036854775807"}})");
+    CHECK(json(morph::forms::encodeScalar(wide, "9223372036854775807", 0, plainContext())) == "[9223372036854775807]");
+    CHECK(error(morph::forms::encodeScalar(wide, "9223372036854775808", 0, plainContext())) == "above-maximum");
+    // The server works a computed field out and judges it itself.
+    FieldSpec const computed =
+        field(R"({"type":"array","x-computed":{"inputs":[]},"items":{"type":"integer","maximum":9}})");
+    CHECK(json(morph::forms::encodeScalar(computed, "10", 0, plainContext())) == "[10]");
+}
+
 TEST_CASE("values: an epoch count outside the editable range decodes blank, and every count inside round-trips",
           "[forms-engine][values][epoch]") {
     FieldSpec const days = field(R"({"type":"integer","x-widget":"epochDays"})");

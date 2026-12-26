@@ -1086,6 +1086,8 @@ API surface).
   or out while a screen still waits for an answer, the runs, uploads and edits
   that had not been sent are dropped instead of going out under the new
   person's name, and the commands after the awaited answer do not run.
+- **A form's list of integers refuses an item its type cannot hold**
+  (`above-maximum`, `below-minimum`), as the server does, instead of sending it.
 - **A table's values list whose own filter does not apply** loads its levels and
   its order, as the list without that filter does, instead of staying marked
   incomplete.
