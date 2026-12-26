@@ -81,7 +81,7 @@ struct ValueContext {
 /// @param context The session's value context.
 /// @return The error.
 [[nodiscard]] inline FieldError fieldError(std::string_view code, ValueContext const& context) {
-    constexpr std::array<std::pair<std::string_view, std::string_view>, 9> kEnglish{{
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 11> kEnglish{{
         {"malformed", "Not a valid value"},
         {"too-precise", "Too many decimal places"},
         {"below-minimum", "Below the minimum"},
@@ -91,6 +91,8 @@ struct ValueContext {
         {"out-of-range", "Too large to send exactly"},
         {"incomplete", "A required part is missing"},
         {"unrepresentable", "Nested too deeply to edit here"},
+        {"refused", "Not accepted"},
+        {"too-long", "Too long"},
     }};
     std::string_view english = "Not a valid value";
     for (auto const& [known, text] : kEnglish) {
@@ -219,6 +221,25 @@ inline constexpr std::int64_t kLastEditableSecond = ((kLastEditableDay + 1) * 86
     return std::nullopt;
 }
 
+/// @brief Checks an integer against a field's exact bounds, or its rounded ones where it states none, and its step.
+/// @param spec       The field.
+/// @param normalised The integer's canonical digits.
+/// @param context    For the message.
+/// @return The violation, or `std::nullopt`.
+[[nodiscard]] inline std::optional<FieldError> integerBounds(FieldSpec const& spec, std::string const& normalised,
+                                                             ValueContext const& context) {
+    auto const lower = spec.exactMinimum ? spec.exactMinimum : spec.minimum;
+    auto const upper = spec.exactMaximum ? spec.exactMaximum : spec.maximum;
+    if (lower && compareDecimal(normalised, *lower) == std::strong_ordering::less) {
+        return fieldError("below-minimum", context);
+    }
+    if (upper && compareDecimal(normalised, *upper) == std::strong_ordering::greater) {
+        return fieldError("above-maximum", context);
+    }
+    return spec.multipleOf ? decimalBounds(FieldSpec{.multipleOf = spec.multipleOf}, normalised, context)
+                           : std::nullopt;
+}
+
 /// @brief Encodes an integer draft.
 /// @param spec    The field.
 /// @param text    The trimmed draft.
@@ -230,18 +251,8 @@ inline constexpr std::int64_t kLastEditableSecond = ((kLastEditableDay + 1) * 86
         return std::unexpected(fieldError("malformed", context));
     }
     std::string const normalised = stripLeadingZeros(text);
-    auto const lower = spec.exactMinimum ? spec.exactMinimum : spec.minimum;
-    auto const upper = spec.exactMaximum ? spec.exactMaximum : spec.maximum;
-    if (lower && compareDecimal(normalised, *lower) == std::strong_ordering::less) {
-        return std::unexpected(fieldError("below-minimum", context));
-    }
-    if (upper && compareDecimal(normalised, *upper) == std::strong_ordering::greater) {
-        return std::unexpected(fieldError("above-maximum", context));
-    }
-    if (spec.multipleOf) {
-        if (auto const violation = decimalBounds(FieldSpec{.multipleOf = spec.multipleOf}, normalised, context)) {
-            return std::unexpected(*violation);
-        }
+    if (auto const violation = integerBounds(spec, normalised, context)) {
+        return std::unexpected(*violation);
     }
     return WireValue{.json = normalised, .value = integerValue(normalised)};
 }
@@ -542,6 +553,9 @@ struct DraftItem {
             }
             auto const seconds =
                 (*wall - std::chrono::minutes{context.displayOffsetMinutes}).time_since_epoch().count();
+            if (auto const violation = integerBounds(spec, std::to_string(seconds), context)) {
+                return std::unexpected(*violation);
+            }
             return WireValue{.json = std::to_string(seconds), .value = ui::Value{static_cast<std::int64_t>(seconds)}};
         }
         case FieldKind::EpochDate: {
@@ -551,6 +565,9 @@ struct DraftItem {
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access): an ISO date at midnight always reads.
             std::chrono::sys_seconds const midnight = parseWallClock(std::string{text} + "T00:00").value();
             auto const days = std::chrono::floor<std::chrono::days>(midnight).time_since_epoch().count();
+            if (auto const violation = integerBounds(spec, std::to_string(days), context)) {
+                return std::unexpected(*violation);
+            }
             return WireValue{.json = std::to_string(days), .value = ui::Value{static_cast<std::int64_t>(days)}};
         }
         case FieldKind::Boolean:
@@ -810,6 +827,33 @@ struct DraftItem {
     return options;
 }
 
+namespace detail::engine {
+
+/// @brief What the `errors` member of a reply refuses.
+/// @param reply   The reply.
+/// @param context For the general sentence of an error with no text.
+/// @return The first field's message, or `std::nullopt` for a reply that refuses nothing.
+[[nodiscard]] inline std::optional<std::string> refusalIn(std::string_view reply, ValueContext const& context) {
+    auto const dom = parseJson(reply);
+    Json const* const errors = dom ? member(*dom, "errors") : nullptr;
+    if (errors == nullptr || !errors->is_object()) {
+        return std::nullopt;
+    }
+    for (auto const& [path, entry] : errors->get_object()) {
+        Json const* first = &entry;
+        if (entry.is_array()) {
+            first = entry.get_array().empty() ? nullptr : &entry.get_array().front();
+        }
+        if (first != nullptr && first->is_string()) {
+            std::string const& text = first->get_string();
+            return text.empty() ? fieldError("refused", context).message : text;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace detail::engine
+
 /// @brief The placeholder a control shows when the schema declares none.
 /// @param spec   The field.
 /// @param locale The display locale, which decides an Array's separator.
@@ -823,7 +867,8 @@ struct DraftItem {
     switch (spec.kind) {
         case FieldKind::Decimal:
         case FieldKind::Quantity:
-            return "0." + std::string(std::max<std::uint32_t>(1, spec.decimalPlaces.value_or(0)), '0');
+            return detail::engine::draftNumber(
+                "0." + std::string(std::max<std::uint32_t>(1, spec.decimalPlaces.value_or(0)), '0'), locale);
         case FieldKind::Integer:
         case FieldKind::Slider:
             return "0";
@@ -831,7 +876,9 @@ struct DraftItem {
             if (!spec.displayDecimals) {
                 return {};
             }
-            return *spec.displayDecimals == 0 ? std::string{"0"} : "0." + std::string(*spec.displayDecimals, '0');
+            return detail::engine::draftNumber(
+                *spec.displayDecimals == 0 ? std::string{"0"} : "0." + std::string(*spec.displayDecimals, '0'),
+                locale);
         case FieldKind::Array:
             return detail::engine::listSeparator(spec, locale) == ';' ? "semicolon-separated (e.g. 1,5; 2; 3)"
                                                                       : "comma-separated (e.g. red, green, blue)";

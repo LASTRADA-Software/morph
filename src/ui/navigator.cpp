@@ -70,6 +70,7 @@ void Navigator::build() {
     for (CustomItem& item : _customItems) {
         makeCustomRow(item);
     }
+    makeCustomNote();
     // Every entry, with a count or without: `relabel` names each button, so a late build names them all as well.
     for (Group const& group : _groups) {
         for (Item const& item : group.items) {
@@ -99,24 +100,46 @@ void Navigator::markSelected(std::string_view screenId, bool selected) const {
     }
 }
 
-void Navigator::showBadge(Item const& item) {
+void Navigator::showBadge(Item const& item) const {
     std::string const& title = item.titles.front();
-    if (item.shown) {
-        item.badge->setText(item.shown->text);
-        item.badge->setTone(item.shown->tone);
-        item.button->setAccessibleName(title + ", " + item.shown->text);
+    if (std::optional<NavigatorBadge> const shown = badgeShown(item)) {
+        item.badge->setText(shown->text);
+        item.badge->setTone(shown->tone);
+        item.button->setAccessibleName(title + ", " + shown->text);
+        item.badge->setVisible(true);
     } else {
         item.button->setAccessibleName(title);
+        item.badge->setVisible(false);
     }
-    item.badge->setVisible(item.shown.has_value());
 }
 
-void Navigator::showModuleBadge(Module const& module) {
+// A module with one entry has no row of its own: its count, or the mark of a failed one, is on that entry's.
+std::optional<NavigatorBadge> Navigator::badgeShown(Item const& item) const {
+    Module const* const module = item.shown ? nullptr : moduleOf(item.entry->module);
+    if (module == nullptr || module->entries > 1) {
+        return item.shown;
+    }
+    if (module->failed) {
+        return NavigatorBadge{.text = "!", .tone = Tone::Err};
+    }
+    return module->shown;
+}
+
+void Navigator::showModuleBadge(Module const& module) const {
     if (module.shown) {
         module.badge->setText(module.shown->text);
         module.badge->setTone(module.shown->tone);
     }
     module.error->setVisible(module.failed);
+    if (module.entries <= 1) {
+        for (Group const& group : _groups) {
+            if (group.module == module.module) {
+                for (Item const& item : group.items) {
+                    showBadge(item);
+                }
+            }
+        }
+    }
 }
 
 bool Navigator::pin(std::string const& screenId) {
@@ -330,8 +353,10 @@ void Navigator::relabel() {
 MenuEntry Navigator::menuEntry(CatalogEntry const& entry) const {
     MenuEntry made;
     made.label = titlesOf(entry).front();
-    if (Item const* const item = itemOf(entry.id); item != nullptr && item->shown) {
-        made.label += " · " + item->shown->text;
+    if (Item const* const item = itemOf(entry.id); item != nullptr) {
+        if (std::optional<NavigatorBadge> const shown = badgeShown(*item)) {
+            made.label += " · " + shown->text;
+        }
     }
     if (entry.id == _current) {
         made.checked = true;
@@ -794,7 +819,7 @@ void Navigator::makeCustomSection() {
     _customHeading->setText(_options.customHeading);
 }
 
-void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
+void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries, std::string note) {
     std::vector<NavigatorCustomEntry> accepted;
     for (NavigatorCustomEntry& entry : entries) {
         if (!entry.id.starts_with(kCustomScreenIdPrefix)) {
@@ -806,9 +831,10 @@ void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
             accepted.push_back(std::move(entry));
         }
     }
-    if (accepted == _custom) {
+    if (accepted == _custom && note == _customNoteText) {
         return;
     }
+    _customNoteText = std::move(note);
     _customItems.clear();
     _custom = std::move(accepted);
     for (NavigatorCustomEntry const& entry : _custom) {
@@ -825,6 +851,7 @@ void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
         for (CustomItem& item : _customItems) {
             makeCustomRow(item);
         }
+        makeCustomNote();
     }
     if (!_pendingCustom.empty()) {
         if (customItemOf(_pendingCustom) != nullptr) {
@@ -838,6 +865,18 @@ void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
     }
     refreshVisibility();
     changed();
+}
+
+void Navigator::makeCustomNote() {
+    // Made anew with the rows, so it stays under them.
+    _customNote.reset();
+    if (_customNoteText.empty()) {
+        return;
+    }
+    _customNote = _backend->createText(_customSection.get());
+    _customNote->setRole(TextRole::Muted);
+    _customNote->setTestId("navigator_custom_note");
+    _customNote->setText(_customNoteText);
 }
 
 void Navigator::makeCustomRow(CustomItem& item) {

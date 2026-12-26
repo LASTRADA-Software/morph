@@ -1054,6 +1054,18 @@ inline morph::testing::StepExecutor& storeExecutor() {
     return executor;
 }
 
+/// @brief The questions a session's catalog does not answer: a host may supply any part of it.
+struct CatalogGaps {
+    /// @brief Whether it says nothing of models.
+    bool model = false;
+    /// @brief Whether it says nothing of actions.
+    bool action = false;
+    /// @brief Whether it has no schemas.
+    bool schema = false;
+    /// @brief Whether it has no view documents.
+    bool view = false;
+};
+
 /// @brief The actions a test adds to `TableHarness`'s catalog: action id, then its request schema's JSON text and
 ///        its `ActionInfo`. A base of the harness, so the catalog it builds can read them.
 struct ExtraActions {
@@ -1063,8 +1075,9 @@ struct ExtraActions {
     std::map<std::string, std::string, std::less<>> extraViews;
 
     /// @brief A catalog that looks in `extraActions` first and in `tableCatalog()` after.
+    /// @param gaps The questions the catalog does not answer.
     /// @return The catalog; it reads this object, which must outlive it.
-    [[nodiscard]] Catalog catalog() const {
+    [[nodiscard]] Catalog catalog(CatalogGaps const& gaps = {}) const {
         Catalog out = tableCatalog();
         out.action = [this, base = out.action](std::string_view id) -> std::optional<ActionInfo> {
             if (auto const found = extraActions.find(id); found != extraActions.end()) {
@@ -1084,6 +1097,18 @@ struct ExtraActions {
             }
             return base ? base(id) : std::nullopt;
         };
+        if (gaps.model) {
+            out.model = nullptr;
+        }
+        if (gaps.action) {
+            out.action = nullptr;
+        }
+        if (gaps.schema) {
+            out.schema = nullptr;
+        }
+        if (gaps.view) {
+            out.view = nullptr;
+        }
         return out;
     }
 };
@@ -1116,8 +1141,9 @@ struct TableHarness : ExtraActions, RowsFixture {
 
     /// @brief A harness whose session keeps table state in @p store.
     /// @param store The store; null for none.
-    explicit TableHarness(std::shared_ptr<table::ITableStateStore> store)
-        : RowsFixture{ExtraActions::catalog(), std::move(store)} {}
+    /// @param gaps  The questions the session's catalog does not answer.
+    explicit TableHarness(std::shared_ptr<table::ITableStateStore> store, CatalogGaps const& gaps = {})
+        : RowsFixture{ExtraActions::catalog(gaps), std::move(store)} {}
 
     /// @brief The host.
     NotifyingHost host;
@@ -1920,6 +1946,8 @@ inline std::string pagesOf(std::string_view rows, table::TableQuery const& query
     page.columns = query.columns.value_or(std::vector<std::string>{"id", "name", "weight"});
     page.total = answered->total;
     page.offset = answered->offset;
+    page.indices = answered->indices;
+    page.unmatched = answered->unmatched;
     for (std::size_t const row : answered->rows) {
         page.keys.push_back(snapshot->rowId(row));
         table::GenericRow cells;

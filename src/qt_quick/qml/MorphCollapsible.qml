@@ -27,6 +27,11 @@ MorphWidget {
     focusTarget: header.toggle
     implicitWidth: column.implicitWidth
     implicitHeight: column.implicitHeight
+    // What an open body cannot be narrower than, so a page around it scrolls sideways to all of it.
+    needWidth: root.open ? body.Layout.minimumWidth : -1
+    haveWidth: body.width
+    contentMinimumWidth: root.needWidth
+    overflowKind: "collapsible"
 
     // The header and the body sit with no spacing between them: a closed section is as tall as its header, and an open
     // one is its header with its body directly under it.
@@ -37,6 +42,7 @@ MorphWidget {
 
         MorphSectionHeader {
             id: header
+            owner: root
             Layout.fillWidth: true
             title: root.title
             open: root.open

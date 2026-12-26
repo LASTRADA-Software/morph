@@ -58,6 +58,10 @@ several look-alikes). Because the tag lives in the type itself:
 | `value` | `T value{}` | The wrapped value, a public data member: it is what `glz::meta` maps the type onto. Code outside serialisation reads through `get()` or `operator*()`. |
 | `hasValue()` | `constexpr bool hasValue() const noexcept` | Always `true` — see *Forms palette* below. |
 
+**The schema name** is the tag and the wrapped type's own, `UserId<std::string>`. A schema keeps one `$defs` entry per
+name, so one tag over two types in one action gives each field its own type. Renaming a tag, or changing what it wraps,
+renames the entry.
+
 `morph::util::isTagged<T>` is `true` when `T`, with cv-ref removed, is a
 specialization of `Tagged`.
 

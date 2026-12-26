@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "shown_failure.hpp"
+
 namespace morph::ui {
 
 std::expected<std::shared_ptr<Document const>, Refusal> CustomDocuments::put(CustomScreenFound found,
@@ -94,9 +96,16 @@ CustomScreenSync::~CustomScreenSync() {
     }
 }
 
+std::string CustomScreenSync::worded(std::exception_ptr const& error) const {
+    // A person reads it, in the draft bar, a dialog or a notice: a refusal is meant for them, and any other failure is
+    // the session's sentence, with the exception's own text logged.
+    return _session == nullptr ? detail::failureText(error)
+                               : detail::shownFailureText(error, _session->formattingNow());
+}
+
 void CustomScreenSync::call(std::string_view action, std::string const& body,
                             std::function<void(std::string const&)> onReply,
-                            std::function<void(std::string const&, std::string const&)> const& failed) {
+                            std::function<void(Failure const&)> const& failed) {
     try {
         if (_channel == nullptr) {
             // A server without the model is ordinary, and read from the call's refusal.
@@ -105,10 +114,12 @@ void CustomScreenSync::call(std::string_view action, std::string const& body,
         _channel->execute(std::string{action}, body, CallOptions{})
             .then(*_scope, [onReply = std::move(onReply)](std::string const& reply) { onReply(reply); })
             .onError(*_scope, [failed](std::exception_ptr const& error) {
-                failed(detail::failureText(error), detail::defaultErrorKind(error));
+                failed(Failure{
+                    .error = error, .detail = detail::failureText(error), .kind = detail::defaultErrorKind(error)});
             });
-    } catch (std::exception const& error) {
-        failed(error.what(), "error");
+    } catch (...) {
+        auto const error = std::current_exception();
+        failed(Failure{.error = error, .detail = detail::failureText(error), .kind = "error"});
     }
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the continuations the chain registers are owned by the scope.
 
@@ -130,23 +141,24 @@ void CustomScreenSync::probe(std::function<void(bool offered)> done) {
             _offer = CustomScreensOffer::Offered;
             _offRefusal.clear();
             if (_session != nullptr) {
-                _session->addExtraWatch(std::string{kCustomScreenRecord});
+                _session->addExtraWatch(std::string{kCustomScreenRecord}, [this] { relist(); });
             }
             listedNow(std::move(listed));
             if (*shared) {
                 (*shared)(true);
             }
         },
-        [this, shared](std::string const& reason, std::string const& kind) {
-            bool const transport = kind == "offline" || kind == "timeout" || kind == "backendChanged";
-            bool const absent = reason.contains("unknown model type: " + std::string{kCustomScreensModel});
+        [this, shared](Failure const& failure) {
+            bool const transport =
+                failure.kind == "offline" || failure.kind == "timeout" || failure.kind == "backendChanged";
+            bool const absent = failure.detail.contains("unknown model type: " + std::string{kCustomScreensModel});
             OffCause cause = OffCause::Refused;
             if (absent) {
                 cause = OffCause::Absent;
             } else if (transport) {
                 cause = OffCause::Transport;
             }
-            off(cause, reason);
+            off(cause, failure.detail);
             if (*shared) {
                 (*shared)(false);
             }
@@ -186,9 +198,9 @@ void CustomScreenSync::relist() {
                 ::morph::log::logWarn("custom screens: not a list from `{}`: {}", kCustomScreensList, error.what());
             }
         },
-        [](std::string const& reason, std::string const&) {
+        [](Failure const& failure) {
             ::morph::log::logWarn("custom screens: `{}` was refused, the last list is kept: {}", kCustomScreensList,
-                                  reason);
+                                  failure.detail);
         });
 }
 
@@ -215,7 +227,8 @@ void CustomScreenSync::fetch(std::string const& screenId, CustomDocumentDone don
             (*shared)(std::unexpected(std::move(found.error())));
             return;
         }
-        auto loaded = _documents.put(std::move(*found), LoadOptions{.catalog = _catalog ? _catalog() : Catalog{}});
+        auto loaded = _documents.put(std::move(*found), LoadOptions{.catalog = _catalog ? _catalog() : Catalog{},
+                                                                    .chartTypes = ChartTypes::Any});
         if (!loaded) {
             (*shared)(std::unexpected(loaded.error().message()));
             return;
@@ -238,7 +251,7 @@ void CustomScreenSync::get(std::string const& screenId,
                 (*shared)(std::unexpected(std::string{"not a custom screen: "} + error.what()));
             }
         },
-        [shared](std::string const& reason, std::string const&) { (*shared)(std::unexpected(reason)); });
+        [this, shared](Failure const& failure) { (*shared)(std::unexpected(worded(failure.error))); });
 }
 
 void CustomScreenSync::check(std::string basedOn, std::string document,
@@ -256,7 +269,7 @@ void CustomScreenSync::check(std::string basedOn, std::string document,
                 (*shared)(std::unexpected(std::string{"not a check: "} + error.what()));
             }
         },
-        [shared](std::string const& reason, std::string const&) { (*shared)(std::unexpected(reason)); });
+        [this, shared](Failure const& failure) { (*shared)(std::unexpected(worded(failure.error))); });
 }
 
 void CustomScreenSync::save(CustomScreensSave request,
@@ -278,7 +291,7 @@ void CustomScreenSync::save(CustomScreensSave request,
             relist();
             (*shared)(std::move(saved.id));
         },
-        [shared](std::string const& reason, std::string const&) { (*shared)(std::unexpected(reason)); });
+        [this, shared](Failure const& failure) { (*shared)(std::unexpected(worded(failure.error))); });
 }
 
 void CustomScreenSync::remove(std::string const& screenId,
@@ -298,7 +311,7 @@ void CustomScreenSync::remove(std::string const& screenId,
             relist();
             (*shared)(std::expected<void, std::string>{});
         },
-        [shared](std::string const& reason, std::string const&) { (*shared)(std::unexpected(reason)); });
+        [this, shared](Failure const& failure) { (*shared)(std::unexpected(worded(failure.error))); });
 }
 
 void CustomScreenSync::prefetchRoutes(std::vector<std::string> const& routes,

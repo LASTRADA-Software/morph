@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// The same gestures on two tables of the same rows: one over the document's own list, sorted and filtered here, and
+// one over a model, sorted and filtered by the server. Whatever a person does, both show the same rows, headers,
+// selection and focus.
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iterator>
+#include <memory>
+#include <morph/ui/backend.hpp>
+#include <morph/ui/mount.hpp>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "ui_table_support.hpp"
+
+namespace {
+
+using morph::ui::FocusMove;
+using morph::ui::HeaderClick;
+using morph::ui::Key;
+using morph::ui::MenuEntry;
+using morph::ui::RowClick;
+using morph::ui::testing::elementValue;
+using morph::ui::testing::openCalls;
+using morph::ui::testing::TableHarness;
+using morph::ui::testing::tableOf;
+
+constexpr std::string_view kKeys = R"("id":"list","testId":"list","selectionMode":"multiple","configurable":true)";
+
+// The table over the document's own list of @p rows.
+std::string overRows(std::string_view rows) {
+    return R"({"vocab":"ui/1","id":"samples","state":{"items":{"init":{"lit":)" + std::string{rows} +
+           R"(}}},"view":{"kind":"table",)" + std::string{kKeys} +
+           R"(,"rows":{"ref":"items"},"key":{"row":"id"},"columns":[)"
+           R"({"id":"id","label":"Id","sortable":true,"filterable":true},)"
+           R"({"id":"name","label":"Name","sortable":true,"filterable":true},)"
+           R"({"id":"weight","label":"Weight","sortable":true,"filterable":true}]}})";
+}
+
+// The table over a model that holds the same rows.
+std::string overModel() {
+    return R"({"vocab":"ui/1","id":"samples","models":{"lab":{"type":"Lims_SampleModel"}},"view":{"kind":"table",)" +
+           std::string{kKeys} + R"(,"model":"lab","table":"samples"}})";
+}
+
+// The two screens, moved together.
+class Pair {
+public:
+    explicit Pair(std::string rows) : _rows{std::move(rows)} {
+        _screens.at(0) = _here.mount(overRows(_rows));
+        _screens.at(1) = _served.mount(overModel());
+        morph::ui::testing::replyDescribe(_served, morph::ui::testing::describedFrom(_rows));
+        settle();
+    }
+
+    // Runs @p gesture on both tables, then answers what the served one asked for.
+    template <typename Gesture>
+    void both(Gesture const& gesture) {
+        gesture(_here, tableOf(_here));
+        gesture(_served, tableOf(_served));
+        settle();
+    }
+
+    TableHarness& here() { return _here; }
+    TableHarness& served() { return _served; }
+
+private:
+    void settle() {
+        _here.settle();
+        _served.settle();
+        for (int round = 0; round < 32 && openCalls(_served, "Table.samples") > 0; ++round) {
+            // Every other time the call made last is answered first, as a server may.
+            std::size_t const index = (++_answered % 2) == 0 && open(_served.dispatcher.last("Table.samples"))
+                                          ? _served.dispatcher.last("Table.samples")
+                                          : morph::ui::testing::oldestOpen(_served, "Table.samples");
+            _served.reply(index, morph::ui::testing::pagesOf(_rows, morph::ui::testing::queryOf(_served, index)));
+        }
+        REQUIRE(openCalls(_served, "Table.samples") == 0);
+    }
+
+    [[nodiscard]] bool open(std::size_t index) const {
+        auto const& call = _served.dispatcher.calls.at(index);
+        return !call.answered && !call.options.stop.stop_requested();
+    }
+
+    std::string _rows;
+    int _answered = 0;
+    TableHarness _here;
+    TableHarness _served;
+    std::array<std::unique_ptr<morph::ui::Screen>, 2> _screens;
+};
+
+// What a person sees around a table's rows and can act on, one line a part.
+std::string seen(TableHarness& h) {
+    int const table = tableOf(h);
+    std::string out = "headers";
+    for (std::size_t column = 0; column < 3; ++column) {
+        out += h.backend.headerShown(table, column) ? " " + h.backend.headerText(table, column) : " -";
+    }
+    out += "\nsort " + h.backend.prop(table, "sort") + "\nfiltered " + h.backend.prop(table, "filtered");
+    for (std::string_view const value : {"selection", "visibleColumns", "sort", "filters"}) {
+        out += "\n" + std::string{value} + " " + morph::ui::testing::valueToJsonText(elementValue(h, "list", value));
+    }
+    return out;
+}
+
+// The labels of the enabled entries a person could choose without a dialog opening, a submenu's left out.
+std::vector<std::string> choices(std::vector<MenuEntry> const& entries, std::vector<std::string_view> const& offered) {
+    std::vector<std::string> out;
+    for (MenuEntry const& entry : entries) {
+        if (entry.enabled && !entry.separator && !entry.heading && entry.items.empty() &&
+            std::ranges::contains(offered, std::string_view{entry.label})) {
+            out.push_back(entry.label);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+// Mutations: a filter or a sort applied to one kind of table alone; the served table's window not refetched after a
+// change; a hidden column still taking a click; the selection or the focus kept by place rather than by key.
+TEST_CASE("table gestures: a table over a list and one over a model that holds it answer every gesture alike",
+          "[ui][table][gestures]") {
+    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U);
+    CAPTURE(seed);
+    Pair pair{morph::ui::testing::mixedRows()};
+    // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp,bugprone-random-generator-seed): the same gestures on every run.
+    std::mt19937 random{seed};
+    auto const below = [&random](std::size_t count) { return random() % count; };
+    std::string done;
+    for (int step = 0; step < 60; ++step) {
+        TableHarness& here = pair.here();
+        int const table = tableOf(here);
+        std::vector<Key> keys;
+        for (std::string const& key : morph::ui::testing::rowKeys(pair.served(), tableOf(pair.served()))) {
+            keys.emplace_back(std::int64_t{std::stoll(key)});
+        }
+        // A person reaches only the columns that are drawn; the last one drawn cannot be hidden.
+        std::size_t column = below(3);
+        while (!here.backend.headerShown(table, column)) {
+            column = (column + 1) % 3;
+        }
+        switch (below(11)) {
+            case 0:
+            case 1: {
+                HeaderClick const click = below(2) == 0 ? HeaderClick::Plain : HeaderClick::Shift;
+                done += std::format("header {} {}\n", column, static_cast<int>(click));
+                pair.both([&](TableHarness& h, int at) { h.backend.clickHeader(at, column, click); });
+                break;
+            }
+            case 2:
+            case 3: {
+                auto const offered = [&](TableHarness& h) {
+                    return choices(h.backend.menuOf(tableOf(h), column),
+                                   {"Sort ascending", "Sort descending", "Add to sort", "Remove from sort",
+                                    "Move left", "Move right", "Pin column", "Unpin column", "Hide column",
+                                    "Clear all filters", "Reset columns"});
+                };
+                std::vector<std::string> const labels = offered(here);
+                CHECK(labels == offered(pair.served()));
+                if (!labels.empty()) {
+                    std::string const& label = labels.at(below(labels.size()));
+                    done += std::format("menu {} {}\n", column, label);
+                    pair.both([&](TableHarness& h, int at) { h.backend.chooseMenu(at, column, {label}); });
+                }
+                break;
+            }
+            case 4: {
+                if (keys.empty()) {
+                    break;
+                }
+                Key const& key = keys.at(below(keys.size()));
+                auto const offered = [&](TableHarness& h) {
+                    return choices(h.backend.rightClickCell(tableOf(h), key, column),
+                                   {"Filter by this value", "Exclude this value"});
+                };
+                std::vector<std::string> const labels = offered(here);
+                CHECK(labels == offered(pair.served()));
+                if (!labels.empty()) {
+                    std::string const& label = labels.at(below(labels.size()));
+                    done += std::format("cell {} {}\n", column, label);
+                    pair.both([&](TableHarness& h, int at) { h.backend.chooseCellMenu(at, key, column, {label}); });
+                }
+                break;
+            }
+            case 5: {
+                if (keys.empty()) {
+                    break;
+                }
+                Key const& key = keys.at(below(keys.size()));
+                constexpr std::array kClicks{RowClick::Only, RowClick::Toggle, RowClick::Toggle, RowClick::Range};
+                RowClick const click = kClicks.at(below(kClicks.size()));
+                done += std::format("row {}\n", static_cast<int>(click));
+                pair.both([&](TableHarness& h, int at) { h.backend.clickRow(at, key, click); });
+                break;
+            }
+            case 6: {
+                constexpr std::array kMoves{FocusMove::Up,     FocusMove::Down,    FocusMove::Left,  FocusMove::Right,
+                                            FocusMove::Home,   FocusMove::End,     FocusMove::First, FocusMove::Last,
+                                            FocusMove::PageUp, FocusMove::PageDown};
+                FocusMove const move = kMoves.at(below(kMoves.size()));
+                done += std::format("focus {}\n", static_cast<int>(move));
+                pair.both([&](TableHarness& h, int at) { h.backend.focusMove(at, move); });
+                CAPTURE(done, pair.here().backend.focusCell(table).first,
+                        pair.served().backend.focusCell(tableOf(pair.served())).first,
+                        pair.here().backend.focusCell(table).second,
+                        pair.served().backend.focusCell(tableOf(pair.served())).second);
+                CHECK(pair.here().backend.focusCell(table) == pair.served().backend.focusCell(tableOf(pair.served())));
+                break;
+            }
+            case 7: {
+                std::size_t const first = below(180);
+                done += std::format("scroll {}\n", first);
+                pair.both([&](TableHarness& h, int at) { h.backend.scrollTable(at, first, 20); });
+                break;
+            }
+            case 8: {
+                std::optional<int> const units =
+                    below(3) == 0 ? std::nullopt : std::optional{6 + static_cast<int>(below(20))};
+                done += std::format("resize {} {}\n", column, units.value_or(0));
+                pair.both([&](TableHarness& h, int at) { h.backend.resizeColumn(at, column, units); });
+                break;
+            }
+            case 9: {
+                done += "copy\n";
+                pair.both([](TableHarness& h, int at) { h.backend.pressCopy(at); });
+                CAPTURE(done);
+                CHECK(pair.here().backend.clipboardText() == pair.served().backend.clipboardText());
+                break;
+            }
+            default: {
+                std::size_t const place = below(3);
+                done += std::format("move {} {}\n", column, place);
+                pair.both([&](TableHarness& h, int at) { h.backend.moveColumn(at, column, place); });
+                break;
+            }
+        }
+        INFO(done);
+        REQUIRE(seen(pair.here()) == seen(pair.served()));
+        // The served table holds the rows around the window and the focused one alone, in the order of the other's.
+        std::vector<std::string> const all = morph::ui::testing::rowKeys(pair.here(), table);
+        std::vector<std::string> const some = morph::ui::testing::rowKeys(pair.served(), tableOf(pair.served()));
+        CAPTURE(all, some);
+        CHECK(some.empty() == all.empty());
+        auto place = all.begin();
+        CHECK(std::ranges::all_of(some, [&](std::string const& key) {
+            place = std::find(place, all.end(), key);
+            return place != all.end();
+        }));
+    }
+}

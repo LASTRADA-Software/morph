@@ -27,6 +27,7 @@
 #include <map>
 #include <memory>
 #include <morph/core/change_types.hpp>
+#include <morph/core/detail/saturating_deadline.hpp>
 #include <morph/export.hpp>
 #include <morph/table/query.hpp>
 #include <mutex>
@@ -704,9 +705,17 @@ private:
             // overflows the clock's tick count, and a wrapped delay is negative, so no failure would wait at all.
             Clock::duration delay = options.retryAfter;
             for (std::uint32_t doubled = 1; doubled < failures && delay < options.retryMax; ++doubled) {
+                if (delay > Clock::duration::max() / 2) {
+                    return options.retryMax;
+                }
                 delay *= 2;
             }
             return std::min<Clock::duration>(delay, options.retryMax);
+        }
+
+        // When a failed load may be tried again; a delay past what the clock can say waits for as long as it can.
+        [[nodiscard]] Clock::time_point retryAt(Slot const& slot) const {
+            return ::morph::async::detail::saturatingDeadline(slot.failedAt, retryDelay(slot.failures));
         }
 
         [[nodiscard]] std::size_t meanBytes() const {
@@ -882,7 +891,7 @@ private:
             auto const* const set = keys.get();
             auto const instant = core->now();
             auto const nowTicks = ticks(instant);
-            auto const until = ticks(instant + core->options.orderLease);
+            auto const until = ticks(::morph::async::detail::saturatingDeadline(instant, core->options.orderLease));
             core->endExpiredSets(nowTicks);
             std::optional<AcceptedSet> lapsed;
             std::uint64_t events = 0;
@@ -974,7 +983,7 @@ private:
                                                     LevelUse use, bool retry, Pass pass, std::size_t keyBytes = 0) {
             auto const instant = core->now();
             auto const nowTicks = ticks(instant);
-            auto const until = ticks(instant + core->options.orderLease);
+            auto const until = ticks(::morph::async::detail::saturatingDeadline(instant, core->options.orderLease));
             if (use == LevelUse::Order) {
                 if (pass == Pass::Lease) {
                     // A set whose lease has run out holds nothing: it ends before the fit counts its keys. An
@@ -1019,9 +1028,9 @@ private:
                         }
                         continue;
                     }
-                    if (slot != nullptr && !retry && instant < slot->failedAt + core->retryDelay(slot->failures)) {
+                    if (slot != nullptr && !retry && instant < core->retryAt(*slot)) {
                         if (protect) {
-                            core->recheckAt(slot->failedAt + core->retryDelay(slot->failures));
+                            core->recheckAt(core->retryAt(*slot));
                         }
                         continue;
                     }
@@ -1073,8 +1082,8 @@ private:
                     if (slot != nullptr && slot->value) {
                         continue;
                     }
-                    if (slot != nullptr && when < slot->failedAt + core->retryDelay(slot->failures)) {
-                        core->recheckAt(slot->failedAt + core->retryDelay(slot->failures));
+                    if (slot != nullptr && when < core->retryAt(*slot)) {
+                        core->recheckAt(core->retryAt(*slot));
                         continue;
                     }
                     if (!core->inFlightNow(key, lineage)) {
@@ -1347,6 +1356,7 @@ private:
             bool const otherLineage = lineage != unitLineage();
             Told told;
             bool leasedStored = false;
+            bool eventTold = false;
             for (;;) {
                 std::shared_ptr<Table const> base;
                 std::uint64_t seen = 0;
@@ -1355,6 +1365,10 @@ private:
                     std::scoped_lock const lock{writer};
                     base = current;
                     seen = version;
+                    // The accepted sets still want these keys: a repeat of one finds this event and loads them again.
+                    if (otherLineage && !std::exchange(eventTold, true)) {
+                        ++setEvents;
+                    }
                     for (std::size_t index = 0; index < batch.size(); ++index) {
                         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): index < batch.size() and valid has one flag per batch entry
                         valid[index] = !otherLineage && stillCurrent(batch[index]);
@@ -1422,7 +1436,7 @@ private:
                         if (auto const kept = protectedKeys.find(key); kept != protectedKeys.end()) {
                             auto const slot = findIn(*next, key);
                             slot->setHolds.store(kept->second);
-                            recheckAt(slot->failedAt + retryDelay(slot->failures));
+                            recheckAt(retryAt(*slot));
                         }
                     }
                     if (edit.changed()) {
@@ -1550,7 +1564,7 @@ private:
                         if (kept(*slot, nowTicks) || fresh.contains(key)) {
                             continue;
                         }
-                        if (!slot->value && now < slot->failedAt + retryDelay(slot->failures)) {
+                        if (!slot->value && now < retryAt(*slot)) {
                             continue;
                         }
                         candidates.emplace_back(slot->value ? slot->lastUse.load() : std::int64_t{-1}, key,

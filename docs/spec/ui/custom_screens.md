@@ -114,6 +114,10 @@ What every action does, in order:
    answers no screens and the other four are refused with `custom screens are stored for a signed-in person`.
 4. The action's own work, below.
 
+Every refusal of these actions is an `ActionRefusal` with the code `morph.customScreens.refused`
+(`kCustomScreensRefused`), whose text is worded for the person: a client shows it as it is, where the text of any other
+failure is replaced by the session's sentence.
+
 - **`list`** asks the store for the caller's screens and answers a `CustomScreenSummary` for each, in the store's
   order. The permitted set is computed once for the whole list and not kept past the call.
 - **`get`** answers `{summary, document}`: the `list` entry of the screen and its stored text. The store's refusal is
@@ -200,8 +204,8 @@ once; the set is never kept across calls. `save` and `check` run it on the reque
    `kMaxJsonDepth`. They are cheap and need no parse of the document, so they come first. The id rewrite parses the
    document, so `save` and `check` first refuse any document longer than `maxDocumentBytes` plus the most the rewrite
    can add (129 bytes: the `,"id":""` member and the 39-byte custom id, and the `,"knownVersion":""` member with the
-   longest version a new screen records), with this check's wording, before the document is parsed. A document within that margin is rewritten, and the bound is checked again on the rewritten
-   text, which is the text that is stored.
+   longest version a new screen records), with this check's wording, before the document is parsed. A document within
+   that margin is rewritten, and the bound is checked again on the rewritten text, which is the text that is stored.
 2. **The base.** `basedOn` names a screen of the bundle that has a document (a host screen has none), and
    `screenAdmitted` admits the person to it: it is available and the person may run every top-level query it declares.
 3. **The application screen checks.** `screenId` starts with `custom:`, and `loadDocumentText` with
@@ -223,6 +227,12 @@ the least recently used, and is safe to share between threads. A passing documen
 
 The checks bound what a document contains. What it does is still bounded by the server's checks on each call it
 makes, and by the base rule for what the client does without one.
+
+**Two positions that act without a press.** A form's `derive` is a position of
+its own in the list of actions a screen names, since it runs after an edit. A
+fixed grid's and a form grid's `onSelectionChange` run after every change of the
+selection, one a `set` of the bound state makes included, so an action there is
+judged as one that runs unattended.
 
 ## The base rule
 
@@ -298,9 +308,10 @@ document that skipped load-time validation can.
 ## Records and effects
 
 `CustomScreenSummary` is the record `morph.customScreens`, keyed by `id`, registered `privateKeys`: its keys must not
-reach other principals: a person learns of a screen's id only through their own list, whatever the store shares. `save` and `remove` declare `changes<CustomScreenSummary>`, the whole type: a save can add a screen to lists no key names yet. `list` and `get`
-hold it, so a client's list refetches after any save or remove, from anyone. Saves are a person's deliberate act, so
-the refetch is rare, and the verdict cache keeps it cheap.
+reach other principals: a person learns of a screen's id only through their own list, whatever the store shares.
+`save` and `remove` declare `changes<CustomScreenSummary>`, the whole type: a save can add a screen to lists no key
+names yet. `list` and `get` hold it, so a client's list refetches after any save or remove, from anyone. Saves are a
+person's deliberate act, so the refetch is rare, and the verdict cache keeps it cheap.
 
 The record, the result slots that let a list be found holding it, and the effects are registered at static
 initialisation in `src/ui/custom_screens.cpp`, beside `registerCustomScreens`, because the process-level registries
@@ -325,11 +336,10 @@ updated against; one without counts as the first version. The loader refuses one
 
 - **A new screen records its base's version.** `save` without an `id`, and `check`, which checks a document as a new
   one, write the base's version as `knownVersion` into a document that carries none, after the id rewrite and before
-  the checks, so the stored text is the checked text. A base at the first version has nothing to record, since a
-  document without `knownVersion` already knows it. A document that carries one keeps it: **Save as…** of an older
-  copy is as old as the copy. An overwrite (`save` with an `id`) keeps the document's as sent. What the person changes
-  is saved through the same actions, so the controller's **Save**, **Save as…** and **Check and save** need nothing of
-  their own.
+  the checks, so the stored text is the checked text. A base without a version records the first one, `"0"`. A document
+  that carries one keeps it: **Save as…** of an older copy is as old as the copy. An overwrite (`save` with an `id`)
+  keeps the document's as sent. What the person changes is saved through the same actions, so the controller's
+  **Save**, **Save as…** and **Check and save** need nothing of their own.
 - **The assistant does not change it.** `propose_screen` refuses a patch whose result has another `knownVersion` than
   the turn's current document, or none where it had one: `The patch changes /knownVersion, ...`. Only the person's
   update step moves it.
@@ -600,6 +610,11 @@ words the controller's outcomes (`describe`) for `notify`.
 - **A broken screen** is never mounted: opening it from the navigator or **Open as** opens its source view as `get`
   answers it, the breakage shown as the refusal. For the person's own screen while offered, **Check and save**
   (`source_save`) checks the text on the server and saves it over the screen.
+
+**The list is asked for again** when the server holds the watch on `morph.screens`: a screen published between the
+list's reply and the watch reached nobody. A failure to read the versions is shown in the panel and does not close it,
+and a publish from an older version than the server's (`knownVersion`) is refused, so two people's edits do not
+overwrite each other.
 
 ## Not yet
 

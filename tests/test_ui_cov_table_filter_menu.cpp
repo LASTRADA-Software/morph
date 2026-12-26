@@ -139,7 +139,9 @@ struct Menu {
         };
         host.touch = [this] { ++touches; };
         host.listing = [this](std::vector<std::string> const& columns) { listings.push_back(columns); };
-        host.format = morph::ui::testing::formatFor("en");
+        host.format = [held = morph::ui::testing::formatFor("en")]() -> morph::ui::FormatContext const& {
+            return held;
+        };
         menu.setHost(host);
     }
     void settle() { owner.runAll(); }
@@ -198,12 +200,16 @@ TEST_CASE("cov filter menu: folded lowercases ASCII and dayOf reads only a real 
 TEST_CASE("cov filter menu: ranges parse, print and cover each other", "[ui][table][filter_menu][cov]") {
     auto const range = fm::rangeOf("2024-01-01..2024-01-31");
     REQUIRE(range.has_value());
-    CHECK(range->second - range->first == 30);
+    CHECK(range->second - range->first == (31 * 86'400) - 1);
     CHECK_FALSE(fm::rangeOf("2024-01-01").has_value());
     CHECK_FALSE(fm::rangeOf("bad..2024-01-31").has_value());
     CHECK_FALSE(fm::rangeOf("2024-01-01..bad").has_value());
     CHECK(fm::rangeText(range->first, range->second, false) == "2024-01-01..2024-01-31");
-    CHECK(fm::rangeText(range->first, range->second, true) == "2024-01-01T00:00:00Z..2024-01-31T23:59:59Z");
+    CHECK(fm::rangeText(0, 86'399, true) == "1970-01-01T00:00:00Z..1970-01-01T23:59:59Z");
+    // An instant range keeps its times, so the days of another zone read back as they were written.
+    auto const instants = fm::rangeOf("2024-01-01T22:00:00Z..2024-01-02T21:59:59Z");
+    REQUIRE(instants);
+    CHECK(fm::rangeText(instants->first, instants->second, true) == "2024-01-01T22:00:00Z..2024-01-02T21:59:59Z");
 
     std::vector<std::string> const held{"2024-01-01..2024-12-31", "2023-05-05..2023-05-06"};
     auto const inside = fm::coverOf(held, "2024-03-01..2024-03-31");
@@ -674,7 +680,7 @@ TEST_CASE("cov filter menu: a text condition can match case and clearing removes
 TEST_CASE("cov filter menu: a stored number condition reopened in a comma-decimal locale is kept by Apply",
           "[ui][table][filter_menu][cov]") {
     Menu m;
-    m.host.format = morph::ui::testing::formatFor("de");
+    m.host.format = [held = morph::ui::testing::formatFor("de")]() -> morph::ui::FormatContext const& { return held; };
     m.menu.setHost(m.host);
     m.rows.answer = pagesOf(letters(3));
     table::FilterEntry greater;
@@ -919,7 +925,9 @@ struct BareMenu {
     BareMenu() {
         ui::FilterMenuHost host;
         host.rows = [this] { return &rows; };
-        host.format = morph::ui::testing::formatFor("en");
+        host.format = [held = morph::ui::testing::formatFor("en")]() -> morph::ui::FormatContext const& {
+            return held;
+        };
         menu.setHost(host);
     }
     void open(const std::string& column, ColumnKind kind = ColumnKind::Text) {
@@ -1075,6 +1083,7 @@ TEST_CASE("cov filter menu: a measure condition starts in the first unit and tic
     m.menu.open(std::move(target));
     m.settle();
     CHECK(m.state().conditions.at(0).op == ui::ConditionOp::Greater);
+    CHECK(m.state().conditions.at(0).operand == "5");
     CHECK(m.state().conditions.at(0).unit == "kg");
     CHECK(m.state().conditions.at(1).unit == "kg");
 
@@ -1179,4 +1188,50 @@ TEST_CASE("cov filter menu: a value a search reached through a non-ASCII capital
             CHECK(m.menu.allTicked());
         }
     }
+}
+
+// Mutation: tick "(Blanks)" of a group again when its conditions change -> the next value ticked also lets every row
+// with an empty cell in.
+TEST_CASE("cov filter menu: a group's blanks stay unticked when its filter is cleared",
+          "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.rows.answer = pagesOf(letters(3), 2);
+    m.openGroup("g1", {"a", "b"});
+    REQUIRE(m.state().ticks.blanks == std::optional{false});
+    m.menu.tick(0, true);
+    m.menu.apply();
+    m.settle();
+    m.openGroup("g1", {"a", "b"});
+    m.menu.clearFilter();
+    m.settle();
+    CHECK(m.state().ticks.blanks != std::optional{true});
+    m.menu.tick(1, true);
+    m.menu.apply();
+    m.settle();
+    REQUIRE_FALSE(m.applied.back().groups.empty());
+    CHECK(m.applied.back().groups.front().include.size() == 1);
+    CHECK(m.applied.back().groups.front().include.front().oneOf == std::vector<std::string>{"b"});
+}
+
+// Mutation: send the text as typed -> a label finds nothing, and a decimal comma finds no number.
+TEST_CASE("cov filter menu: a search finds a value by the text the list shows", "[ui][table][filter_menu][cov]") {
+    Menu m;
+    m.rows.answer = pagesOf({valueOf("B", "B"), valueOf("C", "C")});
+    ui::FilterTarget target{.column = "code", .label = "Code"};
+    target.shown = table::TableColumn{.info = {.id = "code", .kind = ColumnKind::Text}, .label = "Code"};
+    target.shown.display.labels = {{.operand = "B", .text = "Blocked"}, {.operand = "C", .text = "Closed"}};
+    m.menu.open(std::move(target));
+    m.settle();
+    m.menu.search("block");
+    m.settle();
+    REQUIRE(m.rows.requests.back().also.has_value());
+    CHECK(*m.rows.requests.back().also == std::vector<std::string>{"B"});
+
+    m.menu.close();
+    m.host.format = [held = morph::ui::testing::formatFor("de")]() -> ui::FormatContext const& { return held; };
+    m.menu.setHost(m.host);
+    m.open("amount", ColumnKind::Decimal);
+    m.menu.search("1,5");
+    m.settle();
+    CHECK(m.rows.requests.back().search == "1.5");
 }

@@ -156,3 +156,16 @@ TEST_CASE("cov fixed source: a part that names no form, no field or no collectio
     auto const refused = refusal(std::move(fine), false);
     CHECK(refused.empty());  // a text cell needs no form
 }
+
+// Mutation: write the text the editor opened with on Escape -> a value loaded meanwhile is replaced by the old one.
+TEST_CASE("cov fixed source: leaving an unchanged editor keeps what a refetch loaded under it",
+          "[ui][grid][fixed][cov]") {
+    FixedGridFixture f{R"({"limits":{"count":3}})", limits(), columns({"min", "max"})};
+    f.grid->focusCell(cell("count", "min"));
+    f.grid->press("F2");
+    f.form->refill(R"({"limits":{"count":4}})");
+    f.h.settle();
+    f.grid->press("Escape");
+    CHECK(f.source->draft(ui::Key{std::string{"count"}}, "min") == "4");
+    CHECK(f.source->modifiedRows() == 0);
+}

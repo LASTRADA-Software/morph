@@ -25,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "../attributes.hpp"
 #include "../forms/definition_values.hpp"
 #include "../forms/derive.hpp"
 #include "../forms/field_errors.hpp"
@@ -32,7 +33,9 @@
 #include "detail/action_guard_core.hpp"
 #include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
+#include "logger.hpp"
 #include "model.hpp"
+#include "model_key.hpp"
 #include "payload_schema.hpp"
 #include "profiler.hpp"
 
@@ -556,8 +559,9 @@ decltype(auto) invokeExecute(Model& model, Action& action) {
 /// @param payload    JSON-encoded request (`ActionTraits<Action>::toJson`).
 /// @param schema     `actionPayloadSchema<Action>()`, computed once by the caller.
 /// @param result     JSON-encoded result (`ActionTraits<Action>::resultToJson`).
+/// @param inProcess  `LogEntry::inProcess`.
 inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std::string actionType,
-                                std::string payload, std::string schema, std::string result) {
+                                std::string payload, std::string schema, std::string result, bool inProcess = false) {
     MORPH_ZONE("recordActionSuccess");
     holder.recordIfAttached(::morph::journal::LogEntry{
         .seq = 0,
@@ -571,6 +575,7 @@ inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std
         .error = {},
         .principal = {},
         .timestampMs = 0,
+        .inProcess = inProcess,
     });
 }
 
@@ -583,8 +588,9 @@ inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std
 /// @param payload    JSON-encoded request (`ActionTraits<Action>::toJson`).
 /// @param schema     `actionPayloadSchema<Action>()`, computed once by the caller.
 /// @param error      `std::exception::what()`.
+/// @param inProcess  `LogEntry::inProcess`.
 inline void recordActionFailure(IModelHolder& holder, std::string modelType, std::string actionType,
-                                std::string payload, std::string schema, std::string error) {
+                                std::string payload, std::string schema, std::string error, bool inProcess = false) {
     MORPH_ZONE("recordActionFailure");
     holder.recordIfAttached(::morph::journal::LogEntry{
         .seq = 0,
@@ -598,8 +604,35 @@ inline void recordActionFailure(IModelHolder& holder, std::string modelType, std
         .error = std::move(error),
         .principal = {},
         .timestampMs = 0,
+        .inProcess = inProcess,
     });
 }
+
+/// @brief The payload source of an action executed in process: encodes the caller's own object.
+/// @tparam Action The action type.
+template <typename Action>
+class InProcessPayload {
+public:
+    /// @brief Refers to @p action.
+    /// @param action The executed action; borrowed, and alive while the payload may be asked for.
+    explicit InProcessPayload(const Action& action MORPH_LIFETIMEBOUND) : _action{&action} {}
+
+    /// @brief The action's JSON.
+    /// @return The payload the entry records.
+    std::string operator()() const { return ActionTraits<Action>::toJson(*_action); }
+
+private:
+    const Action* _action;
+};
+
+/// @brief Whether a payload source is an `InProcessPayload`, which its entry records as `LogEntry::inProcess`.
+/// @tparam PayloadOf The payload source.
+template <typename PayloadOf>
+inline constexpr bool kProducesInProcessPayload = false;
+
+/// @brief `true` for an `InProcessPayload`.
+template <typename Action>
+inline constexpr bool kProducesInProcessPayload<InProcessPayload<Action>> = true;
 
 /// @brief Records @p failure as @p Action's `Outcome::Failed` entry when the action is loggable and @p holder has a
 ///        log attached; otherwise does nothing, and never calls @p payloadOf.
@@ -616,18 +649,19 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
         if (holder.hasActionLog()) {
             recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
                                 std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                actionPayloadSchema<Action>(), failure.what());
+                                actionPayloadSchema<Action>(), failure.what(), kProducesInProcessPayload<PayloadOf>);
         }
     }
 }
 
-/// @brief Records a Task handler's failure @p error as `journalFailure` does. Records nothing for an exception that
-///        is not a `std::exception`, and swallows a throw from the recording, so the caller reports @p error itself.
+/// @brief Records a handler's failure @p error as `journalFailure` does. Records nothing for an exception that
+///        is not a `std::exception`, and logs and drops a throw from the recording, so the caller reports @p error
+///        itself.
 /// @tparam Model The model type.
 /// @tparam Action The action type.
 /// @tparam PayloadOf A callable returning the action's JSON payload.
 /// @param holder The holder the action ran on.
-/// @param error What the handler's Task failed with; not null.
+/// @param error What the handler failed with; not null.
 /// @param payloadOf Produces the payload the entry records.
 template <typename Model, typename Action, typename PayloadOf>
 void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const std::exception_ptr& error,
@@ -642,7 +676,8 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
                 } catch (...) {  // NOLINT(bugprone-empty-catch): a throw that is not a std::exception is not recorded
                 }
             }
-        } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's own exception is the one reported
+        } catch (...) {
+            ::morph::log::logError("the journal could not record a rejected {}", ActionTraits<Action>::typeId());
         }
     }
 }
@@ -683,6 +718,19 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
     }
 }
 
+/// @brief Whether @p action passes its validator as an execution judges it: with its derived members cleared and its
+///        computed fields worked out from the other members (`prepareAction`).
+/// @tparam Action The action type.
+/// @param action  A copy to work on.
+/// @return `ActionValidator<Action>::ready` of the prepared copy.
+/// @throws whatever a computed field's function or the validator throws.
+template <typename Action>
+[[nodiscard]] bool readyWhenPrepared(Action action) {
+    ::morph::forms::clearDerived(action);
+    ::morph::forms::recomputeAll(action);
+    return ActionValidator<Action>::ready(action);
+}
+
 /// @brief The gates every execution path applies to an action before its guard and `Model::execute`: clears its
 ///        derived members, recomputes its computed fields, and enforces `ActionValidator<Action>::ready`.
 ///
@@ -712,6 +760,51 @@ void prepareAction(Action& action) {
     }
 }
 
+/// @brief Runs a step that precedes the model, noting on @p holder when it refuses the action.
+/// @tparam Step Callable without arguments.
+/// @param holder The holder the action was dispatched to.
+/// @param step   Decodes or checks the payload.
+/// @return What @p step returns; what it throws is rethrown.
+template <typename Step>
+decltype(auto) beforeModel(IModelHolder& holder, Step&& step) {
+    try {
+        return std::forward<Step>(step)();
+    } catch (...) {
+        holder.noteRefusedBeforeModel();
+        throw;
+    }
+}
+
+/// @brief The result of an action that ran and could not be recorded.
+/// @param error What the action's dispatch failed with; may be null.
+/// @return `ActionRecordingError::result()` when @p error is one, empty text included; nothing for any other
+///         failure, whose action did not finish.
+[[nodiscard]] inline std::optional<std::string> resultOfUnrecorded(const std::exception_ptr& error) {
+    if (!error) {
+        return std::nullopt;
+    }
+    try {
+        std::rethrow_exception(error);
+    } catch (const ActionRecordingError& unrecorded) {
+        return unrecorded.result();
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+
+/// @brief Whether `decodeAction` applies the wire gates of a received payload.
+enum class WireGates : std::uint8_t {
+    Apply,  ///< The payload came from outside the process.
+    Skip,   ///< The payload records an action that was executed in process, which passed none.
+};
+
+/// @brief The gates for a payload dispatched to @p holder.
+/// @param holder The holder; replay marks one whose entry was executed in process.
+/// @return `Skip` for such an entry, else `Apply`.
+[[nodiscard]] inline WireGates wireGatesFor(const IModelHolder& holder) noexcept {
+    return holder.isPayloadInProcess() ? WireGates::Skip : WireGates::Apply;
+}
+
 /// @brief Decodes @p payloadJson into an `Action` and applies every gate that runs before its guard: the wire gates
 ///        of a decoded payload, then `prepareAction`.
 ///
@@ -722,14 +815,17 @@ void prepareAction(Action& action) {
 /// @tparam Model The model type.
 /// @tparam Action The action type.
 /// @param payloadJson The action's JSON body.
+/// @param gates Whether the wire gates apply; `Skip` for an entry replayed from an execution in process.
 /// @return The decoded, reconciled, recomputed and validated action.
 /// @throws ValidationError if the action fails `ActionValidator<Action>::ready`.
 template <typename Model, typename Action>
-Action decodeAction(std::string_view payloadJson) {
+Action decodeAction(std::string_view payloadJson, WireGates gates = WireGates::Apply) {
     MORPH_ZONE("decodeAction");
     auto action = ActionTraits<Action>::fromJson(payloadJson);
-    ::morph::forms::reconcileDeclaredPrecision(action);
-    ::morph::forms::enforceQuantityBounds(action);
+    if (gates == WireGates::Apply) {
+        ::morph::forms::reconcileDeclaredPrecision(action);
+        ::morph::forms::enforceQuantityBounds(action);
+    }
     prepareAction<Model>(action);
     return action;
 }
@@ -762,8 +858,9 @@ auto executeJournaled(IModelHolder& holder, Model& model, Action& action, Payloa
     runGuardJournaled(holder, model, std::as_const(action), payloadOf);
     try {
         return invokeExecute(model, action);
-    } catch (const std::exception& exc) {
-        journalFailure<Model, Action>(holder, exc, payloadOf);
+    } catch (const std::exception&) {
+        // The noexcept overload: a log that cannot record the rejection must not replace it.
+        journalFailure<Model, Action>(holder, std::current_exception(), payloadOf);
         throw;
     }
 }
@@ -802,7 +899,7 @@ std::string journalSuccess([[maybe_unused]] IModelHolder& holder, [[maybe_unused
                 // entityKey/principal/timestampMs are filled in by recordIfAttached.
                 recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
                                     std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                    actionPayloadSchema<Action>(), resultJson);
+                                    actionPayloadSchema<Action>(), resultJson, kProducesInProcessPayload<PayloadOf>);
             }
         }
     } catch (const std::exception& exc) {
@@ -1132,7 +1229,8 @@ private:
     /// @return The JSON-encoded result.
     template <typename Model, typename Action>
     static std::string runHandler(IModelHolder& holder, std::string_view payloadJson) {
-        auto action = detail::decodeAction<Model, Action>(payloadJson);
+        auto action = detail::beforeModel(
+            holder, [&] { return detail::decodeAction<Model, Action>(payloadJson, detail::wireGatesFor(holder)); });
         auto const payloadOf = [&] { return std::string{payloadJson}; };
         auto result = detail::executeJournaled(holder, holder.template into<Model>(), action, payloadOf);
         return detail::journalSuccess<Model, Action, true>(holder, result, payloadOf);
@@ -1161,7 +1259,10 @@ private:
         Model* model = nullptr;
         ::core::async::Task<R> task;
         try {
-            action = std::make_shared<Action>(detail::decodeAction<Model, Action>(payloadJson));
+            action = detail::beforeModel(holder, [&] {
+                return std::make_shared<Action>(
+                    detail::decodeAction<Model, Action>(payloadJson, detail::wireGatesFor(holder)));
+            });
             model = &holder.template into<Model>();
             detail::runGuardJournaled(holder, *model, *action, [&] { return std::string{payloadJson}; });
         } catch (...) {
@@ -1557,6 +1658,7 @@ public:
     template <typename Model>
     void registerModel(std::string_view modelId) {
         detail::claimId(_types, "model", std::string{modelId}, modelId, std::type_index{typeid(Model)});
+        noteKeyCheck<Model>(modelId);
         _factories.insert_or_assign(std::string{modelId}, [] { return ModelFactory::create<Model>(); });
     }
 
@@ -1599,6 +1701,7 @@ public:
     void registerModel(std::string_view modelId, Factory factory) {
         // The same type may replace its factory: that is how a custom construction hook overrides the default.
         detail::claimId(_types, "model", std::string{modelId}, modelId, std::type_index{typeid(Model)});
+        noteKeyCheck<Model>(modelId);
         _factories.insert_or_assign(std::string{modelId}, [factory = std::move(factory)]() mutable {
             std::unique_ptr<IModelHolder> holder{factory()};
             // misc-static-assert fires here -- `holder` is a runtime
@@ -1661,6 +1764,22 @@ public:
         return _factories.contains(std::string{modelId});
     }
 
+    /// @brief Refuses a directory key that is not a key of @p modelId's model.
+    ///
+    /// A key is accepted when decoding it to the model's primary key type and encoding it again gives the same text,
+    /// so one record has one key text and every client can read a list of keys. A model without a primary key, and a
+    /// type registered nowhere, accept any text.
+    /// @param modelId Model type-id.
+    /// @param primary The key's text.
+    /// @throws RequestError if @p primary is not a key of that type.
+    void requireKey(std::string_view modelId, std::string_view primary) const {
+        detail::noteRegistryRead(this == &defaultRegistry());
+        auto const iter = _keyChecks.find(std::string{modelId});
+        if (iter != _keyChecks.end() && !iter->second(primary)) {
+            throw RequestError("invalid primary key for " + std::string{modelId} + ": '" + std::string{primary} + "'");
+        }
+    }
+
     /// @brief The model type registered under @p modelId.
     /// @param modelId Model type-id.
     /// @return The `Model` type `create(modelId)` builds, or `std::nullopt` when nothing is registered under it.
@@ -1680,6 +1799,21 @@ private:
     std::unordered_map<std::string, std::function<std::unique_ptr<IModelHolder>()>> _factories;
     /// @brief The model type each id was registered for.
     std::unordered_map<std::string, std::type_index> _types;
+    /// @brief Whether a text is a key of the model registered under an id; only for models with a primary key.
+    std::unordered_map<std::string, bool (*)(std::string_view)> _keyChecks;
+
+    template <typename Model>
+    void noteKeyCheck(std::string_view modelId) {
+        if constexpr (KeyedModel<Model>) {
+            _keyChecks.insert_or_assign(std::string{modelId}, [](std::string_view text) {
+                try {
+                    return keyToString(keyFromString<PrimaryKeyOf<Model>>(text)) == text;
+                } catch (const std::exception&) {
+                    return false;
+                }
+            });
+        }
+    }
 };
 
 // The three `register*Once` helpers are `noexcept` while allocating, and that

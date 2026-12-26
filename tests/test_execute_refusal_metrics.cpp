@@ -435,8 +435,12 @@ TEST_CASE("executeWaitMs covers the time an execute queued behind the one before
     // Both are admitted at once; the second starts only when the first has run.
     WaitReply first;
     WaitReply second;
+    auto const before = std::chrono::steady_clock::now();
     server->handle(morph::wire::encode(executeEnv(mid, "RM_Slow", R"({"ms":60})")), std::ref(first));
     server->handle(morph::wire::encode(executeEnv(mid, "RM_Count", R"({"count":1})")), std::ref(second));
+    flushServerStrand(*server);
+    // The first may start this long before the second is admitted, and runs its 60 ms from there.
+    std::chrono::duration<double, std::milli> const admitted = std::chrono::steady_clock::now() - before;
     REQUIRE(first.await());
     REQUIRE(second.await());
     REQUIRE(second.env.kind == "ok");
@@ -444,7 +448,7 @@ TEST_CASE("executeWaitMs covers the time an execute queued behind the one before
     std::scoped_lock const lock{spy.mtx};
     REQUIRE(spy.waits.size() == 2U);
     // A lower bound only, so a loaded machine cannot fail it.
-    CHECK(spy.waits[1] >= 60.0);
+    CHECK(spy.waits[1] >= 60.0 - admitted.count());
     CHECK(spy.waitTags == std::vector<std::string>{"modelType=RM_Counter", "actionType=RM_Slow",
                                                    "modelType=RM_Counter", "actionType=RM_Count"});
 }

@@ -171,7 +171,6 @@ void ScreenCore::modelLayoutColumns(ElementState& element) const {
     ModelTable& model = *element.modelTable;
     TableConfig& config = model.config;
     DocNode const& node = *element.node;
-    RtScope& scope = *element.scope;
     auto const parts = node.partList("columns");
     config.columns.clear();
     config.declaredHidden.clear();
@@ -183,7 +182,7 @@ void ScreenCore::modelLayoutColumns(ElementState& element) const {
             bool const named = part != parts.end();
             std::string label = column->label.empty() ? column->info.id : column->label;
             if (ExprPtr const given = named ? (*part)->prop("label") : nullptr) {
-                label = runtime().untracked([&] { return textOf(evalIn(scope, nullptr, given), scope.formatting()); });
+                label = runtime().untracked([&] { return labelOf(element, nullptr, given); });
             }
             config.columns.push_back(LayoutColumn{.id = column->info.id,
                                                   .label = std::move(label),
@@ -204,6 +203,14 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                                 std::shared_ptr<void const> const& keep) {
     ElementState& element = *config.element;
     DocNode const& node = *element.node;
+    // The columns are the element's and outlive a mount; their labels are of the language of this one.
+    for (DocNodePtr const& part : node.partList("columns")) {
+        ExprPtr const label = part->prop("label");
+        auto const listed = std::ranges::find(config.columns, part->id, &LayoutColumn::id);
+        if (label && label->kind != ExprKind::Literal && listed != config.columns.end()) {
+            listed->label = textOf(once(ctx, label), ctx.scope->formatting());
+        }
+    }
     // This mount's columns: a new description mounts the table again, with its own.
     auto const columns = std::make_shared<std::vector<LayoutColumn> const>(config.columns);
     auto const sortable = std::make_shared<std::vector<bool> const>(config.sortable);
@@ -250,6 +257,9 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                        scope = ctx.scope](bool headers) {
         static_cast<void>(keep);
         static_cast<void>(slots);
+        if (config.copyCells && config.copyCells(headers)) {
+            return;
+        }
         if (!config.gather) {
             return;
         }
@@ -419,9 +429,22 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     // `configurable` lets the user change about the columns. A user's filters go to the rows, and are held and
     // saved, unless the document binds them; then `onFiltersChange` runs with `event` the new filters.
     FilterMenu& menu = *config.filterMenu;
-    auto const refilter = [this, ctx, &config, keep,
+    // A server answers a filter over its bounds with a refusal of every page: it is refused here, before it is held
+    // and stored.
+    auto const overBounds = [served = element.modelTable !=
+                                      nullptr](table::FilterSpec const& spec) -> std::optional<std::string> {
+        if (!served || !table::detail::checkFilterBounds(spec, table::QueryLimits{})) {
+            return std::nullopt;
+        }
+        return tableText::tooManyValues();
+    };
+    auto const refilter = [this, ctx, &config, keep, overBounds,
                            commands = node.event("onFiltersChange")](table::FilterSpec const& spec) {
         static_cast<void>(keep);
+        if (std::optional<std::string> refused = overBounds(spec)) {
+            config.message(*std::move(refused));
+            return false;
+        }
         bool applied = true;
         Value const event = filtersValueOf(spec);
         runtime().batch([&] {
@@ -511,9 +534,30 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             }
         });
     };
+    // While `headerEnabled` is false a sort, filter or arrangement gesture changes nothing: it is refused in the
+    // status line. The condition is read at each gesture, so it follows the document's state.
+    ExprPtr const headerEnabledExpr = node.prop("headerEnabled");
+    options.headerEnabled = bindProp<bool>(ctx, headerEnabledExpr, true, boolOf);
+    auto const headerOn = [this, enabled = options.headerEnabled] {
+        return runtime().untracked([&] { return enabled.evaluate(); });
+    };
+    // What the header's state refuses, for the menu and the dialogs that were open before it changed.
+    auto const headerFree = [&config, headerOn] {
+        if (headerOn()) {
+            return true;
+        }
+        config.message(std::string{tableText::kHeaderBusy});
+        return false;
+    };
     // The menu outlives a mount, and `refilter` holds the mount's scope: the menu reaches it weakly, through what the
     // mount keeps, so the element does not keep its own scope alive.
-    auto const applying = std::make_shared<std::function<bool(table::FilterSpec const&)>>(refilter);
+    auto const applying = std::make_shared<std::function<bool(table::FilterSpec const&)>>(
+        // NOLINTNEXTLINE(bugprone-exception-escape): copying what it holds throws only from a valueless `Prop`, which nothing here builds
+        [refilter, headerFree](table::FilterSpec const& spec) { return headerFree() && refilter(spec); });
+    // The formatting where the table stands, which a `locale` node over it may set, reached the same way.
+    using Formatting = std::function<FormatContext const&()>;
+    auto const formatting =
+        std::make_shared<Formatting>([scope = ctx.scope]() -> FormatContext const& { return scope->formatting(); });
     menu.setHost(FilterMenuHost{
         .rows = config.rows,
         .filters = [this, filtersNow] { return runtime().untracked(filtersNow); },
@@ -522,11 +566,15 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 auto const live = weak.lock();
                 return live != nullptr && (*live)(spec);
             },
+        .overBounds = overBounds,
         .touch = config.touch,
         .listing = config.listing,
         .scheduler = session.options().scheduler,
         .debounce = session.options().tableFilterDebounce,
-        .format = ctx.scope->formatting(),
+        .format = [this, weak = std::weak_ptr{formatting}]() -> FormatContext const& {
+            auto const live = weak.lock();
+            return live != nullptr ? (*live)() : session.formatting();
+        },
     });
     // Which columns this mount offers a filter on, read once with its columns.
     auto const filterable = std::make_shared<std::vector<bool>>();
@@ -535,8 +583,9 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             filterable->push_back(columnTarget(column.id).has_value());
         }
     });
-    options.onFilter = [&config, columns, filterable, openColumn, applying](std::size_t index) {
+    options.onFilter = [&config, columns, filterable, openColumn, applying, formatting](std::size_t index) {
         static_cast<void>(applying);
+        static_cast<void>(formatting);
         config.touch();
         if (index < columns->size() && filterable->at(index)) {
             openColumn(columns->at(index).id);
@@ -598,13 +647,6 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             openGroup(shown.at(index).second);
         }
     };
-    // While `headerEnabled` is false a sort, filter or arrangement gesture changes nothing: it is refused in the
-    // status line. The condition is read at each gesture, so it follows the document's state.
-    ExprPtr const headerEnabledExpr = node.prop("headerEnabled");
-    options.headerEnabled = bindProp<bool>(ctx, headerEnabledExpr, true, boolOf);
-    auto const headerOn = [this, enabled = options.headerEnabled] {
-        return runtime().untracked([&] { return enabled.evaluate(); });
-    };
     if (headerEnabledExpr) {
         auto const refused = [&config, headerOn] {
             if (headerOn()) {
@@ -655,8 +697,11 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     // cell's operand, or `isEmpty` on an empty cell, and are disabled on a cell not loaded or not readable, and while
     // the header is disabled, when one chosen anyway is refused as the header's gestures are.
     if (config.heldCell) {
+        // The scopes of the entries whose commands are not done: the mount drops a menu's entries when it opens
+        // another.
+        auto const running = std::make_shared<std::vector<std::shared_ptr<RtScope>>>();
         // NOLINTNEXTLINE(bugprone-exception-escape, readability-function-cognitive-complexity): builds the cell menu: copy, filter and group entries each gated by the column's kind and the header's state, in menu order; copying a `Prop` throws `bad_variant_access` only from a valueless source, which `copyOf` documents and nothing here builds
-        options.cellMenu = [this, ctx, &config, &node, columns, filterable, copy, refilter, filtersNow, keep,
+        options.cellMenu = [this, running, ctx, &config, &node, columns, filterable, copy, refilter, filtersNow, keep,
                             headerOn](Key const& key, std::size_t column) {
             static_cast<void>(keep);
             std::vector<MenuItem> items;
@@ -749,6 +794,36 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             auto const scope = std::make_shared<RtScope>(*this, ctx.scope, nullptr, ctx.scope->nodes.depth() + 2);
             scope->row = &scope->nodes.make<reactive::Signal<Value>>(runtime(), record);
             scope->rowKey = canonicalJson(valueOfKey(key));
+            scope->boundary = ctx.boundary;
+            if (config.rowElement) {
+                scope->rowElement = [&config, rowKey = scope->rowKey](std::string_view elementId) {
+                    return config.rowElement(rowKey, elementId);
+                };
+            }
+            scope->running = [this, held = std::weak_ptr{running},
+                              self = std::weak_ptr{scope}]() -> std::function<void(bool)> {
+                auto const list = held.lock();
+                auto const kept = self.lock();
+                if (list == nullptr || kept == nullptr) {
+                    return {};
+                }
+                list->push_back(kept);
+                // Dropped by a later turn: the scope owns what calls this.
+                return [this, held, which = kept.get()](bool) {
+                    runtime().owner().post([held, which] {
+                        auto const still = held.lock();
+                        if (still == nullptr) {
+                            return;
+                        }
+                        auto const found = std::ranges::find(*still, which, &std::shared_ptr<RtScope>::get);
+                        if (found != still->end()) {
+                            // Out of the list before it ends: what its end runs may read the list.
+                            std::shared_ptr<RtScope> const done = std::move(*found);
+                            still->erase(found);
+                        }
+                    });
+                };
+            };
             declare(*scope, node.scope ? &*node.scope : nullptr, {}, {});
             auto bindings = std::make_shared<Bindings>(*ctx.bindings);
             Value const value = [&] {
@@ -847,6 +922,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
         if (config.save) {
             table::StateDocument changed;
             changed.view = config.savedView;
+            changed.viewShared = config.viewShared;
             config.save(changed, StateParts::View);
         }
         tablePoints(element);
@@ -855,11 +931,15 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     // bound, and records its name.
     auto const applyView = [this, &config, columns, hidden, fittedView, arrangementNow, relayout, resort, refilter,
                             recordView](table::SavedView const& saved, bool shared) {
-        auto const apply = [this, columns, hidden, fittedView, arrangementNow, relayout, resort, refilter, recordView,
-                            saved, shared] {
+        auto const apply = [this, &config, columns, hidden, fittedView, arrangementNow, relayout, resort, refilter,
+                            recordView, saved, shared] {
             table::StateDocument const view = fittedView(saved);
             table::SavedView const now = arrangementNow();
+            ++config.viewTurn;
             runtime().batch([&] {
+                // What the view gives to absent columns takes the place of what the arrangement before it carried.
+                bool const carriedChanged = !(config.carried == view.carried);
+                config.carried = view.carried;
                 if (view.layout && layoutOver(*columns, *hidden, view.layout).value() != now.layout) {
                     relayout(*view.layout);
                 }
@@ -870,6 +950,16 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                     static_cast<void>(refilter(filters));
                 }
                 recordView(saved.name, shared);
+                if (config.save && carriedChanged) {
+                    table::SavedView const applied = arrangementNow();
+                    config.save(table::StateDocument{.version = table::kStateVersion,
+                                                     .layout = applied.layout,
+                                                     .sort = applied.sort,
+                                                     .filters = applied.filters,
+                                                     .view = {},
+                                                     .carried = {}},
+                                StateParts::Layout | StateParts::Sort | StateParts::Filters);
+                }
             });
         };
         if (!config.prepare) {
@@ -897,7 +987,15 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
         });
         // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the analyzer loses the owner of the callable `std::function` heap-allocates for this capture; the function object owns it and frees it
     };
-    auto const nameView = [&config, arrangementNow, recordView, changeViews] {
+    // Records a change's view once it is answered, unless another was applied or another change sent since.
+    auto const recordLater = [&config, recordView](std::optional<std::string> name) {
+        return [&config, recordView, name = std::move(name), turn = ++config.viewTurn] {
+            if (config.viewTurn == turn) {
+                recordView(name, false);
+            }
+        };
+    };
+    auto const nameView = [&config, arrangementNow, recordLater, changeViews] {
         ViewDialog const dialog = config.viewDialog.peek();
         std::string name = dialog.name;
         name.erase(0, name.find_first_not_of(" \t"));
@@ -913,18 +1011,16 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
         switch (dialog.purpose) {
             case ViewNaming::Save: {
                 // A name the user has, in the views stored when the save is applied, replaces that view.
-                changeViews(views->saveView(std::move(view)), [&config, recordView, name] {
-                    recordView(name, false);
+                changeViews(views->saveView(std::move(view)), [&config, record = recordLater(name), name] {
+                    record();
                     config.message("Saved view " + name);
                 });
                 break;
             }
             case ViewNaming::Rename: {
-                if (!config.savedView || config.viewShared) {
-                    return;
-                }
-                changeViews(views->change(table::RenameView{.from = *config.savedView, .to = name}),
-                            [recordView, name] { recordView(name, false); });
+                bool const current = !config.viewShared && config.savedView == dialog.from;
+                changeViews(views->change(table::RenameView{.from = dialog.from, .to = name}),
+                            current ? std::function<void()>{recordLater(name)} : std::function<void()>{[] {}});
                 break;
             }
             case ViewNaming::Publish: {
@@ -937,14 +1033,14 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 break;
         }
     };
-    auto const viewCommand = [&config, applyView, recordView, changeViews](TableMenuEntry const& entry) {
+    auto const viewCommand = [&config, applyView, recordLater, changeViews](TableMenuEntry const& entry) {
         TableViews* const views = config.views;
         if (views == nullptr) {
             return;
         }
         std::optional<std::string> const current = config.viewShared ? std::nullopt : config.savedView;
         auto const naming = [&config](ViewNaming purpose, std::string name) {
-            config.viewDialog.set(ViewDialog{.open = true, .purpose = purpose, .name = std::move(name)});
+            config.viewDialog.set(ViewDialog{.open = true, .purpose = purpose, .name = name, .from = name});
         };
         switch (entry.command) {
             case MenuCommand::ApplyView:
@@ -970,8 +1066,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 break;
             case MenuCommand::RemoveView:
                 if (current) {
-                    changeViews(views->change(table::RemoveView{*current}),
-                                [recordView] { recordView(std::nullopt, false); });
+                    changeViews(views->change(table::RemoveView{*current}), recordLater(std::nullopt));
                 }
                 break;
             case MenuCommand::SetDefaultView:
@@ -985,8 +1080,8 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             case MenuCommand::SaveAsMyView:
                 if (table::SavedView const* const view = views->sharedView(entry.argument)) {
                     std::string const name = view->name;
-                    changeViews(views->change(table::AddView{*view}), [&config, recordView, name] {
-                        recordView(name, false);
+                    changeViews(views->change(table::AddView{*view}), [&config, record = recordLater(name), name] {
+                        record();
                         config.message("Saved view " + name);
                     });
                 }
@@ -1014,8 +1109,8 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 break;
         }
     };
-    // A menu is built when it opens, and again when an entry is chosen, from the chain and the layout of the moment,
-    // so the path the backend reports names the entry it showed.
+    // A menu is built when it opens, from the chain and the layout of the moment. The list shown is kept, with its
+    // column: the path the backend reports names an entry of it, also after the views or the columns changed.
     auto const entriesOf = [this, &config, &element, columns, sortable, filterable, layoutHeld, groupsNow,
                             groupArgument, filtersNow,
                             viewsInput](std::optional<std::size_t> column) -> std::vector<TableMenuEntry> {
@@ -1073,10 +1168,13 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             }));
         });
     };
+    using ShownMenu = std::pair<std::optional<std::size_t>, std::vector<TableMenuEntry>>;
+    auto const shownMenu = std::make_shared<std::optional<ShownMenu>>();
     // While the header is disabled the table's menu offers copy alone; the mount greys a column's menu itself.
     // NOLINTNEXTLINE(bugprone-exception-escape): copying a `Prop` throws `bad_variant_access` only from a valueless source, which `copyOf` documents and nothing here builds
-    options.menu = [entriesOf, headerOn](std::optional<std::size_t> column) {
+    options.menu = [entriesOf, headerOn, shownMenu](std::optional<std::size_t> column) {
         std::vector<TableMenuEntry> entries = entriesOf(column);
+        *shownMenu = ShownMenu{column, entries};
         if (!column && !headerOn()) {
             for (TableMenuEntry& entry : entries) {
                 if (entry.command != MenuCommand::Copy && entry.command != MenuCommand::CopyWithHeaders) {
@@ -1088,9 +1186,11 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     };
     // NOLINTNEXTLINE(bugprone-exception-escape): copying a `Prop` throws `bad_variant_access` only from a valueless source, which `copyOf` documents and nothing here builds
     options.onMenu = [&config, &menu, entriesOf, sortBy, arrange, columns, openColumn, openGroup, refilter, copy,
-                      headerOn, viewCommand](std::optional<std::size_t> column, std::vector<std::size_t> const& path) {
+                      headerOn, viewCommand,
+                      shownMenu](std::optional<std::size_t> column, std::vector<std::size_t> const& path) {
         config.touch();
-        std::vector<TableMenuEntry> const entries = entriesOf(column);
+        std::vector<TableMenuEntry> const entries =
+            *shownMenu && (*shownMenu)->first == column ? (*shownMenu)->second : entriesOf(column);
         TableMenuEntry const* const entry = chosen(entries, path);
         if (entry == nullptr) {
             return;
@@ -1187,6 +1287,12 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     };
     // The column chooser and the sort dialog apply each change as it is made, through the gestures the header and
     // the menus use; each change clears the status line's message first, as every gesture on the table does.
+    // A dialog open since before the header was disabled changes nothing while it is.
+    auto const rearrange = [arrange, headerFree](LayoutGesture const& gesture) {
+        if (headerFree()) {
+            arrange(gesture);
+        }
+    };
     Node chooser = columnChooser(ColumnChooserView{
         .open = [&config] { return config.chooserOpen.get(); },
         .state =
@@ -1196,26 +1302,31 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
             },
         .draft = [&config] { return config.groupDraft.get(); },
         .setDraft = [&config](GroupDraft draft) { config.groupDraft.set(std::move(draft)); },
+        // NOLINTBEGIN(bugprone-exception-escape): copying what it holds throws only from a valueless `Prop`, which nothing here builds
         .onShow =
-            [arrange](std::string const& columnId, bool shown) {
+            [rearrange](std::string const& columnId, bool shown) {
                 if (shown) {
-                    arrange(ShowColumn{.id = columnId});
+                    rearrange(ShowColumn{.id = columnId});
                 } else {
-                    arrange(HideColumn{.id = columnId});
+                    rearrange(HideColumn{.id = columnId});
                 }
             },
-        .onMove = [arrange](std::string const& columnId,
-                            int delta) { arrange(MoveColumn{.id = columnId, .by = delta}); },
-        .onReset = [arrange] { arrange(ResetColumns{}); },
+        .onMove = [rearrange](std::string const& columnId,
+                              int delta) { rearrange(MoveColumn{.id = columnId, .by = delta}); },
+        .onReset = [rearrange] { rearrange(ResetColumns{}); },
         .onFormGroup =
-            [this, arrange, layoutHeld](std::string label, std::vector<std::string> members) {
+            [this, rearrange, layoutHeld](std::string label, std::vector<std::string> members) {
                 std::size_t const before = runtime().untracked([&] { return layoutHeld().groups().size(); });
-                arrange(FormGroup{.label = std::move(label), .columns = std::move(members)});
+                rearrange(FormGroup{.label = std::move(label), .columns = std::move(members)});
                 return runtime().untracked([&] { return layoutHeld().groups().size(); }) > before;
             },
         // A removed group takes its filter with it: the group filter that names the group's columns.
         .onRemoveGroup =
-            [this, &config, &menu, arrange, layoutHeld, filtersNow, refilter](std::string const& columnId) {
+            [this, &config, &menu, headerFree, rearrange, layoutHeld, filtersNow,
+             refilter](std::string const& columnId) {
+                if (!headerFree()) {
+                    return;
+                }
                 std::vector<std::string> members;
                 std::size_t const before = runtime().untracked([&] {
                     table::ColumnLayout const layout = layoutHeld();
@@ -1225,7 +1336,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                     }
                     return layout.groups().size();
                 });
-                arrange(RemoveGroup{.id = columnId});
+                rearrange(RemoveGroup{.id = columnId});
                 if (runtime().untracked([&] { return layoutHeld().groups().size(); }) >= before) {
                     return;
                 }
@@ -1242,6 +1353,7 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                     static_cast<void>(refilter(spec));
                 }
             },
+        // NOLINTEND(bugprone-exception-escape)
         .onClose =
             [&config] {
                 config.chooserOpen.set(false);
@@ -1262,17 +1374,20 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
                 return out;
             },
         .onEdit =
-            [&config, columns, sortable, resort](SortEdit const& edit) {
-                config.touch();
-                std::vector<std::string> ids;
-                for (std::size_t at = 0; at < columns->size(); ++at) {
-                    if (sortable->at(at)) {
-                        ids.push_back(columns->at(at).id);
-                    }
+            // NOLINTNEXTLINE(bugprone-exception-escape): as the chooser's handlers
+        [&config, columns, sortable, resort, headerFree](SortEdit const& edit) {
+            config.touch();
+            if (!headerFree()) {
+                return;
+            }
+            std::vector<std::string> ids;
+            for (std::size_t at = 0; at < columns->size(); ++at) {
+                if (sortable->at(at)) {
+                    ids.push_back(columns->at(at).id);
                 }
-                resort(
-                    [&](SortChain const& current) { return applySortEdit(current, ids, edit, config.maxSortKeys()); });
-            },
+            }
+            resort([&](SortChain const& current) { return applySortEdit(current, ids, edit, config.maxSortKeys()); });
+        },
         .onClose = [&config] { config.sortOpen.set(false); },
     });
     std::vector<Node> dialogs{std::move(chooser), std::move(sorter), filterMenuDialog(menu)};
@@ -1305,6 +1420,45 @@ Node ScreenCore::configureTable(TableConfig& config, LowerCtx const& ctx, TableO
     return ui::column(Column{.children = std::move(dialogs)});
 }
 
+// NOLINTNEXTLINE(misc-no-recursion): a block's rows are parts of the part that repeats them.
+void ScreenCore::appendLabels(DocNode const& part, LowerCtx const& ctx, std::optional<std::string>& texts) {
+    for (std::string_view const key : {"columns", "layoutRows", "rows"}) {
+        for (DocNodePtr const& labelled : part.partList(key)) {
+            if (ExprPtr const label = labelled->prop("label"); label && label->kind != ExprKind::Literal) {
+                texts = texts.value_or(std::string{}) + textOf(once(ctx, label), ctx.scope->formatting()) + "\x1F";
+            }
+            appendLabels(*labelled, ctx, texts);
+        }
+    }
+}
+
+std::optional<std::string> ScreenCore::labelTexts(DocNode const& node, LowerCtx const& ctx) {
+    std::optional<std::string> texts;
+    appendLabels(node, ctx, texts);
+    return texts;
+}
+
+Node ScreenCore::relabelled(DocNode const& node, LowerCtx const& ctx, ElementState* element,
+                            std::function<Node()> build) {
+    if (!runtime().untracked([&] { return labelTexts(node, ctx).has_value(); })) {
+        return build();
+    }
+    // One row, keyed by the labels' texts: another language's mount the table again.
+    Common placed;
+    commonOf(node, ctx, element, placed);
+    Common listCommon;
+    listCommon.layout = placed.layout;
+    listCommon.visible = placed.visible;
+    return ui::forEach<Value>(
+        [this, &node, ctx] { return std::vector<Value>{Value{labelTexts(node, ctx).value_or(std::string{})}}; },
+        [](Value const& texts) -> Key { return Key{*texts.asString()}; },
+        [build = std::move(build)](reactive::Signal<Value> const& texts) {
+            static_cast<void>(texts);
+            return build();
+        },
+        Axis::Vertical, 0, listCommon);
+}
+
 Node ScreenCore::lowerModelTable(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     if (element == nullptr || element->modelTable == nullptr || element->modelTable->window == nullptr) {
         return ui::text(Text{.text = std::string{"table"}, .role = TextRole::Muted});
@@ -1312,15 +1466,16 @@ Node ScreenCore::lowerModelTable(DocNode const& node, LowerCtx const& ctx, Eleme
     ModelTable& model = *element->modelTable;
     // One row, keyed by the description's revision: a new revision mounts the table again, with the columns, levels
     // and cells of that description, while the rows, their sort and filters, the selection and the message, which
-    // the element holds, stay. Another instance of the model mounts it again too, so an editor open on a row of the
-    // earlier one is gone.
+    // the element holds, stay; so does another language's text of a column's label. Another instance of the model
+    // mounts it again too, so an editor open on a row of the earlier one is gone.
     Common placed;
     commonOf(node, ctx, element, placed);
     Common listCommon;
     listCommon.layout = placed.layout;
     Node list = ui::forEach<Value>(
-        [&model] {
-            return std::vector<Value>{Value{std::to_string(model.instance.get()) + ":" + model.revision.get()}};
+        [this, &model, &node, ctx] {
+            return std::vector<Value>{Value{std::to_string(model.instance.get()) + ":" + model.revision.get() +
+                                            "\x1F" + labelTexts(node, ctx).value_or(std::string{})}};
         },
         [](Value const& revision) -> Key { return Key{*revision.asString()}; },
         [this, ctx, &node, element](reactive::Signal<Value> const& revision) {
@@ -1337,12 +1492,14 @@ Node ScreenCore::lowerModelTable(DocNode const& node, LowerCtx const& ctx, Eleme
     wrapper.common.layout = placed.layout;
     wrapper.children.push_back(std::move(list));
     Column content{.children = {lowerAll(empty, ctx)}};
-    content.common.visible = slotProp<bool>([&model] {
+    auto const none = [&model] {
         static_cast<void>(model.version.get());
         TableCountsView const counts = model.rows->counts();
         return counts.view.known && counts.view.rows == 0 && counts.view.kind == table::TotalKind::Exact &&
                counts.undecided == 0;
-    });
+    };
+    partShown(ctx, node, "empty", none);
+    content.common.visible = slotProp<bool>(none);
     wrapper.children.push_back(ui::column(std::move(content)));
     return ui::column(std::move(wrapper));
 }

@@ -26,6 +26,21 @@ MorphField {
         slider.value = value
     }
 
+    // A value set on the control itself, as assistive technology sets it, is a move and its commit: `moved` is only for
+    // the pointer, the wheel and the keys. Asked once the change is over, when a move has put its value in `shownValue`.
+    function settleValue() {
+        const shown = Math.max(slider.from, Math.min(slider.to, root.shownValue))
+        if (slider.pressed || Math.round(slider.value) === Math.round(shown))
+            return
+        if (root.readOnly) {
+            slider.value = root.shownValue
+            return
+        }
+        root.shownValue = Math.round(slider.value)
+        root.fire("change", root.shownValue)
+        root.fire("commit", root.shownValue)
+    }
+
     control: slider
     accessibleItem: slider
     defaultRole: Accessible.Slider
@@ -75,7 +90,7 @@ MorphField {
         }
         // The widget's own chords come before the control's handling of the key.
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+        Keys.onPressed: event => event.accepted = root.takeControlChord(event)
         // Declared, as the text input's field declares them.
         Accessible.role: root.accessibleRole
         Accessible.name: root.accessibleName
@@ -93,6 +108,7 @@ MorphField {
                 root.fire("commit", root.shownValue)
             }
         }
+        onValueChanged: Qt.callLater(root.settleValue)
         onPressedChanged: {
             if (!pressed && root.movedWhilePressed) {
                 root.movedWhilePressed = false

@@ -54,9 +54,12 @@ Window {
             Label { text: inspector.counters; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { text: "Queries and mutations"; font.bold: true }
             Repeater {
-                model: inspector.queries
+                // The count, not the list: a refresh changes every line's text, and a new button would lose the press or
+                // the focus the old one had.
+                model: inspector.queries.length
                 RowLayout {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: inspector.queries[index] ?? ({"line": "", "query": false, "name": ""})
                     Layout.fillWidth: true
                     Label {
                         text: modelData.line
@@ -68,7 +71,7 @@ Window {
                     Button {
                         text: "Refetch"
                         visible: modelData.query
-                        onClicked: inspector.refetch(modelData.name)
+                        onClicked: inspector.refetch(index)
                     }
                 }
             }
@@ -169,14 +172,33 @@ struct InspectorWindow::Impl {
     QTimer timer;
     QPointer<Shortcut> shortcut;
     std::string text;
+    // The queries as the window lists them, for the button of each.
+    std::vector<ui::InspectedQuery> listed;
+
+    void refetch(int index) const {
+        if (focused && index >= 0 && static_cast<std::size_t>(index) < listed.size()) {
+            focused([&query = listed.at(static_cast<std::size_t>(index))](ui::Inspector& inspector) {
+                static_cast<void>(inspector.refetch(query));
+            });
+        }
+    }
 };
 
 InspectorWindow::InspectorWindow(InspectFocused focused) : _impl{std::make_unique<Impl>(std::move(focused))} {
-    _impl->model =
-        std::make_unique<detail::InspectorModel>([this](QString const& query) { refetch(detail::toUtf8(query)); });
+    _impl->model = std::make_unique<detail::InspectorModel>([this](int index) {
+        _impl->refetch(index);
+        refresh();
+    });
     _impl->engine.rootContext()->setContextProperty(QStringLiteral("inspector"), _impl->model.get());
     _impl->timer.setInterval(kRefreshEvery);
-    QObject::connect(&_impl->timer, &QTimer::timeout, &_impl->timer, [this] { refresh(); });
+    QObject::connect(&_impl->timer, &QTimer::timeout, &_impl->timer, [this] {
+        // The window's own close button hides it without `hide`.
+        if (!isVisible()) {
+            _impl->timer.stop();
+            return;
+        }
+        refresh();
+    });
     refresh();
 }
 
@@ -227,10 +249,12 @@ void InspectorWindow::refresh() {
     std::string nodes;
     std::string log;
     std::string queriesText;
+    _impl->listed.clear();
     if (_impl->focused) {
         _impl->focused([&](ui::Inspector& inspector) {
             counters = countersText(inspector.counters());
-            for (ui::InspectedQuery const& query : inspector.queries()) {
+            _impl->listed = inspector.queries();
+            for (ui::InspectedQuery const& query : _impl->listed) {
                 std::string const line = queryLine(query);
                 queriesText += line + "\n";
                 QVariantMap row;

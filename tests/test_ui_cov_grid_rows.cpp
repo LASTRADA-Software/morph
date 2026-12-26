@@ -87,6 +87,22 @@ TEST_CASE("cov grid rows: fixed rows are neither inserted, appended nor deleted"
     CHECK(ops.why.empty());
 }
 
+// Mutation: a form's rows always editable -> a list the form froze gains and loses rows.
+TEST_CASE("cov grid rows: a list that is read-only takes no new row and gives none up", "[ui][grid][cov]") {
+    GridFixture f{2};
+    REQUIRE(f.grid->rowOps().insert);
+    REQUIRE(f.grid->rowOps().remove);
+    f.form->field("reviewer").text().set("Ada");
+    f.h.settle();
+    CHECK_FALSE(f.grid->rowOps().insert);
+    CHECK_FALSE(f.grid->rowOps().remove);
+    f.grid->focusCell(at(1, "note"));
+    f.grid->insertRow(true);
+    f.grid->addRow();
+    f.grid->deleteRows();
+    CHECK(f.form->field("specimens").rows().size() == 2);
+}
+
 TEST_CASE("cov grid rows: deleting the last row moves focus to the one before, and the only row leaves none",
           "[ui][grid][cov]") {
     GridFixture f{3};
@@ -197,4 +213,17 @@ TEST_CASE("cov grid rows: a form's formatting carries its display offset", "[ui]
     auto const east = h.session("Lims_RecordSpecimens", morph::test::grid::kSpecimens,
                                 forms::FormSessionOptions{.displayOffsetMinutes = 120});
     CHECK(ui::formatOf(*east).utcOffsetMinutes == 120);
+}
+
+// Mutation: tell the offer's list by its rows alone -> the row of one record is put into the next, whose list is empty
+// too.
+TEST_CASE("cov grid rows: undo puts deleted rows back only into the record they came from", "[ui][grid][cov]") {
+    GridFixture f{1};
+    f.grid->focusCell(at(1, "note"));
+    f.grid->deleteRows();
+    REQUIRE(f.form->field("specimens").rows().empty());
+    f.form->prefill(R"({"sampleId":2,"specimens":[]})");
+    f.h.settle();
+    f.grid->undo();
+    CHECK(f.form->field("specimens").rows().empty());
 }

@@ -132,8 +132,11 @@ public:
     /// @brief The `setContext` command: changes the scope to @p value if it is one of the options, asking once first
     ///        when open tabs hold unsaved changes.
     /// @param value The option's value.
-    /// @return Whether the request was accepted: the value is an option's. The switch itself may wait for the answer.
-    bool requestContext(Value const& value);
+    /// @param done  Called once when the request was accepted, with whether the scope is now @p value: at once, or
+    ///              from the person's answer, `false` when they keep their changes or the option has gone meanwhile.
+    ///              May be empty.
+    /// @return Whether the request was accepted: the value is an option's.
+    bool requestContext(Value const& value, std::function<void(bool switched)> done = {});
 
     /// @brief Sets the search field's text; the sources are asked after their pause.
     /// @param text The text.

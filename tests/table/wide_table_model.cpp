@@ -808,7 +808,8 @@ struct WideModelState {
         std::vector<std::vector<morph::table::RowId>> calls;
     };
     std::shared_ptr<CallLog> log = std::make_shared<CallLog>();
-    LoadGate gate;
+    // The current cache's gate: each configuration has its own, so an earlier cache's late calls take no pass of it.
+    std::shared_ptr<LoadGate> gate = std::make_shared<LoadGate>();
 };
 
 WideModelState& wideModelState() {
@@ -874,12 +875,12 @@ std::shared_ptr<morph::table::CellLevelCache> makeRecipeCache(WideModelState& st
     options.loads = recipeLoads();
     options.batch = settings.batch;
     auto const log = std::make_shared<WideModelState::CallLog>();
-    auto loader = [&state, settings, log](std::span<morph::table::RowId const> keys) {
+    auto loader = [&state, settings, log, gate = state.gate](std::span<morph::table::RowId const> keys) {
         {
             std::scoped_lock const lock{log->mutex};
             log->calls.emplace_back(keys.begin(), keys.end());
         }
-        state.gate.pass();
+        gate->pass();
         if (settings.delay.count() > 0) {
             std::this_thread::sleep_for(settings.delay * static_cast<std::int64_t>(keys.size()));
         }
@@ -1052,6 +1053,8 @@ void WideTableModel::configure(WideTableOptions wide, WideTableOptions small) {
     state.wideSource.reset();
     state.smallSource.reset();
     state.recipe.reset();
+    state.gate->release();
+    state.gate = std::make_shared<LoadGate>();
 }
 
 morph::table::ServedTable WideTableModel::wide(morph::table::TableContext const& context) {
@@ -1143,7 +1146,11 @@ std::vector<ColumnInfo> recipeColumns() {
     return out;
 }
 
-LoadGate& WideTableModel::recipeGate() { return wideModelState().gate; }
+LoadGate& WideTableModel::recipeGate() {
+    auto& state = wideModelState();
+    std::scoped_lock const lock{state.mutex};
+    return *state.gate;
+}
 
 std::vector<std::vector<morph::table::RowId>> WideTableModel::loaderCalls() {
     auto& state = wideModelState();

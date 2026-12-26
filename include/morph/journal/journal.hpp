@@ -251,6 +251,15 @@ private:
     bool _previous;
 };
 
+/// @brief Refuses the entries of procedures, which no dispatch onto one holder reproduces.
+/// @param typeId The model type id asked for, or an entry's.
+/// @throws std::runtime_error when @p typeId is the one procedures are journaled under.
+inline void refuseProcedureEntry(std::string_view typeId) {
+    if (typeId == ::morph::procedure::detail::kProceduresTypeId) {
+        throw std::runtime_error{"journal::replay: " + std::string{typeId} + " entries are not replayable"};
+    }
+}
+
 }  // namespace detail
 
 /// @brief Returns `true` if the calling thread is currently inside a
@@ -312,6 +321,9 @@ private:
 ///                    unless the application populated it.
 /// @param unstamped   What to do with an entry carrying no fingerprint;
 ///                    defaults to `UnstampedPayloadPolicy::Replay`.
+/// @param primary     The instance's own key, told to a model that declares `attachIdentity` before the first entry is
+///                    dispatched; empty for an instance without one. Entries do not name it: `entityKey` is what the
+///                    log was attached with.
 /// @return A freshly created holder with @p entries replayed against it.
 /// @throws std::runtime_error if @p modelTypeId or any entry's action type is unregistered, or if @p modelTypeId or
 ///         any entry names `morph.Procedures`: a procedure's entry records a fact about several instances and about
@@ -326,17 +338,12 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
     ::morph::model::detail::ModelRegistryFactory& registry = ::morph::model::detail::defaultRegistry(),
     ::morph::model::detail::ActionDispatcher& dispatcher = ::morph::model::detail::defaultDispatcher(),
     const PayloadMigrationRegistry& migrations = defaultPayloadMigrations(),
-    UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay) {
+    UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay, std::string_view primary = {}) {
     // Refused before anything is created or dispatched: a procedure's calls are not actions, so its entry cannot be
     // re-run, and a reconstruction that skipped it would silently lack its changes.
-    auto const refuseProcedures = [](std::string_view typeId) {
-        if (typeId == ::morph::procedure::detail::kProceduresTypeId) {
-            throw std::runtime_error{"journal::replay: " + std::string{typeId} + " entries are not replayable"};
-        }
-    };
-    refuseProcedures(modelTypeId);
+    detail::refuseProcedureEntry(modelTypeId);
     for (const auto& entry : entries) {
-        refuseProcedures(entry.modelType);
+        detail::refuseProcedureEntry(entry.modelType);
     }
     if (auto const changing = ::morph::effects::detail::resolved().proceduresChanging(modelTypeId);
         !changing.empty()) {
@@ -344,7 +351,7 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
                                  changing.front() +
                                  ", which its own entries do not hold; reconstruct it from its store"};
     }
-    auto holder = registry.create(modelTypeId);
+    auto holder = registry.create(modelTypeId, primary);
     // `registry.create` (via `ModelFactory::create`) auto-attaches the process
     // default action log. Detach it before replaying: reconstruction re-runs the
     // recorded actions, and without this each replayed dispatch would re-record
@@ -382,8 +389,10 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
             migrated = (*migration)(entry.payload);
             payload = migrated;
         }
+        holder->markPayloadInProcess(entry.inProcess);
         dispatcher.dispatch(entry.modelType, entry.actionType, *holder, payload);
     }
+    holder->markPayloadInProcess(false);
     holder->markReconstructing(false);
     return holder;
 }
@@ -485,14 +494,20 @@ public:
     /// @param modelTypeId String type-id of the model to reconstruct.
     /// @param registry    Model factory registry; defaults to the process-level singleton.
     /// @param dispatcher  Action dispatcher; defaults to the process-level singleton.
+    /// @param primary     The instance's own key, as `replay()` takes it; empty for an instance without one.
     /// @return A freshly created holder with the pre-undo state replayed onto it.
     /// @throws std::runtime_error, or `SchemaMismatchError`, whatever `replay()`
-    ///         throws; the history is unchanged.
+    ///         throws, or when the entry to take back is a procedure's; the history is unchanged.
     std::unique_ptr<::morph::model::detail::IModelHolder> undoLast(
         std::string_view modelTypeId,
         ::morph::model::detail::ModelRegistryFactory& registry = ::morph::model::detail::defaultRegistry(),
-        ::morph::model::detail::ActionDispatcher& dispatcher = ::morph::model::detail::defaultDispatcher()) {
+        ::morph::model::detail::ActionDispatcher& dispatcher = ::morph::model::detail::defaultDispatcher(),
+        std::string_view primary = {}) {
         State& state = _owned.read("SessionLog::undoLast");
+        auto const replayed = [&] {
+            return replay(modelTypeId, state.all, registry, dispatcher, defaultPayloadMigrations(),
+                          UnstampedPayloadPolicy::Replay, primary);
+        };
         // The last *Succeeded* entry, not the last entry: a Failed attempt never
         // changed state, so taking it back would leave the model as it is. The
         // Failed entries after it stay in the history; they happened.
@@ -500,8 +515,10 @@ public:
             return entry.outcome == Outcome::Succeeded;
         });
         if (lastApplied == state.all.rend()) {
-            return replay(modelTypeId, state.all, registry, dispatcher);
+            return replayed();
         }
+        // Checked on the entry itself: once taken out of the history, replay() cannot see it.
+        detail::refuseProcedureEntry(lastApplied->modelType);
         // The checkpoint watermark is a *seq* threshold, not an index into
         // `all`, so dropping an entry cannot lower it: undo never rewinds the
         // watermark, and a later checkpoint never re-forwards a coalesced-away,
@@ -510,7 +527,7 @@ public:
         LogEntry taken = std::move(*(state.all.begin() + index));
         state.all.erase(state.all.begin() + index);
         try {
-            return replay(modelTypeId, state.all, registry, dispatcher);
+            return replayed();
         } catch (...) {
             // A replay that throws hands back no model, so nothing was undone,
             // and the entry goes back where it was: it still records an action
@@ -584,11 +601,13 @@ protected:
     }
 
 private:
-    /// @brief Reduces @p pending by `(modelType, entityKey, actionType)`: the
-    ///        latest `Succeeded` occurrence overwrites earlier ones (in place,
-    ///        preserving first-seen position) wherever @p dispatcher says the
-    ///        action coalesces; every other entry, `Failed` ones included, is
-    ///        kept as-is.
+    /// @brief Reduces @p pending by `(modelType, entityKey, actionType)`: the latest of several consecutive
+    ///        `Succeeded` occurrences stands for them, in their place, wherever @p dispatcher says the action
+    ///        coalesces; every other entry, `Failed` ones included, is kept as-is.
+    ///
+    /// Consecutive among that instance's `Succeeded` entries: another change between two occurrences may depend on the
+    /// first or overwrite it, so neither the first may be dropped nor the second moved in front of it. A procedure may
+    /// change any instance, so its entry ends every run.
     ///
     /// A `Failed` entry is an attempt that changed nothing, so it is never the
     /// occurrence that stands for a change: letting it displace a `Succeeded`
@@ -597,21 +616,28 @@ private:
     static std::vector<LogEntry> coalesced(const std::vector<LogEntry>& pending,
                                            ::morph::model::detail::ActionDispatcher& dispatcher) {
         std::vector<LogEntry> out;
-        std::unordered_map<std::string, std::size_t> lastIndexForKey;
+        // Where the last Succeeded entry of each instance is in `out`.
+        std::unordered_map<std::string, std::size_t> lastChange;
         for (const auto& entry : pending) {
-            if (entry.outcome == Outcome::Failed || !dispatcher.coalesce(entry.modelType, entry.actionType)) {
+            if (entry.outcome == Outcome::Failed) {
                 out.push_back(entry);
                 continue;
             }
-            std::string key = entry.modelType + '\0' + entry.entityKey + '\0' + entry.actionType;
-            auto iter = lastIndexForKey.find(key);
-            if (iter == lastIndexForKey.end()) {
-                lastIndexForKey.emplace(std::move(key), out.size());
+            if (entry.modelType == ::morph::procedure::detail::kProceduresTypeId) {
+                lastChange.clear();
                 out.push_back(entry);
-            } else {
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) — index from same loop
-                out[iter->second] = entry;
+                continue;
             }
+            auto const [last, first] = lastChange.try_emplace(entry.modelType + '\0' + entry.entityKey, out.size());
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) — index from same loop
+            if (!first && out[last->second].actionType == entry.actionType &&
+                dispatcher.coalesce(entry.modelType, entry.actionType)) {
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) — index from same loop
+                out[last->second] = entry;
+                continue;
+            }
+            last->second = out.size();
+            out.push_back(entry);
         }
         return out;
     }

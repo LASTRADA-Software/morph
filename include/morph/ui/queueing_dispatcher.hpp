@@ -256,6 +256,9 @@ private:
             return false;
         } catch (backend::DisconnectedError const&) {
             return true;
+        } catch (wire::NotRunError const&) {
+            // The server was reached and ran nothing: it is as good as unreachable for this call.
+            return true;
         } catch (...) {
             return false;
         }

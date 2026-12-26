@@ -320,8 +320,7 @@ struct SpanRow {
 /// @param rows    The rows in order.
 /// @param columns How many columns the table has.
 /// @param placeOf Each column's visible place, by index into the table's columns, none for a hidden column; empty:
-/// every
-///                column at the place of its index.
+///                every column at the place of its index.
 /// @return The effective spans per row and the refusals.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one refusal per rule of a span.
 [[nodiscard]] MORPH_API ResolvedSpans resolveRowSpans(std::vector<SpanRow> const& rows, std::size_t columns,
@@ -526,6 +525,10 @@ public:
     /// @return Whether a mounted widget has that name.
     bool focus(std::string_view focusId);
 
+    /// @brief Gives the focus again to the `autofocus` widget the last pass gave it to: for a mount into a container
+    ///        that was not shown yet, once it is. Does nothing when there was none, or it is gone.
+    void focusAgain();
+
     /// @brief Moves the text cursor of the mounted text input whose `focusId` is @p focusId to @p offset, focuses it
     ///        and asks it to reveal the cursor's line.
     ///
@@ -574,6 +577,7 @@ private:
             --_passDepth;
             if (_passDepth == 0) {
                 if (Widget* const target = std::exchange(_autofocus, nullptr); target != nullptr) {
+                    _focusGiven = target;
                     try {
                         target->focus();
                     } catch (...) {  // NOLINT(bugprone-empty-catch)
@@ -588,6 +592,9 @@ private:
             throw;
         }
     }
+
+    // Settles what was typed in the date inputs of @p table's open editor and not reported: reported, or dropped.
+    void settleEditor(Widget const& table, bool keep);
 
     // A constant is applied once; a binding becomes an equality-gated Computed plus an Effect, made in that order
     // after the widget, so the Effect dies first. Returns the Computed, or null for a constant.
@@ -774,6 +781,21 @@ private:
         bool linked = false;
     };
 
+    // Keeps what a shut panel or collapsible holds off the focus chain; its header stays on it.
+    struct MORPH_API ClosedContent {
+        ClosedContent(std::unordered_set<Widget const*>& owner, Widget const* widget) : shut{&owner}, of{widget} {}
+        ClosedContent(ClosedContent const&) = delete;
+        ClosedContent& operator=(ClosedContent const&) = delete;
+        ClosedContent(ClosedContent&&) = delete;
+        ClosedContent& operator=(ClosedContent&&) = delete;
+        ~ClosedContent() { shut->erase(of); }
+
+        void set(bool closed) const;
+
+        std::unordered_set<Widget const*>* shut;
+        Widget const* of;
+    };
+
     // Whether a widget is shown and enabled, as its `Common` says now, while it has a bound or non-default one.
     struct MORPH_API ChainFlags {
         ChainFlags(std::unordered_map<Widget const*, std::pair<bool, bool>>& owner, Widget const* widget)
@@ -829,10 +851,11 @@ private:
         } else if constexpr (std::is_same_v<Spec, Image>) {
             return static_cast<bool>(spec.onRegion) || static_cast<bool>(spec.onClick);
         } else {
-            return std::is_same_v<Spec, TextInput> || std::is_same_v<Spec, Button> || std::is_same_v<Spec, Checkbox> ||
-                   std::is_same_v<Spec, Select> || std::is_same_v<Spec, Menu> || std::is_same_v<Spec, DateTimeInput> ||
-                   std::is_same_v<Spec, Slider> || std::is_same_v<Spec, FilePicker> || std::is_same_v<Spec, Table> ||
-                   std::is_same_v<Spec, Tabs> || std::is_same_v<Spec, ColorInput> || std::is_same_v<Spec, Tree>;
+            return std::disjunction_v<
+                std::is_same<Spec, TextInput>, std::is_same<Spec, Button>, std::is_same<Spec, Checkbox>,
+                std::is_same<Spec, Select>, std::is_same<Spec, Menu>, std::is_same<Spec, DateTimeInput>,
+                std::is_same<Spec, Slider>, std::is_same<Spec, FilePicker>, std::is_same<Spec, Table>,
+                std::is_same<Spec, Tabs>, std::is_same<Spec, ColorInput>, std::is_same<Spec, Tree>>;
         }
     }
 
@@ -900,7 +923,15 @@ private:
 
     // Whether a node's `visible` is false as it mounts.
     static bool startsHidden(Common const& common) {
-        return common.visible.isBound() ? !common.visible.evaluate() : !common.visible.constant();
+        if (!common.visible.isBound()) {
+            return !common.visible.constant();
+        }
+        // The binding made of it reports what it throws; what is not known to be hidden is shown.
+        try {
+            return !common.visible.evaluate();
+        } catch (...) {
+            return false;
+        }
     }
 
     // The children of a stack that mounts hidden: its own widget exists, and they mount the first time `visible`
@@ -1093,27 +1124,38 @@ private:
             };
         }
         widget.setOnDismiss(onDismiss);
-        auto show = [this, &widget, &content, &shownOpen, depth = scope.depth() + 1, child = spec.child](
-                        bool open, std::function<void()> const& dismiss) {
-            if (!open) {
+        auto show = [this, &widget, &content, &shownOpen, depth = scope.depth() + 1, child = spec.child,
+                     opening = std::uint64_t{0}](bool open, std::uint64_t now,
+                                                 std::function<void()> const& dismiss) mutable {
+            if (!open || std::exchange(opening, now) != now) {
                 content.reset();
-            } else if (content == nullptr) {
+            }
+            if (open && content == nullptr) {
                 try {
-                    content = underOverlay(&widget, [&] { return mountContent(depth, child, widget); });
+                    // Open before the pass ends: a control is given the focus only where it is shown.
+                    mountPass([&] {
+                        content = underOverlay(&widget, [&] { return mountContent(depth, child, widget); });
+                        widget.setOpen(true);
+                        shownOpen = true;
+                        return true;
+                    });
                 } catch (...) {
                     dismissFailed(dismiss);
                     throw;
                 }
+                return;
             }
             widget.setOpen(open);
             shownOpen = open;
         };
         if (!spec.open.isBound()) {
             // A constant has no application state to bring back in line: content that fails throws out of the mount.
-            show(spec.open.constant(), {});
+            show(spec.open.constant(), 0, {});
         } else {
-            scope.effect([binding = spec.open.binding(), show = std::move(show), onDismiss = std::move(onDismiss)] {
-                show(binding(), onDismiss);
+            scope.effect([binding = spec.open.binding(), opening = spec.opening, show = std::move(show),
+                          onDismiss = std::move(onDismiss)] mutable {
+                bool const open = binding();
+                show(open, opening ? opening() : 0, onDismiss);
             });
         }
         return widget;
@@ -1212,8 +1254,10 @@ private:
 
     // A selection of the view and the status line's entries. While `selectionView` is engaged the backend marks every
     // row but its keys; when it disengages the selection is given again, since the one the backend showed before the
-    // view may equal the one it ends on, which would not be sent again.
-    void bindSelectionView(reactive::Scope& scope, Table const& spec, TableWidget& widget, bool& viewing);
+    // view may equal the one it ends on, which would not be sent again. @p view holds what the backend was told while
+    // a view is selected.
+    void bindSelectionView(reactive::Scope& scope, Table const& spec, TableWidget& widget,
+                           std::optional<std::vector<Key>>& view);
 
     // Rows first, then the selection. The widget marks a selected key whenever its row arrives, so the order only
     // shapes the log: the first setSelection comes after the rows and already marks them.
@@ -1425,6 +1469,7 @@ private:
         // The cell `Table::editing` names, and the editor's builder; the editor is open on a realized row of its key.
         std::optional<CellRef> editWanted;
         std::function<Node(CellRef const&)> editor;
+        std::function<std::string()> editorTyped;
         // A table that selects cells (`Table::cellSelection`): the range by its corners, and the rectangle the backend
         // was last told, so a pass that leaves it where it was tells nothing.
         bool cells = false;
@@ -1488,6 +1533,7 @@ private:
     // The place of the first column fully in view, past the pinned ones: a width change left of it moves the scroll
     // offset by as much, so the columns in view stay where they are.
     [[nodiscard]] static std::size_t firstFullPlace(SourceTable const& table);
+    static void keepSpanning(SourceTable const& table, std::vector<std::size_t>& places);
 
     // Gives the stretch columns the width the other columns leave, by the rules of `stretchWidths`: each column's
     // natural width is the larger of its header and its widest cell measured so far, so a table over rows it has not
@@ -1584,6 +1630,10 @@ private:
         return column < table.source.rowScopedCells.size() && table.source.rowScopedCells.at(column);
     }
 
+    // Tells the row that a cell leaving a column takes its accent and marks along.
+    static void clearCell(SourceTable const& table, SourceTable::Realized const& slot, SourceTable::Cell const& cell,
+                          std::size_t column);
+
     // Destroys a row's placed and pooled cells of the row-scoped columns, and forgets their widgets among its
     // children. A default cell is never row-scoped: it reads its row's record alone.
     static void dropRowScoped(SourceTable const& table, SourceTable::Realized& slot);
@@ -1625,6 +1675,15 @@ private:
     // Moves focus as a key asks: by rows or columns, to an end of the row, or to the first or last row of the view.
     // A row not fetched takes focus as a placeholder, and the view scrolls to it.
     void moveFocus(SourceTable& table, FocusMove move);
+
+    // Whether the row at a view index is a heading or a summary row, which the focus passes over. A row not fetched is
+    // neither.
+    [[nodiscard]] bool passiveRow(SourceTable const& table, std::int64_t index) const;
+
+    // The nearest row to @p index that takes the focus: on in the direction of the move, else back towards @p from;
+    // @p from when there is none.
+    [[nodiscard]] std::int64_t focusableRow(SourceTable const& table, std::int64_t index, std::int64_t from,
+                                            std::int64_t last) const;
 
     // The view position of a key, scanning the view: a table selects cells only while its rows are all on the client.
     [[nodiscard]] static std::optional<std::size_t> viewRowOf(SourceTable const& table, Key const& key);
@@ -1733,7 +1792,7 @@ private:
     // `autofocus` widget it mounts the focus once it completes, which is right for a row mounting for the first
     // time (`mountRow`, inside the ForEach's own outer pass) but wrong here -- a row that already existed and
     // simply scrolled back into view must not steal focus back from wherever the user's focus already is. `mount`
-    // itself carries no such behavior; only `mountPass` does, so simply not using it is what suppresses it.
+    // itself carries no such behavior: it only notes the candidate, which is dropped here when no pass is running.
     void realizeRowWidget(std::size_t depth, KeyedRow& row, ContainerWidget& container, RowHook const& onRow);
 
     // Releases a row's widget, keeping its state: the container sees an ordinary removal (`releasing` fires exactly
@@ -1874,6 +1933,11 @@ private:
     PageGeometry const* _page = nullptr;
     // The first autofocus widget of the mount pass in progress, and how deeply passes are nested.
     Widget* _autofocus = nullptr;
+    Widget* _focusGiven = nullptr;
+    // The date inputs in open cell editors, each with its table: they report only when they are left, so a key of the
+    // table, which acts on the cell's value, settles them first. `_editorTable` is the table whose editor is mounting.
+    std::vector<std::pair<Widget const*, DateTimeInputWidget*>> _editorInputs;
+    Widget const* _editorTable = nullptr;
     std::size_t _passDepth = 0;
     // The mounted widgets with a focus name. A multimap keeps equal names in insertion order, so the first mounted
     // is found first.
@@ -1884,6 +1948,7 @@ private:
     std::unordered_map<Widget const*, std::pair<bool, bool>> _chainFlags;
     // The rows of source tables: what is mounted in them is not on the chain.
     std::unordered_set<Widget const*> _offChain;
+    std::unordered_set<Widget const*> _closedContent;
     // The mounted containers that take a share of their width for a child's.
     std::set<ContainerWidget const*> _shareParents;
     // What the mount did to the rows of its source tables.
@@ -1973,6 +2038,10 @@ public:
     /// @param focusId The name.
     /// @return Whether a mounted widget has that name.
     bool focus(std::string_view focusId) { return _mounter.focus(focusId); }
+
+    /// @brief Gives the focus again to the `autofocus` widget it was given to as the tree was mounted: for a tree
+    ///        mounted into a container that was opened afterwards. Does nothing when there was none, or it is gone.
+    void focusAgain() { _mounter.focusAgain(); }
 
     /// @brief Moves the text cursor of the mounted text input whose `Common::focusId` is @p focusId, at any depth, to
     ///        @p offset, focuses it and asks it to reveal the cursor's line: how a source view puts the cursor where a

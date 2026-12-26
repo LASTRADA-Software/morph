@@ -109,6 +109,10 @@ public:
         std::function<void(const std::exception_ptr&)> fail;
         /// Whether the envelope keeps its own session (`request`) instead of the client's.
         bool keepSession = false;
+        /// Whether an `ok` reply hands this connection a reference to an instance (`register`, `attach`).
+        bool binds = false;
+        /// The instance an `ok` reply says was given up in exchange; 0 for none.
+        std::uint64_t exchanged = 0;
     };
 
     /// @brief Where the client stands. See "States and their interleavings".
@@ -140,6 +144,10 @@ public:
         bool const isReconnect = _everConnected;
         _state = State::Connected;
         _everConnected = true;
+        if (isReconnect) {
+            // Before `_connected`: a caller that sees the new connection sees that its ids are of the old one.
+            _reconnects.fetch_add(1);
+        }
         _connected.store(true);
         _delay = _cfg.initialReconnectDelay;
         if (_cfg.helloOnConnect || _negotiate) {
@@ -171,6 +179,7 @@ public:
                 return;
             }
         }
+        _sweptBinds.clear();
         _cancel = false;
         _rawBody = false;
         _binaryFrames = false;
@@ -183,9 +192,11 @@ public:
                   !keepHeld);
         if (_state == State::Waiting) {
             _transport->armReconnect(_delay);
-            auto const next = static_cast<std::chrono::milliseconds::rep>(static_cast<double>(_delay.count()) *
-                                                                          _cfg.backoffMultiplier);
-            _delay = std::min(std::chrono::milliseconds{next}, _cfg.maxReconnectDelay);
+            // Compared before the conversion back: the product of a long delay does not fit the count.
+            double const next = static_cast<double>(_delay.count()) * _cfg.backoffMultiplier;
+            _delay = next < static_cast<double>(_cfg.maxReconnectDelay.count())
+                         ? std::chrono::milliseconds{static_cast<std::chrono::milliseconds::rep>(next)}
+                         : _cfg.maxReconnectDelay;
         }
     }
 
@@ -231,6 +242,14 @@ public:
         }
         if (auto node = _controls.extract(env.callId)) {
             node.mapped().reply(env);
+            return;
+        }
+        // A bind swept while the connection stayed up: nobody holds the instance its late reply names, or, refused,
+        // the one it would have given up.
+        if (auto const swept = _sweptBinds.extract(env.callId)) {
+            if (auto const orphan = env.kind == "ok" ? env.modelId : swept.mapped(); orphan != 0) {
+                deregister(ModelIdT{orphan});
+            }
         }
         // Otherwise a late reply, a deregister's or a cancel's: dropped.
     }
@@ -288,7 +307,7 @@ public:
         env.callId = callId;
         std::string encoded;
         try {
-            encoded = ::morph::wire::encode(env, bodyForm());
+            encoded = encodeRequest(env);
         } catch (...) {
             state->setException(std::current_exception());
             return;
@@ -330,7 +349,9 @@ public:
                 ? ::morph::wire::makeRegisterShared(request.typeId, request.primary, request.contextKey)
                 : ::morph::wire::makeAttach(request.typeId, request.primary, request.current.v, request.contextKey);
         char const* what = request.current.v == 0U ? "register" : "attach";
-        control(std::move(env), modelIdReply(what, std::move(state), std::nullopt), false);
+        auto pending = modelIdReply(what, std::move(state), std::nullopt);
+        pending.exchanged = request.current.v;
+        control(std::move(env), std::move(pending), false);
     }
 
     /// @brief `IBackend::promoteModel`, settling @p state.
@@ -449,6 +470,9 @@ public:
     /// @brief From any thread: whether the client is connected.
     [[nodiscard]] bool connectedAnyThread() const noexcept { return _connected.load(); }
 
+    /// @brief From any thread: how many connects after the first there have been. See `IBackend::reconnectCount`.
+    [[nodiscard]] std::uint64_t reconnectsAnyThread() const noexcept { return _reconnects.load(); }
+
     /// @brief Where the client stands; on the owner.
     [[nodiscard]] State state() const noexcept { return _state; }
 
@@ -474,6 +498,7 @@ private:
         std::shared_ptr<::core::async::StopCallback<CancelOnStop>> watch;
     };
 
+    /// @p echo is the id a promote settles with; without one the reply is a bind's and names the instance bound.
     static PendingControl modelIdReply(char const* what,
                                        std::shared_ptr<::morph::async::detail::CompletionState<ModelIdT>> state,
                                        std::optional<ModelIdT> echo) {
@@ -486,7 +511,8 @@ private:
                         state->setException(::morph::wire::controlFailure(what, env.message));
                     }
                 },
-            .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); }};
+            .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); },
+            .binds = !echo.has_value()};
     }
 
     void open() {
@@ -500,6 +526,17 @@ private:
 
     [[nodiscard]] ::morph::wire::BodyForm bodyForm() const noexcept {
         return _rawBody ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
+    }
+
+    /// Encodes @p env, refusing one a server would drop the connection for, and with it every other call in flight.
+    [[nodiscard]] std::string encodeRequest(const ::morph::wire::Envelope& env) const {
+        std::string encoded = ::morph::wire::encode(env, bodyForm());
+        if (encoded.size() > ::morph::wire::kMaxEnvelopeBytes) {
+            throw std::length_error{"the request is " + std::to_string(encoded.size()) +
+                                    " bytes, more than the protocol's limit of " +
+                                    std::to_string(::morph::wire::kMaxEnvelopeBytes)};
+        }
+        return encoded;
     }
 
     bool send(std::string encoded) {
@@ -544,7 +581,7 @@ private:
         std::string encoded;
         try {
             // Before filing: a throw after it would leave an entry waiting for a reply to a message never sent.
-            encoded = ::morph::wire::encode(env, bodyForm());
+            encoded = encodeRequest(env);
         } catch (...) {
             pending.fail(std::current_exception());
             return;
@@ -624,6 +661,13 @@ private:
         for (auto& [callId, pending] : drainedExecutes) {
             pending.watch.reset();
         }
+        if (_state == State::Connected) {
+            for (auto const& [callId, pending] : drainedControls) {
+                if (pending.binds) {
+                    _sweptBinds.emplace(callId, pending.exchanged);
+                }
+            }
+        }
         for (auto& [callId, pending] : drainedExecutes) {
             pending.state->setException(executes);
         }
@@ -635,7 +679,9 @@ private:
         }
     }
 
-    void runHandler(const std::function<void()>& handler, char const* which) {
+    /// By value: a handler may replace itself, or close the client, which clears its slot while it runs.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): see above
+    void runHandler(std::function<void()> const handler, char const* which) {
         if (!handler) {
             return;
         }
@@ -648,17 +694,12 @@ private:
         }
     }
 
+    /// Posts under the lock: once `setEventHandler` returns, the executor it replaced is not touched again.
     void postEvent(::morph::wire::EventBody event) {
-        std::shared_ptr<std::function<void(::morph::wire::EventBody)>> handler;
-        ::morph::exec::IExecutor* exec = nullptr;
-        {
-            std::scoped_lock const lock{_eventMutex};
-            handler = _eventHandler;
-            exec = _eventExec;
-        }
-        if (handler && exec != nullptr) {
-            exec->post(
-                [handler = std::move(handler), event = std::move(event)]() mutable { (*handler)(std::move(event)); });
+        std::scoped_lock const lock{_eventMutex};
+        if (_eventHandler && _eventExec != nullptr) {
+            _eventExec->post(
+                [handler = _eventHandler, event = std::move(event)]() mutable { (*handler)(std::move(event)); });
         }
     }
 
@@ -666,6 +707,7 @@ private:
     ProtocolClientConfig _cfg;
     State _state{State::Idle};
     std::atomic<bool> _connected{false};
+    std::atomic<std::uint64_t> _reconnects{0};
     bool _everConnected{false};
     bool _negotiate{false};
     // Per connection: cleared on every drop, learned from each "hello" reply.
@@ -677,6 +719,8 @@ private:
     std::uint64_t _nextCallId{0};
     std::unordered_map<std::uint64_t, PendingExecute> _executes;
     std::unordered_map<std::uint64_t, PendingControl> _controls;
+    // Binds swept while connected, whose replies may still come, with the id each was to give up; emptied by a drop.
+    std::unordered_map<std::uint64_t, std::uint64_t> _sweptBinds;
     // Private binds and requests made while down, in the order made.
     std::vector<std::pair<::morph::wire::Envelope, PendingControl>> _held;
     ::morph::session::Context _session;
@@ -684,7 +728,8 @@ private:
     std::function<void()> _disconnectHandler;
     std::function<void()> _reconnectHandler;
     ::morph::exec::IExecutor* _reconnectExec{nullptr};
-    std::mutex _eventMutex;
+    // Recursive: an inline executor runs the handler in the post, and a handler may replace itself.
+    std::recursive_mutex _eventMutex;
     std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _eventHandler;
     ::morph::exec::IExecutor* _eventExec{nullptr};
 };

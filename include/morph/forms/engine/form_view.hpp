@@ -113,8 +113,11 @@ using ViewOptions = std::shared_ptr<FormViewOptions const>;
         std::vector<ui::GridColumn> columns;
         columns.reserve(spec.children.size());
         for (FieldSpec const& member : spec.children) {
-            columns.push_back(
-                ui::GridColumn{.id = member.name, .label = member.title, .field = member.name, .value = {}});
+            if (member.hidden) {
+                continue;
+            }
+            columns.push_back(ui::GridColumn{
+                .id = member.name, .label = state.memberLabel(member), .field = member.name, .value = {}});
         }
         return ui::formGrid(session, state, std::move(columns), {}, ui::formatOf(session));
     }
@@ -132,6 +135,7 @@ using ViewOptions = std::shared_ptr<FormViewOptions const>;
                 }
                 std::uint64_t const key = row->key();
                 ui::Button remove{.label = shared->removeLabel, .onClick = [field, key] { field->removeRow(key); }};
+                remove.common.enabled = [field] { return !field->readonly().get(); };
                 remove.common.testId = "remove_" + field->path() + "#" + std::to_string(key);
                 cells.push_back(ui::button(std::move(remove)));
                 // The title binding holds the row: it is the row view's first binding, so it is destroyed after
@@ -149,6 +153,7 @@ using ViewOptions = std::shared_ptr<FormViewOptions const>;
                 });
             });
         ui::Button add{.label = options->addLabel, .onClick = [field] { field->addRow(); }};
+        add.common.enabled = [field] { return !field->readonly().get(); };
         add.common.testId = "add_" + field->path();
         ui::Column column{.children = {std::move(rows), ui::button(std::move(add))}};
         column.common.testId = "field_" + state.path();
@@ -354,13 +359,13 @@ inline ui::Node FieldView::defaultControl() const {
     }
     ui::Text result{
         .text = [form] { return detail::engine::resultText(*form); },
-        .role = [form] { return form->lastError() != nullptr ? ui::TextRole::Error : ui::TextRole::Success; },
+        .role = [form] { return detail::engine::saveFailed(*form) ? ui::TextRole::Error : ui::TextRole::Success; },
     };
     // A quiet form still reports a failure: nothing else on it would say the save did not happen. The outcome of a
     // save of a record loaded before the one held is not shown: that record was not saved or refused.
     result.common.visible = [form, shared] {
         return form->outcomeCurrent() &&
-               (form->lastError() != nullptr || (shared->showStatus && form->lastReply().has_value()));
+               (detail::engine::saveFailed(*form) || (shared->showStatus && form->lastReply().has_value()));
     };
     result.common.testId = "form_result";
     children.push_back(ui::text(std::move(result)));

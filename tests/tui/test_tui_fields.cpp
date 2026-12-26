@@ -849,7 +849,7 @@ TEST_CASE("tui fields: a typed path is picked when the focus leaves", "[tui][fie
     CHECK(log.size() == 2);
 }
 
-TEST_CASE("tui fields: a field the user cannot reach reports nothing when the focus leaves",
+TEST_CASE("tui fields: a field reports its text before it is disabled, and nothing when the focus leaves it then",
           "[tui][fields][leave][gating]") {
     Harness harness{30, 3};
     auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
@@ -867,8 +867,9 @@ TEST_CASE("tui fields: a field the user cannot reach reports nothing when the fo
     CHECK(calls == 1);
     static_cast<void>(harness.type("/p"));
     outer->setEnabled(false);
+    CHECK(calls == 2);
     harness.focus(*other);
-    CHECK(calls == 1);
+    CHECK(calls == 2);
 }
 
 TEST_CASE("tui fields: destroying a focused field with typed text calls no handler",
@@ -1608,4 +1609,62 @@ TEST_CASE("tui fields: a press on a tree row's mark opens it, and one elsewhere 
     sample.events.clear();
     static_cast<void>(harness.key(KeyCode::Down, Modifier::Ctrl));
     CHECK(sample.events.empty());
+}
+
+// Mutation: draw the line from its start whatever the cursor's column is.
+TEST_CASE("tui fields: a line longer than a text area follows its cursor", "[tui][fields]") {
+    Harness harness{10, 2};
+    auto const area = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::Multiline);
+    area->setText("abcdefghijklmnop");
+    static_cast<void>(harness.draw());
+    harness.focus(*area);
+    static_cast<void>(harness.key(KeyCode::End));
+    Rows const rows = harness.draw();
+    REQUIRE_FALSE(rows.empty());
+    CHECK(rows.front().starts_with("\xe2\x80\xb9"));
+    CHECK(rows.front().contains("nop"));
+    static_cast<void>(harness.key(KeyCode::Home));
+    CHECK(harness.draw().front().starts_with("abc"));
+}
+
+// Mutation: report nothing for an emptied path (the field shows none while the old file is still sent).
+TEST_CASE("tui fields: an emptied file picker shows its picked path again", "[tui][fields]") {
+    Harness harness{30, 2};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const picker = harness.make<FilePickerImpl>(column.get(), ui::FilePickerMode::Open);
+    auto const other = harness.make<TextInputImpl>(column.get(), ui::TextInputMode::SingleLine);
+    static_cast<void>(harness.draw());
+    harness.focus(*picker);
+    static_cast<void>(harness.type("/a.csv"));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.send(chord('a', Modifier::Ctrl | Modifier::Shift)));
+    static_cast<void>(harness.key(KeyCode::Backspace));
+    harness.focus(*other);
+    CHECK(harness.draw().front().contains("/a.csv"));
+}
+
+// Mutation: let a press below the last row, or a tree's blank end, act on that row.
+TEST_CASE("tui fields: a press below a tree's rows selects nothing", "[tui][fields][tree]") {
+    Harness harness{30, 8};
+    SampleTree sample{harness};
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.click({.x = 5, .y = 6}));
+    CHECK(sample.events.empty());
+    static_cast<void>(harness.click({.x = 5, .y = 1}));
+    CHECK(sample.events == std::vector<std::string>{"select 2"});
+}
+
+// Mutation: leave the terminal's cursor where the last field drew it.
+TEST_CASE("tui fields: the cursor shows only in the field that has the focus", "[tui][fields]") {
+    Harness harness{30, 2};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const field = harness.make<TextInputImpl>(column.get(), ui::TextInputMode::SingleLine);
+    auto const button = harness.make<ButtonImpl>(column.get());
+    button->setLabel("Go");
+    harness.focus(*field);
+    static_cast<void>(harness.draw());
+    CHECK(harness.screen().renderedBuffer().cursorVisible());
+    harness.focus(*button);
+    static_cast<void>(harness.draw());
+    CHECK_FALSE(harness.screen().renderedBuffer().cursorVisible());
 }

@@ -42,20 +42,27 @@ inline std::string generateClientKey() {
 
 /// @brief The pieces of a `ws://` URL relevant to opening a socket + handshake.
 struct ParsedWsUrl {
-    /// @brief Hostname or numeric address to connect to.
+    /// @brief Hostname or numeric address as the URL and the `Host:` header write it: an IPv6 address in brackets.
     std::string host;
     /// @brief TCP port to connect to.
     std::uint16_t port{0};
     /// @brief HTTP request path (defaults to `/` when the URL has none).
     std::string path;
+
+    /// @brief The host as an address or resolver takes it: `host` without the brackets of an IPv6 address.
+    /// @return The name or address to connect to.
+    [[nodiscard]] std::string dialHost() const {
+        bool const bracketed = host.size() > 2 && host.front() == '[' && host.back() == ']';
+        return bracketed ? host.substr(1, host.size() - 2) : host;
+    }
 };
 
 /// @brief Parses a `ws://host:port[/path]` URL.
 /// @param url The URL to parse.
 /// @return The parsed host/port/path.
-/// @throws std::runtime_error if @p url is `wss://` (unsupported — see
-///         `docs/spec/core/backend.md`'s `morph::net` section), does not start
-///         with `ws://`, has no explicit port, or has an invalid port.
+/// @throws std::runtime_error if @p url is `wss://` (unsupported — see `docs/spec/core/backend.md`'s `morph::net`
+///         section), does not start with `ws://`, has no explicit port, has an invalid port, or names an IPv6 address
+///         without its brackets.
 inline ParsedWsUrl parseWsUrl(std::string_view url) {
     constexpr std::string_view kWsScheme = "ws://";
     constexpr std::string_view kWssScheme = "wss://";
@@ -75,6 +82,9 @@ inline ParsedWsUrl parseWsUrl(std::string_view url) {
         throw std::runtime_error("parseWsUrl: URL must include an explicit host and port (e.g. ws://host:1234)");
     }
     std::string host{hostPort.substr(0, colonPos)};
+    if (host.front() == '[' ? host.back() != ']' || host.size() < 3 : host.contains(':')) {
+        throw std::runtime_error("parseWsUrl: an IPv6 address is written in brackets (e.g. ws://[::1]:1234)");
+    }
     std::string_view portStr = hostPort.substr(colonPos + 1);
     if (portStr.empty()) {
         throw std::runtime_error("parseWsUrl: invalid port in URL");

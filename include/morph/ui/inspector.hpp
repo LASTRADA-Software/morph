@@ -62,6 +62,8 @@ struct InspectedQuery {
     /// @brief What a person is shown for the last failure: a refusal's text, or the sentence that stands for any
     ///        other failure; empty when none.
     std::string shownError;
+    /// @brief Which live scope declares it, for `Inspector::refetch`; compared and never read through.
+    void const* place = nullptr;
 };
 
 /// @brief The development inspector over one mounted screen: its mounted nodes, its queries and mutations, the command
@@ -160,23 +162,50 @@ public:
     bool refetch(std::string_view query) {
         detail::ScreenCore& core = *_screen->_core;
         for (detail::RtScope* const scope : core.scopes) {
-            auto const found = scope->names.find(query);
-            if (found == scope->names.end() || found->second.category != detail::NameCategory::Query) {
+            if (refetchIn(*scope, query)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// @brief Refetches the query one entry of `queries()` describes, in the scope that declares it: the one meant
+    ///        where several scopes, the app document's among them, declare a query of one name.
+    /// @param query The entry.
+    /// @return Whether that scope is still live and declares it.
+    bool refetch(InspectedQuery const& query) {
+        detail::ScreenCore& core = *_screen->_core;
+        detail::RtScope const* const app = core.session.appScope();
+        for (detail::ScreenCore const* const owner : {&core, app != nullptr ? &app->core : nullptr}) {
+            if (owner == nullptr) {
                 continue;
             }
-            Commands const commands{
-                Command{.kind = CommandKind::Refetch, .path = "/inspector/0", .target = std::string{query}}};
-            detail::CommandCtx const ctx{.scope = scope->shared_from_this(),
-                                         .bindings = std::make_shared<detail::Bindings>(),
-                                         .cancelClose = std::make_shared<bool>(false),
-                                         .boundary = nullptr};
-            core.session.asUser([&] { core.runtime().batch([&] { core.runList(commands, ctx, {}); }); });
-            return true;
+            for (detail::RtScope* const scope : owner->scopes) {
+                if (scope == query.place) {
+                    return refetchIn(*scope, query.name);
+                }
+            }
         }
         return false;
     }
 
 private:
+    static bool refetchIn(detail::RtScope& scope, std::string_view query) {
+        auto const found = scope.names.find(query);
+        if (found == scope.names.end() || found->second.category != detail::NameCategory::Query) {
+            return false;
+        }
+        Commands const commands{
+            Command{.kind = CommandKind::Refetch, .path = "/inspector/0", .target = std::string{query}}};
+        detail::CommandCtx const ctx{.scope = scope.shared_from_this(),
+                                     .bindings = std::make_shared<detail::Bindings>(),
+                                     .cancelClose = std::make_shared<bool>(false),
+                                     .boundary = nullptr};
+        detail::ScreenCore& core = scope.core;
+        core.session.asUser([&] { core.runtime().batch([&] { core.runList(commands, ctx, {}); }); });
+        return true;
+    }
+
     /// Turns off the screen's diagnostics while the inspector evaluates.
     class Quiet {
     public:
@@ -210,7 +239,8 @@ private:
                                      .state = "idle",
                                      .age = std::nullopt,
                                      .lastError = {},
-                                     .shownError = {}};
+                                     .shownError = {},
+                                     .place = &scope};
             if (std::shared_ptr<detail::CacheEntry> const& entry = query->entry()) {
                 inspected.key = entry->key;
                 inspected.shownError = entry->error.peek();
@@ -241,12 +271,13 @@ private:
                                      .state = "idle",
                                      .age = std::nullopt,
                                      .lastError = mutation->errorDetail(),
-                                     .shownError = text(mutation->error())};
+                                     .shownError = text(mutation->error()),
+                                     .place = &scope};
             if (mutation->pending()) {
                 inspected.state = "pending";
             } else if (!inspected.shownError.empty()) {
                 inspected.state = "error";
-            } else if (!mutation->result().isNull()) {
+            } else if (mutation->lastSucceeded()) {
                 inspected.state = "fresh";
             }
             out.push_back(std::move(inspected));

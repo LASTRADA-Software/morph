@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <expected>
@@ -12,6 +13,7 @@
 #include <morph/core/envelope_transport.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
+#include <morph/core/timeout_scheduler.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
 #include <morph/ui/bundle.hpp>
@@ -77,28 +79,61 @@ VerifiedCache::VerifiedCache(std::shared_ptr<IBundleStore> store) : _store{std::
 }
 
 std::optional<std::string> VerifiedCache::get(std::string const& hash) {
-    auto bytes = _store->get(hash);
-    if (bytes && contentHash(*bytes) != hash) {
-        ::morph::log::logWarn("[ui-cache] dropped {}: the stored bytes do not hash to it", hash);
-        _store->remove(hash);
+    // The store is the application's, and what it holds can be fetched again: one that throws is a miss.
+    try {
+        auto bytes = _store->get(hash);
+        if (bytes && contentHash(*bytes) != hash) {
+            ::morph::log::logWarn("[ui-cache] dropped {}: the stored bytes do not hash to it", hash);
+            _store->remove(hash);
+            return std::nullopt;
+        }
+        return bytes;
+    } catch (std::exception const& error) {
+        ::morph::log::logWarn("[ui-cache] {} could not be read: {}", hash, error.what());
         return std::nullopt;
     }
-    return bytes;
+}
+
+void VerifiedCache::setLastDigest(std::string const& application, std::string digest) {
+    try {
+        _store->setLastDigest(application, std::move(digest));
+    } catch (std::exception const& error) {
+        ::morph::log::logWarn("[ui-cache] the last digest of `{}` was not kept: {}", application, error.what());
+    }
 }
 
 std::string VerifiedCache::put(std::string bytes) {
     std::string hash = contentHash(bytes);
-    _store->put(hash, std::move(bytes));
+    try {
+        _store->put(hash, std::move(bytes));
+    } catch (std::exception const& error) {
+        ::morph::log::logWarn("[ui-cache] {} was not kept: {}", hash, error.what());
+    }
     return hash;
 }
 
-Exchange exchangeOver(::morph::backend::IEnvelopeTransport& backend MORPH_LIFETIMEBOUND,
-                      ::morph::exec::IExecutor& cbExec MORPH_LIFETIMEBOUND) {
-    return [transport = &backend, owner = &cbExec](::morph::wire::Envelope request,
-                                                   std::function<void(ExchangeReply reply)> done) {
+namespace {
+
+/// Sends requests and makes again, after a wait, each one the server refused for its rate alone: such a request was
+/// not executed, and a start or an upload asks for more in a burst than a small limit admits.
+class PacedRequests : public std::enable_shared_from_this<PacedRequests> {
+public:
+    PacedRequests(::morph::backend::IEnvelopeTransport& transport, ::morph::exec::IExecutor& owner)
+        : _transport{&transport}, _owner{&owner} {}
+
+    void send(::morph::wire::Envelope request, std::function<void(ExchangeReply reply)> done, std::size_t refused) {
         auto const answer = std::make_shared<std::function<void(ExchangeReply reply)>>(std::move(done));
-        transport->request(std::move(request), *owner)
-            .thenDetached([answer](::morph::wire::Envelope const& reply) { (*answer)(reply); })
+        auto const kept = std::make_shared<::morph::wire::Envelope>(request);
+        _transport->request(std::move(request), *_owner)
+            .thenDetached([self = weak_from_this(), answer, kept, refused](::morph::wire::Envelope const& reply) {
+                auto const held = self.lock();
+                if (held != nullptr && refused < kMostRefused && reply.kind == "err" &&
+                    reply.message == "rate limited") {
+                    held->sendLater(std::move(*kept), answer, refused + 1);
+                    return;
+                }
+                (*answer)(reply);
+            })
             .onErrorDetached([answer](std::exception_ptr const& failure) {
                 std::string message = "the request was not delivered";
                 try {
@@ -109,6 +144,40 @@ Exchange exchangeOver(::morph::backend::IEnvelopeTransport& backend MORPH_LIFETI
                 }
                 (*answer)(std::unexpected(std::move(message)));
             });
+    }
+
+private:
+    static constexpr std::size_t kMostRefused = 60;
+    static constexpr std::chrono::milliseconds kWait{250};
+
+    void sendLater(::morph::wire::Envelope request, std::shared_ptr<std::function<void(ExchangeReply reply)>> answer,
+                   std::size_t refused) {
+        if (_timers == nullptr) {
+            _timers = std::make_unique<::morph::async::detail::TimeoutScheduler>();
+        }
+        // The timer's thread only posts: this object, and the transport it borrows, are the owner's.
+        _timers->schedule(kWait, [self = weak_from_this(), owner = _owner, request = std::move(request),
+                                  answer = std::move(answer), refused] {
+            owner->post([self, request, answer, refused] {
+                if (auto const held = self.lock()) {
+                    held->send(request, [answer](ExchangeReply reply) { (*answer)(std::move(reply)); }, refused);
+                }
+            });
+        });
+    }
+
+    ::morph::backend::IEnvelopeTransport* _transport;
+    ::morph::exec::IExecutor* _owner;
+    std::unique_ptr<::morph::async::detail::TimeoutScheduler> _timers;
+};
+
+}  // namespace
+
+Exchange exchangeOver(::morph::backend::IEnvelopeTransport& backend MORPH_LIFETIMEBOUND,
+                      ::morph::exec::IExecutor& cbExec MORPH_LIFETIMEBOUND) {
+    auto const paced = std::make_shared<PacedRequests>(backend, cbExec);
+    return [paced](::morph::wire::Envelope request, std::function<void(ExchangeReply reply)> done) {
+        paced->send(std::move(request), std::move(done), 0);
     };
 }
 
@@ -415,7 +484,7 @@ void UiClient::settle(std::shared_ptr<Run> const& run) {
         return;
     }
     assemble(run->loaded, run->loaded.hello.digest);
-    run->shared->cache.store().setLastDigest(run->loaded.hello.application, run->loaded.hello.digest);
+    run->shared->cache.setLastDigest(run->loaded.hello.application, run->loaded.hello.digest);
     run->done(std::move(run->loaded));
 }
 
@@ -540,6 +609,13 @@ void FileTransfer::download(std::string ref, std::function<void(double)> progres
 }
 
 void FileTransfer::Upload::fail(std::string reason) const {
+    // What was sent counts for the person's quota until the server hears that no more comes.
+    if (!upload.empty()) {
+        FileRequest abort;
+        abort.op = "abort";
+        abort.upload = upload;
+        send(*shared, abort, [](std::expected<FileReply, std::string> const&) {});
+    }
     if (done) {
         done(std::unexpected(std::move(reason)));
     }
@@ -553,7 +629,9 @@ void FileTransfer::send(Shared const& shared, FileRequest const& request,
     envelope.body = detail::writeMessage(request);
     shared.exchange(std::move(envelope), [then = std::move(then)](ExchangeReply reply) {
         if (!reply) {
-            then(std::unexpected(std::move(reply.error())));
+            // The transport's own words are for the log; the person's are the caller's to choose.
+            ::morph::log::logWarn("[ui-file] a request was not delivered: {}", reply.error());
+            then(std::unexpected(std::string{kUndelivered}));
             return;
         }
         if (reply->kind != "ok") {
@@ -586,9 +664,14 @@ void FileTransfer::sendChunk(std::shared_ptr<Upload> const& run, std::size_t off
     chunk.offset = offset;
     std::string_view const all{run->bytes};
     chunk.data = ::morph::session::detail::base64UrlEncode(all.substr(offset, kMaxFileChunkBytes));
-    send(*run->shared, chunk, [run](std::expected<FileReply, std::string> reply) {
+    std::size_t const sentTo = offset + std::min(kMaxFileChunkBytes, all.size() - offset);
+    send(*run->shared, chunk, [run, sentTo](std::expected<FileReply, std::string> reply) {
         if (!reply || !reply->received) {
             run->fail(reply ? std::string{"the ui-file chunk reply has no count"} : std::move(reply.error()));
+            return;
+        }
+        if (*reply->received != sentTo) {
+            run->fail("the server's count does not follow the chunk");
             return;
         }
         if (run->progress) {
@@ -625,7 +708,12 @@ void FileTransfer::readChunk(std::shared_ptr<Download> const& run) {
         if (run->progress && total > 0) {
             run->progress(static_cast<double>(run->file.bytes.size()) / static_cast<double>(total));
         }
-        if (run->file.bytes.size() >= total || bytes->empty()) {
+        if (bytes->empty() && run->file.bytes.size() < total) {
+            run->finish(std::unexpected("the file ended after " + std::to_string(run->file.bytes.size()) + " of its " +
+                                        std::to_string(total) + " bytes"));
+            return;
+        }
+        if (run->file.bytes.size() >= total) {
             run->finish(std::move(run->file));
             return;
         }

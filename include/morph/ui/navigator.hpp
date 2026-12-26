@@ -263,7 +263,8 @@ public:
     /// logged. The search filters the section as it filters the groups, `setCurrent` marks its entries, and
     /// `menuEntries` ends with it as a submenu. An empty list hides the section.
     /// @param entries The screens, in order.
-    void setCustom(std::vector<NavigatorCustomEntry> entries);
+    /// @param note    A line under the entries (`navigator_custom_note`), shown while the section is; empty for none.
+    void setCustom(std::vector<NavigatorCustomEntry> entries, std::string note = {});
 
     /// @brief The custom screens the Custom section lists.
     /// @return They, in order.
@@ -324,16 +325,18 @@ private:
     void makeCustomSection();
 
     // A custom screen's row in the Custom section, selected when it is the current screen.
+    void makeCustomNote();
     void makeCustomRow(CustomItem& item);
 
     // Marks or unmarks the entry of a screen, a catalog entry's or a custom one's, while built.
     void markSelected(std::string_view screenId, bool selected) const;
 
     // Draws an entry's count, or its absence, on its badge and its accessible name.
-    static void showBadge(Item const& item);
+    void showBadge(Item const& item) const;
+    [[nodiscard]] std::optional<NavigatorBadge> badgeShown(Item const& item) const;
 
     // Draws a module's count and its error marker.
-    static void showModuleBadge(Module const& module);
+    void showModuleBadge(Module const& module) const;
 
     // What one entry of `menuEntries()` opens: a screen, or a submenu's entries; neither for a separator.
     struct MenuSlot {
@@ -443,6 +446,8 @@ private:
     std::vector<Module> _modules;
     std::unique_ptr<StackWidget> _customSection;
     std::unique_ptr<TextWidget> _customHeading;
+    std::unique_ptr<TextWidget> _customNote;
+    std::string _customNoteText;
     // After the section, so the rows go before the column that holds them.
     std::vector<CustomItem> _customItems;
     std::vector<NavigatorCustomEntry> _custom;

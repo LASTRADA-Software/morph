@@ -251,7 +251,7 @@ public:
         // the step is complete and dispatch it itself. The absence of in-flight
         // coalescing that follows from dispatching here is published in this
         // function's @brief, not left to this comment to discover.
-        if (::morph::model::ActionValidator<A>::ready(draft)) {
+        if (::morph::model::detail::readyWhenPrepared(draft)) {
             fireStep<A>(std::move(draft), stepIndex);
         }
     }
@@ -402,8 +402,9 @@ private:
                 if (stepIndex == _activeStep) {
                     _currentReady = false;
                 }
-                if (_onError) {
-                    _onError(err);
+                // A copy: the callback may destroy this flow, and with it the function it runs from.
+                if (auto const report = _onError) {
+                    report(err);
                 } else {
                     logUnhandledError(::morph::model::ActionTraits<A>::typeId(), err);
                 }

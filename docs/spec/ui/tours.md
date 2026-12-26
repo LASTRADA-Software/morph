@@ -42,10 +42,11 @@ the bundle served now through a getter, as `CustomScreens` does, so a developmen
   bundle with no app document is refused: a runtime tour's texts are read in the app scope.
 - **`list`.** `registerTours(tours, authorizer, dispatcher, registry)` serves the model `morph.tours` with one read
   action, `morph.tours.list`, which answers the runtime tours in registration order as `ListedTour{id, revision,
-  tour}`, leaving out a tour whose `screen` or any step's `screen` the caller may not open (`screenAdmitted`): a tour
-  is offered whole or not at all. `revision` grows with each `add` and `replace`. There is no write action: who may
-  add a tour is the application's policy, and an application that offers an editor exposes its own action and calls
-  the registry.
+  tour}`, leaving out a tour whose `screen` or any step's `screen` or `advanceOn` the caller may not open
+  (`screenAdmitted`): a tour is offered whole or not at all. `revision` is a number taken from the hash of the tour's
+  text, so the same tour has the same revision after a restart and another text has another. There is no write action:
+  who may add a tour is the application's policy, and an application that offers an editor exposes its own action and
+  calls the registry.
 - **Changes.** Every change, a drop included, is told to `setOnChanged`'s handler outside the registry's lock;
   `publishTourChanges(tours, server)` makes it a whole-type change of the record `morph.tours` (`toursChanged()`)
   fanned out from the server's strand to every connection watching it. A server that does not call it sends no event,
@@ -65,7 +66,8 @@ the bundle served now through a getter, as `CustomScreens` does, so a developmen
 `TourSync` (`tour_sync.hpp`) is the client of `morph.tours`, shaped like `CustomScreenSync`. `list` asks
 `morph.tours.list`; an answer that reads as a tour list makes the tours offered, loads each listed tour with `loadTourText` (one that does not
 load is logged at warn and left out) with its `revision`, tells `setOnListed`, and adds `morph.tours` to the session's
-extra watches. While offered, a `changes` event naming the record, a `resync` and a reconnect list again; `relist(done)`
+extra watches, listing once more when the server holds the watch, since a change between the two reached nobody.
+While offered, a `changes` event naming the record, a `resync` and a reconnect list again; `relist(done)`
 calls back once its own reply was handled, and one private channel carries every call, so replies arrive in order. A
 server that never called `registerTours` answers `unknown model type: morph.tours`: the sync offers no runtime tours and
 logs that once at debug; any other failure is logged at warn and keeps the last list. `reset` forgets the list, stops

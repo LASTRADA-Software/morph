@@ -215,3 +215,40 @@ TEST_CASE("a selection of the view filtered by an order level reads the level's 
     REQUIRE(none);
     CHECK(none->keys.empty());
 }
+
+// Mutation: in `levelsNeeded`, compile every filter of a values list's query, its own too (nothing is loaded, and the
+// list stays partial).
+TEST_CASE("a values list loads the levels of the other filters when its own filter does not compile",
+          "[covc][table][answer]") {
+    Slow slow;
+    auto const served = slow.served(slow.cache());
+    TableQuery query;
+    query.distinct = DistinctRequest{.column = "id"};
+    query.filters.columns["id"].include = {FilterEntry{.contains = "1"}};
+    query.filters.columns["text"].include = {FilterEntry{.eq = "v"}};
+    auto const first = detail::answerQuery(served, query);
+    REQUIRE(first);
+    REQUIRE(first->distinct);
+    CHECK(first->distinct->partial);
+    tabletest::drain(slow.loads);
+    auto const second = detail::answerQuery(served, query);
+    REQUIRE(second);
+    REQUIRE(second->distinct);
+    CHECK_FALSE(second->distinct->partial);
+    CHECK(second->distinct->values.size() == 3);
+}
+
+// Mutation: in `orderColumnOf`, compile every filter of a values list's query, its own too (no column is named).
+TEST_CASE("a level too small for a values list names the other filter's column when its own does not compile",
+          "[covc][table][answer]") {
+    Slow slow;
+    auto const served = slow.served(slow.cache(1));
+    TableQuery query;
+    query.distinct = DistinctRequest{.column = "id"};
+    query.filters.columns["id"].include = {FilterEntry{.contains = "1"}};
+    query.filters.columns["text"].include = {FilterEntry{.eq = "v"}};
+    auto const refused = detail::answerQuery(served, query);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().code == TableErrorCode::Unavailable);
+    CHECK(refused.error().column == "text");
+}

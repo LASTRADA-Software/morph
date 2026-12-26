@@ -185,6 +185,11 @@ private:
                      view.path);
             }
         }
+        // A form's `derive` runs after an edit, without a press: a position of its own.
+        if (std::string_view const derive = view.name("derive"); !derive.empty()) {
+            name(ActionRef{.modelType = resolve(view.name("model")), .action = std::string{derive}}, "derive",
+                 view.path);
+        }
         for (auto const& [key, children] : view.children) {
             static_cast<void>(key);
             for (DocNodePtr const& child : children) {

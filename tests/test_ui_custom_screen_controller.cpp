@@ -158,8 +158,17 @@ struct ControllerRig {
             },
             .onOutcome = [this](CustomScreenOutcome const& outcome) { outcomes.push_back(outcome); },
             .onListChanged = {},
+            .onOpenedInPlace =
+                [this](WorkspaceTabId tab) {
+                    auto const* const shown = workspace->model().handleOf(tab);
+                    REQUIRE(shown != nullptr);
+                    openedInPlace.emplace_back(tab, DocumentScreenHost::screenIdOf(*shown).value_or(std::string{}));
+                },
         };
     }
+
+    // The tabs whose screen another took the place of, with the screen each showed as it was told.
+    std::vector<std::pair<WorkspaceTabId, std::string>> openedInPlace;
 
     morph::ui::testing::Harness harness;
     screens_test::Server server;
@@ -300,6 +309,23 @@ TEST_CASE("custom screen controller: a save that answers after its tab closed is
     REQUIRE(rig.pump([&rig] { return !rig.outcomes.empty(); }));
     CHECK(rig.outcomes.back().event == CustomScreenEvent::SavedTabClosed);
     CHECK(rig.workspace->tabs().empty());
+}
+
+// Mutation: `onOpenedInPlace` never called, or called before the new screen stands in the tab (the browser's address
+// keeps the replaced screen, which a reload opens).
+TEST_CASE("custom screen controller: a screen that takes a tab's place is told once it stands there",
+          "[ui][custom-screens][controller]") {
+    ControllerRig rig;
+    WorkspaceTabId const tab = rig.open("notes.edit", note(3));
+    REQUIRE(rig.preview(tab, ControllerRig::headed("Mine")).status == CustomScreenCheckStatus::Done);
+    REQUIRE(rig.openedInPlace.empty());
+    rig.controller->saveAs(tab, "Mine", std::nullopt, [](std::expected<void, std::string> const& /*answer*/) {});
+    REQUIRE(rig.pump([&rig] { return !rig.openedInPlace.empty(); }));
+    REQUIRE(rig.openedInPlace.size() == 1);
+    REQUIRE(rig.workspace->tabs().size() == 1);
+    CHECK(rig.openedInPlace.front().first == rig.workspace->model().active().peek());
+    CHECK(rig.openedInPlace.front().second == rig.screenOf(0));
+    CHECK(morph::ui::isCustomScreenId(rig.openedInPlace.front().second));
 }
 
 // Mutation: skip openInPlace after Save as (the tab stays on the application screen).

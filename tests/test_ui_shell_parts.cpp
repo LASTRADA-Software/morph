@@ -283,6 +283,29 @@ TEST_CASE("shell parts: a change of locale asks the parts again, and a vanished 
     CHECK(r.h.text("scope") == "k");
 }
 
+// Mutation: read a failed answer as one with no options: the scope is dropped, and the next good answer puts the first
+// option in its place.
+TEST_CASE("shell parts: a failed read of the switcher after a change of locale keeps the scope chosen",
+          "[ui][shell][parts]") {
+    Rig r{fullParts()};
+    auto const screen = r.h.mount(kScopeScreen);
+    r.reply("Lims_ClientScopes", kScopes);
+    r.h.backend.click(r.h.byTestId("Button", "toO"));
+    r.h.settle();
+    REQUIRE(r.h.text("scope") == "o");
+    r.h.session.setLocale("de");
+    r.h.settle();
+    REQUIRE(r.h.dispatcher.count("Lims_ClientScopes") == 2);
+    r.h.fail(r.h.dispatcher.last("Lims_ClientScopes"));
+    r.h.settle();
+    CHECK(r.h.text("scope") == "o");
+    r.h.session.reconnected();
+    r.h.settle();
+    REQUIRE(r.h.dispatcher.count("Lims_ClientScopes") == 3);
+    r.reply("Lims_ClientScopes", kScopes);
+    CHECK(r.h.text("scope") == "o");
+}
+
 // Mutation: ShellPartsModel::requestContext applies the switch without asking when tabs hold unsaved changes.
 TEST_CASE("shell parts: switching the scope asks once before discarding unsaved changes", "[ui][shell][parts]") {
     Rig r{fullParts()};

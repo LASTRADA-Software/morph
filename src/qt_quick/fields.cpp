@@ -130,7 +130,8 @@ TextInputImpl::TextInputImpl(Context& context, ui::ContainerWidget* parent, ui::
 void TextInputImpl::setText(std::string_view text) {
     QString const next = toQString(text);
     QObject* const control = part("control");
-    if (control == nullptr || control->property("text").toString() == next) {
+    // Read as it is reported: a multiline control's own text gives a no-break space as a plain one.
+    if (control == nullptr || reportedText(control->property("text")) == next) {
         return;
     }
     if (_multiline) {
@@ -138,6 +139,8 @@ void TextInputImpl::setText(std::string_view text) {
     } else {
         control->setProperty("text", next);
     }
+    // What the application put there is not the user's to commit as the focus leaves.
+    write("edited", false);
 }
 
 void TextInputImpl::setPlaceholder(std::string_view placeholder) { write("placeholder", toQString(placeholder)); }
@@ -253,7 +256,7 @@ std::string TextInputImpl::shownText() const {
     if (control == nullptr) {
         return {};
     }
-    return toUtf8(control->property("text").toString());
+    return toUtf8(reportedText(control->property("text")));
 }
 
 std::size_t TextInputImpl::cursor() const {
@@ -261,7 +264,7 @@ std::size_t TextInputImpl::cursor() const {
     if (control == nullptr) {
         return 0;
     }
-    QString const text = control->property("text").toString();
+    QString const text = reportedText(control->property("text"));
     qsizetype const position = std::clamp<qsizetype>(control->property("cursorPosition").toInt(), 0, text.size());
     return static_cast<std::size_t>(text.left(position).toUtf8().size());
 }
@@ -271,7 +274,7 @@ void TextInputImpl::moveCursor(std::size_t position) const {
     if (control == nullptr) {
         return;
     }
-    QByteArray const bytes = control->property("text").toString().toUtf8();
+    QByteArray const bytes = reportedText(control->property("text")).toUtf8();
     auto const clamped = static_cast<qsizetype>(ui::snapToCodePointStart(
         std::string_view{bytes.constData(), static_cast<std::size_t>(bytes.size())}, position));
     control->setProperty("cursorPosition", static_cast<int>(QString::fromUtf8(bytes.left(clamped)).size()));
@@ -329,6 +332,14 @@ void SelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
     if (options == _options) {
         return;
     }
+    // An open list's highlight stays on the option it is on, wherever that is in the new ones.
+    std::optional<ui::Key> highlighted;
+    if (read("listOpen").toBool()) {
+        int const place = read("highlightedOption").toInt();
+        if (place >= 0 && static_cast<std::size_t>(place) < _options.size()) {
+            highlighted = _options.at(static_cast<std::size_t>(place)).key;
+        }
+    }
     _options = options;
     QStringList labels;
     labels.reserve(static_cast<qsizetype>(options.size()));
@@ -339,6 +350,12 @@ void SelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
     // A new list resets what the control marks; the requested key is marked again wherever it now is.
     call("mark", -1);
     markRequested();
+    if (highlighted) {
+        auto const found = std::ranges::find(_options, *highlighted, &ui::SelectOption::key);
+        if (found != _options.end()) {
+            call("highlight", static_cast<int>(std::distance(_options.begin(), found)));
+        }
+    }
 }
 
 void SelectImpl::setSelected(std::optional<ui::Key> const& key) {
@@ -449,32 +466,67 @@ DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::Da
                                   {QStringLiteral("offsetMinutes"), offsetMinutes}}},
       _mode{mode},
       _offsetMinutes{offsetMinutes} {
-    relay().on(QStringLiteral("edit"), [this](QVariant const& payload) {
-        QString const text = payload.toString().trimmed();
-        // The handlers are called through a copy: one may destroy this widget, and with it the stored handler.
-        if (text.isEmpty()) {
-            _shown.clear();
-            if (auto const onChange = _onChange) {
-                onChange(std::nullopt);
-            }
-            return;
-        }
-        std::optional<morph::time::DateTime> const parsed = parseDateTime(text, _mode, _offsetMinutes, _pattern);
-        if (!parsed) {
-            // Text that names no instant is not a request: the field shows its value again. Forced, because the
-            // user's text may already read the same as the held value, and the held value stays for the next edit.
-            show(_shown, true);
-            return;
-        }
-        // With a pattern the instant is shown in it: `ui::parseDate` also reads ISO, and a pasted ISO date should not
-        // stay ISO beside a field that shows its value in the pattern.
-        _shown = _pattern.empty() ? text : formatDateTime(*parsed, _mode, _offsetMinutes, _pattern);
-        show(_shown);
-        if (auto const onChange = _onChange) {
-            onChange(morph::time::Timestamp{*parsed});
-        }
-    });
+    relay().on(QStringLiteral("edit"), [this](QVariant const& payload) { reportTyped(payload.toString()); });
     relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { picked(payload); });
+}
+
+void DateTimeImpl::reportTyped(QString const& typed) {
+    QString const text = typed.trimmed();
+    write("refusal", QString{});
+    // The handlers are called through a copy: one may destroy this widget, and with it the stored handler.
+    if (text.isEmpty()) {
+        _shown.clear();
+        if (auto const onChange = _onChange) {
+            onChange(std::nullopt);
+        }
+        return;
+    }
+    std::optional<morph::time::DateTime> const parsed = parseDateTime(text, _mode, _offsetMinutes, _pattern);
+    if (!parsed) {
+        // Text that names no instant is not a request: the field shows its value again. Forced, because the
+        // user's text may already read the same as the held value, and the held value stays for the next edit.
+        show(_shown, true);
+        write("refusal", QStringLiteral("Not a date: ") + text);
+        return;
+    }
+    // Text put back as it was is no edit, nor is another writing of the same instant: the value held may be finer than
+    // what the field shows of it.
+    if (text == _shown || parsed == parseDateTime(_shown, _mode, _offsetMinutes, _pattern)) {
+        show(_shown, true);
+        return;
+    }
+    // With a pattern the instant is shown in it: `ui::parseDate` also reads ISO, and a pasted ISO date should not
+    // stay ISO beside a field that shows its value in the pattern.
+    _shown = _pattern.empty() ? text : formatDateTime(*parsed, _mode, _offsetMinutes, _pattern);
+    show(_shown);
+    if (auto const onChange = _onChange) {
+        onChange(morph::time::Timestamp{*parsed});
+    }
+}
+
+void DateTimeImpl::settleEdit(bool keep) {
+    QObject const* const control = part("control");
+    if (control == nullptr || !item()->property("edited").toBool()) {
+        return;
+    }
+    QString const typed = control->property("text").toString();
+    write("edited", false);
+    if (keep) {
+        reportTyped(typed);
+    } else {
+        show(_shown, true);
+    }
+}
+
+void DateTimeImpl::startEdit(std::string_view text) {
+    QObject* const control = part("control");
+    if (control == nullptr) {
+        return;
+    }
+    QString const typed = toQString(text);
+    control->setProperty("text", typed);
+    control->setProperty("cursorPosition", static_cast<int>(typed.size()));
+    write("edited", true);
 }
 
 void DateTimeImpl::setPattern(std::string_view pattern) {
@@ -486,7 +538,10 @@ void DateTimeImpl::setPattern(std::string_view pattern) {
     write("pattern", toQString(pattern));
     if (held) {
         _shown = formatDateTime(*held, _mode, _offsetMinutes, _pattern);
-        show(_shown, true);
+        // Text being typed is left to the person typing it.
+        if (!read("edited").toBool()) {
+            show(_shown, true);
+        }
     }
 }
 
@@ -502,11 +557,12 @@ void DateTimeImpl::picked(QVariant const& day) {
         return;
     }
     // The time of day the field holds, in the display zone; midnight for an empty or unreadable field.
-    std::chrono::minutes timeOfDay{0};
+    std::chrono::milliseconds timeOfDay{0};
     if (_mode == ui::DateMode::DateTime) {
         if (auto const held = parseDateTime(_shown, _mode, _offsetMinutes, _pattern)) {
             auto const local = held->value + std::chrono::minutes{_offsetMinutes};
-            timeOfDay = std::chrono::floor<std::chrono::minutes>(local - std::chrono::floor<std::chrono::days>(local));
+            timeOfDay =
+                std::chrono::floor<std::chrono::milliseconds>(local - std::chrono::floor<std::chrono::days>(local));
         }
     }
     morph::time::DateTime const instant{std::chrono::sys_days{date}, timeOfDay - std::chrono::minutes{_offsetMinutes}};
@@ -534,6 +590,9 @@ void DateTimeImpl::show(QString const& text, bool force) const {
                              {QStringLiteral("day"), static_cast<int>(static_cast<unsigned>(date.day()))}};
     }
     write("chosen", chosen);
+    if (force) {
+        write("refusal", QString{});
+    }
 }
 
 void DateTimeImpl::setValue(std::optional<morph::time::Timestamp> const& value) {
@@ -546,6 +605,7 @@ void DateTimeImpl::setValue(std::optional<morph::time::Timestamp> const& value) 
     // The text is the application's now, not an edit: leaving the field must not report it back as one, cut to the
     // field's precision.
     write("edited", false);
+    write("refusal", QString{});
 }
 
 void DateTimeImpl::setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) {
@@ -669,6 +729,13 @@ void FilePickerImpl::setPath(std::string_view path) {
 void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
     relay().on(QStringLiteral("picked"), [this, onPicked = std::move(onPicked)](QVariant const& payload) {
         std::string path = localPath(payload.toString());
+        // A dialog opened while the field could be edited may be answered once it cannot.
+        if (!reachable() || read("readOnly").toBool()) {
+            if (auto const release = context().browserFileReleaser(); release && path != _shown) {
+                release(path);
+            }
+            return;
+        }
         _release = context().browserFileReleaser();
         if (path != _shown) {
             // The pick is only asked for: the value it replaces stays held until the application keeps the pick

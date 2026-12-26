@@ -983,7 +983,7 @@ TEST_CASE("SessionLog: append/entries/flush behave like InMemoryActionLog", "[ac
     REQUIRE(log.entries("nope").empty());
 }
 
-TEST_CASE("SessionLog::checkpoint: coalesces by (modelType, entityKey, actionType), keeps distinct actions",
+TEST_CASE("SessionLog::checkpoint: coalesces consecutive occurrences by (modelType, entityKey, actionType)",
           "[action_log][journal]") {
     morph::model::detail::ActionDispatcher dispatcher;
     morph::model::detail::ModelRegistryFactory registry;
@@ -994,20 +994,49 @@ TEST_CASE("SessionLog::checkpoint: coalesces by (modelType, entityKey, actionTyp
     SessionLog session{morph::testing::storageOwner()};
     session.append(makeEntry("AL_Model", "acct-1", "AL_Deposit", "", "10"));
     session.append(makeEntry("AL_Model", "acct-1", "AL_SetNickname", "", "bob"));
-    session.append(makeEntry("AL_Model", "acct-1", "AL_Deposit", "", "15"));
+    session.append(makeEntry("AL_Model", "acct-2", "AL_Deposit", "", "1"));  // another instance's change is no matter
     session.append(makeEntry("AL_Model", "acct-1", "AL_SetNickname", "", "bobby"));
+    session.append(makeEntry("AL_Model", "acct-1", "AL_Deposit", "", "15"));
 
     InMemoryActionLog durable{morph::testing::storageOwner()};
     session.checkpoint(durable, dispatcher);
 
     auto out = durable.entries();
-    REQUIRE(out.size() == 3);  // two Deposits kept distinct, two SetNickname coalesced into one
-    REQUIRE(out[0].actionType == "AL_Deposit");
+    REQUIRE(out.size() == 4);
     REQUIRE(out[0].result == "10");
     REQUIRE(out[1].actionType == "AL_SetNickname");
-    REQUIRE(out[1].result == "bobby");  // latest occurrence, original (first-seen) position
-    REQUIRE(out[2].actionType == "AL_Deposit");
-    REQUIRE(out[2].result == "15");
+    REQUIRE(out[1].result == "bobby");  // the latest occurrence, in the place of the run
+    REQUIRE(out[2].entityKey == "acct-2");
+    REQUIRE(out[3].result == "15");
+}
+
+// Mutation: coalesce every occurrence of the action (the second name is recorded before the deposit it followed, and a
+// replay of an action between them reads another state than the live one did).
+TEST_CASE("SessionLog::checkpoint: a change between two occurrences keeps both, each in its place",
+          "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+    dispatcher.registerAction<ALModel, ALSetNickname>("AL_Model", "AL_SetNickname");
+    std::string between = "AL_Model";
+    std::string entity = "acct-1";
+    SECTION("the instance's own action") {}
+    SECTION("a procedure, which may change any instance") {
+        between = std::string{morph::procedure::detail::kProceduresTypeId};
+        entity = "";
+    }
+    SessionLog session{morph::testing::storageOwner()};
+    session.append(makeEntry("AL_Model", "acct-1", "AL_SetNickname", "", "bob"));
+    session.append(makeEntry(between, entity, "AL_Deposit", "", "15"));
+    session.append(makeEntry("AL_Model", "acct-1", "AL_SetNickname", "", "bobby"));
+    InMemoryActionLog durable{morph::testing::storageOwner()};
+    session.checkpoint(durable, dispatcher);
+    auto const out = durable.entries();
+    REQUIRE(out.size() == 3);
+    CHECK(out[0].result == "bob");
+    CHECK(out[1].result == "15");
+    CHECK(out[2].result == "bobby");
 }
 
 // Coalescing keeps "the latest occurrence" of a change. A Failed attempt is not
@@ -1668,4 +1697,76 @@ TEST_CASE("journal::isReplaying: observable as true from inside a replayed Model
         auto holder = morph::journal::replay("RM_Model", entries, registry, dispatcher);
         REQUIRE(holder->into<RMModel>().sawReplayingDuringExecute);
     }
+}
+
+// Mutation: check the procedure entry only while replaying (it is taken out first, so the undo reports success).
+TEST_CASE("SessionLog::undoLast: a procedure's entry at the end is refused and stays", "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+    SessionLog session{morph::testing::storageOwner()};
+    session.append(makeEntry("AL_Model", "acct-1", "AL_Deposit", R"({"amount":10})", "10"));
+    session.append(makeEntry(std::string{morph::procedure::detail::kProceduresTypeId}, "", "Transfer", "{}", "1"));
+    CHECK_THROWS_AS(session.undoLast("AL_Model", registry, dispatcher), std::runtime_error);
+    CHECK(session.entries().size() == 2);
+}
+
+namespace {
+
+// A model whose result depends on the key it was attached with.
+struct ALKeyedModel {
+    std::string key;
+    std::string seen;
+    void attachIdentity(std::string primary) { key = std::move(primary); }
+    int execute(const ALDeposit& a) {
+        seen += key + ":" + std::to_string(a.amount) + " ";
+        return a.amount;
+    }
+};
+
+}  // namespace
+
+template <>
+struct morph::model::ModelTraits<ALKeyedModel> {
+    static constexpr std::string_view typeId() { return "AL_KeyedModel"; }
+};
+
+// Mutation: create the holder without the key (the actions run as those of an instance that has none).
+TEST_CASE("journal::replay and SessionLog::undoLast rebuild a keyed model with its key", "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALKeyedModel>("AL_KeyedModel");
+    dispatcher.registerAction<ALKeyedModel, ALDeposit>("AL_KeyedModel", "AL_Deposit");
+    SessionLog session{morph::testing::storageOwner()};
+    session.append(makeEntry("AL_KeyedModel", "acct-7", "AL_Deposit", R"({"amount":1})", "1"));
+    session.append(makeEntry("AL_KeyedModel", "acct-7", "AL_Deposit", R"({"amount":2})", "2"));
+    auto const whole = morph::journal::replay("AL_KeyedModel", session.entries(), registry, dispatcher,
+                                              morph::journal::defaultPayloadMigrations(),
+                                              morph::journal::UnstampedPayloadPolicy::Replay, "acct-7");
+    CHECK(whole->into<ALKeyedModel>().seen == "acct-7:1 acct-7:2 ");
+    auto const undone = session.undoLast("AL_KeyedModel", registry, dispatcher, "acct-7");
+    CHECK(undone->into<ALKeyedModel>().seen == "acct-7:1 ");
+}
+
+// Mutation: let the append's failure out of the handler for the rejection (the caller reads "journal is full").
+TEST_CASE("a rejected action whose entry the log refuses still fails with the model's own error",
+          "[action_log][dispatch]") {
+    class FullLog final : public IActionLog {
+    public:
+        void append(LogEntry /*entry*/) override { throw std::runtime_error("journal is full"); }
+        void flush() override {}
+        [[nodiscard]] std::vector<LogEntry> entries(std::string_view /*entityKey*/) const override { return {}; }
+    };
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALWithdraw>("AL_Model", "AL_Withdraw");
+    auto holder = registry.create("AL_Model");
+    holder->attachActionLog(std::make_shared<FullLog>(), "acct");
+    auto const seen =
+        reportedFromCall([&] { dispatcher.dispatch("AL_Model", "AL_Withdraw", *holder, R"({"amount":50})"); });
+    CHECK_FALSE(seen.recordingError);
+    CHECK(seen.what == "insufficient funds");
 }

@@ -323,7 +323,13 @@ async::Completion<std::optional<table::StoredTableState>> TableStates::load(tabl
     auto [completion, promise] = async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_owner);
     Entry& entry = _entries[tie(key)];
     if (entry.known) {
-        promise.resolve(entry.kept);
+        // A change on its way to the store, or one it did not keep, is what the table last showed.
+        if (entry.settled && (entry.dirty || entry.saving || entry.unsaved)) {
+            promise.resolve(table::StoredTableState{.json = table::writeState(entry.current),
+                                                    .revision = entry.kept ? entry.kept->revision : std::string{}});
+        } else {
+            promise.resolve(entry.kept);
+        }
         return std::move(completion);
     }
     entry.waiters.push_back(std::move(promise));
@@ -335,8 +341,16 @@ async::Completion<std::optional<table::StoredTableState>> TableStates::load(tabl
 
 void TableStates::changed(table::TableStateKey const& key, table::StateDocument const& document, StateParts parts) {
     Entry& entry = _entries[tie(key)];
-    if (entry.settled) {
+    if (entry.settled && !entry.fromFailure) {
         take(entry.current, document, parts);
+    } else if (entry.settled) {
+        // The state could not be loaded: the change waits for it, so that a save does not replace the parts it holds.
+        take(entry.current, document, parts);
+        take(entry.held, document, parts);
+        entry.heldParts = entry.heldParts | parts;
+        if (!entry.loading) {
+            startLoad(key, entry);
+        }
     } else {
         take(entry.held, document, parts);
         entry.heldParts = entry.heldParts | parts;
@@ -362,13 +376,48 @@ void TableStates::start(table::TableStateKey const& key, table::StateDocument do
     found->second.current = std::move(document);
 }
 
+void TableStates::clear() {
+    // Every answer in flight is about the person whose states go.
+    _scope.reset();
+    auto gone = std::exchange(_entries, {});
+    for (auto& [key, entry] : gone) {
+        static_cast<void>(key);
+        for (auto& waiter : entry.waiters) {
+            waiter.resolve(std::nullopt);
+        }
+    }
+}
+
 void TableStates::flush(table::TableStateKey const& key) {
     auto const found = _entries.find(tie(key));
     if (found == _entries.end()) {
         return;
     }
-    found->second.timer.cancel();
+    Entry& entry = found->second;
+    entry.timer.cancel();
+    entry.dirty = entry.dirty || std::exchange(entry.unanswered, false);
     trySave(key);
+}
+
+void TableStates::retry() {
+    // Keys first: a store that answers at once changes the entries.
+    std::vector<table::TableStateKey> keys;
+    for (auto const& [key, entry] : _entries) {
+        if (entry.unanswered || (entry.fromFailure && entry.dirty)) {
+            auto const& [application, model, table, qualifier, part] = key;
+            keys.push_back(table::TableStateKey{
+                .application = application, .model = model, .table = table, .qualifier = qualifier, .part = part});
+        }
+    }
+    for (table::TableStateKey const& key : keys) {
+        if (Entry& entry = _entries[tie(key)]; entry.fromFailure) {
+            if (!entry.loading) {
+                startLoad(key, entry);
+            }
+            continue;
+        }
+        flush(key);
+    }
 }
 
 void TableStates::keep(table::TableStateKey const& key, table::StoredTableState state) {
@@ -397,6 +446,14 @@ void TableStates::take(table::StateDocument& into, table::StateDocument const& f
     }
     if (holds(parts, StateParts::View)) {
         into.view = from.view;
+        into.viewShared = from.viewShared;
+    }
+}
+
+void TableStates::keepEarly(table::TableStateKey const& key, table::StateDocument& document) const {
+    auto const found = _entries.find(tie(key));
+    if (found != _entries.end() && found->second.settled) {
+        take(document, found->second.current, found->second.earlyParts);
     }
 }
 
@@ -416,7 +473,7 @@ void TableStates::loaded(table::TableStateKey const& key, std::optional<table::S
         entry.kept = stored;
         entry.known = true;
     }
-    if (!entry.settled || (entry.fromFailure && !wasKnown && !entry.dirty && !entry.saving)) {
+    if (!entry.settled || (entry.fromFailure && !wasKnown && !entry.saving)) {
         settle(entry, entry.kept);
     }
     for (auto& waiter : std::exchange(entry.waiters, {})) {
@@ -431,7 +488,12 @@ void TableStates::loadFailed(table::TableStateKey const& key, std::exception_ptr
     Entry& entry = _entries[tie(key)];
     entry.loading = false;
     if (!entry.settled) {
+        // The changes stay held: a load that answers later applies them over what it finds.
+        table::StateDocument const held = entry.held;
+        StateParts const heldParts = entry.heldParts;
         settle(entry, std::nullopt);
+        entry.held = held;
+        entry.heldParts = heldParts;
         entry.fromFailure = true;
     }
     for (auto& waiter : std::exchange(entry.waiters, {})) {
@@ -450,6 +512,7 @@ void TableStates::settle(Entry& entry, std::optional<table::StoredTableState> co
         }
     }
     take(base, entry.held, entry.heldParts);
+    entry.earlyParts = entry.earlyParts | entry.heldParts;
     entry.current = std::move(base);
     entry.held = {};
     entry.heldParts = {};
@@ -463,7 +526,7 @@ void TableStates::trySave(table::TableStateKey const& key) {
         return;
     }
     Entry& entry = found->second;
-    if (!entry.settled || entry.saving || !entry.dirty || entry.timer.active()) {
+    if (!entry.settled || entry.fromFailure || entry.saving || !entry.dirty || entry.timer.active()) {
         return;
     }
     std::string const json = table::writeState(entry.current);
@@ -473,6 +536,7 @@ void TableStates::trySave(table::TableStateKey const& key) {
         async::callHost(*_owner, [&] { return _store->save(key, json); }),
         [this, key, json](table::SaveResult const& result) { saved(key, json, result); },
         [this, key](std::exception_ptr const& error) {
+            _entries[tie(key)].unanswered = true;
             saved(key, {},
                   table::SaveResult{.outcome = table::SaveOutcome::Refused,
                                     .revision = {},
@@ -483,7 +547,9 @@ void TableStates::trySave(table::TableStateKey const& key) {
 void TableStates::saved(table::TableStateKey const& key, std::string const& json, table::SaveResult const& result) {
     Entry& entry = _entries[tie(key)];
     entry.saving = false;
+    entry.unsaved = result.outcome != table::SaveOutcome::Saved;
     if (result.outcome == table::SaveOutcome::Saved) {
+        entry.unanswered = false;
         entry.kept = table::StoredTableState{.json = json, .revision = result.revision};
         entry.known = true;
     } else if (_onSaveFailed) {

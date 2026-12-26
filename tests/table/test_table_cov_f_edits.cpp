@@ -201,3 +201,31 @@ TEST_CASE("a row moved while its edit is in flight settles under its new key", "
     CHECK(heard[0] == k2);
     CHECK(edits.modified(k2, "a"));
 }
+
+// Mutation: a refused commit's saved cells left as they were sent (the draft hides every later value of the server).
+TEST_CASE("a cell saved by one call of a refused row commit is saved", "[table][edits]") {
+    RowCommits c;
+    table::CellEdits edits{c.commit()};
+    edits.setDraft(k1, "a", "1", std::nullopt);
+    edits.setDraft(k1, "b", "2", std::nullopt);
+    edits.commitRow({.row = k1, .cells = {{.column = "a", .json = "1"}, {.column = "b", .json = "2"}}});
+    edits.columnsSaved(k1, {"a"});
+    c.done.at(0)(std::unexpected(std::vector<table::FieldError>{{.column = "b", .message = "no"}}));
+    CHECK(edits.modified(k1, "a"));
+    CHECK_FALSE(edits.error(k1, "a"));
+    CHECK(edits.error(k1, "b") == "no");
+    edits.rowFetched(k1);
+    CHECK_FALSE(edits.draft(k1, "a"));
+    CHECK(edits.draft(k1, "b") == "2");
+}
+
+// Mutation: a refusal's errors set on every cell sent, whatever it holds now (the new draft's own error is gone).
+TEST_CASE("a refusal leaves the error of a draft typed since it was sent", "[table][edits]") {
+    RowCommits c;
+    table::CellEdits edits{c.commit()};
+    edits.setDraft(k1, "a", "1", std::nullopt);
+    edits.commitRow({.row = k1, .cells = {{.column = "a", .json = "1"}}});
+    edits.setDraft(k1, "a", "1x", "not a number");
+    c.done.at(0)(std::unexpected(std::vector<table::FieldError>{{.column = "a", .message = "too small"}}));
+    CHECK(edits.error(k1, "a") == "not a number");
+}

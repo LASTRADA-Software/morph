@@ -150,6 +150,13 @@ public:
     /// @return Whether the sink showed it; `false` when none is set.
     bool notify(std::string const& text, std::string const& role) override;
 
+    /// @brief Sets what is called when a call was refused as `denied`, so the permitted actions held are out of date.
+    /// @param sink The callback; empty for none.
+    void setPermissionsSink(std::function<void()> sink);
+
+    /// @brief Calls the permissions sink if one is set.
+    void permissionsStale() override;
+
 private:
     Source* _source;
     SignInMapper _signIn;
@@ -161,6 +168,7 @@ private:
     std::function<void(BrowserFile const&)> _browserSaver;
     std::function<bool(std::string const&, std::string const&)> _notifySink;
     std::function<void(std::string const&)> _localeSink;
+    std::function<void()> _permissionsSink;
 };
 
 /// @brief What a client shell reports, and how it starts.

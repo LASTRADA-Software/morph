@@ -622,3 +622,20 @@ TEST_CASE("values: a Quantity decoded into another unit converts its exact value
     mass.units.at(1).num = 0;
     CHECK(decode(R"({"num":1,"den":1,"dp":3})", 1).empty());
 }
+
+// Mutation: check an epoch field against no bound (the server refuses what the form accepted).
+TEST_CASE("values: an epoch date is checked against the bounds of its number", "[forms-engine][values]") {
+    FieldSpec const day = field(R"({"type":"integer","x-widget":"epochDays","minimum":0,"maximum":10})");
+    REQUIRE(day.kind == morph::forms::FieldKind::EpochDate);
+    CHECK(error(morph::forms::encodeScalar(day, "1969-12-31", 0, plainContext())) == "below-minimum");
+    CHECK(error(morph::forms::encodeScalar(day, "1970-01-12", 0, plainContext())) == "above-maximum");
+    CHECK(json(morph::forms::encodeScalar(day, "1970-01-11", 0, plainContext())) == "10");
+}
+
+// Mutation: write the hint with a decimal point in every locale.
+TEST_CASE("values: the default placeholder is one the field accepts", "[forms-engine][values]") {
+    FieldSpec const mass = field(kMass, kMassDefs);
+    std::string const hint = morph::forms::defaultPlaceholder(mass, germanContext().locale);
+    CHECK(hint == "0,000");
+    CHECK(json(morph::forms::encodeScalar(mass, hint, 0, germanContext())) == R"({"num":0,"den":1000,"dp":3})");
+}

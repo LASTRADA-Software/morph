@@ -144,6 +144,9 @@ struct MORPH_API FilterMenuState {
     std::string count = "1";
     /// @brief Why the last Apply applied nothing; empty when it applied.
     std::string refusal;
+    /// @brief Whether the target has a filter the menu cannot show: `apply()` leaves it as it is until the user ticks
+    ///        a box or edits a condition.
+    bool unshown = false;
 
     /// @brief Memberwise equality.
     /// @param other The state to compare with.
@@ -181,15 +184,17 @@ template <typename Number>
 /// @return Days since 1970-01-01; nothing when it does not read.
 [[nodiscard]] MORPH_API std::optional<std::int64_t> dayOf(std::string_view text);
 
-/// @brief A date bucket's range, as days.
+/// @brief A date bucket's range in seconds. An end written as a day alone is that day's first second, or its last at
+/// the
+///        range's end, so a stored filter of days covers a date-time column's instants.
 /// @param operand The bucket's operand, `a..b`.
-/// @return Its first and last day; nothing when it does not read.
+/// @return Its first and last second since 1970-01-01T00:00:00Z; nothing when it does not read.
 [[nodiscard]] MORPH_API std::optional<std::pair<std::int64_t, std::int64_t>> rangeOf(std::string_view operand);
 
-/// @brief A range of days as a date bucket's operand.
-/// @param first    Its first day.
-/// @param last     Its last day.
-/// @param dateTime Whether the column holds date-times: its ends are `YYYY-MM-DDT00:00:00Z` and `…T23:59:59Z`.
+/// @brief A range as a date bucket's operand.
+/// @param first    Its first second.
+/// @param last     Its last second.
+/// @param dateTime Whether the column holds date-times: its ends are instants, `YYYY-MM-DDTHH:MM:SSZ`, and else days.
 /// @return `a..b`.
 [[nodiscard]] MORPH_API std::string rangeText(std::int64_t first, std::int64_t last, bool dateTime);
 
@@ -218,7 +223,7 @@ template <typename Number>
 /// The ranges are sorted by their first end; one inside another adds nothing, and two that touch (the next begins
 /// the day after the previous ends, or the second after on a date-time column) or overlap become one.
 /// @param ticked   The ticked buckets' operands, `a..b`, in any order.
-/// @param dateTime Whether the column holds date-times: its ends are `YYYY-MM-DDT00:00:00Z` and `…T23:59:59Z`.
+/// @param dateTime Whether the column holds date-times: its ends are instants, `YYYY-MM-DDTHH:MM:SSZ`.
 /// @return The ranges, ascending, as `a..b` operands; an operand that does not read is left out.
 [[nodiscard]] MORPH_API std::vector<std::string> mergeDateRanges(std::span<std::string const> ticked, bool dateTime);
 
@@ -286,6 +291,8 @@ struct FilterMenuHost {
     /// @brief Applies the user's filters: the rows', the held ones and `onFiltersChange`. Returns whether they were
     ///        applied; a refusal is the host's to show.
     std::function<bool(table::FilterSpec)> apply;
+    /// @brief Why the rows would refuse filters that hold too much, or nothing; empty for rows without bounds.
+    std::function<std::optional<std::string>(table::FilterSpec const&)> overBounds;
     /// @brief A gesture on the table: clears its status line's message.
     std::function<void()> touch;
     /// @brief The columns a values list reads while the menu is open; empty when it closes.
@@ -294,8 +301,9 @@ struct FilterMenuHost {
     reactive::Scheduler* scheduler = nullptr;
     /// @brief How long a search and a condition wait after the last edit.
     std::chrono::milliseconds debounce{250};
-    /// @brief The session's formatting: the values' texts, and the locale operands are typed in.
-    FormatContext format;
+    /// @brief The formatting in force when it is called: the values' texts, and the locale operands are typed in. Read
+    ///        each time, so a menu follows a change of language; empty formats with `FormatContext{}`.
+    std::function<FormatContext const&()> format;
     /// @brief The bound on one `oneOf` entry (`QueryLimits::maxSetValues`).
     std::size_t maxSetValues = 10'000;
     /// @brief The bound on one column's entries (`QueryLimits::maxEntries`).
@@ -414,7 +422,8 @@ public:
 
     /// @brief Applies the menu: a condition waiting for its debounce goes at once; otherwise the ticks are resolved,
     ///        every page of the values they reach asked for, and the side `planValueFilter` chooses is set. The menu
-    ///        closes once the filter is applied, and says in its note why when nothing is.
+    ///        closes once the filter is applied, and says in its note why when nothing is. A filter the menu cannot
+    ///        show stays as it is until something in the menu changed.
     void apply();
 
     /// @brief "Clear filter": removes the column's or the group's filter, and the menu's ticks and conditions.
@@ -464,7 +473,7 @@ private:
 
     // "all of them, each in a column" is offered while 2 or more values are ticked: below that the match line falls
     // back to its default.
-    static void leaveTogether(FilterMenuState& state);
+    void leaveTogether(FilterMenuState& state) const;
 
     // Whether a date bucket lies under a listed bucket that is ticked itself.
     [[nodiscard]] static bool underTicked(FilterMenuState const& state, std::size_t index);
@@ -472,7 +481,11 @@ private:
     // Whether a value's box shows ticked: the ticks' first state, then each operation that reaches it in order. A
     // search reaches every value the list holds while it is the list's own search, since the rows chose them; an
     // earlier search reaches the values whose text contains it, folded.
-    [[nodiscard]] static bool tickedNow(FilterMenuState const& state, table::DistinctValue const& value);
+    [[nodiscard]] bool tickedNow(FilterMenuState const& state, table::DistinctValue const& value) const;
+
+    // Puts a search into a request as the rows take it: a number without the locale's separators, and beside the text
+    // the values whose label contains it, since the list shows the label.
+    void seek(table::DistinctRequest& request, FilterMenuState const& state, std::string const& search) const;
 
     void readGroup(FilterMenuState& next, table::GroupFilter const& group) const;
 
@@ -484,14 +497,18 @@ private:
     template <typename F>
     void editCondition(F&& edit) {
         touch();
+        ++_applying;
         _state.mutate([&](FilterMenuState& state) {
             std::forward<F>(edit)(state);
             // Editing a condition leaves the values part: its ticks start again.
-            state.ticks = ValueTicks{.ticked = !dates(state) && !state.target.column.empty(),
-                                     .ops = {},
-                                     .blanks = state.blanks > 0 ? std::optional{!dates(state)} : std::nullopt};
+            state.ticks =
+                ValueTicks{.ticked = !dates(state) && !state.target.column.empty(),
+                           .ops = {},
+                           .blanks = state.blanks > 0 ? std::optional{!dates(state) && !state.target.column.empty()}
+                                                      : std::nullopt};
             state.dates.clear();
             state.refusal.clear();
+            state.unshown = false;
         });
         scheduleSend();
     }
@@ -541,11 +558,17 @@ private:
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): reads both condition lines into one filter.
     bool sendConditions();
 
+    // The host's formatting now.
+    [[nodiscard]] FormatContext const& format() const;
+
     reactive::Signal<FilterMenuState> _state;
     FilterMenuHost _host;
     reactive::TimerHandle _searchTimer;
     reactive::TimerHandle _sendTimer;
     std::uint64_t _serial = 0;
+    // The Apply whose values are being paged: closing, opening and every gesture on the ticks, the conditions or the
+    // match ends it, while the list's own requests do not.
+    std::uint64_t _applying = 0;
     /// Last, so it is the first to go: no reply or timer reaches a half-destroyed menu.
     async::CallbackScope _scope;
 };

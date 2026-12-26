@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <barrier>
@@ -15,6 +16,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#include "test_support.hpp"
 
 // Every case here installs a sink or reads the process-wide state, which a build
 // with MORPH_ENABLE_OBSERVABILITY=OFF does not have.
@@ -461,12 +464,16 @@ TEST_CASE("morph::observe: sinks are replaced and removed while threads emit", "
         threads.emplace_back([&stop] {
             while (!stop.load()) {
                 emitOne();
+                // An emitter that never lets go starves the installers where one thread runs at a time (memcheck).
+                std::this_thread::yield();
             }
         });
     }
+    // Fewer rounds where each costs that many times more: they explore the same interleavings.
+    int const rounds = std::max(1, 500 / morph::testing::timeoutScale());
     for (int i = 0; i < 2; ++i) {
         threads.emplace_back([&] {
-            for (int round = 0; round < 500; ++round) {
+            for (int round = 0; round < rounds; ++round) {
                 round % 5 == 4 ? morph::observe::setMetricSink(nullptr) : install();
             }
         });

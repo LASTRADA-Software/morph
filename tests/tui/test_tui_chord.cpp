@@ -176,3 +176,20 @@ TEST_CASE("tui chord: every chord the document loader accepts names a key the te
     // Ctrl+Tab, which is the workspace shell's.
     CHECK(accepted == ((keys.size() - 2) * 3) - 1);
 }
+
+// Mutation: compare the reported character alone (a terminal with the kitty protocol then never runs the chord).
+TEST_CASE("tui chord: Shift and a symbol matches the symbol a terminal reports for it", "[tui][chord]") {
+    CHECK(matchesChord("Ctrl+Shift+=", letter(U'+', Modifier::Ctrl)));
+    CHECK(matchesChord("Ctrl+Shift+=", letter(U'=', Modifier::Ctrl | Modifier::Shift)));
+    CHECK_FALSE(matchesChord("Ctrl+Shift+=", letter(U'=', Modifier::Ctrl)));
+    CHECK_FALSE(matchesChord("Shift+=", letter(U'+')));
+}
+
+// Mutation: pass the number pad's keys on as they are (Enter there submits nothing and picks nothing).
+TEST_CASE("tui chord: the number pad's keys are the main ones", "[tui][chord]") {
+    using morph::tui::detail::mainKey;
+    CHECK(mainKey(special(KeyCode::KpEnter)).key == KeyCode::Enter);
+    CHECK(mainKey(special(KeyCode::KpDown, Modifier::Shift)).key == KeyCode::Down);
+    CHECK(mainKey(special(KeyCode::KpDown, Modifier::Shift)).modifiers == Modifier::Shift);
+    CHECK(mainKey(special(KeyCode::Tab)).key == KeyCode::Tab);
+}

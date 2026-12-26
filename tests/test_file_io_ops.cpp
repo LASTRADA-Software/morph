@@ -460,3 +460,21 @@ TEST_CASE("morph::core::repairTornTail: a trimmed tail is reported with the byte
     CHECK(capture.warnings[0].starts_with("TestComponent: discarded 4 byte(s) of a torn trailing record in "));
     std::filesystem::remove(path);
 }
+
+#ifdef __linux__
+// Mutation: trust the end of the file the runtime reports (the bytes it never read are cut off as a torn record).
+TEST_CASE("morph::core::repairTornTail: a file that ends before its size is not truncated", "[file_io_ops]") {
+    // A sysfs file reports a page as its size and hands out fewer bytes, which is what a failed read looks like where
+    // the runtime reports it as the end of the file.
+    std::filesystem::path const shorter{"/sys/kernel/mm/transparent_hugepage/enabled"};
+    std::error_code error;
+    if (std::filesystem::file_size(shorter, error) < 1024 || error || !std::ifstream{shorter}) {
+        SKIP("no sysfs file to read");
+    }
+    morph::core::FileIoOps ioOps;
+    bool resized = false;
+    ioOps.resizeFile = [&resized](const std::filesystem::path&, std::uintmax_t, std::error_code&) { resized = true; };
+    morph::core::repairTornTail(ioOps, shorter, "TestComponent");
+    CHECK_FALSE(resized);
+}
+#endif

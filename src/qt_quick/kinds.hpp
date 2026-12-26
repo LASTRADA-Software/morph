@@ -127,10 +127,15 @@ public:
     void setValue(std::optional<morph::time::Timestamp> const& value) override;
     void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) override;
     void setPattern(std::string_view pattern) override;
+    void settleEdit(bool keep) override;
+    void startEdit(std::string_view text) override;
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] std::string shownText() const override;
 
 private:
+    /// @brief Reports the instant typed text names; nothing for text that names none.
+    /// @param typed The text.
+    void reportTyped(QString const& typed);
     /// @brief Shows @p text, unless the control already shows it, and the day it names as the calendar's.
     /// @param text  The text to show.
     /// @param force Whether to write it even when the control already shows it.
@@ -342,8 +347,8 @@ public:
     void setScale(double scale) override;
     void setRegions(std::vector<ui::ImageRegion> const& regions) override;
     void setSelectedRegion(std::string_view regionId) override;
-    void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
-    void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
+    void setOnRegion(std::function<void(std::string)> onRegion) override;
+    void setOnClick(ui::Action onClick) override;
     [[nodiscard]] std::string shownText() const override;
 
 private:
@@ -509,7 +514,7 @@ class OverlayImpl : public ContainerItemWidget<Interface> {
 public:
     OverlayImpl(Context& context, QString const& type, ui::ContainerWidget* parent, QVariantMap initial = {})
         : ContainerItemWidget<Interface>{context, type, parent, std::move(initial)} {}
-    ~OverlayImpl() override = default;
+    ~OverlayImpl() override { this->context().setOverlayOpen(*this, false); }
     OverlayImpl(OverlayImpl const&) = delete;
     OverlayImpl& operator=(OverlayImpl const&) = delete;
     OverlayImpl(OverlayImpl&&) = delete;
@@ -531,6 +536,7 @@ public:
     }
     void setOpen(bool open) override {
         if (this->read("shown").toBool() != open) {
+            this->context().setOverlayOpen(*this, open);
             this->call("show", open);
         }
     }
@@ -639,6 +645,11 @@ private:
     [[nodiscard]] std::vector<QQuickItem*> tabChain() const;
     void cycleFocus(bool forward);
     void focusCard();
+
+    /// The scrim and the card's common parent, laid over the window.
+    [[nodiscard]] QQuickItem* layerItem() const;
+    /// Gives the focus back when the spotlight closes in @p window.
+    void restoreFocus(QQuickWindow const* window);
 
     std::unique_ptr<Filter> _filter;
     std::optional<QString> _target;
@@ -907,6 +918,7 @@ public:
         std::function<void(std::size_t anchorRow, std::size_t focusRow, ui::SelectionChange)> handler) override;
     void setCounts(std::optional<std::int64_t> rows, std::size_t columns) override;
     void scrollToRow(std::size_t viewRow) override;
+    void setHighlightedRow(std::optional<std::size_t> viewRow) override;
     /// Throws std::logic_error when @p row is not one of this table's rows.
     void setCellColumn(ui::Widget& row, ui::Widget& cell, std::optional<std::size_t> column) override;
 
@@ -943,6 +955,9 @@ protected:
     void releasing(ItemBase& child) noexcept override;
 
 private:
+    /// Focuses the table when the window's focus item is @p inside or an item in it; nothing otherwise.
+    void takeFocusFrom(QQuickItem const* inside);
+    void passFocusOn(ItemBase const& leaving);
     /// Writes whether each row is selected by the requested keys.
     void mark() const;
     /// Writes whether @p row is selected, for a row whose key or kind was just told.
@@ -1082,6 +1097,8 @@ private:
     QVariantMap _loads;
     /// The columns with an accent, by column as text.
     QVariantMap _accents;
+    // Counts the times a cell was offered a detail anew.
+    int _detailTurn = 0;
     /// The columns with marks, by column as text.
     QVariantMap _marks;
     std::optional<std::size_t> _viewRow;

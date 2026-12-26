@@ -24,6 +24,7 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
+#include <morph/journal/action_log.hpp>
 #include <morph/session/session.hpp>
 #include <morph/util/json_write.hpp>
 #include <mutex>
@@ -189,8 +190,22 @@ inline std::atomic<std::int64_t>& timedClockMs() {
     return value;
 }
 
+/// While set, `NextTimedExpiry` waits before it answers, so a test can move the clock during an ask.
+inline std::atomic<bool>& timedAskHeld() {
+    static std::atomic<bool> value{false};
+    return value;
+}
+
+/// How many asks reached the model.
+inline std::atomic<int>& timedAsks() {
+    static std::atomic<int> value{0};
+    return value;
+}
+
 struct TimedModel {
     std::optional<::morph::time::DateTime> execute(NextTimedExpiry const& /*action*/) {
+        ++timedAsks();
+        static_cast<void>(::morph::testing::waitUntil([] { return !timedAskHeld().load(); }));
         auto const next = timedNextMs().load();
         if (next == 0) {
             return std::nullopt;
@@ -1720,6 +1735,50 @@ TEST_CASE("private_keys_kept_for_the_calling_connection", "[push][watch]") {
     CHECK_FALSE(theirs.front().records.front().keys.has_value());
 }
 
+// Mutation: take the calling connection for the writer whoever watches on it (the next person signed in there is sent
+// the keys of the one before).
+TEST_CASE("private_keys_stripped_for_the_person_who_signed_in_on_the_callers_connection", "[push][watch]") {
+    FanRig rig{std::chrono::milliseconds{0}, std::make_shared<FlipGuard>()};
+    auto const cid = rig.connect();
+    rig.watch(cid, records({"T_FanPrivate"}), "bob");
+    // Alice's action, admitted before bob signed in, finishes now.
+    rig.fanOut({::morph::effects::Changes{
+                   .records = {{.record = "T_FanPrivate", .keys = std::vector{glz::raw_json{"4"}}}}, .instances = {}}},
+               cid, "alice");
+    rig.flush();
+    auto const bodies = rig.wire(cid).changes();
+    REQUIRE(bodies.size() == 1U);
+    REQUIRE(bodies.front().records.size() == 1U);
+    CHECK_FALSE(bodies.front().records.front().keys.has_value());
+}
+
+// Mutation: fan out only what the call reported as a success (the change is committed, and no screen hears of it).
+TEST_CASE("a_change_the_journal_could_not_record_is_still_told", "[push][watch]") {
+    class FullLog final : public ::morph::journal::IActionLog {
+    public:
+        void append(::morph::journal::LogEntry /*entry*/) override { throw std::runtime_error("journal is full"); }
+        void flush() override {}
+        [[nodiscard]] std::vector<::morph::journal::LogEntry> entries(std::string_view /*key*/) const override {
+            return {};
+        }
+    };
+    FanRig rig{std::chrono::milliseconds{0}, nullptr, std::chrono::milliseconds{0},
+               [](::morph::backend::ServerConfig& config) {
+                   config.logProvider = [](std::string_view, std::string_view) { return std::make_shared<FullLog>(); };
+               }};
+    auto const caller = rig.connect();
+    auto const other = rig.connect();
+    rig.watch(other, records({"T_FanRow"}));
+    auto const made = ::morph::wire::decode(rig.server->handleInline(
+        ::morph::wire::encode(::morph::wire::makeRegister(std::string{kFanModel}, "journalled")), caller));
+    REQUIRE(made.kind == "ok");
+    CHECK(rig.execute(caller, made.modelId, "T_FanEdit", R"({"id":5})").kind == "err");
+    rig.flush();
+    auto const bodies = rig.wire(other).changes();
+    REQUIRE(bodies.size() == 1U);
+    CHECK(bodies.front().records.front().record == "T_FanRow");
+}
+
 // ── Coalescing: one connection's changes merged into one event ───────────────
 
 namespace {
@@ -1779,27 +1838,32 @@ TEST_CASE("burst_of_100_is_one_event", "[push][watch]") {
 }
 
 #ifdef __linux__
+namespace {
+
+/// While it lives, the process can open no descriptor. A timer's loop takes descriptors, and the open ones stay.
+struct NoDescriptors {
+    NoDescriptors() {
+        REQUIRE(::getrlimit(RLIMIT_NOFILE, &before) == 0);
+        rlimit none = before;
+        none.rlim_cur = 0;
+        REQUIRE(::setrlimit(RLIMIT_NOFILE, &none) == 0);
+    }
+    ~NoDescriptors() { restore(); }
+    NoDescriptors(NoDescriptors const&) = delete;
+    NoDescriptors& operator=(NoDescriptors const&) = delete;
+    NoDescriptors(NoDescriptors&&) = delete;
+    NoDescriptors& operator=(NoDescriptors&&) = delete;
+    void restore() const { ::setrlimit(RLIMIT_NOFILE, &before); }
+    rlimit before{};
+};
+
+}  // namespace
+
 // Mutation: open the window before the timer is made (the change waits for a timer that does not exist).
 TEST_CASE("a_change_is_sent_at_once_when_its_timer_cannot_be_made", "[push][watch]") {
     FanRig rig{std::chrono::milliseconds{0}, nullptr, ::morph::backend::ServerConfig{}.coalesceWindow};
     auto const cid = rig.connect();
     rig.watch(cid, records({"T_FanRow"}));
-    // The timer's loop takes descriptors: with a limit of zero no new one can be opened, and the open ones stay.
-    struct NoDescriptors {
-        NoDescriptors() {
-            REQUIRE(::getrlimit(RLIMIT_NOFILE, &before) == 0);
-            rlimit none = before;
-            none.rlim_cur = 0;
-            REQUIRE(::setrlimit(RLIMIT_NOFILE, &none) == 0);
-        }
-        ~NoDescriptors() { restore(); }
-        NoDescriptors(NoDescriptors const&) = delete;
-        NoDescriptors& operator=(NoDescriptors const&) = delete;
-        NoDescriptors(NoDescriptors&&) = delete;
-        NoDescriptors& operator=(NoDescriptors&&) = delete;
-        void restore() const { ::setrlimit(RLIMIT_NOFILE, &before); }
-        rlimit before{};
-    };
     {
         NoDescriptors const limited;
         rig.fanOut(rowBurst(1), cid);
@@ -2201,6 +2265,7 @@ struct TimedRig : FanRig {
                  }} {
         timedClockMs().store(1000);
         timedNextMs().store(0);
+        timedAskHeld().store(false);
     }
 
     /// Whether @p cid is told, within a bound, that `T_TimedRow` changed as a whole type.
@@ -2293,6 +2358,50 @@ TEST_CASE("an_action_on_the_record_moves_the_awaited_instant", "[push][watch][ti
 
     timedClockMs().store(2000);
     REQUIRE(rig.toldOfRow(cid, afterAction + 1));
+}
+
+// Mutation: forget the awaited instant when the model is asked again (an instant that comes during the ask is told to
+// nobody, and the model names only the one after it).
+TEST_CASE("an_instant_that_comes_while_the_model_is_asked_again_is_told", "[push][watch][time]") {
+    TimedRig rig;
+    timedNextMs().store(5000);
+    auto const cid = rig.connect();
+    rig.watch(cid, records({"T_TimedRow"}));
+    CHECK(rig.toldNothing(cid));
+
+    auto const asked = timedAsks().load();
+    timedAskHeld().store(true);
+    rig.fanOut(
+        {::morph::effects::Changes{.records = {{.record = "T_TimedRow", .keys = std::nullopt}}, .instances = {}}},
+        cid);
+    REQUIRE(::morph::testing::waitUntil([&] { return timedAsks().load() > asked; }));
+    std::size_t const before = rig.wire(cid).changes().size();
+    timedClockMs().store(5000);
+    timedNextMs().store(9000);  // what is next after the instant that has just come
+    std::this_thread::sleep_for(milliseconds{30});
+    timedAskHeld().store(false);
+    CHECK(rig.toldOfRow(cid, before + 1));
+}
+
+// Mutation: ignore every report at or before the last told instant (after the clock is set back, the true instant is
+// told to nobody).
+TEST_CASE("an_instant_is_told_again_when_the_clock_was_set_back_before_it", "[push][watch][time]") {
+    TimedRig rig;
+    timedNextMs().store(9000);
+    auto const cid = rig.connect();
+    rig.watch(cid, records({"T_TimedRow"}));
+    timedClockMs().store(9000);
+    REQUIRE(rig.toldOfRow(cid));
+
+    timedClockMs().store(1000);
+    rig.fanOut(
+        {::morph::effects::Changes{.records = {{.record = "T_TimedRow", .keys = std::nullopt}}, .instances = {}}},
+        cid);
+    std::this_thread::sleep_for(milliseconds{60});
+    rig.flush();
+    std::size_t const before = rig.wire(cid).changes().size();
+    timedClockMs().store(9000);
+    CHECK(rig.toldOfRow(cid, before + 1));
 }
 
 TEST_CASE("no_pending_instant_tells_nothing", "[push][watch][time]") {
@@ -2625,3 +2734,21 @@ TEST_CASE("a_refused_record_name_with_a_control_byte_reads_back_in_the_watch_rep
     REQUIRE(parsed);
     CHECK(parsed->refusedRecords == std::vector<std::string>{name});
 }
+
+#ifdef __linux__
+// Mutation: make the timer before the waiter is filed and let it throw (the completion never settles).
+TEST_CASE("a_drain_whose_deadline_timer_cannot_be_made_is_told_so", "[push][watch][limits]") {
+    ::morph::log::ScopedLoggerOverride const quiet{[](::morph::log::LogLevel, std::string_view) {}};
+    FanRig rig;
+    auto const replies = std::make_shared<std::atomic<int>>(0);
+    startGatedTouch(*rig.server, replies);
+    {
+        NoDescriptors const limited;
+        CHECK_THROWS(::morph::testing::awaitAnswer(
+            [&](auto& owner) { return rig.server->drainedWithin(std::chrono::seconds{5}, owner); }));
+    }
+    fanGate().release();
+    CHECK(::morph::testing::awaitAnswer(
+        [&](auto& owner) { return rig.server->drainedWithin(std::chrono::seconds{5}, owner); }));
+}
+#endif

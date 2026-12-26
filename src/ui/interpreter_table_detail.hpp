@@ -11,6 +11,7 @@
 #include <morph/table/selection.hpp>
 #include <morph/table/state_store.hpp>
 #include <morph/table/view_change.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/table_config.hpp>
 #include <morph/ui/table_dialogs.hpp>
@@ -233,6 +234,9 @@ struct TableConfig {
     std::function<bool(table::FilterSpec const&)> setFilters;
     /// Whether the document binds the filters: a user's change runs `onFiltersChange` and is neither held nor saved.
     bool filtersBound = false;
+    /// An element of a shown cell of the row of a canonical key, by its id: what a cell menu's or an activation's
+    /// commands name of a cell's content. Empty for a table without cells of its own.
+    std::function<ElementState*(std::string const& rowKey, std::string_view element)> rowElement;
     /// The rows a filter menu's values are asked of.
     std::function<TableRows*()> rows;
     /// A column as a filter menu edits it, by id: its kind, its display and its units; none for a column that is not
@@ -251,6 +255,8 @@ struct TableConfig {
     /// Gathers the rows of these keys, by the column ids given, each cell as the table shows it; a key the rows do
     /// not have is left out. Set by each mount, with what it shows.
     std::function<void(std::vector<Key>, std::vector<std::string> const&, CopyDone)> gather;
+    /// Copies a selection of cells, with a first line of labels when asked; `false` leaves the copy to the rows.
+    std::function<bool(bool headers)> copyCells;
     /// A held row's cell, by the row's key and the column's id; none while the rows do not hold the row, and empty for
     /// a table whose cells have no menu. Set by each mount, with what it shows.
     std::function<std::optional<HeldCell>(Key const&, std::string const&)> heldCell;
@@ -269,6 +275,8 @@ struct TableConfig {
     /// "Shared views"; a stored `view` names one of the user's own.
     std::optional<std::string> savedView;
     bool viewShared = false;
+    /// Raised by each view applied and each change of the views sent: an answer to an earlier one names no view.
+    std::uint64_t viewTurn = 0;
     /// The table's saved views, which the table's element holds beside this; null for a table that keeps no state.
     TableViews* views = nullptr;
     /// The description a saved view is fitted to, as a stored state is; none while the table has none.
@@ -341,6 +349,27 @@ private:
 /// The layout a table holds now: the document's, when it binds one, else the table's own. Tracked.
 [[nodiscard]] std::optional<table::ColumnLayoutValue> layoutNow(TableConfig const& config);
 
+/// The units each shown column of a model's table is drawn in: the registry's, in the display unit the layout of now
+/// chooses. Reading a column's tracks the layout, so its cells follow a choice.
+class ColumnUnits {
+public:
+    explicit ColumnUnits(TableConfig const& config) : _config{&config} {}
+
+    /// Adds the next column.
+    void add(table::UnitRegistry const* units, std::string columnId) {
+        _columns.emplace_back(units, std::move(columnId));
+    }
+
+    /// The units of the column at `index`.
+    [[nodiscard]] DisplayUnits at(std::size_t index) const;
+
+private:
+    TableConfig const* _config;
+    std::vector<std::pair<table::UnitRegistry const*, std::string>> _columns;
+    // A bound layout, read once per value.
+    mutable std::optional<std::pair<Value, std::optional<table::ColumnLayoutValue>>> _bound;
+};
+
 /// Draws a filter button on each column a filter menu edits.
 /// @param config  The table's configuring, whose `filterTarget` says which columns filter.
 /// @param columns The mount's columns, in the order of `config.columns`.
@@ -354,6 +383,7 @@ struct ModelTable {
     explicit ModelTable(reactive::Runtime& runtime)
         : version{runtime, 0},
           resets{runtime, 0},
+          relocate{runtime, 0},
           revision{runtime, std::string{}},
           instance{runtime, 0},
           highlight{runtime, std::nullopt},
@@ -412,6 +442,12 @@ struct ModelTable {
     reactive::Signal<std::uint64_t> version;
     /// Bumped on every reset of the rows (a new query): a row found by key is located again.
     reactive::Signal<std::uint64_t> resets;
+    /// Raised when the rows load again after the highlighted key's lookup failed: it is looked up again.
+    reactive::Signal<std::uint64_t> relocate;
+    /// Whether the last lookup of the highlighted key failed, which says nothing of the row.
+    bool locateFailed = false;
+    /// How many row edits were sent, which names each one's hold on the refetches.
+    std::uint64_t editsSent = 0;
     /// The held description's revision; empty while none is held.
     reactive::Signal<std::string> revision;
     /// Bumped when the model's alias names another instance: the table is mounted again over that one's rows.
@@ -461,6 +497,9 @@ struct ModelTable {
     /// are fixed; and whether it is the stored one, fitted and reported as stored state is.
     std::optional<table::FilterSpec> heldFilter;
     bool heldStored = false;
+    /// Whether a stored state is in use that no description has fitted yet: the first one fits it and reports what it
+    /// drops of its filters.
+    bool storedUnfitted = false;
     /// Whether the user set the filter through the table's own gestures: a held literal or stored filter does not
     /// replace it.
     bool userFiltered = false;
@@ -471,6 +510,9 @@ struct ModelTable {
     std::function<void(std::string_view)> onMissing;
     /// The row scopes `onActivate` runs in, by the row's canonical key.
     std::map<std::string, std::weak_ptr<RtScope>, std::less<>> rowScopes;
+    /// The scopes of the cells with content of their own, and how many were kept when the gone ones were last dropped.
+    std::vector<std::weak_ptr<RtScope>> cellScopes;
+    std::size_t cellScopesKept = 64;
     /// The table's saved views; none without persistence.
     std::unique_ptr<TableViews> views;
     /// The calls of the table's model alias: what the table's own edits are sent through, and a choice's options
@@ -481,6 +523,10 @@ struct ModelTable {
     std::unique_ptr<table::CellEdits> edits;
     /// The mounted table's cells as a grid, while an editable table is mounted.
     std::weak_ptr<ModelGridSource> editGrid;
+    /// Closes an editor open on a row that is gone; set while the grid is mounted.
+    std::function<void(std::span<table::RowId const>)> gridGone;
+    /// The edits the grid held unsent when a new description took it down, for the one mounted next.
+    ModelGridSource::Unsent unsent;
     /// The focused cell's error while an editable table is mounted, which the status line shows when it has no
     /// message of its own. Tracked.
     std::function<std::string()> focusedError;
@@ -679,6 +725,8 @@ struct RowsTable {
     bool elementOwn = false;
     std::shared_ptr<ValueRowsSource> source;
     std::shared_ptr<EngineRows> engine;
+    /// The units the engine reads quantities with: the screen's and those the rows brought.
+    std::shared_ptr<table::UnitRegistry const> registry;
     std::shared_ptr<PageRows> rows;
     /// The summary rows over the page's entries, which the mount is handed in their place; null with no summaries.
     std::shared_ptr<SummaryRows> summaries;
@@ -697,6 +745,9 @@ struct RowsTable {
     /// The persisted state's key, and the states it is loaded from and saved to; none without persistence.
     std::optional<table::TableStateKey> stateKey;
     TableStates* states = nullptr;
+    /// A stored filter on a column whose kind no row has told yet, applied once one has. Until then the state saves
+    /// it with what it carries.
+    std::optional<table::FilterSpec> heldFilter;
     /// Whether the rows are held back for the stored state; whether they are let through once the engine settles.
     bool waiting = false;
     bool releasing = false;
@@ -813,7 +864,8 @@ struct SortKey {
 ///        assigns the rows.
 /// @param table   The table.
 /// @param runtime The screen's runtime.
-void startRowsEngine(RowsTable& table, reactive::Runtime& runtime);
+std::expected<void, table::TableError> startRowsEngine(RowsTable& table, reactive::Runtime& runtime,
+                                                       ValueList const& rows);
 
 /// @brief The columns a table over `rows` keeps in use: those a sort, filters and an open values list read, each once.
 /// @param table  The table, whose declared groups and open list are read.

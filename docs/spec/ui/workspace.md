@@ -121,6 +121,9 @@ reload that asks first when the tab is dirty.
 new screen that was closed before the old one answered. Until the close is answered, the new screen is a tab beside the
 old one.
 
+**The replaced screen is destroyed in a later task**, since the command that replaced it may still be running in it.
+Until then it is out of the workspace, and nothing it does reaches the host.
+
 ## Closing
 
 - `close(index, done)`, `closeOthers(index, done)`, `closeAll(done)` and `closeSaved(done)` (the tabs without
@@ -132,14 +135,17 @@ old one.
   recently used of the rest is shown.
 - Ctrl+W closes the active tab.
 
+The drafts of an overlay opened from a tab count as the tab's: `dirtyTabs` and the question before closing name them.
+
 ## Switching
 
 - `activate(index)` shows a tab, keeps exactly its page visible and makes it the most recently used. A user's pick on
   the bar does the same.
 - `next()` (Ctrl+Tab) and `previous()` (Ctrl+Shift+Tab) walk the tabs in most-recently-used order. Repeated presses
   walk the order as it was at the first of them, so the user can reach every tab; any other activation starts a new
-  walk. The bar takes the three chords through `Widget::setKeys`; a document cannot declare them (`document.hpp`
-  refuses reserved chords at load).
+  walk. After a chord the focus goes to the page now shown, or to the bar when nothing in it takes the focus, so the
+  next chord reaches the bar again. The bar takes the three chords through `Widget::setKeys`; a document cannot declare
+  them (`document.hpp` refuses reserved chords at load).
 
 ## The head row
 
@@ -245,6 +251,8 @@ re-keyed without any action: `open` reads each tab's identity from its handle wh
     order. Skipped: an unknown screen, a param that no longer parses, and an unavailable entry. The `fallback`
     opens when none did.
   - Any other `start` is the screen id to open.
+
+What `onRecord` throws is logged: the record is the application's and the tab opens without it.
 
 ## Overlays
 

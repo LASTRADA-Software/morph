@@ -253,7 +253,16 @@ void Backend::focusFirst() {
     auto const* const focused = context.screen->focusedComponent();
     auto* const dialog = detail::activeDialog(context);
     bool const onFrame = dialog != nullptr && focused == &dialog->host();
-    if (focused == nullptr || onFrame) {
+    // A widget that no longer takes the focus (a slot whose content fits, a strip of tabs that was hidden) gives it to
+    // the first widget in it that does, else to the next one.
+    auto const refused = [&context] {
+        auto* const holder = context.ownerOf(context.screen->focusedComponent());
+        return holder != nullptr && holder->actionable() && !holder->wantsFocus() ? holder : nullptr;
+    };
+    if (auto* const holder = refused()) {
+        holder->takeFocus();
+    }
+    if (focused == nullptr || onFrame || refused() != nullptr) {
         focusNext();
     }
 }

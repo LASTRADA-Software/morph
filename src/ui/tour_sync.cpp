@@ -95,7 +95,7 @@ void TourSync::list(std::function<void(bool offered)> done) {
                 _offered = true;
                 _retry = false;
                 if (_session != nullptr) {
-                    _session->addExtraWatch(std::string{kTourRecord});
+                    _session->addExtraWatch(std::string{kTourRecord}, [this] { relist(); });
                 }
             }
             listed(*answer);

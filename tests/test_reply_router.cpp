@@ -135,3 +135,13 @@ TEST_CASE("settleExecuteReply: a timeout reply is a TimeoutError, and an empty f
         CHECK(std::string{exc.what()} == "malformed reply");
     }
 }
+
+// Mutation: compare the message alone (the model's refusal is taken for the server's timeout, and its code is lost).
+TEST_CASE("classifyExecuteReply: a refusal whose message is the timeout's is a refusal", "[backend][reply_router]") {
+    morph::wire::Envelope env;
+    env.kind = "err";
+    env.message = std::string{morph::wire::kExecuteTimeoutMessage};
+    env.refusal.emplace();
+    env.refusal->code = "app.pump.timeout";
+    CHECK(classifyExecuteReply(env) == ExecuteReplyKind::Error);
+}

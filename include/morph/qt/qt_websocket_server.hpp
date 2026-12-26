@@ -49,6 +49,10 @@ struct QtWebSocketServerConfig {
     /// A message over the cap and up to twice it is answered with an `err` reply. Qt is
     /// told to refuse anything larger, so such a message closes the connection with
     /// close code 1009 while it arrives, before the server buffers it whole.
+    ///
+    /// The framework's own clients send a file in chunks of about 345 KiB and a table's state in parts of 1 MiB, and
+    /// do not cut them to this cap: `listen()` warns of one below 2 MiB, with which an upload, a dictated clip or a
+    /// saved table can close the connection it is sent on.
     std::size_t maxMessageBytes = ::morph::wire::kMaxEnvelopeBytes;
 
     /// @brief Per-connection token-bucket rate limit, in messages per second. `0` = unbounded.
@@ -86,11 +90,11 @@ struct QtWebSocketServerConfig {
     /// @brief Time a frame handed to a connection may stay unwritten before
     ///        the connection is closed. `0` = disabled.
     ///
-    /// A peer that stops reading leaves the oldest frame queued on its socket;
-    /// once that frame is older than this, the socket is aborted, so the
-    /// connection is retired — its models reclaimed, its events no longer
-    /// written — instead of holding frames it will never read. The same bound,
-    /// with the same default, as `morph::net::SocketServerConfig::sendTimeout`.
+    /// A peer that stops reading leaves the oldest frame queued on its socket; once bytes have waited this long and
+    /// none of them has been written, the socket is aborted, so the connection is retired — its models reclaimed, its
+    /// events no longer written — instead of holding frames it will never read. Every write starts the time anew, so a
+    /// peer that reads slowly keeps its connection. The pongs QWebSocket sends by itself count too, checked by the
+    /// housekeeping sweep. The same bound, with the same default, as `morph::net::SocketServerConfig::sendTimeout`.
     std::chrono::milliseconds sendTimeout{30000};
 
     /// @brief Address `listen()` binds to. Default `QHostAddress::LocalHost`.
@@ -129,15 +133,16 @@ struct QtWebSocketServerConfig {
 /// the constructor, and `cfg.allowPlaintextExposure` is `false`. See
 /// `QtWebSocketServerConfig` and security.md's "Transport security" section.
 ///
-/// @par Server-initiated events
-/// Each connection is handed to `RemoteServer::setConnectionWriter` as it is
-/// accepted, so `RemoteServer::post` reaches it. Every frame the server writes
-/// to a connection, replies and events alike, counts toward that connection's
-/// backlog by the size of its encoded envelope until the socket has written
-/// it; when the backlog falls below `backend::kEventBacklogLow`, the server is
-/// told through `RemoteServer::connectionDrained`. A connection whose oldest
-/// unwritten frame is older than `QtWebSocketServerConfig::sendTimeout` is
+/// @par Server-initiated events Each connection is handed to `RemoteServer::setConnectionWriter` as
+/// it is accepted, so `RemoteServer::post` reaches it. Every frame the server writes to a
+/// connection, replies and events alike, counts toward that connection's backlog by the size of its
+/// encoded envelope until the socket has written it; when the backlog falls below
+/// `backend::kEventBacklogLow`, the server is told through `RemoteServer::connectionDrained`. A
+/// connection with unwritten bytes that writes none for `QtWebSocketServerConfig::sendTimeout` is
 /// aborted.
+///
+/// @par Failed accepts A connection that cannot be accepted, for want of a descriptor or because
+/// its peer has gone, is logged at `warn`, and the server accepts again 50 ms later.
 ///
 /// @par Usage
 /// Call `listen()` to start accepting connections, and `port()` to discover the
@@ -294,6 +299,13 @@ private:
         QPointer<QSslSocket> tls;
 #endif
 
+        /// @brief Last time the socket wrote bytes; `sendTimeout` counts from the later of this and the moment the
+        ///        waiting bytes were handed over.
+        std::chrono::steady_clock::time_point lastProgress;
+
+        /// @brief Since when the housekeeping sweep has found bytes pending; empty while it finds none.
+        std::optional<std::chrono::steady_clock::time_point> pendingSince;
+
         /// @brief One-shot timer enforcing `sendTimeout` on the oldest
         ///        unwritten frame; `nullptr` if `sendTimeout == 0`.
         QTimer* sendTimer = nullptr;
@@ -355,10 +367,30 @@ private:
     /// @param state The connection.
     void armSendTimer(ClientState& state) const;
 
-    /// @brief Aborts @p socket if its oldest unwritten frame has outlived
-    ///        `sendTimeout`; otherwise re-arms the timer.
+    /// @brief Aborts @p socket if its oldest unwritten frame has waited out `sendTimeout` without progress; otherwise
+    ///        re-arms the timer.
     /// @param socket The connection's socket.
     void onSendTimer(QWebSocket* socket);
+
+    /// @brief When @p state's connection is to be aborted for bytes waiting since @p waitingSince.
+    /// @param state        The connection.
+    /// @param waitingSince When the bytes were handed over.
+    /// @return `sendTimeout` after the later of that and the last write.
+    [[nodiscard]] std::chrono::steady_clock::time_point sendDue(
+        ClientState const& state, std::chrono::steady_clock::time_point waitingSince) const;
+
+    /// @brief Aborts a connection whose peer does not read, with a log line.
+    /// @param socket The connection's socket.
+    /// @param state  Its state; may be gone when this returns.
+    void abortUnread(QWebSocket* socket, ClientState const& state) const;
+
+    /// @brief Whether the housekeeping sweep has anything to check.
+    /// @return True with an `idleTimeout` or a `sendTimeout`.
+    [[nodiscard]] bool sweeps() const;
+
+    /// @brief Logs a failed accept and accepts again shortly after.
+    /// @param error The socket error.
+    void onAcceptError(QAbstractSocket::SocketError error);
 
     /// @brief Bytes @p state's socket stack still holds unsent: the
     ///        `QWebSocket`'s own, plus, over TLS, the ciphertext not yet sent.
@@ -386,7 +418,8 @@ private:
     ///         the bucket was empty (the frame must be dropped).
     bool consumeToken(ClientState& state) const;
 
-    /// @brief Qt slot: periodic sweep that closes any connection idle past `idleTimeout`.
+    /// @brief Qt slot: periodic sweep that closes any connection idle past `idleTimeout`, and aborts one whose
+    ///        pending bytes have made no progress for `sendTimeout`.
     Q_SLOT void onHousekeepingTick();
 
     ::morph::backend::RemoteServer& _server;
@@ -395,6 +428,8 @@ private:
     QWebSocketServer _wsServer;
     std::unordered_map<QWebSocket*, ClientState> _clients;
     QTimer _housekeepingTimer;
+    // `closeGracefully` has begun: a failed accept is not retried.
+    bool _acceptingEnded = false;
 };
 
 }  // namespace morph::qt

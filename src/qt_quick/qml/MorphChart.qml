@@ -41,6 +41,10 @@ MorphWidget {
         root.scheme.chart3, root.scheme.chart4, root.scheme.neutral, root.scheme.info, root.scheme.success,
         root.scheme.warn, root.scheme.error]
     onInksChanged: canvas.requestPaint()
+    // The font and the units, which a canvas does not follow either.
+    readonly property string metrics: [Theme.bodyFont.family, Theme.bodyFont.weight, Theme.bodyPixels, Theme.unitWidth,
+                                       Theme.unitHeight].join(" ")
+    onMetricsChanged: canvas.requestPaint()
 
     // A series' colour, in token order.
     function seriesColor(index: int): color {
@@ -103,6 +107,16 @@ MorphWidget {
             ctx.stroke()
         }
 
+        // `text`, or as much of it as fits `room` with an ellipsis.
+        function cut(ctx: var, text: string, room: real): string {
+            if (ctx.measureText(text).width <= room)
+                return text
+            const letters = Array.from(text)
+            while (letters.length > 0 && ctx.measureText(letters.join("") + "…").width > room)
+                letters.pop()
+            return letters.join("") + "…"
+        }
+
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
@@ -130,9 +144,25 @@ MorphWidget {
             for (const series of data.series)
                 for (const point of series.points)
                     hasXLabels = hasXLabels || point.xLabel !== ""
-            const legend = data.series.length >= 2
+            // The legend's lines: a series starts a new one where its label no longer fits, and a label longer than a
+            // whole line is cut with an ellipsis.
+            const legendLines = []
+            if (data.series.length >= 2) {
+                const room = Math.max(0, width - unitW - gutter)
+                let used = Infinity
+                for (let index = 0; index < data.series.length; ++index) {
+                    const text = canvas.cut(ctx, data.series[index].label, room - 3 - unitW)
+                    const wide = 3 + unitW + ctx.measureText(text).width
+                    if (used + wide > room) {
+                        legendLines.push([])
+                        used = 0
+                    }
+                    legendLines[legendLines.length - 1].push({"index": index, "text": text, "x": used})
+                    used += wide + unitW
+                }
+            }
             const top = (data.yLabel !== "" ? unitH : 0) + unitH / 2
-            const bottom = height - (hasXLabels ? unitH : 0) - (legend ? unitH : 0) - unitH / 2
+            const bottom = height - (hasXLabels ? unitH : 0) - legendLines.length * unitH - unitH / 2
             const left = gutter
             const right = width - unitW
             if (right <= left || bottom <= top)
@@ -403,6 +433,11 @@ MorphWidget {
                                 text: point.xLabel,
                                 half: ctx.measureText(point.xLabel).width / 2 + unitW / 2
                             })
+                // A label at either end stands inside the canvas, whose edge would cut it.
+                for (const label of labels) {
+                    const half = label.half - unitW / 2
+                    label.x = Math.max(half, Math.min(label.x, width - half))
+                }
                 labels.sort((a, b) => a.x - b.x)
                 const newest = labels[labels.length - 1]
                 const y = bottom + unitH
@@ -418,24 +453,23 @@ MorphWidget {
             }
 
             // The legend: each series' shape beside its label.
-            if (legend) {
-                const y = height - unitH / 2
-                let x = left
+            for (let row = 0; row < legendLines.length; ++row) {
+                const y = height - unitH / 2 - (legendLines.length - 1 - row) * unitH
                 ctx.textAlign = "left"
-                for (let index = 0; index < data.series.length; ++index) {
-                    ctx.fillStyle = root.seriesColor(index)
-                    const style = data.series[index].style
+                for (const entry of legendLines[row]) {
+                    const x = left + entry.x
+                    ctx.fillStyle = root.seriesColor(entry.index)
+                    const style = data.series[entry.index].style
                     if (style === 1 || style === 2) {
                         ctx.fillRect(x, y - 0.4 * unitH, unitW, 0.8 * unitH)
                     } else if (style === 3) {
-                        ctx.strokeStyle = root.seriesColor(index)
+                        ctx.strokeStyle = root.seriesColor(entry.index)
                         ctx.lineWidth = 1
                         ctx.strokeRect(x + 0.5, y - 0.4 * unitH, unitW - 1, 0.8 * unitH)
                     } else
-                        marker(ctx, index, x + 3, y)
+                        marker(ctx, entry.index, x + 3, y)
                     ctx.fillStyle = root.scheme.text
-                    ctx.fillText(data.series[index].label, x + 3 + unitW, y)
-                    x += 3 + 2 * unitW + ctx.measureText(data.series[index].label).width
+                    ctx.fillText(entry.text, x + 3 + unitW, y)
                 }
             }
         }

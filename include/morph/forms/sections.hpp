@@ -192,7 +192,7 @@ public:
                       "SectionSet::set<>: the field's action is not a section of this group");
         note("SectionSet::set");
         std::get<A>(_drafts).*FieldPtr = std::move(value);
-        if (::morph::model::ActionValidator<A>::ready(std::get<A>(_drafts))) {
+        if (::morph::model::detail::readyWhenPrepared(std::get<A>(_drafts))) {
             fire<A>(std::get<A>(_drafts));
         }
     }
@@ -304,8 +304,9 @@ private:
                       this->template captureResult<A>(submitted, result);
                   })
             .onError(_callbacks, [this](const std::exception_ptr& err) {
-                if (_onError) {
-                    _onError(err);
+                // A copy: the callback may destroy this set, and with it the function it runs from.
+                if (auto const report = _onError) {
+                    report(err);
                 } else {
                     logUnhandledError(::morph::model::ActionTraits<A>::typeId(), err);
                 }

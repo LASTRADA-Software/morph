@@ -748,7 +748,7 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
             .points = chartPoints(*part, scope, bindings, unit, kinds, xScale, yScale),
         });
     }
-    std::vector<detail::ChartRawLine> const lines = chartLines(node, scope, bindings, unit, yScale);
+    std::vector<detail::ChartRawLine> lines = chartLines(node, scope, bindings, unit, yScale);
     std::vector<detail::ChartRawTick> givenTicks = chartYTicks(node, scope, bindings, unit, yScale);
     std::vector<detail::ChartRawBand> bands = chartBands(node, scope, bindings, unit, yScale);
     detail::ChartRawXMarks xMarks = chartXMarks(node, scope, bindings, kinds, xScale);
@@ -811,6 +811,8 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     auto const inside = [&range](math::Rational const& value) {
         return !(value < range.low) && !(range.high < value);
     };
+    // A line beyond a fixed end is not drawn, as a tick is not, and does not count as part of the scale.
+    std::erase_if(lines, [&inside](detail::ChartRawLine const& line) { return !inside(line.value); });
     data.yMin = yAt(range.low);
     data.yMax = yAt(range.high);
     if (!node.partList("yTicks").empty()) {
@@ -927,14 +929,17 @@ namespace {
 /// A summary cell's text: by the column's places when it has them and the value is a number, else the value's own
 /// text; empty for `null` (a `mean` of no rows).
 [[nodiscard]] std::string summaryText(Value const& value, std::optional<std::uint32_t> places,
-                                      FormatContext const& format) {
+                                      table::ColumnDisplay display, FormatContext const& format) {
     if (value.isNull()) {
         return {};
     }
     bool const number = value.asInt() != nullptr || value.asDecimal() != nullptr || value.asQuantity() != nullptr;
-    if (places && number) {
-        table::ColumnDisplay display;
-        display.decimals = places;
+    if (number && (places || !(display == table::ColumnDisplay{}))) {
+        if (!display.decimals) {
+            display.decimals = places;
+        }
+        // A total is no cell's value: a label for one would misname it.
+        display.labels.clear();
         table::TableColumn const kind = columnFor(value, display);
         return formatCell(cellOfRecord(&value, kind, nullptr), kind, format);
     }
@@ -1103,7 +1108,7 @@ TableRowLook ScreenCore::summaryLook(DocNode const& table, LowerCtx const& ctx, 
     // The part's label names the row; a row with none is named by its key.
     if (DocNode const* const part = summaryPartOf(table, record)) {
         if (ExprPtr const label = part->prop("label")) {
-            look.label = Prop<std::string>{textOf(once(ctx, label), ctx.scope->formatting())};
+            look.label = bindProp<std::string>(ctx, label, std::string{}, stringOf);
         }
     }
     return look;
@@ -1121,7 +1126,10 @@ std::string ScreenCore::gridSummaryText(DocNode const& part, LowerCtx const& ctx
         return {};
     }
     auto const places = held.places.find(column);
-    return summaryText(*value, places == held.places.end() ? std::nullopt : places->second, ctx.scope->formatting());
+    auto const display = held.displays.find(column);
+    return summaryText(*value, places == held.places.end() ? std::nullopt : places->second,
+                       display == held.displays.end() ? table::ColumnDisplay{} : display->second,
+                       ctx.scope->formatting());
 }
 
 // The rows a grid with summaries or a group is mounted over: the decorator's, a data row's cell as the grid draws it,
@@ -1165,62 +1173,96 @@ TableSource ScreenCore::summarySource(DocNode const& part, LowerCtx const& ctx, 
 
 // NOLINTBEGIN(misc-no-recursion): an expression nests its arguments and fields, and a node its children; the walks
 // follow them.
-void ScreenCore::ownQueriesOf(ExprPtr const& expr, RtScope const& scope, BoundaryRuntime& boundary,
-                              std::set<std::string, std::less<>>& seen) {
+bool ScreenCore::ownNested(std::string const& name, bool letsToo, QueryWalk& walk) {
+    auto const declares = [&name](auto const& declarations) {
+        return std::ranges::any_of(declarations, [&name](auto const& declared) { return declared.name == name; });
+    };
+    for (std::size_t level = walk.nested.size(); level > 0; --level) {
+        ScopeDecl const& inner = *walk.nested.at(level - 1);
+        auto const let = std::ranges::find(inner.lets, name, &LetDecl::name);
+        if (let != inner.lets.end()) {
+            if (letsToo && walk.seenLets.insert(&*let).second) {
+                // The let reads its own scope and those around it, not the ones inside.
+                std::vector<ScopeDecl const*> const around = walk.nested;
+                walk.nested.resize(level);
+                ownQueriesOf(let->value, walk);
+                walk.nested = around;
+            }
+            return true;
+        }
+        if (declares(inner.queries) || declares(inner.state) || declares(inner.mutations) ||
+            std::ranges::contains(inner.checks, name, &CheckDecl::id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ScreenCore::ownQueriesOf(ExprPtr const& expr, QueryWalk& walk) {
     if (!expr) {
         return;
     }
+    bool const ref = expr->kind == ExprKind::Ref;
     bool const control = expr->kind == ExprKind::Query || expr->kind == ExprKind::Pending ||
                          expr->kind == ExprKind::Error || expr->kind == ExprKind::ErrorKind ||
                          expr->kind == ExprKind::Refusal;
-    if (control || expr->kind == ExprKind::Ref) {
-        NameRef const* const found = scope.find(expr->name);
-        if (found != nullptr && found->category == NameCategory::Query && seen.insert(expr->name).second) {
-            boundary.queries.push_back(found->query);
+    if ((control || ref) && !ownNested(expr->name, ref, walk)) {
+        NameRef const* const found = walk.scope->find(expr->name);
+        if (found != nullptr && found->category == NameCategory::Query && walk.seen.insert(expr->name).second) {
+            walk.boundary->queries.push_back(found->query);
         }
-        if (expr->kind == ExprKind::Ref && found != nullptr && found->category == NameCategory::Let &&
-            seen.insert("let:" + expr->name).second) {
-            ownQueriesOf(found->letExpr, scope, boundary, seen);
+        if (ref && found != nullptr && found->category == NameCategory::Let &&
+            walk.seen.insert("let:" + expr->name).second) {
+            std::vector<ScopeDecl const*> const around = std::exchange(walk.nested, {});
+            ownQueriesOf(found->letExpr, walk);
+            walk.nested = around;
         }
     }
     for (ExprPtr const& arg : expr->args) {
-        ownQueriesOf(arg, scope, boundary, seen);
+        ownQueriesOf(arg, walk);
     }
     for (auto const& [name, field] : expr->fields) {
         static_cast<void>(name);
-        ownQueriesOf(field, scope, boundary, seen);
+        ownQueriesOf(field, walk);
     }
 }
 
-void ScreenCore::ownQueries(DocNode const& node, RtScope const& scope, BoundaryRuntime& boundary,
-                            std::set<std::string, std::less<>>& seen) {
+void ScreenCore::ownQueries(DocNode const& node, QueryWalk& walk) {
     if (node.kind == "boundary") {
         return;
     }
+    if (node.scope) {
+        walk.nested.push_back(&*node.scope);
+    }
     for (auto const& [key, expr] : node.props) {
         static_cast<void>(key);
-        ownQueriesOf(expr, scope, boundary, seen);
+        ownQueriesOf(expr, walk);
     }
     for (auto const& [key, nodes] : node.children) {
         static_cast<void>(key);
         for (DocNodePtr const& child : nodes) {
-            ownQueries(*child, scope, boundary, seen);
+            ownQueries(*child, walk);
         }
     }
     for (auto const& [key, parts] : node.parts) {
         static_cast<void>(key);
         for (DocNodePtr const& part : parts) {
-            ownQueries(*part, scope, boundary, seen);
+            ownQueries(*part, walk);
         }
+    }
+    if (node.scope) {
+        walk.nested.pop_back();
     }
 }
 // NOLINTEND(misc-no-recursion)
 
 Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
     auto const boundary = std::make_shared<BoundaryRuntime>();
-    std::set<std::string, std::less<>> seen;
+    QueryWalk walk;
+    walk.scope = ctx.scope.get();
+    walk.boundary = boundary.get();
     for (DocNodePtr const& child : node.nodes("children")) {
-        ownQueries(*child, *ctx.scope, *boundary, seen);
+        ownQueries(*child, walk);
     }
     auto const bindings = std::make_shared<Bindings>(*ctx.bindings);
     bindings->push_back(Binding{
@@ -1245,20 +1287,34 @@ Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
     spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{0}}, .node = group(node.nodes("loading"), childCtx)});
     spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{1}}, .node = group(node.nodes("error"), errorCtx)});
     spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{2}}, .node = group(node.nodes("children"), childCtx)});
-    spec.selector = slotProp<Key>([boundary] {
+    auto const shown = [boundary] {
         bool loading = false;
         for (QueryRuntime const* const query : boundary->queries) {
             if (!query->settled()) {
                 loading = true;
             } else if (query->value().isNull() && !query->error().isNull()) {
-                return Key{std::int64_t{1}};
+                return std::int64_t{1};
             }
         }
-        return Key{std::int64_t{loading ? 0 : 2}};
-    });
+        return std::int64_t{loading ? 0 : 2};
+    };
+    partShown(ctx, node, "loading", [shown] { return shown() == 0; });
+    partShown(ctx, node, "error", [shown] { return shown() == 1; });
+    partShown(ctx, node, "children", [shown] { return shown() == 2; });
+    spec.selector = slotProp<Key>([shown] { return Key{shown()}; });
     commonOf(node, ctx, nullptr, spec.common);
     return ui::switchOf(std::move(spec));
 }
+
+namespace {
+
+/// Whether @p node gives @p key, in whichever way a key of its shape is held.
+[[nodiscard]] bool givesKey(DocNode const& node, std::string_view key) {
+    return node.prop(key) != nullptr || !node.name(key).empty() || node.flag(key) || !node.partList(key).empty() ||
+           (key == "id" && !node.id.empty()) || (key == "keys" && !node.keys.empty());
+}
+
+}  // namespace
 
 Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     std::string const name{node.name("name")};
@@ -1290,13 +1346,24 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     scope->holder = &node;
     ctx.scope->children.push_back(scope.get());
     ctx.scope->noteChildren();
-    scope->usePrefix = focusKeyOf(node.path, *ctx.scope) + ">";
+    // Read when asked: a pooled table cell shows another row later.
+    scope->usePrefix = [&node, outer = ctx.scope.get()] { return focusKeyOf(node.path, *outer) + ">"; };
+    // A name of the scope and not only a binding, so that what `declare` wires and every nested scope finds it.
+    NameRef propsName;
+    propsName.category = NameCategory::Let;
+    propsName.let = &scope->nodes.computed(bindings->back().read);
+    scope->names.insert_or_assign("props", std::move(propsName));
     DocNode const& fallback = *component.fallback;
     declare(*scope, nullptr, {&fallback}, {});
     Node lowered = lower(fallback, LowerCtx{.scope = scope, .bindings = bindings, .boundary = nullptr});
     Custom spec{
         .name = name,
         .fallback = std::move(lowered),
+        .onFallback =
+            [scope](bool shown) {
+                scope->drawn = shown;
+                scope->contentOf->noteChildren();
+            },
         .props = {},
         .minVersion =
             static_cast<int>(std::clamp<std::int64_t>(component.version, 0, std::numeric_limits<int>::max())),
@@ -1337,7 +1404,16 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
         auto const type = declared->events.find(event);
         runEvent(commands, ctx, componentPayload(payload, type == declared->events.end() ? nullptr : &type->second));
     };
-    return ui::custom(std::move(spec));
+    // A component has no place for the properties every node may give, so a column around it carries them.
+    static constexpr std::array<std::string_view, 15> kCarried = {
+        "visible", "enabled",   "tooltip", "sizing", "alignSelf", "bleed", "span", "testId",
+        "surface", "autofocus", "a11y",    "drag",   "drop",      "keys",  "id"};
+    if (std::ranges::none_of(kCarried, [&node](std::string_view key) { return givesKey(node, key); })) {
+        return ui::custom(std::move(spec));
+    }
+    Column around{.children = {ui::custom(std::move(spec))}};
+    commonOf(node, ctx, nullptr, around.common);
+    return ui::column(std::move(around));
 }
 
 namespace {
@@ -1483,6 +1559,10 @@ Node ScreenCore::lowerArrangeEditor(DocNode const& node, LowerCtx const& ctx, st
                                     CustomizePoint const& spec, std::function<void(Value)> const& choose) {
     // The loader checked that `of` names a column or row of this screen.
     DocNode const* const container = elementNode(*_doc->view, spec.of);
+    if (container == nullptr) {
+        report(node.path, "`" + spec.of + "` is not in the view");
+        return Node{};
+    }
     std::vector<DocNode const*> declared;
     for (DocNodePtr const& child : container->nodes("children")) {
         declared.push_back(child.get());
@@ -1563,6 +1643,7 @@ Node ScreenCore::lowerCustomize(DocNode const& node, LowerCtx const& ctx) {
     CustomizePoint const& spec = _doc->customize.at(point);
     auto const choose = [this, point](Value value) {
         session.asUser([&] {
+            session.noteWrite();
             ValueRecord next = prefs.peek();
             next.insert_or_assign(point, value);
             prefs.set(std::move(next));

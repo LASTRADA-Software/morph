@@ -113,6 +113,10 @@ struct IsTagged : std::false_type {};
 template <typename U, morph::detail::FixedString Tag>
 struct IsTagged<Tagged<U, Tag>> : std::true_type {};
 
+/// @brief A tag's text, with the static storage the schema's joined name needs.
+template <morph::detail::FixedString Tag>
+inline constexpr std::string_view kTagText = Tag.view();
+
 }  // namespace detail
 
 /// @brief `true` when `T` (cvref-stripped) is a `morph::util::Tagged`.
@@ -128,9 +132,10 @@ struct glz::meta<morph::util::Tagged<T, Tag>> {
     /// @brief The single wire field: the wrapped scalar.
     static constexpr auto value = &morph::util::Tagged<T, Tag>::value;
 
-    /// @brief The tag as the schema type name, so distinct tags produce
-    ///        distinctly named (if structurally identical) schema entries.
-    static constexpr std::string_view name = Tag.view();
+    /// @brief The tag and the wrapped type's own name, such as `Id<std::string>`, as the schema type name: a schema
+    ///        keeps one entry per name, so two tags, and one tag over two types, each get their own.
+    static constexpr std::string_view name =
+        glz::join_v<morph::util::detail::kTagText<Tag>, glz::chars<"<">, glz::name_v<T>, glz::chars<">">>;
 };
 
 namespace glz::detail {

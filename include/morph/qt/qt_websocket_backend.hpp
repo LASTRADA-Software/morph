@@ -51,6 +51,13 @@ struct QtWebSocketBackendConfig {
     /// @brief Multiplier applied to the delay after each failed attempt.
     double backoffMultiplier = 2.0;
 
+    /// @brief Time an attempt may take, from the dial to the server's answer to the WebSocket upgrade, before it is
+    ///        aborted and counts as a failed connect. `0` = disabled.
+    ///
+    /// Without it, a peer that accepts the TCP connection and never answers, such as a load balancer whose backend is
+    /// down, would hold the attempt, and with it every reconnect, for ever.
+    std::chrono::milliseconds handshakeTimeout{10000};
+
     /// @brief Whether to send `"hello"` on every connect, the first included.
     ///
     /// The reply says whether the server honours `"cancel"` and takes the raw
@@ -405,6 +412,10 @@ public:
     ///                the installation.
     void setReconnectHandler(std::function<void()> handler, ::morph::exec::IExecutor* exec) override;
 
+    /// @brief How many times the socket has been re-established. Safe from any thread.
+    /// @return The count.
+    [[nodiscard]] std::optional<std::uint64_t> reconnectCount() const noexcept override;
+
     /// @brief Installs a handler invoked on every successful connect, including the first.
     ///
     /// Runs after the `"hello"` and the calls held for the connect have been
@@ -455,11 +466,17 @@ private:
     void noteOwner(char const* site) const noexcept override;
 
     QUrl _serverUrl;
+    std::chrono::milliseconds _handshakeTimeout;
     QWebSocket _socket;
     QTimer _reconnectTimer;
+    /// Aborts an attempt the server does not answer in `QtWebSocketBackendConfig::handshakeTimeout`.
+    QTimer _handshakeTimer;
     /// Zero-interval single shot whose `timeout` runs the client's stop drain
     /// on the socket's thread; `wake` starts it from any thread.
     QTimer _cancelWake;
+    /// Zero-interval single shot that reports an attempt refused before it
+    /// began as closed, outside the client's own `open`.
+    QTimer _refusedWake;
     /// The protocol: every table, state and handler. Touched on the socket's
     /// thread, except its event handler and connected flag.
     std::shared_ptr<::morph::backend::detail::ProtocolClient> _client;

@@ -19,9 +19,14 @@ MorphWidget {
     property int tone: 0
     // The tone the control is outlined in: `Err` while the field has errors, whatever its own tone, so errors and an
     // evaluation share one outline.
-    readonly property int shownTone: errors.length > 0 ? 4 : tone
+    readonly property int shownTone: shownErrors.length > 0 ? 4 : tone
     // The control the kind shows; the field lays it out above its messages.
     property Item control: null
+    // What the field lays out for it: the control itself, or the viewport it scrolls in.
+    property Item frame: root.control
+    // The widget's own message about text it refused, shown before the errors; empty for none.
+    property string refusal: ""
+    readonly property var shownErrors: root.refusal === "" ? root.errors : [root.refusal].concat(root.errors)
     // The field's label, and whether the field draws it as a visible caption above the control.
     property string caption: ""
     // A hint drawn after the caption and its required mark, in the caption's face and led by a middle dot; only while
@@ -65,7 +70,7 @@ MorphWidget {
     // What assistive technology reads as the field's description: the prefix, its messages, then its description,
     // then the unit.
     readonly property string accessibleDescription: {
-        const lines = errors.concat(description === "" ? [] : [description])
+        const lines = Array.from(shownErrors).concat(description === "" ? [] : [description])
                             .concat(announcedUnit === "" ? [] : [announcedUnit])
         return (announcedPrefix === "" ? lines : [announcedPrefix].concat(lines)).join("\n")
     }
@@ -75,16 +80,16 @@ MorphWidget {
     // While the error shows it takes the description's place, so what is below the field does not move.
     readonly property real reservedRoom: required ? Math.max(descriptionLabel !== null ? descriptionLabel.implicitHeight
                                                                                       : 0, messageLine.height) : 0
-    readonly property bool descriptionShown: root.description !== "" && !(required && errors.length > 0)
-    readonly property real messagesY: captionHeight + (control ? control.height : 0)
+    readonly property bool descriptionShown: root.description !== "" && !(required && shownErrors.length > 0)
+    readonly property real messagesY: captionHeight + (frame ? frame.height : 0)
     focusTarget: control ? control : root
     implicitWidth: Math.max(captionDrawn ? captionLabel.implicitWidth + (required ? markerRoom : 0)
                                            + (hintShown ? hintMetrics.advanceWidth + Theme.spaceOf(1) : 0)
                                          : 0,
-                            (control ? control.implicitWidth : 0) + (!required || markerAfterCaption ? 0
+                            (frame ? frame.implicitWidth : 0) + (!required || markerAfterCaption ? 0
                                                                      : markerFollowsText ? markerRoom
                                                                                          : markerWidth))
-    implicitHeight: captionHeight + (control ? control.implicitHeight : 0) +
+    implicitHeight: captionHeight + (frame ? frame.implicitHeight : 0) +
                     (required ? Math.max(reservedRoom, messagesShown ? messages.implicitHeight : 0)
                               : (messagesShown ? messages.implicitHeight : 0) +
                                 (descriptionDrawn ? descriptionLabel.implicitHeight : 0))
@@ -100,7 +105,7 @@ MorphWidget {
             root.marker = markerComponent.createObject(root) as Label
         if (root.hintLabel === null && root.captionHint !== "")
             root.hintLabel = hintComponent.createObject(root) as Label
-        if (root.messages === null && root.errors.length > 0)
+        if (root.messages === null && root.shownErrors.length > 0)
             root.messages = messagesComponent.createObject(root) as Label
         if (root.descriptionLabel === null && (root.description !== "" || root.required))
             root.descriptionLabel = descriptionComponent.createObject(root) as Label
@@ -108,7 +113,7 @@ MorphWidget {
     onCaptionChanged: root.makeParts()
     onRequiredChanged: root.makeParts()
     onCaptionHintChanged: root.makeParts()
-    onErrorsChanged: root.makeParts()
+    onShownErrorsChanged: root.makeParts()
     onDescriptionChanged: root.makeParts()
     Component.onCompleted: root.makeParts()
 
@@ -130,10 +135,10 @@ MorphWidget {
 
     // The control sits under the caption only while one is drawn, so a kind's own placement stands otherwise.
     Binding {
-        target: root.control
+        target: root.frame
         property: "y"
         value: root.captionHeight
-        when: root.control !== null && root.captionHeight > 0
+        when: root.frame !== null && root.captionHeight > 0
     }
 
     Component {
@@ -192,8 +197,8 @@ MorphWidget {
             font: Theme.bodyFont
             y: root.messagesY
             width: root.width
-            visible: root.errors.length > 0
-            text: root.errors.join("\n")
+            visible: root.shownErrors.length > 0
+            text: root.shownErrors.join("\n")
             color: root.scheme.error
             wrapMode: Text.Wrap
         }

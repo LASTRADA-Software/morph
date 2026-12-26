@@ -616,8 +616,12 @@ enum class Role : std::uint8_t { Propose, Read };
 [[nodiscard]] ChatToolOutcome refused(ChatToolContext const& context, std::string reason) {
     ChatToolOutcome outcome = failed(std::move(reason));
     if (context.failedCalls + 1 >= context.limits.maxProposalsPerTurn) {
+        // The turn's document is the request's own draft until a proposal of this turn is accepted.
+        bool const kept = context.document && context.document != context.request.draft;
         outcome.stop = "The assistant's proposals were refused " + std::to_string(context.limits.maxProposalsPerTurn) +
-                       " times, so the screen is unchanged. The last refusal was: " + outcome.text;
+                       (kept ? " times. The last accepted proposal is kept. The last refusal was: "
+                             : " times, so the screen is unchanged. The last refusal was: ") +
+                       outcome.text;
     }
     return outcome;
 }
@@ -1033,6 +1037,21 @@ ChatDocumentSource customScreensDocumentSource(std::shared_ptr<CustomScreens> co
     };
 }
 
+namespace {
+
+::core::async::Task<void> draftTask(std::shared_ptr<CustomScreens> screens, std::string app, session::Context session,
+                                    std::string basedOn, std::string draft,
+                                    std::function<void(std::optional<std::string>)> done) {
+    try {
+        auto const refusal = co_await screens->check(session, app, basedOn, draft);
+        done(refusal ? std::optional{refusal->message()} : std::nullopt);
+    } catch (std::exception const& error) {
+        done(std::string{error.what()});
+    }
+}
+
+}  // namespace
+
 void enableCustomScreensChat(ChatOptions& options, std::shared_ptr<CustomScreens> const& screens,
                              std::string const& app, exec::IExecutor& executor) {
     for (ChatTool& tool : customScreensReadTools(screens, app, executor)) {
@@ -1040,6 +1059,11 @@ void enableCustomScreensChat(ChatOptions& options, std::shared_ptr<CustomScreens
     }
     options.tools.push_back(customScreensChatTool(screens, app, executor));
     options.documentSource = customScreensDocumentSource(screens, app, executor);
+    options.draftCheck = [screens, app, &executor](session::Context const& session, std::string const& basedOn,
+                                                   std::string const& draft,
+                                                   std::function<void(std::optional<std::string>)> done) {
+        async::spawn(executor, draftTask(screens, app, session, basedOn, draft, std::move(done)));
+    };
 }
 
 }  // namespace morph::ui::chat

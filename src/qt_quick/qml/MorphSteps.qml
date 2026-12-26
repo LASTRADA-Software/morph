@@ -21,18 +21,12 @@ MorphWidget {
     readonly property real circleSize: Math.round(1.7 * Theme.bodyPixels)
     readonly property string currentLabel: current >= 0 && current < steps.length ? steps[current].label : ""
 
-    // The state a step's accessible name ends with; a pending step has none.
+    // The state a step's accessible name ends with; a pending step has none, and the current one says when it failed.
     function stateName(index: int): string {
+        const failed = root.steps[index].state === 3
         if (index === root.current)
-            return "current"
-        switch (root.steps[index].state) {
-        case 2:
-            return "done"
-        case 3:
-            return "failed"
-        default:
-            return ""
-        }
+            return failed ? "current, failed" : "current"
+        return failed ? "failed" : root.steps[index].state === 2 ? "done" : ""
     }
 
     defaultName: currentLabel

@@ -23,6 +23,7 @@
 #include <utility>
 
 #include "qt_quick/keys.hpp"
+#include "qt_quick/theme_mirror.hpp"
 
 namespace morph::qt_quick {
 
@@ -153,10 +154,27 @@ struct Components::State {
     // Where bundle components compile: an engine whose root context holds nothing.
     std::unique_ptr<QQmlEngine> contained;
 
-    QQmlEngine& containedEngine() {
+    // The backend's theme is a singleton of its own engine, so the contained engine's is kept equal to it; to that of
+    // the backend that asked last when there are several.
+    void mirrorTheme(QQmlEngine& engine) const {
+        auto* const from = engine.singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        auto* const onto = contained->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        if (from == nullptr || onto == nullptr) {
+            return;
+        }
+        auto* const present = onto->findChild<detail::ThemeMirror*>(Qt::FindDirectChildrenOnly);
+        if (present != nullptr && present->source() == from) {
+            return;
+        }
+        delete present;  // NOLINT(cppcoreguidelines-owning-memory): the theme owns its mirror until another replaces it.
+        new detail::ThemeMirror{*from, *onto};  // NOLINT(cppcoreguidelines-owning-memory): owned by the theme.
+    }
+
+    QQmlEngine& containedEngine(QQmlEngine& engine) {
         if (contained == nullptr) {
             contained = std::make_unique<QQmlEngine>();
         }
+        mirrorTheme(engine);
         return *contained;
     }
 
@@ -194,7 +212,7 @@ struct Components::State {
         if (bundle == bundles.end()) {
             return nullptr;
         }
-        auto component = std::make_unique<QQmlComponent>(&containedEngine());
+        auto component = std::make_unique<QQmlComponent>(&containedEngine(engine));
         // A `qrc:` base URL compiles synchronously, and one in a directory no resource has leaves a relative import
         // nothing to find.
         component->setData(
@@ -282,6 +300,8 @@ std::expected<QQmlComponent*, ComponentFailure> Components::load(QQmlEngine& eng
     auto found = _state->compiled.find(key);
     if (found == _state->compiled.end()) {
         found = _state->compiled.emplace(key, _state->compile(engine, name)).first;
+    } else {
+        _state->mirrorTheme(engine);
     }
     QQmlComponent const* const compiled = found->second.get();
     if (compiled == nullptr || !compiled->isReady()) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 import "MorphShares.js" as Shares
 
 // A grid: children row-major in its tracks, `gap` (a spacing step) apart; a child's span widens it. Without `tracks`
@@ -55,6 +56,12 @@ MorphWidget {
             root.settleLater()
     }
 
+    // What the columns come to at their narrowest: fixed ones as they are, content ones as wide as their cells, and one
+    // that stretches as narrow as its cells can be.
+    needWidth: free.children.length > 0 ? free.narrowest : -1
+    haveWidth: root.width
+    contentMinimumWidth: root.needWidth
+    overflowKind: "grid"
     implicitWidth: free.implicitWidth
     implicitHeight: free.implicitHeight
 
@@ -147,6 +154,17 @@ MorphWidget {
             if (track.kind === 2)
                 weights += Math.max(1, track.amount)
         }
+        const least = tracks.map((track, t) => track.kind === 2 ? 0 : widths[t])
+        for (const placed of cells) {
+            if (placed.span === 1 && tracks[placed.column].kind === 2) {
+                const widget = placed.item as MorphItem
+                least[placed.column] = Math.max(least[placed.column], placed.item.Layout.minimumWidth, 0,
+                                                widget && widget.widthKind === 1 ? root.naturalWidth(widget) : 0)
+            }
+        }
+        // Equal columns that reflow come down to one, so only that many are ever needed.
+        const needed = !root.tracked && root.minColumnWidth > 0 ? [Math.max(0, ...least)] : least
+        free.narrowest = needed.reduce((sum, wide) => sum + wide, space * (needed.length - 1))
         const left = Math.max(0, root.width - used)
         for (let t = 0; t < count; ++t) {
             const track = tracks[t]
@@ -197,7 +215,8 @@ MorphWidget {
 
             const rowHeight = heights[placed.row]
             const down = widget && widget.alignSelf >= 0 ? widget.alignSelf : root.align
-            const height = down === 0 && !(widget && widget.heightKind === 1) ? rowHeight
+            const most = widget && widget.maxHeightUnits >= 0 ? widget.maxHeightUnits * Theme.unitHeight : Infinity
+            const height = down === 0 && !(widget && widget.heightKind === 1) ? Math.min(rowHeight, most)
                                                                                : Math.min(root.naturalHeight(cell),
                                                                                           rowHeight)
             const below = rowHeight - height
@@ -218,6 +237,8 @@ MorphWidget {
 
     Item {
         id: free
+        // What the columns need at the least, as `place` finds it.
+        property real narrowest: 0
         anchors.fill: parent
         onChildrenChanged: root.settleLater()
     }

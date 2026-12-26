@@ -5,10 +5,20 @@
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_grid_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui::detail {
 
 namespace {
+
+// Reports the filters a stored state asked for that @p fitted dropped because the table has no such column.
+void reportStoredFilters(ScreenCore& core, std::string const& path, table::FitReport const& fitted) {
+    for (table::FitDrop const& drop : fitted.dropped) {
+        if (drop.what == table::FitDrop::What::Filter || drop.what == table::FitDrop::What::GroupFilter) {
+            core.report(path, "the stored filter on `" + drop.id + "` is not applied: the table has no such column");
+        }
+    }
+}
 
 /// What a table over a typed list action is built from: its description, the columns whose kind its first reply
 /// decides, the request member its query goes in, the records it watches, and what stops it being paged.
@@ -278,10 +288,8 @@ void fitViewSelection(ScreenCore& core, ElementState& element, ModelTable& model
         core.runtime().batch([&] {
             model.viewSelection.set(std::nullopt);
             if (element.bound == nullptr) {
-                core.session.asUser([&] {
-                    core.session.noteWrite();
-                    element.selection.set(Value{ValueList{}});
-                });
+                core.session.noteWrite();
+                element.selection.set(Value{ValueList{}});
             }
         });
         return;
@@ -294,13 +302,6 @@ void fitViewSelection(ScreenCore& core, ElementState& element, ModelTable& model
     }
 }
 
-/// @brief A model table's ear on the session's runs: the rows a run works on are busy until it settles, the rows its
-///        reply could not change are marked failed, a row it gave a new key keeps what this session held by its old
-///        one, and a run refused because the rows of its selection of this table's view changed is offered again, on
-///        the view as it is now, through the status line.
-///
-/// Holds the table and its element by reference: the table owns it and removes it before either goes. The screen's
-/// scope is held weakly, so the observer keeps nothing of the screen alive.
 // A row's key changed: the rows, the drafts and, while an editable table is mounted, its held cells and its focus
 // move what they hold by it.
 void moveRowKey(ModelTable& model, Key const& from, Key const& target) {
@@ -314,6 +315,104 @@ void moveRowKey(ModelTable& model, Key const& from, Key const& target) {
     }
 }
 
+/// @brief A reply's moves, which all start from the rows as they were, in an order that makes them one at a time: a
+///        move onto a key that itself moves waits until that key has left, and a ring of moves goes over a key of its
+///        own.
+/// @param moves The moves, each old key once.
+/// @return The same moves, one after the other.
+std::vector<std::pair<Key, Key>> oneByOne(std::vector<std::pair<Key, Key>> moves) {
+    std::vector<std::pair<Key, Key>> ordered;
+    while (!moves.empty()) {
+        auto const free = std::ranges::find_if(moves, [&moves](auto const& move) {
+            return std::ranges::none_of(moves, [&move](auto const& other) { return other.first == move.second; });
+        });
+        if (free != moves.end()) {
+            ordered.push_back(std::move(*free));
+            moves.erase(free);
+            continue;
+        }
+        Key const aside{std::string{"\x1Fmoved"}};
+        ordered.emplace_back(moves.front().first, aside);
+        moves.front().first = aside;
+    }
+    return ordered;
+}
+
+/// @brief Keys after a reply's moves, each once.
+/// @param keys  The keys.
+/// @param moves The moves.
+/// @return The new keys.
+std::vector<Key> movedKeys(std::vector<Key> const& keys, std::vector<std::pair<Key, Key>> const& moves) {
+    std::vector<Key> out;
+    for (Key const& key : keys) {
+        auto const found = std::ranges::find(moves, key, &std::pair<Key, Key>::first);
+        Key const& now = found == moves.end() ? key : found->second;
+        if (!std::ranges::contains(out, now)) {
+            out.push_back(now);
+        }
+    }
+    return out;
+}
+
+// The selected keys of a table whose selection is keys.
+std::vector<Key> selectedKeysOf(ScreenCore& core, ElementState& element) {
+    std::vector<Key> out;
+    Value const selected = core.runtime().untracked([&] { return tableSelection(element); });
+    if (ValueList const* const items = selected.asList()) {
+        for (Value const& item : *items) {
+            out.push_back(keyOf(item));
+        }
+    }
+    return out;
+}
+
+// Rows got new keys: what the table holds by the old ones moves to them, the selection included. A key left out of the
+// view's selection leaves its new key out; a selected one selects it.
+void moveHeldKeys(ScreenCore& core, ElementState& element, ModelTable& model,
+                  std::vector<std::pair<Key, Key>> const& moves) {
+    std::optional<TableSelection> view = model.viewSelection.peek();
+    std::vector<Key> const keys = view ? std::vector<Key>{} : selectedKeysOf(core, element);
+    bool const reselect =
+        std::ranges::any_of(moves, [&keys](auto const& move) { return std::ranges::contains(keys, move.first); });
+    for (auto const& [from, target] : oneByOne(moves)) {
+        moveRowKey(model, from, target);
+    }
+    if (view) {
+        std::vector<Key> const before = view->except;
+        view->except = movedKeys(before, moves);
+        for (auto const& [from, target] : moves) {
+            if (!std::ranges::contains(before, from)) {
+                std::erase(view->except, target);
+            }
+        }
+        model.viewSelection.set(std::move(view));
+    } else if (reselect && model.config.selectKeys) {
+        model.config.selectKeys(movedKeys(keys, moves));
+    }
+}
+
+// Retains the rows a reply says it changed, all or none: past the bound none is, and the status line says so.
+void keepChangedRows(ScreenCore& core, ElementState& element, ModelTable& model, ChangedRowsValue const& changed) {
+    std::vector<table::RowId> keys;
+    keys.reserve(changed.rows.size());
+    for (table::ChangedRow const& row : changed.rows) {
+        keys.push_back(row.key);
+    }
+    if (keys.empty() || model.rows->retain(keys) != RetainResult::OverBound) {
+        return;
+    }
+    std::string const bound = render::formatCanonicalNumber(std::to_string(table::QueryLimits{}.maxRetained),
+                                                            core.session.formatting().numeric);
+    core.tableMessage(element, "The changed rows are not kept in view: a table keeps at most " + bound);
+}
+
+/// @brief A model table's ear on the session's runs: the rows a run works on are busy until it settles, the rows its
+///        reply could not change are marked failed, a row it gave a new key keeps what this session held by its old
+///        one, and a run refused because the rows of its selection of this table's view changed is offered again, on
+///        the view as it is now, through the status line.
+///
+/// Holds the table and its element by reference: the table owns it and removes it before either goes. The screen's
+/// scope is held weakly, so the observer keeps nothing of the screen alive.
 class TableRuns final : public RunObserver {
 public:
     TableRuns(ScreenCore& core, ElementState& element, ModelTable& model)
@@ -326,6 +425,7 @@ public:
         if (_model->rows == nullptr) {
             return;
         }
+        _instances.insert_or_assign(run.run, _model->instance.peek());
         markBusy(run);
         auto const& catalog = _core->session.options().catalog;
         std::optional<ActionInfo> const info = catalog.action ? catalog.action(run.action) : std::nullopt;
@@ -371,13 +471,16 @@ public:
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): handles a settled run: its refusal, field errors, failed rows and replies in the order the run reports them
     void settled(RunSettled const& run) override {
         bool const held = _held.erase(run.run) > 0;
+        // A run started while the table read another instance names that one's rows by its keys.
+        auto const started = _instances.extract(run.run);
+        bool const ours = started.empty() || started.mapped() == _model->instance.peek();
         if (_model->rows != nullptr) {
             _model->rows->states().settle(run.run);
             std::vector<Key> moved;
-            if (run.succeeded) {
+            if (run.succeeded && ours) {
                 applyReply(run, moved);
             }
-            if (held) {
+            if (held && ours) {
                 keepChanged(run);
             }
             if (_changing.erase(run.run) > 0 && _changing.empty()) {
@@ -394,7 +497,8 @@ public:
                 _model->rows->releaseRefetches(run.run);
             }
         }
-        if (run.refusalCode != "morph.table.viewChanged" || _model->rows == nullptr) {
+        // The rows of another instance are not those the user selected, so nothing is offered over them.
+        if (run.refusalCode != "morph.table.viewChanged" || _model->rows == nullptr || !ours) {
             return;
         }
         auto const& catalog = _core->session.options().catalog;
@@ -425,6 +529,10 @@ public:
             if (!taken) {
                 continue;
             }
+            // The mutation went with what declared it: there is nothing to run again.
+            if (!run.rerun) {
+                return;
+            }
             TableSelection again{.keys = {}, .view = std::move(*taken), .except = {}};
             if (Value const* const except = member->second.field("except"); except != nullptr) {
                 if (ValueList const* const keys = except->asList()) {
@@ -440,25 +548,32 @@ public:
             }
             ValueRecord nextBody = *body;
             nextBody.insert_or_assign(input.member, std::move(*selection));
-            std::int64_t const rows = _model->rows->selectedCount(again).rows;
+            SelectedCount const counted = _model->rows->selectedCount(again);
+            std::int64_t const rows = counted.rows;
+            bool const about = counted.kind == CountKind::Approximate;
+            bool const more = about && _model->rows->counts().view.kind == table::TotalKind::AtLeast;
             std::string const runId = "rerun." + std::to_string(run.run);
-            auto const rerun = [model = _model, again, rerun = run.rerun, nextBody = Value{std::move(nextBody)}] {
+            auto const rerun = [model = _model, again, rerun = run.rerun, nextBody = Value{std::move(nextBody)},
+                                instance = _model->instance.peek()] {
+                if (model->instance.peek() != instance) {
+                    return;
+                }
                 model->viewSelection.set(again);
                 rerun(nextBody);
             };
             _core->tableMessage(
                 *_element,
-                "The rows changed since you selected them: " +
+                "The rows changed since you selected them: " + std::string{about ? "about " : ""} +
                     render::formatCanonicalNumber(std::to_string(rows), _core->session.formatting().numeric) +
-                    (rows == 1 ? " row now. Run on these?" : " rows now. Run on these?"),
+                    (more ? " or more" : "") +
+                    (rows == 1 && !more ? " row now. Run on these?" : " rows now. Run on these?"),
                 {{StatusEntry{.id = runId, .label = "Run on these"}, rerun}});
             return;
         }
     }
 
 private:
-    // Retains the rows the run's reply says it changed, all or none: past the bound none is, and the status line
-    // says so.
+    // Retains the rows the run's reply says it changed.
     void keepChanged(RunSettled const& run) {
         if (!run.succeeded) {
             return;
@@ -468,33 +583,13 @@ private:
         if (!info) {
             return;
         }
-        ChangedRowsValue const changed = changedRowsOf(run.reply, *info, _model->modelType + "." + _model->id);
-        std::vector<table::RowId> keys;
-        keys.reserve(changed.rows.size());
-        for (table::ChangedRow const& row : changed.rows) {
-            keys.push_back(row.key);
-        }
-        if (keys.empty() || _model->rows->retain(keys) != RetainResult::OverBound) {
-            return;
-        }
-        std::string const bound = render::formatCanonicalNumber(std::to_string(table::QueryLimits{}.maxRetained),
-                                                                _core->session.formatting().numeric);
-        _core->tableMessage(*_element, "The changed rows are not kept in view: a table keeps at most " + bound);
+        keepChangedRows(*_core, *_element, *_model, changedRowsOf(run.reply, *info, recordName()));
     }
 
     [[nodiscard]] std::string recordName() const { return _model->modelType + "." + _model->id; }
 
     // The selected keys, while the selection is keys.
-    [[nodiscard]] std::vector<Key> selectedKeys() const {
-        std::vector<Key> out;
-        Value const selected = _core->runtime().untracked([&] { return tableSelection(*_element); });
-        if (ValueList const* const items = selected.asList()) {
-            for (Value const& item : *items) {
-                out.push_back(keyOf(item));
-            }
-        }
-        return out;
-    }
+    [[nodiscard]] std::vector<Key> selectedKeys() const { return selectedKeysOf(*_core, *_element); }
 
     // Selects @p keys as the user's selection does.
     void select(std::vector<Key> const& keys) {
@@ -618,44 +713,19 @@ private:
             tell();
             return;
         }
-        std::optional<TableSelection> view = _model->viewSelection.peek();
-        std::vector<Key> keys = view ? std::vector<Key>{} : selectedKeys();
-        bool reselect = false;
         for (auto const& [from, target] : moves) {
             moved.push_back(from);
             _deferred.erase(from);
-            moveRowKey(*_model, from, target);
-            if (view) {
-                // A key left out of the view's selection leaves its new key out; a selected one selects it.
-                if (auto const out = std::ranges::find(view->except, from); out != view->except.end()) {
-                    if (std::ranges::contains(view->except, target)) {
-                        view->except.erase(out);
-                    } else {
-                        *out = target;
-                    }
-                } else {
-                    std::erase(view->except, target);
-                }
-            } else if (auto const found = std::ranges::find(keys, from); found != keys.end()) {
-                reselect = true;
-                if (std::ranges::contains(keys, target)) {
-                    keys.erase(found);
-                } else {
-                    *found = target;
-                }
-            }
         }
-        if (view) {
-            _model->viewSelection.set(std::move(view));
-        } else if (reselect) {
-            select(keys);
-        }
+        moveHeldKeys(*_core, *_element, *_model, moves);
         tell();
     }
 
     ScreenCore* _core;
     ElementState* _element;
     ModelTable* _model;
+    // The runs in flight, each with the instance the table read when it started.
+    std::map<std::uint64_t, std::uint64_t> _instances;
     // The runs holding the rows' refetches.
     std::set<std::uint64_t> _held;
     // The runs in flight of actions that change the table's record, and the selected keys that left the view while
@@ -666,7 +736,7 @@ private:
 
 // The field errors a reply names in its reserved `errors` member: the first message of each entry, by the name the
 // action's input gives the field, `value`, or a member of `values` without its prefix.
-std::vector<table::FieldError> editErrorsOf(Value const& reply) {
+std::vector<table::FieldError> editErrorsOf(Value const& reply, FormatContext const& format) {
     std::vector<table::FieldError> out;
     ValueRecord const* const errors = reply.field("errors") != nullptr ? reply.field("errors")->asRecord() : nullptr;
     if (errors == nullptr) {
@@ -680,25 +750,18 @@ std::vector<table::FieldError> editErrorsOf(Value const& reply) {
                    list != nullptr && !list->empty() && list->front().asString() != nullptr) {
             message = *list->front().asString();
         }
-        if (message.empty()) {
+        // A refusal without words is one all the same; an empty list names no error.
+        if (ValueList const* const list = entry.asList(); entry.isNull() || (list != nullptr && list->empty())) {
             continue;
+        }
+        if (message.empty()) {
+            message = shownInternalFailure("a field error of `" + path + "` with no message", format);
         }
         constexpr std::string_view kValues = "values.";
         std::string name = path.starts_with(kValues) ? path.substr(kValues.size()) : path;
         out.push_back(table::FieldError{.column = std::move(name), .message = std::move(message)});
     }
     return out;
-}
-
-// What a refused or failed call of an edit action says: its sentence.
-std::string editFailureOf(std::exception_ptr const& error) {
-    try {
-        std::rethrow_exception(error);
-    } catch (std::exception const& failed) {
-        return failed.what();
-    } catch (...) {
-        return "The edit could not be saved";
-    }
 }
 
 // Sends a row commit of a model's table through the table's alias, not as a run of the session, so no row is busy for
@@ -771,21 +834,37 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
     struct Settling {
         std::size_t remaining = 0;
         std::vector<table::FieldError> errors;
+        std::vector<std::string> saved;  // the columns whose call was not refused
         bool named = false;
         table::RowId row;
         table::RowEditDone done;
+        std::uint64_t held = 0;  // what holds the refetches until every call settled; 0 for nothing
     };
     auto const settling = std::make_shared<Settling>(Settling{.remaining = calls.size(),
                                                               .errors = std::move(refused),
+                                                              .saved = {},
                                                               .named = false,
                                                               .row = request.row,
-                                                              .done = std::move(done)});
+                                                              .done = std::move(done),
+                                                              .held = 0});
+    // As a run on a table with `retainChanged` does: the row an edit moves out of the filter is retained before the
+    // refetch its change event asks for. The session counts its runs from 1 up, so these count from the other end.
+    if (model.retainChanged) {
+        settling->held = ~model.editsSent++;
+        model.rows->holdRefetches(settling->held);
+    }
     auto const finish = [&model, settling] {
         if (--settling->remaining > 0) {
             return;
         }
+        if (settling->held != 0) {
+            model.rows->releaseRefetches(settling->held);
+        }
         table::RowEditDone const settle = std::move(settling->done);
         if (!settling->errors.empty()) {
+            if (model.edits != nullptr) {
+                model.edits->columnsSaved(settling->row, settling->saved);
+            }
             settle(std::unexpected(std::move(settling->errors)));
             return;
         }
@@ -824,12 +903,15 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                 settling->errors.push_back(table::FieldError{.column = column, .message = error.message});
             }
         };
+        table::RowId const sentRow = request.row;
         model.calls(call.action, call.body)
             .then(model.scope,
-                  [&core, &model, settling, finish, unnamed, record, action = call.action](std::string const& text) {
+                  // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per outcome of a row's save
+                  [&core, &model, settling, finish, unnamed, record, action = call.action, columns = call.columns,
+                   sentRow, instance = model.instance.peek(), token = model.token](std::string const& text) {
                       auto const json = parseJson(text);
                       Value const reply = json ? valueFromJson(*json).value_or(Value{}) : Value{};
-                      std::vector<table::FieldError> errors = editErrorsOf(reply);
+                      std::vector<table::FieldError> errors = editErrorsOf(reply, core.session.formatting());
                       if (!errors.empty()) {
                           for (table::FieldError& error : errors) {
                               unnamed(std::move(error));
@@ -839,34 +921,61 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                       }
                       Catalog const& catalog = core.session.options().catalog;
                       std::optional<ActionInfo> const info = catalog.action ? catalog.action(action) : std::nullopt;
+                      bool failed = false;
                       if (info) {
                           ChangedRowsValue const changed = changedRowsOf(reply, *info, record);
-                          for (table::FailedRow const& failed : changed.failed) {
-                              if (failed.key == settling->row) {
-                                  unnamed(table::FieldError{.column = {}, .message = failed.message});
+                          bool const same = model.instance.peek() == instance;
+                          std::vector<table::FailedRow> others;
+                          for (table::FailedRow const& other : changed.failed) {
+                              // The key the call named, too: the row's other call may have given it a new one since.
+                              if (other.key == settling->row || other.key == sentRow) {
+                                  failed = true;
+                                  unnamed(table::FieldError{.column = {}, .message = other.message});
+                              } else if (same) {
+                                  others.push_back(other);
                               }
                           }
                           std::vector<std::pair<Key, Key>> moves;
                           for (table::ChangedRow const& row : changed.rows) {
                               bool const moved = row.from && *row.from == settling->row && row.key != settling->row;
-                              settling->named = settling->named || row.key == settling->row || moved;
+                              settling->named =
+                                  settling->named || row.key == settling->row || row.key == sentRow || moved;
                               if (moved) {
                                   moves.emplace_back(*row.from, row.key);
                               }
                           }
-                          for (auto const& [from, target] : moves) {
-                              moveRowKey(model, from, target);
-                              settling->row = target;
+                          if (!others.empty()) {
+                              model.rows->states().fail(others);
+                              model.marksRevision.set(model.marksRevision.peek() + 1);
+                          }
+                          if (!same) {
+                              // The reply's keys are of the instance the table left.
+                              moves.clear();
                           }
                           if (!moves.empty()) {
+                              settling->row = moves.back().second;
+                              moveHeldKeys(core, *model.config.element, model, moves);
                               model.keyMoves.set(KeyMoves{.generation = model.keyMoves.peek().generation + 1,
                                                           .moves = std::move(moves)});
                           }
+                          if (same && model.retainChanged) {
+                              keepChangedRows(core, *model.config.element, model, changed);
+                          }
                       }
+                      if (!failed) {
+                          std::ranges::copy(columns, std::back_inserter(settling->saved));
+                      }
+                      // The edit's effects reach the cache and the watched records, as a form's do.
+                      core.session.actionSucceeded(model.modelType, action, reply, ReplyUse::Applied, token);
                       finish();
                   })
-            .onError(model.scope, [finish, unnamed](std::exception_ptr const& error) {
-                unnamed(table::FieldError{.column = {}, .message = editFailureOf(error)});
+            .onError(model.scope, [&core, finish, unnamed](std::exception_ptr const& error) {
+                unnamed(
+                    table::FieldError{.column = {}, .message = shownFailureText(error, core.session.formatting())});
+                // The permissions the client holds are behind the server's.
+                if (core.session.classify(error) == "denied" && core.host != nullptr) {
+                    core.host->permissionsStale();
+                }
                 finish();
             });
     }
@@ -1022,6 +1131,10 @@ void ScreenCore::wireModelTable(ElementState& element) {
             model.bump();
             model.marksRevision.set(model.marksRevision.peek() + 1);
             fitViewSelection(*this, element, model);
+            if (model.locateFailed && !model.window->error()) {
+                model.locateFailed = false;
+                model.relocate.set(model.relocate.peek() + 1);
+            }
             if (model.runs != nullptr) {
                 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): `model.runs` is created as a `TableRuns` by this table's own wiring, so the downcast cannot fail
                 static_cast<TableRuns&>(*model.runs).rowsChanged();
@@ -1043,6 +1156,9 @@ void ScreenCore::wireModelTable(ElementState& element) {
     model.window->onRowsAbsent(model.scope.token().guard([&model](std::span<table::RowId const> keys) {
         if (std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock()) {
             grid->rowsAbsent(keys);
+            if (model.gridGone) {
+                model.gridGone(keys);
+            }
             return;
         }
         for (table::RowId const& key : keys) {
@@ -1110,6 +1226,8 @@ void ScreenCore::wireModelTable(ElementState& element) {
         config.filtersBound = true;
         scope.nodes.effect([this, &scope, &element, filters] {
             Value const value = evalIn(scope, nullptr, filters);
+            // A filter on a column the description lacks is refused: it is tried again under the next one.
+            static_cast<void>(element.modelTable->revision.get());
             runtime().untracked([&] {
                 ModelTable& table = *element.modelTable;
                 table::FilterSpec filter;
@@ -1144,6 +1262,10 @@ void ScreenCore::wireModelTable(ElementState& element) {
     // The sort the table shows: the bound one, or the table's own, which a header click and a stored state set.
     scope.nodes.effect([this, &element] {
         Value const value = tableSort(element);
+        // As the filters are, a bound sort is tried again under the next description.
+        if (element.sortBound != nullptr) {
+            static_cast<void>(element.modelTable->revision.get());
+        }
         runtime().untracked([&] {
             ModelTable& table = *element.modelTable;
             SortChain chain = sortChainOf(value);
@@ -1172,18 +1294,30 @@ void ScreenCore::wireModelTable(ElementState& element) {
             Value const described = element.modelTable->describe->value();
             runtime().untracked([&] { describedTable(element, described); });
         });
+        // A failed request leaves the description behind the server's: the next page that says so asks again.
+        scope.nodes.effect([&element] {
+            if (!element.modelTable->describe->error().isNull()) {
+                element.modelTable->window->descriptionFailed();
+            }
+        });
     }
     // A highlight: each non-null key, once a description is held, is located in the view by a keyed fetch naming no
     // columns, which stops the one an earlier key still has in flight; a key the view lacks, or null, marks nothing.
     // A typed list action's description is held from here on.
     if (ExprPtr const highlight = node.prop("highlightKey")) {
-        scope.nodes.effect([this, &scope, &element, highlight, typedTable = typed.has_value()] {
-            Value const key = evalIn(scope, nullptr, highlight);
+        // The key alone: another change of what the expression reads leaves the view where the user scrolled it.
+        reactive::Computed<Value> const& keyNow =
+            scope.nodes.computed([&scope, highlight] { return evalIn(scope, nullptr, highlight); });
+        scope.nodes.effect([this, &keyNow, &element, typedTable = typed.has_value()] {
+            Value const key = keyNow.get();
             bool const described = typedTable || !element.modelTable->revision.get().empty();
             // A new query (sort, filter) moves the row: located again, the mark cleared meanwhile.
             static_cast<void>(element.modelTable->resets.get());
+            // So is one whose lookup failed, once the rows load again.
+            static_cast<void>(element.modelTable->relocate.get());
             runtime().untracked([&] {
                 ModelTable& table = *element.modelTable;
+                table.locateFailed = false;
                 if (key.isNull() || !described) {
                     table.window->stopLocating();
                     table.highlight.set(std::nullopt);
@@ -1198,7 +1332,8 @@ void ScreenCore::wireModelTable(ElementState& element) {
                                                 ? std::optional<TableHighlight>{TableHighlight{
                                                       .key = shown, .row = static_cast<std::size_t>(*index)}}
                                                 : std::nullopt);
-                    });
+                    },
+                    [&table] { table.locateFailed = true; });
             });
         });
     }
@@ -1253,6 +1388,10 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
         return;
     }
     table::StateDocument document = std::move(*start);
+    // What the user changed while the state was on its way stays as they left it.
+    if (model.states != nullptr && model.stateKey) {
+        model.states->keepEarly(*model.stateKey, document);
+    }
     // Kinds still to be inferred are placeholders: the stored filters are fitted to the kinds the first reply gives.
     if (model.window->inferring()) {
         if (!model.filtersBound && document.filters) {
@@ -1263,13 +1402,10 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
     if (table::TableDescription const* const description = model.window->description()) {
         table::FitReport fitted;
         document = table::fitState(std::move(document), *description, fitted);
-        for (table::FitDrop const& drop : fitted.dropped) {
-            if (drop.what == table::FitDrop::What::Filter || drop.what == table::FitDrop::What::GroupFilter) {
-                report(node.path,
-                       "the stored filter on `" + drop.id + "` is not applied: the table has no such column");
-            }
-        }
+        reportStoredFilters(*this, node.path, fitted);
         model.config.carried = document.carried;
+    } else {
+        model.storedUnfitted = true;
     }
     // A table started from the default view, with nothing stored, holds it as its state: the next change saves on
     // top of it rather than over nothing.
@@ -1296,7 +1432,7 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
     }
     if (document.view) {
         model.config.savedView = std::move(document.view);
-        model.config.viewShared = false;
+        model.config.viewShared = document.viewShared;
     }
     tablePoints(element);
     if (late || !arranged) {
@@ -1317,15 +1453,63 @@ void ScreenCore::anotherInstance(ElementState& element, std::shared_ptr<ModelCha
         } else {
             model.edits->forgetRows();
         }
+        model.unsent = {};
         ++model.selectionGestures;
         model.viewSelection.set(std::nullopt);
         if (element.bound == nullptr) {
+            session.noteWrite();
             element.selection.set(Value{ValueList{}});
+        } else if (model.config.selectKeys) {
+            // The document holds the keys: its handler hears that none of the old instance's rows is selected.
+            runtime().untracked([&] {
+                Value const selected = element.bound->peek();
+                if (ValueList const* const keys = selected.asList(); keys != nullptr && !keys->empty()) {
+                    model.config.selectKeys({});
+                }
+            });
         }
+        // Nor is a row of the old instance the active one, or what a message offers to run on.
+        element.activeKey.set(Value{});
+        model.entryHandlers.clear();
+        model.entries.set({});
+        model.messageTimer.cancel();
+        model.message.set({});
         model.window->setChannel(std::move(channel));
         model.instance.set(model.instance.peek() + 1);
         model.bump();
     });
+}
+
+table::StateDocument ScreenCore::refitTable(ElementState& element, table::TableDescription const& description) {
+    ModelTable& model = *element.modelTable;
+    TableConfig& config = model.config;
+    bool const ownLayout = config.bound == nullptr;
+    // What an earlier description, or none, left out goes back to its place first: a column that is described again
+    // takes up its width, place, sort key and filter, and one described no more is carried from now on.
+    table::StateDocument whole{.version = table::kStateVersion,
+                               .layout = ownLayout ? config.held : std::nullopt,
+                               .sort = model.sort,
+                               .filters = model.filter,
+                               .view = {},
+                               .carried = config.carried};
+    if (!(config.carried == table::CarriedState{})) {
+        if (auto merged = table::readState(table::writeState(whole))) {
+            whole = *std::move(merged);
+        }
+    }
+    table::FitReport fitted;
+    whole = table::fitState(std::move(whole), description, fitted);
+    if (std::exchange(model.storedUnfitted, false)) {
+        reportStoredFilters(*this, element.node->path, fitted);
+    }
+    config.carried = whole.carried;
+    if (ownLayout && config.held && whole.layout) {
+        if (!(*config.held == *whole.layout)) {
+            config.held = whole.layout;
+            config.version.set(config.version.peek() + 1);
+        }
+    }
+    return whole;
 }
 
 void ScreenCore::describedTable(ElementState& element, Value const& described) {
@@ -1369,7 +1553,8 @@ void ScreenCore::describedTable(ElementState& element, Value const& described) {
         model.described.insert(column.info.id);
     }
     modelLayoutColumns(element);
-    // The fitted sort and filters are what the rows hold now.
+    table::StateDocument const whole = refitTable(element, *now);
+    // The fitted sort and filters are what the rows hold now, but for those of a column described again.
     table::FitReport ignored;
     table::StateDocument const fitted = table::fitState(table::StateDocument{.version = table::kStateVersion,
                                                                              .layout = {},
@@ -1380,8 +1565,20 @@ void ScreenCore::describedTable(ElementState& element, Value const& described) {
                                                         *now, ignored);
     model.sort = fitted.sort.value_or(SortChain{});
     model.filter = fitted.filters.value_or(table::FilterSpec{});
+    if (element.sortBound == nullptr && whole.sort && *whole.sort != model.sort &&
+        model.window->setSort(*whole.sort)) {
+        model.sort = *whole.sort;
+    }
+    if (!model.filtersBound && !model.window->inferring() && whole.filters && !(*whole.filters == model.filter) &&
+        model.window->setFilter(*whole.filters)) {
+        model.filter = *whole.filters;
+    }
     if (element.sortBound == nullptr) {
         element.sort.set(sortValueOf(model.sort));
+    }
+    if (std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock();
+        grid != nullptr && model.revision.peek() != now->revision) {
+        model.unsent = grid->takeUnsent();
     }
     model.revision.set(now->revision);
     model.bump();
@@ -1417,6 +1614,10 @@ void ScreenCore::inferredTable(ElementState& element) {
                        "` is not applied: " +
                        (drop.carried ? "the table has no such column" : "it does not apply to the column's kind"));
         }
+    }
+    if (fromStore) {
+        model.config.carried.filters.insert(document.carried.filters.begin(), document.carried.filters.end());
+        std::ranges::copy(document.carried.groupFilters, std::back_inserter(model.config.carried.groupFilters));
     }
     filter = document.filters.value_or(table::FilterSpec{});
     if (filter == model.window->filter()) {
@@ -1628,6 +1829,8 @@ std::optional<bool> ScreenCore::tablePoint(CustomizePoint const& point, Value co
         config.held = std::move(layout);
         config.version.set(config.version.peek() + 1);
         changed.layout = config.held;
+        // What is stored for the columns this session does not see stays.
+        changed.carried = config.carried;
     }
     std::optional<table::TableStateKey> const& key = model != nullptr ? model->stateKey : rows->stateKey;
     TableStates* const states = model != nullptr ? model->states : rows->states;

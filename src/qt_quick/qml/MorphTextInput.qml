@@ -35,12 +35,24 @@ MorphField {
     // Whether digits take one width each, so a column of numbers lines up.
     property bool tabularFigures: false
 
+    // Reports what was typed as committed, once: the focus leaves, or a chord an ancestor declares is about to run.
+    function commitEdit() {
+        if (!root.edited)
+            return
+        root.edited = false
+        root.fire("commit", field.text)
+    }
+
+    // Whether the Return or Enter being handled has modifiers.
+    property bool chordEnter: false
     // Return or Enter: the widget's own chord first; then a field that submits commits, submits and takes the key;
     // otherwise the TextField takes it, commits through `accepted` and lets it go on.
     function enterPressed(event: var) {
         if (root.takeOwnChord(event))
             return
-        if (!root.submits) {
+        // One with modifiers is an ancestor's chord: the field commits what was typed and submits nothing.
+        root.chordEnter = !root.plainKey(event)
+        if (!root.submits || root.chordEnter) {
             event.accepted = false
             return
         }
@@ -90,7 +102,7 @@ MorphField {
             if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
                 event.accepted = root.takeOwnChord(event) || root.takeAncestorChord(event)
             else if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
-                event.accepted = root.takeOwnChord(event)
+                event.accepted = root.takeOwnChord(event) || root.takeReservedChord(event)
         }
         // The elided copy draws the text in its place while it shows.
         color: elision.shown ? "transparent" : root.textColor
@@ -109,6 +121,7 @@ MorphField {
         }
         readOnly: root.readOnly
         placeholderText: root.placeholder
+        Component.onCompleted: root.plainPlaceholder(field)
         echoMode: root.password ? TextInput.Password : TextInput.Normal
         // Declared on the control, which Qt Quick Controls makes an accessible node of its own accord only while the
         // platform's accessibility is active: with a name declared the field is the widget's node either way, in
@@ -125,13 +138,12 @@ MorphField {
                 return
             root.edited = false
             root.fire("commit", text)
-            root.fire("submit", text)
+            if (!root.chordEnter)
+                root.fire("submit", text)
         }
         onActiveFocusChanged: {
-            if (!activeFocus && root.edited) {
-                root.edited = false
-                root.fire("commit", text)
-            }
+            if (!activeFocus)
+                root.commitEdit()
         }
 
         MorphFieldElision {

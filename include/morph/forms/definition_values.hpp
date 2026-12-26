@@ -17,11 +17,14 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 #include "../detail/reflected_member.hpp"
 
@@ -157,8 +160,36 @@ template <typename T>
     }
 }
 
-/// @brief Whether a value of @p T holds a `DefinitionValues` at any depth: itself, in an optional, a range, a map's
-///        values or a reflected member.
+/// @brief Whether @p T is a `std::variant`, `std::pair` or `std::tuple`, whose element types `HoldsAny` walks.
+template <typename T>
+struct ElementTypes : std::false_type {};
+template <typename... Elements>
+struct ElementTypes<std::variant<Elements...>> : std::true_type {
+    using List = std::tuple<Elements...>;
+};
+template <typename First, typename Second>
+struct ElementTypes<std::pair<First, Second>> : std::true_type {
+    using List = std::tuple<First, Second>;
+};
+template <typename... Elements>
+struct ElementTypes<std::tuple<Elements...>> : std::true_type {
+    using List = std::tuple<Elements...>;
+};
+
+/// @brief What a smart pointer points at.
+template <typename T>
+struct PointedAt : std::false_type {};
+template <typename Target, typename Deleter>
+struct PointedAt<std::unique_ptr<Target, Deleter>> : std::true_type {
+    using Type = Target;
+};
+template <typename Target>
+struct PointedAt<std::shared_ptr<Target>> : std::true_type {
+    using Type = Target;
+};
+
+/// @brief Whether a value of @p T holds a `DefinitionValues` at any depth: itself, in an optional, a smart pointer, a
+///        variant, a pair, a tuple, a range, a map's values or a reflected member.
 /// @tparam T     The type.
 /// @tparam Depth How deep the walk is; it stops past 8, which bounds it through recursive types.
 /// @return `true` when one is found.
@@ -173,6 +204,13 @@ template <typename T, int Depth = 0>
         return false;
     } else if constexpr (IsOptional<U>::value) {
         return holdsDefinitionValues<typename U::value_type, Depth + 1>();
+    } else if constexpr (PointedAt<U>::value) {
+        return holdsDefinitionValues<typename PointedAt<U>::Type, Depth + 1>();
+    } else if constexpr (ElementTypes<U>::value) {
+        return []<std::size_t... I>(std::index_sequence<I...>) {
+            return (holdsDefinitionValues<std::tuple_element_t<I, typename ElementTypes<U>::List>, Depth + 1>() ||
+                    ...);
+        }(std::make_index_sequence<std::tuple_size_v<typename ElementTypes<U>::List>>{});
     } else if constexpr (glz::readable_map_t<U>) {
         return holdsDefinitionValues<typename U::mapped_type, Depth + 1>();
     } else if constexpr (glz::range<U>) {

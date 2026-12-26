@@ -6,6 +6,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/core/action_refusal.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
@@ -87,18 +88,23 @@ constexpr std::string_view kNoPerson = "custom screens are stored for a signed-i
     return std::nullopt;
 }
 
-/// @brief Throws `RequestError` with @p problem, if there is one: the text names only what the request named, so a
-/// remote caller reads it.
+/// @brief The refusal a client shows a person as it is: @p text is the framework's own or the store's, worded for
+/// them.
+[[nodiscard]] ::morph::model::ActionRefusal refusalOf(std::string text) {
+    return {std::string{kCustomScreensRefused}, {}, std::move(text)};
+}
+
+/// @brief Throws a refusal with @p problem, if there is one.
 void refuseProblem(std::optional<std::string> const& problem) {
     if (problem) {
-        throw ::morph::model::detail::RequestError{*problem};
+        throw refusalOf(*problem);
     }
 }
 
 /// @brief The verified person of @p session, for an action that needs one.
 [[nodiscard]] std::string const& requirePerson(::morph::session::Context const& session) {
     if (session.principal.empty()) {
-        throw ::morph::model::detail::RequestError{std::string{kNoPerson}};
+        throw refusalOf(std::string{kNoPerson});
     }
     return session.principal;
 }
@@ -244,8 +250,9 @@ std::string CustomScreens::withBaseVersion(ServedBundle const& bundle, std::stri
         return text;
     }
     auto const version = baseVersion(bundle.files.at(base->hash).bytes, _schemas);
-    // The first version is what a document without one knows already, so it is not written.
-    if (!version || *version == forms::FieldVersion{}) {
+    // The first version too: a text without one is a copy that never recorded it, which a copy of that copy cannot
+    // tell from a new screen.
+    if (!version) {
         return text;
     }
     return withKnownVersion(text, *version).value_or(std::move(text));
@@ -415,7 +422,7 @@ namespace {
 [[nodiscard]] std::shared_ptr<ServedBundle const> served(
     std::expected<std::shared_ptr<ServedBundle const>, std::string> bundle) {
     if (!bundle) {
-        throw ::morph::model::detail::RequestError{bundle.error()};
+        throw refusalOf(bundle.error());
     }
     return *std::move(bundle);
 }
@@ -429,8 +436,11 @@ namespace {
     if (session.principal.empty()) {
         co_return reply;
     }
-    std::vector<CustomScreen> const stored = co_await _context->_store->list(
+    std::vector<CustomScreen> stored = co_await _context->_store->list(
         CustomScreenScope{.person = session.principal, .app = request.app, .session = session});
+    // The person's own come first, each part in the store's order, so a list over the bound cuts what others share.
+    std::ranges::stable_partition(
+        stored, [&session](CustomScreen const& screen) { return screen.savedBy == session.principal; });
     // Computed once for the whole list, and never kept past this call: permissions can change between calls.
     std::vector<std::string> const permitted = permittedActions(*bundle, session, *_context->_authorizer);
     reply.truncated = stored.size() > _context->_options.maxListed;
@@ -448,7 +458,7 @@ namespace {
     ::morph::session::Context const session = callerSession();
     auto found = co_await _context->getTask(session, std::move(request.app), std::move(request.id));
     if (!found) {
-        throw ::morph::model::detail::RequestError{found.error().reason};
+        throw refusalOf(found.error().reason);
     }
     co_return std::move(*found);
 }
@@ -474,7 +484,11 @@ namespace {
         auto existing = co_await _context->_store->get(
             CustomScreenKey{.person = person, .app = request.app, .id = *request.id, .session = session});
         if (!existing) {
-            throw ::morph::model::detail::RequestError{existing.error().reason};
+            throw refusalOf(existing.error().reason);
+        }
+        // A record too long to send never reached the client, so its save carries none: the store's own stays.
+        if (!request.attributes && existing->attributes && !attributesFit(*existing->attributes)) {
+            request.attributes = std::move(existing->attributes);
         }
     }
     std::string const screenId = request.id ? *request.id : newFileRef(kCustomScreenIdPrefix);
@@ -482,7 +496,7 @@ namespace {
     auto text =
         _context->rewrittenAndChecked(*bundle, session, request.basedOn, request.document, screenId, !request.id);
     if (!text) {
-        throw ::morph::model::detail::RequestError{text.error().message()};
+        throw refusalOf(text.error().message());
     }
     auto stored = co_await _context->_store->put(
         CustomScreenKey{.person = person, .app = request.app, .id = screenId, .session = session},
@@ -494,7 +508,7 @@ namespace {
                      .savedBy = person,
                      .attributes = std::move(request.attributes)});
     if (!stored) {
-        throw ::morph::model::detail::RequestError{stored.error().reason};
+        throw refusalOf(stored.error().reason);
     }
     co_return CustomScreenSaved{.id = screenId};
 }
@@ -507,7 +521,7 @@ namespace {
     auto removed = co_await _context->_store->remove(
         CustomScreenKey{.person = person, .app = request.app, .id = request.id, .session = session});
     if (!removed) {
-        throw ::morph::model::detail::RequestError{removed.error().reason};
+        throw refusalOf(removed.error().reason);
     }
     co_return CustomScreenRemoved{.removed = true};
 }

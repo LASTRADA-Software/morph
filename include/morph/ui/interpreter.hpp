@@ -69,6 +69,7 @@ class CollectionSession;
 class FieldState;
 class FieldView;
 class FormSession;
+struct SubmitTarget;
 class WizardSession;
 struct FieldSpec;
 struct FormSessionOptions;
@@ -78,6 +79,7 @@ struct FormViewOptions;
 namespace table {
 class ITableStateStore;
 struct SaveResult;
+struct StateDocument;
 struct TableColumn;
 struct TableDescription;
 struct TableStateKey;
@@ -283,6 +285,14 @@ public:
     /// @param result The value of `return`; `std::nullopt` for `close: self`.
     /// @return Whether the screen was opened as something that can end.
     virtual bool closeSelf(std::string const& screen, std::optional<Value> result);
+
+    /// @brief Ends the one mounted screen that ran `return` or `close: self`, which a host with several instances of a
+    ///        screen open tells apart by @p instance. The default passes on to `closeSelf`.
+    /// @param instance Which mounted screen: its `Screen::instance`.
+    /// @param screen   The screen's id.
+    /// @param result   The value of `return`; `std::nullopt` for `close: self`.
+    /// @return Whether the screen was opened as something that can end.
+    virtual bool closeInstance(void const* instance, std::string const& screen, std::optional<Value> result);
 
     /// @brief Runs a command the application registered (`host/1`).
     /// @param name The command.
@@ -674,9 +684,25 @@ struct HostCommands {
     std::function<HostCommandResult(std::string const& name, Value const& args)> run;
 };
 
+/// @brief What a host name names: a command and a value may share a name, each limited by its own documents.
+enum class HostNameKind : std::uint8_t {
+    Command,  ///< A host command.
+    Value,    ///< A host value.
+};
+
 /// @brief The host names limited to some documents, each with the ids of the documents that may name it. A name not
 ///        listed is in scope for every document.
-using HostScopes = std::map<std::string, std::set<std::string, std::less<>>, std::less<>>;
+struct HostScopes {
+    /// @brief The limited commands.
+    std::map<std::string, std::set<std::string, std::less<>>, std::less<>> commands;
+    /// @brief The limited values.
+    std::map<std::string, std::set<std::string, std::less<>>, std::less<>> values;
+
+    /// @brief Whether both limit the same names to the same documents.
+    /// @param other The other.
+    /// @return `true` when they do.
+    bool operator==(HostScopes const& other) const = default;
+};
 
 namespace detail {
 struct WatchRegistration;
@@ -737,7 +763,7 @@ struct RunSettled {
     /// @brief The `ActionRefusal` code of a refused run; empty for none.
     std::string const& refusalCode;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
-    /// @brief Runs the same mutation again, with the run's bindings and another body.
+    /// @brief Runs the same mutation again, with the run's bindings and another body; empty when the mutation is gone.
     std::function<void(Value body)> rerun;
 };
 
@@ -802,6 +828,19 @@ public:
     /// @return The id.
     [[nodiscard]] std::uint64_t nextRunId() noexcept { return ++_runIds; }
 
+    /// @brief How many times the session was cleared, as it is when another person signs in: a run queued before the
+    ///        last time is another person's and is not sent.
+    /// @return It.
+    [[nodiscard]] std::uint64_t clearings() const noexcept { return _clearings; }
+
+    /// @brief The channels of the reads and mutation calls not answered yet, by an id of their own: each lives until
+    ///        its call settles, so a screen that closes first does not take a call still waiting for its bind with it.
+    /// @return The map, never null.
+    [[nodiscard]] std::shared_ptr<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>> const& callsInFlight()
+        const noexcept {
+        return _callsInFlight;
+    }
+
     /// @brief An empty session.
     /// @param runtime The runtime. Borrowed.
     /// @param options Timers, clock, catalog and the inline cap.
@@ -849,6 +888,12 @@ public:
     /// @return Whether it is permitted.
     [[nodiscard]] bool can(std::string_view action) const;
 
+    /// @brief Whether the principal may run an action, whatever its id: `context` here is an action of that id. A
+    ///        tracked read.
+    /// @param action The action id.
+    /// @return Whether it is permitted.
+    [[nodiscard]] bool permits(std::string_view action) const;
+
     /// @brief Says whether a scope switcher with at least one option is installed, which is when `{"can": "context"}`
     ///        holds and the `setContext` command can run.
     /// @param offered Whether it is.
@@ -856,13 +901,19 @@ public:
 
     /// @brief Installs what runs the `setContext` command: the shell, which checks the value against the switcher's
     ///        options and asks before discarding unsaved work. An empty function removes it.
-    /// @param handler It gets the requested value and answers whether it accepted the request.
-    void setContextHandler(std::function<bool(Value const&)> handler) { _contextHandler = std::move(handler); }
+    /// @param handler It gets the requested value and answers whether it accepted the request; one it accepted it
+    ///                settles by calling `done` once, with whether the scope was changed.
+    void setContextHandler(std::function<bool(Value const&, std::function<void(bool changed)> done)> handler) {
+        _contextHandler = std::move(handler);
+    }
 
     /// @brief Asks the installed handler to change the context.
     /// @param value The option value requested.
+    /// @param done  Called once when a handler accepted it, with whether the scope was changed; may be empty.
     /// @return Whether a handler accepted it; `false` with none installed.
-    bool requestContext(Value const& value) const { return _contextHandler && _contextHandler(value); }
+    bool requestContext(Value const& value, std::function<void(bool changed)> done = {}) const {
+        return _contextHandler && _contextHandler(value, std::move(done));
+    }
 
     /// @brief Sets the scope every screen reads as `{"env": "context"}`.
     /// @param value The chosen option's value; `null` for none.
@@ -966,10 +1017,11 @@ public:
     }
 
     /// @brief Whether a document may name a host value or command. A tracked read.
+    /// @param kind     Which of the two is asked for.
     /// @param name     The host name.
     /// @param document The document's id.
     /// @return False when the name is limited to other documents.
-    [[nodiscard]] bool hostNameIn(std::string_view name, std::string_view document) const;
+    [[nodiscard]] bool hostNameIn(HostNameKind kind, std::string_view name, std::string_view document) const;
 
     /// @brief What runs host commands.
     /// @return It; empty when the application set none.
@@ -1124,6 +1176,9 @@ public:
     ///        connection was down is read again.
     void reconnected();
 
+    /// @brief Fetches what every mounted query shows, after `clear` was not followed by another person's session.
+    void fetchMounted();
+
     /// @brief Hears every reconnect and `resync`, after the watch set is sent and the cache marked: what a reader
     ///        that holds rows outside the cache and watches no record (a page window over an action that holds none)
     ///        refetches by.
@@ -1145,8 +1200,10 @@ public:
     ///
     /// A record has one owner: extra watches are not reference-counted, so the first `removeExtraWatch` ends it for
     /// every caller. A refusal of the watch, in the reply or as a failure, is logged at warn.
-    /// @param record The record's name; one already watched this way changes nothing.
-    void addExtraWatch(std::string const& record);
+    /// @param record The record's name; one already watched this way changes nothing but @p held.
+    /// @param held   Called when the server holds the watch, also after one that failed: the record may have changed
+    ///               since the caller last read it. May be empty.
+    void addExtraWatch(std::string const& record, std::function<void()> held = {});
 
     /// @brief Stops an extra watch: sends an `unwatch` unless an entry of the cache still holds the record.
     ///
@@ -1268,6 +1325,17 @@ private:
     /// @param body The failed request's body.
     void requeueWatch(wire::WatchBody const& body);
 
+    /// @brief A `watch` was answered: a topic whose last request failed may have changed unheard until now, so what
+    ///        holds it is read again.
+    /// @param body The answered request's body.
+    void watchHeld(wire::WatchBody const& body);
+
+    /// @brief Sends every topic the session watches as one replacing set, which supersedes the queued changes.
+    void watchAnew();
+
+    /// @brief Tells every `watchRecord` handler that its record may have changed, and then the reconnect listeners.
+    void tellWatchers();
+
     /// @brief Marks every entry but an `evaluate` one stale and refetches the mounted ones, in one batch.
     void markAllStale();
 
@@ -1312,6 +1380,7 @@ private:
     std::set<std::string, std::less<>> _watchRecords;
     /// The records watched for something other than the cache (`addExtraWatch`).
     std::set<std::string, std::less<>> _extraWatch;
+    std::map<std::string, std::function<void()>, std::less<>> _extraHeard;
     std::set<std::string, std::less<>> _unwatchRecords;
     std::set<std::pair<std::string, std::string>> _watchInstances;
     // Installs the facts of @p locale's row, or of the chosen format locale's row where one is chosen, and names
@@ -1319,6 +1388,11 @@ private:
     void applyFacts(std::string locale);
 
     std::set<std::pair<std::string, std::string>> _unwatchInstances;
+    // The topics whose last `watch` failed.
+    struct {
+        std::set<std::string, std::less<>> records;
+        std::set<std::pair<std::string, std::string>> instances;
+    } _unwatched;
     reactive::Signal<std::shared_ptr<FormatContext const>> _format;
     // What the application declared (`setDatePatterns`) and what the locale installed (`setLocale`), per pattern.
     std::string _declaredDate;
@@ -1336,7 +1410,7 @@ private:
     HostScopes _hostScopes;
     reactive::Signal<std::size_t> _hostScopesRevision;
     reactive::Signal<bool> _contextOffered;
-    std::function<bool(Value const&)> _contextHandler;
+    std::function<bool(Value const&, std::function<void(bool)>)> _contextHandler;
     std::string _formatLocale;
     std::set<std::string, std::less<>> _unlistedLocales;
     std::function<HostCommandResult(std::string const&, Value const&)> _hostCommandRunner;
@@ -1347,8 +1421,14 @@ private:
     std::uint64_t _privateTokens = 0;
     std::vector<RunObserver*> _runObservers;
     std::uint64_t _runIds = 0;
+    std::uint64_t _clearings = 0;
+    // Reads share the map of calls in flight with runs, under ids no run reaches.
+    static constexpr std::uint64_t kReadIds = std::uint64_t{1} << 63U;
+    std::uint64_t _reads = 0;
     /// After everything a save or load reaches, so it is destroyed first.
     std::shared_ptr<TableStates> _tableStates;
+    std::shared_ptr<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>> _callsInFlight =
+        std::make_shared<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>>();
 };
 // ---------------------------------------------------------------------------------------------------------------
 // Runtime structures
@@ -1452,6 +1532,7 @@ struct ModelTable;
 struct RowsTable;
 struct GridTable;
 struct TableConfig;
+struct DetachedLower;
 
 /// @brief One state declaration at run time.
 struct StateSlot {
@@ -1463,6 +1544,8 @@ struct StateSlot {
     RtScope const* scope = nullptr;
     /// @brief Set while the init is evaluated, so a cyclic read gives `null` instead of recursing.
     bool initializing = false;
+    /// @brief Set while a `reset` has not reached the slot yet: a read of it by another slot's init resets it first.
+    bool resetting = false;
     /// @brief How many `download` previews into this state were sent; a reply is written only when it answers the
     ///        latest, so of two previews the later one wins whatever order they arrive in.
     std::uint64_t previews = 0;
@@ -1523,6 +1606,17 @@ struct TableView {
     [[nodiscard]] bool operator==(TableView const& other) const = default;
 };
 
+/// @brief A node that hides what it encloses: one with a `visible`, or a switch around what its `default` holds.
+struct Hider {
+    /// @brief The node.
+    DocNode const* node = nullptr;
+    /// @brief Whether it is a switch, whose default is shown only while no case is.
+    bool whileCaseShown = false;
+    /// @brief The list of the node's children that is shown only sometimes, a table's `empty` or a list of a
+    ///        `boundary` (`RtScope::partsShown`); empty for any other hider.
+    std::string_view part;
+};
+
 /// @brief An element's live values (spec 5 §6).
 struct MORPH_API ElementState {
     /// @brief The element's state before any user action.
@@ -1540,9 +1634,8 @@ struct MORPH_API ElementState {
     DocNode const* node = nullptr;
     /// @brief The scope that declares it.
     RtScope* scope = nullptr;
-    /// @brief The nodes enclosing it in its scope that have a `visible`, outermost first: it is hidden while any of
-    ///        them is.
-    std::vector<DocNode const*> hiders;
+    /// @brief What encloses it in its scope and may hide it, outermost first: it is hidden while any of them hides it.
+    std::vector<Hider> hiders;
     /// @brief What the user is editing: a text input's text, a checkbox's state, a select's key, a slider's number,
     ///        a date-time input's timestamp.
     reactive::Signal<Value> draft;
@@ -1552,10 +1645,14 @@ struct MORPH_API ElementState {
     reactive::Signal<bool> edited;
     /// @brief Whether it has been committed at least once (Enter or focus leaving after an edit).
     reactive::Signal<bool> touched;
+    /// @brief A form's `onSubmit`, `onSuccess` and `onError` effects, made anew at each lowering of the form.
+    std::unique_ptr<reactive::Scope> events;
     /// @brief Whether it has keyboard focus. The view tree reports no focus, so it stays false.
     reactive::Signal<bool> focused;
     /// @brief A dialog's or drawer's `open`, set by `open` and `close`.
     reactive::Signal<bool> open;
+    /// @brief How often `open` opened a dialog or drawer that was closed.
+    reactive::Signal<std::uint64_t> openings;
     /// @brief A dialog's or drawer's `submitted`.
     reactive::Signal<bool> submitted;
     /// @brief A table's selected keys.
@@ -1576,6 +1673,22 @@ struct MORPH_API ElementState {
     /// @brief What is wrong now, as a list of strings: `required` unmet, the node's `errors`, the reply's field
     ///        errors and the failing checks' messages.
     reactive::Computed<Value>* errors = nullptr;
+    /// @brief `errors` without those a mutation's reply gave: what keeps a dialog from its next submission, since the
+    ///        reply's own go only with another reply.
+    reactive::Computed<Value>* ownErrors = nullptr;
+    /// @brief What the node's `visible`, `enabled` and `open` are now, as flags; `nullptr` for one it does not give.
+    ///        Kept, so a value many others read is computed once.
+    reactive::Computed<Value>* visible = nullptr;
+    /// @copydoc visible
+    reactive::Computed<Value>* enabled = nullptr;
+    /// @copydoc visible
+    reactive::Computed<Value>* openNow = nullptr;
+    /// @brief The facts of the locale scope a table or a select is mounted in, below the scope that declares it, which
+    ///        its rows, options and column labels are written in; null writes them in the declaring scope's.
+    reactive::Signal<std::shared_ptr<FormatContext const>> format;
+    /// @brief Where a grid the element keeps was lowered last, which its cells' expressions are read in; null for
+    ///        an element that keeps none.
+    std::shared_ptr<DetachedLower> lowered;
     /// @brief A table's rows or a select's options, for its counts and `selectedOption`.
     reactive::Computed<Value>* rows = nullptr;
     /// @brief A table's bound `sort`; `nullptr` while the table holds its own.
@@ -1591,6 +1704,11 @@ struct MORPH_API ElementState {
     std::shared_ptr<WindowRows> tableWindow;
     /// @brief A `form`'s session (spec 2), made when the element is wired; null when its schema is unknown.
     std::unique_ptr<forms::FormSession> form;
+    /// @brief Loads the form with what its `prefill` gives now, when that changed since it was last loaded; empty for
+    ///        a form without one. A command that reads a form right after a `set` its prefill follows runs it first.
+    std::function<void()> followPrefill;
+    /// @brief Puts a form back to what its `prefill` gives now, whatever was typed; empty for a form without one.
+    std::function<void()> reload;
     /// @brief A `collection`'s session (spec 2), made when the element is wired; null when its view document is
     ///        unknown or does not build.
     std::unique_ptr<forms::CollectionSession> collection;
@@ -1609,8 +1727,7 @@ struct MORPH_API ElementState {
     ///        mount of the table.
     std::unique_ptr<GridTable> gridTable;
     /// @brief A form's fields drawn as grids through a field overlay's `grid` part, by the field's name: each an
-    /// element
-    ///        of its own, whose node is the part, holding its grid. Empty for any other element.
+    ///        element of its own, whose node is the part, holding its grid. Empty for any other element.
     std::map<std::string, std::unique_ptr<ElementState>, std::less<>> fieldGrids;
 };
 
@@ -1712,12 +1829,20 @@ public:
     /// @return It; `true` for a scope no node holds.
     [[nodiscard]] bool holderShown() const;
 
+    /// @brief Whether this scope is of a switch's case the switch does not select any more: it is there until the
+    ///        next flush swaps the content. A tracked read.
+    /// @return It; `false` for a scope that is no case's.
+    [[nodiscard]] bool swappedOut() const;
+
     /// @brief Tells the readers of `ready` that the nested scopes changed. On the owner and outside a computation;
     ///        elsewhere it does nothing, as a signal write there would be refused.
     void noteChildren();
 
     /// @brief The screen.
     ScreenCore& core;
+    /// @brief Expires with the screen. An event handler that closed its own screen lets go of its scope after it, and
+    ///        the scope then touches neither the screen nor what the screen counts.
+    std::weak_ptr<bool> coreAlive;
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
@@ -1735,9 +1860,21 @@ public:
     /// @brief For a row scope whose row signal is set to other rows (a pooled table cell): the canonical key of the
     ///        row it holds now, read in place of `rowKey`; empty for any other scope.
     std::function<std::string()> rowKeyNow;
-    /// @brief For a component fallback's scope, the focus key of the `custom` node it is lowered for, so one
+    /// @brief The innermost boundary whose content the scope was lowered in, for a `retry` that runs with no lowering
+    ///        around it: a mutation's `onSuccess` or `onError`, or a `watch`. `nullptr` outside every boundary.
+    std::shared_ptr<BoundaryRuntime> boundary;
+    /// @brief For a scope of a table row that holds no cell content (the row's own, a cell menu's) or one cell's: an
+    ///        element of another cell of the row, by its id; empty for any other scope.
+    std::function<ElementState*(std::string_view element)> rowElement;
+    /// @brief For a component fallback's scope, reads the focus key of the `custom` node it is lowered for, so one
     ///        fallback lowered for two uses keys its elements apart; empty for any other scope.
-    std::string usePrefix;
+    std::function<std::string()> usePrefix;
+    /// @brief Whether a component's fallback is on the screen: not while the backend draws the component itself.
+    bool drawn = false;
+    /// @brief For a scope that only a menu's entries keep: called when an entry's commands start, and answers what to
+    ///        call when they are done. It keeps the scope meanwhile, since the menu may be dropped before a reply the
+    ///        commands wait for. Empty for any other scope.
+    std::function<std::function<void(bool)>()> running;
     /// @brief The dialog or drawer whose content it is.
     ElementState* owner = nullptr;
     /// @brief `touched`, `submit` or `always`, for a scope that decides it.
@@ -1774,9 +1911,17 @@ public:
     /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the `custom`
     ///        node of a component fallback; `nullptr` for any other scope.
     DocNode const* holder = nullptr;
-    /// @brief For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that
-    ///        have a `visible`, outermost first, with the node itself last when it has one.
-    std::map<DocNode const*, std::vector<DocNode const*>, std::less<>> holderChains;
+    /// @brief The case of the `holder` switch this scope is; `nullptr` for any other scope.
+    DocNode const* casePart = nullptr;
+    /// @brief The nodes of a switch's case that show an element of the switch's default, by node.
+    std::map<DocNode const*, ElementState*> sharedElements;
+    /// @brief For each node declared in this scope that holds scopes of its own, what encloses it here and may hide
+    ///        it, outermost first, with the node itself last when it has a `visible`.
+    std::map<DocNode const*, std::vector<Hider>, std::less<>> holderChains;
+    /// @brief Whether a list of a node's children that is shown only sometimes is shown now, by node and list: a
+    ///        table's `empty`, a `boundary`'s `loading`, `error` and `children`. Set as the node is lowered; a list
+    ///        not in it is not shown.
+    std::map<std::pair<DocNode const*, std::string_view>, std::function<bool()>> partsShown;
     /// @brief Counts changes to `children`, so a tracked `ready` sees a nested scope come and go.
     reactive::Signal<std::uint64_t> shape;
 
@@ -1798,8 +1943,10 @@ public:
     /// @param scope    The scope.
     /// @param bindings The names bound here; may be `nullptr`.
     /// @param row      A row to read instead of the scope's (a table's `key`, evaluated before its row scope exists).
-    ScopeEnv(RtScope const& scope, Bindings const* bindings, Value const* row = nullptr)
-        : _scope{&scope}, _bindings{bindings}, _row{row} {}
+    /// @param format   The formatting facts instead of the scope's; `nullptr` for the scope's.
+    ScopeEnv(RtScope const& scope, Bindings const* bindings, Value const* row = nullptr,
+             FormatContext const* format = nullptr)
+        : _scope{&scope}, _bindings{bindings}, _row{row}, _format{format} {}
 
     /// @brief Reads a name: a binding, then the scope chain.
     /// @param head The name.
@@ -1830,7 +1977,8 @@ public:
     /// @return The value.
     [[nodiscard]] Value client(ExprKind form, std::string_view name) const override;
 
-    /// @brief The session's formatting facts.
+    /// @brief The formatting facts at the place read: the ones given, else the scope's, a locale scope's or the
+    ///        session's.
     /// @return They.
     [[nodiscard]] FormatContext const& formatting() const override;
 
@@ -1847,14 +1995,17 @@ private:
     RtScope const* _scope;
     Bindings const* _bindings;
     Value const* _row;
+    FormatContext const* _format;
 };
 
 /// @brief Evaluates an expression in a scope.
 /// @param scope    The scope.
 /// @param bindings The names bound here; may be `nullptr`.
 /// @param expr     The expression; `nullptr` evaluates to `null`.
+/// @param row      The row a `row` name reads; `nullptr` outside a row.
 /// @return The value.
-[[nodiscard]] MORPH_API Value evalIn(RtScope const& scope, Bindings const* bindings, ExprPtr const& expr);
+[[nodiscard]] MORPH_API Value evalIn(RtScope const& scope, Bindings const* bindings, ExprPtr const& expr,
+                                     Value const* row = nullptr);
 
 /// @brief Whether a value counts as given for `required`: not `null`, not an empty string or list.
 /// @param value The value.
@@ -1927,6 +2078,10 @@ public:
     ///        not fetched first.
     void refetchCurrent();
 
+    /// @brief Switches to the key as it is now, which its effect does in the next flush; nothing while the key waits
+    ///        for its `debounce` or is the current one.
+    void follow();
+
     /// @brief Marks its entry stale and refetches it.
     void invalidate();
 
@@ -1944,6 +2099,10 @@ public:
     /// @brief The model type.
     /// @return It.
     [[nodiscard]] std::string const& typeId() const noexcept { return _typeId; }
+
+    /// @brief Whether `value()` is another key's: the key moved on and what it names has not answered yet. Tracked.
+    /// @return `true` while it is.
+    [[nodiscard]] bool carried() const;
 
     /// @brief The channel its alias is bound to now.
     /// @return It, or `nullptr` while the alias is unbound.
@@ -1980,6 +2139,14 @@ private:
 /// @brief One run of a mutation, as a command sees it: whether it succeeded, and the reply.
 using RunDone = std::function<void(bool succeeded, Value const& reply)>;
 
+/// @brief The model instance a run of a mutation goes to.
+struct RunTarget {
+    /// @brief Its token, as the query cache names it; empty for none.
+    std::string token;
+    /// @brief The channel bound to it; null for none.
+    std::shared_ptr<ModelChannel> channel;
+};
+
 /// @brief A mutation at run time (spec 5 §5): concurrency, optimistic writes and the reply's effects.
 class MORPH_API MutationRuntime {
 public:
@@ -2002,7 +2169,14 @@ public:
     /// @param body     The body.
     /// @param bindings The names bound where the run was started, for `onSuccess` and `onError`.
     /// @param done     Called once the run settles, or at once when it is refused.
-    void run(Value body, std::shared_ptr<Bindings const> bindings, RunDone done);
+    /// @param target   The instance the body was made for, when the command that made it started earlier; nothing
+    ///                 takes the one the alias names now. A run waiting for its turn keeps it.
+    void run(Value body, std::shared_ptr<Bindings const> bindings, RunDone done,
+             std::optional<RunTarget> target = std::nullopt);
+
+    /// @brief The instance its alias names now. Untracked.
+    /// @return It; without a channel while the alias names none.
+    [[nodiscard]] RunTarget target() const;
 
     /// @brief Whether a run is in flight or queued. A tracked read.
     /// @return It.
@@ -2011,6 +2185,10 @@ public:
     /// @brief The last applied result. A tracked read.
     /// @return It.
     [[nodiscard]] Value result() const { return _result.get(); }
+
+    /// @brief Whether the last run that settled succeeded, whatever it answered. Not a tracked read.
+    /// @return It; `false` before any.
+    [[nodiscard]] bool lastSucceeded() const noexcept { return _lastSucceeded; }
 
     /// @brief The last applied failure's text, or `null`. A tracked read.
     /// @return It.
@@ -2048,24 +2226,39 @@ private:
         std::uint64_t id = 0;
         /// The id observers know the run by: `Session::nextRunId`, unique across mutations.
         std::uint64_t sessionRun = 0;
+        /// The action's id, which a reply that outlives the mutation still names.
+        std::string action;
         Value body;
         std::shared_ptr<Bindings const> bindings;
         RunDone done;
         std::string serialKey;
-        /// The alias's instance token when the run was sent: a `changesInstance` reply marks that instance, whatever
-        /// the alias names by the time it arrives.
-        std::string token;
+        /// Whether it may wait in the offline queue.
+        bool queueOffline = false;
+        /// `Session::clearings` when it was queued.
+        std::uint64_t clearings = 0;
+        /// Where it goes. A `changesInstance` reply marks the instance of its token, whatever the alias names by the
+        /// time it arrives.
+        RunTarget target;
+        /// Why the alias could not be bound for it; null when it was.
+        std::exception_ptr unbound;
         /// Held weakly: an entry the session dropped has no layer left to settle.
         std::vector<std::weak_ptr<CacheEntry>> layered;
     };
 
+    using Queues = std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>>;
+
     void send(std::shared_ptr<Run> const& run);
+    /// Sends the next run a serial mutation that is gone left waiting under @p serialKey, and so on from its reply.
+    static void sendGone(Session& session, std::shared_ptr<Queues> const& queues, std::string const& serialKey);
     void settle(std::shared_ptr<Run> const& run, std::optional<Value> reply, std::exception_ptr const& error);
     void next(std::string const& serialKey);
     void applyOptimistic(Run& run);
     /// Folds the run's layers into the confirmed values (@p confirmed) or removes them. It needs no mutation, so a
     /// reply that arrives after its mutation is gone still settles the layers it left on shared entries.
     static void settleLayers(Session& session, Run& run, bool confirmed);
+    /// Tells the session's observers of a run whose mutation is gone: what marked rows for it lets them go.
+    static void settleGone(Session& session, Run const& run, Value const& reply, bool succeeded,
+                           std::exception_ptr const& error);
     /// A latest mutation's runs other than the newest: their replies are never applied, so their layers go.
     void dropSuperseded();
 
@@ -2082,7 +2275,9 @@ private:
     std::string _errorDetail;
     std::uint64_t _runs = 0;
     std::uint64_t _latest = 0;
-    std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>> _queues;
+    // The runs waiting for their key, which the reply handlers hold too.
+    std::shared_ptr<Queues> _queues = std::make_shared<Queues>();
+    bool _lastSucceeded = false;
     std::set<std::string, std::less<>> _busy;
     /// The runs sent and not yet settled, oldest first.
     std::vector<std::shared_ptr<Run>> _sent;
@@ -2134,6 +2329,8 @@ struct LowerCtx {
     /// @brief The spacing step of the vertical list whose node is being lowered; 0 where the node sits in no such
     ///        list. Only a `switch` reads it, so its cases space their nodes as the list around the switch does.
     int listGap = 0;
+    /// @brief Set for what an element keeps over a new lowering: where it was lowered last (`ElementState::lowered`).
+    std::shared_ptr<DetachedLower const> latest = nullptr;
 };
 
 /// @brief An `actionButton` part, lowered in the scope of the list it belongs to: what a screen's head shows and
@@ -2368,6 +2565,17 @@ public:
     /// @param reason What.
     void report(std::string_view path, std::string_view reason);
 
+    /// @brief The element a command names, looked up along the scope's parents and in the other cells of the table row
+    ///        it is in. Reports the command when the element is not shown there: a cell scrolled away.
+    /// @param command The command.
+    /// @param scope   The scope it runs in.
+    /// @return The element; `nullptr` when it is not shown.
+    [[nodiscard]] ElementState* elementOf(Command const& command, RtScope const& scope);
+    /// @brief The boundary a command retries: the one it was lowered in, else its scope's.
+    /// @param ctx What the command runs with.
+    /// @return The boundary; `nullptr` when there is none around it.
+    [[nodiscard]] static BoundaryRuntime* boundaryOf(CommandCtx const& ctx);
+
     /// @brief The next slot id: the interpreter numbers every bound property of the document.
     /// @return It.
     [[nodiscard]] SlotId nextSlot() noexcept { return _slots++; }
@@ -2386,6 +2594,13 @@ public:
     /// @param scope The scope that declares it.
     /// @param slot  The state.
     void initState(RtScope const& scope, StateSlot& slot) const;
+    /// @brief Puts the states of a scope back to their inits, each after the ones its init reads.
+    /// @param owner The scope.
+    void resetStates(RtScope const& owner) const;
+    /// @brief Puts one state back to its init, when a reset is still to reach it.
+    /// @param scope The scope that declares it.
+    /// @param slot  The state.
+    void resetState(RtScope const& scope, StateSlot& slot) const;
 
     /// @brief Reads an element value. A tracked read.
     /// @param element The element.
@@ -2397,6 +2612,16 @@ public:
     /// @param element The element.
     /// @return True when it is such a group.
     [[nodiscard]] static bool touchedWithin(ElementState const& element);
+    /// @brief Marks an input the user changed: `edited`, unless its draft shows what its bound value does again.
+    /// @param element The input.
+    void noteEdited(ElementState& element) const;
+    /// @brief Registers when a list of a node's children is shown, for the readiness of what it holds.
+    /// @param ctx   Where the node is lowered.
+    /// @param node  The node.
+    /// @param part  The list's name.
+    /// @param shown Whether it is shown. A tracked read.
+    static void partShown(LowerCtx const& ctx, DocNode const& node, std::string_view part,
+                          std::function<bool()> shown);
 
     /// @brief The current value of an input, checkbox or select: what `required` tests.
     /// @param element The element.
@@ -2485,8 +2710,9 @@ public:
     /// @brief An overlay's actions as the action bar its footer shows: a button per action, test id
     ///        `action_<id>`, shown and enabled as the action is.
     /// @param actions The lowered actions, in order.
+    /// @param keys    The chords the bar handles while the focus is inside it.
     /// @return The `ActionBar` node.
-    [[nodiscard]] static Node actionBarOf(ActionModels actions);
+    [[nodiscard]] static Node actionBarOf(ActionModels actions, std::vector<KeyBinding> keys = {});
 
     /// @brief Lowers a screen head's `headBadge` parts, bound in @p ctx's scope.
     /// @param parts The parts, in order.
@@ -2519,8 +2745,7 @@ public:
                                         LowerCtx const& ctx);
 
     /// @brief Reports each child of an overlay's or a case's content that sizes itself by a share, once at @p path,
-    /// and
-    ///        makes it fill the holder instead.
+    ///        and makes it fill the holder instead.
     /// @param children The content, lowered.
     /// @param path     Where the report points.
     void fillHolder(std::vector<Node>& children, std::string const& path);
@@ -2580,6 +2805,9 @@ public:
     /// @brief Counts pending work in or out.
     /// @param delta What started (positive) or ended (negative).
     void addPending(int delta) { pendingWork.set(pendingWork.peek() + delta); }
+    /// @brief What expires with the screen, for a holder that may outlive it.
+    /// @return It.
+    [[nodiscard]] std::weak_ptr<bool> alive() const noexcept { return _alive; }
     /// @brief The document's own scope, once mounted.
     std::weak_ptr<RtScope> rootScope;
     /// @brief A state of the screen this one replaces: its declared type's name and its value.
@@ -2640,6 +2868,9 @@ private:
     /// What a table over `rows` does when its engine's view changed: reports an invalid cell of a sort column once,
     /// and lets the rows through once the stored order is in place.
     void rowsTableChanged(RowsTable& table);
+
+    // Applies a stored filter held for the kinds of its columns, once rows have told them all.
+    void applyHeldFilter(RowsTable& table) const;
     /// Shows @p text in the status line of a table over `rows`, as `tableMessage` does for a table's element.
     void rowsTableMessage(RowsTable& rows, std::string text) const;
     /// Applies a table over `rows`' stored state once its load completed, or reports why it could not: @p failure is
@@ -2647,9 +2878,12 @@ private:
     void storedRowsState(RowsTable& table, std::optional<std::string> const& json,
                          std::optional<std::string> const& failure);
     /// Registers the elements of @p node and what it encloses in @p scope, and the command lists to scan. @p hiders
-    /// holds the enclosing nodes that have a `visible`, as the walk descends.
+    /// holds what encloses the node and may hide it, as the walk descends.
     void collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
-                 std::vector<DocNode const*>& hiders);
+                 std::vector<Hider>& hiders);
+    /// The same for a part and the parts in it; whether one holds scopes of its own.
+    bool collectPart(DocNode const& part, RtScope& scope, std::vector<Commands const*>& commands,
+                     std::vector<Hider>& hiders);
     /// The readers every kind's lowering shares, bound to one node.
     class KindKit;
     /// A column or a row. Its own function, so a deep document stacks only what this kind needs per level.
@@ -2684,6 +2918,21 @@ private:
     Node lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Node lowerSwitch(DocNode const& node, LowerCtx const& ctx);
     Node lowerRows(DocNode const& node, LowerCtx const& ctx, ElementState* element);
+    /// The place a column part gives its cells: `role`, `width`, `align`, `valign` (@p tableValign when it gives
+    /// none), `wrap` and `shrink`, each read once.
+    void placeColumn(DocNode const& part, LowerCtx const& ctx, Align tableValign, TableColumn& column);
+    /// A column part's `shrink`, reported and off on a width that does not stretch.
+    bool shrinkOf(DocNode const& part, Sizing const& width);
+    /// A column's or a track's `width`, read once; one that is no width is reported and @p fallback is taken.
+    Sizing partWidth(LowerCtx const& ctx, ExprPtr const& width, Sizing const& fallback);
+    /// The texts of a table's column and row labels in the formatting now, one string of them all; nothing when every
+    /// label is a literal. A change of the formatting is a tracked read, a change of anything else a label reads is
+    /// not: labels are read once, and again for another language.
+    void appendLabels(DocNode const& part, LowerCtx const& ctx, std::optional<std::string>& texts);
+    std::optional<std::string> labelTexts(DocNode const& node, LowerCtx const& ctx);
+    /// A table that @p build lowers, mounted again when its labels' texts change with the language; the element keeps
+    /// what the user did to it.
+    Node relabelled(DocNode const& node, LowerCtx const& ctx, ElementState* element, std::function<Node()> build);
     Node lowerTree(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// A model-backed table: a list of at most one table, keyed by its description's revision, over its rows.
     Node lowerModelTable(DocNode const& node, LowerCtx const& ctx, ElementState* element);
@@ -2731,6 +2980,9 @@ private:
     /// The table's model alias names another instance: the edits and the selection go, unsent, and the rows are read
     /// from @p channel, or from nothing while it is null.
     void anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const;
+    /// Fits the arrangement, sort and filters the table holds, with what earlier descriptions left out, to
+    /// @p description: what it lacks is carried, to be saved back as it was.
+    [[nodiscard]] table::StateDocument refitTable(ElementState& element, table::TableDescription const& description);
     /// Takes the description its query holds now: reports the filters a new revision drops, then hands it to the rows.
     void describedTable(ElementState& element, Value const& described);
     /// Applies the filter a typed list action's table held while its kinds waited for the first reply: a stored
@@ -2847,11 +3099,24 @@ private:
     Node lowerArrangeEditor(DocNode const& node, LowerCtx const& ctx, std::string const& point,
                             CustomizePoint const& spec, std::function<void(Value)> const& choose);
     void wireForm(ElementState& element);
+
+    /// @brief Has a table or a select write its rows, options and labels in the facts of the locale scope it is being
+    ///        lowered in, as long as it is mounted there.
+    /// @param element The element.
+    /// @param ctx     Where it is lowered.
+    void followFormat(ElementState& element, LowerCtx const& ctx);
+
+    /// @brief @p ctx for a grid @p element keeps: what is detached from it reads where the grid is lowered last.
+    /// @param element The element.
+    /// @param ctx     Where the grid is lowered now.
+    /// @return It.
+    [[nodiscard]] LowerCtx keptLower(ElementState& element, LowerCtx const& ctx) const;
     /// A form's rounds of derived values over its alias: its evaluation and its `derive` action.
     void deriveForm(ElementState& element, ModelAlias* alias);
     Node lowerForm(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     [[nodiscard]] FormSubmitter aliasCalls(ModelAlias* alias);
     [[nodiscard]] FormSubmitter aliasSubmits(ModelAlias* alias, std::string read = {});
+    [[nodiscard]] forms::SubmitTarget aliasTarget(ModelAlias* alias, std::string read = {});
     [[nodiscard]] forms::FormSessionOptions engineOptions() const;
     void followFormatting(ElementState& element, RtScope& scope);
     void wireComposite(ElementState& element);
@@ -2871,19 +3136,38 @@ private:
     Node lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Prop<std::size_t> controlledTabSelection(DocNode const& node, LowerCtx const& ctx, ExprPtr const& selected,
                                              std::shared_ptr<std::vector<std::string>> const& ids);
+    /// @p onMissing is the scope's `onMissingRowField`, in place before its state's inits are evaluated.
     std::shared_ptr<RtScope> rowScope(DocNode const& node, LowerCtx const& ctx, reactive::Signal<Value> const& row,
-                                      std::vector<DocNode const*> const& content, std::string key);
+                                      std::vector<DocNode const*> const& content, std::string key,
+                                      std::function<void(std::string_view field)> const* onMissing = nullptr);
     bool focusTarget(Command const& command, RtScope const& scope, Bindings const* bindings);
+
+    /// @brief Focuses a `focus` command's target again once the batch's flush has shown or enabled it, and settles the
+    ///        command: at once when the target was found, and then when it was not.
+    /// @param command The command.
+    /// @param ctx     Where it runs.
+    /// @param found   Whether `focusTarget` found the target now.
+    /// @param done    Called with whether the target was found.
+    void focusAfterFlush(Command const& command, CommandCtx const& ctx, bool found, Done const& done);
     void commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common);
     void dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common);
     void layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints& layout);
     void fieldOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, FieldState& field);
     std::vector<MenuItem> menuItems(std::span<DocNodePtr const> parts, LowerCtx const& ctx);
     MenuItem menuItemOf(DocNode const& part, LowerCtx const& ctx);
-    void ownQueries(DocNode const& node, RtScope const& scope, BoundaryRuntime& boundary,
-                    std::set<std::string, std::less<>>& seen);
-    void ownQueriesOf(ExprPtr const& expr, RtScope const& scope, BoundaryRuntime& boundary,
-                      std::set<std::string, std::less<>>& seen);
+    // What the walk for a boundary's queries stands in: the boundary's scope, and the declarations of the nested
+    // scopes around the part being read, outermost first.
+    struct QueryWalk {
+        RtScope const* scope = nullptr;
+        BoundaryRuntime* boundary = nullptr;
+        std::set<std::string, std::less<>> seen;
+        std::set<LetDecl const*> seenLets;
+        std::vector<ScopeDecl const*> nested;
+    };
+    void ownQueries(DocNode const& node, QueryWalk& walk);
+    void ownQueriesOf(ExprPtr const& expr, QueryWalk& walk);
+    // Follows @p name when a nested scope declares it; says whether one does.
+    bool ownNested(std::string const& name, bool letsToo, QueryWalk& walk);
     void runMutation(Command const& command, CommandCtx const& ctx, Done done) const;
     void runSet(Command const& command, CommandCtx const& ctx, Done const& done);
     void runSetApp(Command const& command, std::span<std::string const> rest, Value value, Done const& done);
@@ -2912,6 +3196,8 @@ private:
                               ImageClaim& claim);
     /// @brief Starts queued image fetches while fewer than four run.
     void pumpImages();
+    /// @brief Fetches again every image shown whose fetch failed.
+    void fetchImagesAgain();
     friend class ImageClaim;
 
     /// @brief Counts an image's claim on a reference.
@@ -2934,6 +3220,8 @@ private:
     /// @brief The references images show now, by reference; a reference is immutable, so what was fetched is kept for
     ///        as long as an image shows it, and dropped after.
     std::map<std::string, ImageFetch, std::less<>> _images;
+    /// @brief Listens for a reconnect, once an image was asked for.
+    std::shared_ptr<void> _imagesReconnect;
     /// @brief The references waiting for a fetch slot, in the order they were first asked for.
     std::deque<std::string> _imageQueue;
     /// @brief The fetches in flight.
@@ -3168,6 +3456,13 @@ public:
     /// @brief The root widget.
     /// @return It, valid as long as the screen.
     [[nodiscard]] Widget& root() const;
+
+    /// @brief Gives the focus again to the document's `autofocus` control (`Mounted::focusAgain`).
+    void focusAgain();
+
+    /// @brief What `InterpreterHost::closeInstance` names this screen by: unique among the screens mounted now.
+    /// @return It, to be compared and never dereferenced.
+    [[nodiscard]] void const* instance() const noexcept { return _core.get(); }
 
     /// @brief The document's id.
     /// @return It.
@@ -3461,6 +3756,8 @@ public:
     struct QueryRead {
         /// @brief Its value; `null` before the first reply.
         Value value;
+        /// @brief Whether `value` is still the one of the request before, whose body or `when` has changed since.
+        bool carried = false;
         /// @brief Whether a request is in flight.
         bool pending = false;
         /// @brief Whether the last request failed.

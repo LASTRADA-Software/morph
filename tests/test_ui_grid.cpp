@@ -953,7 +953,7 @@ TEST_CASE("grid: cell selection", "[ui][grid][cells]") {
     CHECK(f.grid->selection() == ui::CellRange{at(1, "mass"), at(2, "volume")});
     REQUIRE(f.source->view().setSort({table::SortKey{.column = "mass"}}).has_value());
     CHECK(f.grid->selection() == ui::CellRange{at(1, "mass"), at(2, "volume")});  // corners kept by key
-    CHECK(f.grid->copy() == "1,00\t\n2,00\t\n3,00\t");  // rows 2, 3, 1 now lie between the corners' positions
+    CHECK(f.grid->copy() == "1,00\t\n2,00\t\n3,00\t\n");  // rows 2, 3, 1 now lie between the corners' positions
 }
 
 // Mutation: the loader accepting selectionMode "cells" on a model-backed table (loadDocumentText succeeds).
@@ -1605,7 +1605,7 @@ TEST_CASE("grid: a document's grid selects cells, copies and pastes them, and ad
     CHECK(h.text("picked") == "note");
     h.backend.press(table, "Ctrl+C");
     h.settle();
-    CHECK(h.backend.clipboardText() == "\ta\n\tb");
+    CHECK(h.backend.clipboardText() == "\ta\n\tb\n");
     h.backend.clickCell(table, 0, 0);  // (1, mass), inside the selection, which stays
     h.settle();
     REQUIRE(h.backend.copyText("5\ty"));
@@ -1686,6 +1686,90 @@ TEST_CASE("grid: Tab on the last editable cell moves focus to the next control",
     g.h.backend.press(g.table, "Shift+Tab");
     g.h.settle();
     CHECK(g.h.backend.focused() == g.h.byTestId("TextInput", "before"));
+}
+
+// Mutation: leave a page's slot out of the focus chain (`link` not run for it): Tab in the last cell ends in the page,
+// and the focus stays on the grid.
+TEST_CASE("grid: Tab past the last cell of a grid in a tabs page leaves the page", "[ui][grid][interpreter]") {
+    ui::testing::TableHarness h;
+    ui::testing::addAction(h, "Lims_RecordSpecimens", std::string{morph::test::grid::kSpecimens},
+                           ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    auto const screen = h.mount(R"({"vocab":"ui/1","id":"specimens","models":{"sample":{"type":"Lims_SampleModel"}},
+      "view":{"kind":"column","children":[
+        {"kind":"form","id":"rec","model":"sample","action":"Lims_RecordSpecimens","submit":"explicit"},
+        {"kind":"textInput","id":"before","testId":"before"},
+        {"kind":"tabs","tabs":[{"label":"Grid","children":[
+          {"kind":"table","id":"grid","testId":"grid","form":"rec","field":"specimens",
+           "columns":[{"id":"mass","field":"mass"},{"id":"note","field":"note"}]}]}]},
+        {"kind":"textInput","id":"after","testId":"after"}]}})");
+    ui::testing::elementOf(*screen, "rec").form->prefill(R"({"sampleId":4,"specimens":[{},{}]})");
+    h.settle();
+    int const table = h.byTestId("Table", "grid");
+    h.backend.clickCell(table, 1, 1);
+    h.settle();
+    h.backend.press(table, "Tab");
+    h.settle();
+    CHECK(h.backend.focused() == h.byTestId("TextInput", "after"));
+}
+
+// Mutation: copy the focused cell from the menu whatever is selected (`config.copyCells` not asked).
+TEST_CASE("grid: the table menu's Copy copies the selected rectangle, as Ctrl+C does", "[ui][grid][interpreter]") {
+    GridScreen g;
+    ui::testing::elementOf(*g.screen, "rec")
+        .form->prefill(R"({"sampleId":4,"specimens":[{"note":"a"},{"note":"b"}]})");
+    g.h.settle();
+    g.h.backend.selectCells(g.table, 0, 1, 1, 1);
+    g.h.settle();
+    ui::testing::pressCopy(g.h, g.table);
+    std::string const byKeys = ui::testing::clipboardText(g.h);
+    CHECK(byKeys == "a\nb\n");
+    g.h.backend.selectCells(g.table, 0, 1, 0, 1);
+    g.h.settle();
+    ui::testing::pressCopy(g.h, g.table);
+    REQUIRE(ui::testing::clipboardText(g.h) != byKeys);
+    g.h.backend.selectCells(g.table, 0, 1, 1, 1);
+    g.h.settle();
+    ui::testing::chooseMenu(g.h, g.table, std::nullopt, {"Copy"});
+    CHECK(ui::testing::clipboardText(g.h) == byKeys);
+    ui::testing::chooseMenu(g.h, g.table, std::nullopt, {"Copy with headers"});
+    CHECK(ui::testing::clipboardText(g.h) == "note\na\nb\n");
+}
+
+// Mutation: head an automatic column with the schema's title.
+TEST_CASE("grid: the columns made of a list's members are headed in the session's language",
+          "[ui][grid][interpreter]") {
+    ui::testing::TableHarness h;
+    std::string schema{morph::test::grid::kSpecimens};
+    std::size_t const note = schema.find(R"("note":{)");
+    REQUIRE(note != std::string::npos);
+    schema.insert(note + std::string_view{R"("note":{)"}.size(), R"("x-i18nKey":"specimen.note",)");
+    ui::testing::addAction(h, "Lims_RecordSpecimens", schema, ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    h.session.setTranslations([](std::string_view key, std::string_view) -> std::optional<std::string> {
+        return key == "specimen.note.label" ? std::optional<std::string>{"Bemerkung"} : std::nullopt;
+    });
+    std::string text{kGridDocument};
+    std::string_view const columns = R"("columns":[{"id":"mass","field":"mass"},{"id":"note","field":"note"}])";
+    auto const at = text.rfind(',', text.find(columns));
+    REQUIRE(at != std::string::npos);
+    text.erase(at, text.find(columns) + columns.size() - at);
+    auto const screen = h.mount(text);
+    CHECK(std::ranges::contains(ui::testing::headerLabels(h, "grid"), "Bemerkung"));
+}
+
+// Mutation: build a grid's layout columns with `.locked = false`.
+TEST_CASE("grid: a locked column of a form's grid is not hidden, moved or resized", "[ui][grid][interpreter]") {
+    ui::testing::TableHarness h;
+    ui::testing::addAction(h, "Lims_RecordSpecimens", std::string{morph::test::grid::kSpecimens},
+                           ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    std::string text{kGridDocument};
+    text.insert(text.find(R"("field":"mass"})") + std::string_view{R"("field":"mass")"}.size(), R"(,"locked":true)");
+    auto const screen = h.mount(text);
+    int const table = h.byTestId("Table", "grid");
+    std::string const before = ui::testing::elementValue(*screen, "grid", "visibleColumns");
+    CHECK_FALSE(ui::testing::entryOf(ui::testing::menuOf(h, table, 0), "Hide column").enabled);
+    ui::testing::moveColumn(h, table, 0, 1);
+    CHECK(ui::testing::statusOf(h, table).message.ends_with(" is locked"));
+    CHECK(ui::testing::elementValue(*screen, "grid", "visibleColumns") == before);
 }
 
 // Mutation: the loader checking a column's `field` only when the grid mounts (loadDocumentText succeeds).
@@ -2208,7 +2292,7 @@ TEST_CASE("summary: a rectangle across a summary row copies it", "[ui][grid][sum
           ui::testing::value(R"({"anchor":{"key":1,"column":"label"},"focus":{"key":3,"column":"mass"}})"));
     h.backend.press(table, "Ctrl+C");
     h.settle();
-    CHECK(h.backend.clipboardText() == "A\t10.00\nA\t12.00\n\t11.00\nB\t14.00");
+    CHECK(h.backend.clipboardText() == "A\t10.00\nA\t12.00\n\t11.00\nB\t14.00\n");
 }
 
 // A table over rows grouped by `g`, each run's summary `n` its rows' count and the table's `total` the sum of `mass`

@@ -760,7 +760,7 @@ TEST_CASE("model table: an arrival is one keyed request", "[ui][table]") {
     change(h, keys);
     REQUIRE(h.dispatcher.count("Table.samples") == sent + 1);  // exactly one more call
     REQUIRE(lastQuery(h).keys.has_value());
-    CHECK(lastQuery(h).keys->size() == 20);  // the twenty keys; the run's probe is key 0
+    CHECK(lastQuery(h).keys->size() == 21);  // the twenty keys, and the second page's first; the first page's is key 0
 }
 
 // Mutation: the mount ignoring unloadedLevels (every cell Loaded).  Cross-part decision 29.
@@ -1387,4 +1387,30 @@ TEST_CASE("model table: a table over a keyed model follows its key", "[ui][table
     replyDescribe(h);
     answerPages(h, 300);
     CHECK(showsFirstRow());
+}
+
+// Mutation: rebind a cell of the document's own content to the row that takes its place (row 250 shows, and sends,
+// what was typed in row 20).
+TEST_CASE("model table: what was typed in a row's own cell stays out of the row that takes its place", "[ui][table]") {
+    std::string const kTyped =
+        R"({"vocab":"ui/1","id":"samples","models":{"lab":{"type":"Lims_SampleModel"}},)"
+        R"("view":{"kind":"column","children":[)"
+        R"({"kind":"table","id":"list","testId":"list","model":"lab","table":"samples",)"
+        R"("columns":[{"id":"id"},{"id":"name","cell":[{"kind":"textInput","id":"qty","testId":"qty"}]}]}]}})";
+    TableHarness h;
+    auto const screen = mountShown(h, kTyped, 9'093);
+    h.backend.scrollTable(tableOf(h), 0, 30);
+    h.settle();
+    answerPages(h, 9'093);
+    for (int const input : h.backend.all("TextInput")) {
+        h.backend.edit(input, "typed");
+    }
+    h.settle();
+    h.backend.scrollTable(tableOf(h), 240, 30);
+    h.settle();
+    answerPages(h, 9'093);
+    REQUIRE_FALSE(h.backend.all("TextInput").empty());
+    for (int const input : h.backend.all("TextInput")) {
+        CHECK(h.backend.prop(input, "value").empty());
+    }
 }

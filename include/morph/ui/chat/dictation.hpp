@@ -69,8 +69,10 @@ public:
     std::function<void(std::expected<void, std::string>)> onStarted;
     /// @brief The seconds recorded so far, as they pass.
     std::function<void(std::chrono::seconds)> onProgress;
-    /// @brief The clip as WAV bytes, or why there is none.
+    /// @brief The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.
     std::function<void(std::expected<std::string, std::string>)> onClip;
+    /// @brief What `unavailable` answers may have changed, as when a microphone was plugged in or removed.
+    std::function<void()> onAvailability;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 };
 

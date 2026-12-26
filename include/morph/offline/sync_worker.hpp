@@ -295,6 +295,13 @@ private:
             if (_stopped.load()) {
                 break;
             }
+            if (std::max(item.attempts, spentAttempts(item.id)) >= kMaxAttempts) {
+                // Its budget was spent by an earlier drain that could not remove it. Another replay could apply a
+                // write the host has been told is lost.
+                deadLetter(item, std::max(item.attempts, spentAttempts(item.id)));
+                ++result.deadLettered;
+                continue;
+            }
             MORPH_ZONE("SyncWorker::replay");
             ReplayOutcome outcome = ReplayOutcome::Rejected;
             try {
@@ -332,28 +339,39 @@ private:
             ++counter;
             _queue.setAttempts(item.id, counter);
             if (counter >= kMaxAttempts) {
-                if (_deadLetterSink) {
-                    QueueItem poisoned = item;
-                    poisoned.attempts = counter;
-                    try {
-                        _deadLetterSink(poisoned);
-                    } catch (...) {
-                        // Neither the payload nor the sink's exception text, which may quote it, is logged.
-                        ::morph::log::logError("[sync_worker] dead-letter sink threw while handling " +
-                                               describeItem(item));
-                    }
-                } else {
-                    ::morph::log::logError("[sync_worker] " + describeItem(item) + " dead-lettered after " +
-                                           std::to_string(kMaxAttempts) + " failed attempts");
-                }
-                _queue.markDone(item.id);
-                _attempts.erase(item.id);
+                deadLetter(item, counter);
                 ++result.deadLettered;
             } else {
                 ++result.failed;
             }
         }
         return result;
+    }
+
+    // How often this worker has charged the item, whatever the queue persisted.
+    [[nodiscard]] uint32_t spentAttempts(uint64_t itemId) const {
+        auto const found = _attempts.find(itemId);
+        return found == _attempts.end() ? 0 : found->second;
+    }
+
+    // Hands an item whose budget is spent to the sink, then removes it. A removal that throws leaves the item queued
+    // with its count, and the next drain comes straight back here.
+    void deadLetter(const QueueItem& item, uint32_t attempts) {
+        if (_deadLetterSink) {
+            QueueItem poisoned = item;
+            poisoned.attempts = attempts;
+            try {
+                _deadLetterSink(poisoned);
+            } catch (...) {
+                // Neither the payload nor the sink's exception text, which may quote it, is logged.
+                ::morph::log::logError("[sync_worker] dead-letter sink threw while handling " + describeItem(item));
+            }
+        } else {
+            ::morph::log::logError("[sync_worker] " + describeItem(item) + " dead-lettered after " +
+                                   std::to_string(kMaxAttempts) + " failed attempts");
+        }
+        _queue.markDone(item.id);
+        _attempts.erase(item.id);
     }
 
     /// @brief Cap on per-item cumulative retry attempts. Intentionally

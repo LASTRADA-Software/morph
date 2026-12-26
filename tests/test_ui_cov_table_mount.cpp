@@ -118,3 +118,26 @@ TEST_CASE("cov table mount: a stored state that names what the table lacks is fi
         CHECK(m.store->loads() >= 1);
     }
 }
+
+// Mutation: a stored state fitted only when the description is there already (the sort, filter and width on `gone` are
+// dropped, and the first gesture deletes them from the store).
+TEST_CASE("cov table mount: a stored state that arrives before the description keeps what the table lacks",
+          "[ui][table][cov]") {
+    auto const store = std::make_shared<GatedTableStateStore>(
+        storeExecutor(), R"({"version":1,"sort":[{"column":"gone","direction":"asc"}],)"
+                         R"("filters":{"columns":{"gone":{"include":[{"eq":"x"}]}}}})");
+    TableHarness h{store};
+    auto const screen = h.mount(std::string{kConfigModelTable});
+    store->release();
+    h.settle();
+    replyDescribe(h, samplesDescription(5));
+    h.settle();
+    CHECK(lastQuery(h).sort.empty());
+    morph::ui::testing::chooseMenu(h, h.backend.all("Table").front(), 1, {"Hide column"});
+    h.advance(500ms);
+    h.settle();
+    std::string const saved = store->lastSaved();
+    INFO(saved);
+    CHECK(saved.contains(R"("eq":"x")"));
+    CHECK(saved.contains(R"("column":"gone")"));
+}

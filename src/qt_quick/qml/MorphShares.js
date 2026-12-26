@@ -78,3 +78,20 @@ function naturalHeight(cell, widget, unit) {
     return extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
                     widget.maxHeightUnits, unit)
 }
+
+// The least height a column of @p cells needs, @p gap apart: a stretching one's `minHeight` if it has one, else what its
+// own content needs at least, any other's natural height.
+function leastHeight(cells, gap, unit) {
+    let total = 0
+    let count = 0
+    for (const cell of cells) {
+        if (!cell || !cell.visible)
+            continue
+        ++count
+        if (cell.heightKind === 2)
+            total += cell.minHeightUnits >= 0 ? cell.minHeightUnits * unit : cell.leastHeight ?? 0
+        else
+            total += naturalHeight(cell, cell.heightKind === undefined ? null : cell, unit)
+    }
+    return total + Math.max(0, count - 1) * gap
+}

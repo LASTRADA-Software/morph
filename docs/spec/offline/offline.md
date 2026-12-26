@@ -608,35 +608,28 @@ testing and applications that do not require persistence across restarts.
 
 ### `FileOfflineQueue`
 
-Reference append-only, NDJSON-backed `IOfflineQueue` (`file_offline_queue.hpp`)
-that persists `payload`, `idempotencyKey`, and `attempts` across process
-restarts with **no extra dependency** — it ships in the default `morph` target
-alongside `InMemoryOfflineQueue`. Each mutation (`enqueue`, `markDone`,
-`setAttempts`, `setIdempotencyKey`) appends one JSON line (see
-[the record format](#the-record-format)) and
-immediately `fflush`+`fsync`s it. The line is written with
-`detail::EscapingWriteOpts` (mirroring `morph::wire::detail::EscapingWriteOpts`,
-`core/wire.hpp`) so a raw ASCII control byte in `payload`/`idempotencyKey`
-round-trips instead of producing invalid JSON that breaks replay on the next
-open — or, alongside an escaped `\`/`"` in the same string, JSON glaze's
-writer silently corrupts before it ever reaches disk. On open, the file is replayed
-last-write-wins-per-id and rewritten in compacted form — this both bounds file
-growth and heals a torn trailing line left by a crash mid-write, tolerating it
-the same way `FileActionLog` does (a malformed *trailing* line is logged and
-skipped; a malformed line anywhere else is genuine corruption and is
-rethrown). New ids resume from the highest id ever seen in the file (including
-tombstoned ones), so a fresh item never collides with an old tombstone — and
-because compaction drops every tombstone, that high-water mark is carried across
-each rewrite explicitly, as a trailing `"done"` record for the mark itself
-(emitted only when it exceeds every surviving id, so it can never delete a row a
-`"put"` line above just restored). Recording it as a `"done"` needs no reader
-change: `load()` already raises the mark for every id it reads, and erasing an
-absent id is a no-op. Without it the mark would regress to the highest
-*surviving* id on the second restart — enqueue 1 and 2, `markDone(2)`, restart
-(compacts to just id 1), restart again, and the next `enqueue()` would reissue
-id 2, the id of a completed and acknowledged item. Mutations also raise rather than swallow I/O
-failures: a short write or a failed `fflush`/`fsync` throws, since every
-mutation is documented as a committed transaction by the time the call returns.
+Reference append-only, NDJSON-backed `IOfflineQueue` (`file_offline_queue.hpp`) that persists `payload`,
+`idempotencyKey`, and `attempts` across process restarts with **no extra dependency** — it ships in the default `morph`
+target alongside `InMemoryOfflineQueue`. Each mutation (`enqueue`, `markDone`, `setAttempts`, `setIdempotencyKey`)
+appends one JSON line (see [the record format](#the-record-format)) and immediately `fflush`+`fsync`s it. The line is
+written with `detail::EscapingWriteOpts` (mirroring `morph::wire::detail::EscapingWriteOpts`, `core/wire.hpp`) so a raw
+ASCII control byte in `payload`/`idempotencyKey` round-trips instead of producing invalid JSON that breaks replay on
+the next open — or, alongside an escaped `\`/`"` in the same string, JSON glaze's writer silently corrupts before it
+ever reaches disk. On open, the file is replayed last-write-wins-per-id and rewritten in compacted form — this both
+bounds file growth and heals a torn trailing line left by a crash mid-write, tolerating it the same way `FileActionLog`
+does (an *unterminated* trailing line that does not read is logged and skipped; a malformed line that ends in its
+newline, the last one included, is genuine corruption: the open throws `FileOfflineQueueError`, and the file stays as
+it is). A torn write has no newline, because a record and its newline are written together, so a complete line that
+does not read was damaged later, and skipping it would drop an item nobody was told about. A carriage return before the
+newline is ignored. New ids resume from the highest id ever seen in the file (including tombstoned ones), so a fresh
+item never collides with an old tombstone — and because compaction drops every tombstone, that high-water mark is
+carried across each rewrite explicitly, as a trailing `"done"` record for the mark itself (emitted only when it exceeds
+every surviving id, so it can never delete a row a `"put"` line above just restored). Recording it as a `"done"` needs
+no reader change: `load()` already raises the mark for every id it reads, and erasing an absent id is a no-op. Without
+it the mark would regress to the highest *surviving* id on the second restart — enqueue 1 and 2, `markDone(2)`, restart
+(compacts to just id 1), restart again, and the next `enqueue()` would reissue id 2, the id of a completed and
+acknowledged item. Mutations also raise rather than swallow I/O failures: a short write or a failed `fflush`/`fsync`
+throws, since every mutation is documented as a committed transaction by the time the call returns.
 
 A **failed write is rolled back before it throws**. The file is
 opened `"a"`, so a partial line's bytes sit exactly where the next `writeLine`
@@ -850,7 +843,7 @@ load-bearing:
 
 | Order | Pragma | Value | Why |
 |---|---|---|---|
-| 1 | `busy_timeout` | `busyTimeout` ctor param, default 5000 ms | Must come **first**: converting a database to WAL needs an exclusive lock, so `journal_mode=WAL` is itself a `SQLITE_BUSY` candidate. Set last, the multi-opener case it exists for fails exactly as if it were unset (measured: 12 ms to throw "database is locked" with no timeout, against a full 1001 ms wait with a 1000 ms timeout set first). |
+| 1 | `busy_timeout` | `busyTimeout` ctor param, default 5000 ms; SQLite takes a 32-bit count, so a longer one is its maximum, about 24 days, and a negative one is 0 | Must come **first**: converting a database to WAL needs an exclusive lock, so `journal_mode=WAL` is itself a `SQLITE_BUSY` candidate. Set last, the multi-opener case it exists for fails exactly as if it were unset (measured: 12 ms to throw "database is locked" with no timeout, against a full 1001 ms wait with a 1000 ms timeout set first). |
 | 2 | `synchronous` | `Synchronous` ctor param, default `normal` | Before `journal_mode`, and unconditional: SQLite's rollback-journal default is already `FULL`, and it is WAL that lowers it to `NORMAL`. Setting it first means the level holds whether or not WAL takes. |
 | 3 | `journal_mode` | `WAL` | Read back and **warned about**, not enforced. |
 
@@ -1098,6 +1091,11 @@ strand, so it never has to post into that strand to wait for a drain.
   idempotencyKey, final `attempts` count) instead of the default log line; if
   unset, the item is logged at `morph::log::LogLevel::error`. A throwing sink
   is caught and logged at the same level; the item is still removed.
+- **An item whose budget is spent is not replayed again.** When its removal
+  fails, or the process ends before it, the item is drained once more with its
+  full count. It then goes to the sink again and is removed, without a replay:
+  the host was told it is lost, and applying it afterwards would contradict
+  that. A sink may therefore see one item twice; its `idempotencyKey` tells.
 - **A dead-letter log line names the item, never its contents.** Either line
   (no sink, or a sink that threw) must hold the item's queue `id` and its
   payload's size in bytes, and must never hold any of the payload or the

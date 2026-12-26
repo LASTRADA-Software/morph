@@ -33,19 +33,35 @@ namespace {
 
 using Names = std::set<std::string, std::less<>>;
 
+// Every `{"t": key}` of an expression, at any depth, with its pointer; a `lit` holds a value, not an expression.
+// NOLINTNEXTLINE(misc-no-recursion): an expression nests its operands.
+void collectTextKeys(Json const& expr, std::string const& path,
+                     std::vector<std::pair<std::string, std::string>>& keys) {
+    if (auto const* const object = std::get_if<Json::object_t>(&expr.data)) {
+        if (object->contains("lit")) {
+            return;
+        }
+        for (auto const& [key, value] : *object) {
+            if (auto const* const name = std::get_if<std::string>(&value.data); name != nullptr && key == "t") {
+                keys.emplace_back(path, *name);
+            } else {
+                collectTextKeys(value, pointerAppend(path, key), keys);
+            }
+        }
+    } else if (auto const* const list = std::get_if<Json::array_t>(&expr.data)) {
+        for (std::size_t index = 0; index < list->size(); ++index) {
+            collectTextKeys(list->at(index), pointerAppend(path, index), keys);
+        }
+    }
+}
+
 // The keys of the `{"t": key}` texts of a tour: its title and summary, each step's title and body; with their
 // pointers.
 std::vector<std::pair<std::string, std::string>> textKeys(Json const& tour) {
     std::vector<std::pair<std::string, std::string>> keys;
-    auto const keyOf = [&keys](Json const* text, std::string path) {
-        auto const* const object = text == nullptr ? nullptr : std::get_if<Json::object_t>(&text->data);
-        if (object == nullptr) {
-            return;
-        }
-        if (Json::object_t::const_iterator const found = object->find("t"); found != object->end()) {
-            if (auto const* const key = std::get_if<std::string>(&found->second.data)) {
-                keys.emplace_back(std::move(path), *key);
-            }
+    auto const keyOf = [&keys](Json const* text, std::string const& path) {
+        if (text != nullptr) {
+            collectTextKeys(*text, path, keys);
         }
     };
     auto const member = [](Json::object_t const& object, std::string_view key) -> Json const* {
@@ -141,6 +157,7 @@ TourRegistry::TourRegistry(std::function<std::shared_ptr<ServedBundle const>()> 
     }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per part of a tour, refusing in order
 std::expected<TourRegistry::Held, TourRefusal> TourRegistry::checked(std::string_view tour,
                                                                      ServedBundle const& bundle) {
     auto json = parseJson(tour);
@@ -210,6 +227,10 @@ std::expected<TourRegistry::Held, TourRefusal> TourRegistry::checked(std::string
         if (!step.screen.empty()) {
             held.screens.push_back(step.screen);
         }
+        // A step that waits for a screen the person may not open would never let them on.
+        if (!step.advanceOn.empty()) {
+            held.screens.push_back(step.advanceOn);
+        }
     }
     return held;
 }
@@ -241,6 +262,22 @@ std::shared_ptr<ServedBundle const> TourRegistry::currentLocked(std::vector<Tour
     return bundle;
 }
 
+namespace {
+
+// Taken from the tour's text, so that the same tour has the same revision after the server starts again, and another
+// text another one.
+std::uint64_t revisionOf(std::string const& text) {
+    constexpr int kHexDigits = 13;  // 52 bits: a number every JSON reader keeps whole
+    std::uint64_t revision = 0;
+    std::string const hash = contentHash(text);
+    for (char const digit : std::string_view{hash}.substr(hash.size() - kHexDigits)) {
+        revision = (revision << 4U) | static_cast<std::uint64_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
+    }
+    return revision;
+}
+
+}  // namespace
+
 std::expected<void, TourRefusal> TourRegistry::add(std::string_view tour) {
     std::vector<TourRefusal> dropped;
     std::expected<void, TourRefusal> result;
@@ -254,7 +291,7 @@ std::expected<void, TourRefusal> TourRegistry::add(std::string_view tour) {
             std::string reason = "a runtime tour with this id is registered; replace it";
             result = std::unexpected(TourRefusal{.tourId = held->id, .path = "/id", .reason = std::move(reason)});
         } else {
-            held->revision = ++_revisions;
+            held->revision = revisionOf(held->text);
             _tours.push_back(std::move(*held));
         }
     }
@@ -275,7 +312,7 @@ std::expected<void, TourRefusal> TourRegistry::replace(std::string_view tour) {
             std::string reason = "no runtime tour has this id; an app document's tour changes in the app document";
             result = std::unexpected(TourRefusal{.tourId = held->id, .path = "/id", .reason = std::move(reason)});
         } else {
-            held->revision = ++_revisions;
+            held->revision = revisionOf(held->text);
             *kept = std::move(*held);
         }
     }

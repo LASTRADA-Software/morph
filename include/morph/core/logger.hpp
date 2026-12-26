@@ -290,8 +290,9 @@ inline void log(LogLevel level, std::string_view msg) noexcept { log(level, LogF
 inline void setLogger(std::function<void(LogLevel, std::string_view)> logger) {
     // Wrapped outside the lock: it allocates.
     auto sink = detail::textSink(std::move(logger));
+    // Swapped, so the replaced sink is destroyed after the lock is released: its destructor may log.
     std::scoped_lock const lock{detail::logState().mtx};
-    detail::logState().sink = std::move(sink);
+    detail::logState().sink.swap(sink);
 }
 
 /// @brief Replaces the global log sink with one that receives structured records.
@@ -301,8 +302,9 @@ inline void setLogger(std::function<void(LogLevel, std::string_view)> logger) {
 /// record's text as written: a record sink is not escaped.
 /// @param sink New sink, or null to silence all output.
 inline void setRecordSink(RecordSink sink) {
+    // Swapped, so the replaced sink is destroyed after the lock is released: its destructor may log.
     std::scoped_lock const lock{detail::logState().mtx};
-    detail::logState().sink = std::move(sink);
+    detail::logState().sink.swap(sink);
 }
 
 /// @brief Sets the minimum log level.
@@ -499,8 +501,9 @@ public:
 
     /// @brief Restores the saved sink and level.
     ~ScopedLoggerOverride() {
+        // Swapped, so the replaced sink goes with this object, after the lock is released: its destructor may log.
         std::scoped_lock const lock{detail::logState().mtx};
-        detail::logState().sink = std::move(_savedSink);
+        detail::logState().sink.swap(_savedSink);
         detail::logState().minLevel = _savedLevel;
     }
 

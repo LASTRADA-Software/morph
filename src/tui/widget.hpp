@@ -120,6 +120,8 @@ public:
     /// @param key The key pressed.
     /// @return Handled when one did; Ignored for a widget that is not inside a spotlight.
     [[nodiscard]] ::core::tui::EventResult spotlightChord(::core::tui::KeyEvent const& key);
+    /// Offers @p key, which this widget left, to an open spotlight that rings it: the card's chords, outermost first.
+    [[nodiscard]] ::core::tui::EventResult targetChord(::core::tui::KeyEvent const& key);
     /// Whether this is an open spotlight whose box stands where its target is no longer drawn.
     [[nodiscard]] virtual bool placementStale() const { return false; }
     /// Keeps the surface by name: the token set that styles the widget and everything inside it.
@@ -150,6 +152,8 @@ public:
     /// it with each key it leaves alone. The handler may destroy this widget.
     /// @return Handled when the widget declares the chord.
     [[nodiscard]] ::core::tui::EventResult chord(::core::tui::KeyEvent const& key);
+    /// Offers @p key to the chords the widgets around this one declare, innermost first.
+    [[nodiscard]] ::core::tui::EventResult outerChord(::core::tui::KeyEvent const& key);
     /// Moves the keyboard focus here, when the widget can take it.
     void takeFocus();
     /// Whether the user may not change the value: a field's read-only state; never for any other widget.
@@ -170,6 +174,11 @@ public:
     /// Whether a press on the widget is its own (it then takes the moves and the release that follow).
     [[nodiscard]] virtual bool takesPress() const { return wantsFocus(); }
     [[nodiscard]] virtual bool focusesOnPress() const { return wantsFocus(); }
+    /// Whether Tab reaches this container after the widgets in it instead of before them.
+    [[nodiscard]] virtual bool focusesLast() const { return false; }
+    /// The row of this widget, below its top, that a scroll around it keeps in view while it has the focus and is
+    /// taller than the scroll: the cursor's or the highlighted one. None for a widget without one.
+    [[nodiscard]] virtual std::optional<int> focusRow() const { return std::nullopt; }
     /// Whether a Content main-axis size means Stretch(1) in a stack (a Spacer).
     [[nodiscard]] virtual bool expandsByDefault() const { return false; }
     /// The least width a stack gives this widget along a row, or across a column, even where it asked for less: a
@@ -204,6 +213,14 @@ public:
     virtual void activate() {}
     /// A click on @p cell (0-based, relative to this widget); runs `activate()` unless overridden.
     virtual void click(::core::tui::Point cell);
+    /// Whether a press or a click on @p cell (0-based, relative to this widget) is on what the widget draws as its
+    /// control. One beside it, on a slot's blank part or on a field's description, only takes the focus.
+    [[nodiscard]] virtual bool actsAt(::core::tui::Point cell) const {
+        static_cast<void>(cell);
+        return true;
+    }
+    /// Whether the widget's own keys come before the chords it declares, as while a table's header has the focus.
+    [[nodiscard]] virtual bool ownKeysFirst() const { return false; }
     /// A click with the modifiers the terminal reported with it; `click(cell)` unless overridden, since only a table
     /// row's selection reads them.
     virtual void clickWith(::core::tui::Point cell, ::core::tui::Modifier modifiers) {
@@ -250,6 +267,10 @@ public:
     void refresh() const;
 
 protected:
+    /// Completes the edit of the focused text field inside this widget, before a change takes it out of reach. False
+    /// when a handler that ran destroyed this widget.
+    [[nodiscard]] bool completeEdit();
+
     /// Stores @p value in @p member and asks for a repaint: a setter whose only effect is what it stores.
     template <typename Member, typename Value>
     void assign(Member& member, Value&& value) {
@@ -272,10 +293,11 @@ protected:
     }
 
 private:
-    [[nodiscard]] ::core::tui::EventResult targetChord(::core::tui::KeyEvent const& key);
     void syncVisible();
     void paintClipped(::core::tui::Canvas& canvas, ::core::tui::Size laidOut);
     [[nodiscard]] ::core::tui::EventResult press(::core::tui::MouseEvent const& mouse);
+    /// Offers a right press at @p point of the screen to this widget and those around it, the innermost first.
+    void contextPressAt(::core::tui::Point point);
     [[nodiscard]] ::core::tui::EventResult release(::core::tui::MouseEvent const& mouse);
     [[nodiscard]] ::core::tui::EventResult move(::core::tui::MouseEvent const& mouse);
     /// The cell of this widget's laid-out area a pointer event relative to its view lies on.
@@ -307,6 +329,7 @@ private:
     std::vector<std::string> _chords;
     std::function<void(std::string)> _onChord;
     ::core::tui::Point _drawShift{};
+    bool _pressActs = false;  ///< Whether the press that lasts began on the control.
     /// A measure and the `Context::sizeEpoch` it was taken at.
     template <class Value>
     struct Kept {
@@ -362,9 +385,10 @@ public:
     /// The columns of padding a bleeding child, or a holder's, reaches past: the padding this container's content is
     /// inset by. A container whose children are not inset returns 0.
     [[nodiscard]] virtual int bleedColumns() const { return 0; }
-    /// Scrolls this container, when it scrolls, so that row @p row of the focused widget inside it is in view; the
-    /// row counts from the top of that widget. A container that does not scroll does nothing.
-    virtual void revealFocusedRow(int /*row*/) {}
+    /// Scrolls this container, when it scrolls, so that row @p row of @p inner, a widget inside it, is in view; the
+    /// row counts from the top of that widget. Returns the line of this container the row is on then; nothing when it
+    /// does not scroll.
+    virtual std::optional<int> revealRow(WidgetBase const& /*inner*/, int /*row*/) { return std::nullopt; }
     /// The columns (width) and rows (height) of padding each page slot among this container's children pads its own
     /// content by; none for a container whose children are not pages.
     [[nodiscard]] virtual ::core::tui::Size pageInsets() const { return {}; }
@@ -419,6 +443,11 @@ private:
 void paintFieldMarks(::core::tui::Canvas& canvas, std::string_view marks);
 /// @p text split at '\n'.
 [[nodiscard]] std::vector<std::string_view> splitLines(std::string_view text);
+/// @p text with each control character but a line break turned into a space, as a canvas draws none of them and
+/// `displayWidth` counts a cell for each. The `\r` of a `\r\n` goes.
+[[nodiscard]] std::string printable(std::string_view text);
+/// @p text for a single row: as `printable`, with each line break a space too.
+[[nodiscard]] std::string oneRow(std::string_view text);
 /// The display width of @p text in cells.
 [[nodiscard]] int displayWidth(std::string_view text);
 /// @p line cut to @p width cells: unchanged while it fits, else its longest prefix that leaves a cell for an ellipsis,
@@ -490,6 +519,10 @@ class TuiField : public TuiWidget<Interface> {
 public:
     using TuiWidget<Interface>::TuiWidget;
     void setReadOnly(bool readonly) override {
+        // What was typed is reported while the field still takes it, or it would go on showing a value it has not.
+        if (readonly && !this->completeEdit()) {
+            return;
+        }
         _readOnly = readonly;
         this->refresh();
     }
@@ -518,6 +551,10 @@ public:
         this->refresh();
     }
     [[nodiscard]] bool readOnly() const override { return _readOnly; }
+    /// The description's rows are not the control's.
+    [[nodiscard]] bool actsAt(::core::tui::Point cell) const override {
+        return cell.y < std::max(1, this->view().area().height - descriptionRows());
+    }
     /// What assistive technology reads as the field's description: its messages, then its description.
     [[nodiscard]] std::string accessibleDescription() const override {
         std::string text;
@@ -577,6 +614,8 @@ protected:
     }
     /// How many cells the control's marks take at the right edge.
     [[nodiscard]] int marksWidth() const { return static_cast<int>(controlMarks(true).size()); }
+    /// How many of those are the marks of its state, `!` and `~`.
+    [[nodiscard]] int stateMarksWidth() const { return static_cast<int>(controlMarks(false).size()); }
     /// Whether the field is marked required.
     [[nodiscard]] bool required() const noexcept { return _required; }
     /// Draws the caption, with the required mark after it, and answers the canvas left for the control.
@@ -741,6 +780,14 @@ void collectFocusable(WidgetBase& root, std::vector<::core::tui::Component*>& ou
 void forgetDrawnBounds(::core::tui::Component& top);
 /// Whether @p node is @p root or one of its descendants.
 [[nodiscard]] bool isWithin(::core::tui::Component const* node, ::core::tui::Component const& root) noexcept;
+
+/// Blanks the half a wide character keeps outside @p area once something is drawn over its other half inside: the
+/// terminal could not show it, and writing it would skip the first cell of what covers it.
+void blankCutCells(::core::tui::Buffer& buffer, ::core::tui::Rect area);
+
+/// Asks each scroll around @p widget, the innermost first, to bring row @p row of it into view; the row counts from
+/// the widget's top. An outer scroll shows the row where the inner ones left it.
+void revealInScrolls(WidgetBase const& widget, int row);
 /// Puts @p widget under @p parent, or at the screen's root when @p parent is null.
 void attach(Context& context, ui::ContainerWidget* parent, WidgetBase& widget);
 /// The top-left corner that centres an overlay of @p size on @p screen's viewport.

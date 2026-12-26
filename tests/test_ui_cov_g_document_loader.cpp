@@ -103,7 +103,9 @@ TEST_CASE("covg document loader: a literal that is the wrong shape is refused wh
          rowsTable(R"("selectColumn": true, "selectionMode": {"fn": "coalesce", "args": ["multiple"]})"),
          "/view/selectColumn: a select column draws a table's selection of several rows; give it `selectionMode` "
          "`multiple`"},
-        {"a column of a percent width", rowsTable("", R"(, {"id": "w", "label": "W", "width": "50%"})"), "loads"},
+        {"a column width written as a text", rowsTable("", R"(, {"id": "w", "label": "W", "width": "50%"})"),
+         "/view/columns/2/width: `sizing` is `\"content\"`, `{\"fixed\": n}`, `{\"stretch\": w}`, `{\"percent\": n}` "
+         "(n from 1 to 100), or a record of `width` and `height` of them"},
         {"a dialog sized by a fixed width",
          document(R"({"kind": "dialog", "sizing": {"lit": {"width": {"fixed": 3}}}})"), "loads"},
         {"a dialog sized by a fixed amount", document(R"({"kind": "dialog", "sizing": {"lit": {"fixed": 3}}})"),
@@ -245,7 +247,7 @@ TEST_CASE("covg document loader: a literal that is the wrong shape is refused wh
         {"a table over a form that is none",
          document(
              R"({"kind": "table", "id": "g", "form": "nosuch", "field": "rows", "columns": [{"id": "a", "field": "a"}]})"),
-         "/view/form: `nosuch` is not a form of this document"},
+         "/view/form: `nosuch` is not a form of this scope"},
         {"a table over a form with no field",
          document(R"({"kind": "table", "id": "g", "form": "nosuch", "columns": [{"id": "a", "field": "a"}]})"),
          "/view: a table over a `form` names its `field`, the form's collection"},
@@ -262,11 +264,11 @@ TEST_CASE("covg document loader: a literal that is the wrong shape is refused wh
         {"a table over an element that is no form",
          document(
              R"({"kind": "column", "children": [{"kind": "textInput", "id": "other"}, {"kind": "table", "id": "g", "form": "other", "field": "rows", "columns": [{"id": "a", "field": "a"}]}]})"),
-         "/view/children/1/form: `other` is not a form of this document"},
+         "/view/children/1/form: `other` is not a form of this scope"},
         {"a fixed grid over an element that is no form",
          document(
              R"({"kind": "column", "children": [{"kind": "textInput", "id": "other"}, {"kind": "table", "id": "g", "form": "other", "columns": [{"id": "a", "label": "A"}], "layoutRows": [{"key": "first", "cells": {"a": {"text": "one"}}}]}]})"),
-         "/view/children/1/form: `other` is not a form of this document"},
+         "/view/children/1/form: `other` is not a form of this scope"},
         {"a locale scope with a test id",
          document(R"({"kind": "localeScope", "locale": "de", "testId": "x", "children": []})"),
          "/view/testId: `testId` is refused on a locale scope: it is not a widget; wrap it in a node that has one"},

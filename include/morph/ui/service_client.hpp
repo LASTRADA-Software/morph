@@ -138,6 +138,11 @@ public:
     /// @return The hash they are kept under.
     std::string put(std::string bytes);
 
+    /// @brief Keeps an application's last digest; a store that throws is logged.
+    /// @param application The application id.
+    /// @param digest      The digest.
+    void setLastDigest(std::string const& application, std::string digest);
+
     /// @brief The store.
     /// @return It.
     [[nodiscard]] IBundleStore& store() noexcept { return *_store; }
@@ -164,6 +169,10 @@ struct LoadedBundle {
 
 /// @brief One reply, or why the transport could not deliver it.
 using ExchangeReply = std::expected<::morph::wire::Envelope, std::string>;
+
+/// @brief What a file transfer answers when a request of it was not delivered, in place of the transport's own text,
+///        which is logged: a caller that shows failures to a person puts its own sentence for it.
+inline constexpr std::string_view kUndelivered = "the request was not delivered";
 
 /// @brief Sends one request and calls its callback once with the reply. The transport assigns the request's `callId`
 ///        and matches the reply to it; a failure to deliver either is the error.

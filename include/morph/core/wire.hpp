@@ -707,16 +707,34 @@ inline Envelope makeRefusalErr(::morph::model::ActionRefusal const& refusal, uin
     return env;
 }
 
+/// @brief An `execute` the server refused before it ran, because of its own condition: too many calls in flight, a
+///        connection that sends too fast, or a shutdown. The same call may succeed later.
+class NotRunError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+/// @brief Whether an `err` message says that the server's condition kept a request from running.
+/// @param message The message.
+/// @return `true` for `server busy`, `rate limited` and `server shutting down`.
+[[nodiscard]] constexpr bool saysNotRun(std::string_view message) noexcept {
+    return message == "server busy" || message == "rate limited" || message == "server shutting down";
+}
+
 /// @brief The exception a failed `execute` settles its completion with.
 ///
 /// @param env     A decoded `err` reply.
 /// @param ifEmpty The text for a failure that is not a refusal and has an empty message.
-/// @return An `ActionRefusal` carrying `env.refusal` and `env.message` when the reply has a refusal, else a
-///         `std::runtime_error` with the message.
+/// @return An `ActionRefusal` carrying `env.refusal` and `env.message` when the reply has a refusal, a `NotRunError`
+///         when the server's condition kept the call from running (`saysNotRun`), else a `std::runtime_error` with the
+///         message.
 [[nodiscard]] inline std::exception_ptr executeFailure(Envelope const& env, std::string ifEmpty = {}) {
     if (env.refusal) {
         return std::make_exception_ptr(
             ::morph::model::ActionRefusal{env.refusal->code, env.refusal->args, env.message});
+    }
+    if (saysNotRun(env.message)) {
+        return std::make_exception_ptr(NotRunError{env.message});
     }
     return std::make_exception_ptr(std::runtime_error(env.message.empty() ? ifEmpty : env.message));
 }

@@ -85,7 +85,7 @@ void ViewEntry::build() const {
 ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot const> const& snapshot,
                                  std::span<std::pair<std::string, std::uint64_t> const> levels,
                                  std::function<std::expected<ViewComputation, TableError>()> const& compute,
-                                 std::uint64_t newness) {
+                                 std::uint64_t newness, std::shared_ptr<UnitRegistry const> const& units) {
     std::vector<std::pair<std::string, std::uint64_t>> const wanted(levels.begin(), levels.end());
     auto const* const identity = snapshot->identity();
     auto const* const rules = snapshot->cellRules();
@@ -97,7 +97,7 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         if (auto const found = _entries.find(key); found != _entries.end()) {
             auto const& slot = found->second;
             if (slot.entry->snapshot->identity() == identity && slot.entry->snapshot->cellRules() == rules &&
-                slot.entry->levels == wanted) {
+                slot.units == units && slot.entry->levels == wanted) {
                 _hits.fetch_add(1);
                 _recency.splice(_recency.begin(), _recency, slot.recency);
                 auto entry = slot.entry;
@@ -114,7 +114,8 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         }
         _misses.fetch_add(1);
         for (auto const& other : _running) {
-            if (other->key == key && other->identity == identity && other->rules == rules && other->levels == wanted) {
+            if (other->key == key && other->identity == identity && other->rules == rules && other->units == units &&
+                other->levels == wanted) {
                 _waits.fetch_add(1);
                 auto const done = other->done;
                 lock.unlock();
@@ -125,6 +126,7 @@ ViewCache::Found ViewCache::find(ViewKey const& key, std::shared_ptr<RowSnapshot
         running->key = key;
         running->identity = identity;
         running->rules = rules;
+        running->units = units;
         running->levels = wanted;
         running->snapshot = snapshot;
         running->newness = newness;
@@ -174,6 +176,7 @@ void ViewCache::finish(std::shared_ptr<Running> const& running, Found const& res
     }
     _recency.push_front(running->key);
     auto [slot, inserted] = _entries.emplace(running->key, Slot{.entry = *result,
+                                                                .units = running->units,
                                                                 .newness = running->newness,
                                                                 .order = running->order,
                                                                 .bytes = 0,

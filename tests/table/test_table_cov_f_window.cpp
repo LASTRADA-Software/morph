@@ -160,9 +160,10 @@ TEMPLATE_TEST_CASE("a keyed reply patches the rows it names and leaves the other
                    CellRows) {
     Held<TestType> held;
     auto const fetch = rowsPlan(held.window, {key(5)});
-    CHECK(fetch.keys == std::vector<RowId>{key(5), key(0)});
-    auto const patched = held.window.patch(fetch, TestType::keyed({{5, true, 5}, {0, false, 0}}, 8));
-    CHECK(patched == std::vector<std::int64_t>{0, 5});
+    // The first key of every page held comes with it: each page may show a view of its own.
+    CHECK(fetch.keys == std::vector<RowId>{key(5), key(0), key(4)});
+    auto const patched = held.window.patch(fetch, TestType::keyed({{5, true, 5}, {0, false, 0}, {4, false, 4}}, 8));
+    CHECK(patched == std::vector<std::int64_t>{0, 4, 5});
     CHECK(TestType::at(held.window, 5) == 1005);
     CHECK(TestType::at(held.window, 4) == 4);
 }
@@ -214,14 +215,15 @@ TEMPLATE_TEST_CASE("a keyed reply ignores a row a later fetch asked for again, a
     auto const second = rowsPlan(held.window, {key(5)});
     CHECK(second.sequence > first.sequence);
     // The first reply's rows for keys 5 and 0 are older than the second fetch's: neither is applied.
-    auto const stale = held.window.patch(first, TestType::keyed({{5, true, 5}, {0, false, 0}, {50, false, 50}}, 8));
+    auto const stale =
+        held.window.patch(first, TestType::keyed({{5, true, 5}, {0, false, 0}, {4, false, 4}, {50, false, 50}}, 8));
     CHECK(stale.empty());
     CHECK(TestType::at(held.window, 5) == 5);
     CHECK(held.window.revision() == 0);
     // A key past the held pages (and one with no view row) is not held, so nothing is invalidated or replaced.
-    auto const outside =
-        held.window.patch(second, TestType::keyed({{5, true, 5}, {0, false, 0}, {77, false, 40}, {78, false, -1}}, 8));
-    CHECK(outside == std::vector<std::int64_t>{0, 5});
+    auto const outside = held.window.patch(
+        second, TestType::keyed({{5, true, 5}, {0, false, 0}, {4, false, 4}, {77, false, 40}, {78, false, -1}}, 8));
+    CHECK(outside == std::vector<std::int64_t>{0, 4, 5});
     CHECK(held.window.revision() == 0);
 }
 
@@ -448,10 +450,10 @@ TEMPLATE_TEST_CASE("the levels a row still waits on are held with the row and re
     CHECK(window.unloadedLevels(-1).levels.empty());
 
     auto const fetch = rowsPlan(window, {key(1)});
-    auto patch = TestType::keyed({{1, true, 1}, {0, false, 0}}, 8);
+    auto patch = TestType::keyed({{1, true, 1}, {0, false, 0}, {4, false, 4}}, 8);
     patch.unloadedRows = {UnloadedRow{.index = 0, .levels = {"later"}, .failed = {}}};
     auto const patched = window.patch(fetch, std::move(patch));
-    CHECK(patched == std::vector<std::int64_t>{0, 1});
+    CHECK(patched == std::vector<std::int64_t>{0, 1, 4});
     CHECK(window.unloadedLevels(0).levels.empty());
     REQUIRE(window.unloadedLevels(1).levels.size() == 1);
     CHECK(window.unloadedLevels(1).levels[0] == "later");

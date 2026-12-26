@@ -1007,6 +1007,32 @@ TEST_CASE("qt_quick containers: a drag cannot take a splitter pane past its maxi
     CHECK(queueItem.width() <= (20 * unit) + 0.6);
 }
 
+// Mutation: share the room by weight once: what the first pane's bound gives back is left blank after the last pane,
+// and what it takes pushes the last pane past the edge.
+TEST_CASE("qt_quick containers: what a bounded stretch pane leaves or takes is shared by the others", "[qt_quick]") {
+    struct Bounds {
+        int room;
+        std::optional<int> least;
+        std::optional<int> most;
+        int first;
+    };
+    auto const& c = GENERATE(values<Bounds>({{100, std::nullopt, 20, 20}, {60, 40, std::nullopt, 40}}));
+    CAPTURE(c.room);
+    Scene scene;
+    auto splitter = scene.backend().createSplitter(nullptr, ui::Axis::Horizontal);
+    splitter->setLayout({.width = ui::Sizing::fixed(c.room), .height = ui::Sizing::fixed(10)});
+    auto first = scene.backend().createStack(splitter.get(), ui::Axis::Vertical);
+    auto second = scene.backend().createStack(splitter.get(), ui::Axis::Vertical);
+    first->setLayout({.width = ui::Sizing::stretch(), .minWidth = c.least, .maxWidth = c.most});
+    second->setLayout({.width = ui::Sizing::stretch()});
+    scene.settle();
+    QQuickItem const& whole = Scene::itemOf(*splitter);
+    QQuickItem const& last = Scene::itemOf(*second);
+    qreal const unit = whole.width() / c.room;
+    CHECK(std::abs(Scene::itemOf(*first).width() - (c.first * unit)) < 1);
+    CHECK(std::abs(last.mapToItem(&whole, QPointF{last.width(), 0}).x() - whole.width()) < 1);
+}
+
 // A bar `pinned` writes is a padded column on the `bar` surface in a divided column: it is filled with the surface
 // colour and a hairline in the divider colour separates it from the content.
 TEST_CASE("qt_quick containers: a pinned bar is drawn on the bar surface with a rule above it", "[qt_quick]") {
@@ -2393,9 +2419,9 @@ TEST_CASE("qt_quick containers: tabs that do not fit go into a More menu that ch
     REQUIRE(popup != nullptr);
     CHECK(popup->property("visible").toBool());
     QQuickItem* entry = nullptr;
-    auto const* const menuContent = popup->property("contentItem").value<QQuickItem*>();
+    auto* const menuContent = popup->property("contentItem").value<QQuickItem*>();
     REQUIRE(menuContent != nullptr);
-    for (QQuickItem* const candidate : menuContent->childItems()) {
+    for (QQuickItem* const candidate : Scene::itemsOf(*menuContent, "QQuickItemDelegate")) {
         if (candidate->objectName() == QStringLiteral("moreEntry") &&
             candidate->property("text").toString() == QStringLiteral("Audit trail")) {
             entry = candidate;
@@ -3417,6 +3443,33 @@ TEST_CASE("qt_quick containers: a scrollable page whose content cannot be narrow
     CHECK_FALSE(fitBar->isVisible());
 }
 
+// Mutation (QML): a drop zone or a grid without `contentMinimumWidth` (the page's content stays as wide as the page,
+// and what does not fit is drawn past its edge, out of reach).
+TEST_CASE("qt_quick containers: a page scrolls sideways for a drop zone or a grid that cannot be narrower",
+          "[qt_quick]") {
+    Scene scene;
+    scene.window().resize(300, 300);
+    auto slot = scene.backend().createSlot(nullptr);
+    slot->setScrollable(true);
+    std::unique_ptr<ui::ContainerWidget> holder;
+    bool const zone = GENERATE(true, false);
+    CAPTURE(zone);
+    if (zone) {
+        holder = scene.backend().createDropZone(slot.get());
+    } else {
+        auto grid = scene.backend().createGrid(slot.get());
+        grid->setColumns(1);
+        holder = std::move(grid);
+    }
+    WideRow const wide{scene, holder.get(), "row"};
+    scene.settle();
+    auto const* const flick = Scene::itemOf(*slot).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const minimum = Scene::itemOf(*wide.row).property("contentMinimumWidth").toDouble();
+    REQUIRE(minimum > 300);
+    CHECK(flick->property("contentWidth").toDouble() >= minimum - 1);
+}
+
 // Mutation: leave the page slot content-sized (it is centred in the page area and the strip is spread from the top),
 // pad the pages from outside the scroll (the bar sits `pageInset` in from the node's edge), or leave the page
 // unscrollable.
@@ -4235,7 +4288,7 @@ TEST_CASE("qt_quick containers: the More menu is chosen from and closed with the
     REQUIRE(popup != nullptr);
     std::size_t hidden = 0;
     for (QQuickItem const* const button : Scene::itemsOf(root, "QQuickTabButton")) {
-        hidden += button->isVisible() ? 0 : 1;
+        hidden += button->isVisible() ? 0U : 1U;
     }
     REQUIRE(hidden >= 1);
 

@@ -9,6 +9,7 @@
 #include <morph/core/executor.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
+#include <morph/forms/engine/field_model.hpp>
 #include <morph/forms/forms.hpp>
 #include <morph/util/quantity.hpp>
 #include <morph/util/rational.hpp>
@@ -436,4 +437,24 @@ TEST_CASE("SimulatedRemoteBackend overwrites a tampered computed field before Mo
     REQUIRE(morph::testing::pumpOwnerUntil(
         cbExec, [&] { return done.load(); }, morph::testing::WaitBudget{std::chrono::milliseconds{4000}}));
     CHECK(observedTotal == Rational{20, dp2});
+}
+
+// A row list used by two members of one action: glaze states the list once, in `$defs`, and refers to it from both.
+struct CFTwoLists {
+    std::vector<CFLineItem> before;
+    std::vector<CFLineItem> after;
+};
+
+// Mutation: looking for `items` on the member's own property only leaves the shared list's rows without annotations.
+TEST_CASE("schemaJson annotates the rows of a list type two members share", "[forms][computed]") {
+    auto const model = morph::forms::FormModel::fromSchema("CFTwoLists", morph::forms::schemaJson<CFTwoLists>());
+    REQUIRE(model.has_value());
+    REQUIRE(model->fields().size() == 2);
+    for (auto const& list : model->fields()) {
+        INFO(list.name);
+        REQUIRE(list.children.size() == 3);
+        CHECK(list.children[2].name == "total");
+        CHECK(list.children[2].readOnly);
+        CHECK_FALSE(list.children[0].readOnly);
+    }
 }

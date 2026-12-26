@@ -1537,3 +1537,41 @@ TEST_CASE("interpreter control: a query's internal failure shows the sentence; t
     CHECK(h.text("error") == "This could not be completed.");
     CHECK(log.hold("Lims_Find: connection to db02 reset"));
 }
+
+// Mutation: run a mutation's outcome and a watch without the boundary around them (`retry` reads through null).
+TEST_CASE("interpreter control: a retry in a dialog's mutation outcome or watch refetches the boundary's queries",
+          "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "boundary",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "queries": { "q": { "model": "sample", "action": "Lims_ListResults" } },
+      "view": { "kind": "boundary", "children": [ { "kind": "text",
+          "text": { "fn": "format", "args": [ "{0}", { "ref": "q.id" } ] } } ],
+        "error": [ { "kind": "button", "testId": "open", "label": "Fix...", "onClick": [ { "open": "fixDlg" } ] },
+                   { "kind": "dialog", "id": "fixDlg", "title": "Fix",
+                     "scope": {
+                       "state": { "again": { "init": 0 } },
+                       "mutations": { "fix": { "model": "sample", "action": "Lims_Attach", "body": { "obj": {} },
+                                               "onSuccess": [ { "retry": true } ] } },
+                       "watch": [ { "on": { "ref": "again" }, "do": [ { "retry": true } ] } ] },
+                     "children": [
+                       { "kind": "button", "testId": "fix", "label": "Fix", "onClick": [ { "run": "fix" } ] },
+                       { "kind": "button", "testId": "again", "label": "Again",
+                         "onClick": [ { "set": "again", "value": 1 } ] } ] } ] } })");
+    h.fail(0);
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    SECTION("a mutation's onSuccess") {
+        h.backend.click(h.byTestId("Button", "fix"));
+        h.settle();
+        REQUIRE(h.dispatcher.calls.size() == 2);
+        h.reply(1, "{}");
+    }
+    SECTION("a watch") {
+        h.backend.click(h.byTestId("Button", "again"));
+        h.settle();
+    }
+    CHECK(h.dispatcher.calls.back().action == "Lims_ListResults");
+    CHECK(h.dispatcher.calls.size() >= 2);
+}

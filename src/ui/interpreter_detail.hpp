@@ -93,6 +93,8 @@ struct ViewDialog {
     bool open = false;
     ViewNaming purpose = ViewNaming::Save;
     std::string name;
+    /// The view a rename was opened for.
+    std::string from;
 
     bool operator==(ViewDialog const&) const = default;
 };
@@ -161,17 +163,18 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists);
 /// @return It.
 [[nodiscard]] bool statefulKind(std::string_view kind);
 
-/// @brief A value with the field at @p path replaced, creating records along the way.
+/// @brief A value with the field at @p path replaced. A record is created where the path meets nothing; a segment on a
+///        list is the index of an element it holds, as a path is read.
 /// @param base  The value written into.
 /// @param path  The field path.
 /// @param value The new value at the path.
-/// @return The new value.
+/// @return The new value, or nothing when the path leads into a list past its elements or into a scalar.
 // NOLINTNEXTLINE(misc-no-recursion): one level per path segment
-[[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value);
+[[nodiscard]] std::optional<Value> withPath(Value const& base, std::span<std::string const> path, Value value);
 
 /// @brief The value state holds after a write, when its type admits it: the one check every write to state makes (a
-///        `set`, with or without a path, and `AppRoot::setState`). A path writes into a record, so below state of
-///        another type it gives a value the type does not admit.
+///        `set`, with or without a path, and `AppRoot::setState`). A path writes into a record or an
+///        element of a list, and nothing below a scalar.
 /// @param type    The state's declared type; `any` admits every value.
 /// @param current The state's value now.
 /// @param path    The members below the state written; empty for the state itself.
@@ -462,7 +465,33 @@ struct DetachedLower {
     std::shared_ptr<Bindings const> bindings;
     /// @brief The innermost boundary.
     std::shared_ptr<BoundaryRuntime> boundary;
+    /// @brief Read in place of this one when set: where what holds this was lowered last.
+    std::shared_ptr<DetachedLower const> latest;
 };
+
+/// @brief Evaluates an expression of an element in its declaring scope, with the facts of the
+///        locale scope it is mounted in, else that scope's. Tracked.
+/// @param element  The element.
+/// @param bindings The names bound here; may be `nullptr`.
+/// @param expr     The expression; `nullptr` evaluates to `null`.
+/// @return The value.
+[[nodiscard]] inline Value evalOf(ElementState const& element, Bindings const* bindings, ExprPtr const& expr) {
+    if (!expr) {
+        return Value{};
+    }
+    std::shared_ptr<FormatContext const> const format = element.format.get();
+    return evaluate(*expr, ScopeEnv{*element.scope, bindings, nullptr, format.get()});
+}
+
+/// @brief The text of a label of an element, evaluated and written as `evalOf` says. Tracked.
+/// @param element  The element.
+/// @param bindings The names bound here; may be `nullptr`.
+/// @param expr     The label.
+/// @return The text.
+[[nodiscard]] inline std::string labelOf(ElementState const& element, Bindings const* bindings, ExprPtr const& expr) {
+    std::shared_ptr<FormatContext const> const format = element.format.get();
+    return textOf(evalOf(element, bindings, expr), format != nullptr ? *format : element.scope->formatting());
+}
 
 /// @brief Detaches a lowering context's scope.
 /// @param ctx The context.
@@ -504,6 +533,9 @@ void rowReadsOf(Commands const& commands, RowReads& out);
 
 // NOLINTNEXTLINE(misc-no-recursion): one level per nested node.
 void rowReadsOf(DocNode const& node, RowReads& out);
+
+// NOLINTNEXTLINE(misc-no-recursion): a scope's commands and expressions nest.
+void rowReadsOf(ScopeDecl const& scope, RowReads& out);
 
 /// @brief The status line's words for a level: its id with the first letter raised.
 /// @param level The level's id.

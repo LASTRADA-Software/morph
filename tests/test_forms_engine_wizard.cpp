@@ -542,3 +542,112 @@ TEST_CASE("WizardSession: an automatic step entered again while its earlier save
     REQUIRE(stack.count("WizStepTwo") == 2);
     CHECK(stack.harness.server.lastBody() == R"({"refId":2})");
 }
+
+// Mutation: assign every prefill on each entry (the 7 typed over the prefilled id is gone after Back and Next).
+TEST_CASE("WizardSession: returning to a step keeps what was typed over its prefill while the prefill is the same",
+          "[forms-engine][wizard]") {
+    std::string id = "3";
+    Stack stack{true, [&id](Call const& call) -> std::optional<std::string> {
+                    return call.action == "WizStepOne" ? R"({"id":)" + id + "}" : std::string{"{}"};
+                }};
+    stack.harness.type(stack.wizard->step(0), "label", "sample");
+    stack.wizard->next();
+    stack.harness.settle();
+    REQUIRE(stack.wizard->step(1).field("refId").text().peek() == "3");
+    stack.harness.type(stack.wizard->step(1), "refId", "7");
+    stack.wizard->back();
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.wizard->step(1).field("refId").text().peek() == "7");
+    // Another result is another prefill.
+    stack.wizard->back();
+    id = "4";
+    stack.harness.type(stack.wizard->step(0), "label", "other");
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.wizard->step(1).field("refId").text().peek() == "4");
+}
+
+namespace {
+
+struct TwoSteps {
+    Harness harness;
+    std::unique_ptr<WizardSession> wizard;
+
+    TwoSteps(std::string_view document, std::string_view first, std::string_view second,
+             morph::test::formsengine::FakeServer::Responder responder = wizardServer) {
+        harness.server.replyWith(std::move(responder));
+        wizard = std::make_unique<WizardSession>(
+            harness.rt, wizardModel(document),
+            [first = std::string{first}, second = std::string{second}, seen = std::make_shared<int>(0)](
+                std::string_view) -> std::optional<std::string> { return (*seen)++ == 0 ? first : second; },
+            harness.server.submitter(), harness.server.fetcher());
+        harness.settle();
+    }
+};
+
+constexpr std::string_view kLabelStep =
+    R"({"properties":{"label":{"type":"string","x-order":0},"note":{"type":"string","x-order":1}},"required":["label"],)"
+    R"("x-submitMode":"explicit"})";
+
+}  // namespace
+
+// Mutation: build a later step without holding it (it is sent, and asks for its options, as the screen opens).
+TEST_CASE("WizardSession: a later step sends nothing and asks for nothing before it is reached",
+          "[forms-engine][wizard]") {
+    TwoSteps stack{
+        R"({"w-title":"T","w-steps":[{"action":"One","title":"1"},{"action":"Two","title":"2"}]})", kLabelStep,
+        R"({"properties":{"kind":{"type":["string","null"],"x-optionsAction":"ListKinds","x-optionValue":"id",)"
+        R"("x-optionLabel":"name","x-order":0}},"required":[]})"};
+    CHECK(stack.harness.server.submits().empty());
+    CHECK(stack.harness.server.fetches().empty());
+    stack.harness.type(stack.wizard->step(0), "label", "x");
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.wizard->current() == 1);
+    CHECK(stack.harness.server.fetches().size() == 1);
+    REQUIRE(stack.harness.server.submits().size() == 2);
+    CHECK(stack.harness.server.submits()[1].action == "Two");
+    // Back and on again: the options are asked again, since the first step may have made another record.
+    stack.wizard->back();
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.harness.server.fetches().size() == 2);
+}
+
+// Mutation: move on whatever the step holds by the time the reply arrives.
+TEST_CASE("WizardSession: Next stays on a step edited while it was being saved", "[forms-engine][wizard]") {
+    TwoSteps stack{R"({"w-title":"T","w-steps":[{"action":"One","title":"1"},{"action":"Two","title":"2"}]})",
+                   kLabelStep, kLabelStep, [](Call const&) { return std::nullopt; }};
+    stack.harness.type(stack.wizard->step(0), "label", "x");
+    stack.wizard->next();
+    stack.harness.settle();
+    stack.harness.type(stack.wizard->step(0), "label", "corrected");
+    stack.harness.server.resolveSubmit(0, "{}");
+    stack.harness.settle();
+    CHECK(stack.wizard->current() == 0);
+    stack.wizard->next();
+    stack.harness.settle();
+    REQUIRE(stack.harness.server.submits().size() == 2);
+    stack.harness.server.resolveSubmit(1, "{}");
+    stack.harness.settle();
+    CHECK(stack.wizard->current() == 1);
+}
+
+// Mutation: split a prefill path at its first dot.
+TEST_CASE("WizardSession: a prefill follows an action whose type has a dot", "[forms-engine][wizard]") {
+    TwoSteps stack{R"({"w-title":"T","w-steps":[{"action":"lab.Save","title":"1"},
+                      {"action":"lab","title":"2","prefill":{"note":"lab.Save.note"}}]})",
+                   kLabelStep, kLabelStep, [](Call const&) { return std::optional<std::string>{"{}"}; }};
+    stack.harness.type(stack.wizard->step(0), "label", "x");
+    stack.harness.type(stack.wizard->step(0), "note", "old");
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.wizard->step(1).field("note").text().peek() == "old");
+    stack.wizard->back();
+    stack.harness.type(stack.wizard->step(0), "note", "");
+    stack.wizard->next();
+    stack.harness.settle();
+    CHECK(stack.wizard->current() == 1);
+    CHECK(stack.wizard->step(1).field("note").text().peek().empty());
+}

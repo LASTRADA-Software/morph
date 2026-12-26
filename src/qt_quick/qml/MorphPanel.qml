@@ -10,6 +10,8 @@ MorphWidget {
     id: root
 
     property string title: ""
+    // A panel that folds takes the focus on its header, which Enter and Space toggle.
+    focusTarget: root.collapsible ? header.toggle : root
     property int padding: 0
     property bool collapsible: false
     property bool collapsed: false
@@ -99,6 +101,7 @@ MorphWidget {
 
             MorphSectionHeader {
                 id: header
+                owner: root
                 visible: root.headerRowShown
                 Layout.fillWidth: true
                 // A header sits at least one step in from the frame, whatever the padding around the content.

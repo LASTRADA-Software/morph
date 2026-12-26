@@ -86,7 +86,16 @@ public:
         }
         // An insertion line on the edge the drop lands beside, across the list's axis.
         bool const before = _drag->_position == ui::DropPosition::Before;
-        if (target->listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Vertical) {
+        bool const vertical = target->listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Vertical;
+        // An edge a scroll cuts off has no line: one on the last row in view would mark a place inside the target.
+        auto const cut = target->drawShift();
+        auto const whole = target->view().area().size();
+        int const hiddenBefore = vertical ? cut.y : cut.x;
+        int const hiddenAfter = vertical ? whole.height - cut.y - bounds.height : whole.width - cut.x - bounds.width;
+        if ((before ? hiddenBefore : hiddenAfter) > 0) {
+            return;
+        }
+        if (vertical) {
             std::string line;
             for (int column = 0; column < local.width; ++column) {
                 line += "\xe2\x94\x81";
@@ -242,7 +251,13 @@ ui::DropPosition DragController::positionAt(WidgetBase const& target, ::core::tu
     if (positions.intoOnly()) {
         return ui::DropPosition::Into;
     }
-    auto const bounds = target.view().screenBounds();
+    // Measured on the whole target: the bounds are only the part of it a scroll shows.
+    auto const drawn = target.view().screenBounds();
+    auto const cut = target.drawShift();
+    auto const bounds = ::core::tui::Rect{.x = drawn.x - cut.x,
+                                          .y = drawn.y - cut.y,
+                                          .width = std::max(drawn.width, target.view().area().width),
+                                          .height = std::max(drawn.height, target.view().area().height)};
     bool const across = target.listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Horizontal;
     int const extent = across ? bounds.width : bounds.height;
     if (extent <= 0) {

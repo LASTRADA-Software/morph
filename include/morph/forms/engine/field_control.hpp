@@ -33,11 +33,26 @@ namespace morph::forms::detail::engine {
     return text.isBound() || !text.constant().empty();
 }
 
+/// @brief The line a person reads for a failed call: a refusal's own text, or a general sentence for anything else,
+///        whose own text is logged.
+/// @param error        The failure.
+/// @param translations The catalogue, whose `morph.failure.generic` words the sentence.
+/// @param bcp47        The locale.
+/// @return `error: <message>`.
+[[nodiscard]] MORPH_API std::string failureLine(std::exception_ptr const& error,
+                                                render::TranslationProvider const& translations,
+                                                std::string const& bcp47);
+
 /// @brief The last reply or failure, while it is about the record loaded (`FormSession::outcomeCurrent`).
 /// @param session The session.
-/// @return `error: <message>`, `ok: <reply>`, or empty before the first answer and while the last one is about a
-///         record loaded before the one held.
+/// @return `error: <message>` for a failure and for a reply that refuses a field, `ok: <reply>`, or empty before the
+///         first answer and while the last one is about a record loaded before the one held.
 [[nodiscard]] MORPH_API std::string resultText(FormSession const& session);
+
+/// @brief Whether the last submission saved nothing: it failed, or its reply refuses a field. Tracked.
+/// @param session The session.
+/// @return `true` when it did not save.
+[[nodiscard]] MORPH_API bool saveFailed(FormSession const& session);
 
 /// @brief A draft wall clock (`YYYY-MM-DDTHH:MM[:SS]`, or a `YYYY-MM-DD` date) as the instant it denotes.
 /// @param text          The draft.

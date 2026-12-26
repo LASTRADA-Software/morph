@@ -410,7 +410,8 @@ TEST_CASE("custom screens: check and save bound the stored text, which carries t
     std::size_t const stored =
         morph::ui::withScreenId(document, std::string{morph::ui::kCustomScreenIdPrefix} + std::string(32, '0'))
             ->size();
-    Server roomy{nullptr, morph::ui::CustomScreensOptions{.maxDocumentBytes = stored}};
+    std::size_t const recorded = std::string_view{R"(,"knownVersion":"0")"}.size();
+    Server roomy{nullptr, morph::ui::CustomScreensOptions{.maxDocumentBytes = stored + recorded}};
     CHECK_FALSE(verdictOf(roomy).refusal.has_value());
     CHECK(roomy.save(document, "alice").kind == "ok");
 }
@@ -1096,10 +1097,10 @@ TEST_CASE("custom screens: a new screen records its base's version and lists as 
     std::string const copied = savedId(s.save(older, "alice"));
     CHECK(knownVersionIn(storedDocument(s, copied)) == std::optional<std::string>{"1.0"});
 
-    // A base with no version gives a new screen none to record.
+    // A base with no version is at the first one, which a new screen records too: a copy of it is then as old as it.
     Server plain;
     std::string const unversioned = savedId(plain.save(baseScreen("lims.base"), "alice"));
-    CHECK_FALSE(knownVersionIn(storedDocument(plain, unversioned)).has_value());
+    CHECK(knownVersionIn(storedDocument(plain, unversioned)) == std::optional<std::string>{"0"});
 }
 
 // Mutation: leave needsAttention false in summarize (the screen with a removed element is not marked).

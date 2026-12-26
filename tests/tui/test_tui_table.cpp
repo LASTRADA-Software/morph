@@ -3,6 +3,7 @@
 #include <libunicode/convert.h>
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <core/tui/InputEvent.hpp>
@@ -17,6 +18,7 @@
 #include <morph/ui/backend.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/view.hpp>
+#include <new>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -135,7 +137,11 @@ TEST_CASE("tui table: Single mode selects one row; setSelection marks rows witho
     CHECK(harness.draw() == Rows{"  Name  Qty", "  apple 3", "* kiwi  12"});
     CHECK(selections.empty());
     harness.focus(*fruit.table);
+    // Enter activates, as in every mode; Space selects.
     static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(selections.empty());
+    static_cast<void>(harness.type(" "));
+    REQUIRE(selections.size() == 1);
     CHECK(selections.back() == std::vector<ui::Key>{key(1)});
 }
 
@@ -622,11 +628,6 @@ TEST_CASE("tui table: a table handler may destroy its own table", "[tui][table][
         destroyOnSelection();
         harness.focus(*fruit->table);
         CHECK(harness.type(" ") == EventResult::Handled);
-    }
-    SECTION("onSelectionChange, by Enter in Single mode: no activation follows") {
-        destroyOnSelection();
-        harness.focus(*fruit->table);
-        CHECK(harness.key(KeyCode::Enter) == EventResult::Handled);
     }
     SECTION("onSelectionChange, by a click") {
         destroyOnSelection();
@@ -1314,6 +1315,11 @@ TEST_CASE("tui table: a span follows its column when columns are hidden or moved
     made.rows.clear();
 }
 
+/// Ends a widget made in storage of the test's own.
+struct EndInPlace {
+    void operator()(TextImpl* text) const noexcept { std::destroy_at(text); }
+};
+
 // Mutation: a destroyed cell's column kept until its row is laid out (the heading is taken for a pooled cell and gets
 // no place).
 TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn", "[tui][table]") {
@@ -1324,26 +1330,19 @@ TEST_CASE("tui table: a heading made where a pooled cell of its row was is drawn
     table->setColumnWindow(std::vector<std::size_t>{0}, std::vector<int>{0}, std::vector<int>{20}, 20, 0);
     auto row = harness.make<StackImpl>(table.get(), ui::Axis::Horizontal);
     table->setRowIndex(*row, 0);
-    auto pooled = harness.make<TextImpl>(row.get());
+    // One place for both widgets, as an allocator may use a freed block again.
+    alignas(TextImpl) std::array<std::byte, sizeof(TextImpl)> place{};
+    auto const make = [&] {
+        std::unique_ptr<TextImpl, EndInPlace> text{::new (static_cast<void*>(place.data()))
+                                                       TextImpl{harness.context()}};
+        morph::tui::detail::attach(harness.context(), row.get(), *text);
+        return text;
+    };
+    auto pooled = make();
     table->setCellColumn(*row, *pooled, std::nullopt);
     static_cast<void>(harness.draw());
-    void const* const address = pooled.get();
     pooled.reset();
-    // The allocator decides where the next widget goes: the ones made elsewhere are kept until one takes the place.
-    std::vector<std::unique_ptr<TextImpl>> elsewhere;
-    std::unique_ptr<TextImpl> heading;
-    for (int attempt = 0; attempt < 4096; ++attempt) {
-        auto made = harness.make<TextImpl>(row.get());
-        if (static_cast<void const*>(made.get()) == address) {
-            heading = std::move(made);
-            break;
-        }
-        elsewhere.push_back(std::move(made));
-    }
-    elsewhere.clear();
-    if (heading == nullptr) {
-        SKIP("this allocator does not use a freed address again");
-    }
+    auto heading = make();
     table->setRowHeading(*row);
     heading->setText("Group one");
     static_cast<void>(harness.draw());
@@ -2064,10 +2063,12 @@ namespace {
 using morph::tui::detail::WidgetBase;
 
 // A grid of two specimens (`GridFixture`) between two text inputs, on the terminal backend: its columns are every
-// member in schema order, label first.
-struct TuiGridFixture {
-    explicit TuiGridFixture(std::string schema = std::string{morph::test::grid::kSpecimens})
-        : f{2, {}, std::move(schema)},
+// member in schema order, label first. A grid of `Source`'s cells between two inputs, on a mock terminal.
+template <typename Source>
+struct TuiGridOver {
+    template <typename... Args>
+    explicit TuiGridOver(std::vector<ui::TableColumn> (*columns)(Source const&), Args&&... args)
+        : f{std::forward<Args>(args)...},
           terminal{std::make_unique<core::tui::MockTerminalOutput>(100, 12)},
           screen{terminal},
           backend{screen} {
@@ -2076,19 +2077,18 @@ struct TuiGridFixture {
         ui::TextInput after;
         after.common.testId = "after";
         view.emplace(f.h.rt, backend,
-                     ui::column(ui::Column{.children = {ui::textInput(std::move(before)),
-                                                        f.grid->node(morph::test::grid::columnsOf(f), {}),
+                     ui::column(ui::Column{.children = {ui::textInput(std::move(before)), f.grid->node(columns(f), {}),
                                                         ui::textInput(std::move(after))}}));
         auto const& column = dynamic_cast<morph::tui::detail::ContainerBase const&>(WidgetBase::of(view->root()));
         table = dynamic_cast<TableImpl*>(column.children()[1]);
         afterInput = column.children()[2];
         settle();
     }
-    TuiGridFixture(TuiGridFixture const&) = delete;
-    TuiGridFixture& operator=(TuiGridFixture const&) = delete;
-    TuiGridFixture(TuiGridFixture&&) = delete;
-    TuiGridFixture& operator=(TuiGridFixture&&) = delete;
-    ~TuiGridFixture() { view.reset(); }
+    TuiGridOver(TuiGridOver const&) = delete;
+    TuiGridOver& operator=(TuiGridOver const&) = delete;
+    TuiGridOver(TuiGridOver&&) = delete;
+    TuiGridOver& operator=(TuiGridOver&&) = delete;
+    ~TuiGridOver() { view.reset(); }
 
     void settle() {
         for (int turn = 0; turn < 32; ++turn) {
@@ -2113,13 +2113,27 @@ struct TuiGridFixture {
         return at < lines.size() ? lines.at(at) : std::string{};
     }
 
-    morph::test::grid::GridFixture f;
+    Source f;
     core::tui::Terminal terminal;
     core::tui::Screen screen;
     morph::tui::Backend backend;
     std::optional<ui::Mounted> view;
     TableImpl* table = nullptr;
     WidgetBase* afterInput = nullptr;
+};
+
+// The grid of a form's two `specimens` rows.
+struct TuiGridFixture : TuiGridOver<morph::test::grid::GridFixture> {
+    explicit TuiGridFixture(std::string schema = std::string{morph::test::grid::kSpecimens})
+        : TuiGridOver{&morph::test::grid::columnsOf, std::size_t{2}, ui::GridOptions{}, std::move(schema)} {}
+};
+
+// The grid of a model's table with the rows 1 and 2, whose `sampled` is a date.
+struct TuiModelGridFixture : TuiGridOver<morph::test::grid::ModelGridFixture> {
+    TuiModelGridFixture()
+        // NOLINTNEXTLINE(readability-static-accessed-through-instance): another fixture's is not static
+        : TuiGridOver{[](morph::test::grid::ModelGridFixture const& source) { return source.tableColumns(); },
+                      std::vector<std::int64_t>{1, 2}} {}
 };
 
 }  // namespace
@@ -2194,6 +2208,77 @@ TEST_CASE("tui grid: typing on a focused cell opens its editor, Enter commits an
     g.screen.setFocus(&g.table->view());
     g.send(core::tui::test::specialKey(KeyCode::Tab));
     CHECK(g.screen.focusedComponent() == &g.afterInput->view());
+}
+
+// Mutation: hand on the key's code point alone (terminals report the letter key's small letter with the modifiers
+// beside it, and the first letter of what was typed is a small one).
+TEST_CASE("tui grid: a capital letter typed on a focused cell opens its editor with the capital", "[tui][grid]") {
+    struct Typed {
+        char character;
+        core::tui::Modifier modifiers;
+        std::string expected;
+    };
+    using core::tui::Modifier;
+    for (Typed const& typed :
+         {Typed{.character = 'a', .modifiers = Modifier::Shift, .expected = "A"},
+          Typed{.character = 'a', .modifiers = Modifier::CapsLock, .expected = "A"},
+          Typed{.character = 'a', .modifiers = Modifier::Shift | Modifier::CapsLock, .expected = "a"},
+          Typed{.character = 'A', .modifiers = Modifier::Shift, .expected = "A"},
+          Typed{.character = '5', .modifiers = Modifier::CapsLock, .expected = "5"}}) {
+        CAPTURE(typed.character, typed.expected);
+        TuiGridFixture g;
+        g.f.grid->focusCell(morph::test::grid::at(1, "note"));
+        g.settle();
+        g.screen.setFocus(&g.table->view());
+        g.send(core::tui::test::charKey(typed.character, typed.modifiers));
+        REQUIRE(g.f.grid->editing() == morph::test::grid::at(1, "note"));
+        g.send(core::tui::test::specialKey(KeyCode::Enter));
+        CHECK(g.f.form->field("specimens[0].note").draft() == typed.expected);
+    }
+}
+
+// Mutation: the table taking the focus from an editor Escape closed without dropping what is typed in it (a date input
+// reports when the focus leaves it, and the typed date is written into the record).
+TEST_CASE("tui grid: Escape in a date cell of a form drops the date typed", "[tui][grid]") {
+    std::string schema{morph::test::grid::kSpecimens};
+    std::string_view const note = R"("note":{"type":["string","null"],"title":"Note","x-order":5})";
+    schema.replace(
+        schema.find(note), note.size(),
+        std::string{note} + R"(,"sampled":{"type":["string","null"],"format":"date","title":"Sampled","x-order":6})");
+    TuiGridFixture g{std::move(schema)};
+    g.f.form->field("specimens[0].sampled").text().set("20.11.2026");
+    g.settle();
+    std::string const before = g.f.form->field("specimens[0].sampled").draft();
+    REQUIRE_FALSE(before.empty());
+    g.f.grid->focusCell(morph::test::grid::at(1, "sampled"));
+    g.settle();
+    g.screen.setFocus(&g.table->view());
+    g.send(core::tui::test::specialKey(KeyCode::F2));
+    REQUIRE(g.f.grid->editing() == morph::test::grid::at(1, "sampled"));
+    g.send(core::tui::test::specialKey(KeyCode::Backspace));
+    g.send(core::tui::test::charKey('7'));
+    g.send(core::tui::test::specialKey(KeyCode::Escape));
+    CHECK_FALSE(g.f.grid->editing().has_value());
+    CHECK(g.f.form->field("specimens[0].sampled").draft() == before);
+}
+
+// Mutation: a chord of the table run before the editor it came from has reported what is typed in it (the grid
+// compares the kept date with itself, and nothing is sent).
+TEST_CASE("tui grid: Tab in a date cell of a model's table sends the date typed", "[tui][grid]") {
+    TuiModelGridFixture g;
+    REQUIRE(g.table != nullptr);
+    g.f.grid->focusCell(morph::test::grid::at(1, "sampled"));
+    g.settle();
+    g.screen.setFocus(&g.table->view());
+    g.send(core::tui::test::specialKey(KeyCode::F2));
+    REQUIRE(g.f.grid->editing() == morph::test::grid::at(1, "sampled"));
+    g.send(core::tui::test::specialKey(KeyCode::End));
+    g.send(core::tui::test::specialKey(KeyCode::Backspace));
+    g.send(core::tui::test::charKey('7'));
+    g.send(core::tui::test::specialKey(KeyCode::Tab));
+    REQUIRE(g.f.commits.sent.size() == 1);
+    CHECK(g.f.commits.sent.at(0).cells.at(0).column == "sampled");
+    CHECK(g.f.commits.sent.at(0).cells.at(0).json == R"("2026-11-27")");
 }
 
 // Mutation: the terminal table drawing the band over the declared columns' widths instead of the runs `setBands` gave

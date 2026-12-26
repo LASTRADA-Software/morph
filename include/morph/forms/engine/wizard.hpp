@@ -171,10 +171,13 @@ public:
             }
             _succeeded.push_back(
                 std::make_unique<reactive::Signal<std::optional<std::string>>>(runtime, std::nullopt));
+            // A later step sends nothing and asks for nothing until the person reaches it.
+            FormSessionOptions own = options;
+            own.held = options.held || i > 0;
             _steps.push_back(std::make_unique<FormSession>(
                 runtime, *std::move(stepModel),
                 [this, i](std::string_view action, std::string body) { return relay(i, action, std::move(body)); },
-                choices, options));
+                choices, std::move(own)));
         }
     }
 
@@ -245,6 +248,22 @@ public:
         _steps.at(here)->submit();
     }
 
+    /// @brief Starts over, as for another record: the first step is current, every step is blank and not done, and a
+    ///        reply still to come changes nothing.
+    void restart() {
+        _advanceFrom.reset();
+        ++_run;
+        _rt->batch([&] {
+            _resolved.clear();
+            _assigned.clear();
+            for (std::size_t index = 0; index < _steps.size(); ++index) {
+                (*_steps.at(index)).reset();
+                _succeeded.at(index)->set(std::nullopt);
+            }
+            _current.set(0);
+        });
+    }
+
     /// @brief Returns to the previous step, its values as they were; nothing is submitted.
     void back() {
         _advanceFrom.reset();
@@ -258,17 +277,24 @@ public:
     /// @param path `<ActionType>.<member>`.
     /// @return The member's JSON, or `std::nullopt`.
     [[nodiscard]] std::optional<std::string> resolved(std::string_view path) const {
-        auto const found = _resolved.find(path);
-        return found == _resolved.end() ? std::nullopt : std::optional<std::string>{found->second};
+        std::string_view const action = actionOf(path);
+        auto const members = _resolved.find(action);
+        if (members == _resolved.end()) {
+            return std::nullopt;
+        }
+        auto const found = members->second.find(path.substr(action.size() + 1));
+        return found == members->second.end() ? std::nullopt : std::optional<std::string>{found->second};
     }
 
     /// @brief Replaces the number locale and the date patterns every step reads (`FormSession::setFormat`).
     /// @param locale          The number format. Its views must outlive the session or the next call.
     /// @param datePattern     The date pattern; empty keeps ISO.
     /// @param dateTimePattern The date-time pattern; empty keeps ISO.
-    void setFormat(render::NumericLocale locale, std::string const& datePattern, std::string const& dateTimePattern) {
+    /// @param displayOffsetMinutes The display zone's offset from UTC; `nullopt` keeps the one held.
+    void setFormat(render::NumericLocale locale, std::string const& datePattern, std::string const& dateTimePattern,
+                   std::optional<int> displayOffsetMinutes = std::nullopt) {
         for (auto const& step : _steps) {
-            step->setFormat(locale, datePattern, dateTimePattern);
+            step->setFormat(locale, datePattern, dateTimePattern, displayOffsetMinutes);
         }
     }
 
@@ -302,17 +328,42 @@ public:
     }
 
 private:
+    // The action a prefill path `<action>.<member>` names: an action type may hold dots itself, so the longest type of
+    // a step that starts the path. Empty when none does.
+    [[nodiscard]] std::string_view actionOf(std::string_view path) const {
+        std::string_view longest;
+        for (WizardStepSpec const& step : _model.steps()) {
+            std::string_view const type{step.action};
+            if (type.size() > longest.size() && path.size() > type.size() && path.at(type.size()) == '.' &&
+                path.starts_with(type)) {
+                longest = path.substr(0, type.size());
+            }
+        }
+        return longest;
+    }
+
     void enter(std::size_t index) {
         _advanceFrom.reset();
         FormSession& session = *_steps.at(index);
         _rt->batch([&] {
             _current.set(index);
+            if (session.held()) {
+                session.release();
+            } else {
+                // An earlier step may have made the record a Choice here is about to name.
+                session.reloadOptions();
+            }
             for (auto const& [field, path] : detail::engine::elementAt(_model.steps(), index).prefill) {
-                if (auto const value = resolved(path)) {
-                    session.assign(field, *value);
-                } else if (_succeededActions.contains(path.substr(0, path.find('.')))) {
+                std::optional<std::string> value = resolved(path);
+                if (!value && _resolved.contains(actionOf(path))) {
                     // The action's last success left the member out: the value an earlier one gave is gone.
-                    session.assign(field, "null");
+                    value = "null";
+                }
+                std::optional<std::string>& last = _assigned[{index, field}];
+                // A value the step was given before stays as the person has it now.
+                if (value && value != last) {
+                    session.assign(field, *value);
+                    last = std::move(value);
                 }
             }
         });
@@ -332,8 +383,12 @@ private:
         // step is refused and settles instead of staying pending, and a Next waiting on it is disarmed.
         async::callHost(_rt->owner(), [&] { return _submit(action, std::move(body)); })
             .then(_callbacks,
-                  [this, index, settle, submitted = std::move(submitted),
-                   type = std::move(type)](std::string const& reply) {
+                  [this, index, settle, submitted = std::move(submitted), type = std::move(type),
+                   run = _run](std::string const& reply) {
+                      if (run != _run) {
+                          settle->resolve(reply);
+                          return;
+                      }
                       // A reply that refuses a field saved nothing: the step is not done, nothing resolves, and Next
                       // stays on the step the person must correct. The step's session still takes the reply, so the
                       // refusal shows at its field.
@@ -345,21 +400,25 @@ private:
                       _rt->batch([&] {
                           // A success replaces what the action's earlier one resolved, members it now leaves out
                           // included.
-                          std::string const prefix = type + '.';
-                          std::erase_if(_resolved,
-                                        [&prefix](auto const& entry) { return entry.first.starts_with(prefix); });
-                          _succeededActions.insert(type);
+                          _resolved[type].clear();
                           record(type, submitted);
                           record(type, reply);
                           _succeeded.at(index)->set(submitted);
                       });
                       settle->resolve(reply);
                       if (_advanceFrom == index && _current.peek() == index && index + 1 < _steps.size()) {
-                          enter(index + 1);
+                          // An edit made while the call ran is not saved yet: the step stays until it is.
+                          if (_rt->untracked([&] { return stepDone(index); })) {
+                              enter(index + 1);
+                          } else {
+                              _advanceFrom.reset();
+                          }
                       }
                   })
-            .onError(_callbacks, [this, index, settle](std::exception_ptr const& error) {
-                refused(index);
+            .onError(_callbacks, [this, index, settle, run = _run](std::exception_ptr const& error) {
+                if (run == _run) {
+                    refused(index);
+                }
                 settle->reject(error);
             });
         return std::move(completion);
@@ -381,10 +440,7 @@ private:
             return;
         }
         for (auto const& [name, value] : dom->get_object()) {
-            std::string path = action;
-            path += '.';
-            path += name;
-            _resolved.insert_or_assign(std::move(path), detail::engine::toJson(value));
+            _resolved[action].insert_or_assign(name, detail::engine::toJson(value));
         }
     }
 
@@ -393,9 +449,13 @@ private:
     Submitter _submit;
     reactive::Signal<std::size_t> _current;
     std::vector<std::unique_ptr<reactive::Signal<std::optional<std::string>>>> _succeeded;
-    std::map<std::string, std::string, std::less<>> _resolved;
-    // The actions with a success, whose prefill paths that no longer resolve are cleared rather than left alone.
-    std::set<std::string, std::less<>> _succeededActions;
+    // What each action with a success resolved, by member: a prefill path whose member its last success left out is
+    // cleared rather than left alone.
+    std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> _resolved;
+    // What entering a step last filled each field in with, by step and field, as JSON.
+    std::map<std::pair<std::size_t, std::string>, std::optional<std::string>> _assigned;
+    // How often it started over: a reply of an earlier run changes nothing.
+    std::uint64_t _run = 0;
     std::optional<std::size_t> _advanceFrom;
     // Before the steps: a step ready as constructed submits from its constructor through `relay`, whose replies
     // this scope gates.

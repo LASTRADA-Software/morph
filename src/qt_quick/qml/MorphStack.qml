@@ -113,6 +113,12 @@ MorphWidget {
                                                 : root.axis === 0 && (root.between || root.stretchesAlong)
                                                   ? root.naturalLength : layout.implicitHeight)
 
+    // How low a column can be laid out: what a container that scrolls gives it at least.
+    readonly property real leastHeight: root.axis === 0 && !root.wrap
+        ? 2 * root.insetY + Shares.leastHeight(root.shownOnes(), root.stepLength + (root.divided ? 1 : 0),
+                                               Theme.unitHeight)
+        : 0
+
     // The widest a wrapping row's child ever needs: a wrapping row can be as narrow as that. A child that can be
     // narrower than its basis (a text that wraps, a stack of them) counts as that.
     readonly property real widestMinimum: {
@@ -199,6 +205,9 @@ MorphWidget {
 
     onWidthChanged: place()
     onWrapChanged: settleLater()
+    // A theme may change what a gap or an inset is worth without changing a child's size.
+    onStepLengthChanged: place()
+    onInsetXChanged: place()
     onGapChanged: place()
     onPaddingHChanged: place()
     onAlignChanged: place()
@@ -416,7 +425,7 @@ MorphWidget {
         let basis = root.naturalWidth(cell)
         if (widget && widget.widthKind === 2) {
             const least = widget.minWidthUnits * Theme.unitWidth
-            basis = widget.minWidthUnits < 0 ? cell.implicitWidth
+            basis = widget.minWidthUnits <= 0 ? cell.implicitWidth
                                              : cell.implicitWidth > 0 ? Math.min(least, cell.implicitWidth) : least
             if (widget.maxWidthUnits >= 0)
                 basis = Math.min(basis, widget.maxWidthUnits * Theme.unitWidth)
@@ -506,8 +515,11 @@ MorphWidget {
                     lead = spare / 2
                 else if (root.justify === 2)
                     lead = spare
-                else if (root.justify === 3 && members.length > 1)
-                    extra = spare / (members.length - 1)
+                else if (root.justify === 3) {
+                    // The gaps are those between the children that have a width.
+                    const wide = members.filter(m => m.basis > 0).length
+                    extra = wide > 1 ? spare / (wide - 1) : 0
+                }
             }
 
             let x = lead
@@ -525,7 +537,8 @@ MorphWidget {
                     x += space + extra
                 const down = widget && widget.alignSelf >= 0 ? widget.alignSelf : root.align
                 const fixed = widget && widget.heightKind === 1
-                const size = down === 0 && !fixed ? height : Math.min(m.height, height)
+                const most = widget && widget.maxHeightUnits >= 0 ? widget.maxHeightUnits * Theme.unitHeight : Infinity
+                const size = down === 0 && !fixed ? Math.min(height, most) : Math.min(m.height, height)
                 const below = height - size
                 cell.x = x
                 cell.y = y + (down === 3 ? below : down === 2 ? Math.floor(below / 2) : 0)
@@ -572,8 +585,8 @@ MorphWidget {
                 required property int index
                 parent: root
                 visible: index < root.shownItems.length - 1
-                x: root.axis === 0 ? 0 : layout.x + modelData.x + modelData.width + (root.gapLength - 1) / 2
-                y: root.axis === 0 ? layout.y + modelData.y + modelData.height + (root.gapLength - 1) / 2 : layout.y
+                x: root.axis === 0 ? 0 : layout.x + modelData.x + modelData.width + (layout.columnSpacing - 1) / 2
+                y: root.axis === 0 ? layout.y + modelData.y + modelData.height + (layout.rowSpacing - 1) / 2 : layout.y
                 width: root.axis === 0 ? root.width : 1
                 height: root.axis === 0 ? 1 : layout.height
                 color: root.scheme.divider

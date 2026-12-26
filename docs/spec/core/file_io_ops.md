@@ -69,6 +69,11 @@ is the other seam-driven member of this header: on a short
 same injectable `resizeFile`/`fflush` this struct provides, so a partial
 write never sits where the next append would otherwise merge with it.
 
+Paths reach the `fopen` member as UTF-8 (`utf8Path`), and the default one opens
+them on Windows through the wide API with sharing allowed, so a file name is not
+limited to the characters of the active code page and a log can be read back
+while its writer is open.
+
 `canOpenForRead` exists because a fault-injection test has no way to make a
 *real* `std::ifstream` construction fail without actually breaking the
 filesystem — so `repairTornTail()`'s "can I read this path right now" check
@@ -83,7 +88,7 @@ construction itself.
 | `long long wideFtell(std::FILE*)` | `std::ftell` widened past ~2 GiB (`_ftelli64`/`ftello`). |
 | `void positionAtEnd(std::FILE*)` | Seeks a just-opened append-mode stream to end-of-file. C11 leaves an append stream's *initial* position implementation-defined: glibc seeks to end, while the Microsoft CRT and musl report position 0 until the first I/O. Every write still lands at the end; only what `ftell` reports differs — which matters because `rollBackShortWrite` takes a pre-write `ftell` as the offset to roll back to. Unnormalised, the first short write after any open would roll a Windows file back to **zero bytes**. Called after each successful append-mode `fopen`. |
 | `[[nodiscard]] RollBack rollBackShortWrite(FileIoOps&, std::FILE*, const path&, long long)` | Undoes a partial record so the next write cannot merge with it, and reports whether it succeeded. See [Rolling back a short write](#rolling-back-a-short-write). |
-| `void repairTornTail(FileIoOps&, const path&, std::string_view)` | Trims bytes after the final newline at open time. Called by `FileActionLog` only. It trims **by newline, not by parse**, so a *complete* final record whose only missing byte is the terminating newline is discarded along with a genuinely torn one; a caller that accepts externally-appended records needs to know that before adopting it. `FileOfflineQueue` deliberately does not call it — see `docs/spec/offline/offline.md`. |
+| `void repairTornTail(FileIoOps&, const path&, std::string_view)` | Trims bytes after the final newline at open time. Called by `FileActionLog` only. It trims **by newline, not by parse**, so a *complete* final record whose only missing byte is the terminating newline is discarded along with a genuinely torn one; a caller that accepts externally-appended records needs to know that before adopting it. A read that ends before the file's size, or reports an error, truncates nothing: the tail that was not read may be complete, durable records, so the file is left as it is with a `warn` line. `FileOfflineQueue` deliberately does not call it — see `docs/spec/offline/offline.md`. |
 | `DirectorySync classifyDirectorySync(int)` | Splits a nonzero `syncPath` result into `unsupported` (warn and continue) and `failed` (throw). See [journal.md, "Directory durability"](../journal/journal.md#directory-durability). |
 
 ### Rolling back a short write

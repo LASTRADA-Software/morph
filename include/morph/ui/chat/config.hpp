@@ -111,6 +111,15 @@ struct LimitsFile {
     std::optional<std::int64_t> transcriptionRetentionSeconds;
 };
 
+/// How a configuration is read: strictly, and to its end, so a stray closing brace cannot drop what follows it.
+struct ConfigOpts : glz::opts {
+    /// Glaze's option, by its name: refuses text after the document other than whitespace.
+    // NOLINTNEXTLINE(readability-identifier-naming): Glaze reads the option by this name
+    bool validate_trailing_whitespace = true;
+};
+/// @brief The one set of options every configuration is read with.
+inline constexpr ConfigOpts kConfigOpts{{glz::opts{.null_terminated = false, .error_on_unknown_keys = true}}};
+
 struct ConfigFile {
     ProviderFile provider;
     std::optional<TranscriptionFile> transcription;
@@ -167,7 +176,7 @@ struct ConfigFile {
 [[nodiscard]] inline std::expected<ChatConfig, std::string> parseChatConfig(
     std::string_view text, EnvironmentLookup const& environment = detail::processEnvironment) {
     detail::ConfigFile file;
-    if (auto const error = glz::read<glz::opts{.null_terminated = false, .error_on_unknown_keys = true}>(file, text)) {
+    if (auto const error = glz::read<detail::kConfigOpts>(file, text)) {
         // Without the text, so the reason cannot quote a key held in it.
         return std::unexpected("the chat configuration cannot be read: " + std::string{glz::format_error(error)});
     }
@@ -269,7 +278,10 @@ struct ConfigFile {
     std::filesystem::path const& path, EnvironmentLookup const& environment = detail::processEnvironment) {
     std::ifstream const file{path};
     if (!file) {
-        return std::unexpected("the chat configuration file `" + path.string() + "` cannot be opened");
+        // As UTF-8: the narrow form throws on Windows for a character outside its code page.
+        std::u8string const name = path.u8string();
+        return std::unexpected("the chat configuration file `" + std::string{name.begin(), name.end()} +
+                               "` cannot be opened");
     }
     std::ostringstream text;
     text << file.rdbuf();

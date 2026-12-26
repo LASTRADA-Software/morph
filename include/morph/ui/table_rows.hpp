@@ -1047,6 +1047,11 @@ public:
     ///              1000 g are one run.
     void setGroup(std::function<Value(Value const& row)> groupBy, UnitTable units);
 
+    /// @brief Whether `by` now gives a held row another value than the one its run was made with: what it reads
+    ///        besides the row has changed. `setGroup` with the same `by` takes it in.
+    /// @return True when it does; false while the rows are not grouped.
+    [[nodiscard]] bool groupsStale() const;
+
     /// @brief The run a source row belongs to: its index among the runs of adjacent rows whose `by` is the same
     ///        element as their run's first row's, in source order.
     /// @param sourceRow The row.
@@ -1095,6 +1100,12 @@ public:
     /// @param column The column's id.
     /// @return The kind; none for an id the source does not have.
     [[nodiscard]] std::optional<table::ColumnKind> columnKind(std::string_view column) const;
+
+    /// @brief Whether the kind of @p column, a column in use, is more than a placeholder: declared, or inferred from
+    ///        a cell held now.
+    /// @param column The column's id.
+    /// @return The answer; `true` for an id the source does not have.
+    [[nodiscard]] bool kindKnown(std::string_view column) const;
 
     /// @brief Cells of @p column, a column in use, that are not of its kind.
     /// @param column The column's id.
@@ -1488,6 +1499,10 @@ public:
     /// @param handler The receiver; empty to stop receiving.
     void onStaleDescription(std::function<void()> handler) { _onStale = std::move(handler); }
 
+    /// @brief Hears that the request for the description failed: the next page of a newer revision calls the
+    ///        stale-description handler again.
+    void descriptionFailed() { _staleRevisions.clear(); }
+
     /// @brief Sets what hears the rows a keyed fetch named and its reply holds none of: a change event's refetch of a
     ///        row that was deleted or no longer matches the filter. Called once per such reply, after the rows took
     ///        it, with those keys; a reply that holds every key it named is not reported.
@@ -1600,9 +1615,11 @@ public:
     /// @brief Finds a row's view index, as `locateRow` does, stopping the fetch an earlier call still has in flight,
     ///        whose handler is then never called.
     /// @param key  The row's key.
-    /// @param done Called with the row's view index, or nothing when the view has no row with @p key or the fetch
-    ///        failed.
-    void locate(table::RowId key, std::function<void(std::optional<std::int64_t>)> done);
+    /// @param done Called with the row's view index, or nothing when the view has no row with @p key; also called
+    ///        with nothing for a fetch that failed when there is no @p failed.
+    /// @param failed Called instead of @p done when the fetch failed; empty to report a failure through @p done.
+    void locate(table::RowId key, std::function<void(std::optional<std::int64_t>)> done,
+                std::function<void()> failed = {});
 
     /// @brief Stops a `locate` fetch in flight; its handler is never called.
     void stopLocating();
@@ -1737,6 +1754,8 @@ private:
         std::int64_t first = 0;
         std::int64_t count = 0;
         std::map<std::int64_t, std::vector<table::RowId>> pages;
+        // The keys the window held when the range was asked for, by view row.
+        std::map<std::int64_t, table::RowId> held;
         std::size_t waiting = 0;
         std::optional<table::TableError> failed;
         std::vector<::core::async::StopSource> stops;
@@ -1748,6 +1767,16 @@ private:
     // The range's keys: a fetched page's where one was fetched, the window's otherwise.
     void finishKeys(KeysRequest& request);
 
+    // Asks for the keys of a page from its row @p from on, and again for the rest of a page the server cut short.
+    void askKeys(std::shared_ptr<KeysRequest> const& state, std::int64_t page, std::int64_t from);
+
+    // Gives a page reply without a total the lower bound it implies.
+    void boundTotal(table::GenericPage& page, std::int64_t offset) const;
+
+    // Whether a reply holds fewer rows than asked for although the view goes on: the server bounds a page.
+    [[nodiscard]] static bool cutShort(table::GenericPage const& page, std::int64_t offset, std::int64_t got,
+                                       std::int64_t asked);
+
     // A `fetchRows` in the making: the rows its replies held so far, and how many replies it still waits for.
     struct RowsRequest {
         async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>>::Promise promise;
@@ -1756,6 +1785,11 @@ private:
         std::optional<table::TableError> failed;
         std::vector<::core::async::StopSource> stops;
     };
+
+    // Asks for @p limit rows from view row @p offset on, and again for the rest of a reply the server cut short.
+    void askRows(std::shared_ptr<RowsRequest> const& state,
+                 std::shared_ptr<std::vector<std::string> const> const& columns, std::int64_t offset,
+                 std::int64_t limit);
 
     static void rowsAnswered(RowsRequest& request, std::expected<std::vector<FetchedRow>, table::TableError> rows);
 
@@ -1783,6 +1817,10 @@ private:
     [[nodiscard]] std::optional<table::TableError> sortError(SortChain const& sort) const;
 
     // Stops the requests for keys and rows still waiting, and answers each `Unavailable`.
+    // Lowers the page, key and column bounds to those the description serves; the window starts empty when one moves.
+    void fitToBounds(table::TableCapabilities const& served);
+    // Ends the ranges being fetched, each answered with `why`.
+    void endKeyRequests(std::string_view why);
     void endRequests();
 
     // A new query: the window drops every page, every fetch in flight is stopped, and the view is reset.
@@ -1909,6 +1947,13 @@ private:
 
     Session* _session;
     WindowRowsOptions _options;
+    // The window's own bounds, which the description's served ones lower.
+    struct Bounds {
+        std::int64_t pageSize = 0;
+        std::size_t maxKeys = 0;
+        std::size_t maxColumns = 0;
+    };
+    Bounds _wanted;
     table::PageWindow<table::GenericRow> _window;
     std::optional<table::TableDescription> _description;
     std::shared_ptr<table::UnitRegistry const> _units;
@@ -1940,7 +1985,7 @@ private:
     // The pages the mount has been told of, so one the window evicts is reported as changed places.
     std::set<std::int64_t> _heldPages;
     std::vector<RowsFlight> _rowsFlights;
-    // The latest reply's `viewRevision`: the membership a selection of the view names.
+    // The `viewRevision` of the latest reply the window took in: the membership a selection of the view names.
     std::string _viewRevision;
     // Keys a keyed reply asked for and left out of the view, until a reply holds them again or the filter changes.
     std::unordered_set<table::RowId> _outOfView;

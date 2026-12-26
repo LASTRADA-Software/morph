@@ -177,6 +177,15 @@ struct SyncClient {
         signedIn.token = std::move(person);
         bridge.setDefaultSession(std::move(signedIn));
     }
+    /// Waits for the calls in flight: the server posts each reply to `owner`, which has to outlive it.
+    // NOLINTNEXTLINE(bugprone-exception-escape): a wait that throws ends the test program, which is a failure too.
+    ~SyncClient() {
+        static_cast<void>(pump([this] { return bridge.pendingCalls() == 0; }));
+    }
+    SyncClient(SyncClient const&) = delete;
+    SyncClient& operator=(SyncClient const&) = delete;
+    SyncClient(SyncClient&&) = delete;
+    SyncClient& operator=(SyncClient&&) = delete;
 
     /// Runs the owner until @p done holds, for at most @p budget.
     template <typename Pred>
