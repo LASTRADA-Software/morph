@@ -784,6 +784,7 @@ Widget& Mounter::mountSourceTable(reactive::Scope& scope, Table const& spec, Con
     return widget;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the selection before the report, and the report.
 std::vector<Key> Mounter::withUnheld(SourceTable const& table, std::vector<Key> const& chosen, std::vector<Key> keys) {
     std::unordered_set<Key> const reported(keys.begin(), keys.end());
     if (std::ranges::all_of(chosen, [&reported](Key const& key) { return reported.contains(key); })) {
