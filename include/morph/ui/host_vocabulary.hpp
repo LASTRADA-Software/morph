@@ -265,12 +265,12 @@ private:
                 available.insert(name);
             }
             if (!registered.command.documents.empty()) {
-                scopes[name].insert(registered.command.documents.begin(), registered.command.documents.end());
+                scopes.commands[name].insert(registered.command.documents.begin(), registered.command.documents.end());
             }
         }
         for (auto const& [name, documents] : _valueDocuments) {
             if (!documents.empty()) {
-                scopes[name].insert(documents.begin(), documents.end());
+                scopes.values[name].insert(documents.begin(), documents.end());
             }
         }
         _session->runtime().batch([&] {

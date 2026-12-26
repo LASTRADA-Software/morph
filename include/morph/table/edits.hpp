@@ -179,6 +179,8 @@ struct HeldDraft {
     bool settled = false;
     /// @brief The cell's error; nothing for none.
     std::optional<std::string> error;
+    /// @brief The unit the draft was entered in, as an index into its field's units; 0 for a field with none.
+    std::size_t unit = 0;
 
     /// @brief Member-wise equality.
     /// @param other The held draft to compare with.
@@ -234,7 +236,10 @@ public:
     /// @param column The column's id.
     /// @param text   The draft.
     /// @param error  Why it does not encode; nothing when it does.
-    void setDraft(RowId const& row, std::string_view column, std::string text, std::optional<std::string> error);
+    /// @param unit   The unit the draft was entered in, as an index into its field's units; nothing keeps the one
+    /// held.
+    void setDraft(RowId const& row, std::string_view column, std::string text, std::optional<std::string> error,
+                  std::optional<std::size_t> unit = std::nullopt);
 
     /// @brief A cell's draft.
     /// @param row    The row's key.
@@ -259,6 +264,24 @@ public:
     /// @param held   What to hold.
     void restoreDraft(RowId const& row, std::string_view column, HeldDraft held);
 
+    /// @brief What the server's answers made of a cell. What an editor read before a landing is out of date after it.
+    struct Landing {
+        /// @brief How many answers landed on the cell: a reply to a commit of it, or a fetch of its row that ended its
+        ///        modified mark.
+        std::uint64_t count = 0;
+        /// @brief Whether the last reply to a commit of the cell saved it.
+        bool saved = false;
+        /// @brief Why the last reply refused the cell, though a newer draft has no error of it; nothing when it did
+        ///        not, or named another cell.
+        std::optional<std::string> refused;
+    };
+
+    /// @brief The answers of the server that landed on a cell.
+    /// @param row    The row's key.
+    /// @param column The column's id.
+    /// @return What they made of it; a count of 0 before the first.
+    [[nodiscard]] Landing landing(RowId const& row, std::string_view column) const;
+
     /// @brief Whether a cell is modified: from its row commit's success until the row is next fetched.
     /// @param row    The row's key.
     /// @param column The column's id.
@@ -269,6 +292,12 @@ public:
     /// @param row The row's key.
     /// @return `true` when one does.
     [[nodiscard]] bool rowEdited(RowId const& row) const;
+
+    /// @brief A sender that makes several calls for one row commit says which columns a call saved, before it settles
+    ///        the commit: refused as a whole, those columns still count as saved and take no error.
+    /// @param row     The row's key.
+    /// @param columns The columns' ids.
+    void columnsSaved(RowId const& row, std::vector<std::string> const& columns);
 
     /// @brief The window fetched a row: its modified marks end, and so do the drafts its row commits settled. A cell
     ///        still stale is left as it is: its commit has not replied, so the row fetched does not hold it yet.
@@ -349,6 +378,8 @@ private:
         // Each cell's draft when the commit was made, in the request's order: a success settles a cell's draft only
         // while it is still this one, so a draft typed after the commit outlives the next fetch.
         std::vector<std::optional<std::string>> drafts;
+        // The columns a call of the commit saved, whatever the others' calls answer.
+        std::vector<std::string> saved;
     };
 
     // A cell of a model's table: its draft; whether its row commit succeeded and the row was not fetched since; and
@@ -357,6 +388,7 @@ private:
         std::optional<std::string> draft;
         bool modified = false;
         bool settled = false;
+        std::size_t unit = 0;  // the draft's, by index into its field's units
     };
 
     [[nodiscard]] CellState const* cellOf(RowId const& row, std::string_view column) const;
@@ -372,7 +404,11 @@ private:
 
     // A refusal lands by name: an error naming a cell's member (its column when it has none) is that cell's; one that
     // names no cell of the request, or nothing, is every other cell's. A cell no error reached takes none.
-    void landErrors(RowEditRequest const& request, std::vector<FieldError> const& errors);
+    // A cell whose draft is not the one of @p drafts it was sent with keeps the error of the draft typed since.
+    void landErrors(RowEditRequest const& request, std::vector<std::optional<std::string>> const& drafts,
+                    std::vector<FieldError> const& errors);
+    // What a saved cell of a settled commit becomes: modified until the row is fetched, its sent draft settled.
+    void landSaved(RowId const& row, std::string const& column, std::optional<std::string> const& sent);
 
     // A row commit settled. The cells take its outcome, and the row's next commit is sent, before the receiver hears
     // it: it may commit again or destroy this object.
@@ -390,6 +426,7 @@ private:
     std::function<void(RowId const&, bool)> _rowSettled;
     std::optional<std::vector<std::string>> _kept;  // the last `keepColumns`, or every column before one
     std::uint64_t _nextFlight = 0;
+    std::unordered_map<RowId, std::map<std::string, Landing, std::less<>>> _landings;
     async::CallbackScope _alive;
 };
 

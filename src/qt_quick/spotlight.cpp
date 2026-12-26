@@ -3,9 +3,11 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QEvent>
+#include <QEventPoint>
 #include <QKeyEvent>
 #include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRectF>
@@ -41,8 +43,17 @@ void collectTabStops(QQuickItem const& item, std::vector<QQuickItem*>& out) {
     }
 }
 
-// Scrolls the nearest flickable around @p target until the target's box is inside its viewport. A box taller (or
-// wider) than the viewport shows its top (left) edge: scrolling to its far edge would leave the near one out of view.
+// Where a view of @p extent at @p offset scrolls to so that @p size from @p start on is inside it. What is longer than
+// the view shows its start: scrolling to its far edge would leave the near one out of view.
+qreal scrolledTo(qreal offset, qreal extent, qreal start, qreal size) {
+    if (start < offset || size > extent) {
+        return start;
+    }
+    return start + size > offset + extent ? start + size - extent : offset;
+}
+
+// Scrolls every flickable around @p target, the innermost first, until the target's box is inside its viewport: any
+// of them can be the one that hides it. The box is taken again for each, since the one before may have moved it.
 void scrollIntoView(QQuickItem const& target) {
     for (QQuickItem* outer = target.parentItem(); outer != nullptr; outer = outer->parentItem()) {
         if (!outer->inherits("QQuickFlickable")) {
@@ -50,23 +61,24 @@ void scrollIntoView(QQuickItem const& target) {
         }
         QQuickItem const* const content = outer->property("contentItem").value<QQuickItem*>();
         if (content == nullptr) {
-            return;
+            continue;
         }
         QRectF const box = target.mapRectToItem(content, QRectF{0, 0, target.width(), target.height()});
-        qreal const top = outer->property("contentY").toReal();
-        qreal const left = outer->property("contentX").toReal();
-        if (box.top() < top || box.height() > outer->height()) {
-            outer->setProperty("contentY", box.top());
-        } else if (box.bottom() > top + outer->height()) {
-            outer->setProperty("contentY", box.bottom() - outer->height());
-        }
-        if (box.left() < left || box.width() > outer->width()) {
-            outer->setProperty("contentX", box.left());
-        } else if (box.right() > left + outer->width()) {
-            outer->setProperty("contentX", box.right() - outer->width());
-        }
-        return;
+        outer->setProperty("contentY",
+                           scrolledTo(outer->property("contentY").toReal(), outer->height(), box.top(), box.height()));
+        outer->setProperty("contentX",
+                           scrolledTo(outer->property("contentX").toReal(), outer->width(), box.left(), box.width()));
     }
+}
+
+// Whether @p item is in a popup, whose items the window's overlay holds.
+bool inPopup(QQuickItem const* item) {
+    for (; item != nullptr; item = item->parentItem()) {
+        if (item->inherits("QQuickOverlay")) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Whether @p item is a MorphWidget, which declares `chords`.
@@ -97,9 +109,32 @@ bool takenByControl(QQuickItem* focused, QKeyEvent const& event) {
     return false;
 }
 
+// Takes every pointer handler outside @p layer off a press that an item of @p layer took. An item that takes a press
+// stops the items beneath it but not their handlers, which would select, open or drag what the layer covers.
+void keepWithin(QQuickItem const& layer, QPointerEvent& event) {
+    auto const inside = [&layer](QObject const* object) {
+        while (object != nullptr && qobject_cast<QQuickItem const*>(object) == nullptr) {
+            object = object->parent();
+        }
+        auto const* const item = qobject_cast<QQuickItem const*>(object);
+        return item != nullptr && (item == &layer || layer.isAncestorOf(item));
+    };
+    for (QEventPoint const& point : event.points()) {
+        if (!inside(event.exclusiveGrabber(point))) {
+            continue;
+        }
+        for (QPointer<QObject> const& grabber : event.passiveGrabbers(point)) {
+            if (grabber != nullptr && !inside(grabber)) {
+                event.removePassiveGrabber(point, grabber);
+            }
+        }
+    }
+}
+
 }  // namespace
 
-// The window's key filter while the spotlight is open: keys reach the spotlight before the focused item.
+// The window's filter while the spotlight is open: keys reach the spotlight before the focused item, and a press on
+// the scrim or the card reaches nothing beneath them.
 class SpotlightImpl::Filter final : public QObject {
 public:
     explicit Filter(SpotlightImpl& owner) : _owner{&owner} {}
@@ -109,11 +144,36 @@ public:
             return _owner->filterKey(
                 *static_cast<QKeyEvent*>(event));  // NOLINT(cppcoreguidelines-pro-type-static-cast-downcast)
         }
+        if (event->isPointerEvent() && event->type() != QEvent::Wheel && !_delivering) {
+            auto* const pointer =
+                static_cast<QPointerEvent*>(event);  // NOLINT(cppcoreguidelines-pro-type-static-cast-downcast)
+            if (pointer->isBeginEvent() || event->type() == QEvent::TouchUpdate) {
+                return deliverPress(*watched, *pointer);
+            }
+        }
         return QObject::eventFilter(watched, event);
     }
 
 private:
+    // Delivers @p event to @p window here, so that what grabbed it can be read before the next event. A press can end
+    // the tour, and with it this filter.
+    bool deliverPress(QObject& window, QPointerEvent& event) {
+        QPointer<Filter> const self{this};
+        QPointer<QQuickItem> const layer = _owner->layerItem();
+        _delivering = true;
+        QCoreApplication::sendEvent(&window, &event);
+        if (self != nullptr) {
+            _delivering = false;
+        }
+        if (layer != nullptr) {
+            keepWithin(*layer, event);
+        }
+        return true;
+    }
+
     SpotlightImpl* _owner;
+    // Whether `deliverPress` is sending an event, which this filter then lets through.
+    bool _delivering = false;
 };
 
 SpotlightImpl::SpotlightImpl(Context& context, ui::ContainerWidget* parent)
@@ -158,11 +218,32 @@ void SpotlightImpl::setOpen(bool open) {
         _window->removeEventFilter(_filter.get());
     }
     QObject::disconnect(_frames);
+    QPointer<QQuickWindow> const window = _window;
     _window.clear();
-    if (QQuickItem* const restore = _restore) {
-        restore->forceActiveFocus(Qt::OtherFocusReason);
-    }
+    restoreFocus(window);
     _restore.clear();
+}
+
+QQuickItem* SpotlightImpl::layerItem() const {
+    auto const* const card = qobject_cast<QQuickItem*>(part("card"));
+    return card != nullptr ? card->parentItem() : nullptr;
+}
+
+// Back to what had the focus before the tour, unless the tour ended where that is hidden or disabled: a field there
+// would take what is typed unseen. The focus then goes to the first Tab stop of what is shown.
+void SpotlightImpl::restoreFocus(QQuickWindow const* window) {
+    if (_restore != nullptr && _restore->isVisible() && _restore->isEnabled()) {
+        _restore->forceActiveFocus(Qt::OtherFocusReason);
+        return;
+    }
+    if (window == nullptr) {
+        return;
+    }
+    std::vector<QQuickItem*> stops;
+    collectTabStops(*window->contentItem(), stops);
+    if (!stops.empty()) {
+        stops.front()->forceActiveFocus(Qt::OtherFocusReason);
+    }
 }
 
 void SpotlightImpl::setTarget(std::optional<std::string> testId) {
@@ -269,6 +350,10 @@ bool SpotlightImpl::filterKey(QKeyEvent const& event) {
     }
     int const key = event.key();
     if (key == Qt::Key_Tab || key == Qt::Key_Backtab) {
+        // A dialog the ringed target opened lies over the card and keeps Tab among its own fields until it closes.
+        if (_window != nullptr && inPopup(_window->activeFocusItem())) {
+            return false;
+        }
         // The trap holds wherever focus is: a card button that hid, or a click on the page, leaves it elsewhere.
         cycleFocus(key == Qt::Key_Tab && !event.modifiers().testFlag(Qt::ShiftModifier));
         return true;

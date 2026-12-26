@@ -597,9 +597,8 @@ TEST_CASE("morph::backend::LocalBackend: executeWaitMs covers the time a call qu
         }
     });
 
-    // The first call runs until 40 ms after the second was admitted, so the
-    // second waits on the instance's strand for at least that long, however late
-    // it was admitted after the first one started.
+    // The first call runs until 40 ms after the second was admitted, so the second waits on the instance's strand for
+    // at least that long, however late it was admitted after the first one started.
     std::latch release{1};
     std::atomic<int> done{0};
     backend.execute(mid, pendingCall([&release] { release.wait(); }), &cbExec).then([&](const std::shared_ptr<void>&) {

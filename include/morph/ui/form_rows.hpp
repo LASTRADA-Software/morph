@@ -149,10 +149,8 @@ public:
     /// @param members   The member of the row type each column reads, by index into @p columns; empty: each column's
     ///                  id names its member.
     /// @param perRow    For a column whose member varies by row, by index into @p columns, the member's name for a
-    /// row;
-    ///                  its member in @p members is then empty, and its cell is text (`detail::perRowCell`, a `Text`
-    ///                  column).
-    ///                  Empty: no column varies.
+    ///                  row; its member in @p members is then empty, and its cell is text (`detail::perRowCell`, a
+    ///                  `Text` column). Empty: no column varies.
     /// @throws std::out_of_range when no field has @p arrayPath.
     /// @throws std::invalid_argument when the field is not a collection, @p members is neither empty nor one per
     ///         column, @p perRow is neither empty nor one per column, or a column reads no member.
@@ -204,7 +202,7 @@ public:
     ///        is a row's run index, runs counted over the array's order, a new run where `by` differs from the
     ///        previous row's (`detail::sameElement`). Notifies `Reset`.
     ///
-    /// `by` is read untracked, whenever the rows are taken in.
+    /// What `by` reads is tracked: a change of it regroups the rows at the owner's next turn.
     /// @param groupBy A row's group value; empty: no groups, and the column goes.
     void setGroup(std::function<Value(forms::RowState const&)> groupBy);
 
@@ -219,8 +217,7 @@ public:
     [[nodiscard]] std::size_t builds() const noexcept { return _builds; }
 
     /// @brief What `EngineRows` reads a row's key and record through: the grid's own record, `{"<member>": the
-    /// member's
-    ///        encoded value, null when blank or not encoding, …, "#key": the row's key}`.
+    ///        member's encoded value, null when blank or not encoding, …, "#key": the row's key}`.
     /// @return The reader; it holds nothing of the source.
     [[nodiscard]] static RecordOf recordOf();
 
@@ -268,6 +265,8 @@ private:
     mutable std::uint64_t _indexed = 0;
     mutable std::unordered_map<std::uint64_t, forms::RowState*> _byKey;
     mutable std::size_t _builds = 0;
+    // Advanced by `setGroup`, so that `_version` reads the `by` set last.
+    std::unique_ptr<reactive::Signal<std::uint64_t>> _groupVersion;
     std::unique_ptr<reactive::Computed<std::uint64_t>> _version;
     std::unique_ptr<reactive::Effect> _watch;
 };

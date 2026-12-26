@@ -32,6 +32,10 @@ namespace morph::ui {
 /// @brief The vocabulary a document declares; the only one this client reads.
 inline constexpr std::string_view kVocabulary = "ui/1";
 
+/// @brief The longest chain of names a document may read one through the next: `let`s and state inits, element values,
+///        watches and component fallbacks. Checking a chain, and reading its first name, recurses once per link.
+inline constexpr std::size_t kMaxReferenceChain = 64;
+
 /// @brief What the catalog says about a model type.
 struct ModelInfo {
     /// @brief Whether a shared singleton is equivalent to a private instance.

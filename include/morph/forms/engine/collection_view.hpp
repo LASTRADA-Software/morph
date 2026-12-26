@@ -72,7 +72,7 @@ struct CollectionViewOptions {
 
 namespace detail::engine {
 
-/// @brief The error line of a collection: the list's failure, else the last action's.
+/// @brief The error line of a collection: the list's failure, else the last action's, else what its reply refuses.
 /// @param session The session.
 /// @return `error: <message>`, or empty.
 [[nodiscard]] inline std::string collectionErrorText(CollectionSession const& session) {
@@ -80,7 +80,11 @@ namespace detail::engine {
     if (error == nullptr) {
         error = session.actionError();
     }
-    return error == nullptr ? std::string{} : "error: " + reactive::errorMessage(error);
+    if (error != nullptr) {
+        return failureLine(error, session.texts().translations, session.texts().bcp47);
+    }
+    std::optional<std::string> const refused = session.actionRefusal();
+    return refused ? "error: " + *refused : std::string{};
 }
 
 /// @brief The indices of a collection's actions with one scope, in document order.

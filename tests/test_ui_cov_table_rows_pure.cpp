@@ -366,6 +366,8 @@ TEST_CASE("cov rows pure: typedCell reads a JSON member as the column's kind", "
     REQUIRE(std::holds_alternative<table::Measure>(measure));
     CHECK(std::get<table::Measure>(measure).unit == *units->find("kg"));
     CHECK(named.at(*units->find("kg")) == "kg");
+    // As a row's `MeasureValue` member is written: it states no places, and the places are its denominator's.
+    CHECK(cell(R"({"num":5,"den":2,"unit":"kg"})", ColumnKind::Measure, units.get()) == measure);
     auto const unknown = cell(R"({"num":5,"den":2,"dp":1,"unit":"stone"})", ColumnKind::Measure, units.get());
     CHECK(std::get<table::Measure>(unknown).unit == table::kUnknownUnit);
     auto const noRegistry = cell(R"({"num":5,"den":2,"dp":1,"unit":"kg"})", ColumnKind::Measure);

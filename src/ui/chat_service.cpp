@@ -68,6 +68,14 @@ std::string ownerOf(session::Context const& session, backend::ConnectionId cid) 
                                      : session.principal;
 }
 
+// A failure whose sentence is meant for the person. Any other exception comes from the host's code: its text is
+// logged, and the person is told only that the turn failed.
+struct Shown : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+constexpr std::string_view kTurnFailed = "the turn failed";
+
 }  // namespace
 
 // A turn's fields other than `state`, `seq` and `call` belong to whichever worker task is running its one next
@@ -117,6 +125,12 @@ struct ChatService::Turn {
     TurnState state;
     std::uint64_t seq = 0;
     std::shared_ptr<IProviderCall> call;
+    // The rounds asked of the provider, and the last of them that answered. A provider may answer before `stream`
+    // returns its call, which is then over and is not kept in place of a later round's.
+    std::size_t asked = 0;
+    std::size_t answeredRound = 0;
+    // When it ended, by the options' clock. Guarded by Shared::mutex.
+    std::chrono::steady_clock::time_point finishedAt;
 };
 
 // A dictated clip being transcribed, or one that ended and is kept for `transcriptionRetention`. `id`, `owner` and
@@ -150,6 +164,8 @@ struct ChatService::Shared {
     std::weak_ptr<backend::RemoteServer> server;
     // Made at the first deadline, since a chat with no extra tool has none. Its thread only posts to the worker.
     std::unique_ptr<::morph::async::detail::TimeoutScheduler> timers;
+    // Set once the service is going away: no deadline is armed after it. Guarded by `mutex`.
+    bool closed = false;
     std::map<std::uint64_t, TurnPtr> turns;
     std::map<std::string, std::vector<std::uint64_t>, std::less<>> finished;
     std::atomic<std::uint64_t> nextTurn{1};
@@ -191,6 +207,9 @@ struct ChatService::Shared {
             return err(request, asked.error());
         }
         TurnState state;
+        if (!asked->turnId) {
+            state.maxDraftBytes = static_cast<std::uint64_t>(options.limits.maxDraftBytes);
+        }
         if (asked->turnId) {
             std::scoped_lock const lock{mutex};
             auto const found = turns.find(*asked->turnId);
@@ -219,8 +238,35 @@ struct ChatService::Shared {
         {
             std::scoped_lock const lock{self->mutex};
             self->conversations.endAll(owner);
+            self->forgetFinished(owner);
         }
         return wire::encode(wire::makeOk(request.callId));
+    }
+
+    // Forgets an owner's finished turns. `mutex` is held.
+    void forgetFinished(std::string const& owner) {
+        if (auto const kept = finished.find(owner); kept != finished.end()) {
+            for (std::uint64_t const turnId : kept->second) {
+                turns.erase(turnId);
+            }
+            finished.erase(kept);
+        }
+    }
+
+    // Forgets every finished turn past the retention idle conversations have. `mutex` is held.
+    void forgetIdleTurns() {
+        auto const oldest = now() - options.limits.idleRetention;
+        std::erase_if(finished, [&](auto& held) {
+            std::erase_if(held.second, [&](std::uint64_t turnId) {
+                auto const found = turns.find(turnId);
+                if (found != turns.end() && found->second->finishedAt >= oldest) {
+                    return false;
+                }
+                turns.erase(turnId);
+                return true;
+            });
+            return held.second.empty();
+        });
     }
 
     [[nodiscard]] std::chrono::steady_clock::time_point now() const {
@@ -385,14 +431,19 @@ struct ChatService::Shared {
                 }
                 try {
                     body();
-                } catch (std::exception const& error) {
+                } catch (Shown const& error) {
                     finish(self, turn, TurnStatus::Failed, error.what());
+                } catch (std::exception const& error) {
+                    log::logWarn("[chat] a turn failed: {}", error.what());
+                    finish(self, turn, TurnStatus::Failed, std::string{kTurnFailed});
                 } catch (...) {
-                    finish(self, turn, TurnStatus::Failed, "the turn failed");
+                    log::logWarn("[chat] a turn failed with an exception that is not a std::exception");
+                    finish(self, turn, TurnStatus::Failed, std::string{kTurnFailed});
                 }
             });
         } catch (std::exception const& error) {
-            finish(self, turn, TurnStatus::Failed, error.what());
+            log::logWarn("[chat] a turn could not be posted to its worker: {}", error.what());
+            finish(self, turn, TurnStatus::Failed, std::string{kTurnFailed});
         }
     }
 
@@ -449,12 +500,22 @@ struct ChatService::Shared {
             call = std::move(turn->call);
             turn->call = nullptr;
             pending = takeDeadline(*self, *turn, handle);
+            // How it ended is all a client still asks for: the messages and tools go with the turn's last worker task.
+            auto const ended = std::make_shared<Turn>();
+            ended->id = turn->id;
+            ended->cid = turn->cid;
+            ended->owner = turn->owner;
+            ended->state = turn->state;
+            ended->seq = turn->seq;
+            ended->finishedAt = self->now();
+            self->turns.insert_or_assign(ended->id, ended);
             auto& kept = self->finished[turn->owner];
             kept.push_back(turn->id);
             if (kept.size() > kFinishedTurnsKept) {
                 self->turns.erase(kept.front());
                 kept.erase(kept.begin());
             }
+            self->forgetIdleTurns();
         }
         cancelTimer(*self, handle);
         pending = nullptr;
@@ -517,7 +578,7 @@ struct ChatService::Shared {
                          EnvelopeReply then) {
         auto const server = serverOf(*self);
         if (server == nullptr) {
-            throw std::runtime_error{"the server is gone"};
+            throw Shown{"the server is gone"};
         }
         env.callId = self->nextCall.fetch_add(1);
         env.session = turn->session;
@@ -627,8 +688,9 @@ struct ChatService::Shared {
         try {
             call = self->options.transcriber->transcribe(std::move(input), std::move(sink));
         } catch (std::exception const& error) {
-            endTranscription(self, entry, std::unexpected("the transcription failed: " + std::string{error.what()}),
-                             CancelCall::No, Tell::Yes);
+            log::logWarn("[chat] the transcriber threw: {}", error.what());
+            endTranscription(self, entry, std::unexpected(std::string{"the transcription failed"}), CancelCall::No,
+                             Tell::Yes);
             return;
         } catch (...) {
             endTranscription(self, entry, std::unexpected(std::string{"the transcription failed"}), CancelCall::No,
@@ -660,6 +722,9 @@ struct ChatService::Shared {
         ::morph::async::detail::TimeoutScheduler* timers = nullptr;
         {
             std::scoped_lock const lock{self->mutex};
+            if (self->closed) {
+                return;
+            }
             if (self->timers == nullptr) {
                 self->timers = std::make_unique<::morph::async::detail::TimeoutScheduler>();
             }
@@ -778,7 +843,8 @@ struct ChatService::Shared {
         } catch (std::exception const& error) {
             std::scoped_lock const lock{self->mutex};
             self->transcriptions.erase(entry->id);
-            return err(request, error.what());
+            log::logWarn("[chat] a transcription could not be posted to its worker: {}", error.what());
+            return err(request, "the transcription failed");
         }
         // The entry is recorded and its call posted, so a deadline that cannot be armed ends the entry as failed: the
         // client hears of it through the event and the state, rather than waiting on a call nothing times.
@@ -818,11 +884,11 @@ struct ChatService::Shared {
         request.kind = std::string{kCatalogKind};
         exchange(self, turn, std::move(request), [self, turn](wire::Envelope const& reply) {
             if (reply.kind != "ok") {
-                throw std::runtime_error{"the catalog could not be read: " + reply.message};
+                throw Shown{"the catalog could not be read: " + reply.message};
             }
             auto catalog = parseCatalogReply(reply.body);
             if (!catalog) {
-                throw std::runtime_error{catalog.error()};
+                throw Shown{catalog.error()};
             }
             readSchemas(self, turn, std::make_shared<CatalogReply>(std::move(*catalog)));
         });
@@ -889,35 +955,71 @@ struct ChatService::Shared {
                            std::map<std::string, Json, std::less<>> const& schemas) {
         auto const document = documentOf(*self, catalog, turn->request.screenId);
         if (document) {
-            assemble(self, turn, catalog, schemas, *document);
+            assembleShown(self, turn, catalog, schemas, *document, turn->request.screenId);
             return;
         }
         bool const inBundle = std::ranges::any_of(self->options.bundle->screens, [&](ServedScreen const& screen) {
             return screen.entry.id == turn->request.screenId;
         });
         if (inBundle || !self->options.documentSource) {
-            throw std::runtime_error{document.error()};
+            throw Shown{document.error()};
         }
         // A screen outside the bundle: its document comes from the source, under the turn's session.
         auto const held =
             std::make_shared<std::pair<CatalogReply, std::map<std::string, Json, std::less<>>>>(catalog, schemas);
-        self->options.documentSource(turn->session, turn->request.screenId,
-                                     onWorker<std::expected<ChatScreenSource, std::string>>(
-                                         self, turn,
-                                         [held](std::shared_ptr<Shared> const& liveSelf, TurnPtr const& liveTurn,
-                                                std::expected<ChatScreenSource, std::string> read) {
-                                             if (!read) {
-                                                 throw std::runtime_error{read.error()};
-                                             }
-                                             auto loaded = loadDocumentText(read->document);
-                                             if (!loaded) {
-                                                 throw std::runtime_error{loaded.error().message()};
-                                             }
-                                             liveTurn->external = std::move(*read);
-                                             assemble(liveSelf, liveTurn, held->first, held->second, *loaded);
-                                         },
-                                         std::optional<std::expected<ChatScreenSource, std::string>>{std::unexpected(
-                                             std::string{"the screen's document could not be read in time"})}));
+        self->options.documentSource(
+            turn->session, turn->request.screenId,
+            onWorker<std::expected<ChatScreenSource, std::string>>(
+                self, turn,
+                [held](std::shared_ptr<Shared> const& liveSelf, TurnPtr const& liveTurn,
+                       std::expected<ChatScreenSource, std::string> read) {
+                    if (!read) {
+                        throw Shown{read.error()};
+                    }
+                    auto loaded = loadDocumentText(read->document);
+                    if (!loaded) {
+                        throw Shown{loaded.error().message()};
+                    }
+                    liveTurn->external = std::move(*read);
+                    assembleShown(liveSelf, liveTurn, held->first, held->second, *loaded, liveTurn->external->basedOn);
+                },
+                std::optional<std::expected<ChatScreenSource, std::string>>{
+                    std::unexpected(std::string{"the screen's document could not be read in time"})}));
+    }
+
+    // Assembles the turn from the document the person has in front of them: the draft the request carries when the
+    // checks a proposal meets pass it, and @p stored, the screen's own document, otherwise. A draft comes from the
+    // client, so one that fails them offers nothing.
+    static void assembleShown(std::shared_ptr<Shared> const& self, TurnPtr const& turn, CatalogReply const& catalog,
+                              std::map<std::string, Json, std::less<>> const& schemas, Document const& stored,
+                              std::string const& basedOn) {
+        if (!turn->request.draft || !self->options.draftCheck) {
+            assemble(self, turn, catalog, schemas, stored);
+            return;
+        }
+        struct Held {
+            CatalogReply catalog;
+            std::map<std::string, Json, std::less<>> schemas;
+            Document stored;
+        };
+        auto const held = std::make_shared<Held const>(Held{.catalog = catalog, .schemas = schemas, .stored = stored});
+        using Checked = std::optional<std::string>;
+        self->options.draftCheck(
+            turn->session, basedOn, *turn->request.draft,
+            onWorker<Checked>(
+                self, turn,
+                [held](std::shared_ptr<Shared> const& liveSelf, TurnPtr const& liveTurn, Checked refused) {
+                    auto draft = loadDocumentText(*liveTurn->request.draft);
+                    if (!refused && !draft) {
+                        refused = draft.error().message();
+                    }
+                    if (refused) {
+                        log::logInfo("[chat] the tools come from the stored screen: the draft on it is refused: {}",
+                                     *refused);
+                    }
+                    assemble(liveSelf, liveTurn, held->catalog, held->schemas, refused ? held->stored : *draft);
+                },
+                std::optional<Checked>{Checked{"it could not be checked in time"}}));
     }
 
     static void assemble(std::shared_ptr<Shared> const& self, TurnPtr const& turn, CatalogReply const& catalog,
@@ -1021,6 +1123,9 @@ struct ChatService::Shared {
         std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
+            if (self->closed) {
+                return;
+            }
             if (self->timers == nullptr) {
                 self->timers = std::make_unique<::morph::async::detail::TimeoutScheduler>();
             }
@@ -1169,6 +1274,11 @@ struct ChatService::Shared {
         for (ChatTool const* const tool : turn->extras) {
             request.tools.push_back(tool->spec);
         }
+        std::size_t round = 0;
+        {
+            std::scoped_lock const lock{self->mutex};
+            round = ++turn->asked;
+        }
         ProviderSink sink;
         sink.text = [self, turn](std::string const& piece) {
             if (piece.empty()) {
@@ -1187,16 +1297,16 @@ struct ChatService::Shared {
             announce(*self, *turn, seq, "text", piece,
                      EventExtras{.arguments = {}, .ok = false, .newRound = newRound});
         };
-        sink.done = [self, turn](std::expected<Response, std::string> outcome) {
+        sink.done = [self, turn, round](std::expected<Response, std::string> outcome) {
             auto const held = std::make_shared<std::expected<Response, std::string>>(std::move(outcome));
-            step(self, turn, [self, turn, held] { answered(self, turn, std::move(*held)); });
+            step(self, turn, [self, turn, round, held] { answered(self, turn, round, std::move(*held)); });
         };
         auto const call = self->options.provider->stream(std::move(request), std::move(sink));
         bool stale = false;
         {
             std::scoped_lock const lock{self->mutex};
             stale = turn->state.status != TurnStatus::Running;
-            if (!stale) {
+            if (!stale && turn->answeredRound < round) {
                 turn->call = call;
             }
         }
@@ -1206,10 +1316,11 @@ struct ChatService::Shared {
         }
     }
 
-    static void answered(std::shared_ptr<Shared> const& self, TurnPtr const& turn,
+    static void answered(std::shared_ptr<Shared> const& self, TurnPtr const& turn, std::size_t round,
                          std::expected<Response, std::string> outcome) {
         {
             std::scoped_lock const lock{self->mutex};
+            turn->answeredRound = std::max(turn->answeredRound, round);
             turn->call = nullptr;
         }
         if (!outcome) {
@@ -1276,6 +1387,10 @@ struct ChatService::Shared {
         ++turn->toolCalls;
         {
             std::scoped_lock const lock{self->mutex};
+            // A stop from another thread has recorded this call as one that never ran.
+            if (turn->state.status != TurnStatus::Running) {
+                return;
+            }
             if (turn->round) {
                 ++turn->round->started;
             }
@@ -1366,7 +1481,7 @@ struct ChatService::Shared {
                     BoundTool const& tool) {
         auto const server = serverOf(*self);
         if (server == nullptr) {
-            throw std::runtime_error{"the server is gone"};
+            throw Shown{"the server is gone"};
         }
         wire::Envelope env;
         env.modelId = tool.model.instanceId;
@@ -1412,6 +1527,10 @@ struct ChatService::Shared {
         std::uint64_t seq = 0;
         {
             std::scoped_lock const lock{self->mutex};
+            // The turn's last event is out, and what it did is in the conversation already.
+            if (turn->state.status != TurnStatus::Running) {
+                return;
+            }
             seq = ++turn->seq;
             ToolStep step{.name = call.name,
                           .ok = succeeded,
@@ -1419,7 +1538,6 @@ struct ChatService::Shared {
                           .arguments = bounded(call.argumentsJson, kStepMessageBytes)};
             turn->state.parts.push_back(TurnPart{.kind = "tool", .text = {}, .step = step});
             turn->state.steps.push_back(std::move(step));
-            // A turn that stopped meanwhile has already kept its round, or dropped it.
             if (turn->round) {
                 turn->round->results.push_back(
                     ToolResult{.callId = call.id,
@@ -1493,6 +1611,17 @@ ChatService::~ChatService() {
         // Nobody is left to read a transcription, so it is cancelled and announced to no one.
         Shared::stopTranscriptionsWhere(
             _shared, [](Transcription const&) { return true; }, "the chat service stopped", Shared::Tell::No);
+        // A deadline's callback posts to the worker, which may go as soon as this returns: a running one is waited
+        // for and none starts after it. Outside the lock, which that callback takes.
+        ::morph::async::detail::TimeoutScheduler* timers = nullptr;
+        {
+            std::scoped_lock const lock{_shared->mutex};
+            _shared->closed = true;
+            timers = _shared->timers.get();
+        }
+        if (timers != nullptr) {
+            timers->stop();
+        }
         // NOLINTNEXTLINE(bugprone-empty-catch)
     } catch (...) {
     }
@@ -1564,12 +1693,7 @@ void ChatService::connectionClosed(backend::ConnectionId cid) {
     // Nor what belongs to the connection alone: its conversations and its finished turns.
     std::string const alone = ownerOf({}, cid);
     _shared->conversations.endAll(alone);
-    if (auto const kept = _shared->finished.find(alone); kept != _shared->finished.end()) {
-        for (std::uint64_t const turnId : kept->second) {
-            _shared->turns.erase(turnId);
-        }
-        _shared->finished.erase(kept);
-    }
+    _shared->forgetFinished(alone);
 }
 
 }  // namespace morph::ui::chat

@@ -126,6 +126,16 @@ constexpr char const* kDenied = "the microphone permission was denied";
         .sampleRate = format.sampleRate(),
         .sample = sample,
         .keepAlive = source,
+        .watchLoss =
+            [held = source.get()](QObject& context, std::function<void()> lost) {
+                QObject::connect(held, &QAudioSource::stateChanged, &context,
+                                 [held, lost = std::move(lost)](QAudio::State state) {
+                                     // A stop of the recorder's own leaves no error.
+                                     if (state == QAudio::StoppedState && held->error() != QAudio::NoError) {
+                                         lost();
+                                     }
+                                 });
+            },
     };
 }
 
@@ -175,6 +185,13 @@ QtDictationRecorder::QtDictationRecorder(QtDictationOptions options)
     : _options{std::move(options)}, _usesSystemInput{!_options.openInput} {
     if (!_options.openInput) {
         _options.openInput = openSystemInput;
+        auto devices = std::make_unique<QMediaDevices>();
+        QObject::connect(devices.get(), &QMediaDevices::audioInputsChanged, devices.get(), [this] {
+            if (onAvailability) {
+                onAvailability();
+            }
+        });
+        _devices = std::move(devices);
     }
     if (!_options.askPermission) {
         _options.askPermission = askSystemPermission;
@@ -227,6 +244,9 @@ void QtDictationRecorder::begin() {
     take.clip.emplace(take.limits, std::chrono::steady_clock::now());
     QObject::connect(take.input.device, &QIODevice::readyRead, &take.context, [this] { read(); });
     QObject::connect(&take.ticker, &QTimer::timeout, &take.context, [this] { tick(); });
+    if (take.input.watchLoss) {
+        take.input.watchLoss(take.context, [this] { lost(); });
+    }
     take.ticker.start(kTick);
     take.begun = true;
     if (onStarted) {
@@ -302,18 +322,33 @@ void QtDictationRecorder::stop() {
 }
 
 void QtDictationRecorder::finish() {
-    // `finish` runs inside the device's `readyRead` or the ticker's `timeout`, so neither the device nor the take
-    // whose context receives them may go yet: the take is kept by a zero-delay timer on this thread, which releases
-    // the device (stopping it) and destroys the take once control is back in the event loop.
+    std::string wav = _take->clip.has_value() ? _take->clip->wav() : std::string{};
+    release();
+    if (onClip) {
+        onClip(std::move(wav));
+    }
+}
+
+void QtDictationRecorder::lost() {
+    if (_take == nullptr) {
+        return;
+    }
+    // What was heard is not the sentence the person said, so there is no clip.
+    release();
+    if (onClip) {
+        onClip(std::unexpected(std::string{"the microphone was lost during the recording"}));
+    }
+}
+
+void QtDictationRecorder::release() {
+    // This runs inside a signal of the device or the ticker, so neither the device nor the take whose context
+    // receives them may go yet: the take is kept by a zero-delay timer on this thread, which releases the device
+    // (stopping it) and destroys the take once control is back in the event loop.
     std::shared_ptr<Take> const take{std::move(_take)};
     take->ticker.stop();
     QObject::disconnect(take->input.device, nullptr, &take->context, nullptr);
     QObject::disconnect(&take->ticker, nullptr, &take->context, nullptr);
-    std::string wav = take->clip.has_value() ? take->clip->wav() : std::string{};
     QTimer::singleShot(std::chrono::milliseconds{0}, [take] { take->input.keepAlive.reset(); });
-    if (onClip) {
-        onClip(std::move(wav));
-    }
 }
 
 }  // namespace morph::qt

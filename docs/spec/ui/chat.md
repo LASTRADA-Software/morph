@@ -78,6 +78,10 @@ has a short list of what this screen can do, and not every action in the applica
   screen are told apart this way, which a list keyed by model type could not do.
 - **A credential action gets no tool.** A model should not be handed a password to pass along.
 
+An evaluated query (`evaluate: true` in a screen's document) is a dry run of the
+action's checks, so a tool set made from the screens a person may open does not
+offer its action as a tool on that ground alone.
+
 ## Extra tools
 
 `extra_tool.hpp`. `ChatOptions::tools` adds tools beside the open screen's own, for what an application's chat can do
@@ -243,6 +247,15 @@ which names nobody. The turns, conversations, transcriptions and limits of a req
 those of its connection alone: no other connection reads, continues, counts against or ends them, and they end with
 the connection, so a visitor who reconnects starts a new conversation.
 
+**A cut answer is said.** A provider that ends an answer at its token limit or its context window reports it as its
+stop reason, and the turn ends with a line that says so, instead of a text that stops in mid-sentence.
+
+**What an error shows.** The text of an exception a provider or a tool throws goes to the log. The person reads what
+the service words itself (a refusal, a limit), or `the turn failed` with nothing internal in it.
+
+**Finished turns** are kept as their text and outcome alone, for a client that asks again after a reconnect, until the
+owner's conversations end or `idleRetention` has passed.
+
 ## Conversations
 
 `conversations.hpp`. One conversation per principal, screen and identity. A screen's identity value is already what "this
@@ -322,19 +335,24 @@ reaches the assistant only inside a later `ui-chat-turn`, as text like any other
 **Recording.** `dictation.hpp`. `IDictationRecorder` records a clip: `unavailable()` reports what is known without
 asking (no input device), `start(limits)` asks for permission where the platform does and answers through `onStarted`,
 `onProgress` counts seconds, and `onClip` delivers the WAV or why there is none. Each `start` ends in exactly one of a
-failed `onStarted` and an `onClip`; a `stop` before recording began is answered by an `onClip` error. A clip is 16 kHz
-mono 16-bit whatever the device offers, so its size is a function of its length alone: `SpeechResampler` averages the
-channels and the samples each output sample spans, `DictationClip` stops at `maxSeconds` or before the WAV would pass
-`maxBytes` (a `maxBytes` below the 44-byte header holds no sample and gives the bare header), and `wavFromPcm16` writes the 44-byte header. At this format 60 s is 1,920,044 bytes, 2,560,060 in base64.
+failed `onStarted` and an `onClip`; a `stop` before recording began is answered by an `onClip` error, and so is a
+microphone lost while it recorded: the part heard is not the sentence that was said, so it is not transcribed.
+`onAvailability` says that `unavailable()` may answer otherwise now, and the panel publishes `chat.canDictate` again. A
+clip is 16 kHz mono 16-bit whatever the device offers, so its size is a function of its length alone: `SpeechResampler`
+averages the channels and the samples each output sample spans, `DictationClip` stops at `maxSeconds` or before the WAV
+would pass `maxBytes` (a `maxBytes` below the 44-byte header holds no sample and gives the bare header), and
+`wavFromPcm16` writes the 44-byte header. At this format 60 s is 1,920,044 bytes, 2,560,060 in base64.
 `morph::qt::QtDictationRecorder` is the Qt one, in `morph_qt`, built when `Qt6::Multimedia` 6.2 or later is found
 (`MORPH_ENABLE_DICTATION`, ON when it is; ON without it, or without `MORPH_BUILD_QT`, is refused at configure time):
 `QAudioSource` on the owner thread at the device's preferred format. A `start` while a recording runs or waits for
 permission fails its own `onStarted` with "a recording is already running" and changes nothing. Microphone permission
-is asked through `QMicrophonePermission` where the Qt has permissions (6.5 and later); on an older Qt the platform's own
-prompt, where there is one, appears when the device opens. The recorder takes its input and its permission question as
-`QtDictationOptions`, so its behaviour on a stream is tested without hardware; the input's `keepAlive` is released from the
-event loop of the recorder's thread after the clip is delivered, never from inside the device's `readyRead`, so the
-device is stopped and destroyed outside its own emission. Audio stays in memory and is never written to disk.
+is asked through `QMicrophonePermission` where the Qt has permissions (6.5 and later); on an older Qt the platform's
+own prompt, where there is one, appears when the device opens. The recorder takes its input and its permission question
+as `QtDictationOptions`, so its behaviour on a stream is tested without hardware (`DictationInput::watchLoss` is where
+an input says it was lost, `QAudioSource::stateChanged` with an error for the system's); the input's `keepAlive` is
+released from the event loop of the recorder's thread after the clip is delivered, never from inside the device's
+`readyRead`, so the device is stopped and destroyed outside its own emission. Audio stays in memory and is never
+written to disk.
 
 ## The client
 
@@ -372,6 +390,11 @@ session. It runs on the owner, and takes the source's exchange, the current sess
   once when another transcription still waits.
 - **Notes.** `note(text)` adds an entry of kind `note` to the selected conversation: a line of the client's own, such as
   why a dictation failed. A running turn's redraw keeps it, after the turn's lines, and it is never sent.
+
+**What was not delivered.** A draft the assistant proposes is given to the application when the turn that made it has
+ended well. What the person wrote and the server never took is given back (the panel's `chat.refused`), so it can be
+sent again, and a request that never got an answer shows the sentence `onUndelivered` makes. A reply to a send that
+names no turn is a refusal.
 
 ## The panel
 

@@ -136,8 +136,49 @@ void Mounter::moveFocus(SourceTable& table, FocusMove move) {
         handFocus(table, index, table.visible.at(place));
         return;
     }
+    std::int64_t const from = table.focused ? table.focusIndex : -1;
+    if (index != from) {
+        index = focusableRow(table, index, from, last);
+    }
+    if (index < 0) {
+        return;
+    }
     placeFocus(table, index, table.visible.at(place));
     reportFocus(table);
+}
+
+bool Mounter::passiveRow(SourceTable const& table, std::int64_t index) const {
+    auto const slot = std::ranges::find(table.realized, index, &SourceTable::Realized::index);
+    if (slot != table.realized.end() && slot->key) {
+        return slot->heading || slot->summary;
+    }
+    std::optional<TableRowRef> const ref = table.source.rows->row(index);
+    if (!ref || !table.source.rowView) {
+        return false;
+    }
+    // A row out of the window has no look: one is made to be asked, and dropped.
+    return _rt->untracked([&] {
+        reactive::Signal<Value> const record{*_rt, ref->row};
+        TableRowLook const look = table.source.rowView(record);
+        return look.summary || look.heading != nullptr;
+    });
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (`index`, `from`, `last`): where the move goes, where it starts, and the end, passed in that order by the one caller
+std::int64_t Mounter::focusableRow(SourceTable const& table, std::int64_t index, std::int64_t from,
+                                   std::int64_t last) const {
+    std::int64_t const step = index > from ? 1 : -1;
+    for (std::int64_t at = index; at >= 0 && at <= last; at += step) {
+        if (!passiveRow(table, at)) {
+            return at;
+        }
+    }
+    for (std::int64_t at = index - step; at >= 0 && at <= last && at != from; at -= step) {
+        if (!passiveRow(table, at)) {
+            return at;
+        }
+    }
+    return from;
 }
 
 std::optional<std::size_t> Mounter::viewRowOf(SourceTable const& table, Key const& key) {
@@ -317,8 +358,12 @@ void Mounter::applyKeyMoves(SourceTable& table, KeyMoves const& moves) {
     table.keyMovesApplied = moves.generation;
     // A key focus left is followed by the first generation of moves after it left, and by no later one.
     std::optional<Key> const left = std::exchange(table.focusWas, std::nullopt);
+    // Every move starts from the keys as they were: the highlight and the focus take one each.
+    bool highlighted = false;
+    bool focused = false;
     for (auto const& [from, target] : moves.moves) {
-        if (table.highlightKey == from) {
+        if (!highlighted && table.highlightKey == from) {
+            highlighted = true;
             table.highlightKey = target;
             if (std::optional<std::int64_t> const now = placeOfKey(table, target, table.highlightIndex)) {
                 table.highlightSearching = false;
@@ -328,9 +373,10 @@ void Mounter::applyKeyMoves(SourceTable& table, KeyMoves const& moves) {
                 table.highlightSearching = true;
             }
         }
-        if (!table.focused || (table.focusKey != from && left != from)) {
+        if (focused || !table.focused || (table.focusKey != from && left != from)) {
             continue;
         }
+        focused = true;
         table.focusKey = target;
         table.focusUnconfirmed = false;
         table.focusLeft = false;
@@ -467,11 +513,15 @@ void Mounter::bindGrid(reactive::Scope& scope, Table const& spec, TableWidget& w
     table.grid = spec.gridFocus.has_value();
     table.onGridFocus = event(spec.onGridFocus);
     table.editor = spec.editor;
+    table.editorTyped = spec.editorTyped;
     if (spec.onText) {
         widget.setOnText(event(spec.onText));
     }
     if (spec.onFocusOut) {
-        widget.setOnFocusOut(event(spec.onFocusOut));
+        widget.setOnFocusOut(event(std::function<void()>{[this, &widget, left = spec.onFocusOut] {
+            settleEditor(widget, true);
+            left();
+        }}));
     }
     if (table.grid || spec.onActivateCell || spec.onClickCell) {
         widget.setOnCellClick(
@@ -482,6 +532,7 @@ void Mounter::bindGrid(reactive::Scope& scope, Table const& spec, TableWidget& w
                     if (column >= table.columns.size()) {
                         return;
                     }
+                    settleEditor(*table.widget, true);
                     auto const index = static_cast<std::int64_t>(viewRow);
                     std::optional<TableRowRef> const ref = table.source.rows->row(index);
                     if (!doubleClick) {
@@ -520,6 +571,7 @@ void Mounter::bindGrid(reactive::Scope& scope, Table const& spec, TableWidget& w
              widget.setKeys(all, [this, &widget, onKey, common, chords](std::string const& chord) {
                  static_cast<void>(runCallback(*_rt, [&] {
                      if (std::ranges::contains(chords, chord)) {
+                         settleEditor(widget, chord != "Escape");
                          KeyOutcome const outcome = onKey(chord);
                          if (outcome == KeyOutcome::FocusNext || outcome == KeyOutcome::FocusPrevious) {
                              static_cast<void>(focusAlong(widget, outcome == KeyOutcome::FocusNext));
@@ -700,15 +752,18 @@ Widget& Mounter::mountSourceTable(reactive::Scope& scope, Table const& spec, Con
             }));
         });
     }
-    // While the selection is of the view the backend marks it, and the key list it holds is not sent over it.
-    auto& viewing = scope.make<bool>(false);
+    // While the selection is of the view the backend marks it, and the key list it holds is not sent over it: what is
+    // asserted again after a change the application refused is the view.
+    auto& view = scope.make<std::optional<std::vector<Key>>>();
     widget.setOnSelectionChange(inputEvent(
-        spec.onSelectionChange, controlled(scope, spec.selection, [&widget, &viewing](std::vector<Key> const& keys) {
-            if (!viewing) {
+        spec.onSelectionChange, controlled(scope, spec.selection, [&widget, &view](std::vector<Key> const& keys) {
+            if (view) {
+                widget.setSelectionView(*view);
+            } else {
                 widget.setSelection(keys);
             }
         })));
-    bindSelectionView(scope, spec, widget, viewing);
+    bindSelectionView(scope, spec, widget, view);
     return widget;
 }
 
@@ -797,30 +852,51 @@ void Mounter::mountRows(reactive::Scope& scope, std::shared_ptr<ForEachModel con
             track();
         }
         VisibleRange const window = range.peek();  // untracked: a scroll alone must not re-run this Effect
-        around([&] {
-            underOverlay(overlay, [&] {
-                _rt->untracked([&] {
-                    reconcileWindowed(depth, session, rows, container, *table, keys, onRow, window, setting, windowed);
+        std::exception_ptr failure;
+        try {
+            around([&] {
+                underOverlay(overlay, [&] {
+                    _rt->untracked([&] {
+                        reconcileWindowed(depth, session, rows, container, *table, keys, onRow, window, setting,
+                                          windowed);
+                    });
                 });
             });
-        });
+        } catch (...) {
+            failure = std::current_exception();
+        }
+        // Told for the rows that did build, whether or not one failed.
         publishRealizedWindow(*table, rows, keys.size(), setting, windowed);
+        if (failure) {
+            std::rethrow_exception(failure);
+        }
     });
-    scope.effect([this, &rows, &container, &range, setting = *virtualize, depth = scope.depth() + 1, onRow, table,
-                  overlay = _overlay, around] {
+    scope.effect([this, &rows, &container, &range, &windowed, setting = *virtualize, depth = scope.depth() + 1, onRow,
+                  table, overlay = _overlay, around] {
         VisibleRange const window = range.get();  // tracked: this Effect's own trigger
-        // Below threshold, every row is already realized (reconcile's own unconditional path, §4.4), and
+        // Not windowed, every row is already realized (reconcile's own unconditional path, §4.4), and
         // setRealizedWindow is not called at all -- not even once with "everything realized" -- so a table
         // that never crosses its threshold is indistinguishable, on the backend, from one with no
-        // virtualization machinery at all.
-        if (rows.list.size() < setting.threshold) {
+        // virtualization machinery at all. The rows Effect decides it, on the keys the binding gave: the list may
+        // hold fewer rows, since a repeated key and a row that failed to build have none.
+        if (!windowed) {
             return;
         }
-        around([&] {
-            underOverlay(overlay, [&] { applyWindow(depth, rows.list, container, window, setting.overscan, onRow); });
-        });
+        std::exception_ptr failure;
+        try {
+            around([&] {
+                underOverlay(overlay,
+                             [&] { applyWindow(depth, rows.list, container, window, setting.overscan, onRow); });
+            });
+        } catch (...) {
+            failure = std::current_exception();
+        }
+        // Told for the rows that did build, whether or not one failed: the backend places them by it.
         auto const [first, count] = realizedExtent(rows.list);
         table->setRealizedWindow(first, count, rows.list.size());
+        if (failure) {
+            std::rethrow_exception(failure);
+        }
     });
 }
 
@@ -854,6 +930,21 @@ KeyedRow Mounter::mountRow(std::size_t depth, ForEachSession& session, Container
 }
 
 void Mounter::realizeRowWidget(std::size_t depth, KeyedRow& row, ContainerWidget& container, RowHook const& onRow) {
+    // Outside a pass no one takes the `autofocus` candidate the row leaves: it would outlive the row's widget and be
+    // focused by whatever mounts next.
+    struct NoCandidate {
+        Mounter* mounter;
+        explicit NoCandidate(Mounter* self) : mounter{self} {}
+        NoCandidate(NoCandidate const&) = delete;
+        NoCandidate& operator=(NoCandidate const&) = delete;
+        NoCandidate(NoCandidate&&) = delete;
+        NoCandidate& operator=(NoCandidate&&) = delete;
+        ~NoCandidate() {
+            if (mounter->_passDepth == 0) {
+                mounter->_autofocus = nullptr;
+            }
+        }
+    } const dropped{this};
     row.widgetScope = std::make_unique<reactive::Scope>(*_rt, depth);
     row.widget = mount(*row.widgetScope, row.slot->view(), &container);
     row.widgetState = row.widget != nullptr ? RowWidgetState::Realized : RowWidgetState::NullView;
@@ -1178,9 +1269,25 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Collapsible const& spec, Cont
     if (Widget* const header = mount(scope, spec.header, &widget); header != nullptr) {
         widget.setHeader(*header);
     }
-    static_cast<void>(mount(scope, spec.child, &widget));
-    widget.setOnToggle(
-        inputEvent(spec.onToggle, controlled(scope, spec.open, [&widget](bool open) { widget.setOpen(open); })));
+    Widget const* const content = mount(scope, spec.child, &widget);
+    ClosedContent const& inside = scope.make<ClosedContent>(_closedContent, content);
+    auto toggled = inputEvent(spec.onToggle, controlled(scope, spec.open, [&widget, &inside](bool open) {
+                                  inside.set(!open);
+                                  widget.setOpen(open);
+                              }));
+    // A constant `open` is the start alone: the widget opens and shuts itself from then on.
+    bool const own = !spec.open.isBound();
+    if (own) {
+        inside.set(!spec.open.constant());
+    }
+    widget.setOnToggle([&inside, own, toggled = std::move(toggled)](bool open) {
+        if (own) {
+            inside.set(!open);
+        }
+        if (toggled) {
+            toggled(open);
+        }
+    });
     return widget;
 }
 
@@ -1317,18 +1424,65 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Custom const& spec, Container
         for (CustomProp const& prop : spec.props) {
             bindCustomProp(scope, widget, prop);
         }
-        widget.setOnEvent(spec.onEvent);
+        widget.setOnEvent(event(spec.onEvent));
         return widget;
     }
     Widget* const fallback = mount(scope, spec.fallback, parent);
+    if (spec.onFallback) {
+        struct Told {
+            explicit Told(std::function<void(bool)> asked) : tell{std::move(asked)} { tell(true); }
+            Told(Told const&) = delete;
+            Told& operator=(Told const&) = delete;
+            Told(Told&&) = delete;
+            Told& operator=(Told&&) = delete;
+            ~Told() { tell(false); }
+
+            std::function<void(bool)> tell;
+        };
+        scope.make<Told>(spec.onFallback);
+    }
     if (fallback == nullptr) {
         throw std::invalid_argument{"morph::ui::Mounted: the custom node " + spec.name + " has no fallback"};
     }
     return *fallback;
 }
 
+void Mounter::settleEditor(Widget const& table, bool keep) {
+    std::vector<DateTimeInputWidget*> open;
+    for (auto const& [owner, input] : _editorInputs) {
+        if (owner == &table) {
+            open.push_back(input);
+        }
+    }
+    for (DateTimeInputWidget* const input : open) {
+        // A handler of an earlier one may have closed the editor.
+        if (std::ranges::contains(_editorInputs, input, &std::pair<Widget const*, DateTimeInputWidget*>::second)) {
+            input->settleEdit(keep);
+        }
+    }
+}
+
 Widget& Mounter::mountKind(reactive::Scope& scope, DateTimeInput const& spec, ContainerWidget* parent) {
     DateTimeInputWidget& widget = scope.adopt(_backend->createDateTimeInput(parent, spec.mode, spec.offsetMinutes));
+    if (_editorTable != nullptr) {
+        struct Listed {
+            std::vector<std::pair<Widget const*, DateTimeInputWidget*>>* inputs;
+            DateTimeInputWidget* input;
+            Listed(std::vector<std::pair<Widget const*, DateTimeInputWidget*>>& all, Widget const* table,
+                   DateTimeInputWidget& added)
+                : inputs{&all}, input{&added} {
+                all.emplace_back(table, input);
+            }
+            Listed(Listed const&) = delete;
+            Listed& operator=(Listed const&) = delete;
+            Listed(Listed&&) = delete;
+            Listed& operator=(Listed&&) = delete;
+            ~Listed() {
+                std::erase_if(*inputs, [this](auto const& entry) { return entry.second == input; });
+            }
+        };
+        scope.make<Listed>(_editorInputs, _editorTable, widget);
+    }
     applyCommon(scope, widget, spec.common);
     applyField(scope, widget, spec.field);
     // Before the value, which is then shown in it; an input with no pattern is told none.

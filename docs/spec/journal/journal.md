@@ -72,6 +72,7 @@ follow-on entry that names its `causalParentId`.
 | `entityKey` | `std::string` | Stable identity of the model instance (e.g. account id), stamped from `attachActionLog()`. Empty if none was set. |
 | `actionType` | `std::string` | String type-id of the action (`ActionTraits<A>::typeId()`). |
 | `payload` | `std::string` | JSON-encoded request: the body as the server received it on the dispatch path, `ActionTraits<A>::toJson` of the prepared action in process (see [registry.md](../core/registry.md), "One preparation, one journaling, for every path"). Always present, regardless of `outcome`. |
+| `inProcess` | `bool` | Whether the action was executed in process, from the caller's own object. Such an action passed no wire gate, so its quantities keep the precision the caller gave them; `replay()` decodes the entry without those gates too, and the rebuilt model gets the values the live one got. `false` for an action that came over the wire, and for a line without the key. |
 | `schema` | `std::string` | Structural fingerprint of the payload's JSON shape at the moment `payload` was encoded (`morph::model::payloadFingerprint<A>()`). Stamped automatically at both execution sites. **Empty means unstamped** — written before this field existed, appended directly by application code, or produced by an action whose `ActionTraits` is hand-written. See [Payload schema fingerprint](#payload-schema-fingerprint). |
 | `result` | `std::string` | JSON-encoded result (`ActionTraits<A>::resultToJson`). Populated when `outcome == Outcome::Succeeded`; empty when `Failed`. |
 | `outcome` | `Outcome` | `Succeeded` or `Failed`. Defaults to `Succeeded` so a pre-existing on-disk entry (written before this field existed) decodes unchanged — an absent key is indistinguishable from an explicit `Succeeded`. Serialises as the string `"Succeeded"`/`"Failed"` via a `glz::meta<Outcome>` specialisation (the one exception to "`LogEntry` needs no `glz::meta`" below). |
@@ -830,11 +831,14 @@ behind all three paths:
 
 | Failure | Rolled back to | Entries lost |
 |---|---|---|
-| `append()`'s `fwrite` is short | the offset before that record | that record; earlier buffered ones stay for the next `flush()` |
+| `append()`'s `fwrite` is short | the same as for `flush()` | that record, for which `append()` throws, and every entry appended since the last successful `flush()`, for which the next `flush()` throws |
 | `flush()`'s `fflush` or `fsync` fails | the offset the last successful `flush()` (or the open) left | every entry appended since; `flush()` throws for them |
 | `rotate()`'s pre-rotation `fflush` or `fsync` fails | the same | the same; `rotate()` throws, and so does the next `flush()`, because the caller of `rotate()` is not the one who appended them |
 
-Rolling back to the last durable offset is right whatever the C runtime did
+A short `fwrite` writes out the buffer first, so the records before the short
+one can be the ones that did not fit; which of them reached the file cannot be
+known, and an entry that `append()` accepted is lost only with a `flush()` that
+says so. Rolling back to the last durable offset is right whatever the C runtime did
 with the rest of its buffer after the failed write, because nothing after that
 offset was confirmed to anyone. The keys of the lost entries are forgotten (see
 *Dedup keys follow durability* below), so a retry writes them again.
@@ -967,15 +971,16 @@ thread, typically, which constructed it.
 | `append` | `void append(LogEntry)` | Always full fidelity — nothing is coalesced or dropped here. |
 | `flush` | `void flush()` | No-op — `checkpoint()` is the real commit point. |
 | `entries` | `std::vector<LogEntry> entries(std::string_view entityKey = {})` | Full history (or one entity's slice) in append order. |
-| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. If the replay throws, the exception propagates and the history is unchanged. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
+| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher, primary)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. If the replay throws, the exception propagates and the history is unchanged. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
 | `checkpoint` | `void checkpoint(IActionLog& durableSink, ActionDispatcher& dispatcher = defaultDispatcher())` | Coalesces entries since the last checkpoint and forwards the reduced set to `durableSink`; then flushes it. Advances the internal checkpoint watermark (the highest committed entry `seq`) *before* forwarding anything, so it stays advanced regardless of whether the subsequent `durableSink.append()`/`durableSink.flush()` throws — this makes the batch **at-most-once / forward-only** (a throwing sink drops it permanently), NOT the at-least-once its `IOfflineQueue` shape might suggest. The whole body is one task of the owner (see [Ordering](#ordering)). See [Failure modes / durability](#failure-modes--durability). No-op if nothing has been appended since the last checkpoint. |
 
 ### `undoLast()`
 
 No inverse/undo operations are needed on the action types themselves — this
 reuses `replay()` over the same log without the entry being undone. Takes
-`modelTypeId` plus optional `registry` and `dispatcher` — `registry` and
-`dispatcher` default to the process-level singletons.
+`modelTypeId` plus optional `registry` and `dispatcher`, which default to the
+process-level singletons, and `primary`, the instance's own key (see
+[replay()](#replay)).
 
 **An undo takes back the last change, not the last attempt.** The entry it
 drops is the most recent `Succeeded` one. A `Failed` entry records an attempt
@@ -984,6 +989,11 @@ return the model unchanged and spend the user's undo on nothing. The `Failed`
 entries after the dropped one stay in the history, because the attempts did
 happen; a later `checkpoint()` forwards them like any other entry. A log with no
 `Succeeded` entry has nothing to undo: nothing is dropped.
+
+**A procedure's entry is not undone.** When the last `Succeeded` entry is a
+procedure's, `undoLast()` throws `std::runtime_error` and the history is
+unchanged: a procedure may have changed several instances, which no replay onto
+one holder takes back.
 
 **An undo that throws leaves the history as it was.** The replay can throw at
 any of its steps — the model type or an action unregistered, a payload that
@@ -1016,13 +1026,20 @@ reconstructing (see [Invariants](#invariants)).
 
 ### `checkpoint()`
 
-Coalescing is `(modelType, entityKey, actionType)`-keyed: the latest occurrence
-overwrites earlier ones (in place, preserving first-seen position) wherever the
-dispatcher says the action coalesces (unknown/unregistered `(modelType, actionType)`
+Coalescing is per `(modelType, entityKey)` and by `actionType`: the latest of
+several **consecutive** occurrences stands for them, in the place of the first,
+wherever the dispatcher says the action coalesces (unknown/unregistered `(modelType, actionType)`
 pairs default to *not* coalescing, so every such entry is kept); every other
 entry is kept as-is. The checkpoint watermark is advanced to the current tail
 *before* any entry is forwarded, so it stays advanced regardless of whether
 `durableSink.append()` or `durableSink.flush()` then throws.
+
+**Consecutive** means that no other `Succeeded` entry of the same instance lies
+between the two. One that does may depend on the first occurrence or overwrite
+part of what it wrote, so the first is kept, and the second is not moved in
+front of it: `rename("a")`, `print()`, `rename("b")` is forwarded as three
+entries, in that order. An entry of another instance between them does not
+matter. A procedure may change any instance, so its entry ends every run.
 
 **Only a `Succeeded` entry takes part in coalescing.** "The latest occurrence"
 means the latest *change*, and a `Failed` entry is an attempt that changed
@@ -1102,12 +1119,18 @@ std::unique_ptr<IModelHolder> replay(
     ModelRegistryFactory& registry = defaultRegistry(),
     ActionDispatcher& dispatcher = defaultDispatcher(),
     const PayloadMigrationRegistry& migrations = defaultPayloadMigrations(),
-    UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay);
+    UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay,
+    std::string_view primary = {});
 ```
 
 Throws `std::runtime_error` if `modelTypeId` or any entry's action type is
 unregistered, and `SchemaMismatchError` if an entry's payload fingerprint
 disagrees with this build's (see below).
+
+`primary` is the instance's own key. A model that declares `attachIdentity` is
+told it before the first entry is dispatched, as a live instance is; without it
+such a model would run its actions as an instance that has no key. The entries
+do not name it: `entityKey` is what the log was attached with.
 
 **`Failed` entries are skipped, not replayed.** A rejected/thrown action never
 mutated model state, so there is nothing to reconstruct from it — and
@@ -1570,7 +1593,7 @@ All symbols live in `namespace morph::journal`.
 
 | Symbol | Kind | Signature / Notes |
 |---|---|---|
-| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
+| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `inProcess` (executed from the caller's own object, `false` by default), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
 | `Outcome` | `enum class : std::uint8_t` | `Succeeded` (default) or `Failed`. Has a `glz::meta` specialisation so it (de)serialises as the string, not the underlying int. |
 | `kLogFormatVersion` | `inline constexpr std::uint32_t` | Current line-format version (`1`). Bumped only on a breaking change to `LogEntry`'s shape. See [Line-format version (`v`)](#line-format-version-v). |
 | `toJson` | free function | `std::string toJson(const LogEntry&)` — encodes as JSON with `detail::EscapingWriteOpts` (control-byte escaping). Throws `SerializationError`. |

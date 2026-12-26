@@ -1232,8 +1232,7 @@ TEST_CASE("acceptListenerIsDead: a failure that recurs on every accept ends the 
     // Dead: core-cpp's own classification, and the SystemError + errno
     // spelling of a failure it leaves unclassified.
     CHECK(dead(NetErrorCode::BadHandle, EBADF));
-    CHECK(dead(NetErrorCode::Unsupported, 0));
-    for (int const errnoValue : {EINVAL, EBADF, ENOTSOCK, EOPNOTSUPP}) {
+    for (int const errnoValue : {EINVAL, EBADF, ENOTSOCK}) {
         CAPTURE(errnoValue);
         CHECK(dead(NetErrorCode::SystemError, errnoValue));
     }
@@ -1246,6 +1245,9 @@ TEST_CASE("acceptListenerIsDead: a failure that recurs on every accept ends the 
     // Retried: one peer's failure, not the listener's -- even carrying an
     // errno that would mean a dead listener under SystemError.
     CHECK_FALSE(dead(NetErrorCode::PermissionDenied, EINVAL));
+    // Every listener here is a stream, so this is an error already pending on the connection being accepted.
+    CHECK_FALSE(dead(NetErrorCode::Unsupported, 0));
+    CHECK_FALSE(dead(NetErrorCode::SystemError, EOPNOTSUPP));
     CHECK_FALSE(dead(NetErrorCode::HostUnreach, 0));
 }
 

@@ -43,9 +43,44 @@ MorphField {
         }
     }
 
+    // The zone's day the calendar rings, taken as it opens: a clock is nothing a binding follows.
+    property var ringed: null
+
+    // Reports the typed text once; C++ says whether it refused it (`refusal`).
+    function commitEdit() {
+        if (!root.edited)
+            return
+        root.edited = false
+        root.fire("edit", field.text)
+    }
+    // What was typed before the field became read-only is reported as it does, or the field would go on showing a
+    // value it has not.
+    onReadOnlyChanged: {
+        if (root.readOnly)
+            root.commitEdit()
+    }
+    // Return or Enter reports the text; it goes on to the ancestors' chords unless the text was refused.
+    function enterPressed(event: var) {
+        if (root.takeOwnChord(event))
+            return
+        const typed = root.edited
+        root.commitEdit()
+        event.accepted = typed && root.refusal !== ""
+    }
+
+    // A field the user cannot edit keeps no calendar open.
+    readonly property bool editable: root.visible && root.enabled && !root.readOnly
+    onEditableChanged: {
+        if (!root.editable)
+            picker.close()
+    }
+
+    // Opens the calendar on the date in the field, a typed one included.
     function openPicker(): void {
+        root.commitEdit()
         const chosen = root.chosenDate
         const today = root.today()
+        root.ringed = today
         root.pickerYear = chosen !== null ? chosen.year : today.year
         root.pickerMonth = chosen !== null ? chosen.month : today.month
         picker.open()
@@ -66,10 +101,13 @@ MorphField {
 
     // C++ writes the day, with the time of day already in the field, in the field's pattern, and reports it.
     function pickDay(year: int, month: int, day: int): void {
+        if (!root.editable)
+            return
         // The pick reports its own change: a later blur must not report it again.
         root.edited = false
-        root.fire("pick", [year, month, day])
+        // Closed first, which gives the field the focus: what the report focuses then keeps it.
         picker.close()
+        root.fire("pick", [year, month, day])
     }
 
     // The colour of the text: the scheme's.
@@ -85,7 +123,9 @@ MorphField {
         autoScroll: field.activeFocus
         // The widget's own chords come before the control's handling of the key.
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
+        Keys.onPressed: event => event.accepted = root.takeControlChord(event)
+        Keys.onReturnPressed: event => root.enterPressed(event)
+        Keys.onEnterPressed: event => root.enterPressed(event)
         // The elided copy draws the text in its place while it shows.
         color: elision.shown ? "transparent" : root.textColor
         placeholderTextColor: root.scheme.placeholderText
@@ -105,13 +145,11 @@ MorphField {
         Accessible.role: root.accessibleRole
         Accessible.name: root.accessibleName
         Accessible.description: root.accessibleDescription
-        onTextEdited: root.edited = true
-        onEditingFinished: {
-            if (!root.edited || root.readOnly)
-                return
-            root.edited = false
-            root.fire("edit", text)
+        onTextEdited: {
+            root.edited = true
+            root.refusal = ""
         }
+        onEditingFinished: root.commitEdit()
 
         MorphFieldElision {
             id: elision
@@ -134,16 +172,24 @@ MorphField {
             icon.source: Theme.iconSource("date.pick")
             icon.color: "transparent"
             text: icon.source.toString() !== "" ? "" : "▦"
-            onClicked: root.openPicker()
+            palette.buttonText: root.scheme.muted
+            // A click on the button of an open calendar closes it.
+            onClicked: {
+                if (picker.visible)
+                    picker.close()
+                else
+                    root.openPicker()
+            }
         }
     }
 
     Popup {
         id: picker
         objectName: "datePickerPopup"
-        // Placed in the field's coordinates: under it, `onAboutToShow` setting where along it.
-        parent: field
-        y: field.height
+        // The button's own, so a press on it closes the calendar by its click and any other press outside at once. Under
+        // the field, `onAboutToShow` setting where along it.
+        parent: pickerButton
+        y: field.height - pickerButton.y
         onAboutToShow: placement.place(picker, field)
         onWidthChanged: {
             if (visible)
@@ -152,9 +198,12 @@ MorphField {
         padding: Theme.spaceOf(2)
         // Focus, so Escape reaches the popup's close policy; the field reports no edit on losing focus alone.
         focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         // Focus returns to the field, wherever the calendar closes from.
-        onClosed: field.forceActiveFocus()
+        onClosed: {
+            if (root.visible && root.enabled)
+                field.forceActiveFocus()
+        }
 
         MorphPopupPlacement {
             id: placement
@@ -170,9 +219,11 @@ MorphField {
                 width: grid.implicitWidth
                 spacing: Theme.spaceOf(1)
 
-                ToolButton {
+                MorphSmallButton {
                     id: previousButton
                     objectName: "previousMonth"
+                    scheme: Theme.cardScheme
+                    Accessible.name: "Previous month"
                     focusPolicy: Qt.NoFocus
                     text: "‹"
                     onClicked: root.stepMonth(-1)
@@ -185,14 +236,16 @@ MorphField {
                            2 * parent.spacing
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: root.scheme.text
+                    color: Theme.cardScheme.text
                     objectName: "datePickerMonth"
                     text: root.monthNames[root.pickerMonth] + " " + root.pickerYear
                 }
 
-                ToolButton {
+                MorphSmallButton {
                     id: nextButton
                     objectName: "nextMonth"
+                    scheme: Theme.cardScheme
+                    Accessible.name: "Next month"
                     focusPolicy: Qt.NoFocus
                     text: "›"
                     onClicked: root.stepMonth(1)
@@ -205,7 +258,7 @@ MorphField {
                 delegate: Text {
                     textFormat: Text.PlainText
                     font: Theme.bodyFont
-                    color: root.scheme.muted
+                    color: Theme.cardScheme.muted
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: shortName
@@ -229,28 +282,38 @@ MorphField {
                     implicitHeight: Theme.unitHeight
 
                     readonly property bool today: {
-                        const today = root.today()
-                        return model.year === today.year && model.month === today.month && model.day === today.day
+                        const today = root.ringed
+                        return today !== null && model.year === today.year && model.month === today.month
+                               && model.day === today.day
                     }
                     readonly property bool chosen: root.chosenDate !== null && model.year === root.chosenDate.year &&
                                                    model.month === root.chosenDate.month &&
                                                    model.day === root.chosenDate.day
 
+                    // A day is a button named by its whole date, which says whether it is the chosen one or today.
+                    Accessible.role: Accessible.Button
+                    Accessible.name: model.day + " " + root.monthNames[model.month] + " " + model.year
+                                     + (dayCell.today ? ", today" : "")
+                    Accessible.checkable: true
+                    Accessible.checked: dayCell.chosen
+                    Accessible.onPressAction: root.pickDay(dayCell.model.year, dayCell.model.month, dayCell.model.day)
+
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.radiusControl
-                        color: dayCell.chosen ? root.scheme.accent : "transparent"
-                        border.color: dayCell.today ? root.scheme.accent : "transparent"
+                        color: dayCell.chosen ? Theme.cardScheme.accent : "transparent"
+                        border.color: dayCell.today ? Theme.cardScheme.accent : "transparent"
                     }
 
                     Text {
                         textFormat: Text.PlainText
                         font: Theme.bodyFont
                         anchors.centerIn: parent
-                        color: dayCell.chosen ? root.scheme.surface
-                                              : dayCell.model.month === root.pickerMonth ? root.scheme.text
-                                                                                         : root.scheme.muted
+                        color: dayCell.chosen ? Theme.cardScheme.surface
+                                              : dayCell.model.month === root.pickerMonth ? Theme.cardScheme.text
+                                                                                         : Theme.cardScheme.muted
                         text: dayCell.model.day
+                        Accessible.ignored: true
                     }
 
                     MouseArea {

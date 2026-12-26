@@ -71,18 +71,21 @@ bool isPlainKey(::core::tui::KeyEvent const& key, KeyCode code) noexcept {
 void BannerImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
 void BannerImpl::setText(std::string_view text) {
-    _text = std::string{text};
+    _text = oneRow(text);
     _runs.clear();
     refresh();
 }
 
 void BannerImpl::setSpans(std::vector<ui::TextSpan> const& spans) {
-    _text = ui::spansText(spans);
     _runs = spans;
+    for (ui::TextSpan& run : _runs) {
+        run.text = oneRow(run.text);
+    }
+    _text = ui::spansText(_runs);
     refresh();
 }
 
-void BannerImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
+void BannerImpl::setActionLabel(std::string_view label) { assign(_actionLabel, oneRow(label)); }
 
 void BannerImpl::setDismissible(bool dismissible) { assign(_dismissible, dismissible); }
 
@@ -206,14 +209,14 @@ void BannerImpl::click(::core::tui::Point cell) {
     if (placed.action && cell.y == placed.actionRow && cell.x >= *placed.action &&
         cell.x < *placed.action + placed.actionWidth) {
         activate();
-    } else if (placed.dismissal && cell.x >= *placed.dismissal &&
+    } else if (placed.dismissal && cell.y == 0 && cell.x >= *placed.dismissal &&
                cell.x < *placed.dismissal + static_cast<int>(kDismissal.size())) {
         dismiss();
     }
 }
 
 void ToastImpl::show(std::string_view text, ui::Tone tone) {
-    _text = std::string{text};
+    _text = oneRow(text);
     _tone = tone;
     setVisible(true);
     refresh();
@@ -229,7 +232,7 @@ void ToastImpl::paint(::core::tui::Canvas& canvas) {
 
 void BadgeImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
-void BadgeImpl::setText(std::string_view text) { assign(_text, text); }
+void BadgeImpl::setText(std::string_view text) { assign(_text, oneRow(text)); }
 
 // A framework icon's glyph before the text; any other icon stays undrawn, as text.
 std::string BadgeImpl::caption() const {
@@ -304,11 +307,18 @@ void BadgeImpl::remove() {
 
 void ImageImpl::setSource(ui::ImageSource const& source) { assign(_source, source); }
 
-void ImageImpl::setAlt(std::string_view alt) { assign(_alt, alt); }
+void ImageImpl::setAlt(std::string_view alt) { assign(_alt, oneRow(alt)); }
 
 void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
+    // The cursor stays on its region, by id, while that is still there.
+    std::string const under = _cursor < _regions.size() ? _regions.at(_cursor).id : std::string{};
     _regions = regions;
-    _cursor = std::min(_cursor, _regions.empty() ? std::size_t{0} : _regions.size() - 1);
+    auto const kept = std::ranges::find(_regions, under, &ui::ImageRegion::id);
+    if (!under.empty() && kept != _regions.end()) {
+        _cursor = static_cast<std::size_t>(std::distance(_regions.begin(), kept));
+    } else {
+        _cursor = std::min(_cursor, _regions.empty() ? std::size_t{0} : _regions.size() - 1);
+    }
     refresh();
 }
 
@@ -411,6 +421,9 @@ void ImageImpl::click(::core::tui::Point cell) {
         if (_onRegion) {
             report(_cursor);
         }
+        return;
+    }
+    if (cell.y != 0 || cell.x >= displayWidth(headline())) {
         return;
     }
     auto const handler = _onClick;
@@ -576,7 +589,17 @@ std::string shownValue(ui::KeyValueItem const& item) {
 
 }  // namespace
 
-void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) { assign(_items, items); }
+void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) {
+    _items = items;
+    for (ui::KeyValueItem& item : _items) {
+        item.label = oneRow(item.label);
+        item.value = oneRow(item.value);
+        for (ui::TextSpan& run : item.spans) {
+            run.text = oneRow(run.text);
+        }
+    }
+    refresh();
+}
 
 void KeyValueImpl::setCaptionPlacement(ui::CaptionPlacement placement) { assign(_captions, placement); }
 
@@ -642,11 +665,11 @@ void KeyValueImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-void EmptyStateImpl::setTitle(std::string_view title) { assign(_title, title); }
+void EmptyStateImpl::setTitle(std::string_view title) { assign(_title, oneRow(title)); }
 
 void EmptyStateImpl::setText(std::string_view text) { assign(_text, text); }
 
-void EmptyStateImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
+void EmptyStateImpl::setActionLabel(std::string_view label) { assign(_actionLabel, oneRow(label)); }
 
 int EmptyStateImpl::actionRow() const { return (_title.empty() ? 0 : 1) + static_cast<int>(splitLines(_text).size()); }
 
@@ -1246,7 +1269,8 @@ void ChartImpl::paintBarMarks(::core::tui::Canvas& canvas, Plot const& plot, Bar
 }
 
 // A cell holding two points shows the marked one, else the later.
-void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const {
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one mark per point, in each of the chart's shapes
+void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot, bool marked) const {
     auto const& theme = canvas.theme();
     struct Cell {
         int row;
@@ -1278,6 +1302,9 @@ void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const
     }
     for (Cell const& cell : cells) {
         ui::ChartPoint const& point = *cell.point;
+        if ((point.tone.has_value() || point.clip != ui::ChartClip::None) != marked) {
+            continue;
+        }
         ::core::tui::Style const style =
             point.tone.has_value() ? toneStyle(theme, *point.tone) : seriesStyle(theme, cell.series);
         std::string_view glyph = kSeriesGlyphs.at(cell.series % kSeriesGlyphs.size());
@@ -1298,6 +1325,7 @@ void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const
 
 // The points' labels, each skipped when it would overlap the last one drawn and the newest always drawn, then the
 // legend for two or more series.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the axis labels, then the legend, as far as the rows reach
 void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const {
     auto const& theme = canvas.theme();
     int row = plot.top + plot.rows;
@@ -1318,7 +1346,10 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     if (!labels.empty()) {
         std::ranges::stable_sort(labels, {}, &std::pair<int, std::string const*>::first);
         auto const [lastColumn, lastText] = labels.back();
-        int const newestStart = std::max(plot.left, lastColumn - (displayWidth(*lastText) / 2));
+        // Centred under its point, but whole: the widget's right end would cut it.
+        int const lastWidth = displayWidth(*lastText);
+        int const newestStart =
+            std::max(plot.left, std::min(lastColumn - (lastWidth / 2), canvas.width() - lastWidth));
         int reach = 0;
         for (std::size_t index = 0; index + 1 < labels.size(); ++index) {
             auto const [column, text] = labels.at(index);
@@ -1334,11 +1365,21 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
         ++row;
     }
     if (_data.series.size() >= 2) {
+        // Each entry is its glyph, a space and its label, two cells apart. When the row is too short for all, a label
+        // is cut to its share of what is left, so every series keeps its glyph.
         int column = plot.left;
         for (std::size_t index = 0; index < _data.series.size(); ++index) {
+            auto const left = static_cast<int>(_data.series.size() - index);
+            int wanted = 0;
+            for (std::size_t next = index; next < _data.series.size(); ++next) {
+                wanted += displayWidth(_data.series.at(next).label) + 4;
+            }
+            int const room = canvas.width() - column + 2;
+            std::string const& whole = _data.series.at(index).label;
+            std::string const label = wanted <= room ? whole : elidedLine(whole, std::max(0, (room / left) - 4));
             canvas.put(row, column, legendGlyph(_data.series.at(index).style, index), seriesStyle(theme, index));
             column += 2;
-            column += canvas.putString(row, column, _data.series.at(index).label, theme.textNormal) + 2;
+            column += canvas.putString(row, column, label, theme.textNormal) + 2;
         }
     }
 }
@@ -1382,8 +1423,11 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
         canvas.put(position.first, position.second, cell.glyph, cell.style);
     }
     paintLines(canvas, plot, byLines, bars);
+    // Plain points first: a bar's cross or triangle says its value is not what is drawn, which a plain point must not
+    // hide. A point with a mark of its own comes last.
+    paintPoints(canvas, plot, false);
     paintBarMarks(canvas, plot, bars);
-    paintPoints(canvas, plot);
+    paintPoints(canvas, plot, true);
     paintBelow(canvas, plot);
 }
 

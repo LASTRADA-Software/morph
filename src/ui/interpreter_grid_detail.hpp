@@ -42,6 +42,8 @@ struct GridTable {
     std::vector<std::pair<std::size_t, std::size_t>> runOrder;
     /// The places a summary of each edit column shows at, by column id: its member's.
     std::map<std::string, std::optional<std::uint32_t>, std::less<>> places;
+    /// Each column's display parts, by its id: what its filter's values and its summaries show with, as its cells do.
+    std::map<std::string, table::ColumnDisplay, std::less<>> displays;
     /// The table's columns, one per grid column.
     std::vector<TableColumn> shown;
     /// The table's configuring: its columns, layout, menus and filters.

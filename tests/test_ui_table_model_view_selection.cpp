@@ -735,6 +735,28 @@ TEST_CASE("view selection: not while membership is open", "[ui][table][selection
 
 // Mutation: select-all ignoring `undecided`, which selects a view whose rows are not known.
 
+// Mutation: take the revision of every keyed reply, and the action runs on a view of rows the table does not show.
+TEST_CASE("view selection: a keyed reply that tells of other rows does not lend its revision to the rows shown",
+          "[ui][table][selection]") {
+    TableHarness h;
+    auto const screen = mountSelection(h);
+    int const table = h.byTestId("Table", "t");
+    // Another person's row 6 now matches: the reply says so, and the page that shows it is asked for.
+    fireEvent(h, "Lims_SampleModel.samples", {6});
+    REQUIRE(lastQuery(h).keys.has_value());
+    std::vector<SelRow> rows = openRows();
+    rows.push_back({.key = 6});
+    replyPage(h, selectionKeyed(rows, 7, "v2"));
+    REQUIRE(openCalls(h, "Table.samples") == 1);
+    h.backend.selectAll(table);
+    h.settle();
+    CHECK(*elementValue(h, "t", "selectionSet").field("view")->field("revision") == Value{std::string{"v1"}});
+    replyPage(h, selectionPage(rows, 7, "v2"));
+    h.backend.selectAll(table);
+    h.settle();
+    CHECK(*elementValue(h, "t", "selectionSet").field("view")->field("revision") == Value{std::string{"v2"}});
+}
+
 TEST_CASE("view selection: the rows changed since the user selected them", "[ui][table][selection]") {
     TableHarness h;
     auto const screen = mountSelection(h);
@@ -832,4 +854,30 @@ TEST_CASE("view selection: copying it fetches the view's rows in order", "[ui][t
         CHECK(statusOf(h, table).message == "A copy holds at most 10,000 rows");
         CHECK(clipboardText(h) == kept);
     }
+}
+
+// Mutation: look the command's target up in the menu's own scope alone (it finds nothing, and the open reads through
+// null).
+TEST_CASE("table menus: a cell menu's entry opens the dialog of its own row's cell", "[ui][table][header]") {
+    TableHarness h;
+    auto const screen = h.mount(menuDoc(
+        R"("columns":[{"id":"id"},{"id":"mass","cell":[{"kind":"text","text":{"row":"mass"}},)"
+        R"({"kind":"dialog","id":"editDlg","title":{"fn":"format","args":["Edit {0}",{"row":"id"}]},"children":[]}]}],)"
+        R"("cellMenu":[{"label":"Edit","onClick":[{"open":"editDlg"}]}])"));
+    replyDescribe(h, describeJson(menuDescription()));
+    replyPage(h, menuPage(h));
+    int const table = h.byTestId("Table", "t");
+    auto const openTitles = [&h] {
+        std::vector<std::string> out;
+        for (int const dialog : h.backend.all("Dialog")) {
+            if (h.backend.prop(dialog, "open") == "true") {
+                out.push_back(h.backend.prop(dialog, "title"));
+            }
+        }
+        return out;
+    };
+    CHECK(openTitles().empty());
+    h.backend.chooseCellMenu(table, morph::ui::Key{std::int64_t{3}}, 0, {"Edit"});
+    h.settle();
+    CHECK(openTitles() == std::vector<std::string>{"Edit 3"});
 }

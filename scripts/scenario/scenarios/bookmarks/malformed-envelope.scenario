@@ -10,11 +10,10 @@
 # *typed* structure, so a well-formed JSON string where a number belongs is
 # enough. `modelId` is a `std::uint64_t`, and `"abc"` is not one.
 #
-# The reply's `callId` is **zero**, not the one this frame carried -- which
-# follows from the failure: the callId lives inside the envelope that could not
-# be decoded, so the server has nothing to echo. A client correlating replies
-# by callId therefore cannot match this reply to its request, and has to treat
-# a zero callId as "the last thing I sent was rejected outright".
+# The reply's `callId` is the one this frame carried: the server reads the id
+# out of the text of a frame it cannot decode, so a client correlating replies
+# by callId matches this reply to its request. It is zero only for a frame
+# whose text shows no id.
 #
 # Not a workflow, and not counted as one.
 #
@@ -45,7 +44,7 @@ send hello modelId="abc"
 expect err message == "envelope decode failed: 1:107: parse_number_failure\\x0a...\", \"shared\": false, \"modelId\": \"abc\", \"modelType\": \"\", \"actionTy...\\x0a                                  ^"
 expect err message ~ "^envelope decode failed: "
 expect err message ~ "parse_number_failure"
-expect err field @callId == 0
+expect err field @callId == 3
 
 # ── The same, on a different numeric field ─────────────────────────────
 send hello protocolVersion="one"

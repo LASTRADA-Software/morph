@@ -94,6 +94,9 @@ public:
     /// Moves the open list to hang from @p anchor and shows it when it is not shown: after its anchor moved, or its
     /// rows changed in number. From the first row when @p fromTop.
     void place(::core::tui::Rect anchor, bool fromTop = false);
+    /// Whether the press that has just ended closed the list by taking the focus from it, asked once: the click on the
+    /// owner's button that this press makes leaves it closed.
+    [[nodiscard]] bool takeClosedByPress() noexcept { return std::exchange(_closedByPress, false); }
     /// Whether the list can be used: the owner is actionable, the client anchored, and there is room for a row.
     [[nodiscard]] bool usable() const;
 
@@ -113,6 +116,7 @@ private:
     int _rows = 0;                             ///< How many rows the open list may take where it is shown.
     std::size_t _top = 0;                      ///< The first row the open list shows, as of the last frame.
     bool _open = false;
+    bool _closedByPress = false;
 };
 
 /// Select, radio style: every option on its own row, `(•)` marking the selected one; Space, Enter or a click on a
@@ -128,7 +132,11 @@ public:
     void setOnSelect(std::function<void(ui::Key)> onSelect) override;
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] bool wantsFocus() const override { return true; }
-    /// The label of the marked option; empty when none is marked.
+    /// The label of the marked option; empty when none is marked. The highlighted option's row,
+    /// below the caption.
+    [[nodiscard]] std::optional<int> focusRow() const override {
+        return captionRows() + static_cast<int>(_list->selectedIndex()) - static_cast<int>(_top);
+    }
     [[nodiscard]] std::string probeText() const override;
     void activate() override;
     void click(::core::tui::Point cell) override;
@@ -205,6 +213,8 @@ public:
     [[nodiscard]] std::string probeText() const override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
+    /// The click of a press that closed the open list does not open it again.
+    [[nodiscard]] bool pressEnded() override { return _popup.takeClosedByPress(); }
     void closePopup() override { _popup.close(); }
     [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _popup.openList(); }
     /// Whether the option list is open.
@@ -218,8 +228,11 @@ private:
     /// Opens the list; whether it is open and has the focus afterwards. When it is not, this select may be gone.
     bool open();
     void choose(std::size_t index);
-    /// Gives the list the options and highlights the marked one.
-    void fillPopup();
+    /// Gives the list the options and highlights the marked one. Whether the user can open the list
+    /// where it stands.
+    [[nodiscard]] bool canOpen() const;
+    /// Fills the list with the options, the highlight on the one with key @p highlighted when it is among them.
+    void fillPopup(std::optional<ui::Key> const& highlighted);
     /// The field's first row below its caption, which the list hangs from.
     [[nodiscard]] ::core::tui::Rect anchor() const;
     /// Whether the field was drawn in the last frame, on the screen.
@@ -259,7 +272,10 @@ public:
     void setTrigger(ui::MenuTrigger const& trigger) override;
     void setOnActivate(std::function<void(std::vector<std::size_t>)> onActivate) override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
-    /// The label of the highlighted entry.
+    /// The label of the highlighted entry. The highlighted entry's row.
+    [[nodiscard]] std::optional<int> focusRow() const override {
+        return static_cast<int>(_list->selectedIndex()) - static_cast<int>(_top);
+    }
     [[nodiscard]] std::string probeText() const override;
     void paint(::core::tui::Canvas& canvas) override;
     void activate() override;
@@ -310,6 +326,8 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
+    /// The click of a press that closed the open list does not open it again.
+    [[nodiscard]] bool pressEnded() override { return _popup.takeClosedByPress(); }
     void closePopup() override { _popup.close(); }
     [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _popup.openList(); }
     /// Whether the entry list is open.
@@ -367,6 +385,8 @@ public:
               std::function<void(std::vector<std::size_t>)> onChoose);
     /// Closes the list, running no handler.
     void close() { _list.close(); }
+    /// Puts the open list beside @p anchor, where that is not where it was opened.
+    void place(::core::tui::Rect anchor);
     [[nodiscard]] bool isOpen() const noexcept { return _list.isOpen(); }
     /// The open list, or null.
     [[nodiscard]] ::core::tui::Component const* list() const noexcept { return _list.openList(); }

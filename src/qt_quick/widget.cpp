@@ -6,9 +6,11 @@
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QMetaProperty>
+#include <QPointer>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlProperty>
+#include <QQuickWindow>
 #include <QStringList>
 #include <QVariantList>
 #include <algorithm>
@@ -22,6 +24,19 @@
 namespace morph::qt_quick::detail {
 
 namespace {
+
+// Has the field @p focused is in report what was typed in it, when it is inside @p ancestor: a chord that saves then
+// saves it. Escape is how an edit is given up, so its chord does not come here.
+void commitFocusedEdit(QQuickItem const& ancestor, QQuickItem* focused) {
+    for (QQuickItem* at = focused; at != nullptr && at != &ancestor; at = at->parentItem()) {
+        if (at->metaObject()->indexOfMethod("commitEdit()") >= 0) {
+            if (ancestor.isAncestorOf(at)) {
+                QMetaObject::invokeMethod(at, "commitEdit", Qt::DirectConnection);
+            }
+            return;
+        }
+    }
+}
 
 Q_LOGGING_CATEGORY(lcLayout, "morph.layout")
 
@@ -355,8 +370,15 @@ void ItemBase::takeChords(std::vector<std::string> const& chords, std::function<
         if (found == chords.end()) {
             return false;
         }
-        if (onChord) {
-            onChord(*found);
+        // Copies: a report below, or the chord's own handler, may destroy this widget and with it this answer.
+        std::string const chord = *found;  // NOLINT(performance-unnecessary-copy-initialization)
+        auto const handler = onChord;
+        QPointer<QQuickItem> const alive{_item.data()};
+        if (chord != "Escape" && _item != nullptr && _item->window() != nullptr) {
+            commitFocusedEdit(*_item, _item->window()->activeFocusItem());
+        }
+        if (handler && alive) {
+            handler(chord);
         }
         return true;
     });
@@ -380,7 +402,8 @@ QQuickItem* ItemBase::focusTarget() const {
 
 void ItemBase::takeFocus() const {
     // A widget the user cannot reach takes no focus: it would take keys a hidden or disabled widget must not.
-    if (!reachable()) {
+    // Nor does one behind an open dialog, which is a focus trap while it is open.
+    if (!reachable() || _context->behindOverlay(*this)) {
         return;
     }
     if (QQuickItem* const target = focusTarget()) {

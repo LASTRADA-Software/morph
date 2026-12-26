@@ -8,14 +8,6 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
-    // Fires @p name for a plain Return or Enter; leaves one with modifiers unaccepted.
-    function pressOn(event: var, name: string) {
-        if (root.plainKey(event))
-            root.fire(name, undefined)
-        else
-            event.accepted = false
-    }
-
     property string title: ""
     property string text: ""
     property string icon: ""
@@ -46,40 +38,42 @@ MorphWidget {
             Layout.alignment: Qt.AlignHCenter
             visible: root.icon !== "" && root.iconSource === ""
             text: root.icon
+            color: root.scheme.muted
             font.pixelSize: Theme.unitHeight * 2
         }
 
         Label {
             textFormat: Text.PlainText
             font: Theme.strongFont
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
             text: root.title
+            color: root.scheme.text
+            wrapMode: Text.Wrap
         }
 
         Label {
             textFormat: Text.PlainText
             font: Theme.bodyFont
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
             visible: root.text !== ""
             text: root.text
             color: root.scheme.muted
             wrapMode: Text.Wrap
         }
 
-        Button {
-            id: action
-            font: Theme.controlFontOf(Font.Normal)
+        MorphSmallButton {
             objectName: "action"
-            contentItem: MorphPlainContent {
-                control: action
-            }
+            owner: root
+            scheme: root.scheme
+            ghost: false
+            leftPadding: Theme.spaceOf(3)
+            rightPadding: Theme.spaceOf(3)
             Layout.alignment: Qt.AlignHCenter
             visible: root.actionLabel !== ""
             text: root.actionLabel
             onClicked: root.fire("action", undefined)
-            // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
-            Keys.onReturnPressed: event => root.pressOn(event, "action")
-            Keys.onEnterPressed: event => root.pressOn(event, "action")
         }
     }
 }

@@ -611,10 +611,12 @@ TEST_CASE("table over the bridge: exactly the arrived rows update, without polli
     REQUIRE(loaded.size() == 20);
     REQUIRE(client.pumpUntil([&] { return !events.empty(); }));
 
-    // 4. The plan asks for the arrived keys and the one held run's probe.
+    // 4. The plan asks for the arrived keys and the first key of each page held, which tells whether its rows moved.
     std::vector<RowId> expected = loaded;
-    if (std::ranges::find(expected, RowId{std::int64_t{1}}) == expected.end()) {
-        expected.emplace_back(std::int64_t{1});
+    for (RowId const& first : {RowId{std::int64_t{1}}, RowId{std::int64_t{201}}}) {
+        if (std::ranges::find(expected, first) == expected.end()) {
+            expected.push_back(first);
+        }
     }
     auto const plan = window.refresh(events.front());
     REQUIRE(plan.kind == morph::table::Refresh::Rows);
@@ -624,7 +626,7 @@ TEST_CASE("table over the bridge: exactly the arrived rows update, without polli
     CHECK(client.channel->pageRequests == 2);
     CHECK(client.channel->keyedRequests == 1);
 
-    // 5. Exactly the arrived rows (and the probe's row) are patched.
+    // 5. Exactly the arrived rows (and the pages' first rows) are patched.
     auto const replaced = window.patch(plan.rows, std::move(*reply));
     std::vector<std::int64_t> rows;
     for (auto const& key : expected) {

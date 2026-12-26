@@ -16,10 +16,7 @@ MorphWidget {
 
     // Fires @p name for a plain Return or Enter; leaves one with modifiers unaccepted.
     function pressOn(event: var, name: string) {
-        if (root.plainKey(event))
-            root.fire(name, undefined)
-        else
-            event.accepted = false
+        root.enterPresses(event, () => root.fire(name, undefined))
     }
 
     property int tone: 0
@@ -120,6 +117,9 @@ MorphWidget {
 
         Label {
             objectName: "message"
+            // Its text is markup while it has runs; it is read as the characters it shows.
+            Accessible.role: Accessible.StaticText
+            Accessible.name: root.link && !root.runs.some(run => run.action) ? root.text + " " + root.actionLabel : root.text
             textFormat: root.messageRuns.length > 0 ? Text.RichText : Text.PlainText
             font: Theme.bodyFont
             color: root.tone === 0 ? root.scheme.text : root.toneOf(root.tone)
@@ -161,24 +161,26 @@ MorphWidget {
                 focused: action.visualFocus
             }
             onClicked: root.fire("action", undefined)
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => event.accepted = root.takeOwnChord(event)
             // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
             Keys.onReturnPressed: event => root.pressOn(event, "action")
             Keys.onEnterPressed: event => root.pressOn(event, "action")
         }
 
-        ToolButton {
+        MorphSmallButton {
             font: Theme.bodyFont
             objectName: "dismiss"
+            owner: root
+            scheme: root.scheme
             visible: root.dismissible
             icon.source: Theme.iconSource("close")
             icon.color: "transparent"
             text: icon.source.toString() !== "" ? "" : "×"
+            Accessible.name: "Close"
             Layout.row: 0
             Layout.column: 3
             onClicked: root.fire("dismiss", undefined)
-            // A plain Return or Enter presses it, as Space does; one with modifiers goes on to the ancestors' chords.
-            Keys.onReturnPressed: event => root.pressOn(event, "dismiss")
-            Keys.onEnterPressed: event => root.pressOn(event, "dismiss")
         }
     }
 }

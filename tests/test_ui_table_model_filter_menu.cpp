@@ -795,3 +795,62 @@ TEST_CASE("filter menu: a group's values are pooled and the match line builds th
     CHECK(elementValue(*screen, "t", "viewCount") == "3");
     CHECK(morph::ui::testing::rowOrder(h) == "1 2 3");
 }
+
+// Mutation: the request without `utcOffsetMinutes` (the days listed are UTC days, not those the cells show).
+TEST_CASE("filter menu: a date-time column's days are asked for in the zone its cells are shown in",
+          "[ui][table][config]") {
+    TableHarness h;
+    morph::ui::FormatContext zoned = *h.session.sharedFormatting();
+    zoned.utcOffsetMinutes = 120;
+    h.session.setFormatting(std::move(zoned));
+    table::TableDescription description = samplesDescription(5);
+    description.columns.at(1).info.kind = table::ColumnKind::DateTime;
+    description.columns.at(2).info.kind = table::ColumnKind::Date;
+    auto const screen = mountDescribed(h, description);
+    int const table = h.backend.all("Table").front();
+    clickFilter(h, table, 1);
+    REQUIRE(lastQuery(h).distinct.has_value());
+    CHECK(lastQuery(h).distinct->bucket == table::DateBucket::Year);
+    CHECK(lastQuery(h).distinct->utcOffsetMinutes == 120);
+    // A date has no zone.
+    clickFilter(h, table, 2);
+    REQUIRE(lastQuery(h).distinct.has_value());
+    REQUIRE(lastQuery(h).distinct->column == description.columns.at(2).info.id);
+    CHECK_FALSE(lastQuery(h).distinct->utcOffsetMinutes.has_value());
+}
+
+// Mutation: the source made for the new unit put in use before it has its rows (its column reads as text, the number
+// condition does not compile and every row is shown under a header that still says it is filtered).
+TEST_CASE("rows table: a number filter holds when a change of the rows brings a unit not seen before",
+          "[ui][table][config]") {
+    TableHarness h;
+    auto const screen = h.mount(R"({"vocab":"ui/1","id":"weights",
+        "state":{"items":{"init":{"lit":[{"id":1,"m":{"num":3,"den":1,"dp":0,"unit":"kg"}},
+                                         {"id":2,"m":{"num":9,"den":1,"dp":0,"unit":"kg"}}]}}},
+        "view":{"kind":"column","children":[
+            {"kind":"table","id":"t","testId":"t","rows":{"ref":"items"},"key":{"row":"id"},
+             "columns":[{"id":"id","label":"Id"},{"id":"m","label":"Mass","filterable":true}]},
+            {"kind":"button","testId":"refetch","label":"Refetch","onClick":[{"set":"items","value":{"lit":[
+                {"id":1,"m":{"num":3,"den":1,"dp":0,"unit":"kg"}},{"id":2,"m":{"num":9,"den":1,"dp":0,"unit":"kg"}},
+                {"id":3,"m":{"num":7,"den":1,"dp":0,"unit":"kg"}},
+                {"id":4,"m":{"num":20,"den":1,"dp":0,"unit":"g"}}]}}]}]}})");
+    int const table = h.byTestId("Table", "t");
+    auto const shownIds = [&h, table] {
+        std::vector<std::string> ids;
+        for (int const row : h.backend.children(table)) {
+            ids.push_back(h.backend.prop(h.backend.children(row).at(0), "text"));
+        }
+        return ids;
+    };
+    clickFilter(h, table, 1);
+    chooseOption(h, "table_filter_op_1", ">");
+    typeInto(h, "table_filter_operand_1", "5");
+    pressButton(h, "table_filter_apply");
+    h.settle();
+    REQUIRE(shownIds() == std::vector<std::string>{"2"});
+
+    h.backend.click(h.byTestId("Button", "refetch"));
+    h.settle();
+    // The new unit is not one the screen can compare with the others, so its row stays out.
+    CHECK(shownIds() == std::vector<std::string>{"2", "3"});
+}

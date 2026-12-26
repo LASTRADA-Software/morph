@@ -11,6 +11,7 @@
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/logger.hpp>
+#include <morph/core/wire.hpp>
 #include <morph/ui/queueing_dispatcher.hpp>
 #include <optional>
 #include <stdexcept>
@@ -527,4 +528,38 @@ TEST_CASE("QueueingDispatcher never sends a held call for another principal than
         rig.replay();
         CHECK(rig.scripted.calls.size() == 2);
     }
+}
+
+// Mutation: hold only what the connection failed (a server that is only busy at the moment loses the change).
+TEST_CASE("QueueingDispatcher keeps a call the server refused before running it, and the calls behind it",
+          "[ui][offline]") {
+    auto const refused = [](Rig& rig, std::size_t index, std::string const& message) {
+        rig.scripted.calls.at(index).answered = true;
+        rig.scripted.calls.at(index).promise.reject(morph::wire::executeFailure(morph::wire::makeErr(message)));
+        rig.owner.runAll();
+    };
+    for (std::string const message : {"server busy", "rate limited", "server shutting down"}) {
+        CAPTURE(message);
+        Rig rig;
+        auto const first = rig.send("MoveTaskPosition");
+        rig.unreachable(0);
+        auto const second = rig.send("AddComment");
+        rig.replay();
+        refused(rig, 1, message);
+        CHECK(rig.queueing.held() == 2);
+        CHECK(rig.scripted.calls.size() == 2);
+        CHECK_FALSE(first->failure.has_value());
+        rig.replay();
+        REQUIRE(rig.scripted.calls.size() == 3);
+        rig.reply(2, "1");
+        rig.reply(3, "2");
+        CHECK(first->reply == "1");
+        CHECK(second->reply == "2");
+    }
+    // Any other failure is an answer to the call.
+    Rig rig;
+    auto const sent = rig.send("MoveTaskPosition");
+    refused(rig, 0, "the task is gone");
+    CHECK(sent->failure == "the task is gone");
+    CHECK(rig.queueing.held() == 0);
 }

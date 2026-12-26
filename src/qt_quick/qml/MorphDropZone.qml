@@ -22,6 +22,10 @@ MorphWidget {
     }
 
     implicitWidth: column.implicitWidth + 2 * Theme.unitWidth
+    needWidth: column.Layout.minimumWidth
+    haveWidth: column.width
+    contentMinimumWidth: root.needWidth >= 0 ? root.needWidth + 2 * Theme.unitWidth : -1
+    overflowKind: "dropZone"
     implicitHeight: column.implicitHeight + Theme.unitHeight
 
     Rectangle {

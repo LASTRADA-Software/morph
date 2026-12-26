@@ -37,6 +37,7 @@ struct Recorder final : morph::backend::IEnvelopeService {
     ConnectionId seenCid = 12345;
     std::vector<ConnectionId> closed;
     bool throwOnClose = false;
+    bool throwOnBound = false;
 
     [[nodiscard]] bool serves(std::string_view kind) const override { return kind == "seam"; }
     [[nodiscard]] std::string handle(wire::Envelope const& request,
@@ -59,6 +60,9 @@ struct Recorder final : morph::backend::IEnvelopeService {
         std::scoped_lock const lock{mutex};
         ++boundCount;
         weak = server;
+        if (throwOnBound) {
+            throw std::runtime_error{"a service failed while it was bound"};
+        }
     }
     void connectionClosed(ConnectionId cid) override {
         std::scoped_lock const lock{mutex};
@@ -159,4 +163,24 @@ TEST_CASE("a_throwing_connectionClosed_does_not_stop_the_close", "[chat][seams]"
     auto const second = rig.server->openConnection();
     rig.ask(second);
     CHECK(rig.service->seenCid == second);
+}
+
+// Mutation: let what a service's `bound` throws end the loop (the second service never has its server, and the request
+// is answered with an error).
+TEST_CASE("a_service_that_throws_when_bound_leaves_the_others_bound", "[chat][seams]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const throwing = std::make_shared<Recorder>();
+    throwing->throwOnBound = true;
+    auto const second = std::make_shared<Recorder>();
+    morph::backend::ServerConfig config;
+    config.services.push_back(throwing);
+    config.services.push_back(second);
+    auto const server = std::make_shared<RemoteServer>(pool, morph::session::allowAllAuthorizer(), std::move(config));
+    wire::Envelope env;
+    env.kind = "seam";
+    env.callId = 1;
+    CHECK(wire::decode(server->handleInline(wire::encode(env), 0)).kind == "ok");
+    CHECK(throwing->boundCount == 1);
+    CHECK(second->boundCount == 1);
+    CHECK(second->weak.lock() == server);
 }

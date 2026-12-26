@@ -377,10 +377,11 @@ bool waitUntil(std::function<bool()> const& done, std::chrono::milliseconds budg
 }  // namespace
 
 TEST_CASE("table over the bridge: a level's layout is the cache's", "[net][tables][levels]") {
-    bench::WideTableModel::recipeGate().hold();
     bench::WideTableModel::configure(
         {.rows = 2'000, .columns = 300, .seed = 7, .loadDelay = {}, .recipePreloaded = 0.0},
         {.rows = 1'000, .columns = 30, .seed = 7, .loadDelay = {}, .recipePreloaded = 0.0});
+    // After `configure`, which gives each configuration a gate of its own.
+    bench::WideTableModel::recipeGate().hold();
     ViewServer const server;
     Client extended{server.url, "extended"};
     Client alice{server.url, "alice"};

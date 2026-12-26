@@ -440,3 +440,25 @@ TEST_CASE("TimeoutScheduler: a delay past the clock's range never fires", "[time
     std::this_thread::sleep_for(50ms);
     CHECK(fired.load() == 0);
 }
+
+// Mutation: read the loop before `closed` in the queued cancel (AddressSanitizer reports the freed `IoLoop`).
+TEST_CASE("TimeoutScheduler: a cancel queued behind the one that drops the last reference touches nothing",
+          "[timeout_scheduler]") {
+    auto scheduler = std::make_shared<TimeoutScheduler>();
+    std::weak_ptr<TimeoutScheduler> const alive{scheduler};
+    std::atomic<bool> blocked{false};
+    std::atomic<bool> go{false};
+    scheduler->schedule(0ms, [&] {
+        blocked = true;
+        static_cast<void>(waitFor([&] { return go.load(); }));
+    });
+    REQUIRE(waitFor([&] { return blocked.load(); }));
+    // The armed entry holds the scheduler; both cancels are queued on the loop it owns before either runs.
+    auto const held = scheduler->schedule(std::chrono::hours{1}, [scheduler] { static_cast<void>(scheduler.get()); });
+    auto const other = scheduler->schedule(std::chrono::hours{1}, [] {});
+    scheduler->cancel(held);
+    scheduler->cancel(other);
+    scheduler.reset();
+    go = true;
+    CHECK(waitFor([&] { return alive.expired(); }));
+}

@@ -635,9 +635,11 @@ private:
     /// its text; an id or reference of another principal is `not found`, like one that does not exist.
     /// @param request    The envelope; its body is a `FileRequest`.
     /// @param authorizer The server's authoriser.
+    /// @param cid        The connection it came on; 0 for none.
     /// @return The reply: a `FileReply`, or `err`.
     [[nodiscard]] ::morph::wire::Envelope file(::morph::wire::Envelope const& request,
-                                               ::morph::session::IAuthorizer const& authorizer) const;
+                                               ::morph::session::IAuthorizer const& authorizer,
+                                               ::morph::backend::ConnectionId cid);
 
     /// @brief Answers a `ui-catalog` and logs the outcome at debug.
     /// @param request    The envelope.
@@ -688,6 +690,8 @@ private:
     std::shared_ptr<IFileStore> _files;
     /// The principal each open connection with a session speaks as. Server strand only.
     std::map<::morph::backend::ConnectionId, std::string> _sessions;
+    /// The uploads and files of each connection that speaks as nobody. Server strand only.
+    std::map<::morph::backend::ConnectionId, std::vector<std::string>> _visitorFiles;
     /// How many open sessions each principal has; a principal with none is absent. Server strand only.
     std::map<std::string, std::size_t, std::less<>> _openSessions;
 };

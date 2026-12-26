@@ -13,7 +13,9 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <functional>
 #include <morph/ui/theme.hpp>
 #include <optional>
 #include <string>
@@ -78,7 +80,7 @@ QVariantList menuEntries(std::vector<ui::MenuEntry> const& entries) {
         list.append(QVariantMap{
             {QStringLiteral("label"), toQString(entry.label)},
             {QStringLiteral("icon"), toQString(entry.icon)},
-            {QStringLiteral("keys"), toQString(entry.keys)},
+            {QStringLiteral("keys"), chordText(entry.keys)},
             {QStringLiteral("checked"), checked},
             {QStringLiteral("enabled"), entry.enabled},
             {QStringLiteral("items"), menuEntries(entry.items)},
@@ -155,7 +157,8 @@ bool choosable(std::vector<ui::MenuEntry> const& entries, std::vector<std::size_
     std::vector<ui::MenuEntry> const* level = &entries;
     for (std::size_t depth = 0; depth < path.size(); ++depth) {
         std::size_t const index = path.at(depth);
-        if (index >= level->size() || !level->at(index).enabled || level->at(index).separator) {
+        if (index >= level->size() || !level->at(index).enabled || level->at(index).separator ||
+            level->at(index).heading) {
             return false;
         }
         ui::MenuEntry const& entry = level->at(index);
@@ -221,7 +224,7 @@ void MenuImpl::setOnActivate(std::function<void(std::vector<std::size_t>)> onAct
             }
             path.push_back(static_cast<std::size_t>(value));
         }
-        if (choosable(_entries, path) && onActivate) {
+        if (reachable() && choosable(_entries, path) && onActivate) {
             onActivate(std::move(path));
         }
     });
@@ -325,12 +328,25 @@ std::string BadgeImpl::shownText() const { return toUtf8(read("text").toString()
 ProgressImpl::ProgressImpl(Context& context, ui::ContainerWidget* parent)
     : ItemWidget{context, QStringLiteral("MorphProgress"), parent} {}
 
-void ProgressImpl::setValue(std::optional<double> value) { write("value", value ? *value : -1.0); }
+void ProgressImpl::setValue(std::optional<double> value) {
+    // -1 stands for no value, so a value is held to the bar's range; one that is no number shows an empty bar.
+    double shown = -1.0;
+    if (value) {
+        shown = std::isnan(*value) ? 0.0 : std::clamp(*value, 0.0, 1.0);
+    }
+    write("value", shown);
+}
 
 void ProgressImpl::setLabel(std::string_view label) { write("label", toQString(label)); }
 
 ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
     : ItemWidget{context, QStringLiteral("MorphImage"), parent} {
+    relay().on(QStringLiteral("click"), [this](QVariant const&) {
+        // A copy: the handler may destroy this widget, and with it the stored handler.
+        if (auto const onClick = _onClick) {
+            onClick();
+        }
+    });
     relay().on(QStringLiteral("press"), [this](QVariant const& point) { pressed(point); });
     relay().on(QStringLiteral("region"), [this](QVariant const& regionId) {
         // A copy: the handler may destroy this widget, and with it the stored handler.
@@ -418,6 +434,16 @@ void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
 }
 
 void ImageImpl::setSelectedRegion(std::string_view regionId) { write("selectedRegion", toQString(regionId)); }
+
+void ImageImpl::setOnRegion(std::function<void(std::string)> onRegion) {
+    _onRegion = std::move(onRegion);
+    write("regionsPressable", static_cast<bool>(_onRegion));
+}
+
+void ImageImpl::setOnClick(ui::Action onClick) {
+    _onClick = std::move(onClick);
+    write("clickable", static_cast<bool>(_onClick));
+}
 
 std::string ImageImpl::shownText() const { return toUtf8(read("alt").toString()); }
 

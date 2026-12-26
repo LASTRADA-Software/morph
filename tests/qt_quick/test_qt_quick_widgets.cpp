@@ -1141,10 +1141,12 @@ TEST_CASE("qt_quick widgets: a colour input refuses text that is not a colour an
     CHECK(base(*input).shownText() == "#ff0000");
     CHECK(item.property("refusal").toString().isEmpty());
 
-    auto const refusals = itemsNamed(item, QStringLiteral("refusal"));
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    // It reads as the field's own message.
+    auto const refusals = itemsNamed(item, QStringLiteral("messages"));
     REQUIRE(refusals.size() == 1);
     QQuickItem const* const refusal = refusals.front();
-    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    CHECK(refusal->property("text").toString() == QStringLiteral("not a colour: `#12`"));
     CHECK(events.size() == 1);
     CHECK(item.property("refusal").toString() == QStringLiteral("not a colour: `#12`"));
     CHECK(refusal->isVisible());
@@ -4698,4 +4700,33 @@ TEST_CASE("qt_quick widgets: Return on a menu bar entry chooses it", "[qt_quick]
     scene.key(Qt::Key_Return);
     scene.settle();
     CHECK(paths == std::vector<std::vector<std::size_t>>{{1}});
+}
+
+// Mutation (QML): the area without the Flickable it scrolls in (the end of the line runs past the field and stays
+// there while the caret is at it).
+TEST_CASE("qt_quick widgets: a multi-line input without wrapping scrolls sideways to its caret", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(column.get(), ui::TextInputMode::Multiline);
+    input->setLayout({.width = ui::Sizing::fixed(12), .height = {}});
+    input->setWrap(false);
+    input->setText(std::string(120, 'x'));
+    scene.settle();
+    auto* const view = Scene::itemOf(*input).findChild<QQuickItem*>(QStringLiteral("textView"));
+    REQUIRE(view != nullptr);
+    QQuickItem const& editor = Scene::controlOf(*input);
+    CHECK(view->property("contentWidth").toReal() > view->width());
+    CHECK(view->property("contentX").toReal() == 0);
+    input->focus();
+    scene.key(Qt::Key_End);
+    scene.settle();
+    REQUIRE(editor.property("cursorPosition").toInt() == 120);
+    CHECK(view->property("contentX").toReal() > 0);
+    QRectF const caret = editor.property("cursorRectangle").toRectF();
+    qreal const shownAt = editor.mapToItem(view, caret.topLeft()).x();
+    CHECK(shownAt >= 0);
+    CHECK(shownAt <= view->width());
+    scene.key(Qt::Key_Home);
+    scene.settle();
+    CHECK(editor.mapToItem(view, editor.property("cursorRectangle").toRectF().topLeft()).x() >= 0);
 }

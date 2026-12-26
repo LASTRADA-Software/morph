@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -556,7 +557,7 @@ TEST_CASE("A keyed call re-attaches a binding whose reconnect rebind failed", "[
 
 // ── A backend switch while an attach is in flight ────────────────────────────
 
-TEST_CASE("Bridge::switchBackend leaves an attach in flight on an unattached handler with nothing to reject",
+TEST_CASE("Bridge::switchBackend makes the attach in flight on an unattached handler on the new backend",
           "[bridge][bind][switch]") {
     Rig rig;
     BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
@@ -566,7 +567,8 @@ TEST_CASE("Bridge::switchBackend leaves an attach in flight on an unattached han
     auto next = std::make_unique<GateBackend>(rig.pool);
     next->bindMode = Reply::Inline;
     rig.bridge->switchBackend(std::move(next));
-    REQUIRE_FALSE(handler.isBound());
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return handler.isBound(); }));
+    REQUIRE(handler.binding()->primary == "1");
 }
 
 TEST_CASE("Bridge::switchBackend rejects the keyed call whose re-attach was still in flight",
@@ -911,4 +913,214 @@ TEST_CASE("Bridge: a call made after the session changed runs under the new sess
 
     REQUIRE(pumpOwnerUntil(rig.owner, [&] { return !seen.empty(); }));
     CHECK(seen == "bob");
+}
+
+// ── An attach a connection took with it ──────────────────────────────────────
+
+namespace {
+
+std::string primaryOf(BridgeHandler<BbpModel, AllowShared> const& handler) { return handler.binding()->primary; }
+
+}  // namespace
+
+// Mutation: keep the key of an attach in its reply's closure alone (the switch finds nothing to bind, and the handler
+// stays unbound).
+TEST_CASE("An attach in flight when the backend is switched is made on the new one", "[bridge][bind][switch]") {
+    Rig rig;
+    BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
+    SECTION("the first attach") {}
+    SECTION("a re-point") {
+        rig.gate->bindMode = Reply::Inline;
+        handler.attach(5);
+        REQUIRE(handler.isBound());
+        rig.gate->bindMode = Reply::Hold;
+    }
+    handler.attach(6);
+    REQUIRE(rig.gate->heldBinds() == 1);
+    auto next = std::make_unique<GateBackend>(rig.pool);
+    next->bindMode = Reply::Inline;
+    rig.bridge->switchBackend(std::move(next));
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return handler.isBound(); }));
+    CHECK(primaryOf(handler) == "6");
+}
+
+// Mutation: forget the key when its bind fails (the reconnect skips the handler for good).
+TEST_CASE("An attach refused because the connection was down is made after the reconnect",
+          "[bridge][bind][reconnect]") {
+    Rig rig;
+    BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
+    handler.attach(5);
+    rig.gate->rejectBind(std::make_exception_ptr(morph::backend::DisconnectedError{}));
+    rig.owner.runFor(std::chrono::milliseconds{5});
+    REQUIRE_FALSE(handler.isBound());
+
+    rig.gate->bindMode = Reply::Inline;
+    rig.gate->fireReconnect();
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return handler.isBound(); }));
+    CHECK(primaryOf(handler) == "5");
+}
+
+// Mutation: re-bind the published key alone (the attach to the other key is dropped, and calls run on the old record).
+TEST_CASE("A reconnect that overtakes a re-point binds the key the handler was asked to move to",
+          "[bridge][bind][reconnect]") {
+    Rig rig;
+    rig.gate->bindMode = Reply::Inline;
+    BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
+    handler.attach(5);
+    rig.gate->bindMode = Reply::Hold;
+    handler.attach(6);
+    REQUIRE(rig.gate->heldBinds() == 1);
+    rig.gate->bindMode = Reply::Inline;
+    rig.gate->fireReconnect();
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return primaryOf(handler) == "6"; }));
+    CHECK(handler.isBound());
+}
+
+// Mutation: keep asking for a refused key instead of the one the handler holds.
+TEST_CASE("A re-point the server refuses after a reconnect leaves the handler on the key it held",
+          "[bridge][bind][reconnect]") {
+    Rig rig;
+    rig.gate->bindMode = Reply::Inline;
+    BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
+    handler.attach(5);
+    rig.gate->bindMode = Reply::Hold;
+    handler.attach(6);
+    rig.gate->fireReconnect();
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return rig.gate->heldBinds() == 2; }));
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    auto const stash = rig.gate->bindStash();
+    stash->erase(stash->begin());  // the reply the old connection never delivers
+    rig.gate->bindMode = Reply::Inline;
+    rig.gate->rejectBind("attach failed: unauthorized");
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return handler.isBound(); }));
+    CHECK(primaryOf(handler) == "5");
+}
+
+// Mutation: deregister the id the re-point gives up as well (the instance is released twice, under the other handler).
+TEST_CASE("Destroying a handler whose re-point is in flight releases its old instance once",
+          "[bridge][bind][teardown]") {
+    Rig rig;
+    rig.gate->bindMode = Reply::Inline;
+    BridgeHandler<BbpModel, AllowShared> stays{*rig.bridge, &rig.owner};
+    stays.attach(5);
+    auto leaves = std::make_unique<BridgeHandler<BbpModel, AllowShared>>(*rig.bridge, &rig.owner);
+    leaves->attach(5);
+    REQUIRE(stays.binding()->currentId.load() == leaves->binding()->currentId.load());
+    rig.gate->bindMode = Reply::Hold;
+    leaves->attach(6);
+    REQUIRE(rig.gate->heldBinds() == 1);
+    leaves.reset();
+    rig.gate->resolveBind();
+    rig.owner.runFor(std::chrono::milliseconds{5});
+
+    std::atomic<int> result{-1};
+    stays.execute(BbpPlain{.value = 3})
+        .then([&](const BbpValue& val) { result.store(val.value); })
+        .onError([&](const std::exception_ptr&) { result.store(-2); });
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return result.load() != -1; }));
+    CHECK(result.load() == 3);
+}
+
+// Mutation: keep the failure for every later call (the handler answers "too many models" until the next reconnect).
+TEST_CASE("A call after a bind refused for a passing condition binds again", "[bridge][bind]") {
+    Rig rig;
+    BridgeHandler<BbpModel> handler{*rig.bridge, &rig.owner};
+    REQUIRE(rig.gate->heldBinds() == 1);
+    std::string const reason = GENERATE("register failed: too many models", "register failed: rate limited");
+    rig.gate->rejectBind(reason);
+    rig.owner.runFor(std::chrono::milliseconds{5});
+    REQUIRE_FALSE(handler.isBound());
+
+    rig.gate->bindMode = Reply::Inline;
+    std::atomic<int> result{-1};
+    handler.execute(BbpPlain{.value = 8}).then([&](const BbpValue& val) { result.store(val.value); });
+    CHECK(pumpOwnerUntil(rig.owner, [&] { return result.load() == 8; }));
+}
+
+// Mutation: wait for the posted reconnect task (the call is sent on the new connection with the old one's id).
+TEST_CASE("A call made before the reconnect task has run waits for the new instance", "[bridge][bind][reconnect]") {
+    Rig rig;
+    rig.gate->bindMode = Reply::Inline;
+    rig.gate->reconnects = 0;
+    // Installed again, so the bridge starts counting from here.
+    BridgeHandler<BbpModel> handler{*rig.bridge, &rig.owner};
+    auto next = std::make_unique<GateBackend>(rig.pool);
+    next->bindMode = Reply::Inline;
+    next->reconnects = 0;
+    auto* const gate = next.get();
+    rig.bridge->switchBackend(std::move(next));
+    auto const old = handler.binding()->currentId.load();
+    REQUIRE(old != 0);
+
+    gate->reconnects = 1;
+    gate->fireReconnect();  // posted, not run
+    gate->bindMode = Reply::Hold;
+    std::atomic<int> result{-1};
+    handler.execute(BbpPlain{.value = 4}).then([&](const BbpValue& val) { result.store(val.value); });
+    REQUIRE(gate->heldBinds() == 1);
+    CHECK(handler.binding()->currentId.load() == 0);
+    rig.owner.runFor(std::chrono::milliseconds{5});
+    CHECK(gate->heldBinds() == 1);  // the task finds its reconnect handled
+    gate->resolveBind();
+    CHECK(pumpOwnerUntil(rig.owner, [&] { return result.load() == 4; }));
+    CHECK(handler.binding()->currentId.load() != old);
+}
+
+// Mutation: make the anonymous instance under the binding's key (a new record is journalled as the old one).
+TEST_CASE("A create after a refused re-bind runs under no key, and takes the one its result names",
+          "[bridge][bind][reconnect]") {
+    Rig rig;
+    rig.gate->bindMode = Reply::Inline;
+    rig.gate->promoteMode = Reply::Inline;
+    BridgeHandler<BbpModel, AllowShared> handler{*rig.bridge, &rig.owner};
+    handler.attach(5);
+    rig.gate->bindMode = Reply::Throw;
+    rig.gate->fireReconnect();
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return !handler.isBound(); }));
+    REQUIRE(primaryOf(handler) == "5");
+
+    rig.gate->bindMode = Reply::Hold;
+    std::atomic<std::int64_t> made{0};
+    handler.execute(BbpMake{}).then([&](const BbpMade& val) { made.store(val.id); });
+    REQUIRE(rig.gate->heldBinds() == 1);
+    rig.gate->resolveBind();
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return handler.isBound(); }));
+    CHECK(primaryOf(handler) != "5");
+    REQUIRE(pumpOwnerUntil(rig.owner, [&] { return made.load() == 4242; }));
+    CHECK(pumpOwnerUntil(rig.owner, [&] { return primaryOf(handler) == "4242"; }));
+}
+
+// Mutation: walk `_handlers` itself (the factory's handler grows the vector under the loop, and is dropped from it).
+TEST_CASE("Bridge::switchBackend moves a handler that a model's factory makes during the switch",
+          "[bridge][bind][switch]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), owner};
+    std::vector<std::unique_ptr<BridgeHandler<BbpModel>>> made;
+    bool making = false;
+    auto binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->typeId = "BBP_Model";
+    binding->modelFactory = [&] {
+        if (making) {
+            for (int i = 0; i < 16; ++i) {
+                made.push_back(std::make_unique<BridgeHandler<BbpModel>>(bridge, &owner));
+            }
+            making = false;
+        }
+        return morph::model::detail::ModelFactory::create<BbpModel>();
+    };
+    BridgeHandler<BbpModel> const maker{bridge, &owner, binding};
+    BridgeHandler<BbpModel> const after{bridge, &owner};
+    making = true;
+    bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
+    REQUIRE(made.size() == 16);
+    REQUIRE(after.isBound());
+    for (auto const& handler : made) {
+        CHECK(morph::testing::awaitValueOn(owner, handler->execute(BbpPlain{.value = 2})).value == 2);
+    }
+    // Still on the bridge's list: the next switch takes them along.
+    bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
+    for (auto const& handler : made) {
+        CHECK(morph::testing::awaitValueOn(owner, handler->execute(BbpPlain{.value = 2})).value == 2);
+    }
 }

@@ -278,3 +278,36 @@ TEST_CASE("choice: a form with no Choice needs no fetcher; one with a Choice get
     harness.settle();
     CHECK(labels(choice->field("columnId")) == std::vector<std::string>{"Bravo"});
 }
+
+// Mutation: `keepsLoadedChoice` ignored (the loaded reference is blanked, and a commit would remove it).
+TEST_CASE("choice: a session that keeps a loaded choice leaves one its options do not list",
+          "[forms-engine][choice]") {
+    Harness harness;
+    harness.server.optionsWith(geography);
+    auto const form = harness.session("ShipTo", kShipTo, morph::forms::FormSessionOptions{.keepsLoadedChoice = true});
+    form->prefill(R"({"country":9,"city":null})");
+    harness.settle();
+    CHECK(form->field("country").text().peek() == "9");
+    // One the person chose is judged as ever.
+    harness.type(*form, "country", "8");
+    CHECK(form->field("country").text().peek().empty());
+}
+
+// Mutation: `reloadOptions` asking nothing (the reference is blanked by the options fetched before it existed).
+TEST_CASE("choice: options asked for again judge the selection by the new answer", "[forms-engine][choice]") {
+    Harness harness;
+    std::string known = R"([{"id":1,"name":"One"}])";
+    harness.server.optionsWith([&known](auto const& call) {
+        return std::optional<std::string>{call.action == "ListCountries" ? known : "[]"};
+    });
+    auto const form = harness.session("ShipTo", kShipTo);
+    harness.settle();
+    known = R"([{"id":1,"name":"One"},{"id":6,"name":"Six"}])";
+    harness.rt.batch([&] {
+        form->prefill(R"({"country":6,"city":null})");
+        form->reloadOptions();
+    });
+    harness.settle();
+    CHECK(form->field("country").text().peek() == "6");
+    CHECK(labels(form->field("country")) == std::vector<std::string>{"One", "Six"});
+}

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <expected>
 #include <functional>
 #include <map>
@@ -234,10 +235,18 @@ private:
     // What turned the offer off; only an absent model is not reported.
     enum class OffCause : std::uint8_t { Absent, Refused, Unreadable, Transport };
 
-    // Sends one action through the binding, made at the first call; @p onReply gets the reply's JSON, @p failed the
-    // reason and the failure's kind (`detail::defaultErrorKind`).
+    // A failed call: its exception, the exception's own text, and its kind (`detail::defaultErrorKind`).
+    struct Failure {
+        std::exception_ptr error;
+        std::string detail;
+        std::string kind;
+    };
+
+    // A failed call's reason as a person reads it; it logs what it leaves out.
+    [[nodiscard]] std::string worded(std::exception_ptr const& error) const;
+    // Sends one action through the binding, made at the first call; @p onReply gets the reply's JSON.
     void call(std::string_view action, std::string const& body, std::function<void(std::string const&)> onReply,
-              std::function<void(std::string const&, std::string const&)> const& failed);
+              std::function<void(Failure const&)> const& failed);
     void off(OffCause cause, std::string reason);
     void listedNow(CustomScreensListed listed);
 

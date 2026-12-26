@@ -19,7 +19,22 @@ Item {
     readonly property Item slot: slotRow
     readonly property Item toggle: toggleButton
 
+    // The widget the header is a part of, whose own chords come before the toggle's keys; null for none. Untyped, because
+    // a property typed with a type declared in QML refuses an object of an engine other than the newest
+    // (module_types.hpp).
+    property var owner: null
+
     signal toggled
+
+    // Toggles for a plain Return or Enter; one with modifiers goes on to the ancestors' chords.
+    function pressedBy(event: var) {
+        if (root.owner && root.owner.takeOwnChord(event))
+            return
+        if ((event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier)
+            toggleButton.clicked()
+        else
+            event.accepted = false
+    }
 
     implicitWidth: row.implicitWidth
     implicitHeight: root.foldable ? Math.max(Theme.targetHeight, row.implicitHeight) : row.implicitHeight
@@ -46,8 +61,10 @@ Item {
                 a11y["expanded"] = Qt.binding(() => root.open)
             }
         }
-        Keys.onReturnPressed: clicked()
-        Keys.onEnterPressed: clicked()
+        Keys.priority: Keys.BeforeItem
+        Keys.onPressed: event => event.accepted = root.owner !== null && root.owner.takeOwnChord(event)
+        Keys.onReturnPressed: event => root.pressedBy(event)
+        Keys.onEnterPressed: event => root.pressedBy(event)
         onClicked: root.toggled()
     }
 

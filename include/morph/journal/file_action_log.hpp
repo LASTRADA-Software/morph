@@ -306,10 +306,10 @@ private:
                 }
             }
             _carriedIdempotencyKeys = readCarriedKeys();
-            _file = _io.fopen(_path.string(), "a");
+            _file = _io.fopen(::morph::core::utf8Path(_path), "a");
             ::morph::core::positionAtEnd(_file);
             if (_file == nullptr) {
-                throw std::runtime_error("FileActionLog: failed to open " + _path.string());
+                throw std::runtime_error("FileActionLog: failed to open " + ::morph::core::utf8Path(_path));
             }
             _durableEnd = ::morph::core::wideFtell(_file);
             // "a" mode creates the file if it did not already exist -- a fresh
@@ -329,13 +329,14 @@ private:
                 // NOLINTNEXTLINE(cert-err33-c, cppcoreguidelines-owning-memory) — about to rethrow, nothing to report a close failure to
                 std::fclose(_file);
                 _file = nullptr;
-                throw std::runtime_error("FileActionLog: failed to fsync directory after creating " + _path.string());
+                throw std::runtime_error("FileActionLog: failed to fsync directory after creating " +
+                                         ::morph::core::utf8Path(_path));
             }
             if (dirSync == ::morph::core::DirectorySync::unsupported) {
                 ::morph::log::logWarn(
                     "FileActionLog: cannot fsync the directory containing {}; the log's contents are still fsynced, "
                     "but its directory entry is only as durable as this filesystem makes it",
-                    _path.string());
+                    ::morph::core::utf8Path(_path));
             }
         }
 
@@ -361,7 +362,8 @@ private:
             MORPH_ZONE("FileActionLog::append");
             requireOpen("append");
             if (_tornTail) {
-                throw std::runtime_error("FileActionLog::append: refusing to append to " + _path.string() +
+                throw std::runtime_error("FileActionLog::append: refusing to append to " +
+                                         ::morph::core::utf8Path(_path) +
                                          " after a failed write that could not be rolled back; reopen the log to "
                                          "have it repaired");
             }
@@ -373,12 +375,17 @@ private:
             entry.seq = ++_nextSeq;
             auto line = toJson(entry);
             line.push_back('\n');
-            long long const offsetBeforeWrite = ::morph::core::wideFtell(_file);
             if (_io.fwrite(line.data(), line.size(), _file) != line.size()) {
-                // Only this record is rolled back: the ones before it are still
-                // buffered, and the next flush() decides their fate.
-                rollBackAndThrow(offsetBeforeWrite, "append: short write to");
+                // The runtime may have dropped the whole buffer with the write that failed, the records before this
+                // one included, so they are rolled back with it. Their appends returned normally: the next flush()
+                // reports the loss.
+                if (_unflushedEntries) {
+                    notePendingFailure("entries appended before a failed append() were not written");
+                }
+                forgetUnflushed();
+                rollBackAndThrow(_durableEnd, "append: short write to");
             }
+            _unflushedEntries = true;
             if (!entry.idempotencyKey.empty()) {
                 _unflushedIdempotencyKeys.insert(std::move(entry.idempotencyKey));
             }
@@ -409,7 +416,7 @@ private:
                 // but unreadable". Returning {} for the second silently empties the
                 // idempotencyKey dedup set OutboxRelay relies on, turning
                 // at-least-once-plus-dedup into duplicates with no diagnostic.
-                throw std::runtime_error("FileActionLog: cannot read " + _path.string());
+                throw std::runtime_error("FileActionLog: cannot read " + ::morph::core::utf8Path(_path));
             }
             std::vector<std::string> lines;
             std::string line;
@@ -427,7 +434,8 @@ private:
             // would drop the later entries' idempotency keys, and a relayed entry could be written twice. The last
             // line may lack its '\n', which counts one byte more than the file holds.
             if (input.bad() || (!sizeError && consumed < fileSize)) {
-                throw std::runtime_error("FileActionLog: reading " + _path.string() + " stopped before its end");
+                throw std::runtime_error("FileActionLog: reading " + ::morph::core::utf8Path(_path) +
+                                         " stopped before its end");
             }
             // The last line ends in its '\n' when every byte read was counted once.
             bool const lastLineComplete = !sizeError && consumed == fileSize;
@@ -449,8 +457,8 @@ private:
                     // write, wherever it is: tolerating it as the last line would let
                     // the next append push it inside, after which no read succeeds.
                     if (i + 1 == lines.size() && !lastLineComplete) {
-                        ::morph::log::logWarn("FileActionLog: skipping malformed trailing line in " + _path.string() +
-                                              ": " + std::string{exc.what()});
+                        ::morph::log::logWarn("FileActionLog: skipping malformed trailing line in " +
+                                              ::morph::core::utf8Path(_path) + ": " + std::string{exc.what()});
                         break;
                     }
                     throw;
@@ -503,7 +511,7 @@ private:
             // same pre-rotation file (still holding every prior entry), so a
             // failed rotation never leaves the log unusable.
             // NOLINTNEXTLINE(cppcoreguidelines-owning-memory) — mirrors std::fopen's own raw-owning-pointer return; closed in the destructor
-            _file = _io.fopen(_path.string(), "a");
+            _file = _io.fopen(::morph::core::utf8Path(_path), "a");
             ::morph::core::positionAtEnd(_file);
 
             // Two directory mutations just happened -- the seal rename and, on
@@ -526,7 +534,7 @@ private:
                     ::morph::log::logWarn(
                         "FileActionLog::rotate: cannot fsync the directory {}; the log's contents are still fsynced, "
                         "but the rotated directory entries are only as durable as this filesystem makes them",
-                        dir.string());
+                        ::morph::core::utf8Path(dir));
                 }
                 return outcome;
             };
@@ -536,18 +544,19 @@ private:
                 classifyAndWarn(sealedPath.parent_path()) == ::morph::core::DirectorySync::failed;
 
             if (_file == nullptr) {
-                throw std::runtime_error("FileActionLog::rotate: failed to reopen " + _path.string() + " after " +
-                                         (renameError ? "a failed" : "a successful") + " rename to " +
-                                         sealedPath.string());
+                throw std::runtime_error("FileActionLog::rotate: failed to reopen " + ::morph::core::utf8Path(_path) +
+                                         " after " + (renameError ? "a failed" : "a successful") + " rename to " +
+                                         ::morph::core::utf8Path(sealedPath));
             }
             _durableEnd = ::morph::core::wideFtell(_file);
             if (renameError) {
-                throw std::runtime_error("FileActionLog::rotate: failed to rename " + _path.string() + " to " +
-                                         sealedPath.string() + ": " + renameError.message());
+                throw std::runtime_error("FileActionLog::rotate: failed to rename " + ::morph::core::utf8Path(_path) +
+                                         " to " + ::morph::core::utf8Path(sealedPath) + ": " + renameError.message());
             }
             if (dirSyncFailed || sealedDirSyncFailed) {
                 throw std::runtime_error("FileActionLog::rotate: failed to fsync the directory after rotating " +
-                                         _path.string() + " to " + sealedPath.string());
+                                         ::morph::core::utf8Path(_path) + " to " +
+                                         ::morph::core::utf8Path(sealedPath));
             }
         }
 
@@ -563,7 +572,7 @@ private:
                 return {};
             }
             if (!_io.canOpenForRead(file)) {
-                throw std::runtime_error("FileActionLog: cannot read " + file.string());
+                throw std::runtime_error("FileActionLog: cannot read " + ::morph::core::utf8Path(file));
             }
             std::ifstream input{file, std::ios::binary};
             // A read that stops short leaves text without its closing bracket, which the parse below refuses.
@@ -571,7 +580,7 @@ private:
             std::vector<std::string> keys;
             static constexpr glz::opts kStrict{.null_terminated = false};
             if (auto const error = glz::read<kStrict>(keys, text); error) {
-                throw SerializationError{"FileActionLog: " + file.string() +
+                throw SerializationError{"FileActionLog: " + ::morph::core::utf8Path(file) +
                                          " is not a JSON array of keys: " + glz::format_error(error, text)};
             }
             return {std::make_move_iterator(keys.begin()), std::make_move_iterator(keys.end())};
@@ -585,8 +594,8 @@ private:
             if (keys.empty()) {
                 std::filesystem::remove(file, fileError);
                 if (fileError) {
-                    throw std::runtime_error("FileActionLog::rotate: failed to remove " + file.string() + ": " +
-                                             fileError.message());
+                    throw std::runtime_error("FileActionLog::rotate: failed to remove " +
+                                             ::morph::core::utf8Path(file) + ": " + fileError.message());
                 }
                 return;
             }
@@ -598,7 +607,7 @@ private:
             staged += ".tmp";
             bool written = false;
             // NOLINTNEXTLINE(cppcoreguidelines-owning-memory) — closed below
-            if (std::FILE* const handle = _io.fopen(staged.string(), "wb"); handle != nullptr) {
+            if (std::FILE* const handle = _io.fopen(::morph::core::utf8Path(staged), "wb"); handle != nullptr) {
                 written = _io.fwrite(text.data(), text.size(), handle) == text.size() && _io.fflush(handle) == 0 &&
                           _io.fsync(handle) == 0;
                 // Its result is not needed: the fsync above has already either made the bytes durable or reported
@@ -613,7 +622,7 @@ private:
                 std::error_code ignored;
                 std::filesystem::remove(staged, ignored);
                 throw std::runtime_error("FileActionLog::rotate: failed to write the carried idempotency keys to " +
-                                         file.string());
+                                         ::morph::core::utf8Path(file));
             }
         }
 
@@ -632,18 +641,24 @@ private:
         /// offset was confirmed to anyone.
         void makeDurableOrRollBack(std::string_view operation) {
             if (_io.fflush(_file) != 0) {
-                _unflushedIdempotencyKeys.clear();
+                forgetUnflushed();
                 rollBackAndThrow(_durableEnd, std::string{operation} + ": failed to flush");
             }
             if (_io.fsync(_file) != 0) {
-                _unflushedIdempotencyKeys.clear();
+                forgetUnflushed();
                 rollBackAndThrow(_durableEnd, std::string{operation} + ": failed to fsync");
             }
             _durableEnd = ::morph::core::wideFtell(_file);
             for (const auto& key : _unflushedIdempotencyKeys) {
                 _seenIdempotencyKeys.insert(key);
             }
+            forgetUnflushed();
+        }
+
+        /// Forgets what was appended since the last successful `flush()`: it is durable now, or it was rolled back.
+        void forgetUnflushed() noexcept {
             _unflushedIdempotencyKeys.clear();
+            _unflushedEntries = false;
         }
 
         /// Truncates the file back to @p offset after a failed write, flush or
@@ -661,7 +676,7 @@ private:
             if (::morph::core::rollBackShortWrite(_io, _file, _path, offset) == ::morph::core::RollBack::torn) {
                 _tornTail = true;
             }
-            throw std::runtime_error("FileActionLog::" + what + " " + _path.string());
+            throw std::runtime_error("FileActionLog::" + what + " " + ::morph::core::utf8Path(_path));
         }
 
         /// Keeps the first failure the next `flush()` must report.
@@ -676,7 +691,8 @@ private:
         /// dangling, so every entry point has to say so instead of dereferencing it.
         void requireOpen(std::string_view what) const {
             if (_file == nullptr) {
-                throw std::runtime_error("FileActionLog::" + std::string{what} + ": " + _path.string() +
+                throw std::runtime_error("FileActionLog::" + std::string{what} + ": " +
+                                         ::morph::core::utf8Path(_path) +
                                          " is not open (a previous rotate() failed to reopen it)");
             }
         }
@@ -702,9 +718,10 @@ private:
         /// `_seenIdempotencyKeys` on success, discarded on failure so the
         /// corresponding rows stay retryable.
         std::unordered_set<std::string> _unflushedIdempotencyKeys;
-        /// The first failure since the last `flush()` that the next `flush()`
-        /// must report: a posted append that failed, or entries a failed
-        /// `rotate()` rolled back.
+        /// Whether an entry, with a key or without, was appended since the last successful `flush()`.
+        bool _unflushedEntries = false;
+        /// The first failure since the last `flush()` that the next `flush()` must report: a posted append that
+        /// failed, or entries a failed `append()` or `rotate()` rolled back.
         std::string _pendingFailure;
     };
 

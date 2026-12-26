@@ -42,6 +42,13 @@ struct ChatConfig;
 using ChatDocumentSource = std::function<void(session::Context const&, std::string const&,
                                               std::function<void(std::expected<ChatScreenSource, std::string>)>)>;
 
+/// @brief Checks a draft a turn's request carries, which is text from the client, against the screen it is based on.
+///
+/// Called on the turn's worker with the turn's session, the base screen's id and the draft's JSON text, and answers
+/// through the callback, from any thread, exactly once: nothing for a draft the person may use, or why it is refused.
+using ChatDraftCheck = std::function<void(session::Context const&, std::string const&, std::string const&,
+                                          std::function<void(std::optional<std::string>)>)>;
+
 /// @brief What an assistant is told about how to behave, before the screen's context.
 inline constexpr std::string_view kDefaultSystemPrompt =
     "You help a person work with the application screen they have open. Act through the tools, which are what this "
@@ -76,6 +83,10 @@ struct MORPH_API ChatOptions {
     /// @brief Where the document of a screen outside the bundle is read, so the chat can offer such a screen's
     ///        actions. Empty: a screen the bundle does not hold is not available to the chat.
     ChatDocumentSource documentSource;
+    /// @brief Checks the draft shown in place of a screen, so a turn offers the actions of the draft. While it is
+    ///        empty, for a draft it refuses, and when it has not answered within `ChatLimits::toolCallTimeout`, the
+    ///        turn offers those of the screen's own document.
+    ChatDraftCheck draftCheck;
     /// @brief The dispatcher the server's actions are registered on. Borrowed.
     ::morph::model::detail::ActionDispatcher* dispatcher = &::morph::model::detail::defaultDispatcher();
 

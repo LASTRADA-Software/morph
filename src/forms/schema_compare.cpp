@@ -10,6 +10,7 @@
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <morph/forms/schema_compare.hpp>
+#include <morph/ui/value.hpp>
 #include <morph/util/json_write.hpp>
 #include <optional>
 #include <set>
@@ -1013,7 +1014,10 @@ private:
         }
         auto const oldTypes = typeNames(before);
         auto const newTypes = typeNames(after);
-        if (oldTypes != newTypes) {
+        // The type of a union is the list of its alternatives' types: what changed is told by the alternatives.
+        bool const unions = alternativesOf(before, "oneOf") != nullptr && alternativesOf(after, "oneOf") != nullptr &&
+                            !closedSet(before).has_value() && !closedSet(after).has_value();
+        if (oldTypes != newTypes && !unions) {
             report(SchemaChangeKind::Retyped, pointer, "type " + joined(oldTypes) + " -> " + joined(newTypes));
             return;
         }
@@ -1090,10 +1094,22 @@ private:
 };
 // NOLINTEND(misc-no-recursion)
 
+// Reads the whole text: a schema with something after it is a damaged one, not its first value.
+struct WholeSchemaOpts : glz::opts {
+    // Glaze's option, by its name.
+    // NOLINTNEXTLINE(readability-identifier-naming): Glaze reads the option by this name
+    bool validate_trailing_whitespace = true;
+};
+constexpr WholeSchemaOpts kWholeSchema{{glz::opts{.null_terminated = false}}};
+
 std::expected<Dom, std::string> parse(std::string_view text, std::string_view which) {
     Dom dom{};
-    if (auto const error = glz::read_json(dom, text)) {
+    if (auto const error = glz::read<kWholeSchema>(dom, text)) {
         return std::unexpected(std::string{which} + " schema is not JSON: " + glz::format_error(error, text));
+    }
+    // The parser takes the end of the text for the end of a value it is inside.
+    if (ui::detail::nestingOf(text).open > 0) {
+        return std::unexpected(std::string{which} + " schema is not JSON: the text ends inside an object or array");
     }
     if (!isObject(dom) || !Comparer::describesObject(dom)) {
         return std::unexpected(std::string{which} + " schema is not an object schema");

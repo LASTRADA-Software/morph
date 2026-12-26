@@ -120,14 +120,19 @@ struct Unit {};
 template <typename T>
 class Pending {
 public:
-    /// @brief Delivers @p value, unless the result is already settled.
+    /// @brief Delivers @p value, unless the result is already settled. A value that throws while it is stored is
+    ///        delivered as that failure, so the awaiting coroutine always resumes.
     /// @param value The value.
     /// @return Whether this call settled it.
     bool resolve(T value) {
         if (_claimed.exchange(true, std::memory_order_acq_rel)) {
             return false;
         }
-        _value.emplace(std::move(value));
+        try {
+            _value.emplace(std::move(value));
+        } catch (...) {
+            _error = std::current_exception();
+        }
         finish();
         return true;
     }
@@ -283,6 +288,8 @@ struct State {
     std::atomic<bool> ended{false};
     /// @brief In the order they were first named; owned here so a handle's pointer stays valid.
     std::vector<std::unique_ptr<Lease>> leases;
+    /// @brief An `acquire` is taking its leases.
+    bool acquiring = false;
 
     State() = default;
     State(const State&) = delete;
@@ -332,6 +339,7 @@ struct Request {
 /// @tparam M The model type.
 /// @param key The argument.
 /// @return The request.
+/// @throws std::invalid_argument for a keyed model's empty key, which names no shareable instance.
 template <typename M>
 Request requestFor(AcquireKey<M> const& key) {
     static_assert(!std::same_as<M, Procedures>, "a procedure cannot acquire morph::procedure::Procedures");
@@ -342,6 +350,9 @@ Request requestFor(AcquireKey<M> const& key) {
         request.temporary = true;
     } else {
         request.primary = ::morph::model::keyToString(key);
+        if (request.primary.empty()) {
+            throw std::invalid_argument{"ProcedureContext::acquire: a keyed instance is not acquired by an empty key"};
+        }
     }
     request.factory = [] { return ::morph::model::detail::ModelFactory::create<M>(); };
     if constexpr (IncompleteAware<M>) {
@@ -385,7 +396,13 @@ inline ::core::async::Task<void> attach(std::shared_ptr<State> state, Lease* lea
                                       return;
                                   }
                                   auto const mid = ref.mid;
+                                  auto const created = ref.created;
                                   if (!pending->resolve(std::move(ref))) {
+                                      // Before the release: an attacher of the key queued ahead of it must not be
+                                      // handed an instance nobody hydrated.
+                                      if (created) {
+                                          created->settle(false);
+                                      }
                                       host->releaseShared(mid);
                                   }
                               });
@@ -465,6 +482,28 @@ inline void rollBack(State& state, std::size_t from) {
     state.leases.resize(from);
 }
 
+/// @brief Marks an attempt as acquiring for as long as one `acquire` runs.
+class AcquireTurn {
+public:
+    /// @brief Takes the attempt's turn.
+    /// @param state The attempt; outlives this.
+    /// @throws std::logic_error while another `acquire` of the attempt is running.
+    explicit AcquireTurn(State& state) : _state{&state} {
+        if (std::exchange(state.acquiring, true)) {
+            throw std::logic_error{"ProcedureContext::acquire: another acquire of this procedure has not finished"};
+        }
+    }
+    AcquireTurn(AcquireTurn const&) = delete;
+    AcquireTurn& operator=(AcquireTurn const&) = delete;
+    AcquireTurn(AcquireTurn&&) = delete;
+    AcquireTurn& operator=(AcquireTurn&&) = delete;
+    /// @brief Gives the turn back.
+    ~AcquireTurn() { _state->acquiring = false; }
+
+private:
+    State* _state;
+};
+
 /// @brief `acquire`'s body: plans the call, checks the limit, then takes each new shared instance's reference and
 ///        gate in ascending gate-key order, waiting for one above every held gate and only trying one below.
 /// @param state    The attempt.
@@ -473,6 +512,9 @@ inline void rollBack(State& state, std::size_t from) {
 inline ::core::async::Task<std::vector<Lease*>> acquireAll(std::shared_ptr<State> state,
                                                            std::vector<Request> requests) {
     requirePreparing(*state);
+    // One at a time: the gate order is planned from the gates held when an acquire starts, and a failed one gives
+    // back every lease from its first on, so a second one running beside it would break both.
+    AcquireTurn const turn{*state};
     std::vector<Lease*> out(requests.size(), nullptr);
     std::vector<std::size_t> fresh;
     std::vector<std::pair<std::size_t, std::size_t>> repeats;
@@ -782,11 +824,16 @@ public:
                     error = std::current_exception();
                 }
                 lease->busy.store(false);
-                if (error) {
-                    static_cast<void>(pending->reject(std::move(error)));
-                } else {
-                    static_cast<void>(pending->resolve(std::move(*value)));
+                if (!error) {
+                    try {
+                        static_cast<void>(pending->resolve(std::move(*value)));
+                        return;
+                    } catch (...) {
+                        // The value could not be moved into the call; the procedure is told instead of left waiting.
+                        error = std::current_exception();
+                    }
                 }
+                static_cast<void>(pending->reject(std::move(error)));
             });
         if (_lease->temporary) {
             (*run)();

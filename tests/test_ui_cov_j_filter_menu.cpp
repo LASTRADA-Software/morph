@@ -130,7 +130,9 @@ struct Menu {
         };
         host.touch = [this] { ++touches; };
         host.listing = [this](std::vector<std::string> const& columns) { listings.push_back(columns); };
-        host.format = morph::ui::testing::formatFor("en");
+        host.format = [held = morph::ui::testing::formatFor("en")]() -> morph::ui::FormatContext const& {
+            return held;
+        };
         menu.setHost(host);
     }
     void settle() { owner.runAll(); }

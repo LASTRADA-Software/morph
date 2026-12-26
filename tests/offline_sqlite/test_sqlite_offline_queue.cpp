@@ -6,6 +6,7 @@
 #include <atomic>
 #include <bit>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cerrno>
 #include <chrono>
@@ -800,6 +801,10 @@ TEST_CASE(
     "morph::offline::SqliteOfflineQueue: PRAGMA busy_timeout lets a write wait out a transient lock instead of "
     "failing immediately",
     "[sqlite]") {
+    // The longest wait there is waits too. Mutation: pass its count to SQLite unclamped, which reads one past an `int`
+    // as no wait.
+    auto const busyTimeout = GENERATE(std::chrono::milliseconds{5'000}, std::chrono::milliseconds::max());
+    CAPTURE(busyTimeout.count());
     auto dbPath = tempDbPath();
     removeDbFiles(dbPath);
     // The queue's owner is a thread of its own, so the enqueue below can block
@@ -812,7 +817,9 @@ TEST_CASE(
     std::unique_ptr<morph::offline::SqliteOfflineQueue> built;
     std::atomic<bool> seeded{false};
     ownerThread.post([&] {
-        built = std::make_unique<morph::offline::SqliteOfflineQueue>(ownerThread, dbPath);
+        built = std::make_unique<morph::offline::SqliteOfflineQueue>(
+            ownerThread, dbPath, std::nullopt, ::morph::core::FileIoOps{},
+            morph::offline::SqliteOfflineQueue::Synchronous::normal, busyTimeout);
         (void)built->enqueue("seed");  // ensure the WAL files exist before a second connection opens
         seeded = true;
     });

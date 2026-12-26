@@ -1538,6 +1538,30 @@ TEST_CASE("qt_quick toast: each message is announced to assistive technology, an
                                                       {u"The sample was not saved"_s, Politeness::Assertive}});
 }
 
+// Mutation (QML): the popup without `parent: root.Overlay.overlay` (its window coordinates count from the widget, so a
+// toast made below and right of other content opens outside the window).
+TEST_CASE("qt_quick toast: the message stands inside the window wherever the toast's widget is", "[qt_quick]") {
+    Scene scene;
+    scene.window().resize(800, 600);
+    auto row = scene.backend().createStack(nullptr, ui::Axis::Horizontal);
+    auto beside = scene.backend().createSpacer(row.get());
+    beside->setLayout({.width = ui::Sizing::fixed(30)});
+    auto column = scene.backend().createStack(row.get(), ui::Axis::Vertical);
+    auto above = scene.backend().createText(column.get());
+    above->setText("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight");
+    auto toast = scene.backend().createToast(column.get());
+    scene.settle();
+    REQUIRE(Scene::itemOf(*toast).mapToScene(QPointF{0, 0}).x() > 100);
+    toast->show("Sample saved", ui::Tone::Ok);
+    scene.settle();
+    auto const* const shown = qobject_cast<QQuickItem*>(toastPopupOf(*toast).property("background").value<QObject*>());
+    REQUIRE(shown != nullptr);
+    CHECK(shown->isVisible());
+    CHECK(shown->width() > 0);
+    QRectF const box = shown->mapRectToScene(QRectF{0, 0, shown->width(), shown->height()});
+    CHECK(QRectF{0, 0, 800, 600}.contains(box));
+}
+
 // Mutation: leave the HoverHandler out of the toast's background (the toast closes under the pointer), or do not
 // restart the timer when the pointer leaves (it never closes).
 TEST_CASE("qt_quick toast: the pointer over the toast holds it open, and it closes once the pointer leaves",

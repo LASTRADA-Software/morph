@@ -198,8 +198,6 @@
                {
                   "kind": "filePicker",
                   "label": "File",
-                  "accept": ".csv",
-                  "multiple": false,
                   "mode": "open",
                   "onPick": [
                      {
@@ -643,7 +641,11 @@
                      {
                         "id": "id",
                         "label": "Id",
-                        "width": 80,
+                        "width": {
+                           "lit": {
+                              "fixed": 80
+                           }
+                        },
                         "sortable": true,
                         "sortBy": {
                            "row": "id"
@@ -731,7 +733,7 @@
                   "kind": "table",
                   "model": "sample",
                   "action": "Lims_ListProjects",
-                  "mode": "client",
+                  "mode": "server",
                   "selectionMode": "none",
                   "a11y": {
                      "name": "All projects"

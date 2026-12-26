@@ -106,6 +106,9 @@ it in the destructor. The transport constructor's link is `transport.request(env
   queued on the owner when the connection drops would cache an id the server has released, and every later call
   on that model would fail until the next drop. A call that read a cached id just before a reset still sends it
   once; the server refuses it, the agent sees a tool error, and its retry registers afresh.
+- **One registration per instance.** Calls that need an instance while its `register` is under way wait for that reply,
+  so a client that sends several calls at once does not register several private instances and leave all but one
+  behind. A key that reads as `""` names no instance and is refused, as an absent key is.
 - **`resetter()` holds a `weak_ptr`** to the shared state, so calling it after the adapter is gone does nothing,
   and it may be called from any thread. A transport's disconnect handler outlives the adapter that borrows the
   transport, which is why the reset is a weak callable and not a member function.

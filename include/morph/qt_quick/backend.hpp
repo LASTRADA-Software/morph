@@ -107,6 +107,11 @@ public:
     /// @return True when the application has a clipboard.
     bool copyText(std::string_view text) override;
 
+    /// @brief A chord as the platform writes it: on macOS, where Qt's Control is the Command key, `Ctrl+K` is `⌘K`.
+    /// @param chord The chord, as a document writes it.
+    /// @return The platform's text for it; @p chord itself when it is no chord.
+    [[nodiscard]] std::string chordText(std::string_view chord) const override;
+
     /// @brief Reads the system clipboard's text, `QGuiApplication::clipboard()`.
     /// @return The text, UTF-8; nothing when the application has no clipboard or it holds no text.
     [[nodiscard]] std::optional<std::string> pasteText() override;

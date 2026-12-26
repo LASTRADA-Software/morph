@@ -666,6 +666,7 @@ bool Mounter::focusAlong(std::string_view focusId, bool forward) {
     return focusAlong(*found->second, forward);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): tries each widget on the path, then what it holds
 bool Mounter::focusAlong(Widget const& from, bool forward) {
     // The chain of the mount the widget is in: Tab in a dialog stays in the dialog.
     Widget const* top = &from;
@@ -675,9 +676,16 @@ bool Mounter::focusAlong(Widget const& from, bool forward) {
     }
     bool const rooted = std::ranges::contains(_chainRoots, top);
     std::vector<std::pair<Widget*, bool>> order;
-    for (Widget* const root : _chainRoots) {
-        if (root == top || !rooted) {
-            chainOrder(*root, true, order);
+    // Above the roots is the container the whole mount was given: what is in it is the chain.
+    if (auto const outer = _chain.find(top); !rooted && outer != _chain.end() && !outer->second.children.empty()) {
+        for (Widget* const child : outer->second.children) {
+            chainOrder(*child, true, order);
+        }
+    } else {
+        for (Widget* const root : _chainRoots) {
+            if (root == top || !rooted) {
+                chainOrder(*root, true, order);
+            }
         }
     }
     auto const hit = std::ranges::find(order, &from, [](auto const& entry) { return entry.first; });
@@ -703,6 +711,17 @@ bool Mounter::focusAlong(Widget const& from, bool forward) {
         }
     }
     return false;
+}
+
+void Mounter::focusAgain() {
+    if (_focusGiven == nullptr) {
+        return;
+    }
+    try {
+        _focusGiven->focus();
+    } catch (...) {  // NOLINT(bugprone-empty-catch)
+        // Focus is a request: a backend that cannot move it leaves it where it was.
+    }
 }
 
 bool Mounter::focus(std::string_view focusId) {
@@ -901,6 +920,17 @@ void Mounter::ChainFlags::set(bool visible, bool value) const {
     (visible ? entry.first : entry.second) = value;
 }
 
+void Mounter::ClosedContent::set(bool closed) const {
+    if (of == nullptr) {
+        return;
+    }
+    if (closed) {
+        shut->insert(of);
+    } else {
+        shut->erase(of);
+    }
+}
+
 void Mounter::link(reactive::Scope& scope, Widget& widget, ContainerWidget const* parent, bool focusable) {
     // A source table's cells, and an editor in one, are inside the table, which is one stop of the chain.
     if (parent != nullptr && _offChain.contains(parent)) {
@@ -923,6 +953,9 @@ void Mounter::link(reactive::Scope& scope, Widget& widget, ContainerWidget const
 }
 
 void Mounter::unlink(Widget* widget) noexcept {
+    if (_focusGiven == widget) {
+        _focusGiven = nullptr;
+    }
     auto const found = _chain.find(widget);
     if (found == _chain.end()) {
         return;
@@ -959,6 +992,7 @@ void Mounter::chainOrder(Widget& widget, bool shown, std::vector<std::pair<Widge
     if (auto const flags = _chainFlags.find(&widget); flags != _chainFlags.end()) {
         here = here && flags->second.first && flags->second.second;
     }
+    here = here && !_closedContent.contains(&widget);
     auto const found = _chain.find(&widget);
     if (found == _chain.end()) {
         return;
@@ -1058,23 +1092,27 @@ void Mounter::mountWhenShown(reactive::Scope& scope, std::vector<Node> const& ch
     if (!visible.isBound()) {
         return;
     }
-    reactive::Scope& content = scope.child();
-    bool& mounted = scope.make<bool>(false);
+    // Empty until every child is mounted: a mount that throws part way leaves nothing behind, and is tried again the
+    // next time the stack is shown.
+    auto& content = scope.make<std::unique_ptr<reactive::Scope>>();
     // NOLINTNEXTLINE(misc-no-recursion): a child may hold a container of its own, one level down
-    bind(scope, visible, [this, &content, &container, &mounted, children, overlay = _overlay](bool shown) {
-        if (!shown || mounted) {
-            return;
-        }
-        mounted = true;
-        _rt->untracked([&] {
-            mountPass([&] {
-                // Under the overlay the stack is in, so an action bar among the children is that overlay's footer.
-                // NOLINTNEXTLINE(misc-no-recursion): as above
-                underOverlay(overlay, [&] { mountChildren(content, children, container); });
-                return 0;
-            });
-        });
-    });
+    bind(scope, visible,
+         [this, &content, &container, depth = scope.depth(), children, overlay = _overlay](bool shown) {
+             if (!shown || content != nullptr) {
+                 return;
+             }
+             auto fresh = std::make_unique<reactive::Scope>(*_rt, depth + 1);
+             _rt->untracked([&] {
+                 mountPass([&] {
+                     // Under the overlay the stack is in, so an action bar among the children is that overlay's
+                     // footer.
+                     // NOLINTNEXTLINE(misc-no-recursion): as above
+                     underOverlay(overlay, [&] { mountChildren(*fresh, children, container); });
+                     return 0;
+                 });
+             });
+             content = std::move(fresh);
+         });
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
@@ -1092,7 +1130,7 @@ std::vector<MenuEntry> Mounter::shownLevel(std::vector<MenuItem> const& items, M
         MenuItem const& item = items.at(source);
         if (item.separator) {
             if (!entries.empty() && !entries.back().separator) {
-                entries.push_back(MenuEntry{.separator = true});
+                entries.push_back(MenuEntry{.separator = true, .place = source});
                 record(source);
             }
             continue;
@@ -1109,7 +1147,8 @@ std::vector<MenuEntry> Mounter::shownLevel(std::vector<MenuItem> const& items, M
                                     .checked = item.checked.evaluate(),
                                     .enabled = item.enabled.evaluate(),
                                     .items = shownLevel(item.items, child, sources),
-                                    .description = item.description.evaluate()});
+                                    .description = item.description.evaluate(),
+                                    .place = source});
         record(source);
     }
     if (!entries.empty() && entries.back().separator) {
@@ -1399,12 +1438,27 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Panel const& spec, ContainerW
     }
     widget.setPadding(spacingStep(spec.padding));
     widget.setCollapsible(spec.collapsible);
+    Widget const* const content = mount(scope, spec.child, &widget);
     if (spec.collapsible) {
-        widget.setOnToggle(inputEvent(spec.onToggle, controlled(scope, spec.collapsed, [&widget](bool collapsed) {
-                                          widget.setCollapsed(collapsed);
-                                      })));
+        ClosedContent const& inside = scope.make<ClosedContent>(_closedContent, content);
+        auto toggled = inputEvent(spec.onToggle, controlled(scope, spec.collapsed, [&widget, &inside](bool shut) {
+                                      inside.set(shut);
+                                      widget.setCollapsed(shut);
+                                  }));
+        // A constant `collapsed` is the start alone: the widget opens and shuts itself from then on.
+        bool const own = !spec.collapsed.isBound();
+        if (own) {
+            inside.set(spec.collapsed.constant());
+        }
+        widget.setOnToggle([&inside, own, toggled = std::move(toggled)](bool shut) {
+            if (own) {
+                inside.set(shut);
+            }
+            if (toggled) {
+                toggled(shut);
+            }
+        });
     }
-    static_cast<void>(mount(scope, spec.child, &widget));
     return widget;
 }
 
@@ -1517,10 +1571,12 @@ void Mounter::showPage(TabsWidget& widget, reactive::Scope& pageScope, Pages& pa
         if (pages.shown.has_value() && *pages.shown < pages.pageSlots.size()) {
             if (SlotWidget* const previous = pages.pageSlots.at(*pages.shown); previous != nullptr) {
                 previous->setVisible(false);
+                _chainFlags.at(previous).first = false;
             }
         }
         if (exists && !isNew) {
             pages.pageSlots.at(index)->setVisible(true);
+            _chainFlags.at(pages.pageSlots.at(index)).first = true;
         }
     }
     pages.shown = index;
@@ -1557,6 +1613,9 @@ void Mounter::mountPage(TabsWidget& widget, reactive::Scope& pageScope, Pages& p
         // its content overflows, as a workspace's page does.
         slot.setLayout({.width = Sizing::stretch(), .height = Sizing::stretch()});
         slot.setScrollable(true);
+        // The page is on the focus chain under its tabs, passed over while another page is shown.
+        link(*built, slot, &widget, false);
+        built->make<ChainFlags>(_chainFlags, &slot);
         static_cast<void>(mount(*built, node, &slot));
         return std::pair{std::move(built), &slot};
     });

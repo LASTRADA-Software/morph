@@ -385,6 +385,7 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
 | `begin` | `{name, type, size, model, action}` | `{upload}`: an upload id |
 | `chunk` | `{upload, offset, data}`: `data` is base64url without padding | `{received}`: the bytes received so far |
 | `end` | `{upload}` | `{ref}`: the file's reference |
+| `abort` | `{upload}` | `{}`: the upload is dropped (`IFileStore::discard`), also when there is none |
 | `read` | `{ref, offset, length}` | `{data, total, name, type}` |
 
 - **Authorisation.** An upload is authorised as the mutation that will reference it: `begin` names that mutation's
@@ -400,6 +401,12 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
   most `kMaxFileRequestBytes`. A chunk's `offset` must be the bytes received so far (`bad offset` otherwise), so a
   repeated or reordered chunk is never applied; bytes past the size `begin` announced are `too large`; `end` before
   every byte arrived is `incomplete`. A `read` returns at most `kMaxFileChunkBytes` from `offset`.
+- **What the client holds the server to.** `FileTransfer` fails an upload whose `received` is not the bytes it has
+  sent, and a download whose `read` is empty before `total`, instead of asking for the same bytes for ever. An upload
+  that fails sends `abort`, so what arrived of it does not count for the person's quota until the store expires it.
+- **A request refused for its rate is sent again.** `exchangeOver` sends a request the server answered with
+  `rate limited` again after 250 ms, up to 60 times, before it hands the refusal on: such a request did not run, and
+  the first requests of a client or the chunks of a file come faster than a small `messagesPerSecond` admits.
 - **A reference is immutable.** `IFileStore` has no operation that changes a filed file, so the bytes a reference names
   are always the same ones. A client may keep what it fetched by reference for as long as it likes; the interpreter does,
   while an image shows it, so one reference shown twice is fetched once. A reference is random per issue, so a server that
@@ -427,6 +434,10 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
     the count above zero, and nothing is freed) or after the release returned (it opens a new session and a new
     count; the files the release freed stay gone, and what it files from then on lives until that count next falls
     to zero).
+  - *A server that does not authenticate.* Its visitors are one principal, `""`, whose count reaches zero only when
+    the last of them leaves. The service therefore remembers what each such connection uploaded and drops it with
+    `IFileStore::discard(principal, held)` when that connection closes. `discard` does nothing for an id that is
+    unknown or another principal's, and by default nothing at all.
   - *The default.* `IFileStore::releasePrincipal` does nothing by default, so a store that does not override it
     keeps its files for as long as it lives.
   - *A throw.* What a store's `releasePrincipal` throws is logged and goes no further: the close, or the request that

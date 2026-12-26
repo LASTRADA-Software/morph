@@ -13,6 +13,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <expected>
 #include <functional>
@@ -37,6 +38,14 @@ namespace morph::forms {
 /// @brief Executes a form's action: the action type and its JSON body in, the JSON reply out.
 using Submitter = std::function<async::Completion<std::string>(std::string_view actionType, std::string bodyJson)>;
 
+/// @brief Where the submissions of the record a form shows go, as it is at one moment.
+struct SubmitTarget {
+    /// @brief What tells it from the target of another record, such as the instance's key.
+    std::string id;
+    /// @brief Executes the form's action there, whatever the form shows by then.
+    Submitter submit;
+};
+
 /// @brief Executes a Choice's options action: the action and its JSON request in, the reply out.
 using ChoiceFetcher =
     std::function<async::Completion<std::string>(std::string_view optionsAction, std::string bodyJson)>;
@@ -52,14 +61,26 @@ struct FormSessionOptions {
     /// @brief The display zone for date-times, in minutes east of UTC.
     int displayOffsetMinutes = 0;
     /// @brief The pattern a date field shows and reads (`ui::checkDatePattern`), such as `dd.MM.yyyy`; empty keeps
-    /// ISO.
-    ///        Only the input follows it: the draft text, and so the stored value, stays ISO.
+    ///        ISO. Only the input follows it: the draft text, and so the stored value, stays ISO.
     std::string datePattern;
     /// @brief The pattern a date-time field shows and reads, such as `dd.MM.yyyy HH:mm`; empty keeps ISO.
     std::string dateTimePattern;
     /// @brief An extra readiness gate over the assembled body; empty means none. `Form<A>` puts
     ///        the action's own `validate()` here.
     std::function<bool(std::string_view bodyJson)> accepts;
+    /// @brief Runs a write the person's gesture makes in a field, for a host that tells the person's writes from its
+    ///        own: it calls its argument once, at once. Empty: the write is made as it is.
+    std::function<void(std::function<void()> const& write)> userWrite;
+    /// @brief The target of a submission made now. An automatic form takes it when an edit has to wait, for the
+    ///        submission in flight or a Choice's options, so the edit is sent to the record it was made on. Empty:
+    ///        every submission goes through the session's `Submitter` when it is sent.
+    std::function<SubmitTarget()> target;
+    /// @brief Whether a Choice keeps the value it was loaded with when the options do not list it, instead of blanking
+    ///        it. A value the person chose is blanked either way once the options no longer have it.
+    bool keepsLoadedChoice = false;
+    /// @brief Whether the session starts held: it submits nothing on its own and asks for no Choice's options until
+    ///        `FormSession::release`. For a form built before the person reaches it, such as a wizard's later step.
+    bool held = false;
 };
 
 class FieldState;
@@ -88,7 +109,15 @@ public:
               .bcp47 = _options.bcp47,
           },
           _format{runtime, std::uint64_t{0}},
-          _texts{runtime, std::uint64_t{0}} {}
+          _texts{runtime, std::uint64_t{0}},
+          _held{runtime, _options.held} {}
+
+    /// @brief Whether the session waits for `release` (`FormSessionOptions::held`). Tracked.
+    /// @return `true` until then.
+    [[nodiscard]] bool held() const { return _held.get(); }
+
+    /// @brief Ends the wait.
+    void release() { _held.set(false); }
 
     /// @brief The runtime.
     /// @return The runtime passed at construction.
@@ -117,7 +146,9 @@ public:
     /// @param locale          The number format. Its views must outlive the session or the next call.
     /// @param datePattern     The date pattern.
     /// @param dateTimePattern The date-time pattern.
-    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern);
+    /// @param displayOffsetMinutes The display zone's offset from UTC; `nullopt` keeps the one held.
+    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
+                   std::optional<int> displayOffsetMinutes = std::nullopt);
 
     /// @brief Replaces the translations and the locale every field text is resolved in, and reruns what read one.
     /// @param translations The catalog; empty shows every schema literal.
@@ -142,6 +173,19 @@ public:
         _programmatic = std::move(after);
     }
 
+    /// @brief Installs what tells a field why the last submission's reply refused it.
+    /// @param refusal The session's `refusalOf`.
+    void onRefusal(std::function<std::optional<std::string>(FieldState const&)> refusal) {
+        _refusal = std::move(refusal);
+    }
+
+    /// @brief Why the last submission's reply refused @p state. Tracked.
+    /// @param state The field.
+    /// @return The message; empty while none holds, and in a session that sends nothing.
+    [[nodiscard]] std::optional<std::string> refusalOf(FieldState const& state) const {
+        return _refusal ? _refusal(state) : std::nullopt;
+    }
+
     /// @brief Starts a programmatic change, in the batch that makes it, before anything is written.
     void beginProgrammatic() const;
 
@@ -162,14 +206,18 @@ public:
     /// @return A lookup reading each named field's encoding.
     [[nodiscard]] RuleLookup lookup() const;
 
-    /// @brief Fetches a Choice's options through the fetcher, once per `(optionsAction, request)` for the session's
-    ///        life: a second ask for a pair joins the fetch in flight or takes its reply. A failed fetch is not kept,
-    ///        so the next ask fetches again; a fetcher that throws is a fetch that failed with what it threw, and
-    ///        every ask waiting on it is rejected.
+    /// @brief Fetches a Choice's options through the fetcher, once per `(optionsAction, request)` until
+    ///        `forgetChoices`: a second ask for a pair joins the fetch in flight or takes its reply. A failed fetch is
+    ///        not kept, so the next ask fetches again; a fetcher that throws is a fetch that failed with what it
+    ///        threw, and every ask waiting on it is rejected.
     /// @param action  The options action.
     /// @param request The request body.
     /// @return The reply, delivered on the runtime's owner.
     [[nodiscard]] async::Completion<std::string> sharedChoices(std::string const& action, std::string request);
+
+    /// @brief Drops the options replies kept for `sharedChoices`, so that the next ask for a pair fetches again. A
+    ///        fetch in flight stays: it is as new as one started now.
+    void forgetChoices();
 
 private:
     // One shared options fetch: its reply once it arrived, and who waits for it until then.
@@ -187,8 +235,10 @@ private:
     reactive::Signal<std::uint64_t> _format;
     // Bumped by setTranslations: what resolved a text through the translations reads it.
     reactive::Signal<std::uint64_t> _texts;
+    reactive::Signal<bool> _held;
     std::function<void()> _beforeProgrammatic;
     std::function<void()> _programmatic;
+    std::function<std::optional<std::string>(FieldState const&)> _refusal;
     std::vector<std::unique_ptr<FieldState>> const* _fields = nullptr;
     std::shared_ptr<Fetches> _fetches = std::make_shared<Fetches>();
 };
@@ -330,13 +380,17 @@ public:
     /// @return The error computed.
     [[nodiscard]] reactive::Computed<std::optional<FieldError>> const& error() const noexcept { return _error; }
 
+    /// @brief What the field shows as its error: why its draft does not encode, else why the last submission's reply
+    ///        refused it (`FormSession::refusal`). Tracked.
+    /// @return The message; empty when neither holds.
+    [[nodiscard]] std::optional<std::string> shownError() const;
+
     /// @brief Whether the field is shown: not `x-hidden`, and no `visibleWhen` naming it is False.
     /// @return The visibility computed.
     [[nodiscard]] reactive::Computed<bool> const& visible() const noexcept { return _visible; }
 
     /// @brief Whether the field is frozen: `x-readonly`, `x-computed`, `x-derived`, a frozen parent, or a
-    /// `readonlyWhen`
-    ///        naming it that is True.
+    ///        `readonlyWhen` naming it that is True.
     /// @return The read-only computed.
     [[nodiscard]] reactive::Computed<bool> const& readonly() const noexcept { return _readonly; }
 
@@ -374,10 +428,40 @@ public:
     /// @param text The placeholder; empty restores the schema's.
     void overridePlaceholder(std::string text) { _placeholderOverride = std::move(text); }
 
+    /// @brief The label of a member of this field's rows, for a header drawn beside no field of its own: its
+    ///        `x-i18nKey` through the catalogue, else its title. Tracked.
+    /// @param member The member.
+    /// @return The text.
+    [[nodiscard]] std::string memberLabel(FieldSpec const& member) const;
+
+    /// @brief Whether the last fetch of a Choice's options failed and none is out. Tracked.
+    /// @return `true` while the options could not be fetched.
+    [[nodiscard]] bool optionsFailed() const {
+        return _optionsQuery != nullptr && !_optionsQuery->pending() && _optionsQuery->error() != nullptr;
+    }
+
+    /// @brief The label of a button that fetches the options again, from the catalogue's `morph.retry`. Tracked.
+    /// @return The text, or `Try again`.
+    [[nodiscard]] std::string retryLabel() const;
+
+    /// @brief The number locale the session shows and reads numbers in. Tracked.
+    /// @return It. Its views live as long as the session's.
+    [[nodiscard]] render::NumericLocale const& numberLocale() const { return _core->values().locale; }
+
     /// @brief What an editor of the field runs as it opens: a Choice member of a collection row fetches its options
     ///        from now on (a column of rows fetches only for the rows a user opens), and a failed fetch is retried
     ///        (`retryOptions`).
     void openOptions();
+
+    /// @brief Takes the option of a Choice that a text spells: its value, its text or its label. Options not fetched
+    ///        yet are asked for, and the text is matched once they arrive; until then the draft is @p meanwhile.
+    /// @param text      The text, trimmed.
+    /// @param meanwhile The JSON literal held while no option is known to match.
+    void chooseSpelled(std::string const& text, std::string meanwhile);
+
+    /// @brief Asks a Choice field's options again, unless a call for them is out; the ones it has are offered until
+    ///        the answer, and the selection is judged against the answer.
+    void reloadOptions();
 
     /// @brief Fetches a Choice's options again when the last fetch failed; does nothing otherwise. What opening its
     ///        select runs, so options that could not be fetched when the form was built are fetched once the user
@@ -418,6 +502,10 @@ public:
     /// @brief Appends a blank row to a collection and engages it. A user action.
     /// @return The new row's key; 0 when the field is not a collection, or a truncated one.
     std::uint64_t addRow();
+
+    /// @brief Runs @p write as the person's (`FormSessionOptions::userWrite`); every control does.
+    /// @param write Writes the field.
+    void userWrite(std::function<void()> const& write);
 
     /// @brief Inserts a blank row into a collection before the row at @p position and engages it. A user action.
     /// @param position The new row's position; one past the end appends.
@@ -475,6 +563,32 @@ public:
     /// @param value The wire value, or null for blank.
     void keepWire(detail::engine::Json const* value);
 
+    /// @brief Forgets the loaded value of this field, its members and its rows' cells wherever the draft no longer
+    ///        shows it: a value saved over it is what the draft now stands for.
+    // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
+    void forgetWire();
+
+    /// @brief Adds every scalar whose text follows the session's format, in this field, its members and its rows: a
+    ///        list of numbers, and an instant.
+    /// @param out Receives the fields.
+    /// @param instants Whether an instant is added too.
+    // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
+    void collectRespelled(std::vector<FieldState*>& out, bool instants);
+
+    /// @brief What @p text says in this field, read in the session's current format.
+    /// @param text A draft of this field.
+    /// @return The value; `nullopt` for a blank text and one that is no value.
+    [[nodiscard]] std::optional<detail::engine::Json> readAs(std::string const& text) const;
+
+    /// @brief The draft that says @p value in the session's current format.
+    /// @param value A value `readAs` returned.
+    /// @return The text.
+    [[nodiscard]] std::string spelled(detail::engine::Json const& value) const;
+
+    /// @brief Writes the draft again from the value it said, in the session's current format.
+    /// @param value The value `readAs` returned for it.
+    void showSpelled(detail::engine::Json const& value);
+
     /// @brief Blanks the draft, the unit, the engagement, the members and the rows.
     // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
     void clear();
@@ -487,9 +601,12 @@ public:
 
 private:
     // Each draft is written with its length first, so no draft can be read as the end of another. A computed or
-    // derived member writes a fixed mark in its place.
+    // derived member writes a fixed mark in its place, and a text that follows the session's format the value it says.
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's cells are fields.
     void appendSnapshot(std::string& out) const;
+
+    // Whether the text follows the session's format: a list of numbers, and an instant where @p instants is set.
+    [[nodiscard]] bool respells(bool instants) const noexcept;
 
     [[nodiscard]] std::string resolveSlot(i18n::FieldSlot slot, std::string const& literal) const;
 
@@ -509,10 +626,15 @@ private:
     /// Whether the draft still shows the loaded exact value, in the unit and at the places it has now. Untracked.
     [[nodiscard]] bool showsLoaded() const;
 
+    /// Whether this is a list loaded empty, which its blank draft then stands for. Tracks the loaded value.
+    [[nodiscard]] bool loadedEmptyList() const;
+
     /// Clears a selection the options no longer back — once the query has answered for the
     /// current parents, so a value set before its options arrive survives the fetch. A failed
     /// fetch judges nothing, so it keeps the selection.
     void clearStaleSelection();
+    // Takes the option `_spelled` names once the options are here; the draft it stands in for is still the field's.
+    void settleSpelled(std::vector<ChoiceOption> const& options);
 
     // NOLINTNEXTLINE(misc-no-recursion): an Object or a row encodes its members.
     [[nodiscard]] std::expected<std::string, FieldError> encodeMembers(
@@ -539,10 +661,15 @@ private:
     reactive::Signal<std::string> _text;
     reactive::Signal<std::size_t> _unit;
     reactive::Signal<std::optional<std::uint32_t>> _places;
+    // Moves with each change of `_wire`, which the encoding of an untouched draft follows.
+    reactive::Signal<std::uint64_t> _wireVersion;
+    /// @brief The text the last load gave.
+    std::string _loadedText;
     reactive::Signal<bool> _engaged;
     reactive::Signal<bool> _opened;
     reactive::Signal<std::optional<std::vector<std::string>>> _narrow;
-    /// The exact value a Number, Decimal or Quantity was loaded with; none for another kind and for a blank.
+    /// The value a Number, Decimal, Quantity, DateTime or Array was loaded with; none for another kind and for a
+    /// blank.
     std::optional<detail::engine::Json> _wire;
     /// The placeholder a grid column's overlay gives the field's row; empty for the schema's.
     std::string _placeholderOverride;
@@ -555,6 +682,8 @@ private:
     reactive::Computed<bool> _visible;
     reactive::Computed<bool> _readonly;
     reactive::Computed<bool> _required;
+    // The text a paste gave before the options came, and the draft held for it.
+    std::optional<std::pair<std::string, std::string>> _spelled;
     std::unique_ptr<reactive::Effect> _engage;
     std::unique_ptr<reactive::Query<std::string, std::string>> _optionsQuery;
     std::unique_ptr<reactive::Computed<std::vector<ChoiceOption>>> _fetched;
@@ -604,7 +733,8 @@ inline FieldState* SessionCore::topLevel(std::string_view name) const {
 inline RuleLookup SessionCore::lookup() const {
     return [this](std::string_view name) {
         FieldState const* const field = topLevel(name);
-        return field == nullptr ? RuleOperand{} : field->ruleOperand();
+        // The server clears a derived member before it judges the rules, so what is loaded into one is not read here.
+        return field == nullptr || field->spec().derived ? RuleOperand{} : field->ruleOperand();
     };
 }
 
@@ -648,13 +778,15 @@ public:
     [[nodiscard]] FormSessionOptions const& options() const noexcept { return _core->options(); }
 
     /// @brief Replaces the number locale and the date patterns the form reads, so a mounted form follows a change
-    ///        of the session's formatting. Drafts keep their text and are checked again against the new format.
+    ///        of the session's formatting. Drafts keep their text and are checked again against the new format; a
+    ///        list of numbers, whose separator follows the locale, is written again in it.
     /// @param locale          The number format. Its views must outlive the session or the next call.
     /// @param datePattern     The date pattern; empty keeps ISO.
     /// @param dateTimePattern The date-time pattern; empty keeps ISO.
-    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern) {
-        _core->setFormat(locale, std::move(datePattern), std::move(dateTimePattern));
-    }
+    /// @param displayOffsetMinutes The display zone's offset from UTC; `nullopt` keeps the one held. A date-time field
+    ///                        that names an instant keeps the instant, shown in the new zone.
+    void setFormat(render::NumericLocale locale, std::string datePattern, std::string dateTimePattern,
+                   std::optional<int> displayOffsetMinutes = std::nullopt);
 
     /// @brief The pattern the form's date or date-time inputs show. Tracked.
     /// @param date `true` for the date pattern, `false` for the date-time pattern.
@@ -731,6 +863,29 @@ public:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a path and a JSON value; swapped, the path is not found.
     void assign(std::string_view path, std::string_view jsonValue);
 
+    /// @brief Ends the wait of a session built `held`: options are asked for and an automatic form submits from now
+    ///        on. Does nothing to another.
+    void release() { _core->release(); }
+
+    /// @brief Whether the session is still held. Tracked.
+    /// @return `true` until `release`, for a session built with `FormSessionOptions::held`.
+    [[nodiscard]] bool held() const { return _core->held(); }
+
+    /// @brief Whether a field holds something else than the last load or successful submission left in it.
+    /// @return `true` when one does.
+    [[nodiscard]] bool edited();
+
+    /// @brief Blanks one field without engaging it, programmatically: an `x-blankAs` field is left out of the body, as
+    ///        a record without the member leaves it. Nothing is submitted.
+    /// @param path The field.
+    /// @throws std::out_of_range when no field has that path.
+    void clearField(std::string_view path);
+
+    /// @brief Asks the options of every Choice again, those inside an object or a row included
+    ///        (`FieldState::reloadOptions`): what a form shown again for another record does, since a record made
+    ///        meanwhile is among them only then.
+    void reloadOptions();
+
     /// @brief Blanks every field, programmatically (nothing is submitted).
     void reset();
 
@@ -766,6 +921,11 @@ public:
     /// @return The count.
     [[nodiscard]] std::uint64_t loadGeneration() const { return _loads.get(); }
 
+    /// @brief A count that moves with each record loaded: each `prefill` and each `reset`. A refill, a save and a
+    ///        round of derived values are about the record already loaded and leave it. Tracked.
+    /// @return The count.
+    [[nodiscard]] std::uint64_t recordGeneration() const { return _record.get(); }
+
     /// @brief Whether a row of a collection holds another entry than when the form was last loaded: one of its members
     ///        is modified, or the row was added since. Tracked.
     /// @param arrayPath The collection's path.
@@ -785,9 +945,12 @@ public:
     ///        editor ask of a reply before they take it as a save. Untracked.
     /// @param reply The reply.
     /// @return `true` unless the reply names a field error.
-    [[nodiscard]] bool saves(std::string const& reply) const {
-        return runtime().untracked([&] { return fieldErrorsOf(reply).empty(); });
-    }
+    [[nodiscard]] bool saves(std::string const& reply) const { return !refusedBy(reply).has_value(); }
+
+    /// @brief The first message of a successful reply's `errors` member that names a field of this form. Untracked.
+    /// @param reply The reply.
+    /// @return The message; empty for a reply that saved the record.
+    [[nodiscard]] std::optional<std::string> refusedBy(std::string const& reply) const;
 
     /// @brief Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a
     ///        scalar's draft, unit and engagement, or each member of a row (`rows#key`). A row added since the load is
@@ -796,8 +959,8 @@ public:
     void revert(std::string_view path);
 
     /// @brief Asks for derived and computed values in rounds from now on: each commit (`noteCommit`) starts a round
-    /// once
-    ///        `options.debounce` passed with no further commit, which evaluates the body and calls the derive action.
+    ///        once `options.debounce` passed with no further commit, which evaluates the body and calls the derive
+    ///        action.
     /// @param options The evaluation, the derive call, the timers and the debounce.
     void deriveWith(DeriveOptions options);
 
@@ -815,8 +978,7 @@ public:
     [[nodiscard]] DeriveState deriveState() const { return _deriveState.get(); }
 
     /// @brief Whether the derived values are the last ones loaded before a failure: true from a round that failed
-    /// until
-    ///        a round succeeds, so it holds through a retry in flight (what "Recalculate" offers stays until it
+    ///        until a round succeeds, so it holds through a retry in flight (what "Recalculate" offers stays until it
     ///        worked). Tracked.
     /// @return `true` while the last round to settle failed.
     [[nodiscard]] bool deriveFailing() const { return _deriveFailing.get(); }
@@ -855,13 +1017,13 @@ public:
     DeriveLoad loadDerived(DeriveRound const& round, std::string_view evaluatedBody);
 
     /// @brief Switches units as part of how the fields were loaded: what the first unit a grid's per-row `unit`
-    /// overlay
-    ///        gives each loaded row is. Each switch converts the draft as `FieldState::switchUnit` does. A cell that
-    ///        held its loaded value is then recorded as loaded with what it holds after the switch, so it draws no
-    ///        modified mark and a revert returns to it; a modified cell, and a member of a row added since the load,
-    ///        stay as they are, the switch an ordinary programmatic change. A top-level field that held its loaded
-    ///        value, or what the submission in flight sent, keeps holding it. Nothing is submitted. All the switches
-    ///        are one batch and one pass over the top-level fields, so a load's rows cost no more than one switch.
+    ///        overlay gives each loaded row is. Each switch converts the draft as `FieldState::switchUnit` does. A
+    ///        cell that held its loaded value is then recorded as loaded with what it holds after the switch, so it
+    ///        draws no modified mark and a revert returns to it; a modified cell, and a member of a row added since
+    ///        the load, stay as they are, the switch an ordinary programmatic change. A top-level field that held its
+    ///        loaded value, or what the submission in flight sent, keeps holding it. Nothing is submitted. All the
+    ///        switches are one batch and one pass over the top-level fields, so a load's rows cost no more than one
+    ///        switch.
     /// @param switches Each field, a scalar of this session, and the index into its `spec().units` to switch it to.
     void switchUnitsAsLoaded(std::span<std::pair<FieldState*, std::size_t> const> switches);
 
@@ -949,8 +1111,16 @@ private:
     // A field the last submission refused: the message, and the draft the field held then.
     struct Refused {
         std::string message;
-        std::string draft;
+        std::string entry;  ///< What the field held when it was sent (`entryOf`): a field changed since shows nothing.
     };
+
+    // Counts the top-level field holding @p path as loaded with what it holds.
+    void countLoaded(std::string_view path);
+
+    // What a refusal is compared by: a field's draft, and for an object or a list the snapshot of what it holds.
+    [[nodiscard]] static std::string entryOf(FieldState const& state);
+    // Adds the entry of a field, of its members and of its rows' cells to @p out, by path.
+    static void recordEntries(FieldState const& state, std::map<std::string, std::string, std::less<>>& out);
 
     // The field errors a reply names in its `errors` member, by the field's path: the first message of each entry. A
     // row is resolved by its key when sent, so an entry for a row removed since is kept (under the reply's own path,
@@ -971,13 +1141,48 @@ private:
         bool engaged = false;
     };
 
-    // Records what a field holds now as loaded: each scalar's draft and unit, each row of a collection, each member.
+    // Cells by path: a scalar's own, and one for each collection and each of its rows.
+    using LoadedCells = std::map<std::string, LoadedCell, std::less<>>;
+
+    // Adds what a field holds now to @p cells: each scalar's draft and unit, each row of a collection, each member.
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
-    void recordLoaded(FieldState const& state);
+    void recordCells(FieldState const& state, LoadedCells& cells) const;
+
+    // Puts what @p cells hold of a top-level field in the place of what it was loaded with.
+    void replaceLoaded(FieldState const& state, LoadedCells const& cells);
+
+    // `refusal` of a field already found.
+    [[nodiscard]] std::optional<std::string> refusalOf(FieldState const& state) const;
 
     // A round of derived values loads its targets (`FieldState::load` sets each afresh, its unit included): the load
     // count moves when it wrote any.
     void noteLoads(std::size_t written);
+
+    // What @p record holds for the top-level field at @p index, as JSON; empty when it has no such member.
+    [[nodiscard]] std::string recordText(detail::engine::Json const& record, std::size_t index) const;
+
+    // Keeps what the record a load brought holds for each top-level field.
+    void noteRecord(detail::engine::Json const& record);
+
+    // Loads each top-level field of @p indexes from what @p valueOf gives for it, as no edit of the person's.
+    void refillFields(std::vector<std::size_t> const& indexes,
+                      std::function<detail::engine::Json const*(std::size_t)> const& valueOf);
+
+    // An edit of an automatic form that could not be sent yet: its body, the record it was made on, and where it goes.
+    struct Waiting {
+        SubmitTarget target;
+        std::string body;
+        std::uint64_t record = 0;
+    };
+
+    // Notes that @p body, the user's latest, waits; one waiting for another target is held as it is.
+    void noteWaiting(std::string const& body);
+
+    // Before another record's values replace the fields: holds the edit that was not sent yet, to be sent in its turn.
+    void holdUnsent();
+
+    // Sends the first held edit.
+    void sendHeld();
 
     // Records a top-level field as loaded again, forgetting what it held before.
     void reloaded(FieldState const& state);
@@ -1122,18 +1327,34 @@ private:
     /// @brief Each top-level field's snapshot when `_lastSubmitted` was taken: a form whose snapshots differ holds an
     ///        edit not yet sent, which a programmatic change must not mark as seen.
     std::vector<std::string> _seenSnapshots;
+    /// @brief The edit that waits for its turn, and those of records no longer shown, oldest first.
+    std::optional<Waiting> _waiting;
+    std::deque<Waiting> _heldEdits;
+    /// @brief Moves with each edit held, which wakes the automatic submission.
+    reactive::Signal<std::uint64_t> _heldEditsVersion;
+    /// @brief Where the run being started goes; nothing for the session's own `Submitter`.
+    std::optional<Waiting> _via;
     /// @brief Whether the programmatic change being made began over a form holding no edit not yet sent.
     bool _programmaticOverSeen = false;
     /// @brief Each top-level field's snapshot as last loaded; a field whose snapshot differs was edited since.
     std::vector<std::string> _loaded;
     /// @brief Each top-level field's snapshot when the explicit submission in flight was sent.
     std::vector<std::string> _sent;
+    /// @brief What the last record loaded holds for each top-level field, as JSON; empty for a member it lacks.
+    std::vector<std::string> _recordTexts;
+    /// @brief What a record that landed during the submission in flight holds for the fields it sent, by index: loaded
+    ///        when the submission succeeds. Nothing for a member the record lacks.
+    std::map<std::size_t, std::optional<detail::engine::Json>> _heldRefill;
     /// @brief Each collection's row keys when the submission in flight was sent: a reply's `rows[i]` names the row
     ///        that was i-th then, wherever it is now.
     DeriveRound _sentRows;
     std::uint64_t _acceptedSuccesses = 0;
     /// @brief What each scalar held when the form was last loaded, by its path, and each row of a collection then.
-    std::map<std::string, LoadedCell, std::less<>> _loadedCells;
+    LoadedCells _loadedCells;
+    /// @brief What each held when the submission in flight was sent: what the record holds once that has saved it.
+    LoadedCells _sentCells;
+    /// @brief `entryOf` of every field then, by path.
+    std::map<std::string, std::string, std::less<>> _sentEntries;
     /// @brief Moves on every change of `_loadedCells`, so what compares against it is evaluated again.
     reactive::Signal<std::uint64_t> _loadGeneration;
     /// @brief Moves with each load (`loadGeneration`); a switch of units as loaded leaves it.

@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import "MorphShares.js" as Shares
 
 // Panes side by side, or one above the other, with handles between them. Sizes are in units along the axis; an
 // empty list, or one whose length is not the pane count, shares the space equally. A drag reports every pane's
@@ -22,9 +23,32 @@ MorphWidget {
     readonly property Item content: split
     readonly property real unit: root.axis === 0 ? Theme.unitHeight : Theme.unitWidth
 
-    function apply() {
+    // The panes on show, in order: the split view gives a hidden one no room and no handle. While the splitter itself
+    // is hidden none is.
+    function shownPanes(): var {
+        const out = []
+        for (const pane of split.contentChildren) {
+            if (pane.visible)
+                out.push(pane)
+        }
+        return out
+    }
+    // The size asked for of each pane on show, or null when none, or not one for each pane, is.
+    function shownSizes(): var {
         const panes = split.contentChildren
-        const given = root.sizes && root.sizes.length === panes.length
+        if (!root.sizes || root.sizes.length !== panes.length)
+            return null
+        const out = []
+        for (let i = 0; i < panes.length; ++i) {
+            if (panes[i].visible)
+                out.push(root.sizes[i])
+        }
+        return out
+    }
+
+    function apply() {
+        const panes = root.shownPanes()
+        const given = root.shownSizes()
         const total = root.axis === 0 ? split.height : split.width
         // Without sizes, a content-sized splitter keeps each pane at its own size: an equal share of the panes' total
         // would cut the widest one short.
@@ -36,7 +60,7 @@ MorphWidget {
             return
         }
         for (let i = 0; i < panes.length; ++i) {
-            const size = given ? root.sizes[i] * root.unit : total / Math.max(1, panes.length)
+            const size = given ? given[i] * root.unit : total / Math.max(1, panes.length)
             // Sizes, or an equal share, leave no pane to fill; a pane that did before stops.
             panes[i].SplitView.fillWidth = false
             if (root.axis === 0)
@@ -58,40 +82,45 @@ MorphWidget {
 
     // Without sizes, a horizontal splitter places each pane by its own width: a fixed one in units, a percent one as a
     // share of the splitter's width, and the rest, a content pane counting as a stretch of weight 1, share what is
-    // left by weight. The heaviest of those fills, so rounding never leaves a gap.
+    // left by weight within their bounds. The heaviest that no bound holds fills, so rounding never leaves a gap.
     function applyOwn(panes: var, total: real) {
-        const fixedSize = []
-        const weightOf = []
+        const sizes = []
+        const members = []
+        const owners = []
         let taken = Math.max(0, panes.length - 1) * root.handleExtent
-        let weights = 0
-        let heaviest = -1
-        let heaviestWeight = 0
         for (let i = 0; i < panes.length; ++i) {
             const kind = panes[i].widthKind ?? 0
             const amount = panes[i].widthAmount ?? 0
             if (kind === 1 || kind === 3) {
-                const size = root.boundedWidth(panes[i], kind === 1 ? amount * root.unit : amount / 100 * total)
-                fixedSize.push(size)
-                weightOf.push(0)
-                taken += size
+                sizes.push(root.boundedWidth(panes[i], kind === 1 ? amount * root.unit : amount / 100 * total))
+                taken += sizes[i]
             } else {
-                const weight = kind === 2 ? Math.max(1, amount) : 1
-                fixedSize.push(-1)
-                weightOf.push(weight)
-                weights += weight
-                if (weight > heaviestWeight) {
-                    heaviest = i
-                    heaviestWeight = weight
-                }
+                sizes.push(0)
+                members.push({"weight": kind === 2 ? Math.max(1, amount) : 1,
+                              "minimum": root.boundedWidth(panes[i], 0), "maximum": root.boundedWidth(panes[i], Infinity)})
+                owners.push(i)
             }
         }
-        const left = Math.max(0, total - taken)
-        for (let i = 0; i < panes.length; ++i) {
-            const size = fixedSize[i] >= 0 ? fixedSize[i]
-                                           : root.boundedWidth(panes[i], left * weightOf[i] / Math.max(1, weights))
-            panes[i].SplitView.fillWidth = i === heaviest
-            panes[i].SplitView.preferredWidth = size
+        const shares = Shares.shareByWeight(members, total - taken)
+        let filler = -1
+        let fillerWeight = 0
+        for (let at = 0; at < owners.length; ++at) {
+            sizes[owners[at]] = shares[at]
+            const held = shares[at] <= members[at].minimum || shares[at] >= members[at].maximum
+            if (!held && members[at].weight > fillerWeight) {
+                filler = owners[at]
+                fillerWeight = members[at].weight
+            }
         }
+        for (let i = 0; i < panes.length; ++i) {
+            panes[i].SplitView.fillWidth = i === filler
+            panes[i].SplitView.preferredWidth = sizes[i]
+        }
+    }
+
+    // The panes' sizes in pixels, to compare.
+    function pixelSizes(): string {
+        return Array.from(split.contentChildren).map(pane => root.extentOf(pane)).join(",")
     }
 
     function currentSizes(): var {
@@ -147,10 +176,10 @@ MorphWidget {
         return root.axis === 0 ? at.y : at.x
     }
 
-    // The gap @p handle sits in: the index of the pane before it, or -1. Found by position, since the split view
+    // The gap @p handle sits in: the place of the pane before it among the shown ones, or -1. Found by position, since the split view
     // makes and orders its handles as panes come and go.
     function gapOf(handle: Item): int {
-        const panes = split.contentChildren
+        const panes = root.shownPanes()
         const at = root.axis === 0 ? handle.y + handle.height / 2 : handle.x + handle.width / 2
         let best = -1
         let bestDistance = Infinity
@@ -170,7 +199,7 @@ MorphWidget {
         const gap = root.gapOf(handle)
         if (gap < 0)
             return ""
-        const panes = split.contentChildren
+        const panes = root.shownPanes()
         const both = root.extentOf(panes[gap]) + root.extentOf(panes[gap + 1])
         return both > 0 ? Math.round(100 * root.extentOf(panes[gap]) / both) + "%" : ""
     }
@@ -181,7 +210,7 @@ MorphWidget {
         const gap = root.gapOf(handle)
         if (gap < 0)
             return false
-        const panes = split.contentChildren
+        const panes = root.shownPanes()
         const before = panes[gap]
         const after = panes[gap + 1]
         const both = root.extentOf(before) + root.extentOf(after)
@@ -218,8 +247,9 @@ MorphWidget {
             after.SplitView.preferredWidth = both - target
         }
         const sizes = root.currentSizes()
-        sizes[gap] = Math.round(target / root.unit)
-        sizes[gap + 1] = Math.round((both - target) / root.unit)
+        const all = Array.from(split.contentChildren)
+        sizes[all.indexOf(before)] = Math.round(target / root.unit)
+        sizes[all.indexOf(after)] = Math.round((both - target) / root.unit)
         root.userSized = true
         root.fire("resize", sizes)
         return true
@@ -239,7 +269,7 @@ MorphWidget {
             Accessible.description: stop.parent ? root.shareOf(stop.parent) : ""
             Accessible.focusable: true
             Keys.onPressed: event => {
-                if (stop.parent && root.moveHandle(stop.parent, event.key))
+                if (stop.parent && root.plainKey(event) && root.moveHandle(stop.parent, event.key))
                     event.accepted = true
             }
 
@@ -276,13 +306,13 @@ MorphWidget {
     // implicit extent otherwise, plus the handles between them; across, the largest pane's implicit extent. A
     // SplitView's own implicit size is 0x0, so a splitter sized `content` would otherwise have no area.
     readonly property var paneExtents: {
-        const panes = split.contentChildren
-        const given = root.sizes && root.sizes.length === panes.length
+        const panes = root.shownPanes()
+        const given = root.shownSizes()
         let along = Math.max(0, panes.length - 1) * root.handleExtent
         let across = 0
         for (let i = 0; i < panes.length; ++i) {
             const pane = panes[i]
-            along += given ? root.sizes[i] * root.unit : root.paneAlong(pane)
+            along += given ? given[i] * root.unit : root.paneAlong(pane)
             across = Math.max(across, root.axis === 0 ? pane.implicitWidth : pane.implicitHeight)
         }
         return [along, across]
@@ -292,19 +322,34 @@ MorphWidget {
     readonly property string paneSizing: {
         const keys = []
         for (const pane of split.contentChildren)
-            keys.push([pane.widthKind, pane.widthAmount, pane.minWidthUnits, pane.maxWidthUnits].join(","))
+            keys.push([pane.visible, pane.widthKind, pane.widthAmount, pane.minWidthUnits, pane.maxWidthUnits].join(","))
         return keys.join(";")
     }
     onPaneSizingChanged: {
         if (!root.userSized)
             root.apply()
     }
-    onSizesChanged: apply()
+    // Sizes, or their absence, given from outside replace what the user dragged.
+    onSizesChanged: {
+        root.userSized = false
+        root.apply()
+    }
+    // A theme changes what a unit and a handle are in pixels.
+    onUnitChanged: {
+        if (!root.userSized)
+            root.apply()
+    }
+    onHandleExtentChanged: {
+        if (!root.userSized)
+            root.apply()
+    }
     implicitWidth: root.axis === 0 ? paneExtents[1] : paneExtents[0]
     implicitHeight: root.axis === 0 ? paneExtents[0] : paneExtents[1]
 
     SplitView {
         id: split
+        // The panes' sizes when a handle was pressed.
+        property string pressedSizes: ""
         anchors.fill: parent
         orientation: root.axis === 0 ? Qt.Vertical : Qt.Horizontal
         handle: root.handle
@@ -320,10 +365,15 @@ MorphWidget {
                 root.apply()
         }
         onResizingChanged: {
-            if (!resizing) {
-                root.userSized = true
-                root.fire("resize", root.currentSizes())
+            if (resizing) {
+                split.pressedSizes = root.pixelSizes()
+                return
             }
+            // A press on a handle that moved nothing is no resize, and the panes still follow the window.
+            if (root.pixelSizes() === split.pressedSizes)
+                return
+            root.userSized = true
+            root.fire("resize", root.currentSizes())
         }
     }
 }

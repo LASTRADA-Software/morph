@@ -98,3 +98,29 @@ TEST_CASE("covd grid groups: a grouped grid sorts within its runs", "[ui][grid][
     CHECK(m.dump() ==
           R"(H["group:\"A\":0"]R[2]R[1]R["summary:0/m"]H["group:\"B\":0"]R[3]R["summary:1/m"]R["summary:all"])");
 }
+
+// Mutation: read `by` only when a field of the rows changes (the headings stay as they were until a cell is edited).
+TEST_CASE("covd grid groups: a grid of a form regroups when a state `by` reads changes",
+          "[ui][grid][interpreter][covd]") {
+    std::string text =
+        grouped(R"({"if":[{"ref":"byNote"},{"ref":"row.note"},{"ref":"row.label"}]})", R"({"ref":"row.key"})");
+    text.replace(text.find(R"("view":{"kind":"column","children":[)"), 36,
+                 R"("state":{"byNote":{"init":false}},"view":{"kind":"column","children":[)"
+                 R"({"kind":"button","testId":"flip","label":"Flip","onClick":[{"set":"byNote","value":true}]},)");
+    ui::testing::TableHarness h;
+    ui::testing::addAction(h, "Lims_RecordSpecimens", std::string{morph::test::grid::kSpecimens},
+                           ui::ActionInfo{.modelType = "Lims_SampleModel"});
+    auto const screen = h.mount(text);
+    ui::testing::elementOf(*screen, "rec")
+        .form->prefill(R"({"sampleId":4,"specimens":[{"label":"A","note":"x"},{"label":"A","note":"y"}]})");
+    h.settle();
+    int const table = h.byTestId("Table", "grid");
+    auto const headings = [&] {
+        return std::ranges::count_if(h.backend.children(table),
+                                     [&](int row) { return h.backend.prop(row, "heading") == "true"; });
+    };
+    REQUIRE(headings() == 1);
+    h.backend.click(h.byTestId("Button", "flip"));
+    h.settle();
+    CHECK(headings() == 2);
+}

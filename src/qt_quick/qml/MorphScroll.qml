@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "MorphReveal.js" as Reveal
 
 // A scrolled viewport on one axis that keeps the focused child visible.
 MorphWidget {
@@ -41,17 +42,13 @@ MorphWidget {
             return
         for (let up = item; up; up = up.parent) {
             if (up === root.body) {
-                const at = item.mapToItem(root.body, x, y)
+                const at = item.mapToItem(flick.contentItem, x, y)
                 if (root.axis === 0) {
-                    if (at.y < flick.contentY)
-                        flick.contentY = at.y
-                    else if (at.y + height > flick.contentY + flick.height)
-                        flick.contentY = at.y + height - flick.height
+                    flick.contentY = Theme.revealedAt(flick.contentY, flick.height, at.y, height)
+                    if (root.overX)
+                        flick.contentX = Theme.revealedAt(flick.contentX, flick.width, at.x, width)
                 } else {
-                    if (at.x < flick.contentX)
-                        flick.contentX = at.x
-                    else if (at.x + width > flick.contentX + flick.width)
-                        flick.contentX = at.x + width - flick.width
+                    flick.contentX = Theme.revealedAt(flick.contentX, flick.width, at.x, width)
                 }
                 return
             }
@@ -113,7 +110,7 @@ MorphWidget {
     Connections {
         target: root.Window.window
         function onActiveFocusItemChanged() {
-            root.reveal(root.Window.activeFocusItem)
+            Reveal.follow(root, root.Window.activeFocusItem)
         }
     }
 }

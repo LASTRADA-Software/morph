@@ -34,6 +34,7 @@ MorphField {
 
     control: row
     accessibleItem: pathField
+    focusTarget: root.readOnly ? pathField : browse
     defaultRole: Accessible.EditableText
 
     RowLayout {
@@ -78,6 +79,10 @@ MorphField {
             Accessible.name: text
             enabled: !root.readOnly
             onClicked: root.browse()
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => event.accepted = root.takeControlChord(event)
+            Keys.onReturnPressed: event => root.enterPresses(event, () => root.browse())
+            Keys.onEnterPressed: event => root.enterPresses(event, () => root.browse())
         }
     }
 

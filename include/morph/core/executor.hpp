@@ -435,7 +435,8 @@ private:
 
     // Spins until work or stop appears, or `spinBeforeSleep` has elapsed.
     void spin() const {
-        auto const deadline = std::chrono::steady_clock::now() + _options.spinBeforeSleep;
+        auto const deadline =
+            ::morph::async::detail::saturatingDeadline(std::chrono::steady_clock::now(), _options.spinBeforeSleep);
         for (;;) {
             for (int i = 0; i < 16; ++i) {
                 if (!_queue.empty() || _stop.load(std::memory_order_acquire)) {

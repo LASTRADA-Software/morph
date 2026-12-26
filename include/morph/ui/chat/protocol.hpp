@@ -137,13 +137,15 @@ struct TurnState {
     /// @brief The `TurnEvent::seq` this state covers, so a client does not apply an event it already includes.
     std::uint64_t seq = 0;
     /// @brief The document of the last draft the server accepted this turn, as JSON text; absent when it accepted
-    /// none.
-    ///        A draft reaches a client only through here and the `draft` event, and only after the server's checks
-    ///        passed it.
+    ///        none. A draft reaches a client only through here and the `draft` event, and only after the server's
+    ///        checks passed it.
     std::optional<std::string> draft;
     /// @brief The dictation this server offers; set only in the answer to a request with no turn (the probe), and
     ///        absent when the server offers none. An older peer ignores it.
     std::optional<DictationOffer> dictation;
+    /// @brief The longest draft a turn's request may carry, in bytes; set only in the answer to a request with no
+    ///        turn. A server that does not say so takes `ChatLimits`' default.
+    std::optional<std::uint64_t> maxDraftBytes;
 };
 
 /// @brief Asks for a turn's state.

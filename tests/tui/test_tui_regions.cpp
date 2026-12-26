@@ -434,3 +434,164 @@ TEST_CASE("tui page: a region whose content does not fit is marked in its last r
     CHECK(rows.at(5).find("…") != std::string::npos);
     CHECK(rows.at(5).find("one") != std::string::npos);
 }
+
+// Mutation: give the handles no keys (a user without a pointer cannot size the panes).
+TEST_CASE("tui splitter: a focused handle moves with the arrow keys and reports each move", "[tui][regions]") {
+    Harness harness{21, 3};
+    auto const splitter = harness.make<SplitterImpl>(nullptr, ui::Axis::Horizontal);
+    auto const left = harness.make<TextImpl>(splitter.get());
+    auto const right = harness.make<TextImpl>(splitter.get());
+    std::vector<std::vector<int>> reports;
+    left->setText("L");
+    right->setText("R");
+    splitter->setOnResize([&](std::vector<int> sizes) { reports.push_back(std::move(sizes)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*splitter);
+    CHECK(harness.key(core::tui::KeyCode::Right) == core::tui::EventResult::Handled);
+    REQUIRE(reports.size() == 1);
+    CHECK(reports.back() == std::vector<int>{11, 9});
+    static_cast<void>(harness.draw());
+    CHECK(harness.key(core::tui::KeyCode::Home) == core::tui::EventResult::Handled);
+    CHECK(reports.back() == std::vector<int>{1, 19});
+    CHECK(harness.key(core::tui::KeyCode::Up) == core::tui::EventResult::Ignored);
+}
+
+// Mutation: take the press anywhere on a pane as one on the handle beside it.
+TEST_CASE("tui splitter: a press on a pane's text takes no handle", "[tui][regions]") {
+    Harness harness{21, 3};
+    auto const splitter = harness.make<SplitterImpl>(nullptr, ui::Axis::Horizontal);
+    auto const left = harness.make<TextImpl>(splitter.get());
+    auto const right = harness.make<TextImpl>(splitter.get());
+    int reports = 0;
+    left->setText("aaaaaaaaaa");
+    right->setText("R");
+    splitter->setOnResize([&](std::vector<int> const&) { ++reports; });
+    static_cast<void>(harness.draw());
+    harness.sgr(report(0, {.x = 9, .y = 0}, 'M'));
+    harness.sgr(report(32, {.x = 4, .y = 0}, 'M'));
+    harness.sgr(report(0, {.x = 4, .y = 0}, 'm'));
+    CHECK(reports == 0);
+    CHECK(splitter->extents() == std::vector<int>{10, 10});
+}
+
+// Mutation: give the title one row whatever the header asks for (the caption then hides the field).
+TEST_CASE("tui collapsible: a header field with a caption shows its caption and its text", "[tui][regions]") {
+    Harness harness{30, 4};
+    auto const section = harness.make<CollapsibleImpl>(nullptr);
+    section->setTitle("Notes");
+    auto const field = harness.make<TextInputImpl>(section.get(), ui::TextInputMode::SingleLine);
+    section->setHeader(*field);
+    field->setCaption("Name", true);
+    field->setText("Ada");
+    Rows const rows = harness.draw();
+    REQUIRE(rows.size() >= 2);
+    CHECK(rows.at(0).contains("Name"));
+    CHECK(rows.at(1).contains("Ada"));
+}
+
+// Mutation: read every quote as the start of a quoted path.
+TEST_CASE("tui drop zone: an apostrophe inside an unquoted path is the path's own", "[tui][regions]") {
+    CHECK(parsePastedPaths("/home/o'neill/a.csv") == Paths{"/home/o'neill/a.csv"});
+    CHECK(parsePastedPaths("/it's.csv '/b c.csv'") == Paths{"/it's.csv", "/b c.csv"});
+    // A shell's way to write one inside quotes still reads.
+    CHECK(parsePastedPaths("'/home/o'\\''neill/a.csv'") == Paths{"/home/o'neill/a.csv"});
+}
+
+// Mutation: act wherever the press falls on the widget.
+TEST_CASE("tui fields: a press beside a button or a checkbox does nothing", "[tui][regions]") {
+    Harness harness{30, 4};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const button = harness.make<ButtonImpl>(column.get());
+    auto const box = harness.make<CheckboxImpl>(column.get());
+    int clicks = 0;
+    int toggles = 0;
+    button->setLabel("Go");
+    button->setOnClick([&] { ++clicks; });
+    box->setLabel("Agree");
+    box->setDescription("To the terms");
+    box->setOnToggle([&](bool) { ++toggles; });
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.click({.x = 20, .y = 0}));
+    CHECK(clicks == 0);
+    static_cast<void>(harness.click({.x = 2, .y = 0}));
+    CHECK(clicks == 1);
+    static_cast<void>(harness.click({.x = 20, .y = 1}));
+    static_cast<void>(harness.click({.x = 2, .y = 2}));
+    CHECK(toggles == 0);
+    static_cast<void>(harness.click({.x = 5, .y = 1}));
+    CHECK(toggles == 1);
+}
+
+// Mutation: draw the marks over the last cells of the text.
+TEST_CASE("tui fields: marks stand beside a value, never over it", "[tui][regions]") {
+    Harness harness{12, 1};
+    auto const field = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+    field->setAlign(ui::Align::End);
+    field->setText("12345");
+    field->setErrors({"refused"});
+    CHECK(harness.draw() == Rows{"      12345!"});
+}
+
+// Mutation: run the field's own Ctrl+W whatever is declared around it.
+TEST_CASE("tui chords: a container's Ctrl+W wins over a text field's word deletion", "[tui][chords]") {
+    Harness harness{30, 3};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const field = harness.make<TextInputImpl>(column.get(), ui::TextInputMode::SingleLine);
+    field->setText("one two");
+    auto const press = core::tui::KeyEvent{
+        .key = core::tui::keyCodeFromCodepoint(U'w'), .modifiers = core::tui::Modifier::Ctrl, .codepoint = U'w'};
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    static_cast<void>(harness.key(core::tui::KeyCode::End));
+    std::vector<std::string> chords;
+    column->setKeys({"Ctrl+W"}, [&](std::string chord) { chords.push_back(std::move(chord)); });
+    static_cast<void>(harness.send(press));
+    CHECK(chords == std::vector<std::string>{"Ctrl+W"});
+    CHECK(harness.draw() == Rows{"one two"});
+    column->setKeys({}, {});
+    static_cast<void>(harness.send(press));
+    CHECK(harness.draw() == Rows{"one"});
+}
+
+// Mutation: hand Up and Down to the one-line editor, which does nothing with them.
+TEST_CASE("tui chords: a one-line field leaves Up and Down to the containers around it", "[tui][chords]") {
+    Harness harness{30, 3};
+    auto const field = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
+    auto const area = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::Multiline);
+    area->setText("a\nb");
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    CHECK(harness.key(core::tui::KeyCode::Up) == core::tui::EventResult::Ignored);
+    CHECK(harness.key(core::tui::KeyCode::Down, core::tui::Modifier::Shift) == core::tui::EventResult::Ignored);
+    harness.focus(*area);
+    CHECK(harness.key(core::tui::KeyCode::Down) == core::tui::EventResult::Handled);
+}
+
+// Mutation: let a dialog take no chord (`Ctrl+Enter` on it never runs).
+TEST_CASE("tui chords: a chord declared on a dialog runs", "[tui][chords]") {
+    Harness harness{40, 10};
+    auto const dialog = harness.make<DialogImpl>(nullptr);
+    auto const field = harness.make<TextInputImpl>(dialog.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> chords;
+    dialog->setKeys({"F5"}, [&](std::string chord) { chords.push_back(std::move(chord)); });
+    dialog->setOpen(true);
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    CHECK(harness.key(core::tui::KeyCode::F5) == core::tui::EventResult::Handled);
+    CHECK(chords == std::vector<std::string>{"F5"});
+}
+
+// Mutation: hide the widget without finishing its field's edit.
+TEST_CASE("tui fields: what is typed is committed before its container is hidden", "[tui][regions]") {
+    Harness harness{30, 3};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const field = harness.make<TextInputImpl>(column.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> commits;
+    field->setOnCommit([&](std::string text) { commits.push_back(std::move(text)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    static_cast<void>(harness.type("ab"));
+    CHECK(commits.empty());
+    column->setVisible(false);
+    CHECK(commits == std::vector<std::string>{"ab"});
+}

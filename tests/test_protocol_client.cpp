@@ -859,3 +859,106 @@ TEST_CASE("ProtocolClient: cancelPending cancels a stoppable execute under its o
         CHECK(last.session.token == "caller");
     }
 }
+
+// ── Limits and late replies ──────────────────────────────────────────────────
+
+// Mutation: send a request whatever its size (the server ends the connection over it, with every other call).
+TEST_CASE("ProtocolClient: a request past the envelope's limit fails alone and is not sent", "[protocol_client]") {
+    Rig rig;
+    rig.client->onOpened();
+    rig.transport.sent.clear();
+    auto env = executeEnvelope();
+    env.body = "\"" + std::string(::morph::wire::kMaxEnvelopeBytes, 'x') + "\"";
+    auto large = makeState<std::shared_ptr<void>>();
+    rig.client->execute(std::move(env), large, nullptr, nullptr);
+    CHECK(rig.transport.sent.empty());
+    CHECK(failedWith<std::length_error>(large));
+    CHECK(rig.client->state() == ProtocolClient::State::Connected);
+
+    auto small = makeState<ModelId>();
+    privateBind(*rig.client, small);
+    CHECK(rig.transport.kinds() == std::vector<std::string>{"register"});
+}
+
+// Mutation: drop the reply of a swept bind (the server keeps the instance until the connection ends).
+TEST_CASE("ProtocolClient: the late reply of a cancelled bind gives its instance back", "[protocol_client][replies]") {
+    Rig rig;
+    rig.client->onOpened();
+    rig.transport.sent.clear();
+    SECTION("a bind: the instance it made") {
+        auto const bind = makeState<ModelId>();
+        privateBind(*rig.client, bind);
+        rig.client->cancelPending(std::make_exception_ptr(::morph::backend::BackendChangedError{}));
+        reply(*rig.client, ::morph::wire::makeOk(rig.transport.sent.front().env.callId, {}, 12));
+        REQUIRE(rig.transport.kinds() == std::vector<std::string>{"register", "deregister"});
+        CHECK(rig.transport.sent.back().env.modelId == 12U);
+        // Once: the same id again is a late reply like any other.
+        reply(*rig.client, ::morph::wire::makeOk(rig.transport.sent.front().env.callId, {}, 12));
+        CHECK(rig.transport.sent.size() == 2U);
+    }
+    SECTION("a refused re-point: the instance it was to give up") {
+        rig.client->bind({.typeId = "M", .factory = nullptr, .contextKey = {}, .primary = "k", .current = ModelId{3}},
+                         makeState<ModelId>());
+        rig.client->cancelPending(std::make_exception_ptr(::morph::backend::BackendChangedError{}));
+        reply(*rig.client, ::morph::wire::makeErr("unauthorized", rig.transport.sent.front().env.callId));
+        REQUIRE(rig.transport.kinds().back() == "deregister");
+        CHECK(rig.transport.sent.back().env.modelId == 3U);
+    }
+    SECTION("after a drop there is nothing to give back") {
+        privateBind(*rig.client, makeState<ModelId>());
+        auto const callId = rig.transport.sent.front().env.callId;
+        rig.client->cancelPending(std::make_exception_ptr(::morph::backend::BackendChangedError{}));
+        rig.client->onClosed();
+        rig.client->onReconnectDue();
+        rig.client->onOpened();
+        auto const sent = rig.transport.sent.size();
+        reply(*rig.client, ::morph::wire::makeOk(callId, {}, 12));
+        CHECK(rig.transport.sent.size() == sent);
+    }
+}
+
+// Mutation: multiply and convert back without a comparison (the product of a long delay does not fit its count).
+TEST_CASE("ProtocolClient: the longest reconnect delay stays the longest", "[protocol_client][states]") {
+    auto cfg = config(true, true);
+    cfg.initialReconnectDelay = std::chrono::milliseconds::max() / 2;
+    cfg.maxReconnectDelay = std::chrono::milliseconds::max();
+    cfg.backoffMultiplier = 4.0;
+    Rig rig{cfg};
+    rig.client->onClosed();
+    rig.client->onReconnectDue();
+    rig.client->onClosed();
+    REQUIRE(rig.transport.armed.size() == 2U);
+    CHECK(rig.transport.armed.back() == std::chrono::milliseconds::max());
+}
+
+// Mutation: run the member handler in place (its closure is destroyed under it, which AddressSanitizer reports).
+TEST_CASE("ProtocolClient: a handler may clear itself, or close the client, and go on using what it captured",
+          "[protocol_client][handlers]") {
+    Rig rig;
+    std::vector<std::string> seen;
+    std::string const text(64, 'c');
+    rig.client->setConnectHandler([&rig, &seen, text] {
+        rig.client->setConnectHandler({});
+        seen.push_back(text);
+    });
+    rig.client->setDisconnectHandler([&rig, &seen, text] {
+        rig.client->close();
+        seen.push_back(text);
+    });
+    rig.client->onOpened();
+    rig.client->onClosed();
+    CHECK(seen == std::vector<std::string>{text, text});
+}
+
+// Mutation: count the reconnect after the connection is announced (a caller that sees it open uses an old id).
+TEST_CASE("ProtocolClient: a reconnect is counted before its connect handler runs, and the first connect is none",
+          "[protocol_client][states]") {
+    Rig rig;
+    std::vector<std::uint64_t> counts;
+    rig.client->setConnectHandler([&] { counts.push_back(rig.client->reconnectsAnyThread()); });
+    rig.client->onOpened();
+    rig.client->onClosed();
+    rig.client->onReconnectDue();
+    rig.client->onOpened();
+    CHECK(counts == std::vector<std::uint64_t>{0, 1});
+}

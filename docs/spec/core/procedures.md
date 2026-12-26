@@ -244,6 +244,17 @@ modes"](shared_instances.md#failure-modes)): when the procedure ends, the
 instance is settled healthy on success and poisoned on failure, so a failed
 procedure's instance is never handed to the next attacher.
 
+**An empty key is refused.** `acquire` with a key whose text is empty throws
+`std::invalid_argument` before it takes anything, as every attach path refuses
+it: an empty key names no shareable instance. A key whose text is not one the
+model's primary key type reads back unchanged is refused as an `attach` naming
+it is ([shared_instances.md](shared_instances.md)).
+
+**One `acquire` at a time.** A second `acquire` started on the same context
+while one is still running throws `std::logic_error`: the gate order is planned
+from the gates held when an `acquire` starts, and a failed one gives back every
+lease it took.
+
 **The stateless fact is core's.** `morph::model::ModelFacts<M>::stateless`
 (`include/morph/core/model_facts.hpp`) is the one declaration. The UI catalog's
 `morph::ui::author::ModelFacts<M>::stateless` defaults to it, so a model that
@@ -315,7 +326,9 @@ is held, by the procedure, until the procedure ends.
   the gate at once without running — and fails `acquire` with
   `ProcedureBusyError` on the timeout and `core::async::OperationCancelled` on
   a stop. The procedure then ends as any throw in `Preparing` ends it, which
-  releases every lease it holds.
+  releases every lease it holds. An instance the stopped `acquire` had created
+  is settled as failed before its reference is released, so no attacher is
+  handed an instance nobody hydrated.
 
 **Two procedures never wait for each other in a cycle.** A procedure waits only
 for a gate whose key is above every gate it holds
@@ -488,14 +501,18 @@ What a stop does depends on the phase:
   committed. Its caller may already have been answered (a deadline's
   `ClientTimeoutError`, a server's `err "timeout"`); the procedure's outcome is
   then journaled and announced as usual and reaches no caller, as a late result
-  never does. Awaitables the author uses besides `call` observe the stop as they
+  never does. A result that cannot be moved into the waiting `call` reaches the
+  procedure as that failure. Awaitables the author uses besides `call` observe the stop as they
   always do.
 
 `RemoteServer::beginShutdown` refuses new executes, so new procedures, and lets
 running ones finish; `drainedWithin` counts them as executes. A backend's
 teardown stops a running procedure as above; where the strands are sealed, the
 unwinding releases its leases inline. A procedure that acquires a keyed
-instance after its backend was destroyed fails with `OperationCancelled`.
+instance after its backend was destroyed fails with `OperationCancelled`; on a
+`LocalBackend` that is not installed in a `Bridge` yet, with `std::logic_error`.
+After `RemoteServer::stopTimers()` a wait for a gate or between two attempts has
+no timer, and ends only by its gate or its stop.
 
 ## Authorization
 
@@ -715,7 +732,7 @@ and every rule in this document holds on both.
 | Directory | The backend's, touched on the backend's owner: the context posts its directory work there, so a procedure on `LocalBackend` needs the backend installed in a `Bridge` (which names the owner) to acquire a keyed instance | The server's, touched on the server strand |
 | Gates and strands | The backend's | The server's |
 | Admission | `LocalBackend` installs the session; no authorizer | `admit`, `authorizeInstance` on the host |
-| Changes | The caller's cache applies them | Fanned out to every watcher |
+| Changes | The caller's cache applies the declared records from the reply; the backend delivers the acquired instances as a `changes` event, and the declared records too when the procedure failed after its commit point began or could not be recorded | Fanned out to every watcher |
 | A context-created instance's release | Destroyed where released; no reclaim action | Reclaim action, then destroyed |
 | Options | `LocalBackend::setProcedureOptions` | `ServerConfig::procedures`, validated at construction |
 

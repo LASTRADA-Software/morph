@@ -26,6 +26,7 @@
 
 #include "../../util/datetime.hpp"
 #include "../backend.hpp"
+#include "../cell_format.hpp"
 #include "../hex_color.hpp"
 #include "../text_cursor.hpp"
 #include "../tree.hpp"
@@ -691,6 +692,11 @@ struct Record {
 /// somewhere to record its destruction.
 class RecordStore {
 public:
+    /// @brief Whether a widget is still there.
+    /// @param widgetId The widget.
+    /// @return It.
+    [[nodiscard]] bool contains(int widgetId) const { return _records.contains(widgetId); }
+
     /// @brief Records a new widget appended to @p parent and logs its creation.
     /// @param kind The kind shown in the log and the dump.
     /// @param parent The container it is appended to, or null for a root.
@@ -1386,14 +1392,17 @@ public:
 
     /// @brief The key of the option @p step places from the marked one, as Left and Right on a segmented select move.
     /// @param step -1 for the previous option, 1 for the next.
-    /// @return The neighbour's key; `nullopt` when none is marked or the marked one is at that end.
+    /// @return The neighbour's key; with none marked, the first option's for a step forward and the last one's for a
+    ///         step back; `nullopt` when the marked one is at that end.
     [[nodiscard]] std::optional<Key> neighbour(int step) const {
-        if (!_requested.has_value() || !_requested->has_value()) {
-            return std::nullopt;
-        }
-        auto const found = std::ranges::find(_options, **_requested, &SelectOption::key);
+        auto const found = _requested.has_value() && _requested->has_value()
+                               ? std::ranges::find(_options, **_requested, &SelectOption::key)
+                               : _options.end();
         if (found == _options.end()) {
-            return std::nullopt;
+            if (_options.empty()) {
+                return std::nullopt;
+            }
+            return step > 0 ? _options.front().key : _options.back().key;
         }
         auto const index = std::distance(_options.begin(), found) + step;
         if (index < 0 || index >= std::ssize(_options)) {
@@ -1429,13 +1438,14 @@ public:
     /// @param trigger The trigger.
     void setTrigger(MenuTrigger const& trigger) override {
         set("label", formatText(trigger.label));
-        if (!trigger.icon.empty()) {
+        // Recorded once given, and from then on whatever they are: a trigger set without one has none.
+        if (_icon = _icon || !trigger.icon.empty(); _icon) {
             set("icon", formatText(trigger.icon));
         }
-        if (trigger.emphasis != ButtonEmphasis::Normal) {
+        if (_emphasis = _emphasis || trigger.emphasis != ButtonEmphasis::Normal; _emphasis) {
             set("emphasis", enumName(trigger.emphasis));
         }
-        if (!trigger.detail.empty()) {
+        if (_detail = _detail || !trigger.detail.empty(); _detail) {
             set("detail", formatText(trigger.detail));
         }
         // Set whatever they are, so a trigger that loses its avatar or marker records that it has.
@@ -1445,6 +1455,12 @@ public:
     void setOnActivate(std::function<void(std::vector<std::size_t>)> onActivate) override {
         callbacks().path = std::move(onActivate);
     }
+
+private:
+    // Whether the trigger was ever given each.
+    bool _icon = false;
+    bool _emphasis = false;
+    bool _detail = false;
 };
 
 /// @brief A fake `StackWidget`, of kind `Column` or `Row`: properties `gap`, `align`, `justify`, `wrap`, `divided`,
@@ -1538,7 +1554,8 @@ public:
     void setLabel(std::string_view label) override { set("label", formatText(label)); }
 };
 
-/// @brief A fake `DateTimeInputWidget`: properties `mode`, `offset`, `value`, `pattern`, `caption`, `captionShown`.
+/// @brief A fake `DateTimeInputWidget`: properties `mode`, `offset`, `value`, `pattern`, `caption`, `captionShown`,
+///        and `typing` once an edit was started with typed text.
 class FakeDateTimeInput final : public FakeField<DateTimeInputWidget> {
 public:
     using FakeField<DateTimeInputWidget>::FakeField;
@@ -1549,10 +1566,24 @@ public:
         callbacks().dateTime = std::move(onChange);
     }
     void setPattern(std::string_view pattern) override { set("pattern", formatText(pattern)); }
+    /// @brief Holds @p value as typed and not reported yet, as a front end's field does until it is left.
+    /// @param value The instant typed; `nullopt` for a cleared field.
+    void typeUnreported(std::optional<morph::time::Timestamp> const& value) { _typed = value; }
+    void settleEdit(bool keep) override {
+        if (auto const typed = std::exchange(_typed, std::nullopt); typed && keep) {
+            if (auto const onChange = callbacks().dateTime) {
+                onChange(*typed);
+            }
+        }
+    }
+    void startEdit(std::string_view text) override { set("typing", formatText(text)); }
     void setCaption(std::string_view label, bool shown) override {
         set("caption", formatText(label));
         set("captionShown", formatBool(shown));
     }
+
+private:
+    std::optional<std::optional<morph::time::Timestamp>> _typed;
 };
 
 /// @brief A fake `SliderWidget`: properties `range` (`minimum..maximum/step`), `value`, and `valueText` once it is
@@ -1561,14 +1592,31 @@ class FakeSlider final : public FakeField<SliderWidget> {
 public:
     using FakeField<SliderWidget>::FakeField;
     void setRange(std::int64_t minimum, std::int64_t maximum, std::int64_t step) override {
+        _minimum = minimum;
+        _maximum = maximum;
         set("range", std::to_string(minimum) + ".." + std::to_string(maximum) + "/" + std::to_string(step));
     }
     void setValue(std::int64_t value) override { set("value", std::to_string(value)); }
+    /// @brief Whether the slider can be moved to a value.
+    /// @param value The value.
+    /// @return `true` within its range.
+    [[nodiscard]] bool holds(std::int64_t value) const noexcept { return value >= _minimum && value <= _maximum; }
+    /// @brief Whether a drag is under way, and from now on whether one is.
+    /// @param dragged Whether the move asked about is a drag's.
+    /// @return It; a drag's own move asks nothing of it.
+    [[nodiscard]] bool takeDragged(bool dragged) const noexcept {
+        return std::exchange(_dragged, dragged) && !dragged;
+    }
     void setValueText(std::string_view text) override { set("valueText", formatText(text)); }
     void setOnChange(std::function<void(std::int64_t)> onChange) override { callbacks().slide = std::move(onChange); }
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override {
         callbacks().slideCommit = std::move(onCommit);
     }
+
+private:
+    mutable bool _dragged = false;
+    std::int64_t _minimum = std::numeric_limits<std::int64_t>::min();
+    std::int64_t _maximum = std::numeric_limits<std::int64_t>::max();
 };
 
 /// @brief A fake `ImageWidget`: properties `source` (`Loading`, `Failed:<reason>`, or `Ready:<media type>:<byte
@@ -1737,15 +1785,29 @@ class FakeTabs final : public FakeContainer<TabsWidget> {
 public:
     using FakeContainer<TabsWidget>::FakeContainer;
     void setTabs(std::vector<std::string> const& labels) override {
+        _count = labels.size();
         set("tabs", formatList(labels, [](std::string const& label) { return formatItem(label); }));
     }
     void setSelected(std::size_t index) override { set("selected", std::to_string(index)); }
     void setOnSelect(std::function<void(std::size_t)> onSelect) override { callbacks().index = std::move(onSelect); }
-    void setBarShown(bool shown) override { set("barShown", shown ? "true" : "false"); }
+    void setBarShown(bool shown) override {
+        _barShown = shown;
+        set("barShown", shown ? "true" : "false");
+    }
+    /// @brief How many tabs the strip has.
+    /// @return The count.
+    [[nodiscard]] std::size_t count() const noexcept { return _count; }
+    /// @brief Whether the strip is drawn.
+    /// @return It.
+    [[nodiscard]] bool barShown() const noexcept { return _barShown; }
     void setMoreLabel(std::string_view label) override { set("moreLabel", formatText(label)); }
     void setInset(int inset) override { set("inset", std::to_string(inset)); }
     void setPageInset(int inset) override { set("pageInset", std::to_string(inset)); }
     void setStripSurface(std::string_view surface) override { set("stripSurface", formatText(surface)); }
+
+private:
+    std::size_t _count = 0;
+    bool _barShown = true;
 };
 
 /// @brief A fake overlay's footer: a `Footer` child, made when it is first asked for, so an overlay that never shows
@@ -2951,7 +3013,9 @@ public:
     /// @param column The column.
     /// @return The text.
     [[nodiscard]] std::string headerText(std::size_t column) const {
-        std::string text = column < _columns.size() ? _columns.at(column).label : std::string{};
+        std::string text = column < _columns.size()
+                               ? ui::headerText(_columns.at(column).label, _columns.at(column).unit)
+                               : std::string{};
         for (std::size_t place = 0; place < _chain.size(); ++place) {
             if (_chain.at(place).column == column) {
                 text += sortMarkText(_chain.at(place).direction, place + 1, _chain.size());
@@ -2976,7 +3040,9 @@ public:
     /// @param column The column.
     /// @return The name.
     [[nodiscard]] std::string headerName(std::size_t column) const {
-        std::string name = column < _columns.size() ? _columns.at(column).label : std::string{};
+        std::string name = column < _columns.size()
+                               ? ui::headerAccessibleName(_columns.at(column).label, _columns.at(column).unit)
+                               : std::string{};
         if (column < _columns.size() && _columns.at(column).filterable &&
             std::ranges::find(_filtered, column) != _filtered.end()) {
             name += ", filtered";
@@ -3277,8 +3343,7 @@ public:
     }
 
     /// @brief Records property `cellSelection`: `r<firstRow>+<rowCount>,c<firstPosition>+<positionCount>`, `c`
-    /// counting
-    ///        visible positions, or empty for none.
+    ///        counting visible positions, or empty for none.
     /// @param rect The rectangle, or nothing.
     void setCellSelection(std::optional<std::array<std::size_t, 4>> rect) override {
         set("cellSelection", rect ? "r" + std::to_string(rect->at(0)) + "+" + std::to_string(rect->at(1)) + ",c" +
@@ -3594,6 +3659,13 @@ public:
         _viewToggled.clear();
         _requested = keys;
         remark();
+    }
+
+    /// @brief Starts a range at the current row when none is started, or its start is no row any more.
+    void anchorAtCurrent() {
+        if (!_anchor || !std::ranges::contains(selectableKeys(), *_anchor)) {
+            _anchor = current();
+        }
     }
 
     /// @brief What a click on the row with @p key selects, as every backend's selection model has it, and makes
@@ -4306,8 +4378,10 @@ public:
     void submit(int widgetId, std::string text) {
         if (detail::Record const* const record = editable(widgetId, "submit", {"TextInput"}); record != nullptr) {
             textInput(*record).typedByUser(text, text.size());
+            // The commit handler may remove the field, so the submit handler is copied before it runs.
+            auto const submitted = record->callbacks.submit;
             invoke(record->callbacks.commit, text);
-            invoke(record->callbacks.submit, std::move(text));
+            invoke(submitted, std::move(text));
         }
     }
 
@@ -4371,6 +4445,10 @@ public:
     /// @throws std::logic_error when the widget is not a select.
     void open(int widgetId) {
         detail::Record const& record = expectKind(widgetId, "open", {"Select"});
+        if (prop(widgetId, "style") != "Dropdown") {
+            throw std::logic_error{"RecordingBackend: open of Select#" + std::to_string(widgetId) +
+                                   ", which shows its options and has no list to open"};
+        }
         if (reachable(record) && !flagIs(record, "readonly", true)) {
             invoke(record.callbacks.open);
         }
@@ -4383,21 +4461,21 @@ public:
     ///         choose what is offered.
     void choose(int widgetId, Key key) {
         detail::Record const& record = expectKind(widgetId, "choose", {"Select"});
-        auto* const select = dynamic_cast<detail::FakeSelect*>(record.widget);
-        if (select == nullptr || !select->offers(key)) {
+        auto& select = dynamic_cast<detail::FakeSelect&>(*record.widget);
+        if (!select.offers(key)) {
             throw std::logic_error{"RecordingBackend: choose of " + detail::formatKey(key) + ", which Select#" +
                                    std::to_string(widgetId) + " does not offer"};
         }
         if (reachable(record) && !flagIs(record, "readonly", true)) {
-            select->chooseByUser(key);
+            select.chooseByUser(key);
             invoke(record.callbacks.select, std::move(key));
         }
     }
 
     /// @brief Chooses an entry of a menu by its path, as a user opening each submenu on the way would.
     ///
-    /// Nothing happens for a path that names no entry, a separator, an entry with a submenu (it opens rather than
-    /// runs), or an entry that is disabled or inside a disabled entry.
+    /// Nothing happens for a path that names no entry, a separator, a heading, an entry with a submenu (it opens
+    /// rather than runs), or an entry that is disabled or inside a disabled entry.
     /// @param widgetId The menu.
     /// @param path The entry's index at each level, from the top.
     /// @throws std::logic_error when the widget is not a menu.
@@ -4410,7 +4488,7 @@ public:
         MenuEntry const* entry = nullptr;
         for (std::size_t const index : path) {
             if (level == nullptr || index >= level->size() || !level->at(index).enabled ||
-                level->at(index).separator) {
+                level->at(index).separator || level->at(index).heading) {
                 return;
             }
             entry = &level->at(index);
@@ -4429,6 +4507,15 @@ public:
         if (detail::Record const* const record = actionable(widgetId, "chooseIndex", {"Menu", "Tabs"});
             record != nullptr) {
             if (record->kind == "Tabs") {
+                auto const* const tabs = dynamic_cast<detail::FakeTabs const*>(record->widget);
+                if (tabs == nullptr || index >= tabs->count()) {
+                    throw std::logic_error{"RecordingBackend: chooseIndex of " + std::to_string(index) +
+                                           ", which Tabs#" + std::to_string(widgetId) + " has no tab at"};
+                }
+                // A strip that is not drawn offers no tab to press.
+                if (!tabs->barShown()) {
+                    return;
+                }
                 _store->setByUser(widgetId, "selected", std::to_string(index));
                 invoke(record->callbacks.index, index);
             } else {
@@ -4536,23 +4623,23 @@ public:
     ///         than one in a `Single` one.
     void selectRows(int widgetId, std::vector<Key> keys) {
         detail::Record const& record = expectKind(widgetId, "selectRows", {"Table"});
-        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
+        detail::FakeTable& table = fakeTable(record);
         std::string const where = " of Table#" + std::to_string(widgetId);
-        if (table == nullptr || table->mode() == SelectionMode::None) {
+        if (table.mode() == SelectionMode::None) {
             throw std::logic_error{"RecordingBackend: selectRows" + where + ", which selects nothing"};
         }
-        if (table->mode() == SelectionMode::Single && keys.size() > 1) {
+        if (table.mode() == SelectionMode::Single && keys.size() > 1) {
             throw std::logic_error{"RecordingBackend: selectRows of several rows" + where + ", which selects one"};
         }
         std::unordered_set<Key> seen;
         for (Key const& key : keys) {
-            if (!table->rowOf(key).has_value() || table->passiveKey(key) || !seen.insert(key).second) {
+            if (!table.rowOf(key).has_value() || table.passiveKey(key) || !seen.insert(key).second) {
                 throw std::logic_error{"RecordingBackend: selectRows of " + detail::formatKey(key) + where +
                                        ", which has no such row or selects it twice"};
             }
         }
         if (reachable(record)) {
-            table->selectByUser(keys);
+            table.selectByUser(keys);
             invoke(record.callbacks.selection, std::move(keys), SelectionChange::Replace);
         }
     }
@@ -4569,29 +4656,29 @@ public:
     /// @throws std::logic_error when the widget is not a table, it selects nothing, or no current row has @p key.
     void clickRow(int widgetId, Key const& key, RowClick click) {
         detail::Record const& record = expectKind(widgetId, "clickRow", {"Table"});
-        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
+        detail::FakeTable& table = fakeTable(record);
         std::string const where = " of Table#" + std::to_string(widgetId);
-        if (table == nullptr || table->mode() == SelectionMode::None) {
+        if (table.mode() == SelectionMode::None) {
             throw std::logic_error{"RecordingBackend: clickRow" + where + ", which selects nothing"};
         }
-        std::optional<int> const rowId = table->rowOf(key);
+        std::optional<int> const rowId = table.rowOf(key);
         if (!rowId.has_value()) {
             throw std::logic_error{"RecordingBackend: clickRow of " + detail::formatKey(key) + where +
                                    ", which has no such row"};
         }
         // A click on a heading row selects nothing, as a user's does.
-        if (!reachable(record) || !reachable(_store->at(*rowId)) || table->passiveKey(key)) {
+        if (!reachable(record) || !reachable(_store->at(*rowId)) || table.passiveKey(key)) {
             return;
         }
         // Over a source the backend does not hold every row, so a range goes to the host as view rows.
-        if (table->sourced() && click == RowClick::Range && table->mode() == SelectionMode::Multiple) {
-            table->rangeOverSource(key);
+        if (table.sourced() && click == RowClick::Range && table.mode() == SelectionMode::Multiple) {
+            table.rangeOverSource(key);
             return;
         }
-        auto [keys, change] = table->clicked(key, click);
+        auto [keys, change] = table.clicked(key, click);
         // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
-        if (change != SelectionChange::Extend || !table->viewing()) {
-            table->select(keys);
+        if (change != SelectionChange::Extend || !table.viewing()) {
+            table.select(keys);
         }
         invoke(record.callbacks.selection, std::move(keys), change);
     }
@@ -4612,13 +4699,13 @@ public:
     /// @throws std::logic_error when the widget is not a table or has no select-all handler.
     void selectAll(int widgetId) {
         detail::Record const& record = expectKind(widgetId, "selectAll", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable*>(record.widget);
-        if (table == nullptr || !table->onSelectAll()) {
+        detail::FakeTable const& table = fakeTable(record);
+        if (!table.onSelectAll()) {
             throw std::logic_error{"RecordingBackend: selectAll of Table#" + std::to_string(widgetId) +
                                    ", which has no select-all handler"};
         }
         if (reachable(record)) {
-            std::function<void()> const selectAll = table->onSelectAll();
+            std::function<void()> const selectAll = table.onSelectAll();
             selectAll();
         }
     }
@@ -4629,16 +4716,15 @@ public:
     /// @throws std::logic_error when the widget is not a table, has no handler, or its status shows no such entry.
     void chooseStatusEntry(int widgetId, std::string const& entry) {
         detail::Record const& record = expectKind(widgetId, "chooseStatusEntry", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable*>(record.widget);
-        bool const shown =
-            table != nullptr && (std::ranges::contains(table->status().entries, entry, &StatusEntry::id) ||
-                                 std::ranges::contains(table->status().standingEntries, entry, &StatusEntry::id));
-        if (!shown || !table->onStatusEntry()) {
+        detail::FakeTable const& table = fakeTable(record);
+        bool const shown = (std::ranges::contains(table.status().entries, entry, &StatusEntry::id) ||
+                            std::ranges::contains(table.status().standingEntries, entry, &StatusEntry::id));
+        if (!shown || !table.onStatusEntry()) {
             throw std::logic_error{"RecordingBackend: chooseStatusEntry of " + entry + " on Table#" +
                                    std::to_string(widgetId) + ", whose status line shows no such entry"};
         }
         if (reachable(record)) {
-            std::function<void(std::string)> const choose = table->onStatusEntry();
+            std::function<void(std::string)> const choose = table.onStatusEntry();
             choose(entry);
         }
     }
@@ -4702,6 +4788,22 @@ public:
         }
     }
 
+    /// @brief Chooses an entry of a menu that was opened before, by its place in the entries that `menuOf` returned
+    ///        then: what the menu holds by now is not asked for, as an open menu is not redrawn.
+    /// @param widgetId The table.
+    /// @param column   The column, or none for the table's menu.
+    /// @param path     The entry's index at each level, separators and headings counted; not empty.
+    /// @throws std::logic_error when the widget is not a table, or the column's header is not drawn.
+    void chooseShownMenu(int widgetId, std::optional<std::size_t> column, std::vector<std::size_t> path) {
+        detail::Record const& record = expectKind(widgetId, "chooseShownMenu", {"Table"});
+        if (column) {
+            static_cast<void>(shownHeader(record, widgetId, *column, "chooseShownMenu"));
+        }
+        if (reachable(record)) {
+            invoke(fakeTable(record).onMenu(), column, std::move(path));
+        }
+    }
+
     /// @brief Opens a cell's menu as a right click on the cell would: in a table that selects, a row that is not
     ///        selected becomes the selection alone, reported as `Replace`; then the entries are asked for, which
     ///        focuses the cell.
@@ -4712,8 +4814,8 @@ public:
     /// @throws std::logic_error when the widget is not a table, or no current row has @p key.
     [[nodiscard]] std::vector<MenuEntry> rightClickCell(int widgetId, Key const& key, std::size_t column) {
         detail::Record const& record = expectKind(widgetId, "rightClickCell", {"Table"});
-        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
-        std::optional<int> const rowId = table == nullptr ? std::nullopt : table->rowOf(key);
+        detail::FakeTable& table = fakeTable(record);
+        std::optional<int> const rowId = table.rowOf(key);
         if (!rowId.has_value()) {
             throw std::logic_error{"RecordingBackend: rightClickCell of " + detail::formatKey(key) + " of Table#" +
                                    std::to_string(widgetId) + ", which has no such row"};
@@ -4721,12 +4823,12 @@ public:
         if (!reachable(record) || !reachable(_store->at(*rowId))) {
             return {};
         }
-        if (table->mode() != SelectionMode::None && !table->passiveKey(key) &&
-            !std::ranges::contains(table->markedKeys(), key)) {
-            table->selectByUser({key});
+        if (table.mode() != SelectionMode::None && !table.passiveKey(key) &&
+            !std::ranges::contains(table.markedKeys(), key)) {
+            table.selectByUser({key});
             invoke(record.callbacks.selection, std::vector<Key>{key}, SelectionChange::Replace);
         }
-        return exists(widgetId) ? table->cellMenuEntries(key, column) : std::vector<MenuEntry>{};
+        return exists(widgetId) ? table.cellMenuEntries(key, column) : std::vector<MenuEntry>{};
     }
 
     /// @brief How many times a table's cell menu entries were asked for: by an opened menu or by a key.
@@ -4929,8 +5031,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     [[nodiscard]] std::optional<RowMarks> rowMarks(int widgetId, Key const& key) {
         detail::Record const& record = expectKind(widgetId, "rowMarks", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        return table == nullptr ? std::nullopt : table->rowMarks(key);
+        detail::FakeTable const& table = fakeTable(record);
+        return table.rowMarks(key);
     }
 
     /// @brief The last tone the mount set on a table's row, by the row's key.
@@ -4940,8 +5042,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     [[nodiscard]] std::string rowTone(int widgetId, Key const& key) {
         detail::Record const& record = expectKind(widgetId, "rowTone", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        return table == nullptr ? std::string{} : table->rowTone(key);
+        detail::FakeTable const& table = fakeTable(record);
+        return table.rowTone(key);
     }
 
     /// @brief A table's status line, as the mount last set it.
@@ -4950,8 +5052,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     [[nodiscard]] TableStatus tableStatus(int widgetId) {
         detail::Record const& record = expectKind(widgetId, "tableStatus", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        return table == nullptr ? TableStatus{} : table->status();
+        detail::FakeTable const& table = fakeTable(record);
+        return table.status();
     }
 
     /// @brief A table's columns, as the mount last set them.
@@ -4960,8 +5062,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     [[nodiscard]] std::vector<TableColumn> tableColumns(int widgetId) {
         detail::Record const& record = expectKind(widgetId, "tableColumns", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        return table == nullptr ? std::vector<TableColumn>{} : table->columns();
+        detail::FakeTable const& table = fakeTable(record);
+        return table.columns();
     }
 
     /// @brief Scrolls a table sideways as the user would: the handler `setOnHorizontalRange` stored gets the offset
@@ -5148,11 +5250,8 @@ public:
     /// @throws std::logic_error when the widget is not a table, or none of its current rows has @p rowKey.
     [[nodiscard]] CellLoad cellLoad(int widgetId, Key const& rowKey, std::size_t column) {
         detail::Record const& record = expectKind(widgetId, "cellLoad", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        if (table == nullptr) {
-            throw std::logic_error{"RecordingBackend: cellLoad of a widget that is not a table"};
-        }
-        return table->cellLoad(rowKey, column);
+        detail::FakeTable const& table = fakeTable(record);
+        return table.cellLoad(rowKey, column);
     }
 
     /// @brief A cell's accent in a table whose rows come from a `TableSource`.
@@ -5163,11 +5262,8 @@ public:
     /// @throws std::logic_error when the widget is not a table, or none of its current rows has @p rowKey.
     [[nodiscard]] CellAccent cellAccent(int widgetId, Key const& rowKey, std::size_t column) {
         detail::Record const& record = expectKind(widgetId, "cellAccent", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        if (table == nullptr) {
-            throw std::logic_error{"RecordingBackend: cellAccent of a widget that is not a table"};
-        }
-        return table->cellAccent(rowKey, column);
+        detail::FakeTable const& table = fakeTable(record);
+        return table.cellAccent(rowKey, column);
     }
 
     /// @brief The widget of a current row of a table.
@@ -5177,11 +5273,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     [[nodiscard]] std::optional<int> tableRow(int widgetId, Key const& rowKey) {
         detail::Record const& record = expectKind(widgetId, "tableRow", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        if (table == nullptr) {
-            throw std::logic_error{"RecordingBackend: tableRow of a widget that is not a table"};
-        }
-        return table->rowOf(rowKey);
+        detail::FakeTable const& table = fakeTable(record);
+        return table.rowOf(rowKey);
     }
 
     /// @brief Activates a row of a table (Enter or a double click).
@@ -5190,9 +5283,9 @@ public:
     /// @throws std::logic_error when the widget is not a table, or none of its current data rows has @p key.
     void activateRow(int widgetId, Key key) {
         detail::Record const& record = expectKind(widgetId, "activateRow", {"Table"});
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        std::optional<int> const rowId = table == nullptr ? std::nullopt : table->rowOf(key);
-        if (!rowId.has_value() || table->passiveKey(key)) {
+        detail::FakeTable const& table = fakeTable(record);
+        std::optional<int> const rowId = table.rowOf(key);
+        if (!rowId.has_value() || table.passiveKey(key)) {
             throw std::logic_error{"RecordingBackend: activateRow of " + detail::formatKey(key) + ", which Table#" +
                                    std::to_string(widgetId) + " has no data row for"};
         }
@@ -5212,12 +5305,8 @@ public:
     /// @throws std::logic_error when the widget is not a table.
     void scrollTable(int widgetId, std::size_t first, std::size_t count) {
         detail::Record const& record = expectKind(widgetId, "scrollTable", {"Table"});
-        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
-        if (table == nullptr) {
-            throw std::logic_error{"RecordingBackend: scrollTable of Table#" + std::to_string(widgetId) +
-                                   ", which is not a table"};
-        }
-        table->scrollTo(first, count);
+        detail::FakeTable& table = fakeTable(record);
+        table.scrollTo(first, count);
     }
 
     /// @brief Enters a date-time, or clears the field with `nullopt`.
@@ -5237,7 +5326,8 @@ public:
     /// @param value The value moved to.
     /// @throws std::logic_error when the widget is not a slider.
     void slide(int widgetId, std::int64_t value) {
-        if (detail::Record const* const record = editable(widgetId, "slide", {"Slider"}); record != nullptr) {
+        if (detail::Record const* const record = editable(widgetId, "slide", {"Slider"});
+            record != nullptr && slides(*record, widgetId, "slide", value)) {
             _store->setByUser(widgetId, "value", std::to_string(value));
             // The change handler may destroy the slider, so the commit handler is copied before either runs.
             auto const commit = record->callbacks.slideCommit;
@@ -5252,7 +5342,8 @@ public:
     /// @param value The value moved to.
     /// @throws std::logic_error when the widget is not a slider.
     void dragSlider(int widgetId, std::int64_t value) {
-        if (detail::Record const* const record = editable(widgetId, "dragSlider", {"Slider"}); record != nullptr) {
+        if (detail::Record const* const record = editable(widgetId, "dragSlider", {"Slider"});
+            record != nullptr && slides(*record, widgetId, "dragSlider", value)) {
             _store->setByUser(widgetId, "value", std::to_string(value));
             invoke(record->callbacks.slide, value);
         }
@@ -5296,6 +5387,10 @@ public:
             throw std::logic_error{"RecordingBackend: activateRegion of " + std::string{regionId} + ", which Image#" +
                                    std::to_string(widgetId) + " has no region of"};
         }
+        // No picture is drawn until its source is there, and no region of it either.
+        if (image->source().state != ImageSource::State::Ready) {
+            return;
+        }
         invoke(record->callbacks.region, std::string{regionId});
     }
 
@@ -5321,17 +5416,24 @@ public:
             tree->focusRow(tree->rows().at(*step.focus).key);
             did = true;
         }
+        // A handler may remove the tree, and its record with it: what is still to report goes to no one then.
+        auto const callbacks = record->callbacks;
         for (TreeToggle const& toggle : step.toggles) {
-            invoke(record->callbacks.treeToggle, Key{toggle.key}, bool{toggle.open});
+            if (!_store->contains(widgetId)) {
+                return true;
+            }
+            invoke(callbacks.treeToggle, Key{toggle.key}, bool{toggle.open});
             did = true;
         }
+        if (!_store->contains(widgetId)) {
+            return did;
+        }
         if (step.select) {
-            invoke(record->callbacks.treeSelect, Key{*step.select});
+            invoke(callbacks.treeSelect, Key{*step.select});
             did = true;
         }
         if (step.move && treeMoveAllowed(tree->rows(), step.move->key, step.move->target)) {
-            invoke(record->callbacks.treeMove, Key{step.move->key}, Key{step.move->target},
-                   DropPosition{step.move->position});
+            invoke(callbacks.treeMove, Key{step.move->key}, Key{step.move->target}, DropPosition{step.move->position});
             did = true;
         }
         return did;
@@ -5408,12 +5510,12 @@ public:
         if (record == nullptr) {
             return;
         }
-        auto const* const input = dynamic_cast<detail::FakeColorInput const*>(record->widget);
-        if (input == nullptr || index >= input->swatches().size()) {
+        auto const& input = dynamic_cast<detail::FakeColorInput const&>(*record->widget);
+        if (index >= input.swatches().size()) {
             throw std::logic_error{"RecordingBackend: pickSwatch of ColorInput#" + std::to_string(widgetId) +
                                    ", which has no swatch " + std::to_string(index)};
         }
-        std::string colour = input->swatches().at(index).color;
+        std::string colour = input.swatches().at(index).color;
         _store->setByUser(widgetId, "value", detail::formatText(colour));
         clearColorError(widgetId);
         auto const commit = record->callbacks.commit;
@@ -5464,7 +5566,7 @@ public:
 private:
     // The fake behind a table, for a helper that drives it; throws as `expectKind` does.
     detail::FakeTable& fakeTable(int widgetId, std::string_view helper) {
-        return dynamic_cast<detail::FakeTable&>(*expectKind(widgetId, helper, {"Table"}).widget);
+        return fakeTable(expectKind(widgetId, helper, {"Table"}));
     }
 
     // The fake behind a text field's record.
@@ -5476,8 +5578,8 @@ private:
     // without a submit handler commits on Enter and lets the key go on.
     // Left or Right on a segmented select: chooses the neighbour, if any, as a user's choice.
     void stepSegmented(int widgetId, bool forward) {
-        auto const* const select = dynamic_cast<detail::FakeSelect const*>(_store->at(widgetId).widget);
-        std::optional<Key> next = select == nullptr ? std::nullopt : select->neighbour(forward ? 1 : -1);
+        std::optional<Key> next =
+            dynamic_cast<detail::FakeSelect const&>(*_store->at(widgetId).widget).neighbour(forward ? 1 : -1);
         if (next.has_value()) {
             choose(widgetId, std::move(*next));
         }
@@ -5533,36 +5635,36 @@ private:
             return false;
         }
         if (record.kind == "Table" && chord == "Ctrl+C") {
-            auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-            if (table == nullptr || !table->onCopy()) {
+            detail::FakeTable const& table = fakeTable(record);
+            if (!table.onCopy()) {
                 return false;
             }
-            invoke(table->onCopy());
+            invoke(table.onCopy());
             return true;
         }
         if (record.kind == "Table" && chord == "Ctrl+A") {
-            auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
-            if (table == nullptr || table->mode() != SelectionMode::Multiple) {
+            detail::FakeTable& table = fakeTable(record);
+            if (table.mode() != SelectionMode::Multiple) {
                 return false;
             }
-            if (table->onSelectAll()) {
-                std::function<void()> const selectAll = table->onSelectAll();
+            if (table.onSelectAll()) {
+                std::function<void()> const selectAll = table.onSelectAll();
                 selectAll();
                 return true;
             }
             // Over a source the backend does not hold every row, so the view goes to the host as view rows.
-            if (table->sourced()) {
-                table->selectAllOverSource();
+            if (table.sourced()) {
+                table.selectAllOverSource();
                 return true;
             }
-            std::vector<Key> keys = table->allOrNone();
-            table->select(keys);
+            std::vector<Key> keys = table.allOrNone();
+            table.select(keys);
             invoke(record.callbacks.selection, std::move(keys), SelectionChange::Extend);
             return true;
         }
         if (record.kind == "Table" && enter) {
-            auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-            std::vector<Key> const marked = table == nullptr ? std::vector<Key>{} : table->markedKeys();
+            detail::FakeTable const& table = fakeTable(record);
+            std::vector<Key> const marked = table.markedKeys();
             if (!marked.empty()) {
                 activateRow(widgetId, marked.front());
             }
@@ -5574,30 +5676,46 @@ private:
         return false;
     }
 
+    // Whether a move of a slider to @p value is one: a value past its range cannot be reached, and one it shows is
+    // none.
+    bool slides(detail::Record const& record, int widgetId, std::string_view verb, std::int64_t value) const {
+        auto const& slider = dynamic_cast<detail::FakeSlider const&>(*record.widget);
+        if (!slider.holds(value)) {
+            throw std::logic_error{"RecordingBackend: " + std::string{verb} + " to " + std::to_string(value) +
+                                   ", which is outside the range of Slider#" + std::to_string(widgetId)};
+        }
+        // The end of a drag commits the value the drag left it at.
+        return slider.takeDragged(verb == "dragSlider") || prop(widgetId, "value") != std::to_string(value);
+    }
+
     // Up and Down move a selecting table's current row; Space selects it as a Ctrl-click would; Shift with an arrow
     // moves it and, in a `Multiple` table, selects as a Shift-click on the new current row would. The current row
     // passes over a heading row, so a range never ends on one. Any other chord, or a table that selects nothing, is
     // not taken.
     static bool selectionKey(detail::Record const& record, std::string const& chord) {
-        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
+        detail::FakeTable& table = fakeTable(record);
         bool const shifted = chord == "Shift+Up" || chord == "Shift+Down";
         bool const arrow = shifted || chord == "Up" || chord == "Down";
-        if (table == nullptr || table->mode() == SelectionMode::None || (!arrow && chord != "Space")) {
+        if (table.mode() == SelectionMode::None || (!arrow && chord != "Space")) {
             return false;
         }
         // Over a source the focus moves through the mount, and a range goes to the host as view rows.
-        if (shifted && table->sourced()) {
-            return table->shiftArrowOverSource(chord == "Shift+Down");
+        if (shifted && table.sourced()) {
+            return table.shiftArrowOverSource(chord == "Shift+Down");
         }
-        std::optional<Key> const target = arrow ? table->step(chord.ends_with("Down")) : table->current();
-        bool const selects = chord == "Space" || (shifted && table->mode() == SelectionMode::Multiple);
-        if (!selects || !target || table->passiveKey(*target)) {
+        // A range without a start begins at the row the arrow leaves.
+        if (shifted) {
+            table.anchorAtCurrent();
+        }
+        std::optional<Key> const target = arrow ? table.step(chord.ends_with("Down")) : table.current();
+        bool const selects = chord == "Space" || (shifted && table.mode() == SelectionMode::Multiple);
+        if (!selects || !target || table.passiveKey(*target)) {
             return true;
         }
-        auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
+        auto [keys, change] = table.clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
         // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
-        if (change != SelectionChange::Extend || !table->viewing()) {
-            table->select(keys);
+        if (change != SelectionChange::Extend || !table.viewing()) {
+            table.select(keys);
         }
         invoke(record.callbacks.selection, std::move(keys), change);
         return true;
@@ -5607,13 +5725,12 @@ private:
     // without a submenu, in the order the menu lists them, a submenu's entries after the entry that opens it. Any
     // other chord asks for nothing.
     static bool cellKey(detail::Record const& record, std::string const& chord) {
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        std::optional<std::pair<Key, std::size_t>> const cell =
-            table == nullptr ? std::nullopt : table->focusedCellKey();
-        if (!cell || !table->cellChosen() || !std::ranges::contains(table->cellMenuKeys(), chord)) {
+        detail::FakeTable const& table = fakeTable(record);
+        std::optional<std::pair<Key, std::size_t>> const cell = table.focusedCellKey();
+        if (!cell || !table.cellChosen() || !std::ranges::contains(table.cellMenuKeys(), chord)) {
             return false;
         }
-        std::vector<MenuEntry> const entries = table->cellMenuEntries(cell->first, cell->second);
+        std::vector<MenuEntry> const entries = table.cellMenuEntries(cell->first, cell->second);
         std::vector<std::size_t> path;
         std::function<bool(std::vector<MenuEntry> const&)> const find = [&](std::vector<MenuEntry> const& level) {
             for (std::size_t at = 0; at < level.size(); ++at) {
@@ -5632,7 +5749,7 @@ private:
         if (!find(entries)) {
             return false;
         }
-        invoke(table->cellChosen(), cell->first, cell->second, path);
+        invoke(table.cellChosen(), cell->first, cell->second, path);
         return true;
     }
 
@@ -5745,12 +5862,8 @@ private:
     }
 
     // The fake table behind a table's record.
-    static detail::FakeTable const& fakeTable(detail::Record const& record) {
-        auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
-        if (table == nullptr) {
-            throw std::logic_error{"RecordingBackend: Table#" + std::to_string(record.id) + " is not a table"};
-        }
-        return *table;
+    static detail::FakeTable& fakeTable(detail::Record const& record) {
+        return dynamic_cast<detail::FakeTable&>(*record.widget);
     }
 
     // The fake table, once a user could reach the column's header: a hidden column's is not drawn.

@@ -1356,3 +1356,23 @@ TEST_CASE("morph::offline::FileOfflineQueue: a failed attempts write leaves the 
     CHECK(items[0].attempts == 1);
     std::filesystem::remove(path);
 }
+
+// Mutation: take a last line that ends in its newline for a torn one (the item is dropped, and the file rewritten
+// without it).
+TEST_CASE("morph::offline::FileOfflineQueue: a complete last line that does not decode is an error, and stays",
+          "[file_queue]") {
+    auto const path = tempQueuePath();
+    std::filesystem::remove(path);
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+        (void)queue.enqueue("a");
+    }
+    {
+        std::ofstream out{path, std::ios::app | std::ios::binary};
+        out << "{\"op\":\"put\",\"id\":\"damaged\"}\n";
+    }
+    auto const size = std::filesystem::file_size(path);
+    CHECK_THROWS(morph::offline::FileOfflineQueue(morph::testing::storageOwner(), path));
+    CHECK(std::filesystem::file_size(path) == size);
+    std::filesystem::remove(path);
+}

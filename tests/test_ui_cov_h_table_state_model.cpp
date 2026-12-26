@@ -193,6 +193,12 @@ TEST_CASE("cov h state model: a call out of bounds is refused with its reason", 
          .action = "save",
          .body = saveBody(key, "{not json"),
          .message = "state is JSON text"},
+        // Mutation: check that the text is JSON before its depth (the check recurses once per level, and the server's
+        // stack ends).
+        {.what = "save of text nested past the bound",
+         .action = "save",
+         .body = saveBody(key, std::string(200'000, '[') + std::string(200'000, ']')),
+         .message = "nests deeper than"},
         {.what = "remove of the shared part",
          .action = "remove",
          .body = removeBody(keyOfPart("shared")),

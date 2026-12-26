@@ -361,6 +361,26 @@ struct IModelHolder {
     /// @return `true` between `markReconstructing(true)` and `markReconstructing(false)`.
     [[nodiscard]] bool isReconstructing() const noexcept { return _reconstructing; }
 
+    /// @brief Says how the payload about to be dispatched to this holder was recorded.
+    /// @param inProcess `true` when replay dispatches an action that ran in process, whose values passed no wire gate
+    ///        then and must pass none now.
+    void markPayloadInProcess(bool inProcess) noexcept { _payloadInProcess = inProcess; }
+
+    /// @brief Whether the payload being dispatched was recorded by an execution in process.
+    /// @return What `markPayloadInProcess()` last set; `false` for a holder that serves live calls.
+    [[nodiscard]] bool isPayloadInProcess() const noexcept { return _payloadInProcess; }
+
+    /// @brief Notes that the action being run was refused before the model was called: its payload did not decode, or
+    ///        a check of the payload alone refused it.
+    void noteRefusedBeforeModel() noexcept { _refusedBeforeModel = true; }
+
+    /// @brief Whether the action that just ended never reached the model; clears the note.
+    ///
+    /// A backend asks once per finished action. Such an action says nothing about the instance, so it does not decide
+    /// whether the instance's first action succeeded.
+    /// @return What `noteRefusedBeforeModel()` noted since the last call.
+    [[nodiscard]] bool takeRefusedBeforeModel() noexcept { return std::exchange(_refusedBeforeModel, false); }
+
     /// @brief Records @p entry if a log is attached and this instance is not
     ///        outbox-managed; no-op otherwise.
     ///
@@ -434,6 +454,8 @@ private:
     ::core::platform::WallClockRef _wallClock{::core::platform::defaultSystemWallClock()};
     bool _outboxManaged{false};
     bool _reconstructing{false};
+    bool _payloadInProcess{false};
+    bool _refusedBeforeModel{false};
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 

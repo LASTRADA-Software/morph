@@ -74,6 +74,11 @@ and the page the workspace's tabs sit on. It is built from backend widgets, so e
   sign-out entry's description.
 - The sign-out button calls `ShellFrameOptions::onSignOut`; with none, it and the compact sign-out entry are hidden.
 
+**Questions wait for each other.** `confirm` shows one question at a time. A question asked while another is open waits
+until that one is answered, in the order asked, so that every asker gets an answer.
+
+**Leaving the compact form** closes the search overlay and puts the focus in the bar's own search field.
+
 ## Signed in and signed out
 
 `showSignedIn(false)` hides the sidebar and the top bar, so the page is all there is: what a client shows before
@@ -196,6 +201,9 @@ guided tour can ring an entry that a search or a closed module hides.
 `menuEntries()` changes with module groups: one submenu per module whose label carries the count after it, holding the
 module's groups as heading entries and its screens, and no submenu for a one-entry module (that entry is a plain item).
 Without module groups it is what it was.
+
+A module with one entry has no row of its own, so its badge, or the mark of a badge that could not be read, is drawn on
+that entry when the entry has none itself.
 
 ## Toast
 

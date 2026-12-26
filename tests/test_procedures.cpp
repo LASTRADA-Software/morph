@@ -13,6 +13,7 @@
 #include <core/async/SyncRun.hpp>
 #include <core/async/Task.hpp>
 #include <core/async/ThreadPoolExecutor.hpp>
+#include <core/async/WhenAll.hpp>
 #include <cstdint>
 #include <exception>
 #include <future>
@@ -203,6 +204,17 @@ struct PtCalc {
     int factor = 2;
 };
 
+/// The name of a room; a keyed action.
+struct PtNamed {
+    std::string name;
+};
+
+/// Keyed by a string, whose empty value names no instance.
+struct PtRoom {
+    int guests = 0;
+    [[nodiscard]] int execute(const PtNamed& /*named*/) const { return guests; }
+};
+
 }  // namespace proc_test
 
 // NOLINTBEGIN(misc-use-internal-linkage)
@@ -222,6 +234,9 @@ BRIDGE_REGISTER_MODEL(proc_test::PtCalc, "PT_Calc")
 BRIDGE_REGISTER_MODEL(proc_test::PtVault, "PT_Vault")
 BRIDGE_REGISTER_ACTION(proc_test::PtVault, proc_test::PtCount, "PT_Count")
 BRIDGE_MODEL_KEY(proc_test::PtVault, proc_test::PtCount, &proc_test::PtCount::id);
+BRIDGE_REGISTER_MODEL(proc_test::PtRoom, "PT_Room")
+BRIDGE_REGISTER_ACTION(proc_test::PtRoom, proc_test::PtNamed, "PT_Named")
+BRIDGE_MODEL_KEY(proc_test::PtRoom, proc_test::PtNamed, &proc_test::PtNamed::name);
 // NOLINTEND(misc-use-internal-linkage)
 
 namespace proc_test {
@@ -283,6 +298,32 @@ struct PtCommitPause {
 };
 struct PtMixed {
     std::int64_t id = 0;
+};
+
+/// A call's result that cannot be moved into the reply.
+struct PtUnmovable {
+    PtUnmovable() = default;
+    PtUnmovable(const PtUnmovable&) = delete;
+    PtUnmovable& operator=(const PtUnmovable&) = delete;
+    // NOLINTNEXTLINE(performance-noexcept-move-constructor,cppcoreguidelines-noexcept-move-operations,bugprone-exception-escape)
+    PtUnmovable(PtUnmovable&& /*other*/) { throw std::runtime_error{"the result will not move"}; }
+    PtUnmovable& operator=(PtUnmovable&&) = delete;
+    ~PtUnmovable() = default;
+};
+
+/// Acquires the same account from two procedures' branches at once.
+struct PtSideBySide {
+    std::int64_t id = 0;
+};
+
+/// Calls a model whose result does not move out of it.
+struct PtThrowingResult {
+    std::int64_t id = 0;
+};
+
+/// Acquires a room by a key that may name none.
+struct PtFree {
+    std::string key;
 };
 
 struct PtGuarded;
@@ -512,6 +553,37 @@ inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureCont
     probe().bodies.fetch_add(1);
     co_return 1;
 }
+
+inline core::async::Task<void> takeOne(ProcedureContext& context, std::int64_t id, std::optional<bool>& refused) {
+    try {
+        auto [account] = co_await context.acquire<PtAccount>(id);
+        co_await account.call(add, 1);
+        refused = false;
+    } catch (const std::logic_error&) {
+        refused = true;
+    }
+}
+
+inline core::async::Task<PtFlags> sideBySide(const PtSideBySide& action, ProcedureContext& context) {
+    std::optional<bool> first;
+    std::optional<bool> second;
+    co_await core::async::whenAll(takeOne(context, action.id, first), takeOne(context, action.id, second));
+    // The one that was refused may ask again now.
+    std::optional<bool> third;
+    co_await takeOne(context, action.id, third);
+    co_return PtFlags{.first = first == false && second == true, .second = third == false};
+}
+
+inline core::async::Task<int> throwingResult(const PtThrowingResult& action, ProcedureContext& context) {
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
+    co_await account.call([](PtAccount& /*model*/) { return PtUnmovable{}; });
+    co_return 1;
+}
+
+inline core::async::Task<int> freeKey(const PtFree& action, ProcedureContext& context) {
+    static_cast<void>(co_await context.acquire<PtRoom>(action.key));
+    co_return 1;
+}
 // NOLINTEND(cppcoreguidelines-avoid-reference-coroutine-parameters)
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
@@ -520,6 +592,9 @@ inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureCont
 }  // namespace proc_test
 
 // NOLINTBEGIN(misc-use-internal-linkage)
+BRIDGE_REGISTER_PROCEDURE(proc_test::PtSideBySide, proc_test::sideBySide, "PT_SideBySide")
+BRIDGE_REGISTER_PROCEDURE(proc_test::PtThrowingResult, proc_test::throwingResult, "PT_ThrowingResult")
+BRIDGE_REGISTER_PROCEDURE(proc_test::PtFree, proc_test::freeKey, "PT_Free")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtTransfer, proc_test::transfer, "PT_Transfer")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtOrdered, proc_test::ordered, "PT_Ordered")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtAfterCommit, proc_test::afterCommit, "PT_AfterCommit")
@@ -1318,6 +1393,76 @@ TEST_CASE("a procedure's acquired instances reach their watchers after success a
     REQUIRE(rig.told(caller).empty());
 }
 
+namespace {
+
+/// A log that keeps a failure and refuses a success.
+class SuccessRefusingLog final : public morph::journal::IActionLog {
+public:
+    void append(morph::journal::LogEntry entry) override {
+        if (entry.outcome == morph::journal::Outcome::Succeeded) {
+            throw std::runtime_error{"the log is full"};
+        }
+    }
+    void flush() override {}
+    [[nodiscard]] std::vector<morph::journal::LogEntry> entries(std::string_view /*entityKey*/ = {}) const override {
+        return {};
+    }
+};
+
+}  // namespace
+
+// Mutations: in `LocalBackend::finishLocal`, announce nothing; in `announceProcedure`, return when the procedure
+// failed (the second and third events are missing).
+TEST_CASE("a local backend posts the instances a procedure acquired to its event handler", "[procedure][effects]") {
+    Local env;
+    std::vector<std::vector<std::string>> told;
+    env.backend->setEventHandler(
+        [&told](morph::wire::EventBody const& event) {
+            REQUIRE(event.topic == morph::wire::kChangesTopic);
+            auto const body = morph::wire::readChangesBody(event.payload.str);
+            REQUIRE(body);
+            REQUIRE(body->records.empty());
+            std::vector<std::string> primaries;
+            for (auto const& topic : body->instances) {
+                REQUIRE(topic.modelType == "PT_Account");
+                primaries.push_back(topic.primary);
+            }
+            told.push_back(std::move(primaries));
+        },
+        &env.exec);
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const run = [&env](auto completion) {
+        auto const outcome = watch(std::move(completion));
+        REQUIRE(pumpUntil(env.exec, [&] { return outcome->done(); }));
+        return outcome->error == nullptr;
+    };
+
+    REQUIRE(run(procedures.execute(proc_test::PtTransfer{.from = 212, .to = 211, .amount = 1})));
+    REQUIRE(told == std::vector<std::vector<std::string>>{{"212", "211"}});
+
+    // Failed before the commit point, and one that declares no effects: nothing to tell.
+    REQUIRE_FALSE(run(procedures.execute(proc_test::PtFail{.id = 211, .where = 0})));
+    REQUIRE(run(procedures.execute(proc_test::PtOrdered{.first = 211, .second = 212})));
+    REQUIRE(told.size() == 1);
+
+    REQUIRE_FALSE(run(procedures.execute(proc_test::PtFail{.id = 211, .where = 1})));
+    REQUIRE(told.size() == 2);
+    REQUIRE(told.back() == std::vector<std::string>{"211"});
+
+    // It ran and committed; only its journal entry was refused.
+    {
+        morph::journal::ScopedActionLog const scoped{std::make_shared<SuccessRefusingLog>()};
+        BridgeHandler<Procedures> logged{*env.bridge, &env.exec};
+        REQUIRE_FALSE(run(logged.execute(proc_test::PtTransfer{.from = 211, .to = 213, .amount = 1})));
+    }
+    REQUIRE(told.size() == 3);
+    REQUIRE(told.back() == std::vector<std::string>{"211", "213"});
+
+    env.backend->setEventHandler(nullptr, nullptr);
+    REQUIRE(run(procedures.execute(proc_test::PtTransfer{.from = 212, .to = 211, .amount = 1})));
+    REQUIRE(told.size() == 3);
+}
+
 // ── Admission and authorisation ──────────────────────────────────────────────
 
 TEST_CASE("maxLiveModels refuses a new shared instance before constructing it, on both paths that create one",
@@ -1688,6 +1833,77 @@ TEST_CASE("an instance that arrives after the stop is given back", "[procedure]"
     std::exchange(host->attached, nullptr)(
         morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = nullptr}, nullptr);
     CHECK(host->released == std::vector<std::uint64_t>{9});
+}
+
+// Mutation: only give the instance back (a client whose attach is queued ahead of the release is handed an instance
+// whose creator failed).
+TEST_CASE("an instance a stopped acquire created is settled as failed before it is given back", "[procedure]") {
+    auto const host = std::make_shared<LateHost>();
+    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const only in libstdc++.
+    core::async::StopSource stop;
+    auto const state = std::make_shared<morph::procedure::detail::State>();
+    state->host = host;
+    state->token = stop.get_token();
+    morph::procedure::detail::Lease lease;
+    auto attaching = morph::procedure::detail::attach(state, &lease, {});
+    attaching.handle().resume();
+    REQUIRE(host->attached);
+    stop.request_stop();
+    auto const created = std::make_shared<morph::backend::detail::HydrationState>();
+    std::exchange(host->attached, nullptr)(
+        morph::procedure::detail::SharedRef{.mid = {9}, .holder = nullptr, .created = created}, nullptr);
+    CHECK(created->phase.load() == morph::backend::detail::Hydration::poisoned);
+    CHECK(host->released == std::vector<std::uint64_t>{9});
+}
+
+// Mutation: let a second acquire of an attempt start beside the first (it gets a handle to an instance not gated yet).
+TEST_CASE("an acquire beside a running one is refused, and the running one is untouched", "[procedure]") {
+    Local env;
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const flags = valueOf(env.exec, procedures.execute(proc_test::PtSideBySide{.id = 71}));
+    CHECK(flags.first);
+    CHECK(flags.second);
+    BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    CHECK(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 71, .amount = 1})) >= 1);
+}
+
+// Mutation: let the move's throw leave the call's task (the procedure never resumes and keeps its gate).
+TEST_CASE("a call whose result cannot be moved into the reply fails the procedure at its await", "[procedure]") {
+    Local env;
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const run = watch(procedures.execute(proc_test::PtThrowingResult{.id = 72}));
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    REQUIRE(holds<std::runtime_error>(run->error));
+    BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    CHECK(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 72, .amount = 1})) == 1);
+}
+
+// Mutation: pass the key on unchecked (an instance is filed under the key that means "no instance").
+TEST_CASE("acquire refuses an empty string key", "[procedure]") {
+    Local env;
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const run = watch(procedures.execute(proc_test::PtFree{.key = ""}));
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    CHECK(holds<std::invalid_argument>(run->error));
+    CHECK(valueOf(env.exec, procedures.execute(proc_test::PtFree{.key = "hall"})) == 1);
+}
+
+// Mutation: leave the procedures' scheduler out of `stopTimers()` (its callback posts to a pool the host may have
+// ended).
+TEST_CASE("stopTimers stops the acquire timeout of a server's procedures", "[procedure][remote]") {
+    morph::backend::ServerConfig config;
+    config.procedures.acquireTimeout = 50ms;
+    Remote env{std::move(config)};
+    BridgeHandler<proc_test::PtAccount, AllowShared> holder{*env.bridge, &env.exec};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    holdAccount(env.exec, holder, 73);
+    auto const run = watch(procedures.execute(proc_test::PtTransfer{.from = 73, .to = 74, .amount = 1}));
+    REQUIRE(pumpUntil(env.exec, [] { return probe().attempts.load() == 1; }));
+    env.server->stopTimers();
+    pumpFor(env.exec, 150ms);
+    CHECK_FALSE(run->done());
+    probe().releaseHold->resolve(0);
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
 }
 
 TEST_CASE("a pending result settles once, and resumes a coroutine that suspended on no executor where it settles",

@@ -109,6 +109,13 @@ public:
     void set(MemberValue<Member> value) {
         static_assert(std::is_same_v<typename bridge::detail::MemberPointerTraits<decltype(Member)>::ClassType, A>,
                       "Form<A>::set<>: the member must belong to A");
+        if constexpr (requires { value.absent(); }) {
+            if (value.absent()) {
+                // Written on its own an absent member would read `null`, which clears what is stored.
+                _session.clearField(detail::memberWireName<Member>());
+                return;
+            }
+        }
         _session.assign(detail::memberWireName<Member>(), ::morph::json::write(value).value_or(std::string{"null"}));
     }
 
@@ -148,7 +155,7 @@ private:
                 return false;
             }
             std::optional<A> const action = decode(std::string{body});
-            return action.has_value() && model::ActionValidator<A>::ready(*action);
+            return action.has_value() && model::detail::readyWhenPrepared(*action);
         };
         return options;
     }

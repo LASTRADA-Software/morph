@@ -6,6 +6,7 @@
 #pragma once
 
 #include <exception>
+#include <morph/export.hpp>
 #include <morph/ui/expression.hpp>
 #include <string>
 #include <string_view>
@@ -16,7 +17,7 @@ namespace morph::ui::detail {
 /// @param detail What went wrong, for the log.
 /// @param format The session's formatting, whose catalogue and locale word the sentence.
 /// @return The catalogue's message for `morph.failure.generic`, or `This could not be completed.`.
-[[nodiscard]] std::string shownInternalFailure(std::string_view detail, FormatContext const& format);
+[[nodiscard]] MORPH_API std::string shownInternalFailure(std::string_view detail, FormatContext const& format);
 
 /// @brief What a person reads for @p error: a refusal's own text, or `shownInternalFailure`'s sentence for anything
 ///        else, whose own text is logged.

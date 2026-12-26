@@ -153,6 +153,7 @@ holds a `shared_ptr<IBackend>` and delegates all model operations to it.
 | `notifyBackendChanged()` | Called by `Bridge::switchBackend()` on the incoming backend once the switch commits. |
 | `cancelPending(exc)` | Resolves every still-pending completion with `exc`. Called on the outgoing backend during `switchBackend()` and in `Bridge`'s destructor. After this call, any later `setValue`/`setException` on those states is a no-op. |
 | `setReconnectHandler(handler, exec)` | Installs a callback the backend **posts to `exec`** when it reconnects to its peer — never run on the backend's own thread. Fires only on the *second and later* connects, never the first — used by `Bridge`, which passes its owner, to re-bind its handlers after a drop. Used by backends with transport (`QtWebSocketBackend`, `SocketBackend`). `nullptr` clears it. Default implementation is a no-op. |
+| `reconnectCount()` | How many times the transport has been re-established, or `nullopt` from a backend that does not count. Readable from any thread, and it moves before the first message can be sent on the new connection. `Bridge` compares it before it uses an instance id, so a call made between the reconnect and the posted reconnect handler does not carry an id of the old connection. |
 | `setConnectHandler(handler)` | Installs a callback invoked on every successful connect, including the first — the complementary hook `setReconnectHandler` deliberately skips (see [Connect/disconnect notifications](#connectdisconnect-notifications)). Default implementation is a no-op. |
 | `setDisconnectHandler(handler)` | Installs a callback invoked once when an established connection drops, before any reconnect is scheduled; a failed connect attempt does not invoke it. Default implementation is a no-op. |
 | `setSession(session)` | Installs the `session::Context` stamped onto every control envelope (`register`, `registerShared`, `attach`, `assign`, `deregister`) this backend subsequently builds. Pushed by `Bridge::setDefaultSession()` and `Bridge::switchBackend()`. Default implementation is a no-op. See [Session propagation to control envelopes](#session-propagation-to-control-envelopes). |
@@ -1421,7 +1422,10 @@ through `dispatchExecute`.
   reaches a recipient without its `keys` (a whole-type change) unless the
   recipient is the calling connection or its watch's principal is the
   caller's verified principal. Two connections with no verified principal are
-  not the same principal for this purpose. See
+  not the same principal for this purpose: only the calling connection's own
+  watch is exempt, and only while neither side has a verified principal. A
+  connection that signed in as someone else after the call was admitted is
+  compared by principal like any other. See
   [security.md](../security.md#what-an-event-reveals).
 - <a id="coalescing"></a>**Coalescing.** Each connection's writer entry
   holds a `detail::ChangeCoalescer`, the changes queued for its next
@@ -1485,18 +1489,25 @@ through `dispatchExecute`.
     a model strand (never the server strand, whose tasks must not block), and the instance is
     dropped. An ask in flight is not repeated; a change that arrives during it asks once more
     when it ends, because the answer may predate the change. An ask that throws is logged and
-    leaves the reporter with no instant until a later change asks again.
+    leaves the reporter with no instant until a later change asks again. The instant that was
+    being waited for when the ask began still fires if it comes during the ask: the model,
+    whose answer lies after its own now, no longer names it.
   - *Waiting.* The server keeps the instant it was told and sleeps on its strand timer for
     `min(instant - clock(), clockRecheck)`. It never trusts the elapsed sleep: after each wake it
     reads `clock` again, because a system clock can be set and an injected one is advanced by a
-    test without any sleep. The instant has come when `clock() >= instant`.
+    test without any sleep. The instant has come when `clock() >= instant`. When the timer
+    cannot be made, the failure is logged, the instant is kept, and the next change that names
+    the reporter's records waits for it again.
   - *Firing.* The server fans out a whole-type `changes` for each listed record, and every
     record derived from it, as `fanOut(changes, 0, "")`: no caller, so no connection is exempt
     and a `privateKeys` record reaches every watcher without its keys. Re-authorisation and
     coalescing apply as to any fan-out. It then asks again for the following instant.
   - *What the model must do.* Report an instant strictly after its own now, from the same
     clock the server is configured with, so a reported instant that has come is never reported
-    again. The model is not told when it fires, and nothing in it is scheduled.
+    again. A report at or before the last instant fired, which the server's clock has passed
+    too, is the model's clock running behind and is ignored. After the server's clock is set
+    back, an instant that already fired is waited for and fires a second time. The model is not
+    told when it fires, and nothing in it is scheduled.
   - A record changed by time alone and by an action declares the action's effects as usual;
     the two paths meet in `fanOut`.
 - **The registries are read at construction.** Every `RemoteServer`
@@ -1559,6 +1570,13 @@ the code already reaches:
   than logged in full; server logs should already be treated as
   operationally sensitive (they also carry exception text and, on other
   lines, connection ids), and this is not a general redaction mechanism.
+  The `err` reply carries the `callId` that `wire::detail::peekCallId` finds near
+  the start of the message, so the call it was meant for is answered.
+- **`RemoteServer::encodeResult` — a result too large to send (`logError`,
+  prefixed `[execute]`).** An `ok` reply over `wire::kMaxEnvelopeBytes` is not
+  sent, because a client drops the connection, and every other call on it, for
+  a longer frame. The caller gets `err "the action ran, but its result is too
+  large to send"`, and the change event of the action goes out as usual.
 - **`RemoteServer::dispatchEnvelope` — one line per successfully-decoded
   request (`logDebug`, prefixed `[dispatchMessage]`).** `dispatchEnvelope` is
   the one place every kind funnels through, on the server strand, so it is the
@@ -1770,6 +1788,7 @@ in the reply (see wire.md).
 | `initialReconnectDelay` | `500 ms` | Delay before the first reconnect attempt. |
 | `maxReconnectDelay` | `30 s` | Upper bound on the exponential backoff. |
 | `backoffMultiplier` | `2.0` | Multiplier applied to the delay after each failed attempt. |
+| `handshakeTimeout` | `10 s` | Time an attempt may take, from the dial to the server's answer to the WebSocket upgrade, before it is aborted and counts as a failed connect. Qt bounds only the TCP connect, so without it a peer that accepts and never answers holds the attempt, and every reconnect after it, for ever. `0` disables it. |
 | `helloOnConnect` | `true` | Whether to send `"hello"` on every connect, the first included, learning `"cancel"` and `rawBody` from the reply. A refusal is logged, never a failure of the connection. |
 | `rawBody` | `true` | Whether that `"hello"` offers `wire::kCapabilityRawBody`, so bodies go raw once the reply names it. |
 | `binaryFrames` | `true` | Whether that `"hello"` offers `wire::kCapabilityBinaryFrames`, so frames go binary once the reply names it. The backend reads both opcodes whatever this says. |
@@ -1806,7 +1825,10 @@ The state machine:
   `negotiateProtocolVersion` still reject while the socket is down, as they do
   during a reconnect.
 - `attemptReconnect` re-opens the socket; if it fails, `QWebSocket` fires
-  `disconnected` again and the cycle repeats with the grown backoff.
+  `disconnected` again and the cycle repeats with the grown backoff. An `open`
+  that Qt refuses at once (a scheme that is not `ws` or `wss`, no TLS support)
+  emits no `disconnected`; the backend counts it as a failed attempt on the
+  next turn of the event loop.
 
 `Bridge` installs a `_reconnectHandler` (via `setReconnectHandler`) that
 re-binds every live `HandlerBinding` so model ids stay valid after the
@@ -1991,8 +2013,17 @@ and [Writing to a connection](#writing-to-a-connection)):
 - **A peer that stops reading** is aborted by `sendTimeout`: a per-connection
   one-shot timer armed for the oldest unwritten frame aborts the socket — an
   abort, since a close frame would queue behind what the peer is not reading —
-  once that frame is older than `sendTimeout`, logging at `warn`. The
-  disconnect that follows reclaims the connection's scope as any other does.
+  once bytes have waited `sendTimeout` with none of them written, logging at
+  `warn`. Every write starts the time anew, so a peer that reads a large frame
+  slowly keeps its connection. The disconnect that follows reclaims the
+  connection's scope as any other does. The housekeeping sweep applies the same
+  bound to bytes that belong to no frame of the server's, which are the pongs
+  `QWebSocket` writes by itself, so a peer that pings and never reads cannot
+  grow the socket's buffer without a bound.
+- **A failed accept** is logged at `warn` and the server accepts again 50 ms
+  later, while it listens and `closeGracefully` has not begun. Qt pauses
+  accepting on such a failure and leaves resuming to the owner; a process out
+  of descriptors would otherwise accept nobody again.
 
 `tests/qt/test_qt_websocket.cpp` pins it (`[push][channel]`): an event posted
 to a connection reaches the client's handler; an event carrying a pending
@@ -2048,11 +2079,11 @@ reason as `QtWebSocketBackendConfig`) bounds per-connection resource usage:
 | Field | Default | Enforcement |
 |---|---|---|
 | `maxConnections` | `0` (unbounded) | A connection accepted beyond this count is closed immediately in `onNewConnection`, before any signal is wired or the socket is tracked. Logged at `morph::log::LogLevel::warn`, naming the live count and the cap — see [Server-side observability](#server-side-observability). |
-| `maxMessageBytes` | `wire::kMaxEnvelopeBytes` | Checked against the UTF-8 byte length of every incoming frame before it reaches `RemoteServer::handle()`; an oversized frame gets an immediate `err` reply and is never dispatched. The reply carries the rejected call's `callId`, recovered by `wire::detail::peekCallId`'s bounded prefix scan since the frame is deliberately never decoded. A zeroed `callId` matches no pending call: the client would drop the reply and the request would stay pending until the connection ends. That check runs on a message Qt has already reassembled, so each socket is also given Qt incoming message and frame limits of twice the cap: a larger message closes the connection with close code 1009 (too much data) while it arrives, and is never buffered whole or answered. Twice and not once, so a message only somewhat over the cap still gets the `err` reply. |
+| `maxMessageBytes` | `wire::kMaxEnvelopeBytes` | Checked against the UTF-8 byte length of every incoming frame before it reaches `RemoteServer::handle()`; an oversized frame gets an immediate `err` reply and is never dispatched. The reply carries the rejected call's `callId`, recovered by `wire::detail::peekCallId`'s bounded prefix scan since the frame is deliberately never decoded. A zeroed `callId` matches no pending call: the client would drop the reply and the request would stay pending until the connection ends. That check runs on a message Qt has already reassembled, so each socket is also given Qt incoming message and frame limits of twice the cap: a larger message closes the connection with close code 1009 (too much data) while it arrives, and is never buffered whole or answered. Twice and not once, so a message only somewhat over the cap still gets the `err` reply. `listen()` warns of a cap below 2 MiB: the framework's clients send files in requests of about 345 KiB and table states in parts of 1 MiB, and do not cut them to the cap. |
 | `messagesPerSecond` | `0` (unbounded) | A per-connection token bucket (capacity = `messagesPerSecond`, refilled continuously). A frame that finds an empty bucket is refused — it never reaches `RemoteServer` — and answered with an `err "rate limited"` addressed to that frame's own `callId`. Not queued, and the connection is not closed. |
 | `handshakeTimeout` | `0` (disabled) | A one-shot timer per connection; if no frame arrives before it fires, the socket is closed. Cancelled on the first frame. Because `QWebSocketServer::newConnection()` only fires after the WS (and TLS, in `SecureMode`) opening handshake completes, this in practice bounds time-to-first-frame after that point, not the handshake itself. |
-| `idleTimeout` | `0` (disabled) | A shared ~1-second housekeeping sweep closes any connection whose last data frame, text or binary, is older than `idleTimeout`; a ping or pong from the peer does not count, because `QWebSocket` answers a ping itself and reports none it receives; the actual close can lag the configured value by up to the sweep interval. The sweep runs from `listen()` to `close()`, so it must hold after every `listen()`, not only the first. |
-| `sendTimeout` | `30000` ms, as `morph::net` | A per-connection one-shot timer aborts a connection whose oldest frame handed to the socket is still unwritten after `sendTimeout` (see "Server-initiated events" above). `0` disables it. |
+| `idleTimeout` | `0` (disabled) | A shared ~1-second housekeeping sweep closes any connection whose last data frame, text or binary, is older than `idleTimeout`, or aborts it when bytes are still waiting to be written to it; a ping or pong from the peer does not count, because `QWebSocket` answers a ping itself and reports none it receives; the actual close can lag the configured value by up to the sweep interval. The sweep runs from `listen()` to `close()`, so it must hold after every `listen()`, not only the first. |
+| `sendTimeout` | `30000` ms, as `morph::net` | A per-connection one-shot timer aborts a connection whose oldest frame handed to the socket waits `sendTimeout` with no byte written (see "Server-initiated events" above). `0` disables it. |
 | `bindAddress` | `QHostAddress::LocalHost` | The address `listen()` binds to (see "Flow" above). |
 | `allowPlaintextExposure` | `false` | Deliberate opt-out of the exposure guard: set `true` only to knowingly serve plaintext on a non-loopback `bindAddress` (see "Flow" above). |
 
@@ -2346,11 +2377,12 @@ Exhaustion (`EMFILE`, `ENFILE`, `ENOBUFS`, `ENOMEM`) and any other failure the
 next attempt may not repeat waits 50 ms and accepts again, so a process out of
 descriptors keeps its listener and recovers when descriptors are freed. A
 listener that can no longer accept at all ends the flow instead: one that has
-stopped listening (`EINVAL`), a closed or foreign descriptor
-(`EBADF`/`ENOTSOCK`) or a non-stream socket (`EOPNOTSUPP`) fails every attempt
-the same way. core-cpp reports these as `BadHandle`/`Unsupported`, or, in
-releases inside the supported range that predate that classification, as
-`SystemError` carrying the `errno`; both are recognised. The server then drops
+stopped listening (`EINVAL`) or a closed or foreign descriptor
+(`EBADF`/`ENOTSOCK`) fails every attempt the same way. core-cpp reports these
+as `BadHandle`, or, in releases inside the supported range that predate that
+classification, as `SystemError` carrying the `errno`; both are recognised.
+`EOPNOTSUPP` is retried: every listener here is a stream, so it is an error
+already pending on the one connection being accepted. The server then drops
 the listener, so `port()` reads `0` and a later `listen()` binds afresh.
 Connections already accepted are untouched.
 
@@ -2467,7 +2499,8 @@ are:
   pool.** A host follows the rule above with `stopTimers()`, then the drop of
   its `shared_ptr`, then the pool's destruction, in that order. The server's
   timer threads (clock rechecks of a reported instant, `drainedWithin`
-  deadlines, coalescing windows, and `LimitPolicy::executeTimeout`) are not
+  deadlines, coalescing windows, `LimitPolicy::executeTimeout`, and the waits of
+  procedures) are not
   the pool's: a callback that fires hands its work to the server strand, and
   when the strand is idle that hand-off is a call to the pool's `post()` made
   on the timer thread. A task that holds the server can be queued on the
@@ -2487,7 +2520,8 @@ are:
     an execute still running gets no `timeout` reply (its own reply still
     comes), a `drainedWithin` waiter is answered only when the in-flight count
     reaches zero, a coalescing window's queue is sent only by the key limit,
-    and reported instants are no longer rechecked. It is idempotent and callable
+    reported instants are no longer rechecked, and a procedure's wait for a gate
+    or between two attempts ends only by its gate or its stop. It is idempotent and callable
     from any thread, a reply callback that a `timeout` reply runs on the timer
     thread included.
   - **Without it**, dropping the server still ends its timers in
@@ -2811,6 +2845,7 @@ server: each call is a loop task, so the loop serialises them.
 | `initialReconnectDelay` | `std::chrono::milliseconds` | `500 ms` |
 | `maxReconnectDelay` | `std::chrono::milliseconds` | `30 s` |
 | `backoffMultiplier` | `double` | `2.0` |
+| `handshakeTimeout` | `std::chrono::milliseconds` | `10 s` |
 | `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
 | `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
 | `binaryFrames` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityBinaryFrames`; frames go binary once the reply names it |

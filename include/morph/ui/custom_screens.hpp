@@ -421,6 +421,8 @@ private:
 
 /// @brief The type id the custom screens model is registered under.
 inline constexpr std::string_view kCustomScreensModel = "morph.customScreens";
+/// @brief The code of every refusal of the model's actions, whose text is worded for the person who asked.
+inline constexpr std::string_view kCustomScreensRefused = "morph.customScreens.refused";
 /// @brief The record type a custom screen's summary is, which `save` and `remove` change.
 inline constexpr std::string_view kCustomScreenRecord = "morph.customScreens";
 /// @brief The `list` action's id.

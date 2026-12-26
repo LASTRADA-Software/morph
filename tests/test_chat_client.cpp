@@ -400,19 +400,14 @@ TEST_CASE("an_acceptance_after_the_chat_ended_starts_nothing", "[chat][client]")
     CHECK(rig.client.entries().empty());
 }
 
-// A turn's start can still be unanswered when the client lets the turn go - on a reconnect or on `end` - and the
-// person then starts the next one. Whatever answers the earlier start, failure or acceptance, belongs to that turn.
+// A turn's start can still be unanswered when the client lets the turn go on `end`, and the person then starts the
+// next one. Whatever answers the earlier start, failure or acceptance, belongs to that turn.
 TEST_CASE("a_late_answer_to_an_earlier_turns_start_leaves_the_next_turn_alone", "[chat][client]") {
-    bool const reconnect = GENERATE(true, false);
     bool const lateFailure = GENERATE(true, false);
-    CAPTURE(reconnect, lateFailure);
+    CAPTURE(lateFailure);
     Rig rig;
     rig.client.send(turnOn("s", "1", "first"));
-    if (reconnect) {
-        rig.client.reconnected();
-    } else {
-        rig.client.end(nullptr);
-    }
+    rig.client.end(nullptr);
     rig.client.send(turnOn("s", "1", "second"));
     REQUIRE(rig.client.running());
     auto const statesBefore = rig.fakeExchange.count(chat::kStateKind);
@@ -528,25 +523,26 @@ chat::TurnEvent draftEvent(std::uint64_t seq, std::string document) {
 
 }  // namespace
 
-// Mutation: do not hand a draft event's document on (the event case reads nothing), or hand on the state's draft
-// without remembering it (the same document arrives twice).
+// Mutation: hand a draft on as its event comes (the rest of the turn calls instances the client has released), or for
+// the event and the state both (the same document arrives twice).
 TEST_CASE("a_draft_event_and_the_state_that_carries_it_hand_the_draft_on_once_with_the_turns_origin",
           "[chat][client][draft]") {
     DraftRig rig;
     rig.started(42);
     rig.client.deliverEvent(eventOf(draftEvent(1, R"({"id":"s"})")));
-    REQUIRE(rig.proposals.size() == 1);
-    CHECK(rig.proposals[0].document == R"({"id":"s"})");
-    CHECK(rig.proposals[0].origin == 42);
-    CHECK(rig.proposals[0].screenId == "s");
-    CHECK(rig.proposals[0].identity == "1");
+    // Not while the turn runs: mounting the draft replaces the instances its tools call.
+    CHECK(rig.proposals.empty());
 
     chat::TurnState state;
     state.turnId = 7;
     state.status = chat::TurnStatus::Done;
     state.draft = R"({"id":"s"})";
     rig.fakeExchange.ok(chat::kStateKind, chat::writeMessage(state));
-    CHECK(rig.proposals.size() == 1);
+    REQUIRE(rig.proposals.size() == 1);
+    CHECK(rig.proposals[0].document == R"({"id":"s"})");
+    CHECK(rig.proposals[0].origin == 42);
+    CHECK(rig.proposals[0].screenId == "s");
+    CHECK(rig.proposals[0].identity == "1");
 }
 
 // Mutation: ignore TurnState::draft (a lost event leaves the person without the draft).
@@ -564,14 +560,15 @@ TEST_CASE("a_draft_only_the_state_carries_is_handed_on_when_the_event_was_lost",
     CHECK_FALSE(rig.client.running());
 }
 
-// Mutation: hand on only the first document of a turn (a later proposal never arrives).
-TEST_CASE("a_later_proposal_of_the_same_turn_is_handed_on_too", "[chat][client][draft]") {
+// Mutation: keep the first document of a turn (a later proposal never arrives).
+TEST_CASE("the_last_proposal_of_a_turn_is_the_one_handed_on", "[chat][client][draft]") {
     DraftRig rig;
     rig.started(1);
     rig.client.deliverEvent(eventOf(draftEvent(1, R"({"id":"s","n":1})")));
     rig.client.deliverEvent(eventOf(draftEvent(2, R"({"id":"s","n":2})")));
-    REQUIRE(rig.proposals.size() == 2);
-    CHECK(rig.proposals[1].document == R"({"id":"s","n":2})");
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Done, "done", 2));
+    REQUIRE(rig.proposals.size() == 1);
+    CHECK(rig.proposals[0].document == R"({"id":"s","n":2})");
 }
 
 // Mutation: hand on a draft event of a turn that is not the running one.
@@ -583,6 +580,7 @@ TEST_CASE("a_draft_event_of_another_turn_or_an_old_sequence_is_not_handed_on", "
     rig.client.deliverEvent(eventOf(other));
     rig.client.deliverEvent(eventOf(draftEvent(1, R"({"id":"s","n":1})")));
     rig.client.deliverEvent(eventOf(draftEvent(1, R"({"id":"s","n":2})")));
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Done, "done", 1));
     REQUIRE(rig.proposals.size() == 1);
     CHECK(rig.proposals[0].document == R"({"id":"s","n":1})");
 }
@@ -603,6 +601,7 @@ TEST_CASE("the_panel_binding_sends_the_origin_and_the_draft_with_the_message", "
     CHECK(sent->draft == std::optional<std::string>{R"({"id":"s"})"});
     rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 7}));
     rig.client.deliverEvent(eventOf(draftEvent(1, R"({"id":"s"})")));
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Done, "done", 1));
     REQUIRE(rig.proposals.size() == 1);
     CHECK(rig.proposals[0].origin == 77);
 }
@@ -705,6 +704,7 @@ TEST_CASE("chat_client_dictation_answers_a_waiting_transcription_on_reconnect_an
 
     Outcome lost;
     rig.client.transcribe("clip", std::nullopt, [&](std::expected<std::string, std::string> text) { lost = text; });
+    rig.fakeExchange.ok(chat::kTranscribeKind, chat::writeMessage(chat::TranscribeAccepted{.id = 4}));
     rig.client.reconnected();
     REQUIRE(lost.has_value());
     CHECK(lost->error().contains("connection was lost"));
@@ -826,10 +826,97 @@ TEST_CASE("an_ended_turn_whose_state_read_fails_reads_again_and_then_ends_with_t
     CHECK(failing.shown() == Shown{"user:hello", "assistant:partial",
                                    "error:the end of this turn could not be read: the connection dropped"});
 
-    // Before the end is announced, a failed read is left to the next event.
+    // Before the end is announced, a turn outlives the same failures and its next event reads it again.
     Rig early;
     early.started();
-    early.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        early.fakeExchange.answer(chat::kStateKind, wire::makeErr("rate limited"));
+    }
     CHECK(early.client.running());
-    CHECK(early.fakeExchange.count(chat::kStateKind) == 1);
+    CHECK(early.fakeExchange.count(chat::kStateKind) == 3);
+}
+
+// Mutation: end the turn on a reconnect whatever its start came to (the server runs a message sent while the
+// connection was down, and nobody sees the answer).
+TEST_CASE("a_turn_sent_while_the_connection_was_down_goes_on_after_the_reconnect", "[chat][client]") {
+    Rig rig;
+    rig.client.send(turnOn("s", "1", "hello"));
+    rig.client.reconnected();
+    REQUIRE(rig.client.running());
+    rig.fakeExchange.ok(chat::kStateKind, chat::writeMessage(chat::TurnState{}));  // the probe
+    rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 9}));
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(9, chat::TurnStatus::Done, "hi", 1));
+    CHECK_FALSE(rig.client.running());
+    CHECK(rig.shown() == Shown{"user:hello", "assistant:hi"});
+}
+
+// Mutation: end a turn on every `reconnected` (an accepted hello that was only retried ends a turn that still runs).
+TEST_CASE("a_reconnect_notice_for_the_same_connection_keeps_the_turn", "[chat][client]") {
+    Rig rig;
+    std::uint64_t connection = 3;
+    rig.client.onConnection([&] { return connection; });
+    rig.started();
+    rig.client.reconnected();
+    CHECK(rig.client.running());
+    connection = 4;
+    rig.client.reconnected();
+    CHECK_FALSE(rig.client.running());
+    CHECK(rig.shown().back() == "error:the connection was lost, so this turn stopped");
+}
+
+// Mutation: clear what the person typed on a refusal, or accept a reply that names no turn.
+TEST_CASE("a_refused_message_is_given_back_to_the_person", "[chat][client]") {
+    Rig rig;
+    rig.client.send(turnOn("s", "1", "hello"));
+    rig.fakeExchange.answer(chat::kTurnKind, wire::makeErr("rate limited"));
+    CHECK(rig.client.lastRefused().text == "hello");
+    auto const first = rig.client.lastRefused().seq;
+
+    rig.client.send(turnOn("s", "1", "again"));
+    rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 0}));
+    CHECK_FALSE(rig.client.running());
+    CHECK(rig.client.lastRefused().text == "again");
+    CHECK(rig.client.lastRefused().seq == first + 1);
+}
+
+// Mutation: apply the state as it answers, without the events that came while it was on its way (their text is gone
+// until the turn ends).
+TEST_CASE("a_state_overtaken_by_a_text_event_keeps_the_events_text", "[chat][client]") {
+    Rig rig;
+    rig.started();
+    rig.client.deliverEvent(eventOf({.turnId = 7, .seq = 2, .kind = "text", .text = " there"}));
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Running, "hello", 1));
+    CHECK(rig.shown() == Shown{"user:hello", "assistant:hello there"});
+}
+
+// Mutation: keep waiting when the server holds the turn no more (it runs for ever, with its text wiped).
+TEST_CASE("a_turn_the_server_no_longer_holds_ends_and_keeps_its_text", "[chat][client]") {
+    Rig rig;
+    rig.started();
+    rig.fakeExchange.ok(chat::kStateKind, stateOf(7, chat::TurnStatus::Running, "partial", 1));
+    rig.client.deliverEvent(eventOf({.turnId = 7, .seq = 2, .kind = "done", .text = ""}));
+    rig.fakeExchange.ok(chat::kStateKind, chat::writeMessage(chat::TurnState{}));
+    CHECK_FALSE(rig.client.running());
+    CHECK(rig.shown() == Shown{"user:hello", "assistant:partial",
+                               "error:the server no longer holds this turn, so its end is not known"});
+}
+
+// Mutation: hand the transport's own words on.
+TEST_CASE("an_undelivered_message_is_told_in_the_apps_words", "[chat][client]") {
+    FakeExchange fake;
+    chat::ChatClient client{fake.exchange(), {}, {}};
+    client.onUndelivered([] { return std::string{"Not sent. Try again."}; });
+    client.send(turnOn("s", "1", "hello"));
+    fake.answer(chat::kTurnKind, std::unexpected(std::string{"morph: write failed: errno 32"}));
+    CHECK(client.entries().back().text == "Not sent. Try again.");
+}
+
+// Mutation: measure a draft against the default limit.
+TEST_CASE("the_probe_takes_the_servers_draft_limit", "[chat][client]") {
+    Rig rig;
+    rig.client.probe();
+    chat::TurnState offered;
+    offered.maxDraftBytes = 100;
+    rig.fakeExchange.ok(chat::kStateKind, chat::writeMessage(offered));
+    CHECK(rig.client.maxDraftBytes() == 100);
 }

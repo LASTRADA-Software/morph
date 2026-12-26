@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/ui/interpreter.hpp>
@@ -137,7 +138,8 @@ ShellPartsModel::ShellPartsModel(Session& session MORPH_LIFETIMEBOUND, AppRoot& 
       _searchText{session.runtime(), std::string{}},
       _optionList{session.runtime(), std::vector<Option>{}},
       _connection{session.runtime(), std::nullopt} {
-    _session->setContextHandler([this](Value const& value) { return requestContext(value); });
+    _session->setContextHandler(
+        [this](Value const& value, std::function<void(bool)> done) { return requestContext(value, std::move(done)); });
     checkDeclaration();
     if (_parts->context) {
         _follow = std::make_unique<reactive::Effect>(_session->runtime(), [this] { followOptions(); });
@@ -165,6 +167,16 @@ ShellPartsView ShellPartsModel::view() const {
     return out;
 }
 
+namespace {
+
+// Whether a read's value is a count to show: the one held stays through a refresh, and the last scope's does not stand
+// in for the new scope's.
+[[nodiscard]] bool countsNow(AppRoot::QueryRead const& read) {
+    return !read.failed && (!read.pending || (!read.value.isNull() && !read.carried));
+}
+
+}  // namespace
+
 std::vector<ShellPartsModel::ModuleState> ShellPartsModel::moduleCounts() const {
     std::vector<ModuleState> out;
     for (std::size_t index = 0; index < _parts->modules.size(); ++index) {
@@ -177,7 +189,7 @@ std::vector<ShellPartsModel::ModuleState> ShellPartsModel::moduleCounts() const 
         if (read.failed) {
             problem("shell count " + shell_names::count(index) + ": the read failed");
         }
-        if (!read.failed && !read.pending) {
+        if (countsNow(read)) {
             state.count = countOf(read.value, declared.countField, shell_names::count(index));
             state.failed = !state.count.has_value() && !read.value.isNull();
         }
@@ -193,28 +205,42 @@ void ShellPartsModel::chooseContext(std::size_t index) {
     }
 }
 
-bool ShellPartsModel::requestContext(Value const& value) {
-    std::vector<Option> const& options = _optionList.peek();
-    auto const found = std::ranges::find_if(options, [&value](Option const& option) { return option.value == value; });
-    if (found == options.end()) {
+bool ShellPartsModel::requestContext(Value const& value, std::function<void(bool)> done) {
+    auto const offered = [this, value] { return std::ranges::contains(_optionList.peek(), value, &Option::value); };
+    auto const answer = [done = std::move(done)](bool switched) {
+        if (done) {
+            done(switched);
+        }
+    };
+    if (!offered()) {
         return false;
     }
     if (value == _chosen.peek()) {
+        answer(true);
         return true;
     }
     std::size_t const dirty = _options.dirtyTabs ? _options.dirtyTabs() : 0;
     if (dirty == 0 || !_options.confirmDiscard) {
         apply(value);
+        answer(true);
         return true;
     }
-    _options.confirmDiscard(dirty, [this, value, alive = std::weak_ptr<bool>{_alive}](bool discard) {
+    _options.confirmDiscard(dirty, [this, value, offered, answer, alive = std::weak_ptr<bool>{_alive}](bool discard) {
         if (alive.expired() || !discard) {
+            answer(false);
+            return;
+        }
+        // The options may have been read again while the question was open.
+        if (!offered()) {
+            ::morph::log::logWarn("the scope is not changed: the one chosen is not among the options any more");
+            answer(false);
             return;
         }
         if (_options.closeDirtyTabs) {
             _options.closeDirtyTabs();
         }
         apply(value);
+        answer(true);
     });
     return true;
 }
@@ -408,6 +434,11 @@ void ShellPartsModel::followOptions() {
     bool const settled = (!read.pending && !read.value.isNull()) || read.failed || read.denied;
     if (read.failed && !read.denied) {
         problem("shell context: the scope switcher's read failed");
+        // No answer is no reason to leave the scope the person chose: the options stay until the next good read.
+        if (!_session->runtime().untracked([&] { return _chosen.peek().isNull(); })) {
+            _session->runtime().untracked([&] { _answered.set(true); });
+            return;
+        }
     }
     _session->runtime().untracked([&] {
         _optionList.set(std::move(options));
@@ -472,6 +503,10 @@ std::vector<ShellPartsModel::Target> ShellPartsModel::sourceHits(std::size_t sou
     AppRoot::QueryRead const read = _root->query(shell_names::search(source));
     // The hits of a source the view does not draw are not the person's to open.
     if (read.denied || read.failed || moduleHidden(declared.module)) {
+        return out;
+    }
+    // Nor are the hits of the text before this one, which the query shows until the new ones come.
+    if (read.pending && read.carried) {
         return out;
     }
     Value const* const list = read.value.field(declared.resultsField);
@@ -564,7 +599,7 @@ ShellInboxView ShellPartsModel::inboxView(FormatContext const& format) const {
         if (read.failed) {
             out.failed = true;
             problem("shell inbox " + shell_names::inbox(index) + ": the read failed");
-        } else if (!read.pending) {
+        } else if (countsNow(read)) {
             if (auto const count = countOf(read.value, declared.countField, shell_names::inbox(index))) {
                 sum += *count;
                 answered = true;

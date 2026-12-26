@@ -347,7 +347,7 @@ the `render::TranslationProvider`, the `UnitTable`, the display zone's offset an
   2027` across years, and a single day when both are the same. The days are unpadded and the month is the English
   abbreviation of a date pattern's `MMM`. The form is fixed rather than the application's date pattern, which writes
   one day and cannot say which parts two days share. Either end `""` or `null` gives `null` without a report; text
-  that is not a date is a mismatch.
+  that is not a date, and an instant whose day in the display zone is outside the years 0000 to 9999, is a mismatch.
 
 **Date patterns** (`ui/date_pattern.hpp`: `checkDatePattern`, `formatDate`, `parseDate`, which the formatter, the
 interpreter and both frontends share). The tokens are `yyyy`, `MM`, `MMM` (`Jan` … `Dec`, in English whatever the

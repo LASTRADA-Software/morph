@@ -82,8 +82,35 @@ void CustomScreenController::setOffered(bool offered) {
     }
 }
 
+void CustomScreenController::keepBases() {
+    for (auto const& [tab, state] : _tabs) {
+        std::optional<std::string> const screenId = screenOf(WorkspaceTabId{tab});
+        if (!screenId || !isCustomScreenId(*screenId)) {
+            continue;
+        }
+        if (std::optional<CustomScreenSummary> const summary = summaryOf(*screenId)) {
+            state->screenId = *screenId;
+            state->base = summary->basedOn;
+            state->title = summary->title;
+        }
+    }
+}
+
+std::string CustomScreenController::baseFor(WorkspaceTabId tab, std::string const& screenId) const {
+    std::string base = baseOf(screenId);
+    if (base.empty()) {
+        if (std::shared_ptr<TabState> const state = stateOf(tab); state != nullptr && state->screenId == screenId) {
+            return state->base;
+        }
+    }
+    return base;
+}
+
 void CustomScreenController::listed(CustomScreensListed const& listed) {
+    // Before the list that may no longer name them, and after the one that may name them first.
+    keepBases();
     _listed = listed;
+    keepBases();
     _options.runtime->batch([this] {
         _offered->set(true);
         _listVersion->set(_listVersion->peek() + 1);
@@ -286,6 +313,7 @@ void CustomScreenController::source(WorkspaceTabId tab, std::function<void(Custo
     done(CustomScreenSource{.screenId = *screenId,
                             .text = prettyJson(text),
                             .readOnly = !_offered->peek(),
+                            .notMine = false,
                             .stored = false,
                             .broken = std::nullopt});
 }
@@ -306,6 +334,7 @@ void CustomScreenController::storedSource(std::string const& screenId, std::func
             done(CustomScreenSource{.screenId = screenId,
                                     .text = prettyJson(found->document),
                                     .readOnly = !editable,
+                                    .notMine = !found->summary.mine,
                                     .stored = true,
                                     .broken = found->summary.broken});
         }));
@@ -319,12 +348,12 @@ void CustomScreenController::preview(WorkspaceTabId tab, std::string const& text
         finish(done, refusedAt("", "the screen is closed"));
         return;
     }
-    auto loaded = loadDocumentText(text, LoadOptions{.catalog = _options.catalog()});
+    auto loaded = loadDocumentText(text, LoadOptions{.catalog = _options.catalog(), .chartTypes = ChartTypes::Any});
     if (!loaded) {
         finish(done, refusedAt(loaded.error().path, loaded.error().reason));
         return;
     }
-    std::string const basedOn = baseOf(*screenId);
+    std::string const basedOn = baseFor(tab, *screenId);
     if (basedOn.empty()) {
         finish(done, refusedAt("", "the base of " + *screenId + " is not known"));
         return;
@@ -372,6 +401,7 @@ std::expected<void, MountError> CustomScreenController::mountAsDraft(WorkspaceTa
     }
     ++state->generation;
     state->draftText = text;
+    keepBases();
     state->message->set(std::string{});
     return {};
 }
@@ -389,7 +419,7 @@ bool CustomScreenController::proposeDraft(WorkspaceTabId tab, std::string const&
                                         .tone = Tone::Warn});
         return false;
     };
-    auto loaded = loadDocumentText(text, LoadOptions{.catalog = _options.catalog()});
+    auto loaded = loadDocumentText(text, LoadOptions{.catalog = _options.catalog(), .chartTypes = ChartTypes::Any});
     if (!loaded) {
         return refused(loaded.error().reason);
     }
@@ -415,8 +445,8 @@ void CustomScreenController::saveAs(WorkspaceTabId tab, std::string const& title
         fail(0, "the screen is closed");
         return;
     }
-    std::string const base = baseOf(*screenId);
-    std::string const text = DocumentScreenHost::drafted(*handleOf(tab)) ? state->draftText : currentText(*screenId);
+    std::string const base = baseFor(tab, *screenId);
+    std::string text = DocumentScreenHost::drafted(*handleOf(tab)) ? state->draftText : currentText(*screenId);
     if (base.empty() || text.empty()) {
         fail(state->generation, "the screen's base or document is not known");
         return;
@@ -428,6 +458,15 @@ void CustomScreenController::saveAs(WorkspaceTabId tab, std::string const& title
     if (state->pending->peek()) {
         fail(state->generation, "another save is still running");
         return;
+    }
+    // A copy of a stored screen that records no version knows the first one, and so does its own copy: saved without a
+    // word it would count as new, and what the base gained since would never be offered.
+    if (isCustomScreenId(*screenId)) {
+        auto const parsed = parseJson(text);
+        auto const* const object = parsed ? std::get_if<Json::object_t>(&parsed->data) : nullptr;
+        if (object != nullptr && !object->contains(kKnownVersionKey)) {
+            text = withKnownVersion(text, forms::FieldVersion{}).value_or(text);
+        }
     }
     std::uint64_t const generation = state->generation;
     state->pending->set(true);
@@ -500,6 +539,7 @@ void CustomScreenController::openSaved(WorkspaceTabId tab, std::uint64_t generat
                                                         .tone = Tone::Warn});
                         return;
                     }
+                    openedInPlace(*opened);
                     if (std::shared_ptr<TabState> const replaced = stateOf(tab); replaced != nullptr) {
                         ++replaced->generation;
                         replaced->draftText.clear();
@@ -577,6 +617,7 @@ void CustomScreenController::save(WorkspaceTabId tab) {
         }));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per screen the tab may go back to
 void CustomScreenController::discard(WorkspaceTabId tab) {
     ScreenHandle const* const handle = handleOf(tab);
     std::optional<std::string> const screenId = screenOf(tab);
@@ -605,13 +646,34 @@ void CustomScreenController::discard(WorkspaceTabId tab) {
     };
     if (isCustomScreenId(*screenId) && _options.sync->documents().find(*screenId) == nullptr) {
         _options.sync->open(
-            *screenId,
-            guarded([this, tab, remount](std::expected<std::shared_ptr<Document const>, std::string> loaded) {
-                if (!loaded) {
+            *screenId, guarded([this, tab, remount, screenId = *screenId,
+                                generation](std::expected<std::shared_ptr<Document const>, std::string> loaded) {
+                if (loaded) {
+                    remount();
+                    return;
+                }
+                // The screen itself is gone: what the draft was made from is its base.
+                std::string const base = summaryOf(screenId) ? std::string{} : baseFor(tab, screenId);
+                if (base.empty() || _model == nullptr || !holds(tab, generation)) {
                     tell(tab, loaded.error());
                     return;
                 }
-                remount();
+                ScreenHandle* const shown = handleOf(tab);
+                ParamMap const params = DocumentScreenHost::paramsOf(*shown).value_or(ParamMap{});
+                DocumentScreenHost::endDraft(*shown);
+                _model->openInPlace(tab, base, params,
+                                    guarded([this, tab](std::expected<WorkspaceTabId, MountError> opened) {
+                                        if (opened) {
+                                            openedInPlace(*opened);
+                                            return;
+                                        }
+                                        if (ScreenHandle* const kept = handleOf(tab)) {
+                                            DocumentScreenHost::resumeDraft(*kept);
+                                        }
+                                        if (opened.error().reason != kStayedOpenReason) {
+                                            tell(tab, opened.error().reason);
+                                        }
+                                    }));
             }));
         return;
     }
@@ -684,14 +746,21 @@ void CustomScreenController::openAs(WorkspaceTabId tab, std::string const& scree
     if (_model == nullptr || !from || *from == screenId) {
         return;
     }
+    std::shared_ptr<TabState> const state = stateOf(tab);
+    std::uint64_t const chosen = state == nullptr ? 0 : ++state->replacing;
     ParamMap const params = DocumentScreenHost::paramsOf(*handleOf(tab)).value_or(ParamMap{});
-    auto const replace = [this, tab, screenId, params, from = *from] {
+    auto const replace = [this, tab, screenId, params, chosen, from = *from] {
         if (_model == nullptr || _model->handleOf(tab) == nullptr) {
+            return;
+        }
+        // Another choice was made in the tab while this one's document was on its way.
+        if (std::shared_ptr<TabState> const held = stateOf(tab); held != nullptr && held->replacing != chosen) {
             return;
         }
         _model->openInPlace(tab, screenId, params,
                             guarded([this, screenId, from](std::expected<WorkspaceTabId, MountError> opened) {
                                 if (opened) {
+                                    openedInPlace(*opened);
                                     return;
                                 }
                                 if (opened.error().reason == kStayedOpenReason) {
@@ -743,19 +812,27 @@ void CustomScreenController::openCustom(std::string const& screenId, ParamMap pa
                                         .detail = std::move(reason),
                                         .tone = Tone::Err});
     };
-    _options.sync->open(screenId, guarded([this, screenId, params = std::move(params), done, failed](
-                                              std::expected<std::shared_ptr<Document const>, std::string> loaded) {
-                            if (!loaded) {
-                                failed(loaded.error());
-                                return;
-                            }
-                            std::expected<void, std::string> const opened = _options.openTab(screenId, params);
-                            if (!opened) {
-                                failed(opened.error());
-                                return;
-                            }
-                            answer(done, {});
-                        }));
+    std::uint64_t const opening = ++_opening;
+    std::uint64_t const navigated = _options.navigations ? _options.navigations() : 0;
+    _options.sync->open(
+        screenId, guarded([this, screenId, params = std::move(params), done, failed, opening,
+                           before = navigated](std::expected<std::shared_ptr<Document const>, std::string> loaded) {
+            if (!loaded) {
+                failed(loaded.error());
+                return;
+            }
+            // The person chose another screen since, which this one must not cover.
+            if (opening != _opening || (_options.navigations && _options.navigations() != before)) {
+                answer(done, std::unexpected(std::string{"another screen was opened meanwhile"}));
+                return;
+            }
+            std::expected<void, std::string> const opened = _options.openTab(screenId, params);
+            if (!opened) {
+                failed(opened.error());
+                return;
+            }
+            answer(done, {});
+        }));
 }
 
 void CustomScreenController::remove(std::string const& screenId,
@@ -805,6 +882,7 @@ void CustomScreenController::fallBack(std::string const& screenId, std::string c
                     staysOpen(opened.error().reason == kStayedOpenReason ? std::string{} : opened.error().reason);
                     return;
                 }
+                openedInPlace(*opened);
                 // Another tab already showed the base and was focused instead, which leaves this tab on the removed
                 // screen: it closes, through its guard as any close does.
                 ScreenHandle const* const shown = _model->handleOf(tab);
@@ -819,6 +897,14 @@ void CustomScreenController::fallBack(std::string const& screenId, std::string c
             }));
     }
 }
+
+void CustomScreenController::openedInPlace(WorkspaceTabId tab) const {
+    if (_options.onOpenedInPlace) {
+        _options.onOpenedInPlace(tab);
+    }
+}
+
+void CustomScreenController::titlesChanged() { _listVersion->set(_listVersion->peek() + 1); }
 
 void CustomScreenController::layoutChangesOf(std::string const& screenId,
                                              std::function<void(std::expected<LayoutChanges, std::string>)> done) {

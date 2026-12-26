@@ -444,3 +444,42 @@ TEST_CASE("cov cell menu: filtering by a date cell's value filters by its date",
         }
     }
 }
+
+namespace {
+
+// The columns the first page of a table with @p tableKeys asks for, beyond `id`, which is its only column on show.
+std::vector<std::string> fetchedBeside(std::string_view tableKeys) {
+    Mounted const m{R"("columns":[{"id":"id"}],)" + std::string{tableKeys}};
+    CHECK(morph::ui::testing::diagnosticsMentioning(m.h, "reads its row whole") == 0);
+    std::vector<std::string> fetched = lastQuery(m.h).columns.value_or(std::vector<std::string>{});
+    std::erase(fetched, "id");
+    std::ranges::sort(fetched);
+    return fetched;
+}
+
+}  // namespace
+
+// Mutation: any one member of a scope left out of `rowReadsOf(RowScope)`, so its field is not fetched and the row's
+// own state, name or filter reads null.
+TEST_CASE("covi row scope: each member of a table's row scope has the fields it reads fetched",
+          "[covi][ui][table][scope]") {
+    using Columns = std::vector<std::string>;
+    CHECK(fetchedBeside(R"("rowTone":{"lit":"info"})").empty());
+    CHECK(fetchedBeside(R"("scope":{"state":{"draft":{"init":{"row":"mass"}}}})") == Columns{"mass"});
+    CHECK(fetchedBeside(R"("scope":{"let":{"shown":{"row":"companyA"}}})") == Columns{"companyA"});
+    CHECK(fetchedBeside(R"("scope":{"queries":{"one":{"model":"sample","action":"Lims_ListSamples",)"
+                        R"("body":{"obj":{"filter":{"row":"companyB"}}},"when":{"row":"mass"}}}})") ==
+          Columns{"companyB", "mass"});
+    CHECK(fetchedBeside(R"("scope":{"mutations":{"put":{"model":"sample","action":"Lims_RemoveSample",)"
+                        R"("body":{"obj":{"id":{"row":"companyA"}}},)"
+                        R"("onSuccess":[{"set":"picked","value":{"row":"mass"}}],)"
+                        R"("onError":[{"set":"picked","value":{"row":"companyB"}}]}}})") ==
+          Columns{"companyA", "companyB", "mass"});
+    CHECK(fetchedBeside(R"("scope":{"mutations":{"put":{"model":"sample","action":"Lims_RemoveSample",)"
+                        R"("concurrency":"serial","serialKey":{"row":"companyB"}}}})") == Columns{"companyB"});
+    CHECK(fetchedBeside(R"("scope":{"watch":[{"on":{"row":"mass"},)"
+                        R"("do":[{"set":"picked","value":{"row":"companyA"}}]}]})") == Columns{"companyA", "mass"});
+    CHECK(fetchedBeside(R"("scope":{"checks":[{"id":"heavy","assert":{"row":"mass"},)"
+                        R"("message":{"row":"companyA"}}]})") == Columns{"companyA", "mass"});
+    CHECK(fetchedBeside(R"("onActivate":[{"set":"picked","value":{"row":"mass"}}])") == Columns{"mass"});
+}

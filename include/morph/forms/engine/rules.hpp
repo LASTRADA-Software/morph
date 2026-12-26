@@ -494,6 +494,10 @@ private:
             case Kind::Equals:
                 shape = needFields(1, false);
                 expr._literal = literalOf(node);
+                if (auto const* const blank = detail::engine::member(node, "blankEquals")) {
+                    auto const* const flag = blank->get_if<bool>();
+                    expr._blankEquals = flag != nullptr && *flag;
+                }
                 break;
             case Kind::Engaged:
             case Kind::NotEngaged:
@@ -656,9 +660,10 @@ private:
             case Kind::NotEngaged:
                 return call("not", {engagedRef(operands, _fields.front())});
             case Kind::Equals:
-                // Blank is false, invalid is unknown (the `if` of a null condition), valid compares.
+                // Blank is false, or true where the member left out holds the literal (`blankEquals`); invalid is
+                // unknown (the `if` of a null condition); valid compares.
                 return choose(engagedRef(operands, _fields.front()),
-                              call("eq", {valueRef(operands, _fields.front()), _literal}), literal(false));
+                              call("eq", {valueRef(operands, _fields.front()), _literal}), literal(_blankEquals));
             case Kind::Greater:
             case Kind::GreaterOrEqual:
             case Kind::Less:
@@ -734,6 +739,7 @@ private:
     std::vector<std::string> _fields;
     std::vector<RuleExpr> _children;
     detail::engine::Json _literal;
+    bool _blankEquals = false;
     detail::engine::Json _expression;
     std::vector<std::string> _operands;
     ui::ExprPtr _compiled;

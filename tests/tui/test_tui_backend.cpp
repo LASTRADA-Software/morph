@@ -24,6 +24,7 @@
 #include <morph/ui/mount.hpp>
 #include <morph/ui/view.hpp>
 #include <morph/util/datetime.hpp>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <utility>
@@ -114,10 +115,10 @@ ui::Widget& childOf(ui::Widget const& widget, std::size_t index) {
     return dynamic_cast<ui::Widget&>(**std::next(children.begin(), static_cast<std::ptrdiff_t>(index)));
 }
 
-/// The cell in the middle of where @p widget was drawn last.
-core::tui::Point middleOf(ui::Widget const& widget) {
+/// A cell of what @p widget drew last: a button's label starts at its left edge.
+core::tui::Point labelOf(ui::Widget const& widget) {
     auto const bounds = WidgetBase::of(widget).view().screenBounds();
-    return {.x = bounds.x + (bounds.width / 2), .y = bounds.y + (bounds.height / 2)};
+    return {.x = bounds.x + std::min(bounds.width / 2, 2), .y = bounds.y + (bounds.height / 2)};
 }
 
 ui::Key intKey(std::int64_t value) { return ui::Key{value}; }
@@ -304,7 +305,7 @@ TEST_CASE("tui::Backend: the clock it is given is the one a table measures a dou
                                {.selectionMode = ui::SelectionMode::Single,
                                 .onActivate = [&activated](ui::Key key) { activated.push_back(std::move(key)); }})};
     live.settle();
-    auto const second = middleOf(childOf(view.root(), 1));
+    auto const second = labelOf(childOf(view.root(), 1));
     live.click(second);
     now += 1s;
     live.click(second);
@@ -433,7 +434,7 @@ TEST_CASE("tui::Backend: Tabs keep only the selected page reachable, and a spinn
     CHECK(selected.get() == 0);
     CHECK_FALSE(live.backend.animating());
     auto& first = childOf(childOf(view.root(), 1), 0);
-    auto const where = middleOf(first);
+    auto const where = labelOf(first);
     live.click(where);
     CHECK(clicks == 1);
 
@@ -472,7 +473,7 @@ TEST_CASE("tui::Backend: a ForEach row's button removing its own row; focusFirst
     CHECK(live.screen.focusedComponent() == nullptr);
     live.backend.focusFirst();
     CHECK(live.focused(childOf(view.root(), 0)));
-    live.click(middleOf(childOf(view.root(), 1)));
+    live.click(labelOf(childOf(view.root(), 1)));
     CHECK(rows.get() == std::vector<std::int64_t>{1});
 }
 
@@ -523,7 +524,7 @@ TEST_CASE("tui::Backend: a mounted Table marks a selected row again when it retu
                                     }})};
     live.settle();
     auto const& table = dynamic_cast<TableImpl const&>(WidgetBase::of(view.root()));
-    live.click(middleOf(childOf(view.root(), 1)));
+    live.click(labelOf(childOf(view.root(), 1)));
     CHECK(reports == std::vector<std::vector<ui::Key>>{{intKey(2)}});
     CHECK(table.markedRows() == std::vector<std::size_t>{1});
 
@@ -560,13 +561,18 @@ TEST_CASE(
     stage.backend.fit();
     stage.screen.draw();
     auto const lastLines = rowsOf(stage.screen);
-    CHECK(std::ranges::find_if(lastLines, [](std::string const& row) { return row == "l8"; }) == lastLines.end());
+    // The focus brings the cursor's line into view; a cursor that moves without a key does not.
+    CHECK(std::ranges::contains(lastLines, "l8"));
+    field->setCursor(0);
+    stage.backend.fit();
+    stage.screen.draw();
+    CHECK_FALSE(std::ranges::contains(rowsOf(stage.screen), "l0"));
     field->revealCursor();
     stage.backend.fit();
     stage.screen.draw();
     auto const shown = rowsOf(stage.screen);
-    CHECK(std::ranges::any_of(shown, [](std::string const& row) { return row == "l8"; }));
-    CHECK(dynamic_cast<morph::tui::detail::TextInputImpl&>(*field).cursor() == 24);
+    CHECK(std::ranges::contains(shown, "l0"));
+    CHECK(dynamic_cast<morph::tui::detail::TextInputImpl&>(*field).cursor() == 0);
 }
 
 // Mutation: drop the `revealCursor` call in Mounter::placeCursor (the view keeps showing the top of the field).
@@ -586,4 +592,43 @@ TEST_CASE("tui::Backend: Mounted::placeCursor puts the cursor's line in view in 
     live.settle();
     auto const shown = rowsOf(live.screen);
     CHECK(std::ranges::any_of(shown, [](std::string const& row) { return row == "l8"; }));
+}
+
+// Mutations: report no rows in view for a table without a source (End stops at the tenth row); let a key move only
+// among the realized rows (the same).
+TEST_CASE("tui::Backend: every row of a windowed table without a source is reached by key and by wheel",
+          "[tui][backend][table]") {
+    Live live{{.width = 30, .height = 6}};
+    std::vector<std::int64_t> all(3000);
+    std::ranges::iota(all, std::int64_t{1});
+    Signal<std::vector<std::int64_t>> rows{live.runtime, all};
+    std::vector<ui::Key> activated;
+    ui::Mounted const view{live.runtime, live.backend,
+                           ui::table<std::int64_t>(
+                               {{.label = "Name"}}, [&rows] { return rows.get(); }, intKey,
+                               [](Signal<std::int64_t> const& row) {
+                                   return std::vector<ui::Node>{
+                                       ui::text({.text = [&row] { return "row " + std::to_string(row.get()); }})};
+                               },
+                               {.selectionMode = ui::SelectionMode::Single,
+                                .onActivate = [&activated](ui::Key key) { activated.push_back(std::move(key)); }})};
+    live.settle();
+    live.backend.focusFirst();
+    auto const enterOn = [&](std::int64_t row) {
+        live.key(KeyCode::Enter);
+        live.settle();
+        REQUIRE_FALSE(activated.empty());
+        CHECK(activated.back() == intKey(row));
+    };
+    live.key(KeyCode::End);
+    enterOn(3000);
+    live.key(KeyCode::Up);
+    enterOn(2999);
+    live.key(KeyCode::Home);
+    enterOn(1);
+    for (int step = 0; step < 40; ++step) {  // with no frame between them
+        static_cast<void>(live.screen.dispatchEvent(core::tui::test::specialKey(KeyCode::Down)));
+    }
+    live.settle();
+    enterOn(41);
 }

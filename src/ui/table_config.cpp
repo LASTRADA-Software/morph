@@ -420,6 +420,20 @@ std::size_t operatorCount(table::FilterEntry const& entry) {
            static_cast<std::size_t>(entry.notEmpty.has_value()) + static_cast<std::size_t>(entry.oneOf.has_value());
 }
 
+namespace {
+
+// Whether a date-time range runs from the first to the last second of days, which the date tree's buckets are.
+template <typename Ends>
+bool wholeDays(Ends const& ends) {
+    constexpr std::size_t kInstant = std::string_view{"YYYY-MM-DDThh:mm:ssZ"}.size();
+    std::string const& first = std::get<0>(ends);
+    std::string const& last = std::get<1>(ends);
+    return first.size() == kInstant && first.ends_with("T00:00:00Z") && last.size() == kInstant &&
+           last.ends_with("T23:59:59Z");
+}
+
+}  // namespace
+
 bool valuesShape(std::span<table::FilterEntry const> entries, table::ColumnKind kind) {
     bool const dates = kind == table::ColumnKind::Date || kind == table::ColumnKind::DateTime;
     std::size_t oneOf = 0;
@@ -432,6 +446,9 @@ bool valuesShape(std::span<table::FilterEntry const> entries, table::ColumnKind 
         if (entry.oneOf) {
             ++oneOf;
         } else if (entry.between && dates) {
+            if (kind == table::ColumnKind::DateTime && !wholeDays(*entry.between)) {
+                return false;
+            }
             ++between;
         } else if (entry.isEmpty == true) {
             ++blanks;

@@ -223,6 +223,10 @@ dialog, "Switching scope discards unsaved changes in N tabs" with **Discard and 
 nothing; the switcher keeps its choice. Discard closes those tabs without saving and applies the switch. The dialog is
 the same one for the command and the switcher, and a tab that is not dirty is never asked about.
 
+The context changes once the screens agree: `requestContext(value, done)` asks for the open drafts first and tells
+`done` whether the change was made. A switcher whose options changed so that the chosen one is gone chooses again, and
+one that cannot be read says so in its place.
+
 ## Where each part is drawn
 
 The screen's head is in the page: a bundle that declares `search`, `inbox`, `help` or `principal`, or any tour, mounts
@@ -284,6 +288,8 @@ Hits are grouped under a heading per source (its `title`), each hit a row of its
 hit is highlighted when results arrive. Choosing a hit opens its screen with its params as a tab (`navigate`, the path a
 navigator choice takes), clears the field and closes the panel. Compact, the same panel is the full-screen search
 overlay.
+
+While a new text's hits are on their way the panel shows none: the hits of the text before are not offered.
 
 ## The compact form
 

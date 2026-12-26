@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -16,6 +17,7 @@
 
 #ifdef _WIN32
 #include <io.h>
+#include <share.h>
 #else
 #include <fcntl.h>
 #include <unistd.h>
@@ -44,6 +46,17 @@ int retryOnEintr(Operation operation) {
         result = operation();
     }
     return result;
+}
+
+/// @brief @p path as UTF-8 bytes, for a message and for the `fopen` seam below.
+///
+/// Not `path::string()`: on Windows that converts to the active code page, and throws `std::system_error` for a
+/// character the code page cannot hold.
+/// @param path Path to convert.
+/// @return The path's UTF-8 encoding.
+[[nodiscard]] inline std::string utf8Path(const std::filesystem::path& path) {
+    std::u8string const bytes = path.u8string();
+    return {bytes.begin(), bytes.end()};
 }
 
 /// @brief The raw file-I/O primitives `morph::journal::FileActionLog` and
@@ -92,13 +105,21 @@ struct FileIoOps {
 #endif
     };
 
-    /// @brief Opens @p path in mode @p mode. Mirrors `std::fopen`.
+    /// @brief Opens @p path, a UTF-8 file name (`utf8Path`), in mode @p mode. Mirrors `std::fopen`; on Windows the
+    ///        name reaches the wide API, so it is not limited to the active code page.
     /// @return The open file, or `nullptr` on failure.
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory) — mirrors std::fopen's own raw-owning-pointer return
     std::function<std::FILE*(const std::string& path, const char* mode)> fopen = [](const std::string& path,
                                                                                     const char* mode) {
+#ifdef _WIN32
+        std::filesystem::path const wide{std::u8string{path.begin(), path.end()}};
+        std::wstring const wideMode{mode, mode + std::strlen(mode)};
+        // Shared, as std::fopen opens it: a log is read back while its writer is open.
+        return ::_wfsopen(wide.c_str(), wideMode.c_str(), _SH_DENYNO);
+#else
         // NOLINTNEXTLINE(cert-err33-c) — callers check the returned handle themselves
         return std::fopen(path.c_str(), mode);
+#endif
     };
 
     /// @brief Reports whether @p path can be opened for reading right now.
@@ -445,7 +466,7 @@ inline void repairTornTail(FileIoOps& ioOps, const std::filesystem::path& path, 
         // through would scan nothing, leave `intactEnd` at 0, and truncate
         // the whole file as if it were one torn record -- so bail instead.
         // The safety argument above holds only for bytes actually read.
-        ::morph::log::logWarn(std::string{logComponent} + ": could not read " + path.string() +
+        ::morph::log::logWarn(std::string{logComponent} + ": could not read " + ::morph::core::utf8Path(path) +
                               " to check for a torn trailing record; leaving it untouched");
         return;
     }
@@ -460,12 +481,13 @@ inline void repairTornTail(FileIoOps& ioOps, const std::filesystem::path& path, 
         ++offset;  // the '\n' getline consumed
         intactEnd = offset;
     }
-    if (input.bad()) {
-        // Terminated by an I/O error rather than by end-of-file, so
-        // everything past `intactEnd` is unread rather than established to
-        // be torn. Truncating here would discard complete, fsynced records.
-        ::morph::log::logWarn(std::string{logComponent} + ": read error while checking " + path.string() +
-                              " for a torn trailing record; leaving it untouched");
+    if (input.bad() || offset < size) {
+        // Terminated by an I/O error rather than by end-of-file, so everything past `intactEnd` is
+        // unread rather than established to be torn. The byte count tells the two apart where the
+        // runtime reports a failed read as the end of the file. Truncating here would discard
+        // complete, fsynced records.
+        ::morph::log::logWarn(std::string{logComponent} + ": read error while checking " +
+                              ::morph::core::utf8Path(path) + " for a torn trailing record; leaving it untouched");
         return;
     }
     if (intactEnd == size) {
@@ -474,11 +496,11 @@ inline void repairTornTail(FileIoOps& ioOps, const std::filesystem::path& path, 
     ioOps.resizeFile(path, intactEnd, errorCode);
     if (errorCode) {
         ::morph::log::logWarn(std::string{logComponent} + ": could not truncate torn trailing record in " +
-                              path.string() + ": " + errorCode.message());
+                              ::morph::core::utf8Path(path) + ": " + errorCode.message());
         return;
     }
     ::morph::log::logWarn(std::string{logComponent} + ": discarded " + std::to_string(size - intactEnd) +
-                          " byte(s) of a torn trailing record in " + path.string());
+                          " byte(s) of a torn trailing record in " + ::morph::core::utf8Path(path));
 }
 
 }  // namespace morph::core

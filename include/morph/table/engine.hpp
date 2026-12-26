@@ -452,7 +452,20 @@ private:
         if (!_defaults.empty() && visible().empty()) {
             _hidden.erase(_defaults.front());
         }
-        _pinned = value.pinned;
+        // The pin counts columns, some of which may not be here: only those that are stay pinned.
+        std::size_t toCount = value.pinned;
+        std::size_t absent = 0;
+        std::unordered_set<std::string_view> const unseen{value.hidden.begin(), value.hidden.end()};
+        for (auto const& columnId : value.order) {
+            if (toCount == 0) {
+                break;
+            }
+            if (!unseen.contains(columnId)) {
+                --toCount;
+                absent += declared(columnId) ? 0U : 1U;
+            }
+        }
+        _pinned = value.pinned - absent;
         clampPinned();
     }
 
@@ -1149,6 +1162,7 @@ public:
     ///         column holds an unloaded cell, or when a key's column is `Measure` and the services have no unit
     ///         registry. The sort is then unchanged.
     std::expected<void, TableError> setSort(SortChain chain) {
+        absorbEarly();
         for (auto const& key : chain) {
             auto const index = detail::findColumn(_columns, key.column);
             if (!index) {
@@ -1174,6 +1188,7 @@ public:
     ///         column; or `ServiceFailed` or `SourceContract`, as for `setSort`, when the filter ran inside the
     ///         call. The filter is then unchanged.
     std::expected<void, TableError> setFilter(FilterSpec spec) {
+        absorbEarly();
         if (auto error = detail::checkGroups(_columns, _source->groups())) {
             return std::unexpected(std::move(*error));
         }
@@ -1448,15 +1463,20 @@ private:
     void flushChanges() {
         MORPH_ZONE("table.snapshot");
         _flushScheduled = false;
-        if (!absorb()) {
+        if (!absorb() && !std::exchange(_absorbedEarly, false)) {
             return;
         }
+        _absorbedEarly = false;
         // An error comes back only from a job that ran inside this call, which
         // has then called nothing out.
         if (auto const done = schedule(); !done) {
             reportError(done.error());
         }
     }
+
+    // Takes the notified changes in before a request is checked, so that it is held to the columns and groups the
+    // source has now. The posted flush still starts their work when the request itself starts none.
+    void absorbEarly() { _absorbedEarly = absorb() || _absorbedEarly; }
 
     // Folds the notified changes into the pending work. Updated rows join the
     // dirty rows; a structural change drops the keys built for the old row
@@ -1557,6 +1577,7 @@ private:
 
     // Starts the work the requested state needs. While a job runs, a request
     // that makes its result useless stops it; either way the work follows it.
+    // NOLINTNEXTLINE(misc-no-recursion): a job that ends schedules the work asked for meanwhile
     std::expected<void, TableError> schedule() {
         if (_running) {
             if (supersedes(*_runningInput, _runningTicket)) {
@@ -1622,9 +1643,12 @@ private:
         _obligeAll = _obligeAll || input.allChanged;
     }
 
-    // A failed job's sort and filter go back to those of the view shown. Returns whether that changed the request.
+    // A failed job's sort and filter go back to those of the view shown, fitted to the columns of now. Returns whether
+    // that is another request than the one that failed.
     bool revert() {
-        bool const changed = _sort != _appliedSort || _filterSpec != _appliedFilterSpec;
+        auto const failedSort = _sort;
+        auto const failedFilter = _filterSpec;
+        auto const failedRetained = _retainedVersion;
         _sort = _appliedSort;
         _filterSpec = _appliedFilterSpec;
         _filter = _appliedFilter;
@@ -1635,7 +1659,7 @@ private:
         if (_columnsVersion != _viewColumnsVersion) {
             fitToColumns();
         }
-        return changed;
+        return _sort != failedSort || _filterSpec != failedFilter || _retainedVersion != failedRetained;
     }
 
     std::expected<void, TableError> runNow(Request kind) {
@@ -1647,8 +1671,13 @@ private:
         if (job.failure()) {
             recordOwnerStep(began);
             giveBack(job.input(), ticket);
-            static_cast<void>(revert());
-            return std::unexpected(*job.failure());
+            TableError const failure = *job.failure();
+            // Rows that changed with the refused request still wait for the view: it is made for the request put back,
+            // which is not refused again, so this runs at most once more.
+            if (revert() && hasWork()) {
+                static_cast<void>(schedule());
+            }
+            return std::unexpected(failure);
         }
         auto const applied = install(job.input(), job.takeResult(), ticket);
         recordOwnerStep(began);
@@ -1909,10 +1938,12 @@ private:
     bool deliver(Applied const& applied) {
         auto const alive = _alive.token();
         if (applied.armSettle && _options.scheduleSettle) {
-            auto const seq = _changeSeq;
+            // The latest timer settles: a later change that is laid out arms its own, and one whose job failed leaves
+            // the rows held to this one.
+            auto const armed = ++_settleTimers;
             auto const scheduler = _options.scheduleSettle;
-            scheduler(_options.settle, _alive.guard([this, seq] {
-                if (seq == _changeSeq) {
+            scheduler(_options.settle, _alive.guard([this, armed] {
+                if (armed == _settleTimers) {
                     settleNow();
                 }
             }));
@@ -2032,6 +2063,10 @@ private:
     bool _notifiedStructural = false;
     bool _notifiedReset = false;
     bool _flushScheduled = false;
+    // The settle timers armed so far: only the latest one settles.
+    std::uint64_t _settleTimers = 0;
+    // Changes taken in by a request, whose work the posted flush still owes.
+    bool _absorbedEarly = false;
     std::uint64_t _changeSeq = 0;       // notifications received
     std::uint64_t _absorbedSeq = 0;     // notifications absorbed
     std::vector<std::uint32_t> _dirty;  // rows changed since `_keysSnapshot`

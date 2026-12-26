@@ -80,7 +80,7 @@ namespace {
 }  // namespace
 
 void TextImpl::setText(std::string_view text) {
-    _text = std::string{text};
+    _text = printable(text);
     _runs.clear();
     refresh();
 }
@@ -217,7 +217,7 @@ void TextImpl::setRole(ui::TextRole role) { assign(_role, role); }
 
 ::core::tui::Size TextImpl::controlSize() const {
     auto const lines = splitLines(_text);
-    int width = 0;
+    int width = displayWidth(lines.front()) + stateMarksWidth();
     for (auto const line : lines) {
         width = std::max(width, displayWidth(line));
     }
@@ -229,7 +229,10 @@ void TextImpl::setRole(ui::TextRole role) { assign(_role, role); }
     return {.width = width, .height = static_cast<int>(lines.size())};
 }
 
-void TextImpl::paintControl(::core::tui::Canvas& canvas) {
+void TextImpl::paintControl(::core::tui::Canvas& whole) {
+    // The state marks stand at the right edge of the first row, so a text of one line ends before them.
+    int const reserved = splitLines(_text).size() == 1 ? std::min(stateMarksWidth(), whole.width()) : 0;
+    auto canvas = whole.subcanvas({.x = 0, .y = 0, .width = whole.width() - reserved, .height = whole.height()});
     ::core::tui::Style style = roleStyle(canvas.theme(), _role);
     if (_tone != ui::Tone::Neutral) {
         // The tone is the colour; the role keeps its weight.
@@ -251,13 +254,15 @@ void TextImpl::paintControl(::core::tui::Canvas& canvas) {
             if (row >= canvas.height()) {
                 break;
             }
-            std::string const shown = elide ? elidedLine(line, canvas.width()) : std::string{line};
-            int const column = alignedOffset(alignOfText(alignment), displayWidth(shown), canvas.width());
+            int const marks = row == 0 && reserved == 0 ? stateMarksWidth() : 0;
+            int const room = std::max(0, canvas.width() - marks);
+            std::string const shown = elide ? elidedLine(line, room) : std::string{line};
+            int const column = alignedOffset(alignOfText(alignment), displayWidth(shown), room);
             canvas.putString(row, column, shown, style);
             ++row;
         }
     }
-    paintMarks(canvas, false);
+    paintMarks(whole, false);
     // The required mark after the last line's end; given less than that, at the right edge.
     auto const lines = splitLines(_text);
     auto const last = static_cast<int>(lines.size()) - 1;
@@ -325,6 +330,14 @@ std::vector<::core::tui::Rect> ButtonImpl::childAreas(::core::tui::Size size) co
     }
     // One cell in from the leading edge, where an item's label starts.
     return {{.x = 1, .y = 0, .width = std::max(0, size.width - 1), .height = size.height}};
+}
+
+// An item, and a button with content, fill what they are given; any other button is its caption at the slot's start.
+bool ButtonImpl::actsAt(::core::tui::Point cell) const {
+    if (_content != nullptr || _style == ui::ButtonStyle::Item) {
+        return true;
+    }
+    return cell.y == 0 && cell.x < measureNatural().width;
 }
 
 void ButtonImpl::click(::core::tui::Point cell) {
@@ -404,7 +417,11 @@ void CheckboxImpl::setChecked(bool checked) { assign(_checked, checked); }
 
 void CheckboxImpl::setOnToggle(std::function<void(bool)> onToggle) { _onToggle = std::move(onToggle); }
 
-::core::tui::Size CheckboxImpl::controlSize() const { return {.width = displayWidth(_label) + 4, .height = 1}; }
+::core::tui::Size CheckboxImpl::controlSize() const {
+    return {.width = displayWidth(_label) + 4 + marksWidth(), .height = 1};
+}
+
+bool CheckboxImpl::actsAt(::core::tui::Point cell) const { return cell.y == 0 && cell.x < displayWidth(_label) + 4; }
 
 void CheckboxImpl::paintControl(::core::tui::Canvas& canvas) {
     canvas.putString(0, 0, std::string{_checked ? "[x] " : "[ ] "} + _label,
@@ -512,7 +529,7 @@ std::string SliderImpl::accessibleDescription() const {
     constexpr int kLeastTrack = 8;
     // The track's two brackets and the space before the text.
     constexpr int kAround = 3;
-    return {.width = std::max(kWidth, kLeastTrack + kAround + displayWidth(_valueText)), .height = 1};
+    return {.width = std::max(kWidth, kLeastTrack + kAround + displayWidth(_valueText)) + marksWidth(), .height = 1};
 }
 
 std::int64_t SliderImpl::stepAbove() const {
@@ -543,7 +560,7 @@ int SliderImpl::knobCell(int cells) const {
 
 void SliderImpl::paintControl(::core::tui::Canvas& canvas) {
     auto const label = probeText();
-    int const track = std::max(3, canvas.width() - displayWidth(label) - 3);
+    int const track = std::max(3, canvas.width() - displayWidth(label) - 3 - marksWidth());
     _track = track;
     int const knob = knobCell(track);
     std::string bar = "[";

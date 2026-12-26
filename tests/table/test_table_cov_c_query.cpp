@@ -112,7 +112,7 @@ std::vector<Refusal> refusals() {
          .shape =
              [](TableQuery& q, QueryLimits& l) {
                  l.maxTextLength = 3;
-                 q.filters.columns["a"].include = {text("long")};
+                 q.filters.columns["a"].include = {FilterEntry{.contains = "long"}};
              },
          .code = Code::LimitExceeded,
          .column = "a",
@@ -121,7 +121,7 @@ std::vector<Refusal> refusals() {
          .shape =
              [](TableQuery& q, QueryLimits& l) {
                  l.maxTextLength = 3;
-                 q.filters.columns["a"].exclude = {text("long")};
+                 q.filters.columns["a"].exclude = {FilterEntry{.contains = "long"}};
              },
          .code = Code::LimitExceeded,
          .column = "a",
@@ -185,7 +185,7 @@ std::vector<Refusal> refusals() {
          .shape =
              [](TableQuery& q, QueryLimits& l) {
                  l.maxTextLength = 3;
-                 q.filters.groups = {GroupFilter{.columns = {"a"}, .include = {text("long")}}};
+                 q.filters.groups = {GroupFilter{.columns = {"a"}, .include = {FilterEntry{.contains = "long"}}}};
              },
          .code = Code::LimitExceeded,
          .column = "",
@@ -194,7 +194,7 @@ std::vector<Refusal> refusals() {
          .shape =
              [](TableQuery& q, QueryLimits& l) {
                  l.maxTextLength = 3;
-                 q.filters.groups = {GroupFilter{.columns = {"a"}, .exclude = {text("long")}}};
+                 q.filters.groups = {GroupFilter{.columns = {"a"}, .exclude = {FilterEntry{.contains = "long"}}}};
              },
          .code = Code::LimitExceeded,
          .column = "",
@@ -424,13 +424,11 @@ TEST_CASE("validate clamps the limits and answers the asked columns in the table
     CHECK(*result->columns == std::vector<std::string>{"a", "c"});
 }
 
-TEST_CASE("a filter value too long is refused in every operator of an entry", "[covc][table][query]") {
+TEST_CASE("a filter value too long is refused in every operator a person types it for", "[covc][table][query]") {
     auto const columns = validationColumns();
     QueryLimits limits;
     limits.maxTextLength = 3;
     std::vector<std::pair<std::string, std::function<void(FilterEntry&)>>> const operators{
-        {"eq", [](FilterEntry& e) { e.eq = "long"; }},
-        {"ne", [](FilterEntry& e) { e.ne = "long"; }},
         {"lt", [](FilterEntry& e) { e.lt = "long"; }},
         {"le", [](FilterEntry& e) { e.le = "long"; }},
         {"gt", [](FilterEntry& e) { e.gt = "long"; }},
@@ -440,7 +438,6 @@ TEST_CASE("a filter value too long is refused in every operator of an entry", "[
         {"endsWith", [](FilterEntry& e) { e.endsWith = "long"; }},
         {"between low", [](FilterEntry& e) { e.between = std::array<std::string, 2>{"long", "a"}; }},
         {"between high", [](FilterEntry& e) { e.between = std::array<std::string, 2>{"a", "long"}; }},
-        {"oneOf member", [](FilterEntry& e) { e.oneOf = std::vector<std::string>{"a", "long"}; }},
     };
     for (auto const& [name, set] : operators) {
         CAPTURE(name);

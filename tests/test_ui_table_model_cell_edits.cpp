@@ -175,3 +175,29 @@ TEST_CASE("model table: editMode is refused on a table that is not a model's", "
     CHECK(h.dispatcher.calls.at(h.dispatcher.last("Lims_EditSpecimenRow")).body ==
           R"({"key":1,"values":{"label":"a","remarkText":"b"}})");
 }
+
+// Mutation: the copy reading the cell last clicked (`config.focused`) and not the grid's focus.
+TEST_CASE("model table: a copy after Tab takes the cell the focus moved to", "[ui][table][edit][copy]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    auto const screen = mountEdits(h, editDoc(R"(,"editMode":"row")"));
+    int const table = h.byTestId("Table", "t");
+    h.backend.clickCell(table, 0, columnIndex(h, "label"));
+    h.settle();
+    h.backend.press(table, "Ctrl+C");
+    h.settle();
+    std::string const clicked = clipboardText(h);
+    REQUIRE_FALSE(clicked.empty());
+    h.backend.press(table, "Tab");  // to (1, remark)
+    h.settle();
+    h.backend.press(table, "Ctrl+C");
+    h.settle();
+    std::string const walked = clipboardText(h);
+    h.backend.clickCell(table, 0, columnIndex(h, "remark"));
+    h.settle();
+    h.backend.press(table, "Ctrl+C");
+    h.settle();
+    CHECK(walked == clipboardText(h));
+    CHECK(walked != clicked);
+}

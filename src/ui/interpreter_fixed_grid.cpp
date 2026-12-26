@@ -75,6 +75,26 @@ namespace {
     return config.held;
 }
 
+DisplayUnits ColumnUnits::at(std::size_t index) const {
+    auto const& [units, columnId] = _columns.at(index);
+    DisplayUnits made{.units = units, .byDimension = {}};
+    static_cast<void>(_config->version.get());
+    std::optional<table::ColumnLayoutValue> const* layout = &_config->held;
+    if (_config->bound != nullptr) {
+        Value const& now = _config->bound->get();
+        if (!_bound || !(_bound->first == now)) {
+            _bound.emplace(now, layoutFromValue(now));
+        }
+        layout = &_bound->second;
+    }
+    if (*layout) {
+        if (auto const chosen = (*layout)->units.find(columnId); chosen != (*layout)->units.end()) {
+            made.byDimension.insert(chosen->second.begin(), chosen->second.end());
+        }
+    }
+    return made;
+}
+
 // NOLINTNEXTLINE(misc-no-recursion): a band nests bands, and the walk follows them.
 [[nodiscard]] std::vector<table::BandInfo> bandsOf(std::span<DocNodePtr const> parts) {
     std::vector<table::BandInfo> bands;
@@ -148,7 +168,7 @@ void fixedGridSlots(reactive::Runtime& runtime, GridTable& held) {
                 }
                 CopyRow row{.viewRow = static_cast<std::int64_t>(*position), .cells = {}};
                 for (std::string const& columnId : kept) {
-                    row.cells.emplace_back(source.text(key, columnId));
+                    row.cells.emplace_back(source.copied(key, columnId));
                 }
                 gathered.rows.push_back(std::move(row));
             }
@@ -191,7 +211,7 @@ Node ScreenCore::lowerFixedGrid(DocNode const& node, LowerCtx const& ctx, Elemen
             return muted();
         }
     }
-    DetachedLower const detached = detachedLower(ctx);
+    DetachedLower const detached = detachedLower(keptLower(*element, ctx));
     // An expression read in the table's scope, `row` the block row's record when there is one; nothing once the scope
     // is gone. Tracked.
     auto const reader = [detached](ExprPtr const& expr) {
@@ -220,6 +240,12 @@ Node ScreenCore::lowerFixedGrid(DocNode const& node, LowerCtx const& ctx, Elemen
         std::string const key{part.name("key")};
         FixedRow made{
             .key = key, .label = label ? textOf(once(ctx, label), ctx.scope->formatting()) : key, .cells = {}};
+        if (label && label->kind != ExprKind::Literal) {
+            made.labelNow = [read = reader(label)] {
+                auto const readLabel = read(nullptr);
+                return readLabel ? textOf(readLabel->first, readLabel->second) : std::string{};
+            };
+        }
         for (DocNodePtr const& record : part.partList("cells")) {
             for (DocNodePtr const& given : record->partList("cells")) {
                 FixedCell cell;
@@ -300,7 +326,9 @@ Node ScreenCore::lowerFixedGrid(DocNode const& node, LowerCtx const& ctx, Elemen
                                      .label = label ? textOf(once(ctx, label), ctx.scope->formatting()) : column->id,
                                      .field = {},
                                      .value = {}});
+        columns.back().display = displayOf(*column, {}, [&](ExprPtr const& expr) { return once(ctx, expr); });
     }
+    Align const tableValign = cellPlaceNamed(node.name("valign")).value_or(Align::Center);
     GridOptions options;
     gridOptions(node, ctx, options);
     auto grid = std::make_unique<GridTable>(runtime());
@@ -308,11 +336,18 @@ Node ScreenCore::lowerFixedGrid(DocNode const& node, LowerCtx const& ctx, Elemen
     TableConfig& config = held->config;
     config.element = element;
     std::tie(config.allowed, config.menus) = configurableOf(node);
-    for (GridColumn const& column : columns) {
-        config.columns.push_back(
-            LayoutColumn{.id = column.id, .label = column.label, .locked = false, .kind = table::ColumnKind::Text});
+    // One column per part, in their order.
+    std::span<DocNodePtr const> const columnParts = node.partList("columns");
+    for (std::size_t at = 0; at < columns.size(); ++at) {
+        GridColumn const& column = columns.at(at);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): one column was made per part
+        DocNode const& given = *columnParts[at];
+        config.columns.push_back(LayoutColumn{
+            .id = column.id, .label = column.label, .locked = given.flag("locked"), .kind = table::ColumnKind::Text});
         config.sortable.push_back(false);
-        held->shown.push_back(TableColumn{.id = column.id, .label = column.label});
+        TableColumn shown{.id = column.id, .label = column.label};
+        placeColumn(given, ctx, tableValign, shown);
+        held->shown.push_back(std::move(shown));
     }
     config.maxSortKeys = [] { return std::size_t{8}; };
     config.message = [this, element](std::string text) { tableMessage(*element, std::move(text)); };
@@ -410,7 +445,8 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
     }
     std::vector<GridColumn> columns;
     GridOptions options;
-    gridParts(part, ctx, array, columns, options);
+    LowerCtx const kept = keptLower(element, ctx);
+    gridParts(part, kept, array, columns, options);
     auto grid = std::make_unique<GridTable>(runtime());
     GridTable* const held = grid.get();
     TableConfig& config = held->config;
@@ -425,16 +461,21 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
         // A member per row sorts and filters its drafts as text.
         bool const perRow = static_cast<bool>(column.fieldOf);
         bool const edits = perRow || (!column.field.empty() && member != array.spec().children.end());
+        // None for a grid that gives no column parts and shows every member.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): guarded by `at < parts.size()` in the same expression
+        DocNode const* const given = at < parts.size() ? parts[at].get() : nullptr;
         config.columns.push_back(
             LayoutColumn{.id = column.id,
                          .label = column.label,
-                         .locked = false,
+                         .locked = given != nullptr && given->flag("locked"),
                          .kind = edits && !perRow ? detail::columnKindOf(*member) : table::ColumnKind::Text});
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): guarded by `at < parts.size()` in the same expression
-        config.sortable.push_back(edits && at < parts.size() && parts[at]->flag("sortable"));
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `at >= parts.size()` short-circuits before the index in the same expression
-        filterable.push_back(edits && (at >= parts.size() || parts[at]->flag("filterable", true)));
-        held->shown.push_back(TableColumn{.id = column.id, .label = column.label, .sortable = config.sortable.back()});
+        config.sortable.push_back(edits && given != nullptr && given->flag("sortable"));
+        filterable.push_back(edits && (given == nullptr || given->flag("filterable", true)));
+        TableColumn shown{.id = column.id, .label = column.label, .sortable = config.sortable.back()};
+        if (given != nullptr) {
+            placeColumn(*given, ctx, cellPlaceNamed(part.name("valign")).value_or(Align::Center), shown);
+        }
+        held->shown.push_back(std::move(shown));
     }
     config.maxSortKeys = [] { return std::size_t{8}; };
     config.message = [this, &element](std::string text) { tableMessage(element, std::move(text)); };
@@ -479,6 +520,9 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
             target.column = columnId;
             target.label = found->label;
             target.shown = table::TableColumn{.info = *info};
+            if (auto const display = held->displays.find(columnId); display != held->displays.end()) {
+                target.shown.display = display->second;
+            }
             target.listed = true;
             return target;
         };
@@ -507,11 +551,11 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
         // A copy: each cell's text as the grid shows it, under its column's label.
         slots.gather = [this, held](std::vector<Key> keys, std::vector<std::string> const& ids, CopyDone const& done) {
             CopyGathered gathered;
-            std::vector<std::string> kept;
+            std::vector<std::string> copied;
             for (std::string const& columnId : ids) {
                 auto const found = std::ranges::find(held->config.columns, columnId, &LayoutColumn::id);
                 if (found != held->config.columns.end()) {
-                    kept.push_back(columnId);
+                    copied.push_back(columnId);
                     gathered.headers.push_back(found->label);
                 }
             }
@@ -523,8 +567,8 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
                         continue;
                     }
                     CopyRow row{.viewRow = static_cast<std::int64_t>(*position), .cells = {}};
-                    for (std::string const& columnId : kept) {
-                        row.cells.emplace_back(source.text(key, columnId));
+                    for (std::string const& columnId : copied) {
+                        row.cells.emplace_back(source.copied(key, columnId));
                     }
                     gathered.rows.push_back(std::move(row));
                 }
@@ -533,6 +577,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
         };
     };
     for (GridColumn const& column : columns) {
+        held->displays.insert_or_assign(column.id, column.display);
         auto const member = std::ranges::find(array.spec().children, column.field, &forms::FieldSpec::name);
         if (member == array.spec().children.end()) {
             continue;
@@ -562,7 +607,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
     if (group != nullptr) {
         held->grouped = true;
         held->grid.source->view().setGroup(
-            [detached = detachedLower(ctx), groupBy = group->prop("by")](forms::RowState const& row) -> Value {
+            [detached = detachedLower(kept), groupBy = group->prop("by")](forms::RowState const& row) -> Value {
                 LowerCtx const live = attached(detached);
                 if (live.scope == nullptr) {
                     return Value{};
@@ -571,7 +616,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
                 Bindings bindings = live.bindings != nullptr ? *live.bindings : Bindings{};
                 // NOLINTNEXTLINE(performance-no-automatic-move): the binding's read runs on every evaluation and each returns a copy of the captured record, so the capture stays const
                 bindings.push_back(Binding{.name = "row", .read = [record] { return record; }});
-                return evalIn(*live.scope, &bindings, groupBy);
+                return evalIn(*live.scope, &bindings, groupBy, &record);
             });
     }
     std::vector<SummarySpec> tableSummaries = summarySpecsOf(part.partList("summaries"));
@@ -589,7 +634,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
             held->summaries->setHeadings([held](std::size_t run) { return gridHeading(*held, run); });
         }
         // A copy that spans a summary row writes its cells as they are drawn; the scope is held weakly.
-        held->grid.grid->copySummaries(held->summaries, [this, &part, held, detached = detachedLower(ctx)](
+        held->grid.grid->copySummaries(held->summaries, [this, &part, held, detached = detachedLower(kept)](
                                                             Value const& record, std::string const& column) {
             LowerCtx const live = attached(detached);
             return live.scope == nullptr ? std::string{} : gridSummaryText(part, live, *held, record, column);
@@ -609,7 +654,7 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
     }
     if (Commands const* const commands = part.event("onSelectionChange"); commands != nullptr && !commands->empty()) {
         held->grid.grid->onSelectionChange(
-            [this, detached = detachedLower(ctx), commands](std::optional<CellRange> const& range) {
+            [this, detached = detachedLower(kept), commands](std::optional<CellRange> const& range) {
                 LowerCtx const live = attached(detached);
                 if (live.scope != nullptr) {
                     runEvent(commands, live, cellRangeValue(range));
@@ -680,7 +725,10 @@ Node ScreenCore::formGridTable(DocNode const& part, LowerCtx const& ctx, Element
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the grid's table node: its status line, its configuring and each column's filter button in order
 Node ScreenCore::gridTableNode(DocNode const& part, LowerCtx const& ctx, ElementState& element) {
     GridTable* const held = element.gridTable.get();
+    // The scope of the mount before this one may be gone, as when a locale scope's tag changed.
+    static_cast<void>(keptLower(element, ctx));
     TableOptions table;
+    table.showHeader = part.flag("showHeader", true);
     commonOf(part, ctx, &element, table.common);
     // The status line: the grid's notices, posted through `tableMessage` so they are held as a table's are, and the
     // state that lasts while its cause holds.
@@ -703,33 +751,59 @@ Node ScreenCore::gridTableNode(DocNode const& part, LowerCtx const& ctx, Element
     if (held->setMountSlots) {
         held->setMountSlots();
     }
-    held->config.beginMount();
-    Node dialogs = configureTable(held->config, ctx, table, nullptr);
+    // The columns are the element's and outlive a mount; their labels are of the language of this one.
+    for (DocNodePtr const& column : part.partList("columns")) {
+        ExprPtr const label = column->prop("label");
+        if (!label || label->kind == ExprKind::Literal) {
+            continue;
+        }
+        std::string const text = textOf(once(ctx, label), ctx.scope->formatting());
+        if (auto const shown = std::ranges::find(held->shown, column->id, &TableColumn::id);
+            shown != held->shown.end()) {
+            shown->label = text;
+        }
+        if (auto const listed = std::ranges::find(held->config.columns, column->id, &LayoutColumn::id);
+            listed != held->config.columns.end()) {
+            listed->label = text;
+        }
+    }
     // A copy of a cell selection writes its rectangle; with none the table's copy runs, the focused cell alone.
-    table.onCopy = [this, held, &element, scope = ctx.scope, rows = std::move(table.onCopy)] {
-        GridController& grid = *held->grid.grid;
-        if (!runtime().untracked([&] { return grid.selection().has_value(); })) {
-            if (rows) {
-                rows();
-            }
-            return;
+    // The scope weakly: it owns the element that keeps this.
+    held->config.copyCells = [this, grid = held->grid.grid.get(), &element, &config = held->config,
+                              mounted = std::weak_ptr{ctx.scope}](bool headers) {
+        std::shared_ptr<RtScope> const scope = mounted.lock();
+        if (scope == nullptr) {
+            return false;
+        }
+        if (!runtime().untracked([&] { return grid->selection().has_value(); })) {
+            return false;
         }
         std::string const separator{scope->formatting().numeric.groupSeparator};
-        if (std::optional<std::string> refused = grid.copyRefusal(separator)) {
+        if (std::optional<std::string> refused = grid->copyRefusal(separator)) {
             tableMessage(element, std::move(*refused));
-            return;
+            return true;
         }
-        std::string const text = grid.copy();
+        std::function<std::string(std::string const&)> labelOf;
+        if (headers) {
+            labelOf = [&config](std::string const& member) {
+                auto const column = std::ranges::find(config.columns, member, &LayoutColumn::id);
+                return column == config.columns.end() ? member : column->label;
+            };
+        }
+        std::string const text = grid->copy(labelOf);
         if (text.empty()) {
-            return;
+            return true;
         }
-        std::size_t const lines = static_cast<std::size_t>(std::ranges::count(text, '\n')) + 1;
+        std::size_t const lines = static_cast<std::size_t>(std::ranges::count(text, '\n')) - (headers ? 1 : 0);
         if (!clipboard || !clipboard(text)) {
             tableMessage(element, "The rows could not be copied: there is no clipboard");
-            return;
+            return true;
         }
         tableMessage(element, tableText::copied(lines, 0, separator));
+        return true;
     };
+    held->config.beginMount();
+    Node dialogs = configureTable(held->config, ctx, table, nullptr);
     // The table's own menu offers the focused row's entries after its own, past a separator.
     if (table.menu && table.onMenu) {
         auto const rowEntries = [this, held] {
@@ -739,12 +813,16 @@ Node ScreenCore::gridTableNode(DocNode const& part, LowerCtx const& ctx, Element
             });
         };
         auto const own = table.menu;
-        table.menu = [this, own, rowEntries](std::optional<std::size_t> column) {
+        // The focused row's entries as the menu now open lists them, and the index of the first: the path the backend
+        // reports names one of these, also after the focus or the row changed.
+        auto const listed = std::make_shared<std::pair<std::size_t, std::vector<MenuItem>>>();
+        table.menu = [this, own, rowEntries, listed](std::optional<std::size_t> column) {
             std::vector<MenuEntry> entries = own(column);
             if (column) {
                 return entries;
             }
             std::vector<MenuItem> const rows = rowEntries();
+            *listed = {entries.size() + (entries.empty() ? 0 : 1), rows};
             if (!rows.empty() && !entries.empty()) {
                 entries.push_back(MenuEntry{.separator = true});
             }
@@ -757,13 +835,13 @@ Node ScreenCore::gridTableNode(DocNode const& part, LowerCtx const& ctx, Element
             });
             return entries;
         };
-        table.onMenu = [this, own, rowEntries, chosen = std::move(table.onMenu)](
-                           std::optional<std::size_t> column, std::vector<std::size_t> const& path) {
+        table.onMenu = [this, listed, chosen = std::move(table.onMenu)](std::optional<std::size_t> column,
+                                                                        std::vector<std::size_t> const& path) {
             if (!column && !path.empty()) {
-                std::size_t const shown = own(column).size();
-                std::size_t const first = shown + (shown > 0 ? 1 : 0);
-                if (path.front() >= first) {
-                    std::vector<MenuItem> const rows = rowEntries();
+                auto const& [first, items] = *listed;
+                if (!items.empty() && path.front() >= first) {
+                    // Copied: a command may open the menu again.
+                    std::vector<MenuItem> const rows = items;
                     std::size_t const index = path.front() - first;
                     if (index < rows.size() &&
                         runtime().untracked([&] { return rows.at(index).enabled.evaluate(); }) &&

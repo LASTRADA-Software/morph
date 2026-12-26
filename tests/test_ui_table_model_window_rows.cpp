@@ -280,12 +280,12 @@ TEST_CASE("window rows: a change with keys is a keyed fetch that patches the row
     h.change({5});
     CHECK(rows->stats().rowsFetches == 1);
     REQUIRE(h.dispatcher.count("Table.samples") == before + 1);
-    CHECK(h.dispatcher.calls.back().body.contains(R"("keys":[5,0])"));  // the key and the probe of the held run
-    h.replyPage(keyedJson({{0, 0}, {5, 5}}, 300, h.columns));
+    CHECK(h.dispatcher.calls.back().body.contains(R"("keys":[5,0,200])"));  // the key and the first of each page held
+    h.replyPage(keyedJson({{0, 0}, {5, 5}, {200, 200}}, 300, h.columns));
     REQUIRE(rows->row(5).has_value());
     CHECK(*rows->row(5)->row.field("name")->asString() == "renamed-5");
     REQUIRE(changes.size() == 1);
-    CHECK(changes[0].ops.size() == 2);                         // rows 0 and 5, each changed in place
+    CHECK(changes[0].ops.size() == 3);                         // rows 0, 5 and 200, each changed in place
     CHECK(h.dispatcher.count("Table.samples") == before + 1);  // no page went again
 }
 
@@ -705,7 +705,12 @@ TEST_CASE("model table: a slow or failed load", "[ui][table][state]") {
         CHECK(h.dispatcher.count("Table.samples") == shown);
         h.backend.clickHeader(tableOf(h), 1);
         h.advance(500ms);
-        CHECK(store->saves() == 1);  // changes still save
+        // What is stored is not known, so it is asked for again and the change is laid over it, not saved in its
+        // place.
+        CHECK(store->saves() == 0);
+        store->release();
+        h.advance(500ms);
+        CHECK(store->saves() == 1);
     }
 }
 

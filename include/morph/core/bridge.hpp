@@ -317,6 +317,15 @@ struct HandlerBinding {
     /// @brief Whether a bind issued for this binding has not settled yet.
     bool bindInFlight = false;
 
+    /// @brief The key of an `attach` nobody waits for that has not been granted yet: in flight, or failed because the
+    ///        connection was down or the server was full or throttling. A switch or a reconnect binds this key
+    ///        instead of `primary`.
+    std::optional<std::string> wanted;
+
+    /// @brief The id a bind in flight asks the backend to release in exchange; 0 for none. Its reply decides who
+    ///        releases that instance, so nobody else may while it is on the way.
+    std::uint64_t exchanging = 0;
+
     /// @brief Counts the binds issued for this binding. A reply carrying an
     ///        older count was superseded — by a switch, a reconnect, or the
     ///        handler's destruction — and is released rather than applied.
@@ -681,10 +690,9 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
     Handler task;
     Model* model = nullptr;
     try {
-        md::prepareAction<Model>(actionRef);
+        md::beforeModel(holder, [&] { md::prepareAction<Model>(actionRef); });
         model = &holder.template into<Model>();
-        md::runGuardJournaled(holder, *model, std::as_const(actionRef),
-                              [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); });
+        md::runGuardJournaled(holder, *model, std::as_const(actionRef), md::InProcessPayload<Action>{actionRef});
     } catch (...) {
         done(nullptr, std::current_exception());
         return;
@@ -695,8 +703,7 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
         task = md::invokeExecute(*model, actionRef);
     } catch (...) {
         auto const failure = std::current_exception();
-        md::journalFailure<Model, Action>(holder, failure,
-                                          [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); });
+        md::journalFailure<Model, Action>(holder, failure, md::InProcessPayload<Action>{actionRef});
         done(nullptr, failure);
         return;
     }
@@ -717,8 +724,7 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
                                 }
                                 std::string resultJson;
                                 auto const failure = md::journalTaskOutcome<Model, Action, false>(
-                                    holder, error, typed.get(),
-                                    [&] { return ::morph::model::ActionTraits<Action>::toJson(action); }, resultJson);
+                                    holder, error, typed.get(), md::InProcessPayload<Action>{action}, resultJson);
                                 done(failure ? nullptr : std::shared_ptr<void>{std::move(typed)}, failure);
                             });
 }
@@ -976,10 +982,16 @@ private:
     /// @param primary Canonical string encoding of the primary key to attach to.
     void attachBinding(const std::shared_ptr<detail::HandlerBinding>& binding, std::string primary) {
         note("Bridge::attachHandler");
+        catchUpWithReconnect();
         std::weak_ptr<detail::HandlerBinding> const weak{binding};
         whenIdle(*binding, [this, weak, primary = std::move(primary)](const std::exception_ptr& failure) {
             auto strong = weak.lock();
-            if (failure || !strong || (strong->primary == primary && strong->currentId.load() != 0U)) {
+            if (failure || !strong) {
+                return;
+            }
+            if (strong->primary == primary && strong->currentId.load() != 0U) {
+                // The newest attach wins: one to another key that a reconnect was to repeat is not wanted any more.
+                strong->wanted.reset();
                 return;
             }
             runSuperseded(startBind(strong, attachRequest(*strong, primary), primary, {}));
@@ -1309,16 +1321,26 @@ public:
             std::optional<detail::BindOutcome> settled;
         };
         std::vector<Issued> issued;
-        std::vector<std::weak_ptr<detail::HandlerBinding>> live;
         std::vector<std::shared_ptr<detail::HandlerBinding>> untouched;
         std::exception_ptr staging;
         try {
-            for (auto const& weak : _handlers) {
-                auto binding = weak.lock();
-                if (!binding) {
-                    continue;
+            // A list of its own: a backend that builds in process runs model constructors in the loop, and one that
+            // makes a handler on this bridge adds to `_handlers`. The queue grows by those, which are bound on the
+            // outgoing backend and move with the rest.
+            std::unordered_set<detail::HandlerBinding const*> queued;
+            std::vector<std::shared_ptr<detail::HandlerBinding>> queue;
+            auto const enqueue = [&] {
+                for (auto const& weak : _handlers) {
+                    if (auto binding = weak.lock(); binding && queued.insert(binding.get()).second) {
+                        queue.push_back(std::move(binding));
+                    }
                 }
-                live.push_back(weak);
+            };
+            enqueue();
+            // By index: `enqueue` grows the queue inside the loop.
+            for (std::size_t at = 0; at < queue.size() && !staging; ++at) {
+                // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): `enqueue` grows the queue
+                std::shared_ptr<detail::HandlerBinding> const binding = queue.at(at);
                 if (holdsNothing(*binding)) {
                     untouched.push_back(binding);
                     continue;
@@ -1343,9 +1365,7 @@ public:
                     staging = settled->failure;
                 }
                 issued.push_back(Issued{.binding = binding, .completion = std::move(completion), .settled = settled});
-                if (staging) {
-                    break;
-                }
+                enqueue();
             }
         } catch (...) {
             staging = std::current_exception();
@@ -1362,7 +1382,8 @@ public:
         for (auto& entry : issued) {
             auto& binding = *entry.binding;
             auto const generation = ++binding.bindGeneration;
-            if (auto const old = binding.currentId.load(); old != 0U) {
+            // One a re-point in flight on the outgoing backend gives up is released by that re-point, or by its reply.
+            if (auto const old = binding.currentId.load(); old != 0U && std::exchange(binding.exchanging, 0) != old) {
                 released.push_back(::morph::exec::detail::ModelId{old});
             }
             if (auto own = std::exchange(binding.afterBind, {})) {
@@ -1380,11 +1401,16 @@ public:
             if (entry.settled) {
                 binding.currentId.store(entry.settled->id.v);
                 binding.bindInFlight = false;
+                if (binding.wanted) {
+                    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): engaged by the condition above
+                    binding.primary = *std::exchange(binding.wanted, std::nullopt);
+                    binding.contextKey = binding.primary;
+                }
                 continue;
             }
             binding.currentId.store(0);
             binding.bindInFlight = true;
-            awaitBind(entry.binding, next, generation, std::move(entry.completion), std::nullopt);
+            awaitBind(entry.binding, next, generation, 0, std::move(entry.completion), binding.wanted);
         }
         for (auto const& binding : untouched) {
             if (binding->bindInFlight) {
@@ -1393,12 +1419,13 @@ public:
                 // backend when it resumes.
                 ++binding->bindGeneration;
                 binding->bindInFlight = false;
+                binding->exchanging = 0;
                 if (auto own = std::exchange(binding->afterBind, {})) {
                     superseded.push_back(std::move(own));
                 }
             }
         }
-        _handlers = std::move(live);
+        std::erase_if(_handlers, [](const auto& weak) { return weak.expired(); });
         reindexHandlers();
         ++*_backendSwitches;
         auto previous = std::exchange(_backend, next);
@@ -1419,7 +1446,8 @@ public:
         for (auto& resume : superseded) {
             resume(changed);
         }
-        for (auto const& weak : _handlers) {
+        // A copy: a resumed call may make or destroy a handler.
+        for (auto const& weak : std::vector{_handlers}) {
             if (auto binding = weak.lock()) {
                 drainWaiting(*binding);
             }
@@ -1440,7 +1468,8 @@ public:
         std::vector<std::function<void(std::exception_ptr)>> rejected;
         takeHeld(*binding, rejected);
         auto const raw = binding->currentId.exchange(0);
-        if (raw != 0U) {
+        // One a re-point in flight gives up is released by that re-point, or by its reply when it was refused.
+        if (raw != 0U && std::exchange(binding->exchanging, 0) != raw) {
             _backend->deregisterModel(::morph::exec::detail::ModelId{raw});
         }
         untrack(binding);
@@ -1498,9 +1527,11 @@ public:
         using R = ::morph::model::ActionTraits<Action>::Result;
         MORPH_ZONE("Bridge::executeVia");
         note("Bridge::executeVia");
+        catchUpWithReconnect();
         auto sink = makeSink<Model, Action>(std::move(onResult));
         ::morph::async::Completion<R> typed{sink, cbExec};
         armDeadline(sink);
+        retryRefusedBind(binding);
         if (!binding->bindInFlight) {
             dispatchNow<Model, Action>(*binding, sink, std::move(action), cbExec, /*held=*/false, _defaultSession);
             return typed;
@@ -1538,6 +1569,7 @@ public:
         using R = ::morph::model::ActionTraits<Action>::Result;
         MORPH_ZONE("Bridge::executeAttachedVia");
         note("Bridge::executeVia");
+        catchUpWithReconnect();
         if (key.empty()) {
             auto [refused, promise] = ::morph::async::Completion<R>::makeSettleable(cbExec);
             promise.reject(emptyKey());
@@ -1569,6 +1601,7 @@ public:
         using R = ::morph::model::ActionTraits<Action>::Result;
         MORPH_ZONE("Bridge::executeCreatingVia");
         note("Bridge::executeVia");
+        catchUpWithReconnect();
         std::weak_ptr<detail::HandlerBinding> const weak{binding};
         auto sink = makeSink<Model, Action>([this, weak](const R& result) {
             if (auto strong = weak.lock()) {
@@ -1579,31 +1612,35 @@ public:
         ::morph::async::Completion<R> typed{sink, cbExec};
         armDeadline(sink);
         auto held = std::make_shared<Action>(std::move(action));
-        whenIdle(*binding,
-                 [this, weak, sink, cbExec, held, session = _defaultSession](const std::exception_ptr& failure) {
-                     auto strong = weak.lock();
-                     if (rejectIfGone(sink, strong, failure)) {
-                         return;
-                     }
-                     if (strong->currentId.load() != 0U) {
-                         dispatchNow<Model, Action>(*strong, sink, std::move(*held), cbExec, /*held=*/true, session);
-                         return;
-                     }
-                     runSuperseded(startBind(
-                         strong,
-                         ::morph::backend::detail::BindRequest{.typeId = strong->typeId,
-                                                               .factory = strong->modelFactory,
-                                                               .contextKey = strong->contextKey,
-                                                               .primary = {},
-                                                               .current = {}},
-                         std::nullopt, [this, weak, sink, cbExec, held, session](const std::exception_ptr& settled) {
-                             auto bound = weak.lock();
-                             if (rejectIfGone(sink, bound, settled)) {
-                                 return;
-                             }
-                             dispatchNow<Model, Action>(*bound, sink, std::move(*held), cbExec, true, session);
-                         }));
-                 });
+        whenIdle(*binding, [this, weak, sink, cbExec, held,
+                            session = _defaultSession](const std::exception_ptr& failure) {
+            auto strong = weak.lock();
+            if (rejectIfGone(sink, strong, failure)) {
+                return;
+            }
+            if (strong->currentId.load() != 0U) {
+                dispatchNow<Model, Action>(*strong, sink, std::move(*held), cbExec, /*held=*/true, session);
+                return;
+            }
+            // A key without an instance is a re-bind that failed. The anonymous instance is not that
+            // record's, so it is neither journaled under the key nor keeps it.
+            bool const lostInstance = !strong->primary.empty();
+            runSuperseded(startBind(
+                strong,
+                ::morph::backend::detail::BindRequest{.typeId = strong->typeId,
+                                                      .factory = strong->modelFactory,
+                                                      .contextKey = lostInstance ? std::string{} : strong->contextKey,
+                                                      .primary = {},
+                                                      .current = {}},
+                lostInstance ? std::optional<std::string>{std::string{}} : std::nullopt,
+                [this, weak, sink, cbExec, held, session](const std::exception_ptr& settled) {
+                    auto bound = weak.lock();
+                    if (rejectIfGone(sink, bound, settled)) {
+                        return;
+                    }
+                    dispatchNow<Model, Action>(*bound, sink, std::move(*held), cbExec, true, session);
+                }));
+        });
         return typed;
     }
 
@@ -1769,10 +1806,12 @@ public:
                                                        ::morph::exec::IExecutor* cbExec) {
         MORPH_ZONE("Bridge::executeRaw");
         note("Bridge::executeRaw");
+        catchUpWithReconnect();
         auto sink = makeSinkFor<std::string>({}, /*stoppable=*/true, detail::Publish::No);
         ::morph::async::Completion<std::string> typed{sink, cbExec};
         armDeadline(sink);
         auto makeCall = rawCallMaker(*binding, std::move(actionId), std::move(bodyJson), sink);
+        retryRefusedBind(binding);
         if (!binding->bindInFlight) {
             dispatchWith(*binding, sink, makeCall, cbExec, /*held=*/false, _defaultSession);
             return typed;
@@ -1844,6 +1883,7 @@ public:
         }
         MORPH_ZONE("Bridge::executeRawOn");
         note("Bridge::executeRawOn");
+        catchUpWithReconnect();
         auto sink = makeSinkFor<std::string>({}, /*stoppable=*/true, detail::Publish::No);
         ::morph::async::Completion<std::string> typed{sink, cbExec};
         armDeadline(sink);
@@ -2003,16 +2043,16 @@ private:
         }
     }
 
-    /// @brief Whether @p binding is shared and holds neither a key nor an
-    ///        instance, so a switch or reconnect has nothing to re-create.
+    /// @brief Whether @p binding is shared and holds neither a key nor an instance, nor waits for one, so a switch or
+    ///        reconnect has nothing to re-create.
     ///
     /// Both are asked: a key with no instance is a binding whose re-bind is
     /// still owed, and an instance with no key is a result-keyed one not yet
     /// promoted, whose id belongs to the backend it was bound on.
     /// @param binding The binding.
-    /// @return `true` for a shared binding with an empty primary and no id.
+    /// @return `true` for a shared binding with an empty primary, no id and no attach still owed.
     [[nodiscard]] static bool holdsNothing(const detail::HandlerBinding& binding) {
-        return binding.shared && binding.primary.empty() && binding.currentId.load() == 0U;
+        return binding.shared && binding.primary.empty() && !binding.wanted && binding.currentId.load() == 0U;
     }
 
     /// @brief The error a call gets through a binding with no instance and no
@@ -2107,11 +2147,18 @@ private:
         });
     }
 
-    /// @brief The bind request that re-creates @p binding's instance on a
-    ///        backend: private, or the shared one for its primary.
+    /// @brief The bind request that re-creates @p binding's instance on a backend: private, or the shared one for the
+    ///        key it is owed or its primary.
     /// @param binding The binding.
-    /// @return The request.
+    /// @return The request. Its key, when `wanted`, is published when the bind succeeds.
     [[nodiscard]] static ::morph::backend::detail::BindRequest rebindRequest(const detail::HandlerBinding& binding) {
+        if (binding.wanted) {
+            return ::morph::backend::detail::BindRequest{.typeId = binding.typeId,
+                                                         .factory = binding.modelFactory,
+                                                         .contextKey = *binding.wanted,
+                                                         .primary = *binding.wanted,
+                                                         .current = {}};
+        }
         return ::morph::backend::detail::BindRequest{.typeId = binding.typeId,
                                                      .factory = binding.modelFactory,
                                                      .contextKey = binding.contextKey,
@@ -2147,26 +2194,34 @@ private:
     /// @param afterBind The issuing operation's continuation, or empty.
     /// @return A continuation this bind superseded, for the caller to reject
     ///         once its own state is consistent; usually empty.
+    // NOLINTNEXTLINE(misc-no-recursion): a superseded bind starts the next one, which its own continuation ends
     [[nodiscard]] Resume startBind(const std::shared_ptr<detail::HandlerBinding>& binding,
                                    ::morph::backend::detail::BindRequest request,
-                                   const std::optional<std::string>& identity, Resume afterBind) {
+                                   // By value: a caller passes `binding->wanted`, which this call writes.
+                                   // NOLINTNEXTLINE(performance-unnecessary-value-param)
+                                   std::optional<std::string> identity, Resume afterBind) {
+        // Only an attach nobody waits for is repeated on a later connection: a call that needed the key is rejected
+        // and brings it again itself.
+        binding->wanted = afterBind || (identity && identity->empty()) ? std::nullopt : identity;
         auto superseded = std::exchange(binding->afterBind, std::move(afterBind));
         auto const generation = ++binding->bindGeneration;
         binding->bindInFlight = true;
         binding->bindFailure = nullptr;
+        std::uint64_t const exchanging = request.current.v;
+        binding->exchanging = exchanging;
         auto backend = _backend;
         ::morph::async::Completion<::morph::exec::detail::ModelId> completion;
         try {
             completion = backend->bindModel(std::move(request), _affinity.owner());
         } catch (...) {
-            applyBind(binding, backend, generation, {}, std::current_exception(), identity);
+            applyBind(binding, backend, generation, exchanging, {}, std::current_exception(), identity);
             return superseded;
         }
         if (auto settled = detail::takeSettled(completion)) {
-            applyBind(binding, backend, generation, settled->id, settled->failure, identity);
+            applyBind(binding, backend, generation, exchanging, settled->id, settled->failure, identity);
             return superseded;
         }
-        awaitBind(binding, backend, generation, std::move(completion), identity);
+        awaitBind(binding, backend, generation, exchanging, std::move(completion), identity);
         return superseded;
     }
 
@@ -2174,17 +2229,19 @@ private:
     /// @param binding    The binding the bind is for.
     /// @param backend    The backend that will settle it.
     /// @param generation The binding's bind count when it was issued.
+    /// @param exchanging The id the bind asked the backend to release, or 0.
     /// @param completion The bind's result.
     /// @param identity   What to publish as the binding's primary on success.
     void awaitBind(const std::shared_ptr<detail::HandlerBinding>& binding,
                    const std::shared_ptr<::morph::backend::detail::IBackend>& backend, std::uint64_t generation,
-                   ::morph::async::Completion<::morph::exec::detail::ModelId> completion,
+                   std::uint64_t exchanging, ::morph::async::Completion<::morph::exec::detail::ModelId> completion,
                    const std::optional<std::string>& identity) {
         std::weak_ptr<detail::HandlerBinding> const weak{binding};
         std::weak_ptr<::morph::backend::detail::IBackend> const weakBackend{backend};
         auto const token = _callbacks.token();
         completion
-            .then([this, token, weak, weakBackend, generation, identity](::morph::exec::detail::ModelId mid) {
+            .then([this, token, weak, weakBackend, generation, exchanging,
+                   identity](::morph::exec::detail::ModelId mid) {
                 if (!token.active()) {
                     // The bridge is gone: nothing will use this instance.
                     if (auto owner = weakBackend.lock()) {
@@ -2192,44 +2249,64 @@ private:
                     }
                     return;
                 }
-                applyBind(weak.lock(), weakBackend.lock(), generation, mid, nullptr, identity);
+                applyBind(weak.lock(), weakBackend.lock(), generation, exchanging, mid, nullptr, identity);
             })
-            .onError([this, token, weak, weakBackend, generation, identity](const std::exception_ptr& failure) {
-                if (token.active()) {
-                    applyBind(weak.lock(), weakBackend.lock(), generation, {}, failure, identity);
-                }
-            });
+            .onError(
+                [this, token, weak, weakBackend, generation, exchanging, identity](const std::exception_ptr& failure) {
+                    if (token.active()) {
+                        applyBind(weak.lock(), weakBackend.lock(), generation, exchanging, {}, failure, identity);
+                    }
+                });
     }
 
     /// @brief Applies one bind outcome to @p binding, on the owner.
     ///
-    /// A bind whose binding is gone, or whose count a newer bind has passed,
-    /// releases a successful id on the backend that issued it instead. The
-    /// current one publishes the id (and @p identity) or records the failure,
-    /// then runs the issuing operation's continuation and the held calls.
+    /// A bind whose binding is gone, or whose count a newer bind has passed, releases a successful id on the backend
+    /// that issued it instead; refused, it releases the id it was to give up, which nobody else did. The current one
+    /// publishes the id (and @p identity) or records the failure, then runs the issuing operation's continuation and
+    /// the held calls.
     /// @param binding    The binding, or null once its handler is gone.
     /// @param backend    The backend that settled it, or null once it is gone.
     /// @param generation The binding's bind count when it was issued.
+    /// @param exchanging The id the bind asked the backend to release, or 0.
     /// @param mid        The bound instance, on success.
     /// @param failure    The failure, or null.
     /// @param identity   What to publish as the binding's primary on success.
     void applyBind(const std::shared_ptr<detail::HandlerBinding>& binding,
+                   // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the generation, then the released id
                    const std::shared_ptr<::morph::backend::detail::IBackend>& backend, std::uint64_t generation,
-                   ::morph::exec::detail::ModelId mid, const std::exception_ptr& failure,
+                   std::uint64_t exchanging, ::morph::exec::detail::ModelId mid, const std::exception_ptr& failure,
                    const std::optional<std::string>& identity) {
         note("Bridge::applyBind");
         if (!binding || binding->bindGeneration != generation) {
             if (!failure && mid.v != 0U && backend) {
                 backend->deregisterModel(mid);
             }
+            // Without a reply it is not known whether the instance was given up: the connection's end releases it, or
+            // the backend does when the late reply comes.
+            if (failure && exchanging != 0U && backend && !unanswered(failure)) {
+                backend->deregisterModel(::morph::exec::detail::ModelId{exchanging});
+            }
             return;
         }
         binding->bindInFlight = false;
+        binding->exchanging = 0;
         if (failure) {
+            bool const later = unanswered(failure) || (binding->currentId.load() == 0U && passing(failure));
+            if (binding->wanted && !later) {
+                binding->wanted.reset();
+                if (binding->currentId.load() == 0U && !binding->primary.empty() && identity != binding->primary) {
+                    // The re-bind asked for a key the server refuses: back to the one the binding holds.
+                    logBindFailure(*binding, failure);
+                    runSuperseded(startBind(binding, rebindRequest(*binding), std::nullopt, {}));
+                    return;
+                }
+            }
             binding->bindFailure = failure;
             logBindFailure(*binding, failure);
         } else {
             binding->currentId.store(mid.v);
+            binding->wanted.reset();
             if (identity) {
                 binding->contextKey = *identity;
                 binding->primary = *identity;
@@ -2239,6 +2316,41 @@ private:
             own(nullptr);
         }
         drainWaiting(*binding);
+    }
+
+    /// @brief Whether a bind failed without an answer from the far side: the connection went, or the backend was
+    ///        replaced.
+    /// @param failure The bind's failure.
+    /// @return `true` for `DisconnectedError` and `BackendChangedError`.
+    [[nodiscard]] static bool unanswered(const std::exception_ptr& failure) {
+        try {
+            std::rethrow_exception(failure);
+        } catch (const ::morph::backend::DisconnectedError&) {
+            return true;
+        } catch (const ::morph::backend::BackendChangedError&) {
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    /// @brief Whether a server refused a bind for a condition that passes, so the same bind may succeed later.
+    /// @param failure The bind's failure.
+    /// @return `true` for the refusals of a server at its instance limit or throttling the connection.
+    [[nodiscard]] static bool passing(const std::exception_ptr& failure) {
+        auto const reason = detail::describeFailure(failure);
+        return reason.ends_with(": too many models") || reason.ends_with(": rate limited");
+    }
+
+    /// @brief Binds @p binding again when its last bind was refused for a condition that passes, so the call being
+    ///        made waits for the new answer instead of repeating the old one.
+    /// @param binding The binding.
+    void retryRefusedBind(const std::shared_ptr<detail::HandlerBinding>& binding) {
+        if (binding->currentId.load() != 0U || binding->bindInFlight || !binding->bindFailure ||
+            holdsNothing(*binding) || !passing(binding->bindFailure)) {
+            return;
+        }
+        runSuperseded(startBind(binding, rebindRequest(*binding), binding->wanted, {}));
     }
 
     /// @brief Logs a failed bind of @p binding at error, except a probe's refusal of a model the far side lacks.
@@ -2527,7 +2639,8 @@ private:
                 // The gates the server's runner applies, less the wire gates: an action built in process carries
                 // whatever Quantity precision its caller gave it. A refusal is caught by LocalBackend::execute's
                 // strand task (backend.hpp) and rejects this Completion.
-                ::morph::model::detail::prepareAction<Model>(actionRef);
+                ::morph::model::detail::beforeModel(holder,
+                                                    [&] { ::morph::model::detail::prepareAction<Model>(actionRef); });
 #ifdef MORPH_CLIENT_ONLY
                 // A MORPH_CLIENT_ONLY build never links Model::execute's definition
                 // (see docs/spec/core/registry.md, "MORPH_CLIENT_ONLY") -- this
@@ -2545,7 +2658,7 @@ private:
 #else
                 // The same execution site ActionDispatcher's runner is for a server; the journal records the
                 // action's own JSON, since there is no received text.
-                auto const payloadOf = [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); };
+                ::morph::model::detail::InProcessPayload<Action> const payloadOf{actionRef};
                 // Boxed outside executeJournaled's `try`, before the journal is written: the mutation has committed,
                 // so a failure to box is a recording failure, and it leaves no entry.
                 auto result = detail::boxCommittedResult<R>(::morph::model::detail::executeJournaled(
@@ -2573,6 +2686,7 @@ private:
     /// @param backend The backend.
     void installReconnectHandler(const std::shared_ptr<::morph::backend::detail::IBackend>& backend) {
         std::weak_ptr<::morph::backend::detail::IBackend> const weak{backend};
+        _reconnectsSeen = backend->reconnectCount();
         backend->setReconnectHandler(
             [this, weak, token = _callbacks.token()] {
                 if (token.active()) {
@@ -2596,20 +2710,37 @@ private:
         if (!pinned || pinned != _backend) {
             return;
         }
+        if (auto const count = pinned->reconnectCount(); count) {
+            if (count == _reconnectsSeen) {
+                // Handled already, by a call made before this task ran.
+                return;
+            }
+            _reconnectsSeen = count;
+        }
         std::vector<Resume> superseded;
-        for (auto const& entry : _handlers) {
+        for (auto const& entry : std::vector{_handlers}) {
             auto binding = entry.lock();
             if (!binding || holdsNothing(*binding)) {
                 continue;
             }
             binding->currentId.store(0);
-            if (auto own = startBind(binding, rebindRequest(*binding), std::nullopt, {})) {
+            if (auto own = startBind(binding, rebindRequest(*binding), binding->wanted, {})) {
                 superseded.push_back(std::move(own));
             }
         }
         auto const dropped = std::make_exception_ptr(::morph::backend::DisconnectedError{});
         for (auto& resume : superseded) {
             resume(dropped);
+        }
+    }
+
+    /// @brief Re-binds now when the backend has reconnected and the reconnect task has not run yet.
+    ///
+    /// Every id the bindings hold belongs to the connection that dropped. A call or an attach made in that gap would
+    /// be sent on the new connection with one of them, so whatever uses a binding catches up first.
+    void catchUpWithReconnect() {
+        if (_reconnectsSeen && _backend->reconnectCount() != _reconnectsSeen) {
+            reconnect(_backend);
         }
     }
 
@@ -2684,6 +2815,8 @@ private:
     // Where an action sent by id runs and a model bound by id is made, on a local backend.
     std::shared_ptr<::morph::model::detail::ActionDispatcher> _byIdDispatcher;
     std::shared_ptr<::morph::model::detail::ModelRegistryFactory> _byIdRegistry;
+    // The reconnects of `_backend` the bindings were re-bound for; empty for a backend that does not count them.
+    std::optional<std::uint64_t> _reconnectsSeen;
     std::vector<std::weak_ptr<detail::HandlerBinding>> _handlers;
     std::size_t _sweepAt = kMinSweepAt;
     // Shared into every call made under it rather than copied; replaced whole, never changed in place, so a call
@@ -2980,7 +3113,12 @@ public:
                     std::vector<Key> keys;
                     keys.reserve(raws.size());
                     for (const auto& raw : raws) {
-                        keys.push_back(::morph::model::keyFromString<Key>(raw));
+                        // One text that is no key of this type must not cost the caller the others.
+                        try {
+                            keys.push_back(::morph::model::keyFromString<Key>(raw));
+                        } catch (const std::exception& exc) {
+                            ::morph::log::logWarn("[bridge] instances() leaves out '{}': {}", raw, exc.what());
+                        }
                     }
                     answer->resolve(std::move(keys));
                 } catch (...) {

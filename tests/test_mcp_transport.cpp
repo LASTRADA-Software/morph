@@ -505,6 +505,25 @@ TEST_CASE("a catalog reply released after a reset is not cached", "[mcp][transpo
     CHECK(transport.at(rig.callbacks, 2).envelope.kind == ui::kCatalogKind);
 }
 
+// Mutation: let the adapter's own state hold the calls that wait (the second call joins a registration nobody
+// answers).
+TEST_CASE("a call after a registration whose reply never comes registers again", "[mcp][transport]") {
+    Rig rig;
+    auto const catalogReply = realCatalog(rig);
+    ScriptedTransport transport;
+    ui::McpAdapter adapter{transport, ui::McpOptions{.callbacks = &rig.callbacks, .callTimeout = 0ms}};
+    auto const first = start(adapter, std::string{kList});
+    transport.at(rig.callbacks, 0).promise.resolve(catalogReply);
+    REQUIRE(transport.at(rig.callbacks, 1).envelope.kind == "register");
+    // The transport drops the request: its promise goes unsettled.
+    {
+        auto const dropped = std::move(transport.sent.at(1).promise);
+    }
+    CHECK_FALSE(first->has_value());
+    auto const second = start(adapter, std::string{kList});
+    CHECK(transport.at(rig.callbacks, 2).envelope.kind == "register");
+}
+
 TEST_CASE("a negative callTimeout is refused", "[mcp][transport]") {
     morph::exec::MainThreadExecutor owner;
     ScriptedTransport transport;

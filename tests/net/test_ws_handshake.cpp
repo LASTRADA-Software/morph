@@ -28,6 +28,22 @@ TEST_CASE("parseWsUrl rejects wss:// with a clear message", "[net][handshake][ur
                         Catch::Matchers::ContainsSubstring("wss://"));
 }
 
+// Mutation: dial the host as the URL writes it (no address parser or resolver takes the brackets), or cut an address
+// without them at its last colon.
+TEST_CASE("parseWsUrl keeps an IPv6 host in brackets for the Host header and dials it without",
+          "[net][handshake][url]") {
+    auto const url = morph::net::detail::parseWsUrl("ws://[::1]:8080/morph");
+    CHECK(url.host == "[::1]");
+    CHECK(url.dialHost() == "::1");
+    CHECK(url.port == 8080);
+    CHECK(url.path == "/morph");
+    CHECK(morph::net::detail::parseWsUrl("ws://localhost:80").dialHost() == "localhost");
+    for (auto const* bad : {"ws://::1:8080", "ws://[::1:8080", "ws://[]:8080", "ws://[::1]"}) {
+        CAPTURE(bad);
+        CHECK_THROWS_AS(morph::net::detail::parseWsUrl(bad), std::runtime_error);
+    }
+}
+
 TEST_CASE("parseWsUrl rejects a URL with no port", "[net][handshake][url]") {
     REQUIRE_THROWS_AS(morph::net::detail::parseWsUrl("ws://127.0.0.1"), std::runtime_error);
 }

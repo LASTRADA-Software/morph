@@ -63,14 +63,24 @@ constexpr auto kDoubleClick = std::chrono::milliseconds{500};
 /// What a cell whose level has not loaded draws, and one whose level failed to.
 constexpr std::string_view kUnloadedMark = "···";
 constexpr std::string_view kFailedMark = "!";
-constexpr std::string_view kRetry = "[Retry]";
+constexpr std::string_view kRetry = "[Alt+0 Retry]";
 /// What separates the parts of the status line.
 constexpr std::string_view kStatusGap = "  ";
 
 /// Whether @p key is the special key @p code, not a typed character whose codepoint has the same value.
 bool isKey(::core::tui::KeyEvent const& key, KeyCode code) noexcept { return key.codepoint == 0 && key.key == code; }
 
-/// A codepoint as UTF-8.
+/// A codepoint as UTF-8. The character a key types. A terminal may report a letter key as the small
+/// letter and Shift or Caps Lock beside it: either of them alone, not both, makes it the capital.
+char32_t typedCodepoint(::core::tui::KeyEvent const& key) {
+    bool const shift = (key.modifiers & ::core::tui::Modifier::Shift) != ::core::tui::Modifier::None;
+    bool const caps = (key.modifiers & ::core::tui::Modifier::CapsLock) != ::core::tui::Modifier::None;
+    if (shift != caps && key.codepoint >= U'a' && key.codepoint <= U'z') {
+        return key.codepoint - U'a' + U'A';
+    }
+    return key.codepoint;
+}
+
 std::string utf8Of(char32_t codepoint) {
     std::string out;
     if (codepoint < 0x80) {
@@ -116,8 +126,21 @@ void TableImpl::setRowKey(ui::Widget& row, ui::Key const& key) {
     if (base.container() != this) {
         throw std::logic_error{"morph::tui: setRowKey of a widget that is not this table's row"};
     }
+    if (auto const before = keyOf(&base); before != key) {
+        forgetAskedDetail(before);
+        if (before && isWithin(context().screen->focusedComponent(), base.view())) {
+            takeFocus();
+        }
+    }
     _keys.insert_or_assign(&base, key);
     refresh();
+}
+
+// The mount drops a detail it still fetches with the row it was for, so one asked for again is asked of it again.
+void TableImpl::forgetAskedDetail(std::optional<ui::Key> const& rowKey) {
+    if (_detailAsked && rowKey == _detailAsked->first) {
+        _detailAsked.reset();
+    }
 }
 
 void TableImpl::setRowTone(ui::Widget& row, std::optional<ui::Tone> tone) {
@@ -230,7 +253,7 @@ WidgetBase* TableImpl::cellAt(WidgetBase* row, std::size_t column) const {
 // its spans: rows moving under an unchanged span change what is covered.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): plans spans in one pass in the rows' order: the spans carried from earlier rows decide what each next row covers
 void TableImpl::planSpans() {
-    if (_spans.empty() && _plan.empty()) {
+    if (_spans.empty() && _plan.empty() && !_cellsMoved) {
         std::erase(context().spanTables, this);
         return;  // nothing spans and nothing is lifted: every cell is in its row already
     }
@@ -288,6 +311,7 @@ void TableImpl::planSpans() {
                             .last = last});
         }
     }
+    _cellsMoved = !plan.empty();
     // Lift the spanning cells and hide the covered ones; every other cell goes back to its row.
     std::unordered_set<WidgetBase const*> lifted;
     for (SpanPlace const& place : plan) {
@@ -399,7 +423,7 @@ std::vector<::core::tui::Rect> TableImpl::spanAreas(::core::tui::Size size,
     return areas;
 }
 
-WidgetBase* TableImpl::spanOriginAt(::core::tui::Point cell) const {
+WidgetBase* TableImpl::spanOriginAt(::core::tui::Point cell, std::optional<std::size_t>* column) const {
     // The whole block the cell stands for, not the part its content is drawn on: a click on a blank line of it, under
     // a centred or top-aligned cell, is still a click on the span.
     std::vector<::core::tui::Rect> blocks;
@@ -407,6 +431,9 @@ WidgetBase* TableImpl::spanOriginAt(::core::tui::Point cell) const {
     for (auto const [place, block] : std::views::zip(_plan, blocks)) {
         if (!block.empty() && cell.x >= block.x && cell.x < block.x + block.width && cell.y >= block.y &&
             cell.y < block.y + block.height) {
+            if (column != nullptr) {
+                *column = place.column;
+            }
             return place.origin;
         }
     }
@@ -680,6 +707,48 @@ void TableImpl::clickGroups(int x) {
     }
 }
 
+// The focus is on a group's filter button: Left and Right go to the drawn neighbours', Down back to the header.
+EventResult TableImpl::groupKey(::core::tui::KeyEvent const& key) {
+    if (!_groupFocus || !groupFilterX(*_groupFocus)) {
+        _groupFocus.reset();
+        return EventResult::Ignored;
+    }
+    if (isKey(key, KeyCode::Down) && ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None) {
+        _groupFocus.reset();
+        refresh();
+        return EventResult::Handled;
+    }
+    if (matchesChord("Left", key) || matchesChord("Right", key)) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the focus stands only on a group whose button is drawn
+        int const from = *groupFilterX(*_groupFocus);
+        bool const right = matchesChord("Right", key);
+        std::optional<int> best;
+        for (std::size_t group = 0; group < _groups.size(); ++group) {
+            auto const button = groupFilterX(group);
+            if (button && (right ? *button > from : *button < from) &&
+                (!best || (right ? *button < *best : *button > *best))) {
+                best = button;
+                _groupFocus = group;
+            }
+        }
+        refresh();
+        return EventResult::Handled;
+    }
+    if (matchesChord("Enter", key) || matchesChord("Space", key)) {
+        // A copy: the handler may destroy this table.
+        if (auto const handler = _onGroupFilter) {
+            handler(*_groupFocus);
+        }
+        return EventResult::Handled;
+    }
+    return EventResult::Ignored;
+}
+
+void TableImpl::leaveHeader() {
+    _headerFocus.reset();
+    _groupFocus.reset();
+}
+
 void TableImpl::focusHeader() {
     auto const order = visibleOrder();
     if (order.empty()) {
@@ -689,23 +758,44 @@ void TableImpl::focusHeader() {
     if (!_chain.empty() && std::ranges::find(order, _chain.front().column) != order.end()) {
         _headerFocus = _chain.front().column;
     }
+    revealColumn(*_headerFocus);
     refresh();
+}
+
+// The view's bounds are the part drawn: a scroll may cut the table's first lines or columns.
+::core::tui::Point TableImpl::origin() const {
+    auto const drawn = view().screenBounds();
+    return {.x = drawn.x - drawShift().x, .y = drawn.y - drawShift().y};
+}
+
+// Below the cell the open menu is of; else below the column's header, or the corner for the table's own.
+::core::tui::Rect TableImpl::menuAnchor() const {
+    auto const bounds = origin();
+    ::core::tui::Rect anchor{
+        .x = bounds.x + _size.width - 1, .y = bounds.y + headerLines() - 1, .width = 1, .height = 1};
+    if (_menuAt.row) {
+        anchor.x = bounds.x;
+        for (auto const [child, area] : std::views::zip(children(), childAreas(_size))) {
+            if (keyOf(child) == _menuAt.row) {
+                anchor.y = bounds.y + area.y;
+            }
+        }
+    }
+    for (DrawnColumn const& drawn : drawnColumns(_size.width)) {
+        if (_menuAt.column == drawn.column) {
+            anchor.x = bounds.x + gutter() + drawn.x;
+            anchor.width = std::max(1, drawn.width);
+        }
+    }
+    return anchor;
 }
 
 void TableImpl::openMenu(std::optional<std::size_t> column) {
     if (!_menu) {
         return;
     }
-    auto const bounds = view().screenBounds();
-    int const line = bounds.y + headerLines() - 1;
-    ::core::tui::Rect anchor{.x = bounds.x + bounds.width - 1, .y = line, .width = 1, .height = 1};
-    if (column) {
-        for (DrawnColumn const& drawn : drawnColumns(_size.width)) {
-            if (drawn.column == *column) {
-                anchor = {.x = bounds.x + gutter() + drawn.x, .y = line, .width = drawn.width, .height = 1};
-            }
-        }
-    }
+    _menuAt = {.row = std::nullopt, .column = column};
+    auto const anchor = menuAnchor();
     auto const entries = _menu;
     auto const onChoose = _onMenu;
     // A menu asked for while another is open replaces it: a right click on another header moves the menu there.
@@ -733,19 +823,8 @@ void TableImpl::openCellMenu(WidgetBase const& row, std::size_t column) {
         !change(std::vector<ui::Key>{*rowKey}, ui::SelectionChange::Replace)) {
         return;
     }
-    auto const bounds = view().screenBounds();
-    ::core::tui::Rect anchor{.x = bounds.x, .y = bounds.y, .width = 1, .height = 1};
-    for (auto const [child, area] : std::views::zip(children(), childAreas(_size))) {
-        if (child == &row) {
-            anchor.y = bounds.y + area.y;
-        }
-    }
-    for (DrawnColumn const& drawn : drawnColumns(_size.width)) {
-        if (drawn.column == column) {
-            anchor.x = bounds.x + gutter() + drawn.x;
-            anchor.width = std::max(1, drawn.width);
-        }
-    }
+    _menuAt = {.row = rowKey, .column = column};
+    auto const anchor = menuAnchor();
     auto const entries = _cellMenu;
     auto const chosen = _cellChosen;
     std::vector<ui::MenuEntry> shown = entries(*rowKey, column);
@@ -803,6 +882,9 @@ EventResult TableImpl::headerKey(::core::tui::KeyEvent const& key) {
     if (!_headerFocus) {
         return EventResult::Ignored;
     }
+    if (_groupFocus) {
+        return groupKey(key);
+    }
     auto const order = visibleOrder();
     auto const found = std::ranges::find(order, *_headerFocus);
     if (found == order.end()) {
@@ -816,6 +898,17 @@ EventResult TableImpl::headerKey(::core::tui::KeyEvent const& key) {
         refresh();
         return EventResult::Handled;
     }
+    if (matchesChord("Up", key) && _onGroupFilter) {
+        for (std::size_t group = 0; group < _groups.size(); ++group) {
+            ui::TableColumnGroup const& shown = _groups.at(group);
+            if (place >= shown.first && place < shown.first + shown.count && groupFilterX(group)) {
+                _groupFocus = group;
+                refresh();
+                return EventResult::Handled;
+            }
+        }
+        return EventResult::Ignored;
+    }
     if (matchesChord("Left", key) || matchesChord("Right", key)) {
         bool const right = matchesChord("Right", key);
         if (right && place + 1 < order.size()) {
@@ -823,6 +916,7 @@ EventResult TableImpl::headerKey(::core::tui::KeyEvent const& key) {
         } else if (!right && place > 0) {
             _headerFocus = order.at(place - 1);
         }
+        revealColumn(*_headerFocus);
         refresh();
         return EventResult::Handled;
     }
@@ -849,6 +943,7 @@ EventResult TableImpl::headerKey(::core::tui::KeyEvent const& key) {
 
 // The cursor goes to the row that took the removed one's place, or to the last row.
 void TableImpl::childForgotten(WidgetBase& child) {
+    forgetAskedDetail(keyOf(&child));
     _keys.erase(&child);
     _headings.erase(&child);
     _summaries.erase(&child);
@@ -870,7 +965,10 @@ void TableImpl::childForgotten(WidgetBase& child) {
     }
     if (_cursor == &child) {
         auto const rows = shownChildren();
-        _cursor = rows.empty() ? nullptr : rows.at(std::min(_cursorPlace, rows.size() - 1));
+        // The row now at that place, or the data row nearest before it: the cursor rests on no heading or summary.
+        _cursor = rows.empty()
+                      ? nullptr
+                      : rows.at(dataPlace(rows, std::min(_cursorPlace, rows.size() - 1), Direction::Backward));
         _follow = true;
     }
 }
@@ -1037,6 +1135,15 @@ void TableImpl::moveCursor(std::span<WidgetBase* const> rows, std::size_t place)
     _cursor = rows.subspan(place).front();
     _cursorPlace = place;
     _follow = true;
+    // A table at its natural height scrolls no rows of its own: the scrolls around it bring the row into view.
+    if (hasFocus()) {
+        for (auto const [row, area] : std::views::zip(children(), childAreas(_size))) {
+            if (row == _cursor && !area.empty()) {
+                revealInScrolls(*this, area.y + area.height - 1);
+                revealInScrolls(*this, area.y);
+            }
+        }
+    }
 }
 
 std::size_t TableImpl::lastTop(std::span<WidgetBase* const> rows) const {
@@ -1087,7 +1194,19 @@ void TableImpl::followFocus(std::span<WidgetBase* const> rows) {
 // A row taller than the room shows from its top.
 void TableImpl::showCursor(std::span<WidgetBase* const> rows) {
     auto const place = cursorPlace(rows);
-    if (rows.empty() || place < _top) {
+    if (rows.empty()) {
+        _top = place;
+        return;
+    }
+    // The cursor rests on no heading, so the ones above the first data row come into view with it.
+    auto const before = rows.first(place);
+    if (std::ranges::all_of(before, [this](WidgetBase const* row) { return isPassive(row); }) &&
+        std::accumulate(before.begin(), before.end(), heightOf(*rows.subspan(place).front()),
+                        [this](int sum, WidgetBase const* row) { return sum + heightOf(*row); }) <= _rowRoom) {
+        _top = 0;
+        return;
+    }
+    if (place < _top) {
         _top = place;
         return;
     }
@@ -1178,13 +1297,14 @@ void TableImpl::paintHeader(::core::tui::Canvas& canvas, std::vector<DrawnColumn
 void TableImpl::paintGroups(::core::tui::Canvas& canvas, std::vector<DrawnColumn> const& columns) const {
     auto const& theme = canvas.theme();
     auto const order = visibleOrder();
-    for (ui::TableColumnGroup const& group : _groups) {
+    for (std::size_t place = 0; place < _groups.size(); ++place) {
+        ui::TableColumnGroup const& group = _groups.at(place);
         int left = -1;
         int right = -1;
         for (DrawnColumn const& drawn : columns) {
-            auto const place = std::ranges::find(order, drawn.column);
-            auto const index = static_cast<std::size_t>(std::distance(order.begin(), place));
-            if (place != order.end() && index >= group.first && index < group.first + group.count) {
+            auto const found = std::ranges::find(order, drawn.column);
+            auto const index = static_cast<std::size_t>(std::distance(order.begin(), found));
+            if (found != order.end() && index >= group.first && index < group.first + group.count) {
                 left = left < 0 ? gutter() + drawn.x : std::min(left, gutter() + drawn.x);
                 right = std::max(right, gutter() + drawn.x + drawn.width);
             }
@@ -1196,7 +1316,9 @@ void TableImpl::paintGroups(::core::tui::Canvas& canvas, std::vector<DrawnColumn
         auto span =
             canvas.subcanvas({.x = left, .y = y, .width = std::max(0, right - left - kFilterMark), .height = 1});
         span.putString(0, 0, group.label, theme.textBold);
-        canvas.putString(y, right - 1, group.filtered ? kFilterFilled : kFilterEmpty, theme.textNormal);
+        bool const current = hasFocus() && _groupFocus == place;
+        canvas.putString(y, right - 1, group.filtered ? kFilterFilled : kFilterEmpty,
+                         current ? theme.listItemSelected : theme.textNormal);
     }
 }
 
@@ -1239,8 +1361,11 @@ std::string TableImpl::rowMark(WidgetBase const* row, bool cursor) const {
         return mark;
     }
     bool inCells = false;
-    if (auto const index = _viewRows.find(row); _cellRect && index != _viewRows.end()) {
-        inCells = index->second >= _cellRect->at(0) && index->second < _cellRect->at(0) + _cellRect->at(1);
+    bool highlighted = false;
+    if (auto const index = _viewRows.find(row); index != _viewRows.end()) {
+        inCells =
+            _cellRect && index->second >= _cellRect->at(0) && index->second < _cellRect->at(0) + _cellRect->at(1);
+        highlighted = _highlighted == index->second;
     }
     if (_selectColumn) {
         mark = isMarked(row) ? "[x]" : "[ ]";
@@ -1253,7 +1378,8 @@ std::string TableImpl::rowMark(WidgetBase const* row, bool cursor) const {
         }
         mark = marker;
     }
-    mark += cursor ? ">" : " ";
+    std::string_view const place = highlighted ? "\u00BB" : " ";
+    mark += cursor ? ">" : place;
     // A busy or locked row's glyph takes the gutter's own cells, after the selection and cursor marks.
     if (_markGutter) {
         auto const found = _marks.find(row);
@@ -1307,7 +1433,18 @@ void TableImpl::paint(::core::tui::Canvas& canvas) {
     _size = canvas.size();
     int const room = rowRoomOf(canvas.height());
     if (_source) {
+        int const width = viewport();
+        bool const resized = room != _rowRoom || width != _lastViewport;
+        bool const inView = _focusCell && _focusCell->first >= _top &&
+                            _focusCell->first < _top + static_cast<std::size_t>(std::max(_rowRoom, 0));
         _rowRoom = room;
+        _lastViewport = width;
+        // A smaller table keeps the focused cell in view, unless the user had scrolled it away.
+        if (resized && inView) {
+            scrollToRow(_focusCell->first);
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): as above, in view
+            revealColumn(_focusCell->second);
+        }
         clampView();
         reportBeforeNextFrame();
     }
@@ -1330,6 +1467,9 @@ void TableImpl::paint(::core::tui::Canvas& canvas) {
         }
         _top = std::min(_top, lastTop(rows));
         _cursorPlace = cursorPlace(rows);
+        if (windowedRows()) {
+            reportBeforeNextFrame();
+        }
     }
 
     planSpans();
@@ -1342,6 +1482,10 @@ void TableImpl::paint(::core::tui::Canvas& canvas) {
             widths.push_back(column.width);
         }
         arrangeRows(widths);
+    }
+    // The table may have moved or changed its size since its menu opened.
+    if (_menuPopup.isOpen()) {
+        _menuPopup.place(menuAnchor());
     }
     auto const areas = childAreas(_size);
     placeChildren(areas);
@@ -1366,24 +1510,38 @@ void TableImpl::paint(::core::tui::Canvas& canvas) {
     if (_source) {
         paintLoads(canvas, drawn, areas);
         paintMarks(canvas, drawn, areas);
-        // Focus that left the table and everything in it, an open popup of a widget in it (an editor's list)
-        // included, is reported before the next frame, outside this one.
-        auto const* const focusedNow = context().screen->focusedComponent();
-        bool within = isWithin(focusedNow, view());
-        for (WidgetBase const* const owner : context().popups) {
-            if (!within && owner->openPopup() != nullptr && isWithin(&owner->view(), view())) {
-                within = isWithin(focusedNow, *owner->openPopup());
-            }
-        }
-        if (std::exchange(_focusWithin, within) && !within && _onFocusOut) {
-            _focusLeft = true;
-            if (std::ranges::find(context().windowTables, this) == context().windowTables.end()) {
-                context().windowTables.push_back(this);
-            }
+        noteFocus();
+        if (_focusLeft) {
             refresh();
         }
     }
     paintStatus(canvas);
+}
+
+// Focus that left the table and everything in it, an open popup of a widget in it (an editor's list) included, is
+// reported before the next frame, outside this one. A table the user no longer sees has no focus in it.
+void TableImpl::noteFocus() {
+    auto const* const focusedNow = context().screen->focusedComponent();
+    bool within = isWithin(focusedNow, view());
+    for (WidgetBase const* const owner : context().popups) {
+        if (!within && owner->openPopup() != nullptr && isWithin(&owner->view(), view())) {
+            within = isWithin(focusedNow, *owner->openPopup());
+        }
+    }
+    within = within && displayed();
+    auto& focused = context().focusedTables;
+    if (within && !std::ranges::contains(focused, this)) {
+        focused.push_back(this);
+    }
+    if (std::exchange(_focusWithin, within) && !within) {
+        std::erase(focused, this);
+        if (_onFocusOut) {
+            _focusLeft = true;
+            if (!std::ranges::contains(context().windowTables, this)) {
+                context().windowTables.push_back(this);
+            }
+        }
+    }
 }
 
 void TableImpl::paintMarks(::core::tui::Canvas& canvas, std::vector<DrawnColumn> const& drawn,
@@ -1409,6 +1567,7 @@ void TableImpl::paintMarks(::core::tui::Canvas& canvas, std::vector<DrawnColumn>
 // Shift with an arrow moves as the arrow does and, in Multiple mode, selects from the anchor to the new cursor row;
 // without an anchor among the keys a range covers, the range starts at the row the cursor leaves. A windowed table's
 // anchor holds by key whether or not its row is realized.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per chord
 EventResult TableImpl::modifiedKey(::core::tui::KeyEvent const& key) {
     bool const upward = matchesChord("Shift+Up", key);
     if (upward || matchesChord("Shift+Down", key)) {
@@ -1419,11 +1578,16 @@ EventResult TableImpl::modifiedKey(::core::tui::KeyEvent const& key) {
         }
         auto const last = rows.empty() ? std::size_t{0} : rows.size() - 1;
         std::size_t const above = place > 0 ? place - 1 : 0;
-        moveCursor(rows, upward ? above : std::min(place + 1, last));
+        std::size_t const next = upward ? above : std::min(place + 1, last);
+        // With no row to go to, or only rows no selection holds, the selection stays as it is.
+        if (next == place && !rows.empty()) {
+            return EventResult::Handled;
+        }
+        moveCursor(rows, next);
         refresh();
         if (_mode == ui::SelectionMode::Multiple && !rows.empty()) {
             auto const* const cursor = rows.at(cursorPlace(rows));
-            if (cursor->actionable()) {
+            if (cursor->actionable() && !isPassive(cursor)) {
                 static_cast<void>(change(rangeTo(*cursor), ui::SelectionChange::Replace));
             }
         }
@@ -1452,11 +1616,12 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
         handler();
         return EventResult::Handled;
     }
-    if (_headerFocus) {
+    bool const own = hasFocus();
+    if (_headerFocus && own) {
         return headerKey(key);
     }
     // Up on the first data row goes to the header: a heading above it is passive, and the cursor never rests there.
-    if (_showHeader && headerActs() && isKey(key, KeyCode::Up) &&
+    if (own && _showHeader && headerActs() && isKey(key, KeyCode::Up) &&
         ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None) {
         auto const firstData = [this] {
             auto const rows = shownChildren();
@@ -1468,7 +1633,13 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
             return EventResult::Handled;
         }
     }
-    // The status line's entries, by the key each shows: `Alt+<n>`.
+    // The status line's button and entries, by the key each shows: `Alt+0`, then `Alt+<n>`.
+    if (_retryX >= 0 && _onRetry && matchesChord("Alt+0", key)) {
+        // A copy: the handler may destroy this table.
+        auto const handler = _onRetry;
+        handler();
+        return EventResult::Handled;
+    }
     for (std::size_t at = 0; at < _entriesDrawn.size() && at < 9; ++at) {
         if (matchesChord("Alt+" + std::to_string(at + 1), key) && _onStatusEntry) {
             auto const handler = _onStatusEntry;
@@ -1476,12 +1647,20 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
             return EventResult::Handled;
         }
     }
+    // A key a control inside a cell left is not the table's, but for Enter, which activates the control's own row.
+    if (!own) {
+        bool const enter =
+            isKey(key, KeyCode::Enter) && ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None;
+        if (_source || !enter || !cursorToFocusedRow()) {
+            return EventResult::Ignored;
+        }
+    }
     if (_source && _onText && _focusCell && key.codepoint >= U' ' && key.codepoint != 0x7f &&
         (::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::None ||
          ::core::tui::withoutLockKeys(key.modifiers) == ::core::tui::Modifier::Shift)) {
         // A copy: the handler may destroy this table.
         auto const handler = _onText;
-        handler(utf8Of(key.codepoint));
+        handler(utf8Of(typedCodepoint(key)));
         return EventResult::Handled;
     }
     if (_source) {
@@ -1491,10 +1670,12 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
         if (cellKey(key) == EventResult::Handled) {
             return EventResult::Handled;
         }
-        // A modified key the source path leaves goes on outwards: no range runs over the realized rows alone.
-        if (::core::tui::withoutLockKeys(key.modifiers) != ::core::tui::Modifier::None) {
-            return EventResult::Ignored;
-        }
+        // A key the source path leaves goes on outwards: the realized rows are only a part of the view, and the row
+        // a click left the cursor on may be another one's by now.
+        return EventResult::Ignored;
+    }
+    if (moveInWindow(key) == WindowMove::Awaited) {
+        return EventResult::Handled;
     }
     if (::core::tui::withoutLockKeys(key.modifiers) != ::core::tui::Modifier::None) {
         return modifiedKey(key);
@@ -1520,12 +1701,9 @@ EventResult TableImpl::key(::core::tui::KeyEvent const& key) {
         }
         return EventResult::Handled;
     } else if (isKey(key, KeyCode::Enter)) {
-        // The selection handler may destroy this table, or the row: the key is taken first, and the row it names
-        // is looked up again before it is activated.
+        // Enter activates and leaves the selection as it is, in every mode.
         if (auto const rowKey = rows.empty() ? std::nullopt : keyOf(rows.at(place))) {
-            if (_mode != ui::SelectionMode::Single || pick(*rows.at(place))) {
-                activateRow(*rowKey);
-            }
+            activateRow(*rowKey);
         }
         return EventResult::Handled;
     } else {
@@ -1570,12 +1748,7 @@ void TableImpl::clickWith(::core::tui::Point cell, ::core::tui::Modifier modifie
     }
     if (onBox && _showHeader && cell.y == headerLine) {
         if (_source) {
-            if (_mode == ui::SelectionMode::Multiple && _onSelectAll) {
-                auto const handler = _onSelectAll;
-                handler();
-            } else if (_total > 0) {
-                static_cast<void>(selectRange(0, _total - 1, ui::SelectionChange::Extend));
-            }
+            selectSource();
             return;
         }
         if (_mode == ui::SelectionMode::Multiple && !shownChildren().empty()) {
@@ -1598,6 +1771,7 @@ void TableImpl::clickWith(::core::tui::Point cell, ::core::tui::Modifier modifie
     if (row == nullptr || isPassive(row)) {
         return;
     }
+    leaveHeader();
     auto const held = ::core::tui::withoutLockKeys(modifiers);
     if (_onCellSelect && selectCellsAt(row, cell, held)) {
         return;
@@ -1622,8 +1796,11 @@ void TableImpl::clickWith(::core::tui::Point cell, ::core::tui::Modifier modifie
     }
     // Only plain clicks make a double click, so two quick Ctrl-clicks toggle a row twice.
     auto const now = context().now();
-    bool const twice = click == ui::RowClick::Only && _lastClick.row == row && now - _lastClick.at <= kDoubleClick;
-    _lastClick = (twice || click != ui::RowClick::Only) ? LastClick{} : LastClick{.row = row, .at = now};
+    bool const twice = click == ui::RowClick::Only && _lastClick.row == row &&
+                       _lastClick.column == clickedColumn(row, cell.x) && now - _lastClick.at <= kDoubleClick;
+    _lastClick = (twice || click != ui::RowClick::Only)
+                     ? LastClick{}
+                     : LastClick{.row = row, .column = clickedColumn(row, cell.x), .at = now};
     auto const rows = shownChildren();
     moveCursor(rows, static_cast<std::size_t>(std::distance(rows.begin(), std::ranges::find(rows, row))));
     refresh();
@@ -1681,24 +1858,42 @@ void TableImpl::setOnCellSelect(std::function<void(std::size_t, std::size_t, std
     _onCellSelect = std::move(onSelect);
 }
 
-bool TableImpl::clickCell(WidgetBase const* row, int x, bool twice) {
-    auto const index = _viewRows.find(row);
-    if (!_source || !_onCellClick || index == _viewRows.end()) {
-        return false;
+std::optional<std::size_t> TableImpl::clickedColumn(WidgetBase const* row, int x) const {
+    if (!_source || !_onCellClick || !_viewRows.contains(row)) {
+        return std::nullopt;
     }
     int const across = x - gutter();
-    // NOLINTNEXTLINE(readability-use-anyofallof): the loop runs the cell handler for the first column under the click; `any_of` would hide the call in its predicate
     for (DrawnColumn const& column : drawnColumns(_size.width)) {
         if (across >= column.x && across <= column.x + column.width) {
-            // A copy: the handler may destroy this table.
-            auto const handler = _onCellClick;
-            std::size_t const viewRow = index->second;
-            // The first click of a double click was reported on its own: the second is reported once, as the second.
-            handler(viewRow, column.column, twice);
-            return true;
+            return column.column;
         }
     }
-    return false;
+    return std::nullopt;
+}
+
+bool TableImpl::clickCell(WidgetBase const* row, int x, bool twice) {
+    auto const column = clickedColumn(row, x);
+    if (!column) {
+        return false;
+    }
+    // A copy: the handler may destroy this table.
+    auto const handler = _onCellClick;
+    std::size_t const viewRow = _viewRows.at(row);
+    // The first click of a double click was reported on its own: the second is reported once, as the second.
+    handler(viewRow, *column, twice);
+    return true;
+}
+
+bool TableImpl::cursorToFocusedRow() {
+    auto const* const focused = context().screen->focusedComponent();
+    auto const rows = shownChildren();
+    auto const holder =
+        std::ranges::find_if(rows, [focused](WidgetBase const* row) { return isWithin(focused, row->view()); });
+    if (holder == rows.end()) {
+        return false;
+    }
+    moveCursor(rows, static_cast<std::size_t>(std::distance(rows.begin(), holder)));
+    return true;
 }
 
 // A move the user asked for counts as having followed the cursor and the focus as they are now, so the next frame
@@ -1715,6 +1910,17 @@ bool TableImpl::wheel(int delta) {
         reportRanges();
         refresh();
         return true;
+    }
+    if (windowedRows()) {
+        _awaitedRow.reset();
+        std::size_t const top = _windowFirst + _top;
+        auto const step = static_cast<std::size_t>(std::abs(static_cast<std::int64_t>(delta)));
+        std::size_t const first = delta < 0 ? top - std::min(top, step) : top;
+        std::size_t const count =
+            std::min(step + static_cast<std::size_t>(std::max(_rowRoom, 1)), _total - std::min(_total, first));
+        if ((first < _windowFirst || first + count > _windowFirst + _windowCount) && !revealRows(first, count)) {
+            return true;
+        }
     }
     auto const rows = shownChildren();
     auto const target = delta < 0 ? _top - std::min(_top, static_cast<std::size_t>(-delta))
@@ -1879,9 +2085,25 @@ void TableImpl::activateRow(ui::Key const& key) {
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (`first`, `count`, `total`): the window then the full row count, passed by name at both call sites in the mount
 void TableImpl::setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) {
-    static_cast<void>(first);
-    static_cast<void>(count);
+    if (!_source) {
+        // `_top` counts the realized rows: the row it names stays at the top when the window moves under it.
+        std::size_t const top = _windowFirst + _top;
+        _top = top - std::min(top, first);
+    }
+    _windowFirst = first;
+    _windowCount = count;
     _total = total;
+    if (_awaitedRow) {
+        std::size_t const row = std::min(*_awaitedRow, total - std::min<std::size_t>(total, 1));
+        _awaitedRow.reset();
+        if (auto const rows = shownChildren(); row >= first && row - first < rows.size()) {
+            moveCursor(rows, row - first);
+        }
+    }
+    // A range starts at a row of the view: one the view no longer has starts none.
+    if (_anchorRow && *_anchorRow >= total) {
+        _anchorRow.reset();
+    }
     refresh();
 }
 
@@ -2055,21 +2277,27 @@ bool TableImpl::selectRange(std::size_t anchorRow, std::size_t focusRow, ui::Sel
     return true;
 }
 
+// A view of no rows has nothing to select, and leaves what is selected outside it alone.
+void TableImpl::selectSource() {
+    if (_total == 0) {
+        return;
+    }
+    if (_mode == ui::SelectionMode::Multiple && _onSelectAll) {
+        // A copy: the handler may destroy this table.
+        auto const handler = _onSelectAll;
+        handler();
+        return;
+    }
+    _anchorRow = 0;
+    static_cast<void>(selectRange(0, _total - 1, ui::SelectionChange::Extend));
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): the source table's keys share the focus, the selection range and the edit state
 EventResult TableImpl::sourceKey(::core::tui::KeyEvent const& key) {
     // The whole view: through the select-all handler when the table has one, else through the mount, which resolves
     // it over the rows not realized; in Single mode it goes on outwards.
     if (matchesChord("Ctrl+A", key) && _mode == ui::SelectionMode::Multiple) {
-        if (_onSelectAll) {
-            // A copy: the handler may destroy this table.
-            auto const handler = _onSelectAll;
-            handler();
-            return EventResult::Handled;
-        }
-        if (_total > 0) {
-            _anchorRow = 0;
-            static_cast<void>(selectRange(0, _total - 1, ui::SelectionChange::Extend));
-        }
+        selectSource();
         return EventResult::Handled;
     }
     bool const upward = matchesChord("Shift+Up", key);
@@ -2098,7 +2326,7 @@ EventResult TableImpl::sourceKey(::core::tui::KeyEvent const& key) {
             return EventResult::Handled;
         }
         if (isKey(key, KeyCode::Enter)) {
-            if (auto const rowKey = keyOf(row); rowKey && (_mode != ui::SelectionMode::Single || pick(*row))) {
+            if (auto const rowKey = keyOf(row)) {
                 activateRow(*rowKey);
             }
             return EventResult::Handled;
@@ -2118,8 +2346,23 @@ void TableImpl::setHorizontalOffset(int scrollX) {
 
 // Inside the mount's pass: the view follows the cell now, and the mount hears of the move before the next frame.
 void TableImpl::setFocusCell(std::size_t viewRow, std::size_t column) {
+    // The mount tells the same cell again when it rearranges the columns, which leaves the header's focus alone.
+    if (_focusCell != std::pair{viewRow, column}) {
+        leaveHeader();
+    }
     _focusCell = std::pair{viewRow, column};
     scrollToRow(viewRow);
+    revealColumn(column);
+    clampView();
+    // A table taller than its page scrolls no rows of its own: the scrolls around it bring the row into view.
+    if (hasFocus() && viewRow >= _top) {
+        revealInScrolls(*this, headerLines() + static_cast<int>(viewRow - _top));
+    }
+    reportBeforeNextFrame();
+    refresh();
+}
+
+void TableImpl::revealColumn(std::size_t column) {
     int pinnedEdge = 0;
     for (std::size_t at = 0; at < _pinned; ++at) {
         pinnedEdge = std::max(pinnedEdge, _window.at(at).offset + _window.at(at).width);
@@ -2133,11 +2376,12 @@ void TableImpl::setFocusCell(std::size_t viewRow, std::size_t column) {
             _scrollX = shown.offset - pinnedEdge;
         } else if (shown.offset + shown.width - _scrollX > viewport()) {
             _scrollX = std::min(shown.offset - pinnedEdge, shown.offset + shown.width - viewport());
+        } else {
+            continue;
         }
+        clampView();
+        reportBeforeNextFrame();
     }
-    clampView();
-    reportBeforeNextFrame();
-    refresh();
 }
 
 void TableImpl::setOnFocusMove(std::function<void(ui::FocusMove)> handler) { _onFocusMove = std::move(handler); }
@@ -2196,6 +2440,11 @@ void TableImpl::setRowModified(ui::Widget& row, bool modified) {
     refresh();
 }
 
+void TableImpl::setHighlightedRow(std::optional<std::size_t> viewRow) {
+    _highlighted = viewRow;
+    refresh();
+}
+
 void TableImpl::scrollToRow(std::size_t viewRow) {
     auto const room = static_cast<std::size_t>(std::max(_rowRoom, 1));
     if (viewRow < _top) {
@@ -2251,7 +2500,14 @@ void TableImpl::reportRanges() {
             return;
         }
     }
-    if (!_source || _size.width <= 0) {
+    if (_size.width <= 0) {
+        return;
+    }
+    if (!_source) {
+        if (rowsDue()) {
+            auto const rows = rowsInView();
+            static_cast<void>(revealRows(rows.first, rows.second));
+        }
         return;
     }
     std::pair<int, int> const columns{_scrollX, viewport()};
@@ -2409,6 +2665,17 @@ void TableImpl::slotCells(std::vector<DrawnColumn> const& drawn) {
                 } else if (auto* const badge = dynamic_cast<BadgeImpl*>(cell)) {
                     badge->setElided(true);
                 }
+                // A cell is drawn over the row, so it leaves the last column to its mark; one whose value is being
+                // saved, computed again or only the last known one draws dim.
+                bool dim = false;
+                if (auto const marks = _cellMarks.find(row); marks != _cellMarks.end()) {
+                    auto const mark = marks->second.find(*column);
+                    if (mark != marks->second.end() && (mark->second.error || mark->second.modified)) {
+                        slot.width = std::max(0, slot.width - 1);
+                    }
+                    dim = mark != marks->second.end() && (mark->second.stale || mark->second.muted);
+                }
+                cell->applyRowMuted(dim);
             }
             slots.push_back(slot);
         }
@@ -2453,9 +2720,16 @@ bool TableImpl::headerActs() const {
 bool TableImpl::contextPress(::core::tui::Point cell) {
     // A right press on a row's cell opens the cell's menu.
     if (_cellMenu && cell.y >= headerLines()) {
-        WidgetBase const* const row = rowAtLine(cell.y);
+        // A spanning cell drawn over a covered row's line is its origin row's, in its own column.
+        std::optional<std::size_t> spanned;
+        auto const* const spanning = spanOriginAt(cell, &spanned);
+        WidgetBase const* const row = spanning != nullptr ? spanning : rowAtLine(cell.y);
         if (row == nullptr) {
             return false;
+        }
+        if (spanned) {
+            openCellMenu(*row, *spanned);
+            return true;
         }
         // NOLINTNEXTLINE(readability-use-anyofallof): the loop opens the cell menu for the first column under the click; `any_of` would hide the call in its predicate
         for (DrawnColumn const& drawn : drawnColumns(_size.width)) {
@@ -2486,7 +2760,72 @@ bool TableImpl::contextPress(::core::tui::Point cell) {
 }
 
 std::pair<std::size_t, std::size_t> TableImpl::rowsInView() const noexcept {
-    return {_top, static_cast<std::size_t>(std::max(_rowRoom, 0))};
+    return {_source ? _top : _windowFirst + _top, static_cast<std::size_t>(std::max(_rowRoom, 0))};
+}
+
+bool TableImpl::windowedRows() const noexcept { return !_source && _onVisibleRange && _windowCount < _total; }
+
+bool TableImpl::revealRows(std::size_t first, std::size_t count) {
+    _reportedRows = {first, count};
+    // A copy: the handler may destroy this table.
+    auto const handler = _onVisibleRange;
+    Context& held = context();
+    WidgetBase* alive = this;
+    held.watches.push_back(&alive);
+    handler(first, count);
+    std::erase(held.watches, &alive);
+    return alive != nullptr;
+}
+
+// A key moves among the realized rows. One that leads past them asks for the rows around its target, which are
+// realized at the next flush; the cursor goes there then (`setRealizedWindow`), and the keys until then count on from
+// it.
+TableImpl::WindowMove TableImpl::moveInWindow(::core::tui::KeyEvent const& key) {
+    if (!windowedRows()) {
+        return WindowMove::Realized;
+    }
+    auto const rows = shownChildren();
+    auto const room = static_cast<std::size_t>(std::max(_rowRoom, 1));
+    std::size_t const cursor = _awaitedRow.value_or(_windowFirst + (rows.empty() ? 0 : cursorPlace(rows)));
+    std::size_t const last = _total - 1;
+    std::size_t target = 0;
+    if (isKey(key, KeyCode::Home)) {
+        target = 0;
+    } else if (isKey(key, KeyCode::End)) {
+        target = last;
+    } else if (isKey(key, KeyCode::Up) || matchesChord("Shift+Up", key)) {
+        target = cursor - std::min<std::size_t>(cursor, 1);
+    } else if (isKey(key, KeyCode::Down) || matchesChord("Shift+Down", key)) {
+        target = std::min(cursor + 1, last);
+    } else if (isKey(key, KeyCode::PageUp)) {
+        target = cursor - std::min(cursor, room);
+    } else if (isKey(key, KeyCode::PageDown)) {
+        target = std::min(cursor + room, last);
+    } else {
+        // Any other key acts on the row the cursor is on, and that row is not here yet.
+        return _awaitedRow ? WindowMove::Awaited : WindowMove::Realized;
+    }
+    if (!_awaitedRow && target >= _windowFirst && target < _windowFirst + _windowCount) {
+        return WindowMove::Realized;
+    }
+    _awaitedRow = target;
+    std::size_t const first = target - std::min(target, room);
+    static_cast<void>(revealRows(first, std::min((2 * room) + 1, _total - first)));
+    return WindowMove::Awaited;
+}
+
+std::optional<int> TableImpl::focusRow() const {
+    if (_source) {
+        return _focusCell && _focusCell->first >= _top
+                   ? std::optional{headerLines() + static_cast<int>(_focusCell->first - _top)}
+                   : std::nullopt;
+    }
+    for (auto const [child, area] : std::views::zip(children(), childAreas(view().area().size()))) {
+        if (child == _cursor && !area.empty()) {
+            return area.y;
+        }
+    }
+    return std::nullopt;
 }
 
 void TableImpl::clampView() {
@@ -2495,15 +2834,21 @@ void TableImpl::clampView() {
     _scrollX = std::clamp(_scrollX, 0, std::max(0, _totalWidth - viewport()));
 }
 
+// Not while the view has yet to follow the cursor: the rows drawn before it does are not those the user goes to, and
+// without them the cursor's own row could be given up.
+bool TableImpl::rowsDue() const {
+    return (_source ? static_cast<bool>(_onVisibleRange) : windowedRows() && !_awaitedRow && !_follow) &&
+           _reportedRows != rowsInView();
+}
+
 void TableImpl::reportBeforeNextFrame() {
     // A table drawn at no width reports nothing (`reportRanges`), so it asks for no frame either.
     if (_size.width <= 0) {
         return;
     }
     bool const columnsDue = _onHorizontalRange && _reportedColumns != std::pair{_scrollX, viewport()};
-    bool const rowsDue = _onVisibleRange && _reportedRows != rowsInView();
     bool const measuresDue = !grownMeasures().empty();
-    if (!columnsDue && !rowsDue && !measuresDue && !detailDue()) {
+    if (!columnsDue && !rowsDue() && !measuresDue && !detailDue()) {
         return;
     }
     if (std::ranges::find(context().windowTables, this) == context().windowTables.end()) {

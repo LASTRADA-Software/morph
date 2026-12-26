@@ -242,7 +242,12 @@ struct CatalogFacts {
     /// @brief Each action's schema, as a client is answered it (`detail::actionSchema`), by action id.
     std::map<std::string, std::string, std::less<>> schemas;
 
-    /// @brief Adds another set of facts; a fact already present is kept.
+    /// @brief The first action two different view or wizard documents were recorded for, as a sentence; empty when
+    ///        none was. A node names its document by the action, so a screen or a registry with such facts is refused.
+    std::string clash;
+
+    /// @brief Adds another set of facts; a fact already present is kept, and a view or wizard document that differs
+    ///        from the one present is told by `clash`.
     /// @param other The facts to add.
     void merge(CatalogFacts const& other) {
         for (auto const& [type, info] : other.models) {
@@ -251,8 +256,11 @@ struct CatalogFacts {
         for (auto const& [action, info] : other.actions) {
             actions.emplace(action, info);
         }
-        views.insert(other.views.begin(), other.views.end());
-        wizards.insert(other.wizards.begin(), other.wizards.end());
+        if (clash.empty()) {
+            clash = other.clash;
+        }
+        keep(views, other.views, "views");
+        keep(wizards, other.wizards, "wizards");
         schemas.insert(other.schemas.begin(), other.schemas.end());
     }
 
@@ -325,6 +333,19 @@ struct CatalogFacts {
         }
         return out;
     }
+
+private:
+    // Adds documents to the ones held, telling the first that differs under a key already taken.
+    void keep(std::map<std::string, std::string, std::less<>>& held,
+              std::map<std::string, std::string, std::less<>> const& added, std::string_view kind) {
+        for (auto const& [action, document] : added) {
+            auto const [found, inserted] = held.emplace(action, document);
+            if (!inserted && found->second != document && clash.empty()) {
+                clash = "two different " + std::string{kind} + " are built over the action `" + action +
+                        "`; give each an action of its own";
+            }
+        }
+    }
 };
 
 template <typename T>
@@ -341,6 +362,22 @@ struct IsOptional : std::false_type {};
 /// @tparam T The engaged type.
 template <typename T>
 struct IsOptional<std::optional<T>> : std::true_type {};
+
+/// @brief Whether a type is a `forms::Blankable`, whose JSON is its value, `null` or nothing.
+/// @tparam T The type.
+template <typename T>
+struct IsBlankable : std::false_type {
+    /// @brief The type a value of @p T holds: itself.
+    using Held = T;
+};
+
+/// @brief A `forms::Blankable` is one.
+/// @tparam T The type of its value.
+template <typename T>
+struct IsBlankable<::morph::forms::Blankable<T>> : std::true_type {
+    /// @brief The type of its value.
+    using Held = T;
+};
 
 /// @brief A type with one `std::optional` removed.
 /// @tparam T The type.
@@ -2390,27 +2427,33 @@ namespace detail {
 
 /// @brief A document type name for a C++ type, as `params` and `state` declare it.
 /// @tparam T The C++ type.
-/// @return `bool`, `int`, `string`, `decimal`, `quantity`, `timestamp`, `list<T>`, `T?`, or `record` for any
-///         other class.
+/// @return `bool`, `int`, `string`, `decimal`, `quantity`, `timestamp`, `list<T>`, `T?` for an optional or a
+///         `forms::Blankable`, for an enum the type its JSON has (`string` for one written by name, `int`
+///         otherwise), or `record` for any other class. Any other type does not compile.
 template <typename T>
 [[nodiscard]] std::string typeName() {
     if constexpr (IsOptional<T>::value) {
         return typeName<typename T::value_type>() + "?";
     } else if constexpr (IsVector<T>::value) {
         return "list<" + typeName<typename T::value_type>() + ">";
+    } else if constexpr (IsBlankable<T>::value) {
+        return typeName<typename IsBlankable<T>::Held>() + "?";
+    } else if constexpr (std::is_enum_v<T>) {
+        return ::morph::json::write(T{}).value_or(std::string{}).starts_with('"') ? "string" : "int";
     } else if constexpr (std::same_as<T, bool>) {
         return "bool";
     } else if constexpr (std::integral<T>) {
         return "int";
     } else if constexpr (std::same_as<T, std::string>) {
         return "string";
-    } else if constexpr (std::same_as<T, math::Rational> || std::same_as<T, Decimal>) {
+    } else if constexpr (std::floating_point<T> || std::same_as<T, math::Rational> || std::same_as<T, Decimal>) {
         return "decimal";
     } else if constexpr (std::same_as<T, Quantity>) {
         return "quantity";
     } else if constexpr (std::same_as<T, time::DateTime>) {
         return "timestamp";
     } else {
+        static_assert(std::is_class_v<T>, "a state, a parameter or a value point holds a value a document can write");
         return "record";
     }
 }
@@ -3063,8 +3106,7 @@ public:
     void leadPlacement(AnyHandle const& placement) { detail::put(_head, "leadPlacement", placement.json()); }
 
     /// @brief The text role of the head's title: an expression of `"heading"` (the default) or `"headline"`, a
-    /// record's
-    ///        identity set a step larger. A literal is checked at load.
+    ///        record's identity set a step larger. A literal is checked at load.
     /// @param role The expression.
     void titleRole(AnyHandle const& role) { detail::put(_head, "titleRole", role.json()); }
 
@@ -4067,12 +4109,8 @@ struct MenuButtonOptions {
     if (!options.icon.empty()) {
         writer.text("icon", options.icon);
     }
-    if (options.emphasis == ButtonEmphasis::Primary) {
-        writer.text("emphasis", "primary");
-    } else if (options.emphasis == ButtonEmphasis::Danger) {
-        writer.text("emphasis", "danger");
-    } else if (options.emphasis == ButtonEmphasis::Ghost) {
-        writer.text("emphasis", "ghost");
+    if (options.emphasis != ButtonEmphasis::Normal) {
+        writer.text("emphasis", std::string{emphasisName(options.emphasis)});
     }
     return writer.done();
 }
@@ -4438,9 +4476,8 @@ struct PinnedOptions {
     /// @brief The surface each bar is drawn on; empty draws the bars on the surface around them.
     std::string surface = "bar";
     /// @brief The page's inset, a spacing step: the shell's own, 4. The content and each bar's content are inset by
-    /// it,
-    ///        and the column is marked as the page's edge, so the shell does not inset the page around it. 0 writes
-    ///        the content as it is and bars padded by 2 on every side, and the shell insets the page.
+    ///        it, and the column is marked as the page's edge, so the shell does not inset the page around it. 0
+    ///        writes the content as it is and bars padded by 2 on every side, and the shell insets the page.
     int inset = 4;
 };
 
@@ -4911,7 +4948,7 @@ enum class Selection : std::uint8_t {
 
 /// @brief Where a model-backed table sorts, filters and pages.
 enum class TableMode : std::uint8_t {
-    Client,  ///< In the client, over every row.
+    Client,  ///< In the client, over every row. No table serves it: a document that asks for it is refused.
     Server,  ///< In the server, through the action's table query.
 };
 
@@ -5176,7 +5213,7 @@ struct DateTimeInputOptions {
     AnyHandle value;
     /// @brief The label: the accessible name.
     AnyHandle label;
-    /// @brief The input mode, such as `date` or `time`.
+    /// @brief The input mode, `date` or `dateTime`, the default.
     AnyHandle mode;
     /// @brief Commands run on every edit.
     Commands onChange;
@@ -5303,10 +5340,6 @@ struct ColorInputOptions {
 struct FilePickerOptions {
     /// @brief The label: the accessible name.
     AnyHandle label;
-    /// @brief The accepted types.
-    AnyHandle accept;
-    /// @brief Whether several files may be picked.
-    AnyHandle multiple;
     /// @brief `open` or `save`.
     AnyHandle mode;
     /// @brief Commands run with the picked files as `event`.
@@ -5319,8 +5352,6 @@ struct FilePickerOptions {
 [[nodiscard]] inline Node filePicker(FilePickerOptions const& options) {
     return detail::NodeWriter{"filePicker"}
         .put("label", options.label)
-        .put("accept", options.accept)
-        .put("multiple", options.multiple)
         .put("mode", options.mode)
         .put("onPick", options.onPick)
         .done();
@@ -6544,6 +6575,9 @@ public:
             out.json = scope.document(_id, view);
             out.facts = scope.facts();
             out.facts.merge(view.facts());
+            if (!out.facts.clash.empty()) {
+                return std::unexpected(Refusal{.document = _id, .path = "", .reason = out.facts.clash});
+            }
             // Writing a JSON tree cannot fail; empty text would be refused by the loader as not JSON.
             out.text = ::morph::json::write(out.json).value_or(std::string{});
             return out;
@@ -6606,35 +6640,7 @@ public:
     ///         accessibility rule's, or a duplicate id.
     std::expected<RegisteredScreen const*, Refusal> add(Screen const& screen) {
         settle();
-        if (findSettled(screen.id()) != nullptr) {
-            return std::unexpected(
-                Refusal{.document = screen.id(), .path = "/id", .reason = "a screen with this id is registered"});
-        }
-        auto emitted = screen.write();
-        if (!emitted) {
-            return std::unexpected(std::move(emitted.error()));
-        }
-        CatalogFacts facts = emitted->facts;
-        facts.merge(_facts);
-        auto record = std::make_shared<LoadRecord>();
-        record->text = emitted->text;
-        auto loaded =
-            loadDocumentText(emitted->text, LoadOptions{.catalog = recordingCatalog(facts.catalog(), record)});
-        if (!loaded) {
-            return std::unexpected(std::move(loaded.error()));
-        }
-        if (auto refusal = checkAccessibility(*loaded)) {
-            return std::unexpected(std::move(*refusal));
-        }
-        for (LoadWarning const& warning : loaded->warnings) {
-            morph::log::logWarn(warning.message(loaded->id));
-        }
-        _facts = std::move(facts);
-        _screens.push_back(std::make_unique<RegisteredScreen>(RegisteredScreen{.id = screen.id(),
-                                                                               .text = std::move(emitted->text),
-                                                                               .document = std::move(*loaded),
-                                                                               .record = std::move(record)}));
-        return _screens.back().get();
+        return addSettled(screen);
     }
 
     /// @brief Registers a screen and keeps its refusal rather than returning it, for registration at static
@@ -6648,14 +6654,8 @@ public:
     /// @param make Makes the screen; it is called inside the registration, so its exceptions are caught too.
     template <std::invocable Make>
     void enroll(Make const& make) noexcept {
-        try {
-            Screen const screen = make();
-            if (auto added = add(screen); !added) {
-                _refusals.push_back(std::move(added.error()));
-            }
-        } catch (...) {
-            ++_lost;
-        }
+        settle();
+        enrollSettled(make);
     }
 
     /// @brief Registers a screen and keeps its refusal rather than returning it.
@@ -6717,6 +6717,56 @@ public:
     }
 
 private:
+    // What `add` does once the deferred screens are in: `settle` enrols each through it, so that one deferred earlier
+    // is registered before one deferred later.
+    std::expected<RegisteredScreen const*, Refusal> addSettled(Screen const& screen) {
+        if (findSettled(screen.id()) != nullptr) {
+            return std::unexpected(
+                Refusal{.document = screen.id(), .path = "/id", .reason = "a screen with this id is registered"});
+        }
+        auto emitted = screen.write();
+        if (!emitted) {
+            return std::unexpected(std::move(emitted.error()));
+        }
+        CatalogFacts facts = emitted->facts;
+        facts.merge(_facts);
+        if (!facts.clash.empty()) {
+            return std::unexpected(Refusal{.document = screen.id(), .path = "", .reason = facts.clash});
+        }
+        auto record = std::make_shared<LoadRecord>();
+        record->text = emitted->text;
+        auto loaded =
+            loadDocumentText(emitted->text, LoadOptions{.catalog = recordingCatalog(facts.catalog(), record)});
+        if (!loaded) {
+            return std::unexpected(std::move(loaded.error()));
+        }
+        if (auto refusal = checkAccessibility(*loaded)) {
+            return std::unexpected(std::move(*refusal));
+        }
+        for (LoadWarning const& warning : loaded->warnings) {
+            morph::log::logWarn(warning.message(loaded->id));
+        }
+        _facts = std::move(facts);
+        _screens.push_back(std::make_unique<RegisteredScreen>(RegisteredScreen{.id = screen.id(),
+                                                                               .text = std::move(emitted->text),
+                                                                               .document = std::move(*loaded),
+                                                                               .record = std::move(record)}));
+        return _screens.back().get();
+    }
+
+    // What `enroll` does once the deferred screens are in.
+    template <typename Make>
+    void enrollSettled(Make const& make) noexcept {
+        try {
+            Screen const screen = make();
+            if (auto added = addSettled(screen); !added) {
+                _refusals.push_back(std::move(added.error()));
+            }
+        } catch (...) {
+            ++_lost;
+        }
+    }
+
     // Makes the screens `defer` kept, in the order they were kept. A read is what completes a deferred
     // registration, so the readers are const while the registry they read is filled here.
     void settle() const noexcept {
@@ -6724,7 +6774,7 @@ private:
             std::function<Screen()> const make = std::move(_pending.front());
             _pending.erase(_pending.begin());
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the registry itself is never a const object.
-            const_cast<ScreenRegistry*>(this)->enroll(make);
+            const_cast<ScreenRegistry*>(this)->enrollSettled(make);
         }
     }
 

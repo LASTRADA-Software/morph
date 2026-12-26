@@ -409,6 +409,11 @@ This is acceptable because a tag normally arrives once, at load, before anyone h
 control inside it can change (an editor wrapped in a scope whose locale follows a `select` within it) loses the
 focus on the control the clerk just used, so the tag belongs outside the scope's reach.
 
+An element that survives is declared outside the scope and mounted in it. What it writes itself, a table's `rows` and
+column, group and chooser labels and a select's `options`, is written in the facts of the innermost locale scope it is
+mounted in, and again when they change; a grid keeps its cells and reads their expressions, and its labels, in the
+scope it was mounted in last. An input's draft stays the session's.
+
 The one value that does not follow is the session's own language changing under a scope with an empty tag: that is a
 rare event for the session itself, and it moves every property but not the once-read values.
 

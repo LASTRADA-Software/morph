@@ -1336,7 +1336,8 @@ TEST_CASE("generic page: a malformed sidecar is refused, naming the rule", "[tab
     CHECK(kept->rows[1][1] == Cell{std::string{"b"}});
 }
 
-// Mutation: the bounds checked by neither the reader nor servedDescription (the 33-level and 257-byte cases read).
+// Mutation: the bounds not checked by servedDescription; or the reader holding a page to the default bounds, where the
+// server was given higher ones and described the table (the client then refuses every page of it).
 TEST_CASE("generic page: the levels of a table are bounded", "[table][description]") {
     auto const withLevels = [](std::size_t count, std::size_t nameBytes) {
         std::vector<TableColumn> columns{column("id", ColumnKind::Integer)};
@@ -1349,13 +1350,8 @@ TEST_CASE("generic page: the levels of a table are bounded", "[table][descriptio
     };
     std::string const json = R"({"columns":["id"],"keys":[1],"rows":[[1]]})";
     CHECK(readGenericPage(json, withLevels(32, 0)).has_value());
-    auto const many = readGenericPage(json, withLevels(33, 0));
-    REQUIRE_FALSE(many.has_value());
-    CHECK(many.error().message.contains("more than 32"));
-    CHECK(readGenericPage(json, withLevels(1, 256)).has_value());
-    auto const nameTooLong = readGenericPage(json, withLevels(1, 257));
-    REQUIRE_FALSE(nameTooLong.has_value());
-    CHECK(nameTooLong.error().message.contains("longer than 256"));
+    CHECK(readGenericPage(json, withLevels(33, 0)).has_value());
+    CHECK(readGenericPage(json, withLevels(1, 257)).has_value());
 
     auto const served = [&](std::size_t count, std::size_t nameBytes) {
         ServedTable table;
@@ -1697,7 +1693,8 @@ TEST_CASE("table: a query's levels are wanted with the rows it needed", "[table]
     CHECK(page->keys == std::vector<RowId>{RowId{std::int64_t{0}}});
     CHECK(page->undecided == 6);
     CHECK(page->awaiting == std::vector<std::string>{"recipe"});
-    CHECK(page->failed == std::vector<std::string>{"recipe"});
+    // Rows of it still load, so it is awaited, whatever has failed of it.
+    CHECK(page->failed.empty());
     REQUIRE(level->wanted.size() == 2);
     auto const& order = level->wanted[0];
     CHECK(order.use == LevelUse::Order);
@@ -1721,8 +1718,14 @@ TEST_CASE("view cache: a view keeps order keys only when its query has an order 
     query.sort = {SortKey{.column = "id", .dir = SortDirection::Ascending}};
     query.columns = std::vector<std::string>{"id", "r"};
     REQUIRE(detail::answerQuery(scriptedTable(level), query, answer).has_value());
-    auto const overhead = [&query] {
-        auto const text = detail::viewQueryOf(query);
+    auto const table = scriptedTable(level);
+    std::vector<ColumnInfo> infos;
+    infos.reserve(table.description.columns.size());
+    for (auto const& described : table.description.columns) {
+        infos.push_back(described.info);
+    }
+    auto const overhead = [&] {
+        auto const text = detail::viewQueryOf(query, infos, {});
         REQUIRE(text.has_value());
         return ViewCache::overheadBytes(ViewKey{.record = "T.rows", .scope = {}, .query = *text});
     };
@@ -1732,6 +1735,18 @@ TEST_CASE("view cache: a view keeps order keys only when its query has an order 
     REQUIRE(detail::answerQuery(scriptedTable(level), query, answer).has_value());
     // The level-sorted view keeps its ten keys.
     CHECK(views.stats().bytes >= baseBytes + (std::size_t{4} * 10) + overhead() + (10 * sizeof(RowId)));
+}
+
+// Mutation: a view named by its record, scope and query alone (the second caller gets the first one's order).
+TEST_CASE("view cache: callers whose descriptions order a column another way share no view", "[table][views]") {
+    TableQuery query;
+    query.sort = {SortKey{.column = "c", .dir = SortDirection::Ascending}};
+    std::optional<std::string> const text =
+        detail::viewQueryOf(query, std::vector{tabletest::col("c", ColumnKind::Text)}, {});
+    REQUIRE(text.has_value());
+    CHECK(detail::viewQueryOf(query, std::vector{tabletest::col("c", ColumnKind::Text)}, {}) == text);
+    CHECK(detail::viewQueryOf(query, std::vector{tabletest::col("c", ColumnKind::Integer)}, {}) != text);
+    CHECK(detail::viewQueryOf(query, std::vector{tabletest::col("c", ColumnKind::Text, "natural")}, {}) != text);
 }
 
 // Mutation: a failed row read as merely unloaded (its `failed` left empty).
@@ -1747,6 +1762,22 @@ TEST_CASE("table: failed levels are read from the snapshots", "[table][levels]")
         CHECK(row.failed == (row.index >= 7 ? std::vector<std::string>{"recipe"} : std::vector<std::string>{}));
     }
     CHECK(page->awaiting.empty());  // no order level: nothing is sorted or filtered by `r`
+}
+
+// Mutation: name a level that failed for one row and still loads for others in both lists -> the client refuses the
+// page the server wrote, and the table shows no rows.
+TEST_CASE("table: a page sorted by a level that failed for one row and still loads for others is read",
+          "[table][levels]") {
+    ServedTable const table = scriptedTable(std::make_shared<ScriptedLevel>());
+    TableQuery query;
+    query.sort = {SortKey{.column = "r", .dir = SortDirection::Ascending}};
+    query.columns = std::vector<std::string>{"id", "r"};
+    auto const page = detail::answerQuery(table, query);
+    REQUIRE(page.has_value());
+    CHECK(page->awaiting == std::vector<std::string>{"recipe"});
+    auto const read = readGenericPage(toJson(*page), table.description);
+    INFO((read ? std::string{} : read.error().message));
+    CHECK(read.has_value());
 }
 
 // Mutation: answerQuery ignoring an order want's refusal (a page is returned).

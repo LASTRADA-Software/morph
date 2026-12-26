@@ -187,6 +187,12 @@ widget; once the widget is destroyed the relay calls nothing, even for input QML
 throws is logged and goes no further. Only the user's own actions fire: Qt Quick's `textEdited`, `toggled`,
 `activated`, `moved` and `clicked` signals, never a property change a setter made.
 
+- A double click on a control in a row does not open the row, and a click on one does not select it.
+- A triple click in a cell's editor selects its text and does not start the edit anew.
+- Reported once the pointer moves again: a drag that is cancelled, by Escape or by the window losing the pointer, ends
+  where it began and reports nothing.
+- A header's menu and a cell's menu count as inside the table for its focus-out: opening one commits no edit.
+
 ## Kinds
 
 | Kind | Component | Shows | Reports |
@@ -475,8 +481,10 @@ and fits the stretch columns to the viewport (`tableMeasure().shrinkFloor` is 8 
 counted in `rowMeasures`, or the one-line height when every column keeps one line, which measures nothing.
 `layoutRows`, once per event loop turn, sets each realized row's height to what it measures, but no lower than the
 height it had when the column window (`windowColumns`: its columns or their widths, counted in `windowEpoch`) last
-changed; a row measured again in the same window takes what it measures, so one measured while a pooled row still
-held another row's cells settles to its own height (a row that left is forgotten). A height measured before the mount
+changed; a row that measures shorter over the same cells once they have settled (`cellsSettled`, 250 ms in which
+no row was measured over other cells: until then a reused cell may still measure what it held in another column) takes what it measures, since a
+cell's content changed, and one given another key keeps nothing, so a row measured while it still held another record's cells settles to its own
+height (a row that left is forgotten). A height measured before the mount
 first lays the columns out (`arranged` false, the row's `measuredEpoch` -1) must never be kept as that floor: it was
 measured at widths worked out from the headers alone, where a wrapping cell can take a line a character, and the row
 takes what it measures in the first window. `layoutRows` takes the mean of the realized rows' heights as the height of every row not realized, places each row
@@ -706,6 +714,9 @@ Two consequences follow directly from only some rows ever being realized:
   and a row's height can change under an unchanged viewport; the range worked out from the heights before must never
   stand once they are known to be different.
 
+A dialog focuses its first control when it opens and is hidden with the container it was declared in. A widget behind
+an open dialog or drawer takes no focus. The row a table's `highlight` names has a 2 px frame in the primary colour.
+
 ## Keys
 
 A `ui::Key` crosses into QML as text — `i:<int64>` or `s:<text>` — and back through `decodeKey`, never as a JavaScript
@@ -721,6 +732,17 @@ modifiers must be exactly those pressed, the keypad flag not counting as one. A 
 `+` that Shift+= reports on a layout with `+` on that key, and a Shift+Tab chord the Backtab key Qt delivers for
 Shift+Tab. A key press propagates from the focused item outwards, so the innermost widget declaring the chord takes
 it; a widget out of reach takes none.
+
+**AltGr.** On Windows a character typed with AltGr arrives as Ctrl and Alt with the character's text. A grid's focused
+cell takes a key with a printable text and both modifiers as typing, so the character starts the edit.
+
+**Scrolling to the focus.** A control that takes the focus, a table's focused cell included, asks every scroll around
+it, a page's and a dialog's or a drawer's body, to show it (`revealRect`): as little as it takes, and for one longer
+than the view its start, unless a part of it shows already. A table as tall as its rows scrolls none of them itself, so
+its arrow keys scroll the page.
+
+**Marks over pinned columns.** A pinned cell's wash, modified mark and outline stay with the cell while the row scrolls
+sideways, and the marks of the scrolled cells are cut where the pinned ones begin.
 
 ## The spotlight
 

@@ -514,7 +514,9 @@ struct IModelHolder {
   "detect the hook structurally, forward only if present" shape
   `attachActionLog`/`ModelLevelActionLogAttachable` use above; a no-op
   otherwise. Called by `ModelRegistryFactory::create(modelId, primary)`
-  immediately after construction — see that method below. Independent of
+  immediately after construction — see that method below — and by
+  `LocalBackend` for an instance it builds under a key, so a model is told its
+  key on both backends. Independent of
   `attachActionLog`/`_contextKey`: `contextKey` is the action log's
   entity-key field, `primaryKey` is the shared-instance directory key (see
   [backend.md](backend.md)'s `BindRequest`, which carries `contextKey` and

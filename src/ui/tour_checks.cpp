@@ -164,6 +164,13 @@ std::optional<Refusal> checkStepTarget(TourDecl const& tour, std::size_t index, 
     if (step.target.empty() || shellTarget(step.target, parts, screens)) {
         return std::nullopt;
     }
+    // In the compact form the shell takes every `nav_` target for an entry of its menu.
+    if (step.target.starts_with("nav_")) {
+        return refusal(pointerAppend(step.path, "target"),
+                       stepName(tour, index) + " rings `" + step.target +
+                           "`: `nav_` names the navigator's entries, and no listed screen is named `" +
+                           step.target.substr(4) + "`");
+    }
     auto const found = current.empty() ? screens.end() : screens.find(current);
     bool const onScreen = found != screens.end() && found->second.ids.contains(step.target);
     if (onScreen) {

@@ -484,7 +484,7 @@ TEST_CASE("CollectionSession: a reply's rows, keys and an editor that cannot be 
             deleted = call.body;
         }
     }
-    CHECK(deleted == R"({"id":null})");  // an unknown row binds null
+    CHECK(deleted == std::nullopt);  // no row has the key: nothing to act on
 
     reply = R"({"total":0})";
     view.refresh();
@@ -600,4 +600,117 @@ TEST_CASE("CollectionSession: a row action with several bound fields sends them 
         }
     }
     CHECK(body == R"({"id":1,"name":"First"})");
+}
+
+// Mutation: build the body when the question is answered (it is sent with nulls once the row has gone).
+TEST_CASE("CollectionSession: a confirmed row action is sent for the row it was asked about",
+          "[forms-engine][collection]") {
+    Stack stack;
+    stack.view->fire(0, "1");
+    stack.harness.server.replyWith([](Call const& call) {
+        return std::optional<std::string>{call.action == "ListRows" ? R"({"rows":[]})" : "{}"};
+    });
+    stack.view->refresh();
+    stack.harness.settle();
+    REQUIRE(stack.view->rows().empty());
+    stack.view->confirm();
+    stack.harness.settle();
+    CHECK(stack.lastBody("DeleteRow") == R"({"id":1})");
+    // A row the list does not have is no row to act on.
+    stack.view->fire(0, "7");
+    CHECK_FALSE(stack.view->pendingConfirm().has_value());
+}
+
+// Mutation: write a member the row leaves out as null (the action reads it as cleared).
+TEST_CASE("CollectionSession: a bound member the row leaves out is left out", "[forms-engine][collection]") {
+    constexpr std::string_view kBound = R"({"v-kind":"collection","v-query":"ListRows","v-rowKey":"id",
+        "v-columns":[{"field":"name","label":"Name","kind":"text"}],
+        "v-actions":[{"action":"DeleteRow","label":"D","scope":"row","bind":{"id":"id","remark":"remark"}}]})";
+    Stack stack{kBound};
+    stack.view->fire(0, "1");
+    stack.harness.settle();
+    CHECK(stack.lastBody("DeleteRow") == R"({"id":1})");
+}
+
+// Mutation: take the reply of an action as a success whatever it says.
+TEST_CASE("CollectionSession: an action's reply that refuses it is told", "[forms-engine][collection]") {
+    Stack stack;
+    stack.harness.server.replyWith([](Call const& call) {
+        return call.action == "ListRows" ? rowsServer(call)
+                                         : std::optional<std::string>{R"({"errors":{"id":"already approved"}})"};
+    });
+    stack.view->fire(1);
+    stack.harness.settle();
+    CHECK(stack.view->actionRefusal() == "already approved");
+}
+
+// Mutation: write the list's numbers in the canonical spelling.
+TEST_CASE("CollectionSession: the list's numbers follow the number format", "[forms-engine][collection]") {
+    Stack stack;
+    REQUIRE(stack.view->rows().size() == 2);
+    CHECK(stack.view->rows()[0].cells.back() == "1.5 kg");
+    stack.view->setFormat({.decimalSeparator = ",", .groupSeparator = "."}, {}, {});
+    stack.harness.settle();
+    CHECK(stack.view->rows()[0].cells.back() == "1,5 kg");
+}
+
+// Mutation: close the editor on every success.
+TEST_CASE("CollectionSession: the editor stays open on what was typed while its save ran",
+          "[forms-engine][collection]") {
+    Stack stack;
+    stack.view->open("1");
+    stack.harness.settle();
+    stack.harness.server.replyWith(
+        [](Call const& call) { return call.action == "ListRows" ? rowsServer(call) : std::optional<std::string>{}; });
+    stack.harness.type(*stack.view->editor(), "name", "Changed");
+    std::size_t const saved = stack.harness.server.submits().size() - 1;
+    REQUIRE(stack.harness.server.submits()[saved].action == "EditRow");
+    stack.harness.type(*stack.view->editor(), "name", "");
+    stack.harness.server.resolveSubmit(saved, "{}");
+    stack.harness.settle();
+    CHECK(stack.view->openRow() == "1");
+}
+
+// Mutation: build the editor without holding it.
+TEST_CASE("CollectionSession: a row action with nothing required waits for a row to be opened",
+          "[forms-engine][collection]") {
+    Harness harness;
+    harness.server.replyWith(rowsServer);
+    CollectionSession const view{
+        harness.rt, viewModel(kView),
+        [](std::string_view) {
+            return std::optional<std::string>{R"({"properties":{"name":{"type":["string","null"]}},"required":[]})"};
+        },
+        harness.server.submitter(), harness.server.fetcher()};
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 1);
+    CHECK(harness.server.submits().front().action == "ListRows");
+}
+
+// Mutation: a row's editor opened with the options fetched when the collection was built (the reference to a row made
+// since is blanked, and saved so).
+TEST_CASE("CollectionSession: opening a row asks for its Choices' options again", "[forms-engine][collection]") {
+    Harness harness;
+    std::string known = R"([{"id":1,"name":"First"}])";
+    harness.server.optionsWith([&known](Call const&) { return std::optional<std::string>{known}; });
+    harness.server.replyWith([](Call const& call) {
+        return std::optional<std::string>{
+            call.action == "ListRows" ? R"({"rows":[{"id":2,"name":"Second","parentId":6}]})" : R"({"ok":true})"};
+    });
+    constexpr std::string_view kParentView = R"({
+      "v-kind": "collection", "v-title": "Rows", "v-query": "ListRows", "v-rowKey": "id",
+      "v-columns": [{"field": "name", "label": "Name", "kind": "text"}],
+      "v-rowAction": {"action": "EditRow", "bind": {"id": "id", "parentId": "parentId"}}, "v-actions": []})";
+    constexpr std::string_view kEditParent = R"({"properties":{"id":{"type":"integer","x-order":0},
+      "parentId":{"type":["integer","null"],"x-order":1,"x-optionsAction":"ListSamples","x-optionValue":"id","x-optionLabel":"name"}},
+      "required":["id"]})";
+    CollectionSession view{harness.rt, viewModel(kParentView),
+                           [kEditParent](std::string_view) { return std::optional{std::string{kEditParent}}; },
+                           harness.server.submitter(), harness.server.fetcher()};
+    harness.settle();
+    known = R"([{"id":1,"name":"First"},{"id":6,"name":"Sixth"}])";  // made since the collection was built
+    view.open("2");
+    harness.settle();
+    REQUIRE(view.editor() != nullptr);
+    CHECK(view.editor()->field("parentId").text().peek() == "6");
 }

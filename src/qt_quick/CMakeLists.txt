@@ -42,6 +42,10 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/Theme.qml
         qml/MorphInputBackground.qml
         qml/MorphButtonBackground.qml
+        qml/MorphSmallButton.qml
+        qml/MorphReleaseDrag.qml
+        qml/MorphLazyTip.qml
+        qml/MorphEntryScroll.qml
         qml/MorphPlainContent.qml
         qml/MorphPopover.qml
         qml/MorphSpotlight.qml
@@ -59,6 +63,7 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphDashedOutline.qml
         qml/MorphPopupBackground.qml
         qml/MorphPopupPlacement.qml
+        qml/MorphReveal.js
         qml/MorphShares.js
         qml/MorphShareColumn.qml
         qml/MorphStack.qml
@@ -154,7 +159,7 @@ add_library(morph_qt_quick STATIC
     widget.hpp
 )
 add_library(morph::qt_quick ALIAS morph_qt_quick)
-target_sources(morph_qt_quick PRIVATE inspector.cpp inspector_model.hpp)
+target_sources(morph_qt_quick PRIVATE inspector.cpp inspector_model.hpp theme_mirror.hpp)
 target_sources(morph_qt_quick
     PUBLIC
     FILE_SET HEADERS

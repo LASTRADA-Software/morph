@@ -53,6 +53,9 @@ Workspace::Workspace(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, IViewBacken
         }
     });
     _bar->setKeys({"Ctrl+Tab", "Ctrl+Shift+Tab", "Ctrl+W"}, [this](std::string const& chord) {
+        // The chord came from inside the workspace, where the focus is: it follows the page now shown, so the next
+        // chord reaches the bar again.
+        _focusFollows = true;
         if (chord == "Ctrl+Tab") {
             next();
         } else if (chord == "Ctrl+Shift+Tab") {
@@ -431,32 +434,79 @@ void Workspace::showOverlay(Overlay& overlay, ContainerWidget& footer) {
         overlay.drawer->setOnDismiss(dismissed);
     }
     overlay.setOpen(true);
+    // The screen was mounted while the overlay was closed, where nothing takes the focus.
+    overlay.handle->focusAgain();
 }
+
+namespace {
+
+// A head action's place in its row. The icon is read once when a button is made, so it is part of the key: an action
+// whose icon changed gets a new button, while its label and state follow in place.
+Key headButtonKey(HeadAction const& action) { return Key{action.id + "\x1f" + action.icon}; }
+
+// The button of a screen's head action, wherever the head is drawn: in the page's head or in a dialog's footer.
+Node headButton(reactive::Signal<HeadAction> const& action, std::string testId, Action run) {
+    Button button{
+        .label = Prop<std::string>{[&action] {
+            HeadAction const& current = action.get();
+            return current.iconOnly ? std::string{} : current.label;
+        }},
+        .emphasis = action.peek().emphasis,
+        .onClick = std::move(run),
+        .common = {},  // NOLINT(readability-trailing-comma): the last designator is empty braces.
+        .icon = action.peek().icon,
+    };
+    button.common.testId = std::move(testId);
+    // An icon-only button is named and titled by its label, which it does not draw.
+    auto const labelWhenIconOnly = [&action] {
+        HeadAction const& current = action.get();
+        return current.iconOnly ? current.label : std::string{};
+    };
+    button.common.a11y.name = Prop<std::string>{labelWhenIconOnly};
+    button.common.tooltip = Prop<std::string>{labelWhenIconOnly};
+    button.common.enabled = Prop<bool>{[&action] { return action.get().enabled; }};
+    return ui::button(std::move(button));
+}
+
+}  // namespace
 
 Node Workspace::overlayActions(ScreenHead& head) {
     ActionBar bar;
     bar.common.testId = "overlay_actions";
     bar.common.visible = Prop<bool>{[&head] { return !head.actions().get().empty(); }};
-    bar.children.push_back(ui::forEach<HeadAction>(
-        [&head] { return head.actions().get(); }, [](HeadAction const& action) { return Key{action.id}; },
-        [&head](reactive::Signal<HeadAction> const& action) {
-            Button button{
-                .label = Prop<std::string>{[&action] { return action.get().label; }},
-                .emphasis = action.peek().emphasis,
-                .onClick = [&head, actionId = action.peek().id] { head.run(actionId); },
-                .common = {},  // NOLINT(readability-trailing-comma): the last designator is empty braces.
-            };
-            button.common.testId = "overlay_action_" + action.peek().id;
-            button.common.enabled = Prop<bool>{[&action] { return action.get().enabled; }};
-            return ui::button(std::move(button));
-        },
-        Axis::Horizontal, 2));
+    bar.children.push_back(
+        ui::forEach<HeadAction>([&head] { return head.actions().get(); }, headButtonKey,
+                                [&head](reactive::Signal<HeadAction> const& action) {
+                                    return headButton(action, "overlay_action_" + action.peek().id,
+                                                      [&head, actionId = action.peek().id] { head.run(actionId); });
+                                },
+                                Axis::Horizontal, 2));
     return ui::actionBar(std::move(bar));
 }
 
 Workspace::Overlay const* Workspace::overlayOf(std::uint64_t overlayId) const {
     auto const found = std::ranges::find(_overlays, overlayId, [](auto const& open) { return open->id; });
     return found == _overlays.end() ? nullptr : found->get();
+}
+
+std::size_t Workspace::dirtyTabs() const {
+    return _model->dirtyTabs() +
+           static_cast<std::size_t>(std::ranges::count_if(
+               _overlays, [](std::unique_ptr<Overlay> const& open) { return open->handle->dirty().peek(); }));
+}
+
+void Workspace::closeDirtyTabs() {
+    // Taken out before it is destroyed: a screen's `onUnmount` may change the list.
+    while (true) {
+        auto const dirty = std::ranges::find_last_if(
+            _overlays, [](std::unique_ptr<Overlay> const& open) { return open->handle->dirty().peek(); });
+        if (dirty.empty()) {
+            break;
+        }
+        std::unique_ptr<Overlay> const closing = std::move(*dirty.begin());
+        _overlays.erase(dirty.begin());
+    }
+    _model->forceCloseDirtyTabs();
 }
 
 void Workspace::closeOverlays() {
@@ -605,6 +655,26 @@ std::expected<std::unique_ptr<ScreenHandle>, MountError> Workspace::mountPage(Wo
     _pages.insert_or_assign(tab.value, std::move(page));
     _shownOrder.push_back(tab);
     return handle;
+}
+
+void Workspace::setHeadPlacement(HeadPlacement place) {
+    if (std::exchange(_headPlacement, place) == place) {
+        return;
+    }
+    for (WorkspaceTabId const tab : _model->order()) {
+        auto const found = _pages.find(tab.value);
+        ScreenHandle* const handle = _model->handleOf(tab);
+        if (found == _pages.end() || handle == nullptr) {
+            continue;
+        }
+        Page& page = *found->second;
+        page.head.reset();
+        if (place != HeadPlacement::External && handle->head() != nullptr) {
+            page.head.emplace(*_runtime, *_backend, headRow(tab), page.slot.get());
+            // Under the chrome row, which stays at the top.
+            page.slot->moveChild(page.head->root(), page.chrome ? 1 : 0);
+        }
+    }
 }
 
 ScreenHead* Workspace::headOf(WorkspaceTabId tab) const {
@@ -860,34 +930,14 @@ ActionBar Workspace::buildHeadTrail(WorkspaceTabId tab) const {
         [this, tab](reactive::Signal<HeadTool> const& tool) { return headTool(tab, tool); }, Axis::Horizontal, 1));
     row.children.push_back(ui::row(buildHeadLead(tab, LeadPlacement::End)));
     row.children.push_back(ui::forEach<HeadAction>(
-        actions, [](HeadAction const& action) { return Key{action.id}; },
+        actions, headButtonKey,
         [this, tab](reactive::Signal<HeadAction> const& action) {
-            Button button{
-                .label = Prop<std::string>{[&action] {
-                    HeadAction const& current = action.get();
-                    return current.iconOnly ? std::string{} : current.label;
-                }},
-                .emphasis = action.peek().emphasis,
-                .onClick =
-                    [this, tab, actionId = action.peek().id] {
-                        ScreenHandle* const handle = _model->handleOf(tab);
-                        if (ScreenHead* const head = handle == nullptr ? nullptr : handle->head()) {
-                            head->run(actionId);
-                        }
-                    },
-                .common = {},  // NOLINT(readability-trailing-comma): the last designator is empty braces.
-                .icon = action.peek().icon,
-            };
-            button.common.testId = "head_action_" + action.peek().id;
-            // An icon-only button is named and titled by its label, which it does not draw.
-            auto const labelWhenIconOnly = [&action] {
-                HeadAction const& current = action.get();
-                return current.iconOnly ? current.label : std::string{};
-            };
-            button.common.a11y.name = Prop<std::string>{labelWhenIconOnly};
-            button.common.tooltip = Prop<std::string>{labelWhenIconOnly};
-            button.common.enabled = Prop<bool>{[&action] { return action.get().enabled; }};
-            return ui::button(std::move(button));
+            return headButton(action, "head_action_" + action.peek().id, [this, tab, actionId = action.peek().id] {
+                ScreenHandle* const handle = _model->handleOf(tab);
+                if (ScreenHead* const head = handle == nullptr ? nullptr : handle->head()) {
+                    head->run(actionId);
+                }
+            });
         },
         Axis::Horizontal, 1));
     row.children.push_back(ui::forEach<ShapedMenu>(
@@ -982,6 +1032,17 @@ void Workspace::showTabs() {
     _bar->setSelected(shown ? indexOf(*shown) : kNone);
     // One tab needs no strip to choose it by; the chords still work with the strip hidden.
     _bar->setBarShown(captions.size() > 1);
+    if (shown != _shownTab) {
+        _shownTab = shown;
+        if (std::exchange(_focusFollows, false)) {
+            auto const page = shown ? _pages.find(shown->value) : _pages.end();
+            if (page != _pages.end()) {
+                page->second->slot->focus();
+            } else {
+                _bar->focus();
+            }
+        }
+    }
     if (_onChanged) {
         _onChanged();
     }

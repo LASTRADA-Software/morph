@@ -279,6 +279,11 @@ void ShellFrame::showSignedIn(bool signedIn) {
     showChrome();
 }
 
+void ShellFrame::openSearchOverlay(bool open) {
+    _overlayOpen = open;
+    _overlay->setOpen(open);
+}
+
 void ShellFrame::setCompact(bool compact) {
     _compact = compact;
     // The compact top bar is tighter: a touch-sized menu square beside the title leaves no room for the full
@@ -288,6 +293,11 @@ void ShellFrame::setCompact(bool compact) {
     _topLine->setGap(compact ? 1 : 4);
     _topMain->setGap(compact ? 2 : 3);
     showChrome();
+    // The expanded form draws the hits under the bar's own field.
+    if (!compact && _overlayOpen) {
+        openSearchOverlay(false);
+        _search->focus();
+    }
 }
 
 void ShellFrame::setTrailEnd(HeadTrailEnd end) {
@@ -313,7 +323,7 @@ void ShellFrame::focusSearch() {
         return;
     }
     if (_compact) {
-        _overlay->setOpen(true);
+        openSearchOverlay(true);
         _overlayInput->focus();
     } else {
         _search->focus();
@@ -331,6 +341,19 @@ void ShellFrame::setSearchText(std::string_view text) {
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-identifier-length): the message, yes, then no.
 void ShellFrame::confirm(std::string_view message, std::string_view yes, std::string_view noLabel,
                          std::function<void(bool)> done) {
+    Question question{.message = std::string{message},
+                      .yes = std::string{yes},
+                      .noLabel = std::string{noLabel},
+                      .done = std::move(done)};
+    // One question at a time: replacing the one shown would leave its asker without an answer.
+    if (_confirmDone) {
+        _questions.push_back(std::move(question));
+        return;
+    }
+    ask(std::move(question));
+}
+
+void ShellFrame::ask(Question question) {
     if (_confirm == nullptr) {
         _confirm = _backend.createDialog(_main.get());
         _confirm->setTestId("shell_confirm");
@@ -343,10 +366,10 @@ void ShellFrame::confirm(std::string_view message, std::string_view yes, std::st
         _confirmNo->setTestId("shell_confirm_no");
         _confirmNo->setOnClick([this] { answerConfirm(false); });
     }
-    _confirm->setTitle(message);
-    _confirmYes->setLabel(yes);
-    _confirmNo->setLabel(noLabel);
-    _confirmDone = std::move(done);
+    _confirm->setTitle(question.message);
+    _confirmYes->setLabel(question.yes);
+    _confirmNo->setLabel(question.noLabel);
+    _confirmDone = question.done ? std::move(question.done) : [](bool) {};
     _confirm->setOpen(true);
 }
 
@@ -695,7 +718,7 @@ void ShellFrame::buildParts() {
     _overlay = _backend.createDialog(_main.get());
     _overlay->setTestId("shell_search_overlay");
     _overlay->setSheet(true);
-    _overlay->setOnDismiss([this] { _overlay->setOpen(false); });
+    _overlay->setOnDismiss([this] { openSearchOverlay(false); });
     _overlayInput = _backend.createTextInput(_overlay.get(), TextInputMode::SingleLine);
     _overlayInput->setTestId("shell_search_overlay_input");
     _overlayInput->setOnChange([this](std::string const& text) { searchEdited(text, true); });
@@ -799,8 +822,8 @@ void ShellFrame::showParts() {
     _searchOpenButton->setVisible(_parts.search.shown && _compact);
     _searchOpenButton->setAccessibleName(labels.search);
     _search->setAccessibleName(labels.search);
-    _search->setPlaceholder(_parts.search.hint.empty() ? labels.search + " (Ctrl K)"
-                                                       : _parts.search.hint + " (Ctrl K)");
+    _search->setPlaceholder((_parts.search.hint.empty() ? labels.search : _parts.search.hint) + " (" +
+                            _backend.chordText("Ctrl+K") + ")");
     _overlay->setTitle(labels.search);
     _overlay->setDismissLabel(labels.close);
     _overlayInput->setAccessibleName(labels.search);
@@ -858,7 +881,8 @@ void ShellFrame::showParts() {
         _tours->setTooltip(_toursView.name);
     }
     showBrand();
-    _principal->setVisible(!_principalInHead && !person.shown);
+    // The head's line gives way to the bar's parts, and the person is then named here.
+    _principal->setVisible((!_principalInHead || barParts()) && !person.shown);
     _signOut->setVisible(static_cast<bool>(_onSignOut) && !person.shown);
     _navigator->setSearchShown(!_parts.search.shown);
     showNavEntries();
@@ -975,6 +999,12 @@ void ShellFrame::answerConfirm(bool yes) {
     if (auto const done = std::exchange(_confirmDone, {})) {
         done(yes);
     }
+    // The answer may have asked a question of its own, which is then the one shown.
+    if (!_confirmDone && !_questions.empty()) {
+        Question next = std::move(_questions.front());
+        _questions.pop_front();
+        ask(std::move(next));
+    }
 }
 
 void ShellFrame::choosePrincipal(std::size_t entry) {
@@ -1040,7 +1070,7 @@ void ShellFrame::clearSearch() {
     if (_handlers.onSearchText) {
         _handlers.onSearchText({});
     }
-    _overlay->setOpen(false);
+    openSearchOverlay(false);
     showSearch();
 }
 
@@ -1078,7 +1108,7 @@ void ShellFrame::searchChord(std::string const& chord) {
             clearSearch();
         } else {
             if (_compact) {
-                _overlay->setOpen(false);
+                openSearchOverlay(false);
             }
             _content->focus();
         }

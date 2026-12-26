@@ -13,6 +13,7 @@
 #include <memory>
 #include <morph/ui/host.hpp>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -123,6 +124,44 @@ constexpr std::string_view kEdged = R"({
                                         { "kind": "column", "pageEdge": true, "children": [] } ] } ],
     "default": [ { "kind": "column", "pageEdge": true, "children": [] } ] } })";
 
+/// A screen that asks a second question with the first one's answer.
+constexpr std::string_view kChain = R"({
+  "vocab": "ui/1", "id": "chain", "title": { "ref": "picked" },
+  "state": { "picked": { "init": "none" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "ask", "label": "ask",
+      "onClick": { "navigate": "chooser", "params": { "obj": { "from": "first" } }, "as": "dialog",
+                   "onResult": [ { "navigate": "chooser", "params": { "obj": { "from": "second" } }, "as": "dialog",
+                                   "onResult": [ { "set": "picked", "value": { "ref": "event" } } ] } ] } } ] } })";
+
+/// A screen that asks one which knows its answer as it opens.
+constexpr std::string_view kAsker = R"({
+  "vocab": "ui/1", "id": "asker", "title": { "ref": "picked" },
+  "state": { "picked": { "init": "none" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "ask", "label": "ask",
+      "onClick": { "navigate": "known", "as": "dialog", "onResult": [ { "set": "picked", "value": { "ref": "event" } } ],
+                   "onCancel": [ { "set": "picked", "value": "cancelled" } ] } } ] } })";
+
+/// The screen `asker` asks: it answers from its onMount.
+constexpr std::string_view kKnown = R"({
+  "vocab": "ui/1", "id": "known", "onMount": [ { "return": "kiwi" } ], "view": { "kind": "text", "text": "x" } })";
+
+/// The chooser as a customiser redraws it.
+constexpr std::string_view kChooserDraft = R"({
+  "vocab": "ui/1", "id": "chooser", "params": { "from": "string" },
+  "view": { "kind": "button", "testId": "drafted", "label": "choose", "onClick": [ { "return": "pear" } ] } })";
+
+/// A screen whose onClose changes a state, and whose watch on that state saves.
+constexpr std::string_view kWatchSaves = R"({
+  "vocab": "ui/1", "id": "watchSaves",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "state": { "leaving": { "init": false } },
+  "mutations": { "save": { "model": "sample", "action": "Lims_Attach", "body": { "obj": {} } } },
+  "watch": [ { "on": { "ref": "leaving" }, "do": [ { "run": "save" } ] } ],
+  "onClose": [ { "set": "leaving", "value": true } ],
+  "view": { "kind": "text", "text": "x" } })";
+
 /// A shell over the harness: it records what it is asked to navigate to, and decides the close guard by a script.
 class Shell final : public DocumentScreenHost {
 public:
@@ -140,6 +179,9 @@ public:
     void onNavigate(morph::ui::NavigateRequest const& request) override {
         as.push_back(request.as);
         DocumentScreenHost::onNavigate(request);
+        if (onAsked) {
+            onAsked();
+        }
     }
 
     void onScreenClosed(ScreenHandle& screen) override {
@@ -151,6 +193,8 @@ public:
 
     std::vector<std::pair<std::string, ParamMap>> navigated;
     std::vector<std::string> as;
+    /// Runs inside the request, for a host that shows the screen before it returns.
+    std::function<void()> onAsked;
     int closedThemselves = 0;
     int guarded = 0;
 
@@ -175,6 +219,10 @@ private:
             {"uploadDraft", loadOrFail(kUploadDraft, morph::ui::testing::corpusCatalog())},
             {"edged", loadOrFail(kEdged, morph::ui::testing::corpusCatalog())},
             {"opener", loadOrFail(kOpener, morph::ui::testing::corpusCatalog())},
+            {"chain", loadOrFail(kChain, morph::ui::testing::corpusCatalog())},
+            {"asker", loadOrFail(kAsker, morph::ui::testing::corpusCatalog())},
+            {"known", loadOrFail(kKnown, morph::ui::testing::corpusCatalog())},
+            {"watchSaves", loadOrFail(kWatchSaves, morph::ui::testing::corpusCatalog())},
             {"chooser", loadOrFail(kChooser, morph::ui::testing::corpusCatalog())}};
         DocumentScreenHostOptions made;
         made.documents = [](std::string_view id) -> std::shared_ptr<Document const> {
@@ -1092,4 +1140,168 @@ TEST_CASE("routeOf names a known screen's route, and refuses an unknown screen w
     auto const unknown = shell.routeOf("nothing", ParamMap{});
     REQUIRE_FALSE(unknown.has_value());
     CHECK(unknown.error() == "unknown screen `nothing`");
+}
+
+// Mutation: answer the newest open call of the screen's id (the second chooser's opener gets the first one's answer).
+TEST_CASE("Of two open instances of a screen, the one that returns answers its own call and closes", "[ui][host]") {
+    Harness harness;
+    Shell shell{harness, std::nullopt};
+    auto firstOpener = std::move(*shell.mount("opener", ParamMap{}));
+    harness.backend.click(harness.byTestId("Button", "pick"));
+    harness.settle();
+    auto firstChooser = std::move(*shell.mount(shell.navigated.at(0).first, shell.navigated.at(0).second));
+    harness.settle();
+    int const chooseFirst = harness.byTestId("Button", "choose");
+    auto secondOpener = std::move(*shell.mount("opener", ParamMap{}));
+    std::vector<int> picks;
+    for (int const button : harness.backend.all("Button")) {
+        if (harness.backend.prop(button, "testId") == "pick") {
+            picks.push_back(button);
+        }
+    }
+    REQUIRE(picks.size() == 2);
+    harness.backend.click(picks.back());
+    harness.settle();
+    REQUIRE(shell.navigated.size() == 2);
+    auto secondChooser = std::move(*shell.mount(shell.navigated.at(1).first, shell.navigated.at(1).second));
+    harness.settle();
+    harness.backend.click(chooseFirst);
+    harness.settle();
+    CHECK(firstOpener->title().get() == "apple");
+    CHECK(secondOpener->title().get() == "none");
+    CHECK(DocumentScreenHost::rootOf(*firstChooser) == nullptr);
+    CHECK(DocumentScreenHost::rootOf(*secondChooser) != nullptr);
+}
+
+// Mutation: close through the handle or the list entry read after the answer (AddressSanitizer reports the freed one;
+// without it the second question closes in place of the first).
+TEST_CASE("A result that opens the next question at once closes the screen that gave it", "[ui][host]") {
+    Harness harness;
+    Shell shell{harness, std::nullopt};
+    std::vector<std::unique_ptr<ScreenHandle>> shown;
+    bool replaces = false;
+    SECTION("beside the first") {}
+    SECTION("in place of the first") { replaces = true; }
+    shell.onAsked = [&] {
+        auto mounted = shell.mount(shell.navigated.back().first, shell.navigated.back().second);
+        REQUIRE(mounted.has_value());
+        if (replaces) {
+            shown.clear();
+        }
+        shown.push_back(std::move(*mounted));
+    };
+    auto const opener = std::move(*shell.mount("chain", ParamMap{}));
+    harness.settle();
+    harness.backend.click(harness.byTestId("Button", "ask"));
+    harness.settle();
+    REQUIRE(shell.navigated.size() == 1);
+    harness.backend.click(harness.byTestId("Button", "choose"));
+    harness.settle();
+    REQUIRE(shell.navigated.size() == 2);
+    ScreenHandle const& second = *shown.back();
+    REQUIRE(DocumentScreenHost::rootOf(second) != nullptr);
+    if (!replaces) {
+        CHECK(DocumentScreenHost::rootOf(*shown.front()) == nullptr);
+    }
+    harness.backend.click(harness.byTestId("Button", "choose"));
+    harness.settle();
+    CHECK(opener->title().get() == "apple");
+    CHECK(DocumentScreenHost::rootOf(second) == nullptr);
+}
+
+// Mutation: a return before the mount has adopted the call taken for one nobody asked for (the opener waits for ever
+// and the screen stays open).
+TEST_CASE("A screen that returns from its onMount answers its opener and closes", "[ui][host]") {
+    Harness harness;
+    Shell shell{harness, std::nullopt};
+    auto const opener = std::move(*shell.mount("asker", ParamMap{}));
+    harness.backend.click(harness.byTestId("Button", "ask"));
+    harness.settle();
+    REQUIRE(shell.navigated.size() == 1);
+    auto const known = std::move(*shell.mount(shell.navigated.front().first, shell.navigated.front().second));
+    harness.settle();
+    CHECK(opener->title().get() == "kiwi");
+    CHECK(DocumentScreenHost::rootOf(*known) == nullptr);
+    CHECK(shell.closedThemselves == 1);
+}
+
+// Mutation: a guard or a `saveFailed` called with nothing around it (the close it was asked for is never answered, and
+// every later one joins it).
+TEST_CASE("A close guard or a saveFailed that throws keeps the screen open and closable", "[ui][host][guard]") {
+    Harness harness;
+    int guarded = 0;
+    CloseChoice choice = CloseChoice::Discard;
+    bool throws = true;
+    Shell shell{harness,
+                [&](ScreenHandle&, std::function<void(CloseChoice)> const& choose) {
+                    ++guarded;
+                    if (throws) {
+                        throw std::runtime_error{"the question could not be shown"};
+                    }
+                    choose(choice);
+                },
+                [](ScreenHandle&) { throw std::runtime_error{"the notice could not be shown"}; }};
+    auto const draft = std::move(*shell.mount("draft", ParamMap{}));
+    harness.backend.click(harness.byTestId("Button", "edit"));
+    harness.settle();
+    Outcome first;
+    draft->requestClose(first.callback());
+    harness.settle();
+    CHECK(first.closed == false);
+    CHECK(first.calls == 1);
+    // The save fails, and so does telling of it.
+    throws = false;
+    choice = CloseChoice::Save;
+    Outcome second;
+    draft->requestClose(second.callback());
+    harness.settle();
+    harness.fail(harness.dispatcher.last("Lims_Attach"));
+    harness.settle();
+    CHECK(second.closed == false);
+    choice = CloseChoice::Discard;
+    Outcome third;
+    draft->requestClose(third.callback());
+    harness.settle();
+    CHECK(third.closed == true);
+    CHECK(guarded == 3);
+}
+
+// Mutation: answer the call and close at once when a drafted screen returns (the draft is gone and nobody was asked).
+TEST_CASE("A return from a screen that shows a draft asks the close guard first", "[ui][host][guard]") {
+    for (bool const discard : {false, true}) {
+        Harness harness;
+        Shell shell{harness, discard};
+        auto const opener = std::move(*shell.mount("opener", ParamMap{}));
+        harness.settle();
+        harness.backend.click(harness.byTestId("Button", "pick"));
+        harness.settle();
+        REQUIRE(shell.navigated.size() == 1);
+        auto const chooser = std::move(*shell.mount(shell.navigated[0].first, shell.navigated[0].second));
+        harness.settle();
+        REQUIRE(
+            shell.mountDraft(*chooser, loadOrFail(kChooserDraft, morph::ui::testing::corpusCatalog())).has_value());
+        harness.settle();
+        harness.backend.click(harness.byTestId("Button", "drafted"));
+        harness.settle();
+        CHECK(shell.guarded == 1);
+        CHECK(opener->title().get() == (discard ? "pear" : "none"));
+        CHECK((DocumentScreenHost::rootOf(*chooser) == nullptr) == discard);
+    }
+}
+
+// Mutation: close in the task posted when onClose's list ended, without reading `pending` again (the screen is gone
+// before the save its watch started has answered).
+TEST_CASE("A close waits for a mutation that a watch starts from onClose's change", "[ui][host]") {
+    Harness harness;
+    Shell shell{harness, std::nullopt};
+    auto const screen = std::move(*shell.mount("watchSaves", ParamMap{}));
+    harness.settle();
+    Outcome outcome;
+    screen->requestClose(outcome.callback());
+    harness.settle();
+    REQUIRE(harness.dispatcher.calls.size() == 1);
+    CHECK_FALSE(outcome.closed.has_value());
+    CHECK(DocumentScreenHost::rootOf(*screen) != nullptr);
+    harness.reply(0, "{}");
+    CHECK(outcome.closed == std::optional<bool>{true});
 }

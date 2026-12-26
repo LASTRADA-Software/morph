@@ -462,6 +462,8 @@ struct CarriedState {
         std::string after;
         /// @brief Whether it was hidden.
         bool hidden = false;
+        /// @brief Whether it was among the pinned columns: the pin counts it again once it is back.
+        bool pinned = false;
         /// @brief Its width, when one was set.
         std::optional<int> width;
         /// @brief Its display units: dimension to unit id, as stored.
@@ -503,6 +505,8 @@ struct StateDocument {
     std::optional<std::string> view;
     /// @brief What the caller's description lacks, written back as it was.
     CarriedState carried;
+    /// @brief Whether `view` names one of the shared views, and not the user's own of that name.
+    bool viewShared = false;
 };
 
 /// @brief One entry `fitState` dropped.
@@ -551,6 +555,8 @@ struct StoredState {
     std::optional<FilterSpec> filters;
     /// @brief The saved view's name.
     std::optional<std::string> view;
+    /// @brief `true` for a shared view; absent for the user's own.
+    std::optional<bool> viewShared;
 };
 
 /// @brief The version member alone, read before the rest.

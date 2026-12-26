@@ -71,6 +71,8 @@ struct HandlerBinding {
     std::string primary;   // shared bindings only — see shared_instances.md
     bool shared = false;
     bool probe = false;    // see BindSharing::Probe
+    std::optional<std::string> wanted;  // the key of an attach nobody waits for, not granted yet
+    std::uint64_t exchanging = 0;       // the id a bind in flight asks the backend to release
     InstanceCell currentId;  // an atomic id, 0 while unbound
 
     // The bind rule's state — see "Registration readiness" below.
@@ -90,6 +92,14 @@ re-create the instance on a backend. `contextKey` is an optional stable
 identity (e.g. account id) that travels in the `register` wire envelope for
 remote backends. `currentId` is the `ModelId` value the active backend
 assigned; 0 = unbound.
+
+`wanted` is the key of a standalone `attach` that has not been granted yet: its
+bind is in flight, or failed because the connection was down or the server was
+full or throttling. A switch or a reconnect binds that key instead of
+`primary`. A refusal of any other kind clears it, and the binding is bound again
+under the key it held. `exchanging` is the id a re-point asks the backend to
+give up; the reply to that re-point decides who releases it, so neither a switch
+nor the handler's destruction releases it as well.
 
 Every field is touched only on the bridge's owner, except `currentId`, which is
 an atomic so `isBound()` can be asked from any thread. The last five fields
@@ -128,6 +138,12 @@ the instance stays shared; a private binding re-binds with the private shape.
 A bind that settles before returning binds at once; one still in flight holds
 the binding's calls until it settles. A failed re-bind is recorded on its
 binding and rejects its held calls; the rest of the loop continues.
+
+**A call made before that task runs.** The ids the bindings hold belong to the
+connection that dropped, and the new connection is usable before the posted task
+gets its turn. Every verb that uses a binding therefore compares the backend's
+`reconnectCount()` with the count it last re-bound for, and does the re-bind
+first when it moved; the posted task then finds nothing left to do.
 
 **`registerHandler<Model>()`** creates a `HandlerBinding` with the default
 `ModelFactory::create<Model>()` factory and registers it on the active
@@ -348,6 +364,10 @@ Otherwise the switch commits:
   the switch keeps no orphan and a shared instance's attach count drops; a
   release that throws is ignored, since the switch has committed;
 - finally the calls each binding held are drained.
+
+A handler that a model's constructor makes on this bridge while the switch
+builds instances is part of the switch: it is bound on the outgoing backend and
+moves with the rest.
 
 Every backend in the tree settles a bind before returning except a
 `SynchronousBackendAdapter`, a `SocketBackend` and a `QtWebSocketBackend`,
@@ -707,6 +727,8 @@ A call made through a binding:
 | No bind in flight, bound | Dispatches now. |
 | A bind in flight | Holds the call; dispatches it on the owner when the bind succeeds. |
 | The bind it waited for failed | Rejects it with the bind's error. |
+| Unbound, and the last bind was refused because the server was full (`too many models`) or throttling (`rate limited`) | Issues the bind again and holds the call for its answer. |
+| Unbound after a failed re-bind of a key | A result-keyed action's first bind creates a new anonymous instance, which is neither journaled under the lost key nor keeps it. |
 | The handler is destroyed while the call is held | Rejects it with `HandlerDestroyedError`. |
 | The bridge is destroyed while the call is held | Rejects it with `BridgeDestroyedError`. |
 | A switch supersedes the attach or first bind the call itself issued | Rejects it with `BackendChangedError`. Calls merely held behind that bind resume against the new backend. |

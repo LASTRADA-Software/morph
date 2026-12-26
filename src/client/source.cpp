@@ -264,7 +264,12 @@ void Source::recordSchemas(std::string const& document) {
 void Source::loadSchemas(std::shared_ptr<bool> const& alive, std::function<void()> done) {
     _schemas.clear();
     _byModel.clear();
-    std::vector<std::string> const types = modelTypes();
+    _owedSchemas.clear();
+    fetchSchemasOf(alive, modelTypes(), std::move(done));
+}
+
+void Source::fetchSchemasOf(std::shared_ptr<bool> const& alive, std::vector<std::string> const& types,
+                            std::function<void()> done) {
     if (types.empty()) {
         done();
         return;
@@ -273,19 +278,22 @@ void Source::loadSchemas(std::shared_ptr<bool> const& alive, std::function<void(
     auto const pending = std::make_shared<std::size_t>(types.size());
     auto const finished = std::make_shared<std::function<void()>>(std::move(done));
     for (std::string const& type : types) {
-        fetchSchemas(type,
-                     [this, type, alive, pending, finished](std::expected<std::string, std::string> const& document) {
-                         if (!*alive) {
-                             return;
-                         }
-                         if (document) {
-                             recordSchemas(*document);
-                         }
-                         _byModel.insert_or_assign(type, document);
-                         if (--*pending == 0) {
-                             (*finished)();
-                         }
-                     });
+        fetchSchemas(type, [this, type, alive, pending, finished,
+                            generation = _generation](std::expected<std::string, std::string> const& document) {
+            if (!*alive || generation != _generation) {
+                return;
+            }
+            if (document) {
+                recordSchemas(*document);
+                _owedSchemas.erase(type);
+            } else {
+                _owedSchemas.insert(type);
+            }
+            _byModel.insert_or_assign(type, document);
+            if (--*pending == 0) {
+                (*finished)();
+            }
+        });
     }
 }
 
@@ -387,9 +395,10 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
 void Source::reload(std::shared_ptr<bool> const& alive,
                     std::function<void(std::expected<void, ui::ConnectError>)> done) {
     ui::UiClient const client{_exchange, clientHello(), _store};
-    client.open(_session, [this, alive,
+    client.open(_session, [this, alive, generation = _generation,
                            done = std::move(done)](std::expected<ui::LoadedBundle, ui::ConnectError> opened) mutable {
-        if (!*alive) {
+        // One of a session replaced meanwhile is dropped: that session's own reload answers for it.
+        if (!*alive || generation != _generation) {
             return;
         }
         if (!opened) {
@@ -397,12 +406,17 @@ void Source::reload(std::shared_ptr<bool> const& alive,
             return;
         }
         _loaded = std::move(*opened);
-        loadSchemas(alive, [this, alive, done = std::move(done)]() mutable {
-            if (!*alive) {
+        if (std::exchange(_helloRefused, false)) {
+            // This handshake was accepted where the connection's own was refused: nothing is left to try again.
+            _helloAgain = {};
+            tellConnected();
+        }
+        loadSchemas(alive, [this, alive, generation, done = std::move(done)]() mutable {
+            if (!*alive || generation != _generation) {
                 return;
             }
-            loadTexts(alive, [this, alive, done = std::move(done)] {
-                if (*alive) {
+            loadTexts(alive, [this, alive, generation, done = std::move(done)] {
+                if (*alive && generation == _generation) {
                     *_current = CurrentCatalog{.facts = _loaded->catalog.facts(), .schemas = _schemas};
                     ++_catalogLoads;
                     done({});
@@ -485,32 +499,35 @@ void Source::poll(std::function<void(std::vector<std::string> changed)> changed)
     }
     _polling = true;
     ui::UiClient const client{_exchange, clientHello(), _store};
-    client.poll(_session, _loaded->hello.digest,
-                [this, alive = _alive, changed = std::move(changed)](
-                    std::expected<std::optional<ui::LoadedBundle>, ui::ConnectError> polled) mutable {
-                    if (!*alive) {
+    client.poll(
+        _session, _loaded->hello.digest,
+        [this, alive = _alive, generation = _generation, changed = std::move(changed)](
+            std::expected<std::optional<ui::LoadedBundle>, ui::ConnectError> polled) mutable {
+            if (!*alive) {
+                return;
+            }
+            _polling = false;
+            // An unreachable server and an unchanged digest are both tried again by the next poll.
+            // The answer to a poll of a session replaced meanwhile is that session's catalog: dropped.
+            if (!polled || !polled->has_value() || generation != _generation) {
+                return;
+            }
+            std::vector<std::string> ids = ui::changedDocuments(_loaded->manifest, (*polled)->manifest);
+            _loaded = std::move(**polled);
+            loadSchemas(
+                alive, [this, alive, generation, ids = std::move(ids), changed = std::move(changed)]() mutable {
+                    if (!*alive || generation != _generation) {
                         return;
                     }
-                    _polling = false;
-                    // An unreachable server and an unchanged digest are both tried again by the next poll.
-                    if (!polled || !polled->has_value()) {
-                        return;
-                    }
-                    std::vector<std::string> ids = ui::changedDocuments(_loaded->manifest, (*polled)->manifest);
-                    _loaded = std::move(**polled);
-                    loadSchemas(alive, [this, alive, ids = std::move(ids), changed = std::move(changed)]() mutable {
-                        if (!*alive) {
-                            return;
+                    loadTexts(alive, [this, alive, generation, ids = std::move(ids), changed = std::move(changed)] {
+                        if (*alive && generation == _generation) {
+                            *_current = CurrentCatalog{.facts = _loaded->catalog.facts(), .schemas = _schemas};
+                            ++_catalogLoads;
+                            changed(ids);
                         }
-                        loadTexts(alive, [this, alive, ids = std::move(ids), changed = std::move(changed)] {
-                            if (*alive) {
-                                *_current = CurrentCatalog{.facts = _loaded->catalog.facts(), .schemas = _schemas};
-                                ++_catalogLoads;
-                                changed(ids);
-                            }
-                        });
                     });
                 });
+        });
 }
 
 void Source::signIn(std::string principal, std::string token, std::function<void(bool)> done) {
@@ -520,6 +537,8 @@ void Source::signIn(std::string principal, std::string token, std::function<void
     }
     _session.principal = std::move(principal);
     _session.token = std::move(token);
+    ++_generation;
+    _owedReload = {};
     if (_bridge) {
         _bridge->setDefaultSession(_session);
     }
@@ -527,8 +546,38 @@ void Source::signIn(std::string principal, std::string token, std::function<void
         done(false);
         return;
     }
-    reload(_alive, [done = std::move(done)](std::expected<void, ui::ConnectError> const& loaded) {
+    reloadSession(std::move(done));
+}
+
+void Source::reloadSession(std::function<void(bool)> done) {
+    reload(_alive, [this, done = std::move(done)](std::expected<void, ui::ConnectError> const& loaded) {
+        if (!loaded) {
+            _owedReload = done;
+        }
         done(loaded.has_value());
+    });
+}
+
+void Source::refreshPermitted(std::function<void()> done) {
+    if (!_exchange || !_alive || !_loaded || std::exchange(_permittedAsked, true)) {
+        return;
+    }
+    wire::Envelope request;
+    request.kind = std::string{ui::kCatalogKind};
+    request.session = _session;
+    _exchange(std::move(request), [this, alive = _alive, generation = _generation,
+                                   done = std::move(done)](ui::ExchangeReply const& reply) {
+        if (!*alive) {
+            return;
+        }
+        _permittedAsked = false;
+        if (!reply || reply->kind != "ok" || generation != _generation || !_loaded) {
+            return;
+        }
+        if (auto read = ui::parseCatalogReply(reply->body)) {
+            _loaded->catalog.permitted = std::move(read->permitted);
+            done();
+        }
     });
 }
 
@@ -537,14 +586,29 @@ void Source::signOut(std::function<void(bool)> done) { signIn(signedOutPrincipal
 void Source::connected() {
     ++_connects;
     _helloAgain = {};
+    _helloRefused = false;
     // The first connect's `ui-hello` is the one `open` filed, and its answer loads the first bundle; every later
     // connect is a new connection, which negotiates events again. Only the handshake: the documents did not change
     // because the connection dropped.
-    if (_loaded && _exchange) {
+    if (_alive && _exchange && _owedReload) {
+        // The session changed while its bundle could not be loaded: its own handshake, documents and texts, and the
+        // caller told as after any session change.
+        reloadSession(std::exchange(_owedReload, {}));
+    } else if (_loaded && _exchange) {
         sayHello(kHelloAgainFirst, false);
         // Texts whose request did not arrive are asked for again on the new connection.
         if (_alive && _textsLocale.empty()) {
             reloadTexts();
+        }
+        // So are schemas: a form over one of their actions reads them when it mounts next.
+        if (_alive && !_owedSchemas.empty()) {
+            std::vector<std::string> const types{_owedSchemas.begin(), _owedSchemas.end()};
+            fetchSchemasOf(_alive, types, [this, alive = _alive, generation = _generation] {
+                if (*alive && generation == _generation && _loaded) {
+                    *_current = CurrentCatalog{.facts = _loaded->catalog.facts(), .schemas = _schemas};
+                    ++_catalogLoads;
+                }
+            });
         }
     }
     // The listeners re-watch and refetch. Posted, not run here: a transport posts the bridge's reconnect handler to
@@ -568,7 +632,8 @@ void Source::sayHello(std::chrono::milliseconds wait, bool again) {
             return;
         }
         if (reply->kind == "ok") {
-            if (again) {
+            // One accepted meanwhile, a sign-in's, has told them already.
+            if (std::exchange(_helloRefused, false) && again) {
                 tellConnected();
             }
             return;
@@ -577,6 +642,7 @@ void Source::sayHello(std::chrono::milliseconds wait, bool again) {
             log::logWarn("[client] the server refused the handshake of a new connection, so it sends no changes: {}",
                          reply->message);
         }
+        _helloRefused = true;
         if (_scheduler != nullptr) {
             _helloAgain = _scheduler->after(wait, [this, alive, connect, wait] {
                 if (auto const live = alive.lock(); live && *live && connect == _connects && _exchange) {
@@ -642,6 +708,9 @@ void Source::close() {
     _polling = false;
     _timeout = {};
     _helloAgain = {};
+    _owedReload = {};
+    _owedSchemas.clear();
+    _permittedAsked = false;
     // The dispatcher and the bridge before what the concrete source made: the bridge's backend may run on it.
     _replay.reset();
     _queue.reset();

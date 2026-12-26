@@ -67,7 +67,7 @@ TEST_CASE("cov fixed grid: copying selected cells copies them under their column
     h.settle();
     h.backend.press(table, "Ctrl+C");
     h.settle();
-    CHECK(h.backend.clipboardText() == "4\tnone");
+    CHECK(h.backend.clipboardText() == "4\tnone\n");
 }
 
 TEST_CASE("cov fixed grid: the counts of edited cells and rows", "[ui][grid][fixed][cov]") {

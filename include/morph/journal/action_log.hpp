@@ -162,6 +162,13 @@ struct LogEntry {
     ///        committed, `"committed"` for a throw after. Empty for an ordinary action and for a procedure that
     ///        succeeded or threw before its commit point.
     std::string commit;
+
+    /// @brief Whether the action was executed in process, from the caller's own object.
+    ///
+    /// Such an action passes no wire gate: its quantities keep the precision the caller gave them. `replay()`
+    /// decodes the entry without those gates too, so the rebuilt model gets the values the live one got. An older
+    /// line has no such key and reads as `false`.
+    bool inProcess = false;
 };
 
 /// @brief Thrown by `toJson`/`fromJson` when `LogEntry` (de)serialisation fails.

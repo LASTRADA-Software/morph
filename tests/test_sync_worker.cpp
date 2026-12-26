@@ -804,3 +804,27 @@ TEST_CASE("morph::offline::SyncWorker: run() called from the app delivers its re
     CHECK_FALSE(deliveredOnOwner.load());
     CHECK(result.successful == 1);
 }
+
+// Mutation: replay an item whose budget is spent (it is applied after the host was told it is lost).
+TEST_CASE("morph::offline::SyncWorker: an item that could not be removed after its last attempt is not replayed again",
+          "[sync][exception]") {
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    ThrowingQueue queue{ThrowingVerb::markDoneOnDeadLetter};
+    (void)queue.enqueue("item");
+    queue.items.front().attempts = 4;
+    int replays = 0;
+    int lost = 0;
+    morph::offline::SyncWorker worker{morph::testing::inlineOwner(), queue,
+                                      [&replays](const std::string&) {
+                                          ++replays;
+                                          return replays > 1;
+                                      },
+                                      [&lost](const morph::offline::QueueItem&) { ++lost; }};
+    CHECK_THROWS(morph::testing::awaitAnswer([&](morph::exec::IExecutor& reply) { return worker.run(reply); }));
+    queue.verb = ThrowingVerb::setAttemptsOnReject;  // the removal works now
+    auto const result = morph::testing::awaitAnswer([&](morph::exec::IExecutor& reply) { return worker.run(reply); });
+    CHECK(replays == 1);
+    CHECK(result.successful == 0);
+    CHECK(result.deadLettered == 1);
+    CHECK(lost == 2);
+}

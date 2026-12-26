@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -17,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ui_interpreter_support.hpp"
@@ -242,6 +244,20 @@ constexpr std::string_view kPicker = R"({
   "vocab": "ui/1", "id": "picker", "title": "Picker",
   "view": { "kind": "button", "testId": "answer", "label": "answer", "onClick": [ { "return": 42 } ] } })";
 
+/// A screen that asks the picker for a value, and opens the picker again with the answer it got.
+constexpr std::string_view kAskTwice = R"({
+  "vocab": "ui/1", "id": "asktwice", "title": "Ask twice",
+  "view": { "kind": "button", "testId": "askAgain", "label": "ask",
+            "onClick": { "navigate": "picker", "onResult": [ { "navigate": "picker" } ] } } })";
+
+/// A blank record, which its own button replaces with a named one before the button's list has ended.
+constexpr std::string_view kBlank = R"({
+  "vocab": "ui/1", "id": "blank", "title": "Blank", "params": { "recordId": "int?" },
+  "identity": { "ref": "recordId" }, "state": { "count": { "init": 0 } },
+  "view": { "kind": "button", "testId": "make", "label": "make",
+            "onClick": [ { "navigate": "blank", "params": { "obj": { "recordId": 5 } } },
+                         { "set": "count", "value": 1 }, { "notify": "made" } ] } })";
+
 /// The application's side of the host: it counts the `return`s no call answered.
 class Application final : public morph::ui::InterpreterHost {
 public:
@@ -329,6 +345,8 @@ private:
             {"ghostend", loadOrFail(kGhostEnd, morph::ui::testing::corpusCatalog())},
             {"menued", loadOrFail(kMenued, morph::ui::testing::corpusCatalog())},
             {"tooled", loadOrFail(kTooled, morph::ui::testing::corpusCatalog())},
+            {"asktwice", loadOrFail(kAskTwice, morph::ui::testing::corpusCatalog())},
+            {"blank", loadOrFail(kBlank, morph::ui::testing::corpusCatalog())},
             {"asker", loadOrFail(kAsker, morph::ui::testing::corpusCatalog())},
             {"picker", loadOrFail(kPicker, morph::ui::testing::corpusCatalog())}};
         DocumentScreenHostOptions made;
@@ -351,7 +369,8 @@ private:
 
 WorkspaceOptions catalog() {
     return WorkspaceOptions{.screens = [](std::string_view id) {
-        return WorkspaceScreen{.singleton = id == "home" || id == "picker", .reuseEmpty = id == "draft"};
+        return WorkspaceScreen{.singleton = id == "home" || id == "picker",
+                               .reuseEmpty = id == "draft" || id == "blank"};
     }};
 }
 
@@ -431,6 +450,34 @@ TEST_CASE("workspace: every page scrolls a screen that keeps its content height"
     for (int const page : pages) {
         CHECK(harness.backend.prop(page, "scrollable") == "true");
     }
+}
+
+// Mutation: `showTabs` never focusing the page it shows (the focus goes with the hidden page, so the next chord
+// reaches no widget of the workspace), or focusing it after every activation (a click elsewhere loses the focus).
+TEST_CASE("workspace: after a chord changes the tab the focus is on the page now shown", "[ui][workspace]") {
+    Harness harness;
+    Host host{harness, std::nullopt};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    REQUIRE(shell.open("note", note(1)).has_value());
+    REQUIRE(shell.open("note", note(2)).has_value());
+    REQUIRE(shell.open("note", note(3)).has_value());
+    harness.settle();
+    int const bar = harness.backend.idOf(shell.root());
+    std::vector<int> const pages = harness.backend.children(bar);
+    REQUIRE(pages.size() == 3U);
+    int const before = harness.backend.focused();
+    shell.activate(0);
+    harness.settle();
+    CHECK(harness.backend.focused() == before);
+
+    REQUIRE(harness.backend.press(bar, "Ctrl+Tab"));
+    harness.settle();
+    REQUIRE(shell.active() == 2U);
+    CHECK(harness.backend.focused() == pages.at(2));
+    REQUIRE(harness.backend.press(bar, "Ctrl+W"));
+    harness.settle();
+    REQUIRE(shell.active() == 0U);
+    CHECK(harness.backend.focused() == pages.at(0));
 }
 
 // Mutation: never replace a placeholder (the draft is stacked as a second tab).
@@ -1669,4 +1716,119 @@ TEST_CASE("workspace: a badge that takes a hidden badge's place shows its own ic
     CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "text") == "Draft");
     CHECK(harness.backend.prop(harness.byTestId("Badge", "head_status_0"), "icon") == "edit");
     CHECK_FALSE(harness.backend.find("Badge", "testId", "head_status_1").has_value());
+}
+
+// Mutation: let the tab a screen has just returned from answer the open of the same screen (its closing tab is
+// focused and then goes, so no picker is open).
+TEST_CASE("workspace: an answer that opens the screen it came from again opens it", "[ui][workspace]") {
+    Harness harness;
+    Application application;
+    Host host{harness, std::nullopt, &application};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    host.shell = &shell;
+    REQUIRE(shell.open("asktwice", {}) == 0U);
+    harness.settle();
+    harness.backend.click(harness.byTestId("Button", "askAgain"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 2);
+    harness.backend.click(harness.byTestId("Button", "answer"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 2);
+    CHECK(shell.tabs()[1].screenId == "picker");
+    CHECK(shell.active() == 1U);
+    // The second one answers no call, and is there to be used.
+    harness.backend.click(harness.byTestId("Button", "answer"));
+    harness.settle();
+    CHECK(application.returned == std::vector<std::string>{"picker"});
+}
+
+// Mutation: destroy the replaced placeholder inside the open (the rest of its button's list runs on a screen that is
+// gone: `made` is not notified, or the run reads freed memory).
+TEST_CASE("workspace: a blank screen that opens its own replacement runs its list to the end", "[ui][workspace]") {
+    Harness harness;
+    Application application;
+    Host host{harness, std::nullopt, &application};
+    Workspace shell{harness.runtime, harness.backend, host, catalog()};
+    host.shell = &shell;
+    REQUIRE(shell.open("blank", {}) == 0U);
+    harness.settle();
+    harness.backend.click(harness.byTestId("Button", "make"));
+    harness.settle();
+    REQUIRE(shell.tabs().size() == 1);
+    CHECK(shell.tabs()[0].identity == Value{std::int64_t{5}});
+    CHECK(application.notified == std::vector<std::string>{"made"});
+}
+
+// Mutation: let what `onRecord` throws leave the close (the call throws, and `done` is never called).
+TEST_CASE("workspace model: an onRecord that throws leaves the opens and closes as they were", "[ui][workspace]") {
+    Harness harness;
+    Host host{harness, std::nullopt};
+    WorkspaceModelOptions options{catalog(), {}, {}};
+    options.mountPage = [&host](WorkspaceTabId, std::string_view id, ParamMap const& params) {
+        return host.mount(id, params);
+    };
+    int records = 0;
+    options.onRecord = [&records](std::vector<std::string> const&) {
+        ++records;
+        throw std::runtime_error{"disk full"};
+    };
+    WorkspaceModel model{harness.runtime, host, std::move(options)};
+    REQUIRE(model.open("home", {}).has_value());
+    auto const second = model.open("note", note(3));
+    REQUIRE(second.has_value());
+    harness.settle();
+    std::optional<bool> closed;
+    model.close(*second, [&closed](bool done) { closed = done; });
+    harness.settle();
+    CHECK(closed == std::optional<bool>{true});
+    CHECK(model.order().size() == 1);
+    CHECK(model.active().get() == model.order().front());
+    CHECK(records >= 3);
+}
+
+// Mutations: `setHeadPlacement` leaving the open pages as they were; the head row put above the shell's chrome, or
+// left at the end of the page; a page without a head given an empty row.
+TEST_CASE("workspace: a head placement changed later moves every open page's head", "[ui][workspace]") {
+    using morph::ui::HeadPlacement;
+    Harness harness;
+    Host host{harness, std::nullopt};
+    bool const withChrome = GENERATE(false, true);
+    CAPTURE(withChrome);
+    WorkspaceOptions options = catalog();
+    if (withChrome) {
+        options.chrome = [](morph::ui::WorkspaceTabId, std::string_view) -> morph::ui::Node {
+            morph::ui::Text text{.text = "chrome"};
+            text.common.testId = "chrome";
+            return morph::ui::text(std::move(text));
+        };
+    }
+    Workspace shell{harness.runtime, harness.backend, host, std::move(options)};
+    REQUIRE(shell.open("home", {}) == 0U);
+    REQUIRE(shell.open("headed", {}) == 1U);
+    harness.settle();
+    // What each page holds, in order, by test id.
+    auto const pages = [&] {
+        std::vector<std::vector<std::string>> held;
+        for (int const slot : harness.backend.all("Slot")) {
+            std::vector<std::string>& ids = held.emplace_back();
+            for (int const child : harness.backend.children(slot)) {
+                ids.push_back(harness.backend.prop(child, "testId"));
+            }
+        }
+        return held;
+    };
+    using Pages = std::vector<std::vector<std::string>>;
+    Pages const inPage = withChrome ? Pages{{"chrome", "head_block", "home"}, {"chrome", "head_block", "body"}}
+                                    : Pages{{"head_block", "home"}, {"head_block", "body"}};
+    REQUIRE(pages() == inPage);
+
+    shell.setHeadPlacement(HeadPlacement::External);
+    harness.settle();
+    CHECK(pages() == (withChrome ? Pages{{"chrome", "home"}, {"chrome", "body"}} : Pages{{"home"}, {"body"}}));
+
+    shell.setHeadPlacement(HeadPlacement::InPage);
+    shell.setHeadPlacement(HeadPlacement::InPage);  // the same place again changes nothing
+    harness.settle();
+    CHECK(pages() == inPage);
+    CHECK(harness.text("head_subtitle") == "Editing");
 }

@@ -66,8 +66,7 @@ struct HeadParts {
     /// @brief The eyebrow, muted, the line a host draws above the title; hidden while the head has none.
     Node eyebrow;
     /// @brief The subtitle, muted, then the badges, on one wrapping line: beside one another while they fit, and
-    /// wrapped
-    ///        under one another where they do not.
+    ///        wrapped under one another where they do not.
     Node lead;
     /// @brief The tools, the actions and the head's own menu, in one row. While the lead's placement is `end`, the
     ///        lead sits in it between the tools and the actions.
@@ -202,13 +201,13 @@ public:
     /// @param done Called once with whether each of them closed; may be empty.
     void closeSaved(std::function<void(bool)> done) { _model->closeSaved(std::move(done)); }
 
-    /// @brief How many open tabs hold unsaved changes.
+    /// @brief How many open tabs, dialogs and drawers hold unsaved changes.
     /// @return The count.
-    [[nodiscard]] std::size_t dirtyTabs() const { return _model->dirtyTabs(); }
+    [[nodiscard]] std::size_t dirtyTabs() const;
 
-    /// @brief Closes the tabs that hold unsaved changes without asking: what a change of scope does once the person
-    ///        agreed to discard the work.
-    void closeDirtyTabs() { _model->forceCloseDirtyTabs(); }
+    /// @brief Closes the dialogs and drawers, newest first, and then the tabs that hold unsaved changes without
+    ///        asking: what a change of scope does once the person agreed to discard the work.
+    void closeDirtyTabs();
 
     /// @brief The active tab's index.
     /// @return It, or `std::nullopt` while no tab is open.
@@ -218,6 +217,10 @@ public:
     /// @param index The tab's index.
     /// @return Its handle, valid while the tab is open; null past the end.
     [[nodiscard]] ScreenHandle* handleOf(std::size_t index) const noexcept;
+
+    /// @brief Moves the head rows of the open tabs, and of those opened from now on, to @p place.
+    /// @param place Where they are drawn; with `External` the host mounts `headPartsForActive()` itself.
+    void setHeadPlacement(HeadPlacement place);
 
     /// @brief The active tab's screen handle.
     /// @return It, or null while no tab is open.
@@ -489,6 +492,9 @@ private:
     std::map<std::uint64_t, std::unique_ptr<Page>> _pages;
     // The pages in the bar's order.
     std::vector<WorkspaceTabId> _shownOrder;
+    /// The tab `showTabs` last showed, and whether the focus goes to the page of the next one it shows.
+    std::optional<WorkspaceTabId> _shownTab;
+    bool _focusFollows = false;
     std::unique_ptr<WorkspaceModel> _model;
     // The overlays, oldest first; declared after the model, so they go before the tabs they were opened from.
     std::vector<std::unique_ptr<Overlay>> _overlays;

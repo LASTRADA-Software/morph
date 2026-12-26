@@ -167,10 +167,11 @@ void CellEdits::commitRow(RowEditRequest request) {
     }
 }
 
-void CellEdits::setDraft(RowId const& row, std::string_view column, std::string text,
-                         std::optional<std::string> error) {
+void CellEdits::setDraft(RowId const& row, std::string_view column, std::string text, std::optional<std::string> error,
+                         std::optional<std::size_t> unit) {
     CellState& cell = _cells[row][std::string{column}];
     cell.draft = std::move(text);
+    cell.unit = unit.value_or(cell.unit);
     cell.settled = false;
     if (error) {
         _errors[row].insert_or_assign(std::string{column}, std::move(*error));
@@ -189,6 +190,7 @@ void CellEdits::clearDraft(RowId const& row, std::string_view column) {
         if (auto const cell = found->second.find(column); cell != found->second.end()) {
             cell->second.draft.reset();
             cell->second.settled = false;
+            cell->second.unit = 0;
             if (!cell->second.modified) {
                 found->second.erase(cell);
             }
@@ -204,7 +206,8 @@ HeldDraft CellEdits::heldDraft(RowId const& row, std::string_view column) const 
     CellState const* const cell = cellOf(row, column);
     return HeldDraft{.draft = cell == nullptr ? std::nullopt : cell->draft,
                      .settled = cell != nullptr && cell->settled,
-                     .error = error(row, column)};
+                     .error = error(row, column),
+                     .unit = cell == nullptr ? 0 : cell->unit};
 }
 
 void CellEdits::restoreDraft(RowId const& row, std::string_view column, HeldDraft held) {
@@ -214,12 +217,22 @@ void CellEdits::restoreDraft(RowId const& row, std::string_view column, HeldDraf
         CellState& cell = _cells[row][std::string{column}];
         cell.draft = std::move(held.draft);
         cell.settled = held.settled;
+        cell.unit = held.unit;
     }
     if (held.error) {
         _errors[row].insert_or_assign(std::string{column}, std::move(*held.error));
     } else {
         eraseError(row, column);
     }
+}
+
+CellEdits::Landing CellEdits::landing(RowId const& row, std::string_view column) const {
+    auto const found = _landings.find(row);
+    if (found == _landings.end()) {
+        return {};
+    }
+    auto const cell = found->second.find(column);
+    return cell == found->second.end() ? Landing{} : cell->second;
 }
 
 bool CellEdits::modified(RowId const& row, std::string_view column) const {
@@ -245,6 +258,7 @@ void CellEdits::rowFetched(RowId const& row) {
             continue;
         }
         cell->second.modified = false;
+        ++_landings[row][cell->first].count;
         if (cell->second.settled) {
             cell->second.draft.reset();
             cell->second.settled = false;
@@ -259,6 +273,7 @@ void CellEdits::rowFetched(RowId const& row) {
 void CellEdits::rowAbsent(RowId const& row) {
     _cells.erase(row);
     _errors.erase(row);
+    _landings.erase(row);
     auto const found = _rowQueues.find(row);
     if (found == _rowQueues.end()) {
         return;
@@ -306,6 +321,16 @@ void CellEdits::moveRow(RowId const& from, RowId const& destination) {
         auto& target = _errors[destination];
         for (auto& [column, message] : moved) {
             target.try_emplace(column, std::move(message));
+        }
+    }
+    if (auto const found = _landings.find(from); found != _landings.end()) {
+        auto moved = std::move(found->second);
+        _landings.erase(found);
+        auto& target = _landings[destination];
+        for (auto& [column, landing] : moved) {
+            Landing& onto = target[column];
+            landing.count += onto.count;
+            onto = std::move(landing);
         }
     }
     if (auto const found = _rowQueues.find(from); found != _rowQueues.end()) {
@@ -486,7 +511,8 @@ void CellEdits::startRow(RowId const& row) {
                }));
 }
 
-void CellEdits::landErrors(RowEditRequest const& request, std::vector<FieldError> const& errors) {
+void CellEdits::landErrors(RowEditRequest const& request, std::vector<std::optional<std::string>> const& drafts,
+                           std::vector<FieldError> const& errors) {
     auto const nameOf = [](EditCell const& cell) -> std::string const& {
         return cell.member.empty() ? cell.column : cell.member;
     };
@@ -508,20 +534,48 @@ void CellEdits::landErrors(RowEditRequest const& request, std::vector<FieldError
             general = error.message;
         }
     }
-    for (EditCell const& cell : request.cells) {
+    for (std::size_t at = 0; at < request.cells.size(); ++at) {
+        EditCell const& cell = request.cells.at(at);
         if (dropped(cell.column)) {
             continue;
         }
-        if (auto const found = landed.find(cell.column); found != landed.end()) {
-            _errors[request.row].insert_or_assign(cell.column, found->second);
-        } else if (general) {
-            _errors[request.row].insert_or_assign(cell.column, *general);
+        auto const found = landed.find(cell.column);
+        std::optional<std::string> const& refused = _landings[request.row][cell.column].refused =
+            found != landed.end() ? std::optional{found->second} : general;
+        if (at < drafts.size() && draft(request.row, cell.column) != drafts.at(at)) {
+            continue;
+        }
+        if (refused) {
+            _errors[request.row].insert_or_assign(cell.column, *refused);
         } else {
             eraseError(request.row, cell.column);
         }
     }
 }
 
+void CellEdits::landSaved(RowId const& row, std::string const& column, std::optional<std::string> const& sent) {
+    if (dropped(column)) {
+        return;
+    }
+    CellState& state = _cells[row][column];
+    bool const same = sent.has_value() && state.draft == sent;
+    // The success answers the draft that was sent: a newer draft typed since keeps its own error.
+    if (!state.draft || same) {
+        eraseError(row, column);
+    }
+    state.modified = true;
+    state.settled = same;
+}
+
+void CellEdits::columnsSaved(RowId const& row, std::vector<std::string> const& columns) {
+    auto const queue = _rowQueues.find(row);
+    if (queue == _rowQueues.end() || queue->second.empty()) {
+        return;
+    }
+    std::ranges::copy(columns, std::back_inserter(queue->second.front().saved));
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): a reply's outcomes for one row, each cell settled in order
 void CellEdits::settleRow(std::uint64_t flightId, std::expected<void, std::vector<FieldError>> outcome) {
     auto queue = _rowQueues.begin();
     auto flight = std::deque<RowFlight>::iterator{};
@@ -541,25 +595,32 @@ void CellEdits::settleRow(std::uint64_t flightId, std::expected<void, std::vecto
         _rowQueues.erase(queue);
     }
     if (!settled.discard) {
+        for (EditCell const& cell : settled.request.cells) {
+            Landing& landing = _landings[row][cell.column];
+            ++landing.count;
+            landing.saved = outcome.has_value() || std::ranges::contains(settled.saved, cell.column);
+            landing.refused.reset();
+        }
         if (outcome) {
             for (std::size_t at = 0; at < settled.request.cells.size(); ++at) {
-                EditCell const& cell = settled.request.cells.at(at);
-                if (dropped(cell.column)) {
-                    continue;
-                }
-                CellState& state = _cells[row][cell.column];
-                bool const sent = at < settled.drafts.size() && state.draft == settled.drafts.at(at);
-                // The success answers the draft that was sent: a newer draft typed since keeps its own error.
-                if (!state.draft || sent) {
-                    eraseError(row, cell.column);
-                }
-                state.modified = true;
-                state.settled = state.draft.has_value() && sent;
+                landSaved(row, settled.request.cells.at(at).column,
+                          at < settled.drafts.size() ? settled.drafts.at(at) : std::nullopt);
             }
         } else {
-            RowEditRequest landing = settled.request;
-            landing.row = row;
-            landErrors(landing, outcome.error());
+            RowEditRequest landing{.row = row, .cells = {}};
+            std::vector<std::optional<std::string>> drafts;
+            for (std::size_t at = 0; at < settled.request.cells.size(); ++at) {
+                EditCell const& cell = settled.request.cells.at(at);
+                std::optional<std::string> const sent =
+                    at < settled.drafts.size() ? settled.drafts.at(at) : std::nullopt;
+                if (std::ranges::contains(settled.saved, cell.column)) {
+                    landSaved(row, cell.column, sent);
+                    continue;
+                }
+                landing.cells.push_back(cell);
+                drafts.push_back(sent);
+            }
+            landErrors(landing, drafts, outcome.error());
         }
     }
     auto const alive = _alive.token();

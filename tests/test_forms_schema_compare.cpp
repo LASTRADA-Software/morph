@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 // File-scope with external linkage: glaze's reflection needs it.
@@ -893,7 +894,7 @@ TEST_CASE("compareSchemas: a recursive definition inside an unknown keyword is c
           "[forms][schema-compare]") {
     auto const make = [](std::string_view leafType) {
         return leafWithDefs(R"({"type":"string","foo":{"$ref":"#/$defs/T"}})",
-                            R"("T":{"x":{"$ref":"#/$defs/T"},"y":")" + std::string{leafType} + R"("}})");
+                            R"("T":{"x":{"$ref":"#/$defs/T"},"y":")" + std::string{leafType} + R"("})");
     };
     expectNone(make("p"), make("p"));
     expectChanges(make("p"), make("q"), Direction::Input,
@@ -917,7 +918,7 @@ TEST_CASE("compareSchemas: a chain of references is followed, to a bounded depth
     auto const chain = [](std::string_view type) {
         return leafWithDefs(
             R"({"$ref":"#/$defs/A"})",
-            R"("A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/C"},"C":{"type":")" + std::string{type} + R"("}})");
+            R"("A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/C"},"C":{"type":")" + std::string{type} + R"("})");
     };
     expectNone(chain("integer"), chain("integer"));
     expectChanges(chain("integer"), chain("string"), Direction::Input,
@@ -1155,7 +1156,7 @@ TEST_CASE("compareSchemas: a union that appears or disappears retypes the node",
 TEST_CASE("compareSchemas: a union alternative is titled through its reference", "[forms][schema-compare]") {
     auto const make = [](std::string_view type) {
         return leafWithDefs(R"({"anyOf":[{"$ref":"#/$defs/A"},{"title":"B","type":"integer"}]})",
-                            R"("A":{"title":"A","type":")" + std::string{type} + R"("}})");
+                            R"("A":{"title":"A","type":")" + std::string{type} + R"("})");
     };
     expectNone(make("string"), make("string"));
     expectChanges(make("string"), make("boolean"), Direction::Input,
@@ -1439,6 +1440,14 @@ TEST_CASE("compareSchemas: malformed input names which side is at fault", "[form
     }
 }
 
+// Mutation: drop the check of the text's open brackets (the schema is compared without what was cut off).
+TEST_CASE("compareSchemas: a schema cut short is refused", "[forms][schema-compare]") {
+    auto const good = object(prop("a", R"({"type":"string"})"));
+    auto const refused = compareSchemas(good.substr(0, good.size() - 1), good, Direction::Input);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == "the old schema is not JSON: the text ends inside an object or array");
+}
+
 TEST_CASE("compareSchemas: a root is an object schema by its properties, its type or its reference",
           "[forms][schema-compare]") {
     auto const* const properties = R"({"properties":{"a":{"type":"string"}}})";
@@ -1578,4 +1587,25 @@ TEST_CASE("compareSchemas: a map's value schema behind a reference is walked, no
     CHECK(input.front().pointer == "/a/additionalProperties/m");
     CHECK(input.front().breaking);
     CHECK(changes(make("integer"), make("integer"), SchemaDirection::Input).empty());
+}
+
+// Mutation: compare the parent's `type` list of two unions (each change of an alternative is `Retyped`, breaking both
+// ways, and nothing inside the union is reported).
+TEST_CASE("compareSchemas: a std::variant that gains an alternative of another JSON type is widened",
+          "[forms][schema-compare]") {
+    auto const two = glz::write_json_schema<std::variant<std::int64_t, std::string>>();
+    auto const three = glz::write_json_schema<std::variant<std::int64_t, std::string, bool>>();
+    REQUIRE(two.has_value());
+    REQUIRE(three.has_value());
+    for (auto const direction : {SchemaDirection::Input, SchemaDirection::Output}) {
+        bool const output = direction == SchemaDirection::Output;
+        auto const gained = changes(object(prop("a", *two)), object(prop("a", *three)), direction);
+        REQUIRE(gained.size() == 1);
+        CHECK(gained.front().kind == SchemaChangeKind::Widened);
+        CHECK(gained.front().breaking == output);
+        auto const lost = changes(object(prop("a", *three)), object(prop("a", *two)), direction);
+        REQUIRE(lost.size() == 1);
+        CHECK(lost.front().kind == SchemaChangeKind::Narrowed);
+        CHECK(lost.front().breaking == !output);
+    }
 }

@@ -86,8 +86,17 @@ EM_JS(void, morph_browser_pick, (int request, char const* accept, int multiple),
     input.style.display = "none";
     input.addEventListener("change", async () => {
         for (const file of input.files) {
+            // Skipped before it is read: no heap holds it beside the copy the program keeps.
+            if (file.size > 0x7fffffff) {
+                console.warn("morph: " + file.name + " is too large to open");
+                continue;
+            }
             const data = new Uint8Array(await file.arrayBuffer());
             const copy = _malloc(data.length > 0 ? data.length : 1);
+            if (copy === 0) {
+                console.warn("morph: there is no memory to open " + file.name);
+                continue;
+            }
             HEAPU8.set(data, copy);
             const name = stringToNewUTF8(file.name);
             const type = stringToNewUTF8(file.type);

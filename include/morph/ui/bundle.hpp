@@ -694,7 +694,7 @@ template <typename T>
 /// @brief Reads a `ui-file` request body.
 ///
 /// Refused: a body longer than `kMaxFileRequestBytes`, text that is not JSON or nests too deep, a must-understand
-/// key, or an `op` that is not `begin`, `chunk`, `end` or `read`.
+/// key, or an `op` that is not `begin`, `chunk`, `end`, `abort` or `read`.
 /// @param text The request body.
 /// @return The request, or why it was refused.
 [[nodiscard]] inline std::expected<FileRequest, std::string> parseFileRequest(std::string_view text) {
@@ -706,8 +706,9 @@ template <typename T>
     if (!request) {
         return std::unexpected(std::move(request.error()));
     }
-    if (request->op != "begin" && request->op != "chunk" && request->op != "end" && request->op != "read") {
-        return std::unexpected("the ui-file request's op is not begin, chunk, end or read");
+    if (request->op != "begin" && request->op != "chunk" && request->op != "end" && request->op != "read" &&
+        request->op != "abort") {
+        return std::unexpected("the ui-file request's op is not begin, chunk, end, abort or read");
     }
     return request;
 }

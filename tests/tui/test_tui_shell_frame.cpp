@@ -298,7 +298,7 @@ TEST_CASE("tui shell frame: the declared parts are drawn, each usable on the ter
         return std::ranges::any_of(rows, [&text](std::string const& row) { return row.contains(text); });
     };
     CHECK(shown("Koeln · EUR"));
-    CHECK(shown("Search samples (Ctrl K)"));
+    CHECK(shown("Search samples (Ctrl+K)"));
     CHECK(shown("Approvals"));
     CHECK(shown("7"));
     CHECK(shown("Anna Meyer · Lab director"));

@@ -19,6 +19,8 @@
 #include <utility>
 #include <variant>
 
+#include "tui/chord.hpp"
+
 namespace morph::tui::detail {
 
 using ::core::tui::EventResult;
@@ -164,7 +166,9 @@ void Session::handle(::core::tui::InputEvent const& event) {
     ::core::async::ExecutorScope const scope{_executor->coreExecutor()};
     try {
         if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
-            handleKey(*key, event);
+            // The number pad's Enter, arrows and editing keys do what the main ones do.
+            ::core::tui::KeyEvent const pressed = mainKey(*key);
+            handleKey(pressed, ::core::tui::InputEvent{pressed});
         } else {
             static_cast<void>(_screen->dispatchEvent(event));
             if (std::holds_alternative<::core::tui::ResizeEvent>(event)) {

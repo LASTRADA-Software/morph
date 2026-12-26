@@ -524,8 +524,8 @@ QtObject {
     // theme that restyles `bar` restyles it too and one that declares `toolbarJoined` replaces these alone.
     readonly property MorphScheme ownToolbarJoinedScheme: ShownScheme {
         high: false
-        contrast: theme.ownBarScheme
-        own: theme.ownBarScheme
+        contrast: theme.styledBarScheme
+        own: theme.styledBarScheme
     }
     // The sheet of a document page: every role a literal, so none comes from the theme and a dark theme does not put
     // light colours on white. A theme may replace it by name.
@@ -624,40 +624,77 @@ QtObject {
         chart3: high ? contrast.chart3 : own.chart3
         chart4: high ? contrast.chart4 : own.chart4
     }
+    // The built-in surfaces as the theme in force styles them: applyTheme writes these, and one it does not name is the
+    // built-in one (`restoreSurface`).
+    readonly property MorphScheme styledPageScheme: ShownScheme {
+        high: false
+        contrast: theme.ownPageScheme
+        own: theme.ownPageScheme
+    }
+    readonly property MorphScheme styledCardScheme: ShownScheme {
+        high: false
+        contrast: theme.ownCardScheme
+        own: theme.ownCardScheme
+    }
+    readonly property MorphScheme styledSidebarScheme: ShownScheme {
+        high: false
+        contrast: theme.ownSidebarScheme
+        own: theme.ownSidebarScheme
+    }
+    readonly property MorphScheme styledToolbarScheme: ShownScheme {
+        high: false
+        contrast: theme.ownToolbarScheme
+        own: theme.ownToolbarScheme
+    }
+    readonly property MorphScheme styledBarScheme: ShownScheme {
+        high: false
+        contrast: theme.ownBarScheme
+        own: theme.ownBarScheme
+    }
+    readonly property MorphScheme styledToolbarJoinedScheme: ShownScheme {
+        high: false
+        contrast: theme.ownToolbarJoinedScheme
+        own: theme.ownToolbarJoinedScheme
+    }
+    readonly property MorphScheme styledPaperScheme: ShownScheme {
+        high: false
+        contrast: theme.ownPaperScheme
+        own: theme.ownPaperScheme
+    }
     readonly property MorphScheme pageScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownPageScheme
+        own: theme.styledPageScheme
     }
     readonly property MorphScheme cardScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownCardScheme
+        own: theme.styledCardScheme
     }
     readonly property MorphScheme sidebarScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownSidebarScheme
+        own: theme.styledSidebarScheme
     }
     readonly property MorphScheme toolbarScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownToolbarScheme
+        own: theme.styledToolbarScheme
     }
     readonly property MorphScheme barScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownBarScheme
+        own: theme.styledBarScheme
     }
     readonly property MorphScheme toolbarJoinedScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownToolbarJoinedScheme
+        own: theme.styledToolbarJoinedScheme
     }
     readonly property MorphScheme paperScheme: ShownScheme {
         high: theme.highContrast
         contrast: theme.themeScheme
-        own: theme.ownPaperScheme
+        own: theme.styledPaperScheme
     }
     // The schemes of the surfaces a theme declares besides the built-in ones, by name: what the theme wrote, and what
     // widgets hold.
@@ -711,23 +748,38 @@ QtObject {
         case "":
             return themeScheme
         case "page":
-            return ownPageScheme
+            return styledPageScheme
         case "card":
-            return ownCardScheme
+            return styledCardScheme
         case "sidebar":
-            return ownSidebarScheme
+            return styledSidebarScheme
         case "toolbar":
-            return ownToolbarScheme
+            return styledToolbarScheme
         case "bar":
-            return ownBarScheme
+            return styledBarScheme
         case "toolbarJoined":
-            return ownToolbarJoinedScheme
+            return styledToolbarJoinedScheme
         case "paper":
-            return ownPaperScheme
+            return styledPaperScheme
         default:
             if (!(name in extraOwnSchemes))
                 extraOwnSchemes[name] = schemeComponent.createObject(theme)
             return extraOwnSchemes[name]
+        }
+    }
+
+    // The surfaces the theme in force styles, by name.
+    property var styledSurfaces: []
+    // Gives a surface a theme styled its unstyled colours again: a built-in one its own, any other the theme's.
+    function restoreSurface(name) {
+        const builtIn = {"page": ownPageScheme, "card": ownCardScheme, "sidebar": ownSidebarScheme,
+                         "toolbar": ownToolbarScheme, "bar": ownBarScheme, "toolbarJoined": ownToolbarJoinedScheme,
+                         "paper": ownPaperScheme}
+        const source = name in builtIn ? builtIn[name] : themeScheme
+        const styled = ownScheme(name)
+        for (const role of Object.keys(source)) {
+            if (role !== "objectName" && typeof source[role] !== "function")
+                styled[role] = Qt.binding(() => source[role])
         }
     }
 
@@ -738,7 +790,7 @@ QtObject {
 
     // Whether a surface name is one the theme draws a background for.
     function draws(name: string): bool {
-        return name === "page" || name === "card" || name === "sidebar" || name === "toolbar" || name === "toolbarJoined" || name === "paper" || name === "bar" || (name in extraOwnSchemes)
+        return name === "page" || name === "card" || name === "sidebar" || name === "toolbar" || name === "toolbarJoined" || name === "paper" || name === "bar" || styledSurfaces.indexOf(name) >= 0
     }
 
     // A text role's colour: Normal, Muted, Heading, Error, Success.
@@ -769,6 +821,14 @@ QtObject {
         default:
             return neutral
         }
+    }
+
+    // Where a view of `view` pixels at `offset` scrolls to so that `size` pixels from `at` on are in it, as little as it
+    // takes. What is longer than the view cannot be: it stays where it is while a part of it shows, else its start does.
+    function revealedAt(offset: real, view: real, at: real, size: real): real {
+        if (size > view)
+            return at < offset + view && at + size > offset ? offset : at
+        return at < offset ? at : at + size > offset + view ? at + size - view : offset
     }
 
     // The mono face's character advance: the width unit of a monospace column, whose characters are each this wide.

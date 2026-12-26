@@ -599,6 +599,7 @@ private:
         // The aliases from this token to a value that is no alias, through its longest reference: what bounds a
         // chain, whichever of its tokens resolved first.
         std::size_t hops = 0;
+        std::size_t copied = 0;
         if (auto const* const text = std::get_if<std::string>(&token.value.data)) {
             if (auto const target = aliasOf(*text)) {
                 std::string const targetPath{*target};
@@ -611,12 +612,12 @@ private:
                     return "the " + token.type + " token `" + path + "` aliases the " + resolved.type + " token `" +
                            targetPath + "`";
                 }
-                if (auto reason = checkCopy(path, targetPath, 0)) {
+                if (auto reason = checkCopy(path, targetPath, 0, 0)) {
                     return reason;
                 }
                 token = Token{.type = resolved.type, .value = resolved.value};
             }
-        } else if (auto reason = replaceAliases(path, token.value, hops, 0)) {
+        } else if (auto reason = replaceAliases(path, token.value, hops, 0, copied)) {
             return reason;
         }
         if (hops > kMaxAliasChain) {
@@ -667,11 +668,14 @@ private:
 
     // Refuses a copy of @p target's resolved value at @p depth inside @p path's value that would take the resolved
     // theme past kMaxResolvedNodes or a value past kMaxJsonDepth: checked before the copy is made.
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the copy's place, then what is copied, as replaceAliases.
+    // @p copied is how many nodes the token being resolved already holds copies of, which `_total` counts only once
+    // the token is done.
+    // NOLINTBEGIN(bugprone-easily-swappable-parameters): the copy's place, then what is copied, as replaceAliases
     [[nodiscard]] std::optional<std::string> checkCopy(std::string const& path, std::string const& target,
-                                                       std::size_t depth) const {
+                                                       std::size_t depth, std::size_t copied) const {
+        // NOLINTEND(bugprone-easily-swappable-parameters)
         Size const& size = _sizes.at(target);
-        if (_total + size.nodes > kMaxResolvedNodes) {
+        if (_total + copied + size.nodes > kMaxResolvedNodes) {
             return tooBig(path);
         }
         if (depth + size.depth > kMaxJsonDepth) {
@@ -690,34 +694,36 @@ private:
     }
 
     /// Replaces each alias inside a composite value with its target's resolved value; @p hops becomes the most
-    /// aliases any of them leads through. @p depth is how deep @p value sits in the token's value.
+    /// aliases any of them leads through. @p depth is how deep @p value sits in the token's value, and @p copied
+    /// counts the nodes copied into it.
     // NOLINTNEXTLINE(misc-no-recursion): a composite value is walked member by member, bounded by kMaxJsonDepth.
     [[nodiscard]] std::optional<std::string> replaceAliases(std::string const& path, Json& value, std::size_t& hops,
-                                                            std::size_t depth) {
+                                                            std::size_t depth, std::size_t& copied) {
         if (auto const* const text = std::get_if<std::string>(&value.data)) {
             if (auto const target = aliasOf(*text)) {
                 std::string const targetPath{*target};
                 if (auto reason = resolve(targetPath)) {
                     return reason;
                 }
-                if (auto reason = checkCopy(path, targetPath, depth)) {
+                if (auto reason = checkCopy(path, targetPath, depth, copied)) {
                     return reason;
                 }
                 hops = std::max(hops, 1 + _hops.at(targetPath));
                 value = _done.at(targetPath).value;
+                copied += _sizes.at(targetPath).nodes;
             }
             return std::nullopt;
         }
         if (auto* const array = std::get_if<Json::array_t>(&value.data)) {
             for (Json& item : *array) {
-                if (auto reason = replaceAliases(path, item, hops, depth + 1)) {
+                if (auto reason = replaceAliases(path, item, hops, depth + 1, copied)) {
                     return reason;
                 }
             }
         } else if (auto* const object = std::get_if<Json::object_t>(&value.data)) {
             for (auto& [name, member] : *object) {
                 static_cast<void>(name);
-                if (auto reason = replaceAliases(path, member, hops, depth + 1)) {
+                if (auto reason = replaceAliases(path, member, hops, depth + 1, copied)) {
                     return reason;
                 }
             }

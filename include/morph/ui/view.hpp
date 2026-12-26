@@ -541,6 +541,10 @@ struct MenuEntry {
     /// @brief Whether the entry is a label that is not a command: drawn as muted text, exposed as static text, never
     ///        chosen or opened. Its other fields are empty.
     bool heading = false;
+    /// @brief The entry's place in the list this one was made from, which stays the same while others are hidden or
+    ///        shown: a backend keeps an open menu's highlight and submenu on their entries by it. `nullopt` when the
+    ///        maker of the list gives none; the entry's index stands for it then.
+    std::optional<std::size_t> place;
 
     /// @brief Memberwise equality, submenus included.
     /// @return Whether every field matches.
@@ -1197,6 +1201,9 @@ struct Tabs {
 struct Dialog {
     /// @brief Whether it is shown.
     Prop<bool> open;
+    /// @brief Counts the openings, tracked: content mounted for one opening is mounted anew for another, also when
+    ///        the overlay was closed and opened again before its closing was drawn. Null when `open` alone says it.
+    std::function<std::uint64_t()> opening;
     /// @brief The title.
     Prop<std::string> title;
     /// @brief A line under the title, in the head, that describes the dialog and is its accessible description;
@@ -1554,8 +1561,7 @@ struct AccentedCell {
 };
 
 /// @brief What marks one cell of an editable table: read-only, changed since the record was loaded, not encoding,
-/// being
-///        saved, or being recomputed.
+///        being saved, or being recomputed.
 struct CellMarks {
     /// @brief The cell takes no edit: drawn on the theme's read-only cell surface.
     bool readOnly = false;
@@ -1906,6 +1912,9 @@ struct Table {
     std::optional<Prop<std::optional<CellRef>>> editing;
     /// @brief Builds the editor of the cell `editing` names.
     std::function<Node(CellRef const&)> editor;
+    /// @brief What was typed on the cell as its editor opened, asked once per opening: a date input takes it as its
+    ///        first typed text. Null or empty for an editor that shows the value it has.
+    std::function<std::string()> editorTyped;
     /// @brief Called with each chord of `keyChords` pressed while focus is in the table; the outcome says whether the
     ///        table took it, or whether focus leaves the table along the focus chain.
     std::function<KeyOutcome(std::string const& chord)> onKey;
@@ -1920,8 +1929,7 @@ struct Table {
     ///        table over a `TableSource` only.
     std::optional<Prop<std::optional<CellRange>>> cellSelection;
     /// @brief Called, while `cellSelection` is engaged, with the rectangle the user selected: a drag from cell to
-    /// cell,
-    ///        a `Shift`+click, a row header's click or a column header's selection gesture.
+    ///        cell, a `Shift`+click, a row header's click or a column header's selection gesture.
     std::function<void(std::optional<CellRange>)> onCellSelect;
 };
 
@@ -2490,6 +2498,9 @@ struct EmptyState {
 struct Drawer {
     /// @brief Whether it is shown.
     Prop<bool> open;
+    /// @brief Counts the openings, tracked: content mounted for one opening is mounted anew for another, also when
+    ///        the overlay was closed and opened again before its closing was drawn. Null when `open` alone says it.
+    std::function<std::uint64_t()> opening;
     /// @brief The title.
     Prop<std::string> title;
     /// @brief A line under the title, as a dialog's.
@@ -2621,6 +2632,9 @@ struct Custom {
     std::string name;
     /// @brief The built-in nodes shown in its place; never null.
     Node fallback;
+    /// @brief Called with `true` when the fallback is mounted because the backend has no such component, and with
+    ///        `false` when it is unmounted; never while the component itself is drawn. Empty when nothing asks.
+    std::function<void(bool shown)> onFallback;
     /// @brief The props a loaded component is given, bound as any other property is.
     std::vector<CustomProp> props;
     /// @brief The lowest version of a host component that will do.
@@ -3100,6 +3114,9 @@ struct TableOptions {
     std::optional<Prop<std::optional<CellRef>>> editing;
     /// @brief Builds the editor of the cell `editing` names.
     std::function<Node(CellRef const&)> editor;
+    /// @brief What was typed on the cell as its editor opened, asked once per opening: a date input takes it as its
+    ///        first typed text. Null or empty for an editor that shows the value it has.
+    std::function<std::string()> editorTyped;
     /// @brief Called with each chord of `keyChords` pressed while focus is in the table.
     std::function<KeyOutcome(std::string const& chord)> onKey;
     /// @brief The chords `onKey` takes.
@@ -3243,6 +3260,7 @@ template <typename RowT>
     spec.onFocusOut = std::move(options.onFocusOut);
     spec.editing = std::move(options.editing);
     spec.editor = std::move(options.editor);
+    spec.editorTyped = std::move(options.editorTyped);
     spec.onKey = std::move(options.onKey);
     spec.keyChords = std::move(options.keyChords);
     spec.onText = std::move(options.onText);
@@ -3310,6 +3328,7 @@ template <typename RowT>
     spec.onFocusOut = std::move(options.onFocusOut);
     spec.editing = std::move(options.editing);
     spec.editor = std::move(options.editor);
+    spec.editorTyped = std::move(options.editorTyped);
     spec.onKey = std::move(options.onKey);
     spec.keyChords = std::move(options.keyChords);
     spec.onText = std::move(options.onText);

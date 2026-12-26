@@ -55,6 +55,8 @@
 #include <utility>
 #include <vector>
 
+#include "../ui/shown_failure.hpp"
+
 namespace morph::client {
 
 namespace {
@@ -164,21 +166,89 @@ std::optional<std::filesystem::path> pickedPath(ui::Value const& file) {
     return std::nullopt;
 }
 
+/// How many files of one name the downloads directory takes.
+constexpr std::size_t kMaxDownloadCopies = 10000;
+
+/// @p leaf as a name Windows takes for a file: `:` would name a stream of another file, the other reserved characters
+/// and a device's name no file at all, and a trailing dot or space is dropped from the name.
+[[nodiscard]] std::string windowsLeaf(std::string leaf) {
+    for (char& character : leaf) {
+        if (static_cast<unsigned char>(character) < 0x20U || std::string_view{"<>:\"/\\|?*"}.contains(character)) {
+            character = '_';
+        }
+    }
+    while (!leaf.empty() && (leaf.back() == '.' || leaf.back() == ' ')) {
+        leaf.pop_back();
+    }
+    std::string stem = leaf.substr(0, leaf.find('.'));
+    std::ranges::transform(stem, stem.begin(), [](char character) {
+        return character >= 'a' && character <= 'z' ? static_cast<char>(character - 'a' + 'A') : character;
+    });
+    bool const numbered = stem.size() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) &&
+                          stem.back() >= '0' && stem.back() <= '9';
+    if (numbered || stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL") {
+        leaf.insert(0, "_");
+    }
+    return leaf;
+}
+
+/// Whether a file's name is held to what Windows takes.
+#ifdef _WIN32
+constexpr bool kWindowsNames = true;
+#else
+constexpr bool kWindowsNames = false;
+#endif
+
 /// Writes @p bytes under the suggested name, else @p own, in @p directory, and answers the saved path. Only the name's
-/// last component is kept: a file never lands outside the downloads directory.
+/// last component is kept: a file never lands outside the downloads directory. A file already there stays: the new one
+/// gets the first free name, "report (1).csv" beside "report.csv". The bytes are written beside it first, so a write
+/// that fails leaves nothing under a name that reads as the download.
 std::expected<ui::Value, std::string> save(std::filesystem::path const& directory, std::string const& suggested,
                                            // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): names, then bytes.
                                            std::string const& own, std::string const& bytes) {
-    auto const leaf = pathFromUtf8(suggested.empty() ? own : suggested).filename();
+    std::string const& name = suggested.empty() ? own : suggested;
+    // The last component first: the characters replaced must not hide a separator.
+    auto const leaf = kWindowsNames ? pathFromUtf8(windowsLeaf(name.substr(name.find_last_of("/\\") + 1)))
+                                    : pathFromUtf8(name).filename();
     auto const target = directory / (leaf.empty() ? std::filesystem::path{"download"} : leaf);
-    std::ofstream out{target, std::ios::binary};
-    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    // The last bytes reach the file only when the stream is flushed: a full disk or a lost share fails there.
-    out.close();
-    if (!out) {
-        return std::unexpected("cannot write " + utf8Of(target));
+    std::error_code error;
+    std::filesystem::path partial;
+    for (std::size_t at = 0; at == 0 || std::filesystem::exists(partial, error); ++at) {
+        partial = directory / (".morph-download-" + std::to_string(at) + ".part");
     }
-    return ui::Value{utf8Of(target)};
+    {
+        std::ofstream out{partial, std::ios::binary};
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        // The last bytes reach the file only when the stream is flushed: a full disk or a lost share fails there.
+        out.close();
+        if (!out) {
+            std::filesystem::remove(partial, error);
+            return std::unexpected("cannot write " + utf8Of(target));
+        }
+    }
+    std::filesystem::path chosen = target;
+    for (std::size_t copy = 1; copy <= kMaxDownloadCopies; ++copy) {
+        // A hard link is refused when the name is taken, so two saves at once never share one.
+        std::filesystem::create_hard_link(partial, chosen, error);
+        std::error_code taken;
+        if (error && !std::filesystem::exists(std::filesystem::symlink_status(chosen, taken))) {
+            // A file system without hard links: the name was free a moment ago.
+            std::filesystem::rename(partial, chosen, error);
+        }
+        if (!error) {
+            std::filesystem::remove(partial, taken);
+            return ui::Value{utf8Of(chosen)};
+        }
+        if (!std::filesystem::exists(std::filesystem::symlink_status(chosen, taken))) {
+            break;
+        }
+        std::filesystem::path numbered = target.stem();
+        numbered += " (" + std::to_string(copy) + ")";
+        numbered += target.extension();
+        chosen = directory / numbered;
+    }
+    std::filesystem::remove(partial, error);
+    return std::unexpected("cannot write " + utf8Of(target));
 }
 
 /// Reads the regular file at @p path whole; a folder, a device or a read that ends early is refused.
@@ -260,11 +330,15 @@ public:
             return;
         }
         _listening = true;
-        source.onConnected([this, alive = std::weak_ptr<bool>{_alive}] {
+        _connections = source.connections();
+        source.onConnected([this, &source, alive = std::weak_ptr<bool>{_alive}] {
             if (auto const live = alive.lock(); live != nullptr && *live && _session) {
                 _session->reconnected();
             }
-            if (auto const live = alive.lock(); live != nullptr && *live && _chat) {
+            // A turn runs on its connection: it ends with that, and not with a handshake accepted late.
+            bool const replaced = _connections != source.connections();
+            _connections = source.connections();
+            if (auto const live = alive.lock(); live != nullptr && *live && _chat && replaced) {
                 _chat->reconnected();
             }
             if (auto const live = alive.lock(); live != nullptr && *live && _customSync) {
@@ -361,7 +435,7 @@ public:
                 reloadThen(true, [this, signedIn = std::move(signedIn)](auto done) mutable {
                     // What the chat showed belongs to the session being replaced.
                     if (_chat) {
-                        _chat->forget();
+                        _chat->handOver();
                     }
                     _source->signIn(std::move(signedIn.principal), std::move(signedIn.token), std::move(done));
                 });
@@ -369,6 +443,13 @@ public:
             [this] { signOut(); }, [this](std::string const& text) { problem(text); });
         _application->setBrowserFiles(_options.browserFiles);
         _application->setBrowserSaver(_options.browserSaver);
+        _application->setPermissionsSink([this, alive = std::weak_ptr<bool>{_alive}] {
+            _source->refreshPermitted([this, alive] {
+                if (auto const live = alive.lock(); live != nullptr && *live) {
+                    showPermitted();
+                }
+            });
+        });
         _application->setLocaleSink([this, alive = std::weak_ptr<bool>{_alive}](std::string const& locale) {
             auto const live = alive.lock();
             if (live == nullptr || !*live) {
@@ -456,6 +537,8 @@ public:
         _source->setLocale(locale, [this, alive = std::weak_ptr<bool>{_alive}] {
             if (auto const live = alive.lock(); live != nullptr && *live && _session) {
                 installCatalogues();
+                // What the frame wrote itself, not through `t`, is written again in the texts that came.
+                relabel();
             }
         });
     }
@@ -479,6 +562,9 @@ public:
         }
         showActiveTitle();
         showToursMenu();
+        if (_customChrome) {
+            _customChrome->controller().titlesChanged();
+        }
     }
 
     /// Writes the client's platform, its source's backend name and its connection state into the session before the
@@ -600,7 +686,7 @@ private:
             // Posted: the button that asked is a widget of the explorer's tab.
             _context->executor().post([this, alive = std::weak_ptr<bool>{_alive}, screenId] {
                 if (auto const live = alive.lock(); live != nullptr && *live) {
-                    mount(screenId, {});
+                    mountFromFrame(screenId, {});
                 }
             });
         };
@@ -621,20 +707,16 @@ private:
     // instances are released under the session that owns them; from a posted task, since the screen that signed out
     // may still be running its commands.
     void signOut() {
-        // Ends the chat first, while the session still proves who is asking: the server cannot see a sign-out. It is
-        // ended whatever the last probe said, since a refused probe leaves the conversations in this client.
-        if (_chat) {
-            _chat->end([this, alive = std::weak_ptr<bool>{_alive}] {
-                if (auto const live = alive.lock(); live != nullptr && *live) {
-                    finishSignOut();
-                }
-            });
+        if (std::exchange(_signingOut, true)) {
             return;
         }
-        finishSignOut();
-    }
-
-    void finishSignOut() {
+        // Ends the chat first: the request carries the session it was sent under, which proves who is asking, since
+        // the server cannot see a sign-out. It is ended whatever the last probe said, since a refused probe leaves the
+        // conversations in this client. Its answer is not waited for: without a connection it may never come, and
+        // what the document does next belongs to the session after this one.
+        if (_chat) {
+            _chat->end({});
+        }
         reloadThen(false, [this](auto done) {
             _context->executor().post([this, alive = std::weak_ptr<bool>{_alive}, done = std::move(done)] {
                 if (auto const live = alive.lock(); live != nullptr && *live) {
@@ -646,6 +728,8 @@ private:
                     resetParts();
                     _badges.reset();
                     _appRoot.reset();
+                    // What the screens fetched since the sign-out began is the old session's too.
+                    _session->clear();
                     _source->signOut(done);
                 }
             });
@@ -707,7 +791,7 @@ private:
         frame.navigator.onOpen = [this](std::string const& screenId) {
             // Posted: the navigator's button is a widget of the frame, which a mount may rebuild.
             _context->executor().post([this, alive = std::weak_ptr<bool>{_alive}, screenId] {
-                if (auto const live = alive.lock(); live != nullptr && *live) {
+                if (auto const live = alive.lock(); live != nullptr && *live && !_reloading) {
                     if (ui::isCustomScreenId(screenId) && _customChrome) {
                         _customChrome->openCustom(screenId, {});
                     } else {
@@ -801,6 +885,7 @@ private:
 
     // What the custom screens chrome works with: the host, the bundle's documents and catalog, the navigator's
     // titles, this shell's way of opening a tab, and its toast.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): builds the chrome's options, one small handler each
     ui::CustomScreenChromeOptions customChromeOptions() {
         ui::CustomScreenChromeOptions options;
         options.runtime = &_context->runtime();
@@ -845,9 +930,23 @@ private:
                 _frame->showToast(text, tone);
             }
         };
+        options.navigations = [this] { return _navigations; };
+        // A screen that took a tab's place is what the address names now, as one a navigation opened is.
+        options.onOpenedInPlace = [this](ui::WorkspaceTabId tab) {
+            ++_navigations;
+            if (_workspace == nullptr || _workspace->model().active().peek() != tab) {
+                return;
+            }
+            ui::ScreenHandle const* const handle = _workspace->model().handleOf(tab);
+            std::optional<std::string> const screen =
+                handle == nullptr ? std::nullopt : ui::DocumentScreenHost::screenIdOf(*handle);
+            if (screen) {
+                showRoute(*screen, activeParams().value_or(ui::ParamMap{}));
+            }
+        };
         options.onListChanged = [this] {
             if (_frame != nullptr && _customChrome != nullptr) {
-                _frame->navigator().setCustom(_customChrome->navigatorEntries());
+                _frame->navigator().setCustom(_customChrome->navigatorEntries(), _customChrome->navigatorNote());
             }
         };
         return options;
@@ -859,6 +958,10 @@ private:
         if (!_chat) {
             _chat = std::make_unique<ui::chat::ChatClient>(
                 _source->exchange(), [this] { return _source->currentSession(); }, [this] { chatChanged(); });
+            _chat->onUndelivered([this] {
+                return ui::detail::shownInternalFailure(std::string{ui::kUndelivered}, _session->formatting());
+            });
+            _chat->onConnection([this] { return _source->connections(); });
             _chat->onDraft(
                 [this](ui::chat::ChatClient::DraftProposal const& proposal) { mountProposedDraft(proposal); });
             if (_options.dictation) {
@@ -899,11 +1002,13 @@ private:
     }
 
     // The draft the active tab holds, for a turn's context; nothing for no draft, or one the server would refuse as
-    // over its bound.
-    [[nodiscard]] std::optional<std::string> chatDraft() const {
+    // over its bound, which the conversation then says.
+    [[nodiscard]] std::optional<std::string> chatDraft() {
         std::optional<ui::WorkspaceTabId> const tab = _workspace ? _workspace->model().active().peek() : std::nullopt;
         std::optional<std::string> draft = tab && _customChrome ? _customChrome->draftOf(*tab) : std::nullopt;
-        if (draft && draft->size() > ui::chat::ChatLimits{}.maxDraftBytes) {
+        if (draft && draft->size() > _chat->maxDraftBytes()) {
+            _chat->note(
+                "The draft on this screen is too long to send, so the assistant sees the screen as it is saved.");
             return std::nullopt;
         }
         return draft;
@@ -1117,6 +1222,14 @@ private:
             view.groups.push_back(group(ui::shellText("morph.shell.toursGeneral", format), offered.general));
         }
         _frame->setTours(std::move(view));
+        // The first tour the server adds brings the top bar, which has no place for a screen's head: the heads move
+        // into the pages, where an application with tours of its own has them from the start.
+        if (!_headInPage && _workspace && _frame->barParts()) {
+            _headInPage = true;
+            resetHead();
+            _workspace->setHeadPlacement(ui::HeadPlacement::InPageTitled);
+            showActiveHead();
+        }
     }
 
     // Ends a running tour, then drops the frame's controller, its card and its menu: before the frame, the workspace
@@ -1198,7 +1311,7 @@ private:
     void openTarget(ui::ShellPartsModel::Target const& target) {
         _context->executor().post([this, alive = std::weak_ptr<bool>{_alive}, target] {
             if (auto const live = alive.lock(); live != nullptr && *live) {
-                mount(target.screen, target.params);
+                mountFromFrame(target.screen, target.params);
             }
         });
     }
@@ -1208,13 +1321,14 @@ private:
     void openTargets(std::vector<ui::ShellPartsModel::Target> const& targets) {
         _context->executor().post([this, alive = std::weak_ptr<bool>{_alive}, targets] {
             auto const live = alive.lock();
-            if (live == nullptr || !*live) {
+            if (live == nullptr || !*live || _reloading) {
                 return;
             }
+            // The first hit that opened: a refused one leaves the tab before it active.
             std::optional<std::size_t> first;
             for (ui::ShellPartsModel::Target const& target : targets) {
-                mount(target.screen, target.params);
-                if (!first && _workspace) {
+                bool const opened = mountOrTell(target.screen, target.params).has_value();
+                if (!first && opened && _workspace) {
                     first = _workspace->active();
                 }
             }
@@ -1496,6 +1610,7 @@ private:
         if (std::optional<ui::NavigateRequest> const dropped = std::exchange(_pending, std::nullopt)) {
             settle(*dropped);
         }
+        // NOLINTNEXTLINE(readability-function-cognitive-complexity): as the function around it
         change([this, signingIn, alive = std::weak_ptr<bool>{_alive}](bool loaded) {
             // Posted, even when the reload answered at once: the document that signed in may still ask to navigate
             // in the same handler, and that navigation is what this mounts.
@@ -1505,6 +1620,7 @@ private:
                     return;
                 }
                 _reloading = false;
+                _signingOut = false;
                 if (!loaded || _source->bundle() == nullptr) {
                     show("The session changed, and its screens could not be loaded.");
                     return;
@@ -1516,7 +1632,12 @@ private:
                 _signedIn = signingIn;
                 // A screen that signed in in place stays when it is still listed and the new session has no screen
                 // of its own to start on; the frame is rebuilt for the new catalog either way, so it is reopened.
-                std::string const kept = activeScreen();
+                std::string const kept = signingIn ? activeScreen() : std::string{};
+                ui::ScreenHandle const* const keptHandle =
+                    signingIn && _workspace ? _workspace->activeHandle() : nullptr;
+                ui::ParamMap const keptParams =
+                    keptHandle == nullptr ? ui::ParamMap{}
+                                          : ui::DocumentScreenHost::paramsOf(*keptHandle).value_or(ui::ParamMap{});
                 buildFrame();
                 // The route the page was opened with, which the signed-out catalog did not list, is tried once more
                 // with the new session's, before a navigation the sign-in asked for: the link is what the user came
@@ -1542,7 +1663,7 @@ private:
                 std::string const start = firstScreen(signingIn);
                 bool const keep = !kept.empty() && _documents.contains(kept) &&
                                   (!_source->isPublic(kept) || start.empty() || _source->isPublic(start));
-                mount(keep ? kept : start, {});
+                mount(keep ? kept : start, keep ? keptParams : ui::ParamMap{});
             });
         });
     }
@@ -1617,6 +1738,19 @@ private:
     // Opens a screen as a tab, or focuses the tab that already shows it; answers whether a screen was mounted, and
     // tells the person why when it was refused.
     bool mount(std::string const& screenId, ui::ParamMap const& params) {
+        return mountOrTell(screenId, params).value_or(false);
+    }
+
+    // As `mount`, for a choice made in the frame: while a session change is under way the frame, its navigator and its
+    // search are the old session's, and what they name is not opened.
+    void mountFromFrame(std::string const& screenId, ui::ParamMap const& params) {
+        if (!_reloading) {
+            static_cast<void>(mount(screenId, params));
+        }
+    }
+
+    // As `mount`, but a refusal, which was shown, is nothing.
+    std::optional<bool> mountOrTell(std::string const& screenId, ui::ParamMap const& params) {
         auto const opened = tryMount(screenId, params);
         if (!opened) {
             std::string const text = "Cannot open " + screenId + ": " + opened.error();
@@ -1627,13 +1761,14 @@ private:
             } else {
                 show(text);
             }
-            return false;
+            return std::nullopt;
         }
         return *opened;
     }
 
     // As `mount`, but the refusal is answered, not shown.
     std::expected<bool, std::string> tryMount(std::string const& screenId, ui::ParamMap const& params) {
+        ++_navigations;
         _message.reset();
         // The client's own documents (the chat panel, the tour card) belong to the frame: a route or a navigation to
         // one must not open it as a tab.
@@ -1656,27 +1791,40 @@ private:
         }
         // Opening a screen that is not public, by a route or a navigation, is using it as the principal the source
         // holds: the frame shows its chrome as it does for a start screen named so.
-        if (!_signedIn && !_source->isPublic(screenId)) {
-            _signedIn = true;
-            showSignedIn();
-        }
         auto const opened = _workspace->openTab(screenId, params);
         if (!opened) {
             return std::unexpected(opened.error().reason);
         }
-        if (_routes) {
-            auto const route = _host->routeOf(screenId, params);
-            _routes->shown(route ? *route : std::string{});
+        if (!_signedIn && !_source->isPublic(screenId)) {
+            _signedIn = true;
+            showSignedIn();
         }
+        // A tab focused in place of a new one keeps its own params, which are what the page shows.
+        showRoute(screenId, opened->mounted ? params : activeParams().value_or(params));
         if (_options.onMounted) {
             _options.onMounted(screenId);
         }
         return opened->mounted;
     }
 
+    // The params the active tab was opened with; nothing for a tab that shows no document screen.
+    [[nodiscard]] std::optional<ui::ParamMap> activeParams() const {
+        ui::ScreenHandle const* const handle = _workspace ? _workspace->activeHandle() : nullptr;
+        return handle == nullptr ? std::nullopt : ui::DocumentScreenHost::paramsOf(*handle);
+    }
+
+    // Writes the address of the screen now shown.
+    void showRoute(std::string const& screenId, ui::ParamMap const& params) {
+        if (_routes) {
+            auto const route = _host->routeOf(screenId, params);
+            _routes->shown(route ? *route : std::string{});
+        }
+    }
+
     // A route to a custom screen whose document is not fetched yet: fetched, then opened; or the person is told it was
     // not restored and the start screen opens. A refusal while signed out is a screen the catalog does not list yet:
     // the route is kept and tried again after the sign-in. Answers whether the route was one.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the route, its fetch and each reason it is not opened, in order
     bool openCustomRoute(std::string const& route) {
         std::string const screenId{ui::routeScreen(route)};
         if (!ui::isCustomScreenId(screenId) || _customSync == nullptr) {
@@ -1691,14 +1839,27 @@ private:
             return false;
         }
         _fetchingRoute = true;
+        std::uint64_t const number = ++_navigations;
+        _routeFetch = number;
         _customSync->open(
-            screenId, [this, alive = std::weak_ptr<bool>{_alive}, route,
+            screenId, [this, alive = std::weak_ptr<bool>{_alive}, route, number,
                        screenId](std::expected<std::shared_ptr<ui::Document const>, std::string> const& loaded) {
                 auto const live = alive.lock();
                 if (live == nullptr || !*live || _host == nullptr) {
                     return;
                 }
-                _fetchingRoute = false;
+                if (_routeFetch == number) {
+                    _fetchingRoute = false;
+                }
+                // Another screen was opened, or another route asked for, since: this one is no longer wanted.
+                if (number != _navigations) {
+                    if (!_fetchingRoute) {
+                        if (std::optional<ui::NavigateRequest> const dropped = std::exchange(_pending, std::nullopt)) {
+                            settle(*dropped);
+                        }
+                    }
+                    return;
+                }
                 // A navigation that waited for the fetch: opened when the route did not open, cancelled when it did.
                 std::optional<ui::NavigateRequest> const pending = std::exchange(_pending, std::nullopt);
                 std::expected<ui::Route, std::string> const parsed =
@@ -1786,6 +1947,8 @@ private:
         // navigator.
         installCatalogues();
         relabel();
+        // The new catalog's list, before a document that reads it is mounted.
+        showPermitted();
         if (changed.empty()) {
             return;
         }
@@ -1849,6 +2012,12 @@ private:
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     Source* _source = nullptr;
     bool _reloading = false;
+    // From a sign-out until its reload settled: another one meanwhile is the same one.
+    bool _signingOut = false;
+    // Counts what opened a screen, so an answer that comes late opens nothing over what came after it.
+    std::uint64_t _navigations = 0;
+    // The navigation of the custom route being fetched last.
+    std::uint64_t _routeFetch = 0;
     // The navigation a sign-in asked for, held until the catalog it reloads is current.
     std::optional<ui::NavigateRequest> _pending;
     // The host screens a navigation asked for as a dialog or drawer, each reported once, and whether `as: window`
@@ -1877,6 +2046,7 @@ private:
     reactive::TimerHandle _offlineTimer;
     // Whether the source's connect and event listeners are registered.
     bool _listening = false;
+    std::uint64_t _connections = 0;  // the source's, when its listeners last ran
     std::unique_ptr<ApplicationHost> _application;
     std::unique_ptr<Host> _host;
     // The client of the server's custom screens, and their chrome over each frame's workspace. After the host, which
@@ -2023,6 +2193,14 @@ void ApplicationHost::signOut() {
 
 void ApplicationHost::setBrowserFiles(std::shared_ptr<IBrowserFiles> files) { _browserFiles = std::move(files); }
 
+void ApplicationHost::setPermissionsSink(std::function<void()> sink) { _permissionsSink = std::move(sink); }
+
+void ApplicationHost::permissionsStale() {
+    if (_permissionsSink) {
+        _permissionsSink();
+    }
+}
+
 void ApplicationHost::setBrowserSaver(std::function<void(BrowserFile const&)> saver) {
     _browserSaver = std::move(saver);
 }
@@ -2119,7 +2297,15 @@ bool ApplicationHost::download(ui::Value const& file, std::string const& option,
                 saved.name = suggested.empty() ? got->name : suggested;
                 saved.mediaType = got->type;
                 saved.bytes = std::move(got->bytes);
-                saver(saved);
+                try {
+                    saver(saved);
+                } catch (std::exception const& thrown) {
+                    done(std::unexpected(std::string{"the file could not be saved: "} + thrown.what()));
+                    return;
+                } catch (...) {
+                    done(std::unexpected(std::string{"the file could not be saved"}));
+                    return;
+                }
                 done(ui::Value{saved.name});
                 return;
             }

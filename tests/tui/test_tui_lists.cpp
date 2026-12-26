@@ -987,7 +987,7 @@ TEST_CASE("tui lists: a dropdown opens no list where there is no room for one", 
         select->setOptions(colours());
         CHECK(harness.draw() == Rows{"[ ▾]"});
         harness.focus(*select);
-        CHECK(harness.key(KeyCode::Enter) == EventResult::Ignored);
+        CHECK(harness.key(KeyCode::Enter) == EventResult::Handled);  // not the dialog's default action
         CHECK_FALSE(select->isOpen());
         static_cast<void>(harness.key(KeyCode::Down));
         static_cast<void>(harness.key(KeyCode::Enter));
@@ -1089,7 +1089,7 @@ TEST_CASE("tui lists: an open list that loses its room to a shrinking terminal c
     CHECK(harness.draw() == Rows{"[ ▾]"});
     CHECK(harness.key(KeyCode::Down) == EventResult::Ignored);
     CHECK_FALSE(select->isOpen());
-    CHECK(harness.key(KeyCode::Enter) == EventResult::Ignored);
+    CHECK(harness.key(KeyCode::Enter) == EventResult::Handled);  // not the dialog's default action
     CHECK(chosen == 0);
 }
 
@@ -1146,4 +1146,50 @@ TEST_CASE("tui lists: a tabs node's page inset pads the pages apart from the str
     tabs->setInset(4);
     tabs->setPageInset(0);
     CHECK(harness.draw() == Rows{"  [One] Two", "first"});
+}
+
+// Mutation: step from the option marked only (with none marked no key chooses anything).
+TEST_CASE("tui lists: a segmented select with no option marked is set from the keyboard", "[tui][lists]") {
+    Harness harness{40, 2};
+    auto const select = harness.make<SegmentedSelectImpl>(nullptr);
+    select->setOptions(
+        {{.key = ui::Key{std::int64_t{1}}, .label = "A"}, {.key = ui::Key{std::int64_t{2}}, .label = "B"}});
+    std::vector<ui::Key> chosen;
+    select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*select);
+    CHECK(harness.key(KeyCode::Right) == EventResult::Handled);
+    CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{1}}});
+}
+
+// Mutation: keep the highlight on its index when the options change (Space then picks another option).
+TEST_CASE("tui lists: a radio select's highlight stays on its option when the options change", "[tui][lists]") {
+    Harness harness{40, 5};
+    auto const select = harness.make<RadioSelectImpl>(nullptr);
+    auto const option = [](std::int64_t key, std::string label) {
+        return ui::SelectOption{.key = ui::Key{key}, .label = std::move(label)};
+    };
+    select->setOptions({option(1, "A"), option(2, "B"), option(3, "C")});
+    std::vector<ui::Key> chosen;
+    select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*select);
+    static_cast<void>(harness.key(KeyCode::Down));
+    select->setOptions({option(0, "New"), option(1, "A"), option(2, "B"), option(3, "C")});
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.type(" "));
+    CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{2}}});
+}
+
+// Mutation: take the arrows whatever is held with them.
+TEST_CASE("tui lists: a radio select leaves its keys pressed with a modifier", "[tui][lists]") {
+    Harness harness{40, 5};
+    auto const select = harness.make<RadioSelectImpl>(nullptr);
+    select->setOptions(
+        {{.key = ui::Key{std::int64_t{1}}, .label = "A"}, {.key = ui::Key{std::int64_t{2}}, .label = "B"}});
+    static_cast<void>(harness.draw());
+    harness.focus(*select);
+    CHECK(harness.key(KeyCode::Up, core::tui::Modifier::Alt) == EventResult::Ignored);
+    CHECK(harness.key(KeyCode::Enter, core::tui::Modifier::Ctrl) == EventResult::Ignored);
+    CHECK(harness.key(KeyCode::Down) == EventResult::Handled);
 }

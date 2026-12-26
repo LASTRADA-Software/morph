@@ -558,3 +558,45 @@ TEST_CASE("base rule: a fixed grid's selection change runs unattended, a row tab
         ruleOver(withSelectionTable("lims.base", true, verify), withSelectionTable("custom:mine", true, verify)));
     CHECK_FALSE(ruleOver(base, withSelectionTable("custom:mine", false, verify)));
 }
+
+namespace {
+
+// The base screen @p id with a form of `Lims_Report` that derives through @p derive, and, with @p onSelectionChange, a
+// grid of its `lines` running it.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): three pieces of a document, by name at each call
+std::string withDerivingForm(std::string_view id, std::string_view derive, std::string_view onSelectionChange = {}) {
+    std::string nodes =
+        R"({"kind":"text","text":"Results"},{"kind":"form","id":"entry","model":"sample","action":"Lims_Report",)"
+        R"("submit":"explicit")";
+    if (!derive.empty()) {
+        nodes += R"(,"derive":")" + std::string{derive} + R"(","deriveDebounce":0)";
+    }
+    nodes += "},";
+    if (!onSelectionChange.empty()) {
+        nodes +=
+            R"({"kind":"table","form":"entry","field":"lines","columns":[{"field":"label"}],"onSelectionChange":)" +
+            std::string{onSelectionChange} + "},";
+    }
+    return replaced(baseScreen(id), R"({"kind":"text","text":"Results"},)", nodes);
+}
+
+}  // namespace
+
+// Mutation: name only a form's `action` (the derive action runs after an edit, and nothing compares it with the base).
+TEST_CASE("base rule: a form's derive action is one the base derives through", "[ui][custom-screens][base-rule]") {
+    std::string const base = withDerivingForm("lims.base", {});
+    CHECK_FALSE(ruleOver(base, withDerivingForm("custom:mine", {})));
+    auto const refusal = ruleOver(base, withDerivingForm("custom:mine", "Lims_Verify"));
+    REQUIRE(refusal.has_value());
+    CHECK(refusal->reason.contains("Lims_Verify"));
+    CHECK_FALSE(
+        ruleOver(withDerivingForm("lims.base", "Lims_Verify"), withDerivingForm("custom:mine", "Lims_Verify")));
+}
+
+// Mutation: class the grid of a form as a table over rows (a `set` of its bound selection runs `verify` unattended).
+TEST_CASE("base rule: the selection change of a form's grid runs unattended", "[ui][custom-screens][base-rule]") {
+    std::string const base = withDerivingForm("lims.base", {});
+    auto const refusal = ruleOver(base, withDerivingForm("custom:mine", {}, R"([{"run":"verify"}])"));
+    REQUIRE(refusal.has_value());
+    CHECK(refusal->reason.contains("selection: run Lims_Sample/Lims_Verify"));
+}

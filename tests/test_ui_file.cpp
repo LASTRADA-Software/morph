@@ -265,6 +265,10 @@ struct ScriptedExchange {
 
     [[nodiscard]] morph::ui::Exchange exchange() {
         return [this](Envelope const& request, std::function<void(morph::ui::ExchangeReply)> const& done) {
+            if (request.body.contains(R"("op":"abort")")) {  // a failed upload is given up, whatever answers that
+                done(Envelope{});
+                return;
+            }
             requests.push_back(request.body);
             REQUIRE(requests.size() <= replies.size());
             done(replies.at(requests.size() - 1));
@@ -313,11 +317,12 @@ std::string downloadOutcome(std::vector<morph::ui::ExchangeReply> replies) {
 
 // Mutation: take a refused or malformed ui-file reply as success (the upload answers a reference).
 TEST_CASE("FileTransfer: an upload fails with the transport's, the server's or the reply's reason", "[ui][file]") {
-    CHECK(uploadOutcome({std::unexpected(std::string{"no route"})}) == "error no route");
+    CHECK(uploadOutcome({std::unexpected(std::string{"no route"})}) == "error the request was not delivered");
     CHECK(uploadOutcome({err("denied")}) == "error denied");
     CHECK(uploadOutcome({ok("{}")}) == "error the ui-file begin reply has no upload id");
     CHECK(uploadOutcome({ok(R"({"upload":"u1"})"), ok("{}")}) == "error the ui-file chunk reply has no count");
-    CHECK(uploadOutcome({ok(R"({"upload":"u1"})"), std::unexpected(std::string{"lost"})}) == "error lost");
+    CHECK(uploadOutcome({ok(R"({"upload":"u1"})"), std::unexpected(std::string{"lost"})}) ==
+          "error the request was not delivered");
     CHECK(uploadOutcome({ok(R"({"upload":"u1"})"), ok(R"({"received":3})"), ok("{}")}) ==
           "error the ui-file end reply has no reference");
     CHECK(uploadOutcome({ok(R"({"upload":"u1"})"), ok(R"({"received":3})"), err("full")}) == "error full");
@@ -328,7 +333,7 @@ TEST_CASE("FileTransfer: an upload fails with the transport's, the server's or t
 TEST_CASE("FileTransfer: a download reports progress per chunk and fails with the reply's reason", "[ui][file]") {
     CHECK(downloadOutcome({ok(R"({"data":"YWJj","total":3,"name":"a.csv"})")}) == "file abc 1");
     CHECK(downloadOutcome({ok(R"({"data":"YWJj","total":0})")}) == "file abc 0");
-    CHECK(downloadOutcome({std::unexpected(std::string{"gone"})}) == "error gone");
+    CHECK(downloadOutcome({std::unexpected(std::string{"gone"})}) == "error the request was not delivered");
     CHECK(downloadOutcome({ok(R"({"total":3})")}) == "error the ui-file read reply is malformed");
 }
 
