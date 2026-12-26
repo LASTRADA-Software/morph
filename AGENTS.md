@@ -50,7 +50,8 @@ merging pull requests stops reducing it.
 
 Do **not** fold an unrelated finding into the current change. File it, link it,
 and keep the change you are making about one thing. If it belongs to the change,
-it is not a separate finding.
+it is not a separate finding. The same defect in another place belongs to the
+change; see "Fixing a defect everywhere it occurs".
 
 ### What a filed issue must contain
 
@@ -72,6 +73,30 @@ assessment, not a self-assessment by whoever wrote the issue — it is assigned 
 running the `triage-issue` skill (`.claude/skills/triage-issue/`). An author
 labelling their own issue `triage: valid` records only that they thought it
 worth filing, which every open issue already implies.
+
+## Keep each pull request reviewable
+
+A pull request is small enough that a reviewer can read every changed line of it.
+Above that size only the automated checks look at the details: of the 772
+findings in the second bug hunt of December 2026, about a third trace back to one
+pull request of 152,000 added lines.
+
+- **Aim for at most 1,000 changed lines in `include/morph` and `src`.** Tests,
+  specs, generated files and pure moves do not count. The number is a guide,
+  not a CI check. A larger pull request says in its description why it cannot
+  be split.
+- **Plan the split before writing the code.** List the pull requests in order in
+  the feature's issue or plan. A feature normally divides into its types and
+  rules, then the server side, then each front end on its own.
+- **Each part stands alone.** It builds, passes the tests, and carries the tests
+  and the part of the spec for what it adds. Tests are not left for a later part.
+- **An unfinished feature is refused, not ignored.** Until the part that
+  implements a key, mode or action is merged, using it is an error. Input that is
+  accepted and has no effect is a defect.
+- **Moves and renames go separately** from changes in behaviour, because a moved
+  file hides the lines that changed inside it.
+- **A batch of fixes is split by subsystem**, so that each part can be reviewed by
+  reading one spec.
 
 ## Comments and documentation
 
@@ -203,6 +228,42 @@ arise here>`. A bare `n/a` is not an answer.
   warning. The
   return of every C call that can fail (`sqlite3_step`, `fflush`, `fsync`) is
   checked.
+
+## Fixing a defect everywhere it occurs
+
+The case that was reported is one example of a mistake, and the same mistake is
+usually made in more than one place. Of the 772 findings in the second bug hunt
+of December 2026, 46 named a finding of the first, mostly as a case its fix had
+missed: a read error handled in one journal function and not in the repair path
+beside it, Enter with a modifier fixed for buttons and not for inputs or menus.
+The test that fails without the fix passes in all of these, because it only
+covers the case that was reported.
+
+So every fix to `include/morph` or `src` does the following:
+
+1. **State the pattern**, not the symptom, in one sentence: "a read that fails
+   part way is treated as end of file", not "`entries()` loses rows".
+2. **Search for every other place that has it.** Look at the other callers and
+   overloads, the sibling operations of the same type, the other kinds of the
+   same enum, every other implementation of the interface, every front end
+   (Qt Quick, terminal, recording backend), and the second copy of a rule that
+   both client and server apply.
+3. **List each place in the pull request description**, with what was done:
+
+   | Place | Result |
+   |---|---|
+   | `path/to/file.cpp`, `function` | fixed, tested by `<test case name>` |
+   | `path/to/other.cpp`, `function` | not affected: `<why the defect cannot occur here>` |
+
+   Say how you searched, so that a reviewer can repeat it. If there is no other
+   place, write that, with the search that showed it. A bare "none" is not an
+   answer.
+
+Every place that has the defect is fixed in the same pull request, with its own
+test or its own row in a shared one. These places belong to the change, so the
+rule against folding in unrelated findings does not apply to them. If fixing them
+all would make the pull request too large to review, file an issue that lists the
+rest and link it from the description.
 
 ## Running the tests
 
