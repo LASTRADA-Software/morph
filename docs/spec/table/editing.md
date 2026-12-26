@@ -415,7 +415,9 @@ is deferred work.
   keeping its shape. Each value is read as the cell's draft, in the user's locale, and encoded by the cell's
   field, so a pasted "12,5" in a comma locale is 12.5 and a pasted "abc" in a number column is an invalid draft,
   kept. For a choice the text is an option's value or its label; an amount that ends with one of the field's units
-  (`1,5 kg`) switches the cell to that unit, and one that names none is in the unit the cell is in. A value that lands on a read-only or covered cell is dropped, and the status line says how many were.
+  (`1,5 kg`) switches the cell to that unit, and one that names none is in the unit the cell is in. An
+  amount with digit groups (`1,234.50`, as a table's column with `grouping` copies it) is an invalid draft, kept: a
+  field is typed without them, and `1,234` read in the wrong locale would be another amount. A value that lands on a read-only or covered cell is dropped, and the status line says how many were.
   Rows the block runs past are added when `appendRows` allows, up to the field's `maxItems`, and dropped
   otherwise, said in the status line.
 - **Fill down** (`Ctrl+D`) copies the first row of the rectangle into its other rows, editable cells only. A cell entered in a unit of its own takes the amount in the unit the first row is entered in: it is switched to that unit, and equal text in another unit is never taken for an equal value.
