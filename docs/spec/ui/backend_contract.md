@@ -1024,6 +1024,7 @@ after it; its reading operations report what the widget shows now.
 | `pressFilter(table, column)` | Presses a filterable column's filter button |
 | `pressGroupFilter(table, group)` | Presses a column group's filter button in the group row |
 | `clipboardText()` | What `copyText` put on the clipboard, read back from where the backend wrote it |
+| `highlightedRow(table)` | The position of the row that carries the mark of `setHighlightedRow`; none when no row does |
 
 The operations from `headerMenu` on have default bodies that drive nothing and read nothing, as `descriptionOf` and
 `boundsOf` have: a probe that keeps them fails the cases that use them.
@@ -1159,8 +1160,65 @@ Each case is named by the rule it checks:
     Shift-click on `a` hand `2-0` as `Replace`. Only the click and the Ctrl-click change the selection or report one.
     The same table with no `onSelectRange`: after a click on `a`, a Shift-click on `c` and Ctrl+A select nothing
     and report nothing.
+75. In a table over a `TableSource`, no row is marked before a highlight is bound; the bound row is, the mark follows
+    to another row and goes with the binding, and a highlight selects and reports nothing.
+76. A column `Mass` in `kg` draws `Mass [kg]` in its header and is named `Mass, kg`; one without a unit draws and says
+    its label.
+77. In a `Multiple` table of four rows where nothing was clicked, with the second row current by the arrows,
+    Shift+Down selects the second and third rows and a second one the second to the fourth, each as `Replace`: a range
+    without an anchor starts at the row the arrow leaves.
+78. A read-only check box, slider and segmented select report nothing when clicked and when Right is pressed, and
+    report one change each once editable.
 
 Cases 55 and 56 read bounds, so they are among `layoutConformanceCases()`; every other one is in `conformanceCases()`.
+
+### The keyboard and scrolling walk
+
+`ui/testing/keyboard_walk.hpp` holds a second suite, for a front end that draws and takes keys: `walkCases()`, run on
+a `WalkProbe`. A `ConformanceProbe` puts the focus on a widget and then presses a key, so it cannot tell that Tab
+never gets there or that the focused widget is out of sight. A `WalkProbe` adds the input a walk uses, none of which
+moves the focus first:
+
+| Operation | Meaning |
+|---|---|
+| `pressKey(chord)` | Presses a chord on whatever has the focus |
+| `wheel(over, steps)` | Turns the wheel over a widget, positive towards the end, and waits until the scrolling has ended |
+| `surface()` | The window or the screen, in the units of `boundsOf` |
+| `walkToHeader(table, column)` | Takes the focus to a column's header with the keys the front end documents |
+| `headerBoundsOf(table, column)` | Where a header is drawn; none while it is not, as past the edge of a table that does not scroll sideways |
+
+Its cases. After every key the focused widget must lie inside every area around it and on the
+screen:
+
+1. Tab reaches one control of every kind that takes input in the order they stand, passes a disabled and a hidden
+   button, and Shift+Tab walks the opposite way.
+2. Each control is operated with its keys alone after Tab reached it.
+3. A scroll follows the focus through 30 buttons and back, and both of two nested scrolls do.
+4. A dialog and a drawer with 40 buttons, once in a scroll of their own and once bare and so taller than the screen, are
+   opened with Enter; the focus goes inside, each button comes into view, Tab goes round inside, Esc dismisses and the
+   opener has the focus again.
+5. A table's current row stays in view under the arrows, Home, End and the page keys, in a scroll around the table and
+   in a table of fixed height.
+6. The keys reach the header of the first, a middle and the last column of a table wider than its place, and Enter
+   sorts by it; a header that is drawn lies inside the table then.
+7. A splitter's handle is a stop whose arrow reports new sizes.
+8. An area with only text is a stop that the page keys, Home and End scroll.
+9. After the focused button was hidden or disabled Enter does not click it, and Tab goes on.
+10. The wheel brings either end of a scroll into view and leaves the focus; at an inner scroll's end it moves the outer
+    one; over a slider, a dropdown, a segmented select or a number field it scrolls and changes no value.
+
+A front end states the cases it is known to fail as `WalkGap`s, each with a part of the message it fails with, and
+`walkProblems(makeProbe, gaps)` runs every case and reports what is not as stated: a failure without a gap, and a gap
+whose case passes or fails otherwise. The gaps:
+
+| Front end | Case | What is missing |
+|---|---|---|
+| Terminal | a dialog, and a drawer, taller than the screen | The box cuts content that does not fit; content in a scroll is walked |
+| Qt Quick | a table of fixed height | A table that realizes every row draws them past its height instead of scrolling them |
+| Qt Quick | an area with only text | A scroll takes no focus, so only the wheel and the bar move it |
+
+`RecordingBackend` draws nothing and is no front end, so it runs `conformanceCases()` alone. Each front end also runs
+the walk with a probe that drops every input, and every case must fail then.
 
 ### What the probe cannot reach
 
@@ -1170,8 +1228,8 @@ contract are each backend's own tests to make:
 
 - that a widget the user cannot reach takes no `choose`, `toggle` or row activation, and that a
   drag onto an unreachable target delivers nothing;
-- that a read-only check box, select, date-time input, slider or file picker takes no change, and
-  that a read-only text input takes no submit or commit — rule 31 checks typing only;
+- that a read-only dropdown, date-time input or file picker takes no change, and that a read-only text input takes no
+  submit or commit — rule 31 checks typing only, and rule 78 a check box, a slider and a segmented select;
 - that rules 22 and 23 hold for handler kinds other than a click;
 - that a select column's boxes are drawn and named — case 43's Ctrl+A is the header box's operation;
 - that the header marks the sorted column and its direction — case 44 checks the click alone;
