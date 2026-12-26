@@ -561,6 +561,7 @@ inline core::async::Task<void> takeOne(ProcedureContext& context, std::int64_t i
         refused = false;
     } catch (const std::logic_error&) {
         refused = true;
+        probe().note("refused");
     }
 }
 
@@ -1860,10 +1861,17 @@ TEST_CASE("an instance a stopped acquire created is settled as failed before it 
 TEST_CASE("an acquire beside a running one is refused, and the running one is untouched", "[procedure]") {
     Local env;
     BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
-    auto const flags = valueOf(env.exec, procedures.execute(proc_test::PtSideBySide{.id = 71}));
-    CHECK(flags.first);
-    CHECK(flags.second);
     BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    REQUIRE(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 71, .amount = 0})) == 0);
+    // Held, so the first acquire is still running when the second starts.
+    holdAccount(env.exec, client, 71);
+    auto const run = watch(procedures.execute(proc_test::PtSideBySide{.id = 71}));
+    REQUIRE(pumpUntil(env.exec, [] { return std::ranges::contains(probe().notes(), std::string{"refused"}); }));
+    probe().releaseHold->resolve(0);
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    REQUIRE(run->error == nullptr);
+    CHECK(run->value->first);
+    CHECK(run->value->second);
     CHECK(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 71, .amount = 1})) >= 1);
 }
 
