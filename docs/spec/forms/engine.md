@@ -81,7 +81,7 @@ the text does not matter).
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
 | `Slider` | `x-widget: slider` with `x-min` and `x-max`; the track (`x-step`, default 1) is read as the exact decimals written, and a step that is not positive is 1 | integer (number for a `number` type) |
-| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type |
+| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type; an `integer` item is held to the bounds the items' schema states (`x-exactMinimum`, else `minimum`; likewise the maximum) |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
 
