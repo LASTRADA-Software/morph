@@ -295,6 +295,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_forms_rules.cpp
     test_forms_rule_agreement.cpp
     test_forms_rule_corpus.cpp
+    test_forms_server_agreement.cpp
     test_forms_layout.cpp
     test_forms_meta_members.cpp
     test_forms_field_bounds.cpp
