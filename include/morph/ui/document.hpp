@@ -854,6 +854,14 @@ enum class NameCategory : std::uint8_t {
 /// @return The spec, or `nullptr`.
 [[nodiscard]] MORPH_API KindSpec const* findKind(std::string_view kind, bool part);
 
+/// @brief The keys every node takes, whatever its kind; a part takes none of them. `KindSpec::keys` leaves them out.
+/// @return The keys.
+[[nodiscard]] MORPH_API std::span<KeySpec const> commonKeys() noexcept;
+
+/// @brief The input decorations a kind with `kField` takes. `KindSpec::keys` leaves them out.
+/// @return The keys.
+[[nodiscard]] MORPH_API std::span<KeySpec const> fieldKeys() noexcept;
+
 }  // namespace detail
 
 /// @brief Parses a UI document and runs its load-time validation (spec 5 §3).

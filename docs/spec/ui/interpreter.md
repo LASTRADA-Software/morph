@@ -1496,7 +1496,7 @@ stops when its scope is gone.
 
 ## Not yet lowered
 
-Reported when met, and shown as a muted text naming the kind:
+Reported when met, and shown as a muted text naming the kind unless the entry says otherwise:
 
 - The chrome of a `collection` or `wizard` (its header, row, confirm, editor and navigation drawn
   by the host's own kit): C++ code replaces them through `forms::CollectionChrome` and
@@ -1505,7 +1505,7 @@ Reported when met, and shown as a muted text naming the kind:
   component replaces one through the field overlay's `component`; C++ code replaces controls through
   `forms::Overrides`.
 - A `form` node's `showErrors`: a field's error shows on its control as soon as its draft does not
-  encode.
+  encode, whatever the key says. The form is drawn, and the key is reported at its path.
 
 ## Where a screen says what it holds
 

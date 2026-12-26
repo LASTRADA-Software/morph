@@ -1,0 +1,945 @@
+{
+  "commands": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}],
+  "replies": {
+    "Lims_GetSample": {"name": "N"},
+    "Lims_ListSamples": {"rows": [{"id": 1, "name": "n1"}, {"id": 2, "name": "n2"}]},
+    "Lims_PageResults": {"rows": [{"id": 1, "name": "n1"}, {"id": 2, "name": "n2"}], "total": 2},
+    "Lims_WeighSample": {"id": 1},
+    "Lims_EditSpecimenCount": {"rows": {"rows": [{"key": 1}]}},
+    "Lims_EditSpecimenRow": {"rows": {"rows": [{"key": 1}]}}
+  },
+  "screens": {
+    "plain": {"view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "text", "text": "after"}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "row": {"view": {"kind": "row", "children": ["$node", {"kind": "text", "text": "after"}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "cells": {"view": {"kind": "grid", "columns": 3, "children": ["$node", {"kind": "text", "text": "after"}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "wide": {"view": {"kind": "column", "padding": 2, "sizing": {"lit": {"stretch": 1}}, "children": ["$node", {"kind": "text", "text": "after"}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "root": {"view": "$node", "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "sheet": {"view": {"kind": "page", "width": 100000, "height": 100000, "margins": {"lit": {"top": 1000, "left": 1000, "right": 1000, "bottom": 1000}}, "children": ["$node"]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "head": {"title": "Head", "view": {"kind": "text", "text": "body"}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "app": {"id": "app", "vocab": "ui/1", "state": {"n": {"init": 1}}},
+    "drop": {"view": {"kind": "column", "children": ["$node", {"kind": "button", "label": "Card", "drag": {"payload": "card"}}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "beside": {"view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_RecordSpecimens", "prefill": {"ref": "spec"}}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "weigh": {"view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_GradeSample", "prefill": {"ref": "weight"}}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "change": {"view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "button", "label": "Change", "onClick": [{"set": "o", "value": {"lit": [{"key": "c", "label": "C"}]}}, {"set": "w", "value": {"lit": {"mass": {"num": 7, "den": 2, "dp": 3}}}}]}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}, "o": {"init": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}}, "w": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}},
+    "graded": {"vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}, "view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_GradeSpecimens", "prefill": {"lit": {"specimens": [{"grade": "a"}, {"grade": "b"}]}}}]}},
+    "stale": {"view": {"kind": "column", "padding": 2, "children": ["$node", {"kind": "button", "label": "Change", "onClick": [{"set": "o", "value": {"lit": [{"key": "c", "label": "C"}]}}, {"set": "w", "value": {"lit": {"mass": {"num": 7, "den": 2, "dp": 3}}}}]}, {"kind": "text", "text": {"fn": "coalesce", "args": [{"ref": "x.selected"}, "nothing"]}}]}, "vocab": "ui/1", "id": "keys", "models": {"sample": {"type": "Lims_SampleModel", "instance": {"lit": "7"}}, "other": {"type": "Lims_SampleModel", "instance": {"lit": "8"}}}, "state": {"n": {"init": 1}, "s": {"init": "b"}, "l": {"init": {"lit": [{"id": 1, "a": "x", "b": "p", "n": 2, "m": {"num": 12345, "den": 1000, "dp": 3}}, {"id": 2, "a": "y", "b": "q", "n": 1, "m": {"num": 5, "den": 2, "dp": 1}}, {"id": 3, "a": "x", "b": "p", "n": 3, "m": null}]}}, "on": {"init": true}, "spec": {"init": {"lit": {"sampleId": 1, "specimens": [{"label": "A", "mass": {"num": 12345, "den": 1000, "dp": 3}, "note": "k"}, {"label": "B"}]}}}, "weight": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}, "o": {"init": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}}, "w": {"init": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}}}
+  },
+  "common": {
+    "id": {"values": ["x"], "needed": true, "top": {"let": {"seen": {"ref": "x.visible"}}}},
+    "visible": [false],
+    "enabled": [false],
+    "tooltip": ["tip"],
+    "sizing": [{"lit": {"fixed": 40}}],
+    "minWidth": [11],
+    "maxWidth": [12],
+    "minHeight": [13],
+    "maxHeight": [14],
+    "alignSelf": ["end"],
+    "bleed": [true],
+    "span": {"values": [2], "in": "cells"},
+    "testId": ["there"],
+    "surface": ["panel"],
+    "autofocus": [true],
+    "a11y": [{"name": "N"}, {"role": "status"}],
+    "drag": [{"payload": "k"}],
+    "drop": {"values": [{"onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], "in": "drop"},
+    "keys": [{"Ctrl+M": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]
+  },
+  "field": {
+    "readonly": [true],
+    "required": [true],
+    "errors": [{"list": ["bad"]}],
+    "stale": [true],
+    "description": ["d"],
+    "labelHint": ["h"],
+    "tone": ["err"]
+  },
+  "kinds": {
+    "text": {
+      "node": {"kind": "text", "text": "t"},
+      "keys": {
+        "text": ["a", "b"],
+        "spans": [{"list": ["r"]}],
+        "role": ["heading"],
+        "align": {"values": ["end"]},
+        "description": {"values": ["d"], "refused": "description"},
+        "labelHint": {"values": ["d"], "refused": "labelHint"}
+      }
+    },
+    "button": {
+      "node": {"kind": "button", "label": "Press"},
+      "keys": {
+        "label": ["a", "b"],
+        "icon": ["add"],
+        "emphasis": ["primary"],
+        "style": ["item"],
+        "shape": ["round"],
+        "size": ["small"],
+        "weight": ["bold"],
+        "children": {"values": [[{"kind": "text", "text": "in"}]], "with": {"style": "item"}}
+      }
+    },
+    "textInput": {
+      "node": {"kind": "textInput", "value": {"ref": "s"}, "label": "Name", "showLabel": true},
+      "keys": {
+        "value": ["a", "b"],
+        "placeholder": ["p"],
+        "mode": ["multiline"],
+        "icon": ["add"],
+        "unit": ["kg"],
+        "decimals": [1],
+        "prefix": ["±"],
+        "emphasis": ["prominent"],
+        "wrap": {"values": [false], "with": {"mode": "multiline"}},
+        "align": ["end"],
+        "commitOn": {"values": ["change", "enter"], "with": {"onCommit": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}},
+        "label": {"values": ["x"], "instead": {"kind": "textInput", "value": {"ref": "s"}, "label": "Name"}}
+      }
+    },
+    "checkbox": {
+      "node": {"kind": "checkbox", "label": "Check", "checked": {"ref": "on"}},
+      "keys": {
+        "label": ["x"],
+        "checked": [true, false]
+      }
+    },
+    "select": {
+      "node": {"kind": "select", "label": "Pick", "options": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}, "selected": {"ref": "s"}},
+      "keys": {
+        "options": [{"lit": [{"key": "c", "label": "C"}]}],
+        "selected": ["a"],
+        "style": ["radio"],
+        "label": ["x"],
+        "onStale": {"in": "stale", "values": ["keep", "clear"], "instead": {"kind": "select", "label": "Pick", "options": {"ref": "o"}, "id": "x", "onChoose": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}}
+      }
+    },
+    "menu": {
+      "node": {"kind": "menu", "items": [{"label": "One", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]},
+      "keys": {
+        "items": [[{"label": "Two"}]],
+        "style": {"values": ["button"], "instead": {"kind": "menu", "a11y": {"name": "M"}, "items": [{"label": "One", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]}},
+        "label": {"values": ["x", "y"], "instead": {"kind": "menu", "style": "button", "label": "M", "items": [{"label": "One", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]}, "needed": true},
+        "icon": {"values": ["add"], "with": {"style": "button", "label": "M"}},
+        "emphasis": {"values": ["primary"], "with": {"style": "button", "label": "M"}}
+      }
+    },
+    "group": {
+      "node": {"kind": "group", "label": "Legend", "children": [{"kind": "checkbox", "label": "C", "checked": {"ref": "on"}}, {"kind": "text", "text": "i"}]},
+      "keys": {
+        "label": ["x"],
+        "description": ["d"],
+        "errors": [{"list": ["bad"]}],
+        "gap": [4],
+        "children": [[{"kind": "text", "text": "other"}]]
+      }
+    },
+    "spacer": {
+      "node": {"kind": "spacer"}
+    },
+    "grid": {
+      "node": {"kind": "grid", "columns": 2, "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "children": [[{"kind": "text", "text": "x"}]],
+        "gap": [3],
+        "columns": [3],
+        "minColumnWidth": [10],
+        "tracks": {"values": [[{"width": {"lit": {"fixed": 9}}}, {"width": {"lit": {"stretch": 1}}}]], "instead": {"kind": "grid", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]}},
+        "align": ["center"],
+        "justify": {"values": ["center"], "refused": "justify"},
+        "selected": {"values": [true], "refused": "selected"}
+      }
+    },
+    "panel": {
+      "node": {"kind": "panel", "title": "P", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "title": ["x"],
+        "gap": [4],
+        "header": [[{"kind": "text", "text": "h"}]],
+        "padding": [4],
+        "collapsible": [true],
+        "collapsed": {"values": [true], "with": {"collapsible": true}},
+        "onToggle": {"with": {"collapsible": true}},
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "scroll": {
+      "node": {"kind": "scroll", "children": [{"kind": "text", "text": "one"}]},
+      "keys": {
+        "axis": ["horizontal"],
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "switch": {
+      "node": {"kind": "switch", "on": {"ref": "n"}, "cases": [{"when": 1, "children": [{"kind": "text", "text": "one"}]}], "default": [{"kind": "text", "text": "none"}]},
+      "keys": {
+        "on": [1, 2],
+        "cases": [[{"when": 1, "children": [{"kind": "text", "text": "x"}]}]],
+        "default": {"values": [[{"kind": "text", "text": "x"}]], "with": {"on": 5}}
+      }
+    },
+    "tabs": {
+      "node": {"kind": "tabs", "tabs": [{"id": "a", "label": "A", "children": [{"kind": "text", "text": "a"}]}, {"id": "b", "label": "B", "children": [{"kind": "text", "text": "b"}]}]},
+      "keys": {
+        "tabs": [[{"id": "a", "label": "Z", "children": [{"kind": "text", "text": "a"}]}]],
+        "selected": ["b"],
+        "moreLabel": ["Rest"],
+        "inset": [2],
+        "pageInset": [2],
+        "stripSurface": ["bar"]
+      }
+    },
+    "dialog": {
+      "node": {"kind": "dialog", "open": true, "title": "D", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "gap": [1],
+        "title": ["x"],
+        "description": ["d"],
+        "showErrors": {"values": ["always"], "with": {"children": [{"kind": "textInput", "value": "", "label": "R", "required": true}]}},
+        "children": [[{"kind": "text", "text": "x"}]],
+        "actions": [[{"id": "go", "label": "Go"}]],
+        "descriptionSpans": [{"list": ["r"]}],
+        "headNote": ["h"],
+        "footerNote": ["h"],
+        "dismissLabel": {"values": ["Shut"], "with": {"closeButton": true}},
+        "side": {"values": ["start"], "refused": "side"},
+        "minWidth": {"values": [11], "refused": "sized by the frontend"},
+        "maxWidth": {"values": [12], "refused": "sized by the frontend"},
+        "minHeight": {"values": [13], "refused": "sized by the frontend"},
+        "maxHeight": {"values": [14], "refused": "sized by the frontend"}
+      }
+    },
+    "drawer": {
+      "node": {"kind": "drawer", "open": true, "title": "D", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "gap": [1],
+        "title": ["x"],
+        "description": ["d"],
+        "showErrors": {"values": ["always"], "with": {"children": [{"kind": "textInput", "value": "", "label": "R", "required": true}]}},
+        "children": [[{"kind": "text", "text": "x"}]],
+        "actions": [[{"id": "go", "label": "Go"}]],
+        "descriptionSpans": [{"list": ["r"]}],
+        "headNote": ["h"],
+        "footerNote": ["h"],
+        "dismissLabel": {"values": ["Shut"], "with": {"closeButton": true}},
+        "side": ["start"],
+        "sheet": {"values": [true], "refused": "sheet"},
+        "minWidth": {"values": [11], "refused": "sized by the frontend"},
+        "maxWidth": {"values": [12], "refused": "sized by the frontend"},
+        "minHeight": {"values": [13], "refused": "sized by the frontend"},
+        "maxHeight": {"values": [14], "refused": "sized by the frontend"}
+      }
+    },
+    "busy": {
+      "node": {"kind": "busy", "active": true},
+      "keys": {
+        "label": ["x"]
+      }
+    },
+    "forEach": {
+      "node": {"kind": "forEach", "rows": {"ref": "l"}, "key": {"row": "id"}, "children": [{"kind": "text", "text": {"row": "a"}}]},
+      "keys": {
+        "rows": [{"lit": []}, {"ref": "l"}],
+        "key": {"values": [{"row": "a"}, {"row": "id"}]},
+        "axis": ["horizontal"],
+        "gap": [3],
+        "wrap": {"values": [true], "with": {"axis": "horizontal"}},
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "tree": {
+      "node": {"kind": "tree", "rows": {"lit": [{"id": 1, "a": "x", "kids": [{"id": 3, "a": "k"}]}, {"id": 2, "a": "y"}]}, "key": {"row": "id"}, "nested": {"row": "kids"}, "expanded": {"lit": [1]}, "children": [{"kind": "text", "text": {"row": "a"}}]},
+      "keys": {
+        "rows": [{"lit": []}, {"ref": "l"}],
+        "nested": [{"row": "kids"}],
+        "key": [{"row": "a"}],
+        "children": {"values": [[{"kind": "text", "text": "x"}], [{"kind": "text", "text": "y"}]], "needed": true},
+        "expanded": {"values": [{"lit": [1]}]},
+        "selected": [1],
+        "label": ["x"]
+      }
+    },
+    "dateTimeInput": {
+      "node": {"kind": "dateTimeInput", "value": "2026-03-04", "label": "When", "showLabel": true},
+      "keys": {
+        "value": ["2026-03-05"],
+        "mode": ["dateTime", "date"],
+        "label": {"values": ["x"], "instead": {"kind": "dateTimeInput", "value": "2026-03-04", "label": "When"}}
+      }
+    },
+    "slider": {
+      "node": {"kind": "slider", "value": {"ref": "n"}, "min": 0, "max": 10, "label": "S"},
+      "keys": {
+        "value": [2],
+        "min": [1],
+        "max": [7],
+        "step": [2],
+        "label": ["x"]
+      }
+    },
+    "filePicker": {
+      "node": {"kind": "filePicker", "label": "F"},
+      "keys": {
+        "mode": ["save"],
+        "label": ["x"]
+      }
+    },
+    "colorInput": {
+      "node": {"kind": "colorInput", "value": "#ff0000", "label": "C", "showLabel": true},
+      "keys": {
+        "value": ["#0000ff"],
+        "swatches": [{"lit": ["#00ff00"]}],
+        "label": {"values": ["x"], "instead": {"kind": "colorInput", "value": "#ff0000", "label": "C"}}
+      }
+    },
+    "image": {
+      "node": {"kind": "image", "file": "ref-1", "alt": "Alt"},
+      "keys": {
+        "file": ["ref-1", "ref-2"],
+        "from": ["bytes"],
+        "type": {"values": ["image/jpeg", "image/png"], "with": {"from": "bytes", "file": "YWJj"}},
+        "alt": ["a", "b"],
+        "fit": ["cover"],
+        "scale": {"values": [2], "with": {"fit": "width"}},
+        "regions": [{"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}],
+        "selectedRegion": {"values": ["r"], "with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}},
+        "onRegion": {"with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}}
+      }
+    },
+    "banner": {
+      "node": {"kind": "banner", "text": "B"},
+      "keys": {
+        "tone": ["err"],
+        "text": ["x"],
+        "spans": [{"list": ["r"]}],
+        "dismissible": [true],
+        "action": [{"label": "Do"}],
+        "actionStyle": {"values": ["button"], "with": {"action": {"label": "Do"}}},
+        "actionStretch": {"with": {"action": {"label": "Do"}}},
+        "onDismiss": {"with": {"dismissible": true}}
+      }
+    },
+    "badge": {
+      "node": {"kind": "badge", "text": "B"},
+      "keys": {
+        "tone": ["err"],
+        "text": ["x"],
+        "icon": ["add"],
+        "style": ["outline"],
+        "removeLabel": {"values": ["Off"], "with": {"onRemove": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}},
+        "shape": ["round"]
+      }
+    },
+    "progress": {
+      "node": {"kind": "progress"},
+      "keys": {
+        "value": [{"lit": 1}],
+        "label": ["x"]
+      }
+    },
+    "steps": {
+      "node": {"kind": "steps", "items": {"lit": [{"label": "A"}, {"label": "B"}]}},
+      "keys": {
+        "items": [{"lit": [{"label": "C"}]}],
+        "current": [1]
+      }
+    },
+    "keyValue": {
+      "node": {"kind": "keyValue", "items": {"lit": [{"label": "A", "value": "1"}]}},
+      "keys": {
+        "items": [{"lit": [{"label": "C", "value": "1"}]}],
+        "fieldLayout": ["stacked"],
+        "captionWidth": [20]
+      }
+    },
+    "emptyState": {
+      "node": {"kind": "emptyState", "title": "E"},
+      "keys": {
+        "title": ["x"],
+        "text": ["x"],
+        "icon": ["add"],
+        "action": [{"label": "Do"}]
+      }
+    },
+    "chart": {
+      "node": {"kind": "chart", "summary": "s", "series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"}]},
+      "keys": {
+        "summary": ["a", "b"],
+        "series": [[{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"}], [{"points": {"ref": "l"}, "y": 1}]],
+        "lines": [[{"value": 2}]],
+        "xLines": [[{"value": 1}]],
+        "bands": [[{"from": 1, "to": 2}]],
+        "xTicks": [[{"value": 1, "label": "one"}]],
+        "yTicks": [[{"value": 1, "label": "one"}]],
+        "xScale": {"values": ["log"], "with": {"series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "x": {"row": "id"}}]}},
+        "yScale": ["log"],
+        "yMin": [-5],
+        "yMax": [50],
+        "yPlaces": [2],
+        "yLabel": ["mg"],
+        "stacked": {"with": {"series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S", "style": "bars"}, {"points": {"ref": "l"}, "y": {"row": "n"}, "label": "T", "style": "bars"}]}}
+      }
+    },
+    "splitter": {
+      "node": {"kind": "splitter", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "orientation": ["vertical"],
+        "sizes": [{"lit": [100, 200]}],
+        "children": [[{"kind": "text", "text": "x"}, {"kind": "text", "text": "y"}]]
+      }
+    },
+    "collapsible": {
+      "node": {"kind": "collapsible", "title": "C", "open": true, "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "title": ["x"],
+        "gap": [4],
+        "header": [[{"kind": "text", "text": "h"}]],
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "dropZone": {
+      "node": {"kind": "dropZone", "onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}], "children": [{"kind": "text", "text": "one"}]},
+      "keys": {
+        "accept": [{"lit": [".pdf"]}],
+        "multiple": [true],
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "actionBar": {
+      "node": {"kind": "actionBar", "children": [{"kind": "button", "label": "A"}]},
+      "keys": {
+        "children": [[{"kind": "text", "text": "x"}]],
+        "align": ["center"],
+        "justify": ["end"],
+        "gap": {"values": [1], "refused": "actions.gap"}
+      }
+    },
+    "page": {
+      "node": {"kind": "page", "width": 100000, "height": 100000, "children": [{"kind": "pageRegion", "anchor": "top", "children": [{"kind": "text", "text": "one"}]}]},
+      "keys": {
+        "width": [100000, 90000],
+        "height": [100000, 90000],
+        "margins": [{"lit": {"top": 1000, "left": 1000, "right": 1000, "bottom": 1000}}],
+        "children": [[{"kind": "pageRegion", "anchor": "top", "children": [{"kind": "text", "text": "x"}]}]],
+        "sizing": {"values": [{"lit": {"fixed": 40}}], "refused": "refused on a page"},
+        "minWidth": {"values": [11], "refused": "refused on a page"},
+        "maxWidth": {"values": [12], "refused": "refused on a page"},
+        "minHeight": {"values": [13], "refused": "refused on a page"},
+        "maxHeight": {"values": [14], "refused": "refused on a page"},
+        "bleed": {"values": [true], "refused": "refused on a page"},
+        "autofocus": {"values": [true], "refused": "refused on a page"},
+        "drag": {"values": [{"payload": "k"}], "refused": "refused on a page"},
+        "drop": {"values": [{"onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], "refused": "refused on a page"}
+      }
+    },
+    "pageRegion": {
+      "in": "sheet",
+      "node": {"kind": "pageRegion", "anchor": "offset", "x": 1000, "y": 1000, "width": 9000, "height": 9000, "children": [{"kind": "text", "text": "one"}]},
+      "keys": {
+        "anchor": {"values": ["top", "bottom"], "instead": {"kind": "pageRegion", "children": [{"kind": "text", "text": "one"}]}},
+        "x": [2000, 3000],
+        "y": [2000, 3000],
+        "width": [8000, 7000],
+        "height": [8000, 7000],
+        "children": [[{"kind": "text", "text": "x"}]],
+        "sizing": {"values": [{"lit": {"fixed": 40}}], "refused": "refused on a page region"},
+        "minWidth": {"values": [11], "refused": "refused on a page region"},
+        "maxWidth": {"values": [12], "refused": "refused on a page region"},
+        "minHeight": {"values": [13], "refused": "refused on a page region"},
+        "maxHeight": {"values": [14], "refused": "refused on a page region"},
+        "alignSelf": {"values": ["end"], "refused": "alignSelf"},
+        "bleed": {"values": [true], "refused": "bleed"},
+        "span": {"values": [2], "refused": "refused on a page region"},
+        "autofocus": {"values": [true], "refused": "refused on a page region"},
+        "drag": {"values": [{"payload": "k"}], "refused": "refused on a page region"},
+        "drop": {"values": [{"onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], "refused": "refused on a page region"}
+      }
+    },
+    "localeScope": {
+      "node": {"kind": "localeScope", "locale": "de", "children": [{"kind": "text", "text": {"fn": "decimal", "args": [{"lit": {"num": 5, "den": 2, "dp": 1}}, 1]}}]},
+      "keys": {
+        "locale": ["de", "en"],
+        "children": [[{"kind": "text", "text": "x"}]],
+        "id": {"values": ["x"], "refused": "refused on a locale scope"},
+        "visible": {"values": [false], "refused": "refused on a locale scope"},
+        "enabled": {"values": [false], "refused": "refused on a locale scope"},
+        "tooltip": {"values": ["tip"], "refused": "refused on a locale scope"},
+        "sizing": {"values": [{"lit": {"fixed": 40}}], "refused": "refused on a locale scope"},
+        "minWidth": {"values": [11], "refused": "refused on a locale scope"},
+        "maxWidth": {"values": [12], "refused": "refused on a locale scope"},
+        "minHeight": {"values": [13], "refused": "refused on a locale scope"},
+        "maxHeight": {"values": [14], "refused": "refused on a locale scope"},
+        "alignSelf": {"values": ["end"], "refused": "refused on a locale scope"},
+        "bleed": {"values": [true], "refused": "refused on a locale scope"},
+        "span": {"values": [2], "refused": "refused on a locale scope"},
+        "testId": {"values": ["there"], "refused": "refused on a locale scope"},
+        "surface": {"values": ["panel"], "refused": "refused on a locale scope"},
+        "autofocus": {"values": [true], "refused": "refused on a locale scope"},
+        "a11y": {"values": [{"name": "N"}, {"role": "status"}], "refused": "refused on a locale scope"},
+        "drag": {"values": [{"payload": "k"}], "refused": "refused on a locale scope"},
+        "drop": {"values": [{"onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], "refused": "refused on a locale scope"},
+        "keys": {"values": [{"Ctrl+M": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], "refused": "refused on a locale scope"}
+      }
+    },
+    "customize": {
+      "node": {"kind": "customize", "point": "p"},
+      "top": {"customize": {"p": {"kind": "choice", "options": ["a", "b"], "default": "a"}, "q": {"kind": "choice", "options": ["c", "d"], "default": "c"}}},
+      "keys": {
+        "point": ["p", "q"]
+      }
+    },
+    "boundary": {
+      "node": {"kind": "boundary", "children": [{"kind": "text", "text": {"ref": "q.name"}}]},
+      "top": {"queries": {"q": {"model": "sample", "action": "Lims_GetSample"}}},
+      "keys": {
+        "loading": [[{"kind": "text", "text": "load"}]],
+        "error": {"values": [[{"kind": "text", "text": "err"}]], "top": {"queries": {"q": {"model": "sample", "action": "Lims_GetOrder"}}}},
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "form": {
+      "node": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_WeighSample"},
+      "keys": {
+        "model": ["sample", "other"],
+        "action": ["Lims_WeighSample", "Lims_ConfirmSample"],
+        "schema": {"instead": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_SaveResult", "schema": {"lit": {"definition": "ph", "version": 1, "schema": {"type": "object", "properties": {"a": {"type": ["string", "null"], "title": "a", "x-order": 0}}}}}, "into": "values"}, "values": [{"lit": {"definition": "ph", "version": 1, "schema": {"type": "object", "properties": {"a": {"type": ["string", "null"], "title": "a", "x-order": 0}}}}}, {"lit": {"definition": "ph", "version": 1, "schema": {"type": "object", "properties": {"b": {"type": ["string", "null"], "title": "b", "x-order": 0}}}}}], "needed": true},
+        "into": {"instead": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_SaveResult", "schema": {"lit": {"definition": "ph", "version": 1, "schema": {"type": "object", "properties": {"a": {"type": ["string", "null"], "title": "a", "x-order": 0}}}}}, "into": "values"}, "values": ["values", "others"], "needed": true},
+        "with": {"instead": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_SaveResult", "schema": {"lit": {"definition": "ph", "version": 1, "schema": {"type": "object", "properties": {"a": {"type": ["string", "null"], "title": "a", "x-order": 0}}}}}, "into": "values"}, "values": [{"lit": {"sampleId": 7}}]},
+        "prefill": [{"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}],
+        "key": {"in": "change", "instead": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_GradeSample", "submit": "explicit", "prefill": {"ref": "w"}}, "values": [1]},
+        "submit": ["explicit", "auto"],
+        "showErrors": ["always"],
+        "fields": [{"mass": {"label": "M"}}],
+        "onSubmit": {"with": {"prefill": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}},
+        "onSuccess": {"with": {"prefill": {"lit": {"mass": {"num": 3, "den": 2, "dp": 3, "unit": "kg"}}}}},
+        "onError": {"with": {"action": "Lims_GradeSample", "submit": "explicit"}},
+        "title": ["x"],
+        "submitLabel": {"values": ["Send"], "with": {"submit": "explicit"}},
+        "columns": [2],
+        "fieldLayout": ["inline"],
+        "captionWidth": {"values": [30], "with": {"fieldLayout": "inline"}},
+        "derive": {"instead": {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_RecordSpecimens", "prefill": {"ref": "spec"}, "fields": {"specimens": {"widget": "grid", "grid": {"columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}}}}, "values": ["Lims_DeriveSample"]},
+        "deriveDebounce": {"instead": {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_RecordSpecimens", "prefill": {"ref": "spec"}, "fields": {"specimens": {"widget": "grid", "grid": {"columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}}}}, "values": [5000]}
+      },
+      "top": {}
+    },
+    "collection": {
+      "node": {"kind": "collection", "model": "sample", "action": "Lims_ListSamples"},
+      "keys": {
+        "title": ["x"],
+        "submitLabel": ["Send"],
+        "columns": [2],
+        "fieldLayout": ["inline"],
+        "captionWidth": {"values": [30], "with": {"fieldLayout": "inline"}},
+        "model": ["sample", "other"],
+        "action": {"values": ["Lims_ListSamples"], "needed": true}
+      }
+    },
+    "wizard": {
+      "node": {"kind": "wizard", "model": "sample", "action": "Lims_CaptureConcentration"},
+      "keys": {
+        "title": ["x"],
+        "submitLabel": ["Send"],
+        "columns": [2],
+        "fieldLayout": ["inline"],
+        "captionWidth": {"values": [30], "with": {"fieldLayout": "inline"}},
+        "model": ["sample", "other"],
+        "action": {"values": ["Lims_CaptureConcentration"], "needed": true}
+      }
+    },
+    "custom": {
+      "node": {"kind": "custom", "name": "Gauge"},
+      "top": {"components": {"Gauge": {"host": "gauge", "version": 1, "props": {"p": "json"}, "events": {"picked": "any"}, "fallback": {"kind": "text", "text": "fall"}}, "Other": {"host": "gauge", "version": 2, "fallback": {"kind": "text", "text": "other"}}}},
+      "keys": {
+        "name": ["Gauge", "Other"],
+        "props": [{"p": 1}],
+        "on": [{"picked": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}],
+        "minWidth": {"values": [11], "refused": "carries no common properties"},
+        "maxWidth": {"values": [12], "refused": "carries no common properties"},
+        "minHeight": {"values": [13], "refused": "carries no common properties"},
+        "maxHeight": {"values": [14], "refused": "carries no common properties"}
+      }
+    },
+    "column": {
+      "node": {"kind": "column", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "children": [[{"kind": "text", "text": "x"}]],
+        "gap": [3],
+        "padding": [3],
+        "align": ["center"],
+        "justify": ["end"],
+        "wrap": {"values": [true], "refused": "wrap"},
+        "headJoined": {"with": {"pageEdge": true}, "in": "root"},
+        "pageEdge": {"in": "root"}
+      }
+    },
+    "row": {
+      "node": {"kind": "row", "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "keys": {
+        "children": [[{"kind": "text", "text": "x"}]],
+        "gap": [3],
+        "padding": [3],
+        "align": ["center"],
+        "justify": ["end"],
+        "headJoined": {"with": {"pageEdge": true}, "in": "root"},
+        "pageEdge": {"in": "root"}
+      }
+    },
+    "table": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": [{"id": "a", "label": "A", "sortable": true}, {"id": "n", "label": "N", "sortable": true}, {"id": "m", "label": "M"}]},
+      "keys": {
+        "rows": {"values": [{"ref": "l"}, {"lit": []}], "needed": true},
+        "key": [{"row": "a"}],
+        "columns": [[{"id": "a", "label": "Z"}]],
+        "virtualizeThreshold": {"values": [1], "with": {"virtualizeOverscan": 0}},
+        "virtualizeOverscan": {"values": [1], "with": {"virtualizeThreshold": 1}},
+        "selectionMode": ["multiple"],
+        "selection": {"values": [{"lit": [2]}], "with": {"selectionMode": "multiple"}},
+        "onSelectionChange": {"with": {"selectionMode": "multiple"}},
+        "selectColumn": {"with": {"selectionMode": "multiple"}},
+        "selectAllLabel": {"values": ["All"], "with": {"selectionMode": "multiple", "selectColumn": true}},
+        "rowLabel": {"values": [{"row": "a"}], "with": {"selectionMode": "multiple", "selectColumn": true}},
+        "sort": [{"lit": [{"column": "n", "direction": "desc"}]}],
+        "maxSortKeys": [1],
+        "layout": [{"lit": {"order": ["n", "a", "m"], "hidden": [], "pinned": 0, "widths": {}}}],
+        "configurable": [false],
+        "pageSize": [2],
+        "page": {"values": [1], "with": {"pageSize": 2}},
+        "group": [{"by": {"row": "a"}, "heading": [{"kind": "text", "text": "h"}]}],
+        "groups": [[{"id": "both", "label": "Both", "columns": {"lit": ["a", "n"]}}]],
+        "filters": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples"}, "values": [{"lit": {"columns": {"name": {"include": [{"eq": "x"}]}}}}]},
+        "rowTone": ["warn"],
+        "rowSpans": [{"lit": [{"column": "a", "rows": 1, "columns": 2}]}],
+        "highlightKey": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples"}, "values": [2]},
+        "valign": ["end"],
+        "empty": {"values": [[{"kind": "text", "text": "nothing"}]], "with": {"rows": {"lit": []}}},
+        "cellMenu": [[{"label": "Mark", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]],
+        "headerMenu": [[{"label": "Mark", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]],
+        "headerEnabled": [false],
+        "bands": [[{"label": "Band", "columns": {"lit": ["a", "n"]}}]],
+        "summaries": [[{"key": "s", "label": "Sum", "cells": {"n": 5}}]],
+        "persist": ["named"],
+        "form": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside", "values": ["rec"], "needed": true},
+        "field": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside", "values": ["specimens"], "needed": true},
+        "enterMoves": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside", "values": ["right"]},
+        "walk": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside", "values": ["columns"]},
+        "appendRows": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside"},
+        "rowsFixed": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]}, "in": "beside"},
+        "model": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples"}, "values": ["sample"], "needed": true},
+        "table": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples"}, "values": ["samples"], "needed": true},
+        "editMode": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples", "columns": [{"id": "remark"}, {"id": "count"}, {"id": "label"}, {"id": "id"}]}, "values": ["row", "cell"]},
+        "retainChanged": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples", "columns": [{"id": "remark"}, {"id": "count"}, {"id": "label"}, {"id": "id"}], "filters": {"lit": {"columns": {"count": {"include": [{"lt": "100"}]}}}}}, "values": [true]},
+        "action": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "action": "Lims_PageResults", "columns": [{"id": "id", "label": "Id", "kind": "integer"}, {"id": "name", "label": "Name", "kind": "text"}]}, "values": ["Lims_PageResults"], "needed": true},
+        "body": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "action": "Lims_PageResults", "columns": [{"id": "id", "label": "Id", "kind": "integer"}, {"id": "name", "label": "Name", "kind": "text"}]}, "values": [{"lit": {"site": "x"}}]},
+        "mode": {"instead": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "action": "Lims_PageResults", "columns": [{"id": "id", "label": "Id", "kind": "integer"}, {"id": "name", "label": "Name", "kind": "text"}]}, "values": ["server"], "silent": "the server is the one place a model-backed table is sorted, filtered and paged"},
+        "layoutRows": {"instead": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "columns": [{"id": "v", "label": "V"}, {"id": "w", "label": "W"}], "layoutRows": [{"key": "k", "label": "K", "cells": {"v": {"field": "mass"}, "w": {"text": "z"}}}]}, "values": [[{"key": "k", "label": "L", "cells": {"v": {"field": "mass"}}}], [{"key": "k", "label": "K", "cells": {"v": {"field": "mass"}, "w": {"text": "z"}}}]], "needed": true, "in": "weigh"}
+      }
+    }
+  },
+  "parts": {
+    "menuItem": {
+      "node": {"kind": "menu", "items": ["$part"]},
+      "part": {"label": "One", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]},
+      "keys": {
+        "label": ["x"],
+        "icon": ["add"],
+        "keys": ["Ctrl+K"],
+        "checked": [true],
+        "items": {"values": [[{"label": "Sub"}]], "instead": {"label": "One"}},
+        "separator": {"values": [true], "instead": {}, "node": {"kind": "menu", "items": [{"label": "A"}, "$part", {"label": "B"}]}},
+        "description": ["d"]
+      }
+    },
+    "case": {
+      "node": {"kind": "switch", "on": 1, "cases": ["$part"], "default": [{"kind": "text", "text": "d"}]},
+      "part": {"when": 1, "children": [{"kind": "text", "text": "one"}]},
+      "keys": {
+        "when": [1, 2],
+        "children": [[{"kind": "text", "text": "x"}]]
+      }
+    },
+    "tab": {
+      "node": {"kind": "tabs", "tabs": [{"id": "z", "label": "Z", "children": [{"kind": "text", "text": "z"}]}, "$part"]},
+      "part": {"id": "a", "label": "A", "children": [{"kind": "text", "text": "a"}]},
+      "keys": {
+        "id": {"values": ["a", "b"], "holder": {"onChoose": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}, "needed": true},
+        "label": ["x"],
+        "children": {"values": [[{"kind": "text", "text": "x"}]], "holder": {"selected": "a"}}
+      }
+    },
+    "column": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": ["$part"]},
+      "part": {"id": "m", "label": "M"},
+      "keys": {
+        "id": ["m", "a"],
+        "field": {"node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": ["$part"]}, "in": "beside", "instead": {"id": "q", "label": "Q"}, "values": ["mass", "note"], "needed": true},
+        "value": {"node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": ["$part"]}, "in": "beside", "instead": {"id": "q", "label": "Q"}, "values": [5, 6], "needed": true},
+        "kind": ["text"],
+        "label": ["x"],
+        "width": [{"lit": {"fixed": 9}}],
+        "role": ["mono"],
+        "align": ["end"],
+        "valign": ["end"],
+        "shrink": {"with": {"width": {"lit": {"stretch": 1}}}},
+        "sortBy": {"values": [{"row": "n"}], "with": {"sortable": true}},
+        "cell": [[{"kind": "text", "text": "x"}]],
+        "decimals": [1],
+        "rounding": {"values": ["halfUp"], "with": {"decimals": 2}},
+        "padPlaces": {"with": {"decimals": 4}},
+        "grouping": {"values": [true], "holder": {"rows": {"lit": [{"id": 1, "m": {"num": 123456789, "den": 100, "dp": 2}}]}}},
+        "empty": ["none"],
+        "unit": ["kg"],
+        "date": {"values": ["dd.MM.yyyy"], "with": {"kind": "date"}, "holder": {"rows": {"lit": [{"id": 1, "m": "2026-03-04"}]}}},
+        "labels": [{"lit": [{"operand": "2.5", "text": "L"}]}],
+        "tone": {"node": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples", "columns": ["$part"]}, "instead": {"id": "name"}, "values": ["warn"]},
+        "tooltip": {"node": {"kind": "table", "id": "t", "testId": "t", "model": "sample", "table": "samples", "columns": ["$part"]}, "instead": {"id": "name"}, "values": ["tip"]},
+        "readonly": {"node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": ["$part"]}, "in": "beside", "instead": {"id": "q", "label": "Q", "field": "mass"}, "values": [true]},
+        "options": {"node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": ["$part"]}, "in": "graded", "instead": {"id": "q", "label": "Q", "field": "grade"}, "values": [{"lit": ["a"]}]},
+        "placeholder": {"node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "field": "specimens", "columns": ["$part"]}, "in": "beside", "instead": {"id": "q", "label": "Q", "field": "mass"}, "values": ["p"]}
+      }
+    },
+    "fieldGrid": {
+      "node": {"kind": "form", "id": "rec", "model": "sample", "action": "Lims_RecordSpecimens", "prefill": {"ref": "spec"}, "fields": {"specimens": {"widget": "grid", "grid": "$part"}}},
+      "part": {"columns": [{"id": "label", "label": "Label", "field": "label"}, {"id": "mass", "label": "Mass", "field": "mass"}]},
+      "keys": {
+        "columns": [[{"id": "label", "label": "L", "field": "label"}]],
+        "enterMoves": ["right"],
+        "walk": ["columns"],
+        "onActivate": {"with": {"columns": [{"id": "d", "label": "D", "value": {"ref": "row.label"}}]}},
+        "layout": [{"lit": {"order": ["mass", "label"], "hidden": [], "pinned": 0, "widths": {}}}],
+        "configurable": [false],
+        "cellMenu": [[{"label": "Mark", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]],
+        "headerMenu": [[{"label": "Mark", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]],
+        "headerEnabled": [false],
+        "testId": ["own"],
+        "bands": [[{"label": "B", "columns": {"lit": ["label"]}}]],
+        "summaries": [[{"key": "s", "label": "Sum", "cells": {"mass": 5}}]]
+      }
+    },
+    "group": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": [{"id": "a", "label": "A", "sortable": true}, {"id": "n", "label": "N", "sortable": true}, {"id": "m", "label": "M"}], "group": "$part"},
+      "part": {"by": {"row": "a"}, "heading": [{"kind": "text", "text": "h"}]},
+      "keys": {
+        "by": [{"row": "a"}, {"row": "id"}],
+        "heading": [[{"kind": "text", "text": "h"}], [{"kind": "text", "text": "i"}]],
+        "summaries": [[{"key": "s", "label": "Sum", "cells": {"n": 5}}]]
+      }
+    },
+    "columnGroup": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": [{"id": "a", "label": "A", "sortable": true}, {"id": "n", "label": "N", "sortable": true}, {"id": "m", "label": "M"}], "groups": ["$part"]},
+      "part": {"id": "both", "label": "Both", "columns": {"lit": ["a", "n"]}},
+      "keys": {
+        "id": ["both", "two"],
+        "label": ["x"],
+        "columns": [{"lit": ["a", "n"]}, {"lit": ["a", "m"]}]
+      }
+    },
+    "band": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": [{"id": "a", "label": "A", "sortable": true}, {"id": "n", "label": "N", "sortable": true}, {"id": "m", "label": "M"}], "bands": ["$part"]},
+      "part": {"label": "Band", "columns": {"lit": ["a", "n"]}},
+      "keys": {
+        "label": ["x"],
+        "unit": ["kg"],
+        "columns": [{"lit": ["a", "n"]}, {"lit": ["n", "m"]}],
+        "bands": [[{"label": "In", "columns": {"lit": ["a"]}}]]
+      }
+    },
+    "summary": {
+      "node": {"kind": "table", "id": "t", "testId": "t", "rows": {"ref": "l"}, "key": {"row": "id"}, "columns": [{"id": "a", "label": "A", "sortable": true}, {"id": "n", "label": "N", "sortable": true}, {"id": "m", "label": "M"}], "summaries": ["$part"]},
+      "part": {"key": "s", "label": "Sum", "cells": {"n": 5}},
+      "keys": {
+        "key": ["s", "t"],
+        "label": ["x"],
+        "position": ["top"],
+        "cells": [{"n": 6}]
+      }
+    },
+    "layoutRow": {
+      "in": "weigh",
+      "node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "columns": [{"id": "v", "label": "V"}, {"id": "w", "label": "W"}], "layoutRows": ["$part"]},
+      "part": {"key": "k", "label": "K", "cells": {"v": {"field": "mass"}, "w": {"text": "z"}}},
+      "keys": {
+        "key": {"values": ["k", "j"], "needed": true},
+        "label": ["x"],
+        "cells": [{"w": {"text": "y"}}],
+        "forEach": {"values": ["specimens"], "in": "beside", "instead": {"rows": [{"key": "k", "label": "K", "cells": {"v": {"field": "mass"}}}]}, "needed": true},
+        "rows": {"values": [[{"key": "k", "label": "K", "cells": {"v": {"field": "mass"}}}]], "in": "beside", "instead": {"forEach": "specimens"}, "needed": true}
+      }
+    },
+    "layoutCells": {
+      "in": "weigh",
+      "node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "columns": [{"id": "v", "label": "V"}, {"id": "w", "label": "W"}], "layoutRows": [{"key": "k", "label": "K", "cells": "$part"}]},
+      "part": {"v": {"field": "mass"}}
+    },
+    "layoutCell": {
+      "in": "weigh",
+      "node": {"kind": "table", "id": "g", "testId": "g", "form": "rec", "columns": [{"id": "v", "label": "V"}, {"id": "w", "label": "W"}], "layoutRows": [{"key": "k", "label": "K", "cells": {"v": "$part"}}, {"key": "j", "label": "J", "cells": {}}]},
+      "part": {"field": "mass"},
+      "keys": {
+        "field": {"values": ["mass"], "needed": true},
+        "value": {"instead": {}, "values": [1, 2], "needed": true},
+        "text": {"instead": {}, "values": ["x", "y"], "needed": true},
+        "rows": [2],
+        "columns": [2],
+        "decimals": [1],
+        "unit": ["g"],
+        "readonly": [true],
+        "options": {"instead": {"field": "grade"}, "values": [{"lit": ["a"]}]},
+        "placeholder": ["p"]
+      }
+    },
+    "track": {
+      "node": {"kind": "grid", "tracks": ["$part"], "children": [{"kind": "text", "text": "one"}, {"kind": "text", "text": "two"}]},
+      "part": {},
+      "keys": {
+        "width": [{"lit": {"fixed": 9}}],
+        "align": ["end"]
+      }
+    },
+    "action": {
+      "node": {"kind": "banner", "text": "B", "action": "$part"},
+      "part": {"label": "Do"},
+      "keys": {
+        "label": ["x"]
+      }
+    },
+    "a11y": {
+      "node": {"kind": "text", "text": "t", "a11y": "$part"},
+      "part": {},
+      "keys": {
+        "name": ["N"],
+        "role": ["status"]
+      }
+    },
+    "drag": {
+      "node": {"kind": "button", "label": "B", "drag": "$part"},
+      "part": {"payload": "k"},
+      "keys": {
+        "payload": ["k", "j"]
+      }
+    },
+    "drop": {
+      "in": "drop",
+      "node": {"kind": "panel", "title": "Here", "children": [{"kind": "text", "text": "one"}], "drop": "$part"},
+      "part": {"onDrop": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]},
+      "keys": {
+        "accepts": [{"lit": ["other"]}, {"lit": ["card"]}],
+        "positions": [{"lit": ["before", "into"]}]
+      }
+    },
+    "actionButton": {
+      "in": "head",
+      "top": {"actions": ["$part"]},
+      "part": {"id": "go", "label": "Go"},
+      "keys": {
+        "id": ["go", "went"],
+        "label": ["a", "b"],
+        "icon": ["add"],
+        "iconOnly": {"with": {"icon": "add"}},
+        "emphasis": ["primary"]
+      }
+    },
+    "headBadge": {
+      "in": "head",
+      "top": {"status": ["$part"]},
+      "part": {"text": "B"},
+      "keys": {
+        "tone": ["err"],
+        "text": ["x"],
+        "icon": ["add"]
+      }
+    },
+    "headMenuItem": {
+      "in": "head",
+      "top": {"menu": ["$part"]},
+      "part": {"id": "one", "label": "One", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]},
+      "keys": {
+        "id": {"values": ["one", "two"], "needed": true},
+        "label": ["x"],
+        "icon": ["add"],
+        "keys": ["Ctrl+K"],
+        "checked": [true],
+        "items": {"values": [[{"id": "sub", "label": "Sub", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], [{"id": "sub", "label": "Other", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]], "instead": {"label": "One"}, "needed": true},
+        "separator": {"values": [true], "instead": {}, "needed": true},
+        "description": ["d"]
+      }
+    },
+    "headTool": {
+      "in": "head",
+      "top": {"tools": ["$part"]},
+      "part": {"id": "find", "kind": "search", "label": "Find"},
+      "keys": {
+        "id": ["find", "seek"],
+        "kind": {"values": ["search"], "needed": true},
+        "label": ["a", "b"],
+        "value": ["v"],
+        "placeholder": ["p"],
+        "width": [9],
+        "options": {"values": [{"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}, {"lit": [{"key": "c", "label": "C"}]}], "instead": {"id": "p", "kind": "select", "label": "P"}, "needed": true},
+        "selected": {"values": ["a"], "instead": {"id": "p", "kind": "select", "label": "P", "options": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}}},
+        "style": {"values": ["dropdown"], "instead": {"id": "p", "kind": "select", "label": "P", "options": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}}, "silent": "`dropdown` is the default and the only style"},
+        "onChoose": {"instead": {"id": "p", "kind": "select", "label": "P", "options": {"lit": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]}}}
+      }
+    },
+    "navigationBadge": {
+      "in": "app",
+      "top": {"navigation": ["$part"]},
+      "part": {"screen": "s", "text": "3"},
+      "keys": {
+        "screen": ["s", "r"],
+        "text": ["4"],
+        "tone": ["err"]
+      }
+    },
+    "fields": {
+      "node": {"kind": "form", "id": "f", "model": "sample", "action": "Lims_WeighSample", "fields": "$part"},
+      "part": {"mass": {"label": "M"}}
+    },
+    "series": {
+      "node": {"kind": "chart", "summary": "s", "series": ["$part"]},
+      "part": {"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"},
+      "keys": {
+        "points": [{"ref": "l"}, {"lit": []}],
+        "y": [{"row": "n"}, 1],
+        "x": [{"row": "id"}],
+        "xTo": {"values": [{"lit": 9}], "instead": {"points": {"ref": "l"}, "y": 1, "style": "histogram", "x": 0}, "needed": true},
+        "low": {"instead": {"points": {"ref": "l"}, "y": 5, "style": "box", "low": 1, "q1": 2, "q3": 7, "high": 9}, "needed": true, "values": [1]},
+        "q1": {"instead": {"points": {"ref": "l"}, "y": 5, "style": "box", "low": 1, "q1": 2, "q3": 7, "high": 9}, "needed": true, "values": [2]},
+        "q3": {"instead": {"points": {"ref": "l"}, "y": 5, "style": "box", "low": 1, "q1": 2, "q3": 7, "high": 9}, "needed": true, "values": [7]},
+        "high": {"instead": {"points": {"ref": "l"}, "y": 5, "style": "box", "low": 1, "q1": 2, "q3": 7, "high": 9}, "needed": true, "values": [9]},
+        "xLabel": ["L"],
+        "tone": ["err"],
+        "note": ["N"],
+        "label": ["x"],
+        "style": ["bars"]
+      }
+    },
+    "line": {
+      "node": {"kind": "chart", "summary": "s", "series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"}], "lines": ["$part"]},
+      "part": {"value": 2},
+      "keys": {
+        "value": [1, 2],
+        "label": ["x"],
+        "tone": ["err"],
+        "style": ["dotted"]
+      }
+    },
+    "chartBand": {
+      "node": {"kind": "chart", "summary": "s", "series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"}], "bands": ["$part"]},
+      "part": {"from": 1, "to": 2},
+      "keys": {
+        "from": [0, 1],
+        "to": [2, 3],
+        "label": ["x"],
+        "tone": ["err"]
+      }
+    },
+    "chartTick": {
+      "node": {"kind": "chart", "summary": "s", "series": [{"points": {"ref": "l"}, "y": {"row": "n"}, "label": "S"}], "yTicks": ["$part"]},
+      "part": {"value": 2},
+      "keys": {
+        "value": [1, 2],
+        "label": ["x"]
+      }
+    }
+  }
+}

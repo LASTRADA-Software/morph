@@ -377,6 +377,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_expression.cpp
     test_ui_date_pattern.cpp
     test_ui_document.cpp
+    test_ui_document_keys.cpp
     test_ui_interpreter_control.cpp
     test_ui_interpreter_boundary.cpp
     test_ui_interpreter_state_paths.cpp
@@ -512,6 +513,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_table_bulk_gestures.cpp
     test_ui_filter_menu_stored.cpp
     test_ui_grid_field_copies.cpp
+    test_ui_amount_round_trip.cpp
     test_ui_table_steps.cpp
     test_ui_grid_gestures.cpp
     test_ui_grid_wrong_values.cpp
@@ -649,6 +651,10 @@ function(morph_add_unit_test_binary target)
         MORPH_UI_DOCUMENTS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/documents.json")
     set_source_files_properties(test_ui_random_use.cpp PROPERTIES
         COMPILE_DEFINITIONS MORPH_UI_RANDOM_USE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/random_use.json"
+    )
+
+    set_source_files_properties(test_ui_document_keys.cpp PROPERTIES
+        COMPILE_DEFINITIONS MORPH_UI_DOCUMENT_KEYS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/document_keys.json"
     )
 
     # The shipped surfaces of the Qt Quick theme, which the contrast check reads.
