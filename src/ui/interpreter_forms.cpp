@@ -899,12 +899,19 @@ forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read)
     // The token is the one the call goes through, which a `changesInstance` reply marks whatever the alias names by
     // then.
     target.submit = [this, typeId = alias->decl->type, channel = channelOf(*alias, *this), token = std::move(token),
-                     read = std::move(read)](std::string_view actionId,
-                                             std::string const& body) -> async::Completion<std::string> {
-        if (channel == nullptr) {
+                     read = std::move(read), clearings = session.clearings()](
+                        std::string_view actionId, std::string const& body) -> async::Completion<std::string> {
+        auto const refused = [this](char const* why) {
             auto [failed, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
-            promise.reject(std::make_exception_ptr(std::runtime_error{"the node's model alias is not bound"}));
+            promise.reject(std::make_exception_ptr(std::runtime_error{why}));
             return std::move(failed);
+        };
+        if (channel == nullptr) {
+            return refused("the node's model alias is not bound");
+        }
+        // An edit that waited since before another person signed in is not sent under that person's name.
+        if (clearings != session.clearings()) {
+            return refused("another person signed in before the edit was sent");
         }
         async::Completion<std::string> completion = channel->execute(std::string{actionId}, body, CallOptions{});
         if (actionId != read) {

@@ -803,6 +803,8 @@ public:
     /// @brief A run settled.
     /// @param run The run.
     virtual void settled(RunSettled const& run) = 0;
+    /// @brief The session was cleared: what the observer still means to send is another person's from now on.
+    virtual void cleared() {}
 };
 
 /// @brief What screens of one client session share (spec 5 §5, §12b): the query cache, the mounted queries, the
@@ -828,8 +830,8 @@ public:
     /// @return The id.
     [[nodiscard]] std::uint64_t nextRunId() noexcept { return ++_runIds; }
 
-    /// @brief How many times the session was cleared, as it is when another person signs in: a run queued before the
-    ///        last time is another person's and is not sent.
+    /// @brief How many times the session was cleared, as it is when another person signs in: what was started before
+    ///        the last time is another person's, and what has not been sent of it is not sent.
     /// @return It.
     [[nodiscard]] std::uint64_t clearings() const noexcept { return _clearings; }
 
@@ -2145,6 +2147,8 @@ struct RunTarget {
     std::string token;
     /// @brief The channel bound to it; null for none.
     std::shared_ptr<ModelChannel> channel;
+    /// @brief `Session::clearings` when it was taken: a run for a target of the person before is refused.
+    std::uint64_t clearings = 0;
 };
 
 /// @brief A mutation at run time (spec 5 §5): concurrency, optimistic writes and the reply's effects.
@@ -2234,8 +2238,6 @@ private:
         std::string serialKey;
         /// Whether it may wait in the offline queue.
         bool queueOffline = false;
-        /// `Session::clearings` when it was queued.
-        std::uint64_t clearings = 0;
         /// Where it goes. A `changesInstance` reply marks the instance of its token, whatever the alias names by the
         /// time it arrives.
         RunTarget target;
@@ -2252,6 +2254,11 @@ private:
     static void sendGone(Session& session, std::shared_ptr<Queues> const& queues, std::string const& serialKey);
     void settle(std::shared_ptr<Run> const& run, std::optional<Value> reply, std::exception_ptr const& error);
     void next(std::string const& serialKey);
+    /// Whether the session was cleared since the run's command started: the run is the person's before.
+    [[nodiscard]] bool left(Run const& run) const;
+    /// Ends a run that is `left`: its reply and its commands are not for the person signed in now, so only the
+    /// counts and the layers it put on shared entries hear of it.
+    void settleLeft(Run& run, bool succeeded);
     void applyOptimistic(Run& run);
     /// Folds the run's layers into the confirmed values (@p confirmed) or removes them. It needs no mutation, so a
     /// reply that arrives after its mutation is gone still settles the layers it left on shared entries.

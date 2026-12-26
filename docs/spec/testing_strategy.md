@@ -15,6 +15,7 @@ behind its own CMake option, default `OFF`, so an ordinary `cmake --build`
 - [Load / latency benchmark](#load--latency-benchmark-testsbench)
 - [Concurrent-user benchmark](#concurrent-user-benchmark-scriptsscenariobench_bookmarkspy)
 - [Adversarial cross-socket run](#adversarial-cross-socket-run-testsqttest_qt_websocket_adversarialcpp)
+- [Timing rig](#timing-rig-teststiming_righpp)
 - [Install / export consumability](#install--export-consumability-scriptscheck_install_exportsh)
 - [Rung bundles load without warnings](#rung-bundles-load-without-warnings)
 - [Declined techniques, and why](#declined-techniques-and-why)
@@ -603,6 +604,48 @@ frame) *is* actively rejected by the default config and this file asserts
 that directly (an `err` reply mentioning `maxMessageBytes`), while scenarios
 2 and 4 (flood, stall) are not capped by default and this file asserts only
 that the server keeps functioning under them, not that they are rejected.
+
+## Timing rig (`tests/timing_rig.hpp`)
+
+A reply that arrives after something else changed is where a screen writes to
+the wrong record, sends work under the wrong name or loses an edit. The rig
+holds the answers an operation waits for, makes one change, and then lets the
+answers through. `tests/test_timing_rig.cpp` runs every command of `ui/1`, and
+the edits and saves of inputs, forms, collections, wizards and tables, through
+it. It is part of `morph_ui_table_tests` and takes about 20 seconds in a Debug
+build.
+
+Each case is played twice against a scripted server that keeps what is saved:
+once answered before the change, once after. Both runs must end alike: the same
+writes, by the same person, to the same instance; the same requests to the host;
+the same screen. A case also fails on its own when a write goes out under the
+name of a person who signed in later, when a body names another record than the
+instance it was sent to, when a call is never answered, or when nothing was held.
+
+| Varied | Values |
+|---|---|
+| The change (`Meanwhile`) | another record; another record and back; another person; rows moved; the row gone; the screen closed; the screen closed and opened again; the connection replaced |
+| The answer (`Answer`) | done; refused; lost with the connection after the server did it |
+| The order (`Release`) | oldest first; newest first |
+
+**Adding an operation.** Add a `TimedOperation` to `commands()` or
+`editsAndSaves()`: the document's `mutations`, the nodes under the rig's own,
+and the gesture that starts it. The rig's document already shows the record the
+state `id` names and a list of records. A new action needs an entry in
+`TimingRig::declareActions` and its effect in `TimingRig::write`. Set `continues`
+when something follows the held answer, such as `onSuccess` or a later step: a
+screen that closed does not run it. A new `CommandKind` fails to compile in the
+test until it is named there, and fails the case until it has an operation.
+
+**Differences that are meant.** `kKnown` lists the cases whose two runs may
+differ, each with its reason: a rule of the specification, or a defect not
+repaired yet. An entry whose runs no longer differ fails the test, so the list
+does not outlive what it excuses.
+
+**What it does not cover.** The server and the backend are scripted, so a
+frontend's own event order, a real socket and threads are out of its reach.
+Two changes in one case, a table's paging, and the saving of a table's
+arrangement are not played.
 
 ## Test type naming: avoid file-scope name collisions
 

@@ -1124,6 +1124,9 @@ void Session::clear() {
     if (_tableStates != nullptr) {
         _tableStates->clear();
     }
+    for (RunObserver* const observer : runObservers()) {
+        observer->cleared();
+    }
 }
 
 void Session::prefetch(std::shared_ptr<ModelChannel> const& channel, std::string const& token,
@@ -3217,7 +3220,8 @@ MutationRuntime::MutationRuntime(MutationDecl const& decl, RtScope& scope, Model
 
 RunTarget MutationRuntime::target() const {
     return RunTarget{.token = _core->runtime().untracked([&] { return _alias->token->get(); }),
-                     .channel = channelOf(*_alias, _scope->core)};
+                     .channel = channelOf(*_alias, _scope->core),
+                     .clearings = _core->session.clearings()};
 }
 
 MutationRuntime::~MutationRuntime() {
@@ -3254,7 +3258,12 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
     try {
         run->target = target ? *std::move(target) : this->target();
     } catch (...) {
+        run->target.clearings = _core->session.clearings();
         run->unbound = std::current_exception();
+    }
+    if (left(*run)) {
+        run->done(false, Value{});
+        return;
     }
     _inFlight.set(_inFlight.peek() + 1);
     _core->addPending(1);
@@ -3267,7 +3276,6 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
         if (_busy.contains(run->serialKey)) {
             run->action = _decl->action;
             run->queueOffline = _decl->offlineQueue;
-            run->clearings = _core->session.clearings();
             (*_queues)[run->serialKey].push_back(run);
             return;
         }
@@ -3453,9 +3461,20 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
     };
     Value delivered;
     bool succeeded = false;
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
+    // Asked before the run's own commands: a sign-in among them clears the session for the person who ran it.
+    bool const overtaken = left(*run);
     std::erase(_sent, run);
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
     core.runtime().batch([&] {
+        if (overtaken) {
+            succeeded = reply.has_value();
+            settleLeft(*run, succeeded);
+            if (reply) {
+                // The write reached the server, whoever reads the record next.
+                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->target.token);
+            }
+            return;
+        }
         _inFlight.set(_inFlight.peek() - 1);
         _core->addPending(-1);
         // A reply that is applied confirms the run's optimistic writes; one a newer run superseded confirms nothing.
@@ -3526,7 +3545,16 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
                                          .rerun = rerun});
         }
     }
-    run->done(succeeded, delivered);
+    // What waits for the run is the same person's: it goes no further for the next one.
+    run->done(succeeded && !overtaken, delivered);
+}
+
+bool MutationRuntime::left(Run const& run) const { return run.target.clearings != _core->session.clearings(); }
+
+void MutationRuntime::settleLeft(Run& run, bool succeeded) {
+    _inFlight.set(_inFlight.peek() - 1);
+    _core->addPending(-1);
+    settleLayers(_core->session, run, succeeded);
 }
 
 void MutationRuntime::settleGone(Session& session, Run const& run, Value const& reply, bool succeeded,
@@ -3550,7 +3578,7 @@ void MutationRuntime::sendGone(Session& session, std::shared_ptr<Queues> const& 
     }
     std::shared_ptr<Run> const run = found->second.front();
     found->second.pop_front();
-    if (run->clearings != session.clearings()) {
+    if (run->target.clearings != session.clearings()) {
         queues->clear();
         return;
     }
@@ -3603,14 +3631,24 @@ void MutationRuntime::sendGone(Session& session, std::shared_ptr<Queues> const& 
 
 void MutationRuntime::next(std::string const& serialKey) {
     auto const found = _queues->find(serialKey);
+    std::vector<std::shared_ptr<Run>> dropped;
+    while (found != _queues->end() && !found->second.empty() && left(*found->second.front())) {
+        dropped.push_back(found->second.front());
+        found->second.pop_front();
+        _scope->core.runtime().batch([&] { settleLeft(*dropped.back(), false); });
+    }
     if (found == _queues->end() || found->second.empty()) {
         _queues->erase(serialKey);
         _busy.erase(serialKey);
-        return;
+    } else {
+        std::shared_ptr<Run> const queued = found->second.front();
+        found->second.pop_front();
+        _scope->core.runtime().batch([&] { send(queued); });
     }
-    std::shared_ptr<Run> const queued = found->second.front();
-    found->second.pop_front();
-    _scope->core.runtime().batch([&] { send(queued); });
+    // Last: what waits for a run may close the screen, and this mutation with it.
+    for (std::shared_ptr<Run> const& run : dropped) {
+        run->done(false, Value{});
+    }
 }
 // NOLINTEND(misc-no-recursion)
 
