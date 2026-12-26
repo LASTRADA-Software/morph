@@ -387,6 +387,11 @@ with a probe that acts as a user does, through `core::tui` events dispatched to 
 It reads back what the widgets show. Run with a probe that drops every input or misreads every text, the suite fails
 the cases that check them, so its passes say something about the terminal backend.
 
+The same file runs the keyboard and scrolling walk
+([`backend_contract.md`](../ui/backend_contract.md#the-keyboard-and-scrolling-walk)) on an 80 by 30 screen: a key goes
+to the focused widget and, left alone, Tab and Shift+Tab move the focus as the session moves it; the wheel is one mouse
+report a notch. Two of its cases are gaps stated there: a dialog and a drawer cut content taller than the screen.
+
 ## Document page
 
 A page is 10 columns and 6 rows to 25.4 mm (`ui::toCells` rounds edges): A4 is 83 × 70 cells, drawn inside a one-cell

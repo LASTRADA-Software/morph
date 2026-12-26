@@ -472,6 +472,10 @@ struct DraftItem {
                 return std::unexpected(fieldError("malformed", context));
             }
             literal = stripLeadingZeros(item.text);
+            FieldSpec const bounds{.minimum = spec.itemMinimum, .maximum = spec.itemMaximum};
+            if (auto const violation = integerBounds(bounds, literal, context)) {
+                return std::unexpected(*violation);
+            }
         } else if (spec.itemType == "number") {
             auto const canonical = render::normalizeLocaleNumber(item.text, ungrouped);
             if (!canonical || !isCanonicalDecimal(*canonical)) {

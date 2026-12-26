@@ -81,7 +81,7 @@ the text does not matter).
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
 | `Slider` | `x-widget: slider` with `x-min` and `x-max`; the track (`x-step`, default 1) is read as the exact decimals written, and a step that is not positive is 1 | integer (number for a `number` type) |
-| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type |
+| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type; an `integer` item is held to the bounds the items' schema states (`x-exactMinimum`, else `minimum`; likewise the maximum) |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
 
@@ -706,6 +706,13 @@ Measured, not asserted, by `tests/test_forms_engine_corpora.cpp` and the corpus 
 
 - **Rule corpus** (`tests/data/rule_corpus.json`, 54 rows): every row's `ready`, `visible` and `readonly`, and the
   engine's `ready` against `allRulesSatisfied` on the same row, so the client and the server cannot disagree.
+- **Form and server agreement** (`tests/test_forms_server_agreement.cpp`): each row types into a form built from
+  `schemaJson<A>()` and sends a hand-written body for the same input over a client bridge and to a `RemoteServer`.
+  Both accept, and the server takes both bodies as the same action, or both refuse; a row where they differ says why.
+  The form alone refuses a `Quantity` with too many places, which the dispatch path rounds, a bare `Rational`'s extra
+  places, which limit entry only, and a member without an empty state left blank, which keeps its default when the body
+  leaves it out. The server alone refuses a `Quantity` outside its unit's `UnitTraits::bounds`, which the schema does
+  not state. The rows cover every field kind a C++ member can have, accepted and refused.
 - **Body corpus** (`tests/data/body_corpus.json`): each case is a schema, a locale, a display offset, an optional
   prefill and the text typed per field, and its body is the exact bytes the engine sends — or `null` when the form
   is not ready.

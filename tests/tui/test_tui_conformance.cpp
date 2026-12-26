@@ -8,6 +8,7 @@
 #include <libunicode/convert.h>
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <core/async/ExecutorContext.hpp>
 #include <core/tui/InputEvent.hpp>
@@ -19,6 +20,7 @@
 #include <core/tui/Terminal.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/signal.hpp>
@@ -27,6 +29,7 @@
 #include <morph/ui/backend.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/testing/backend_conformance.hpp>
+#include <morph/ui/testing/keyboard_walk.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <set>
@@ -62,7 +65,7 @@ enum class Fault : std::uint8_t {
 
 using Type = core::tui::MouseEvent::Type;
 
-class TuiProbe final : public ui::testing::ConformanceProbe {
+class TuiProbe final : public ui::testing::WalkProbe {
 public:
     explicit TuiProbe(Fault fault = Fault::None) : _fault{fault} {}
 
@@ -517,7 +520,102 @@ public:
                                          .height = static_cast<double>(bounds.height)};
     }
 
+    // The key as the frontend's session handles it: the focused widget and its ancestors first, then Tab and Shift+Tab
+    // through the backend.
+    void pressKey(std::string_view chord) override {
+        settle();
+        auto const pressed = morph::tui::detail::chordKey(chord);
+        REQUIRE(pressed.has_value());
+        if (_fault == Fault::DeadInput) {
+            return;
+        }
+        {
+            core::async::ExecutorScope const scope{_owner.coreExecutor()};
+            auto const result = _screen.dispatchEvent(*pressed);
+            bool const tab = pressed->key == KeyCode::Tab && result == core::tui::EventResult::Ignored;
+            bool const back = core::tui::hasModifier(pressed->modifiers, Modifier::Shift);
+            if (result == core::tui::EventResult::FocusNext || (tab && !back)) {
+                _backend.focusNext();
+            } else if (result == core::tui::EventResult::FocusPrev || (tab && back)) {
+                _backend.focusPrev();
+            }
+        }
+        settle();
+    }
+
+    // One wheel report a notch, at the middle of the cells the widget shows on the screen.
+    void wheel(ui::Widget& over, int steps) override {
+        for (int step = 0; step < std::abs(steps); ++step) {
+            settle();
+            auto const bounds = WidgetBase::of(over).view().screenBounds();
+            int const top = std::max(0, bounds.y);
+            int const bottom = std::min(kRows, bounds.y + bounds.height);
+            if (bounds.width <= 0 || bottom <= top) {
+                return;
+            }
+            send(core::tui::MouseEvent{.type = steps > 0 ? Type::ScrollDown : Type::ScrollUp,
+                                       .button = 0,
+                                       .x = bounds.x + (bounds.width / 2) + 1,
+                                       .y = ((top + bottom) / 2) + 1});
+        }
+        settle();
+    }
+
+    [[nodiscard]] ui::testing::WidgetBounds surface() override {
+        return {.x = 0, .y = 0, .width = static_cast<double>(kColumns), .height = static_cast<double>(kRows)};
+    }
+
+    // Tab to the table, Up from its rows to the header, then Left and Right along it.
+    [[nodiscard]] bool walkToHeader(ui::Widget& table, std::size_t column) override {
+        constexpr int most = 40;
+        for (int press = 0; press < most && !hasFocus(table); ++press) {
+            pressKey("Tab");
+        }
+        auto const& impl = tableOf(table);
+        for (int press = 0; press < most && !impl.focusedHeader(); ++press) {
+            pressKey("Up");
+        }
+        for (int press = 0; press < most && impl.focusedHeader().value_or(column) != column; ++press) {
+            pressKey(*impl.focusedHeader() < column ? "Right" : "Left");
+        }
+        return hasFocus(table) && impl.focusedHeader() == column;
+    }
+
+    [[nodiscard]] std::optional<ui::testing::WidgetBounds> headerBoundsOf(ui::Widget const& table,
+                                                                          std::size_t column) override {
+        settle();
+        auto const area = tableOf(table).headerLabelArea(column);
+        auto const bounds = WidgetBase::of(table).view().screenBounds();
+        // A column past the table's edge is cut, so its header is not drawn.
+        if (!area || area->x >= bounds.width) {
+            return std::nullopt;
+        }
+        return ui::testing::WidgetBounds{.x = static_cast<double>(bounds.x + area->x),
+                                         .y = static_cast<double>(bounds.y + area->y),
+                                         .width = static_cast<double>(area->width),
+                                         .height = static_cast<double>(area->height)};
+    }
+
+    // The row whose line starts with a `»`, which the table draws in the gutter's cursor cell.
+    [[nodiscard]] std::optional<std::size_t> highlightedRow(ui::Widget const& table) override {
+        settle();
+        std::vector<std::string> const lines = morph::tui::testing::rowsOf(_screen);
+        auto const rows =
+            morph::tui::detail::ContainerBase::of(dynamic_cast<ui::ContainerWidget const&>(table)).children();
+        for (std::size_t row = 0; row < rows.size(); ++row) {
+            int const line = rows[row]->view().screenBounds().y;
+            if (line >= 0 && std::cmp_less(line, lines.size()) &&
+                lines.at(static_cast<std::size_t>(line)).contains("\u00BB")) {
+                return row;
+            }
+        }
+        return std::nullopt;
+    }
+
 private:
+    static constexpr int kColumns = 80;
+    static constexpr int kRows = 30;
+
     static WidgetBase const& containerBase(ui::ContainerWidget const& container) {
         return WidgetBase::of(static_cast<ui::Widget const&>(container));
     }
@@ -633,7 +731,7 @@ private:
     }
 
     Fault _fault;
-    core::tui::Terminal _terminal{std::make_unique<core::tui::MockTerminalOutput>(80, 30)};
+    core::tui::Terminal _terminal{std::make_unique<core::tui::MockTerminalOutput>(kColumns, kRows)};
     core::tui::Screen _screen{_terminal};
     morph::tui::Backend _backend{_screen};
     morph::testing::StepExecutor _owner;
@@ -862,4 +960,36 @@ TEST_CASE("tui conformance: Shift+Down ranges from an anchor whose row a windowe
     CHECK(reports.back().keys.size() == expected.size());
     CHECK(reports.back().keys == expected);
     CHECK(reports.back().change == ui::SelectionChange::Replace);
+}
+
+// What the terminal cannot do yet. A case listed here must fail with this message: one that passes fails the test.
+constexpr std::array<ui::testing::WalkGap, 2> kWalkGaps{{
+    {.name = "a dialog taller than the screen brings its focused control into view",
+     .failure = "the focused widget lies outside the screen",
+     .reason = "a dialog cuts content that does not fit instead of scrolling it"},
+    {.name = "a drawer taller than the screen brings its focused control into view",
+     .failure = "the focused widget lies outside the screen",
+     .reason = "a drawer cuts content that does not fit instead of scrolling it"},
+}};
+
+// Mutation: let ScrollViewport::followFocus follow nothing, let moveFocus skip a widget, or let WidgetBase::pointer
+// handle every wheel report, also one its widget cannot use.
+TEST_CASE("tui conformance: the terminal backend passes every step of the keyboard and scrolling walk",
+          "[tui][conformance][walk]") {
+    std::vector<std::string> const problems =
+        ui::testing::walkProblems([] { return std::make_unique<TuiProbe>(); }, kWalkGaps);
+    for (std::string const& problem : problems) {
+        UNSCOPED_INFO(problem);
+    }
+    CHECK(problems.empty());
+}
+
+// A walk that no key and no wheel reaches walks nothing, so every case must fail then.
+TEST_CASE("tui conformance: every step of the walk flags a front end that no input reaches",
+          "[tui][conformance][walk]") {
+    for (auto const& walkCase : ui::testing::walkCases()) {
+        TuiProbe probe{Fault::DeadInput};
+        INFO(walkCase.name);
+        CHECK(walkCase.run(probe).has_value());
+    }
 }
