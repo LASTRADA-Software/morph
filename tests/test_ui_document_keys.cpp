@@ -488,9 +488,10 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu.
     static void menu(std::string& now, std::vector<ui::HeadMenuEntry> const& entries) {
         for (ui::HeadMenuEntry const& entry : entries) {
-            now += std::format("menu {} {} {} {} {} {} {} {}\n", entry.id, entry.label, entry.icon, entry.keys,
-                               entry.checked ? (*entry.checked ? 1 : 0) : -1, entry.enabled, entry.separator,
-                               entry.description);
+            std::string_view const checked = entry.checked.has_value() ? "set" : "none";
+            bool const on = entry.checked.value_or(false);
+            now += std::format("menu {} {} {} {} {} {} {} {} {}\n", entry.id, entry.label, entry.icon, entry.keys,
+                               checked, on, entry.enabled, entry.separator, entry.description);
             menu(now, entry.items);
         }
     }
@@ -582,7 +583,7 @@ std::vector<Place> places(bool part) {
 
 // Checks every key of `keys` on every place, and lists what is wrong in one failure.
 void checkKeys(std::vector<Place> const& all,
-               std::function<std::span<KeySpec const>(ui::detail::KindSpec const&)> keys,
+               std::function<std::span<KeySpec const>(ui::detail::KindSpec const&)> const& keys,
                std::string_view shared = {}) {
     std::string wrong;
     std::size_t tried = 0;

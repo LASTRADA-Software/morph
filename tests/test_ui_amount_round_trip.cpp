@@ -4,12 +4,12 @@
 // clipboard, a filter, a model table's cell edit, and the body that is sent. Each case runs every amount in a locale
 // with a decimal point and two with a decimal comma, and in the field's canonical unit and its second one.
 
-#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/table/data_source.hpp>
@@ -88,10 +88,10 @@ ui::FormatContext formatIn(std::string_view locale) {
 }
 
 // An amount as a user of the locale types it.
-std::string spelled(std::string_view locale, std::string_view decimal) {
+std::string spelled(ui::FormatContext const& format, std::string_view decimal) {
     std::string out{decimal};
-    if (locale != "en") {
-        std::ranges::replace(out, '.', ',');
+    if (std::size_t const point = out.find('.'); point != std::string::npos) {
+        out.replace(point, 1, format.numeric.decimalSeparator);
     }
     return out;
 }
@@ -141,9 +141,8 @@ std::string screenOf(std::string_view items, bool grouping) {
 struct Weighings {
     TableHarness h;
     std::unique_ptr<ui::Screen> screen;
-    morph::forms::FormSession* form = nullptr;
 
-    explicit Weighings(std::string_view locale, std::string_view items = "", bool grouping = false) {
+    explicit Weighings(std::string_view locale, bool grouping = false, std::string_view items = "") {
         addAction(h, "Lims_RecordWeighings", std::string{kWeighings}, ui::ActionInfo{.modelType = "Lims_SampleModel"});
         ui::FormatContext format = formatIn(locale);
         for (auto const& [id, base] : {std::pair{"kg", "1"}, std::pair{"g", "0.001"}}) {
@@ -153,16 +152,17 @@ struct Weighings {
         h.session.setFormatting(format);
         screen = h.mount(screenOf(items, grouping));
         h.settle();
-        form = elementOf(*screen, "rec").form.get();
     }
+
+    [[nodiscard]] morph::forms::FormSession& form() const { return *elementOf(*screen, "rec").form; }
 
     // Loads a record of these rows.
     void load(std::string_view rows) {
-        form->prefill(R"({"rows":[)" + std::string{rows} + "]}");
+        form().prefill(R"({"rows":[)" + std::string{rows} + "]}");
         h.settle();
     }
-    morph::forms::FieldState& field(std::size_t row, std::string_view member) {
-        return form->field("rows[" + std::to_string(row) + "]." + std::string{member});
+    [[nodiscard]] morph::forms::FieldState& field(std::size_t row, std::string_view member) const {
+        return form().field("rows[" + std::to_string(row) + "]." + std::string{member});
     }
     // Enters a row's mass in one of its units.
     void enterIn(std::size_t row, std::size_t unit) {
@@ -172,7 +172,7 @@ struct Weighings {
     // The body a save sends.
     std::string save() {
         std::size_t const before = h.dispatcher.count("Lims_RecordWeighings");
-        form->submit();
+        form().submit();
         h.settle();
         REQUIRE(h.dispatcher.count("Lims_RecordWeighings") == before + 1);
         std::size_t const call = h.dispatcher.last("Lims_RecordWeighings");
@@ -191,15 +191,14 @@ struct Weighings {
         }
         return keys;
     }
-    // Copies a cell of a table and pastes it into a cell of the grid.
-    std::string copyInto(std::string_view from, std::size_t row, std::size_t column, std::size_t intoRow,
-                         std::size_t intoColumn) {
-        h.backend.clickCell(table(from), row, column);
+    // Copies the grid's cell of the first row and pastes it into the cell under it.
+    std::string copyDown(std::size_t column) {
+        h.backend.clickCell(table("g"), 0, column);
         h.settle();
-        h.backend.press(table(from), "Ctrl+C");
+        h.backend.press(table("g"), "Ctrl+C");
         h.settle();
         std::string copied = h.backend.clipboardText();
-        h.backend.clickCell(table("g"), intoRow, intoColumn);
+        h.backend.clickCell(table("g"), 1, column);
         h.settle();
         h.backend.press(table("g"), "Ctrl+V");
         h.settle();
@@ -233,18 +232,18 @@ void everyAmount(Case const& run) {
     }
 }
 
-// The table's row of state: an amount in one of the units.
-std::string stateRow(int id, Rational const& mass, std::string_view unit, std::string_view sum) {
-    std::string held = wire(mass);
-    held.insert(held.size() - 1, R"(,"unit":")" + std::string{unit} + "\"");
-    return R"({"id":)" + std::to_string(id) + R"(,"mass":)" + held + R"(,"sum":)" + wire(sum) + "}";
-}
-
 // A mass of @p kg in one of the units, at the unit's places: a gram has none.
 Rational massIn(std::size_t unit, std::string_view kg) {
     Rational mass = unit == 0 ? rational(kg) : rational(kg) * rational("1000");
     mass.decimalPlaces = morph::math::DecimalPlaces{unit == 0 ? 3U : 0U};
     return mass;
+}
+
+// The table's row of state: an amount in one of the units.
+std::string stateRow(int id, Amount const& amount, std::size_t unit) {
+    std::string held = wire(massIn(unit, amount.mass));
+    held.insert(held.size() - 1, R"(,"unit":")" + std::string{kUnits.at(unit)} + "\"");
+    return R"({"id":)" + std::to_string(id) + R"(,"mass":)" + held + R"(,"sum":)" + wire(amount.sum) + "}";
 }
 
 // The amount one last place above.
@@ -271,13 +270,22 @@ struct EditedAmounts {
         std::string held;
         std::string blank;
         for (std::string const& column : ui::testing::lastQuery(h).columns.value_or(std::vector<std::string>{})) {
-            std::string const comma = columns.empty() ? "" : ",";
-            columns += comma + "\"" + column + "\"";
-            blank += comma + (column == "key" ? "2" : "null");
-            held += comma + (column == "key"      ? "1"
-                             : column == "mass"   ? cell(rational(amount.sum))
-                             : column == "weight" ? cell(massIn(unit, amount.mass), kUnits.at(unit))
-                                                  : "null");
+            if (!columns.empty()) {
+                columns += ',';
+                held += ',';
+                blank += ',';
+            }
+            columns += std::format("\"{}\"", column);
+            blank += column == "key" ? "2" : "null";
+            if (column == "key") {
+                held += "1";
+            } else if (column == "mass") {
+                held += cell(rational(amount.sum));
+            } else if (column == "weight") {
+                held += cell(massIn(unit, amount.mass), kUnits.at(unit));
+            } else {
+                held += "null";
+            }
         }
         replyPage(h, R"({"revision":")" + description.revision + R"(","columns":[)" + columns +
                          R"(],"keys":[1,2],"rows":[[)" + held + "],[" + blank + R"(]],"total":2,"offset":0})");
@@ -285,8 +293,8 @@ struct EditedAmounts {
 
     // A cell as a page writes it.
     static std::string cell(Rational const& amount, std::string_view unit = {}) {
-        std::string out = "[" + std::to_string(amount.numerator) + "," + std::to_string(amount.denominator);
-        return out + (unit.empty() ? "]" : ",\"" + std::string{unit} + "\"]");
+        return unit.empty() ? std::format("[{},{}]", amount.numerator, amount.denominator)
+                            : std::format("[{},{},\"{}\"]", amount.numerator, amount.denominator, unit);
     }
     [[nodiscard]] int table() const { return h.byTestId("Table", "t"); }
     void press(std::string const& chord) {
@@ -349,7 +357,7 @@ TEST_CASE("amounts: a grid's cell copied into a cell of either unit is saved as 
             w.load(rowOf(amount.mass, amount.sum) + ",{}");
             w.enterIn(0, unit);
             w.enterIn(1, into);
-            INFO("copied as " << w.copyInto("g", 0, kMass, 1, kMass) << " and " << w.copyInto("g", 0, kSum, 1, kSum));
+            INFO("copied as " << w.copyDown(kMass) << " and " << w.copyDown(kSum));
             std::string const body = w.save();
             CHECK(amountAt(body, 1, "mass") == rational(amount.mass));
             CHECK(amountAt(body, 1, "sum") == rational(amount.sum));
@@ -382,11 +390,9 @@ TEST_CASE("amounts: a table's filter takes a cell's value from its menu, or type
     everyAmount([](std::string_view locale, std::size_t unit, Amount const& amount) {
         // Row 2 holds the same mass in the other unit.
         std::size_t const other = 1 - unit;
-        Weighings w{locale,
-                    stateRow(1, massIn(unit, amount.mass), kUnits.at(unit), amount.sum) + "," +
-                        stateRow(2, massIn(other, amount.mass), kUnits.at(other), amount.sum) + "," +
-                        R"({"id":3,"mass":{"num":1,"den":7,"dp":3,"unit":"kg"},"sum":{"num":1,"den":7,"dp":2}})",
-                    true};
+        Weighings w{locale, true,
+                    stateRow(1, amount, unit) + "," + stateRow(2, amount, other) + "," +
+                        R"({"id":3,"mass":{"num":1,"den":7,"dp":3,"unit":"kg"},"sum":{"num":1,"den":7,"dp":2}})"};
         int const table = w.table("t");
         for (std::size_t const column : {kMass, kSum}) {
             std::string const shown = ui::testing::cellText(w.h, 1, column == kMass ? "mass" : "sum");
@@ -413,7 +419,7 @@ TEST_CASE("amounts: a table's cell copied into a grid is saved as the same amoun
     everyAmount([](std::string_view locale, std::size_t unit, Amount const& amount) {
         for (std::size_t into = 0; into < kUnits.size(); ++into) {
             INFO("into a cell in " << kUnits.at(into));
-            Weighings w{locale, stateRow(1, massIn(unit, amount.mass), kUnits.at(unit), amount.sum)};
+            Weighings w{locale, false, stateRow(1, amount, unit)};
             w.load("{}");
             w.enterIn(0, into);
             w.h.backend.selectRows(w.table("t"), {ui::Key{std::int64_t{1}}});
@@ -437,7 +443,7 @@ TEST_CASE("amounts: a grouped amount copied from a table is refused by a grid's 
           "[ui][table][clipboard][amounts]") {
     for (std::string_view const locale : {"en", "de", "fr"}) {
         INFO(locale);
-        Weighings w{locale, stateRow(1, rational("1"), "kg", "1234567.89"), true};
+        Weighings w{locale, true, stateRow(1, Amount{.mass = "1", .sum = "1234567.89"}, 0)};
         w.load("{}");
         std::string const shown = ui::testing::cellText(w.h, 1, "sum");
         w.h.backend.selectRows(w.table("t"), {ui::Key{std::int64_t{1}}});
@@ -449,7 +455,7 @@ TEST_CASE("amounts: a grouped amount copied from a table is refused by a grid's 
         w.h.backend.press(w.table("g"), "Ctrl+V");
         w.h.settle();
         CHECK(w.field(0, "sum").draft() == shown);
-        w.form->submit();
+        w.form().submit();
         w.h.settle();
         CHECK(w.h.dispatcher.count("Lims_RecordWeighings") == 0);
     }
@@ -464,7 +470,7 @@ TEST_CASE("amounts: a model table's cell sends the amount typed into it, and not
             {
                 EditedAmounts e{locale, unit, amount};
                 // The editor of an amount with a unit is entered in the field's own, kg.
-                std::string const typed = spelled(locale, member == "mass" ? amount.sum : amount.mass);
+                std::string const typed = spelled(formatIn(locale), member == "mass" ? amount.sum : amount.mass);
                 INFO(member << " typed as " << typed);
                 table_model_support::typeCell(e.h, 1, member, typed);
                 CHECK(e.sent(member) == expected);
