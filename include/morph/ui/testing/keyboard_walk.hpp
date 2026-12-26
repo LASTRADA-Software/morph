@@ -132,7 +132,7 @@ namespace detail {
         return children;
     }
     for (std::size_t index = 0; index < probe.childCount(*container); ++index) {
-        if (Widget* const child = probe.childAt(*container, index)) {
+        if (auto* const child = probe.childAt(*container, index)) {
             children.push_back(child);
         }
     }
@@ -154,12 +154,12 @@ namespace detail {
 /// @param widgets The widgets.
 /// @return Its position; none when none has it.
 [[nodiscard]] inline std::optional<std::size_t> focusedAmong(WalkProbe& probe, std::span<Widget* const> widgets) {
-    for (std::size_t index = 0; index < widgets.size(); ++index) {
-        if (holdsFocus(probe, *widgets[index])) {
-            return index;
-        }
+    auto const holder =
+        std::ranges::find_if(widgets, [&](Widget const* widget) { return holdsFocus(probe, *widget); });
+    if (holder == widgets.end()) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    return static_cast<std::size_t>(std::distance(widgets.begin(), holder));
 }
 
 /// @brief Walks from one widget to the next with a chord, checking that each press moves the focus to the next and
@@ -171,14 +171,14 @@ namespace detail {
 /// @param boxes   The areas each focused widget must lie in.
 inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord, std::span<Widget* const> widgets,
                         std::span<Widget const* const> boxes) {
-    for (std::size_t index = 0; index < widgets.size(); ++index) {
-        if (index != 0) {
+    std::size_t presses = 0;
+    for (Widget const* const widget : widgets) {
+        if (widget != widgets.front()) {
             probe.pressKey(chord);
         }
-        std::string const what = "after " + std::to_string(index) + " presses of " + std::string{chord};
-        checks.that(probe.hasFocus(*widgets[index]),
-                    what + " the focus is not on '" + probe.textOf(*widgets[index]) + "'");
-        WidgetBounds const drawn = probe.boundsOf(*widgets[index]).value_or(WidgetBounds{});
+        std::string const what = "after " + std::to_string(presses) + " presses of " + std::string{chord};
+        checks.that(probe.hasFocus(*widget), what + " the focus is not on '" + probe.textOf(*widget) + "'");
+        WidgetBounds const drawn = probe.boundsOf(*widget).value_or(WidgetBounds{});
         checks.that(inside(probe.surface(), drawn),
                     what + " the focused widget lies outside the screen, at " + boundsText(drawn));
         for (Widget const* const box : boxes) {
@@ -186,6 +186,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
             checks.that(inside(area, drawn), what + " the focused widget at " + boundsText(drawn) +
                                                  " lies outside the area at " + boundsText(area));
         }
+        ++presses;
     }
 }
 
@@ -252,27 +253,28 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
         std::vector<std::size_t> met;
         constexpr int most = 80;
         for (int press = 0; press < most; ++press) {
-            std::optional<std::size_t> const at = focusedAmong(probe, controls);
-            if (at && !std::ranges::contains(met, *at)) {
-                met.push_back(*at);
+            std::optional<std::size_t> const place = focusedAmong(probe, controls);
+            if (place && !std::ranges::contains(met, *place)) {
+                met.push_back(*place);
                 WidgetBounds const area = probe.boundsOf(view.root()).value_or(WidgetBounds{});
-                WidgetBounds const drawn = probe.boundsOf(*controls[*at]).value_or(WidgetBounds{});
+                WidgetBounds const drawn = probe.boundsOf(*controls.at(*place)).value_or(WidgetBounds{});
                 // One taller than the scroll shows its start or a part that has the focus, and a radio group or a
                 // table the option or the row that has it.
-                bool const shown = drawn.height > area.height || names[*at] == "radio" || names[*at] == "table"
-                                       ? drawn.y < area.y + area.height && drawn.y + drawn.height > area.y
-                                       : inside(area, drawn);
-                checks.that(shown, "the focused " + std::string{names[*at]} + " at " + boundsText(drawn) +
+                bool const shown =
+                    drawn.height > area.height || names.at(*place) == "radio" || names.at(*place) == "table"
+                        ? drawn.y < area.y + area.height && drawn.y + drawn.height > area.y
+                        : inside(area, drawn);
+                checks.that(shown, "the focused " + std::string{names.at(*place)} + " at " + boundsText(drawn) +
                                        " lies outside the scroll at " + boundsText(area));
             }
-            if (at && met.size() > 1 && (*at == 0 || *at + 1 == controls.size())) {
+            if (place && met.size() > 1 && (*place == 0 || *place + 1 == controls.size())) {
                 break;
             }
             probe.pressKey(chord);
         }
         std::string text;
-        for (std::size_t const at : met) {
-            text += (text.empty() ? "" : ", ") + std::string{names[at]};
+        for (std::size_t const place : met) {
+            text += (text.empty() ? "" : ", ") + std::string{names.at(place)};
         }
         return text;
     };
@@ -302,17 +304,17 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     if (outer.size() != 3) {
         return "the column does not show its three children";
     }
-    std::vector<Widget*> const buttons = childrenOf(probe, childOf(probe, outer[1], 0));
+    std::vector<Widget*> const buttons = childrenOf(probe, childOf(probe, outer.at(1), 0));
     if (buttons.size() != 30) {
         return "the scroll does not show its 30 buttons";
     }
     Checks checks;
-    std::array<Widget const*, 1> const box{outer[1]};
-    checks.that(walkTo(probe, "Tab", *outer[0]), "Tab never reaches the button before the scroll");
+    std::array<Widget const*, 1> const box{outer.at(1)};
+    checks.that(walkTo(probe, "Tab", *outer.at(0)), "Tab never reaches the button before the scroll");
     checks.that(walkTo(probe, "Tab", *buttons.front()), "Tab never enters the scroll");
     walkThrough(probe, checks, "Tab", buttons, box);
     probe.pressKey("Tab");
-    checks.that(probe.hasFocus(*outer[2]), "Tab on the scroll's last button does not leave the scroll");
+    checks.that(probe.hasFocus(*outer.at(2)), "Tab on the scroll's last button does not leave the scroll");
     probe.pressKey("Shift+Tab");
     walkThrough(probe, checks, "Shift+Tab", reversed(buttons), box);
     return checks.result();
@@ -336,19 +338,19 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
                                                                    lines(), ui::button({.label = "far"})}}),
                                           12)}})};
     probe.settle();
-    Widget* const outer = childOf(probe, &view.root(), 0);
+    Widget const* const outer = childOf(probe, &view.root(), 0);
     std::vector<Widget*> const parts = childrenOf(probe, childOf(probe, outer, 0));
     std::vector<Widget*> const buttons =
-        parts.size() == 4 ? childrenOf(probe, childOf(probe, parts[1], 0)) : std::vector<Widget*>{};
+        parts.size() == 4 ? childrenOf(probe, childOf(probe, parts.at(1), 0)) : std::vector<Widget*>{};
     if (buttons.size() != 20) {
         return "the inner scroll does not show its 20 buttons";
     }
     Checks checks;
-    std::array<Widget const*, 2> const both{outer, parts[1]};
+    std::array<Widget const*, 2> const both{outer, parts.at(1)};
     checks.that(walkTo(probe, "Tab", *buttons.front()), "Tab never enters the inner scroll");
     walkThrough(probe, checks, "Tab", buttons, both);
-    checks.that(walkTo(probe, "Tab", *parts[3], 3), "Tab never reaches the button below the inner scroll");
-    std::array<Widget*, 1> const far{parts[3]};
+    checks.that(walkTo(probe, "Tab", *parts.at(3), 3), "Tab never reaches the button below the inner scroll");
+    std::array<Widget*, 1> const far{parts.at(3)};
     std::array<Widget const*, 1> const around{outer};
     walkThrough(probe, checks, "Tab", far, around);
     checks.that(walkTo(probe, "Shift+Tab", *buttons.back(), 3), "Shift+Tab never goes back into the inner scroll");
@@ -380,10 +382,10 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
         return "the column does not show its three children";
     }
     Checks checks;
-    checks.that(walkTo(probe, "Tab", *behind[1]), "Tab never reaches the button that opens the " + what);
+    checks.that(walkTo(probe, "Tab", *behind.at(1)), "Tab never reaches the button that opens the " + what);
     probe.pressKey("Enter");
     probe.settle();
-    Widget* const content = childOf(probe, behind[2], 0);
+    Widget const* const content = childOf(probe, behind.at(2), 0);
     std::vector<Widget*> const buttons = childrenOf(probe, own ? childOf(probe, content, 0) : content);
     if (!open.get() || buttons.size() != 40) {
         return "Enter does not open the " + what + " with its 40 buttons";
@@ -405,7 +407,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     probe.pressKey("Escape");
     probe.settle();
     checks.that(!open.get(), "Esc does not dismiss the " + what);
-    checks.that(probe.hasFocus(*behind[1]), "closing the " + what + " does not give the focus back to its opener");
+    checks.that(probe.hasFocus(*behind.at(1)), "closing the " + what + " does not give the focus back to its opener");
     return checks.result();
 }
 
@@ -525,6 +527,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
 [[nodiscard]] inline std::optional<std::string> walkHeadersOfWideTable(WalkProbe& probe) {
     reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), fourEntries()};
     std::vector<TableColumn> columns;
+    columns.reserve(12);
     for (int column = 0; column < 12; ++column) {
         columns.push_back({.label = "Column " + std::to_string(column), .width = Sizing::fixed(14), .sortable = true});
     }
@@ -630,9 +633,9 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
         if (children.size() != 3) {
             return "the column does not show its three children";
         }
-        checks.that(walkTo(probe, "Tab", *children[0]), "Tab never reaches the button before");
+        checks.that(walkTo(probe, "Tab", *children.at(0)), "Tab never reaches the button before");
         probe.pressKey("Tab");
-        checks.that(!probe.hasFocus(*children[2]), "Tab passes over the " + std::string{each.name});
+        checks.that(!probe.hasFocus(*children.at(2)), "Tab passes over the " + std::string{each.name});
         for (std::string_view const chord : each.chords) {
             probe.pressKey(chord);
             probe.settle();
@@ -655,12 +658,12 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
                        ui::column({.children = {ui::splitter(std::move(splitter)), ui::button({.label = "after"})}})};
     probe.settle();
     std::vector<Widget*> const panes = childrenOf(probe, childOf(probe, &view.root(), 0));
-    Widget* const after = childOf(probe, &view.root(), 1);
+    Widget const* const after = childOf(probe, &view.root(), 1);
     if (panes.size() != 2 || after == nullptr) {
         return "the splitter does not show its two panes";
     }
     Checks checks;
-    checks.that(walkTo(probe, "Tab", *panes[0]), "Tab never reaches the first pane");
+    checks.that(walkTo(probe, "Tab", *panes.at(0)), "Tab never reaches the first pane");
     // The handle is no widget of its own: it is the stop, before the button after the splitter, where neither pane's
     // button has the focus.
     for (int press = 0; press < 5 && focusedAmong(probe, panes); ++press) {
@@ -682,9 +685,11 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
 [[nodiscard]] inline std::size_t lastInView(WalkProbe& probe, Widget const& area, std::span<Widget* const> lines) {
     WidgetBounds const seen = probe.boundsOf(area).value_or(WidgetBounds{});
     std::size_t last = 0;
-    for (std::size_t line = 0; line < lines.size(); ++line) {
-        if (inside(seen, probe.boundsOf(*lines[line]).value_or(WidgetBounds{}))) {
-            last = line + 1;
+    std::size_t number = 0;
+    for (Widget const* const line : lines) {
+        ++number;
+        if (inside(seen, probe.boundsOf(*line).value_or(WidgetBounds{}))) {
+            last = number;
         }
     }
     return last;
@@ -720,7 +725,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
                        ui::column({.children = {ui::button({.label = "before"}),
                                                 scrollOf(ui::column(Column{.children = std::move(texts)}), 10)}})};
     probe.settle();
-    Widget* const button = childOf(probe, &view.root(), 0);
+    Widget const* const button = childOf(probe, &view.root(), 0);
     Widget* const scroll = childOf(probe, &view.root(), 1);
     std::vector<Widget*> const lines = childrenOf(probe, childOf(probe, scroll, 0));
     if (button == nullptr || lines.size() != 40) {
@@ -757,7 +762,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
                                                                    ui::column(Column{.children = std::move(below)})}}),
                                           12)}})};
     probe.settle();
-    Widget* const outer = childOf(probe, &view.root(), 0);
+    Widget const* const outer = childOf(probe, &view.root(), 0);
     Widget* const inner = childOf(probe, childOf(probe, outer, 0), 0);
     std::vector<Widget*> const buttons = childrenOf(probe, childOf(probe, inner, 0));
     if (buttons.size() != 12) {
@@ -816,7 +821,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     for (std::size_t field = 0; field < fields; ++field) {
         std::size_t const before = lastInView(probe, *scroll, lines);
         changed.clear();
-        probe.wheel(*shown[field], 1);
+        probe.wheel(*shown.at(field), 1);
         std::string const over = "the wheel over field " + std::to_string(field);
         checks.text("the values changed by " + over, "", changed);
         checks.that(lastInView(probe, *scroll, lines) > before, over + " does not scroll the area around it");
@@ -841,18 +846,18 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     probe.settle();
     std::vector<Widget*> const children = childrenOf(probe, &view.root());
     std::vector<Widget*> const lines =
-        children.size() == 3 ? childrenOf(probe, childOf(probe, children[1], 0)) : std::vector<Widget*>{};
+        children.size() == 3 ? childrenOf(probe, childOf(probe, children.at(1), 0)) : std::vector<Widget*>{};
     if (lines.size() != 40) {
         return "the scroll does not show its 40 lines";
     }
     Checks checks;
     auto const seen = [&](std::size_t line) {
-        return within(probe.boundsOf(*children[1]).value_or(WidgetBounds{}),
-                      probe.boundsOf(*lines[line]).value_or(WidgetBounds{}));
+        return within(probe.boundsOf(*children.at(1)).value_or(WidgetBounds{}),
+                      probe.boundsOf(*lines.at(line)).value_or(WidgetBounds{}));
     };
-    checks.that(walkTo(probe, "Tab", *children[0]), "Tab never reaches the button before the scroll");
+    checks.that(walkTo(probe, "Tab", *children.at(0)), "Tab never reaches the button before the scroll");
     probe.pressKey("Tab");
-    checks.that(!probe.hasFocus(*children[2]), "Tab passes over a scroll that has text to show");
+    checks.that(!probe.hasFocus(*children.at(2)), "Tab passes over a scroll that has text to show");
     probe.pressKey("PageDown");
     probe.settle();
     checks.that(!seen(0), "PageDown does not move the text");
@@ -866,7 +871,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     probe.settle();
     checks.that(seen(0), "Home does not show the first line");
     probe.pressKey("Tab");
-    checks.that(probe.hasFocus(*children[2]), "Tab does not walk on from the scroll");
+    checks.that(probe.hasFocus(*children.at(2)), "Tab does not walk on from the scroll");
     return checks.result();
 }
 
@@ -895,7 +900,7 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
         return "the column does not show its four buttons";
     }
     Checks checks;
-    checks.that(walkTo(probe, "Tab", *buttons[1]), "Tab never reaches the second button");
+    checks.that(walkTo(probe, "Tab", *buttons.at(1)), "Tab never reaches the second button");
     probe.pressKey("Enter");
     probe.settle();
     checks.text("the button Enter clicks while it is shown", "hidden ", clicked);
@@ -903,18 +908,18 @@ inline void walkThrough(WalkProbe& probe, Checks& checks, std::string_view chord
     shown.set(false);
     probe.settle();
     // Enter on whatever has the focus now: the front end may leave it on the hidden button or move it on.
-    if (!probe.hasFocus(*buttons[2])) {
+    if (!probe.hasFocus(*buttons.at(2))) {
         probe.pressKey("Enter");
         probe.settle();
     }
     checks.text("the buttons Enter clicks after the focused one was hidden", "", clicked);
-    checks.that(walkTo(probe, "Tab", *buttons[2], 4), "Tab does not go on after the focused button was hidden");
+    checks.that(walkTo(probe, "Tab", *buttons.at(2), 4), "Tab does not go on after the focused button was hidden");
     enabled.set(false);
     probe.settle();
     probe.pressKey("Enter");
     probe.settle();
     checks.text("the buttons Enter clicks after the focused one was disabled", "", clicked);
-    checks.that(walkTo(probe, "Tab", *buttons[3], 4), "Tab does not go on after the focused button was disabled");
+    checks.that(walkTo(probe, "Tab", *buttons.at(3), 4), "Tab does not go on after the focused button was disabled");
     return checks.result();
 }
 
