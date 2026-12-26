@@ -334,17 +334,23 @@ public:
     /// @param root The whole schema document. Borrowed: it must outlive the reader.
     explicit SchemaReader(Json const& root) : _defs{member(root, "$defs")} {}
 
+    /// @brief The keys that state one bound of an integer.
+    struct BoundKeys {
+        /// @brief The key of its exact digits.
+        std::string_view exact;
+        /// @brief The key of the rounded number.
+        std::string_view rounded;
+    };
+
     /// @brief One bound of an integer: its exact digits where the schema states them, else the rounded number.
-    /// @param prop    The integer's schema.
-    /// @param exact   The exact bound's key.
-    /// @param rounded The number's key.
+    /// @param prop The integer's schema.
+    /// @param keys The bound's keys.
     /// @return The bound as canonical decimal text, or `std::nullopt` when the schema states neither.
-    [[nodiscard]] static std::optional<std::string> integerBoundOf(Json const& prop, std::string_view exact,
-                                                                   std::string_view rounded) {
-        if (auto const* const digits = stringAt(prop, exact); digits != nullptr && isCanonicalInteger(*digits)) {
+    [[nodiscard]] static std::optional<std::string> integerBoundOf(Json const& prop, BoundKeys keys) {
+        if (auto const* const digits = stringAt(prop, keys.exact); digits != nullptr && isCanonicalInteger(*digits)) {
             return *digits;
         }
-        Json const* const number = member(prop, rounded);
+        Json const* const number = member(prop, keys.rounded);
         return number == nullptr ? std::nullopt : std::optional<std::string>{numberText(*number)};
     }
 
@@ -770,8 +776,8 @@ private:
                 spec.itemType = itemTypes.empty() ? std::string{"string"} : itemTypes.front();
                 // As for a scalar, the person could not bring a value the server works out within a bound.
                 if (spec.itemType == "integer" && !spec.computed && !spec.derived) {
-                    spec.itemMinimum = integerBoundOf(items, "x-exactMinimum", "minimum");
-                    spec.itemMaximum = integerBoundOf(items, "x-exactMaximum", "maximum");
+                    spec.itemMinimum = integerBoundOf(items, {.exact = "x-exactMinimum", .rounded = "minimum"});
+                    spec.itemMaximum = integerBoundOf(items, {.exact = "x-exactMaximum", .rounded = "maximum"});
                 }
             }
         } else if (!enumRows.empty()) {

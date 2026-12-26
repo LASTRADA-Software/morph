@@ -87,9 +87,10 @@ struct morph::units::UnitTraits<forms_agreement::Unit> {
     }
 
     static constexpr std::array<UnitRelation<Unit>, 1> relations{
-        {{Unit::gram, Unit::kilogram,
-          morph::math::Rational{morph::math::Numerator{1}, morph::math::Denominator{1000},
-                                morph::math::DecimalPlaces{3}}}}};
+        {{.from = Unit::gram,
+          .to = Unit::kilogram,
+          .fromTo = morph::math::Rational{morph::math::Numerator{1}, morph::math::Denominator{1000},
+                                          morph::math::DecimalPlaces{3}}}}};
 };
 
 template <>
@@ -306,7 +307,8 @@ enum class Verdict : std::uint8_t {
 
 /// One thing a person does to the form.
 struct Step {
-    std::string path;      ///< The field, or the collection when @ref addsRow is set.
+    std::string path;  ///< The field, or the collection when @ref addsRow is set.
+    // NOLINTNEXTLINE(readability-redundant-member-init): rows leave it out of their designated initializers.
     std::string text{};    ///< What is typed.
     std::size_t unit = 0;  ///< The unit picked first, an index into the field's units.
     bool addsRow = false;  ///< Adds a row to the collection instead of typing.
@@ -319,18 +321,21 @@ struct Row {
     std::vector<Step> steps;
     std::string wire;  ///< The same input as a client without a form would send it.
     Verdict verdict = Verdict::BothAccept;
-    std::string field{};     ///< The field that carries @ref code.
-    std::string code{};      ///< The form's reason; empty when a required field is only blank.
+    // NOLINTNEXTLINE(readability-redundant-member-init): rows leave it out of their designated initializers.
+    std::string field{};  ///< The field that carries @ref code.
+    // NOLINTNEXTLINE(readability-redundant-member-init): rows leave it out of their designated initializers.
+    std::string code{};  ///< The form's reason; empty when a required field is only blank.
+    // NOLINTNEXTLINE(readability-redundant-member-init): as above.
     std::string_view why{};  ///< Why the two sides differ, when they do.
 };
 
 template <typename Action>
-Row rowOf(std::string_view name, std::string action, std::vector<Step> steps, std::string wire) {
+Row rowOf(std::string_view name, std::string const& action, std::vector<Step> const& steps, std::string const& wire) {
     return {.name = name,
-            .action = std::move(action),
+            .action = action,
             .schema = [] { return morph::forms::schemaJson<Action>(); },
-            .steps = std::move(steps),
-            .wire = std::move(wire)};
+            .steps = steps,
+            .wire = wire};
 }
 
 Row refused(Row row, std::string field, std::string code) {
@@ -364,7 +369,7 @@ std::vector<Row> textRows() {
     return {
         rowOf<TextAction>("text", "Text", {{.path = "name", .text = "Ada"}}, R"({"name":"Ada"})"),
         rowOf<TextAction>("text with an optional second one", "Text",
-                          {{.path = "name", .text = "Ada"}, {.path = "note", .text = "say \"hi\"\\"}},
+                          {{.path = "name", .text = "Ada"}, {.path = "note", .text = R"(say "hi"\)"}},
                           R"({"name":"Ada","note":"say \"hi\"\\"})"),
         refused(rowOf<TextAction>("a required text left blank", "Text", {}, R"({"name":""})"), "name", ""),
         rowOf<RemarkAction>("a text that may be cleared, filled", "Remark",
@@ -479,10 +484,10 @@ std::vector<Row> choiceRows() {
 }
 
 std::vector<Row> dateRows() {
-    auto const epoch = [](std::string_view name, std::string instant, std::string day, std::string wire) {
+    auto const epoch = [](std::string_view name, std::string instant, std::string day, std::string const& wire) {
         return rowOf<EpochAction>(
             name, "Epoch", {{.path = "at", .text = std::move(instant)}, {.path = "day", .text = std::move(day)}},
-            std::move(wire));
+            wire);
     };
     return {
         rowOf<WhenAction>("an instant", "When", {{.path = "when", .text = "2026-07-05T14:30"}},
@@ -500,18 +505,18 @@ std::vector<Row> dateRows() {
 }
 
 std::vector<Row> compositeRows() {
-    auto const rows = [](std::string_view name, std::string label, std::string share, std::string wire) {
+    auto const rows = [](std::string_view name, std::string label, std::string share, std::string const& wire) {
         return rowOf<RowsAction>(name, "Rows",
                                  {{.path = "rows", .addsRow = true},
                                   {.path = "rows[0].label", .text = std::move(label)},
                                   {.path = "rows[0].share", .text = std::move(share)}},
-                                 std::move(wire));
+                                 wire);
     };
-    auto const nested = [](std::string_view name, std::string label, std::string share, std::string wire) {
+    auto const nested = [](std::string_view name, std::string label, std::string share, std::string const& wire) {
         return rowOf<NestedAction>(
             name, "Nested",
             {{.path = "sample.label", .text = std::move(label)}, {.path = "sample.share", .text = std::move(share)}},
-            std::move(wire));
+            wire);
     };
     return {
         rowOf<ListsAction>("lists of texts and of integers", "Lists",
@@ -653,6 +658,7 @@ private:
     std::unique_ptr<morph::forms::FormSession> _form;
 };
 
+// NOLINTNEXTLINE(misc-no-recursion): fields nest, and the schema reader bounds their depth.
 void collectKinds(std::span<morph::forms::FieldSpec const> specs, std::set<FieldKind>& kinds) {
     for (auto const& spec : specs) {
         kinds.insert(spec.kind);
