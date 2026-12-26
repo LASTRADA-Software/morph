@@ -407,6 +407,24 @@ TEST_CASE("failed_watch_is_asked_for_again_at_the_next_read", "[ui][interpreter]
     CHECK(h.watches.back().callsBefore == 1);
 }
 
+// Mutation: the answer of a watch reaching the session only once a read has made its registry -> the failure is not
+// heard, the watch is never asked for again and `held` is never told.
+TEST_CASE("an_extra_watch_that_fails_before_the_first_read_is_asked_for_again", "[ui][interpreter][cache]") {
+    Harness h{true};
+    int told = 0;
+    h.watchFailure = "the network failed";
+    h.session.addExtraWatch("T_Extra", [&told] { ++told; });
+    h.settle();
+    REQUIRE(h.watches.size() == 1);
+    CHECK(told == 0);
+    h.watchFailure.reset();
+    auto screen = h.mount(kWatchedRows);
+    h.settle();
+    REQUIRE(h.watches.size() == 2);
+    CHECK(h.watches.back().body == R"({"records":["T_Extra","T_Row"],"instances":[],"replace":false})");
+    CHECK(told == 1);
+}
+
 // Mutation: leave the unwatches of `clear` queued (the next mount cancels one and sends no watch).
 TEST_CASE("clear_sends_its_unwatches_so_the_next_read_watches_again", "[ui][interpreter][cache]") {
     Harness h{true};

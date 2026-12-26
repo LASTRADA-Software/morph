@@ -168,13 +168,18 @@ TEST_CASE("tour sync: a server without the model offers none, logged once at deb
     CHECK(debug.size() == 1);
 }
 
-// Mutation: relist on every `changes` event in `deliverEvent` (the event naming another record relists too).
+// Mutations: relist on every `changes` event in `deliverEvent` (the event naming another record relists too); the
+// answer of the watch not reaching the session (the list it asks for is missing).
 TEST_CASE("tour sync: a changes event naming morph.tours lists again, one naming another record does not",
           "[ui][tours][runtime][sync]") {
     ToursServer const server;
     ToursClient client{*server.server, "ann"};
     REQUIRE(client.list());
     REQUIRE(client.sync.tours().empty());
+    client.barrier();
+    // The first list, the one the watch's answer asks for (what changed before the server held it reached nobody), and
+    // the barrier's.
+    REQUIRE(client.listings == 3);
     REQUIRE(server.tours->add(resultsTour("added")).has_value());
     int const before = client.listings;
     client.sync.deliverEvent(changesOf("SomethingElse"));

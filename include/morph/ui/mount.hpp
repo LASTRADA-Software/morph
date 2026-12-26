@@ -1766,6 +1766,11 @@ private:
     // them. A fixed column keeps its width.
     void measured(SourceTable& table, std::size_t column, ColumnMeasure const& reported);
 
+    // What an `Extend` report of @p keys makes of the selection: of @p chosen, the selected keys before it, those
+    // reported and those of rows the backend does not hold, then the other @p keys.
+    [[nodiscard]] static std::vector<Key> withUnheld(SourceTable const& table, std::vector<Key> const& chosen,
+                                                     std::vector<Key> keys);
+
     // The model, then the session, then the rows, then the Effect(s): destroyed in reverse, so an Effect stops
     // first, the rows (whose slots point into the session's snapshot) go next, and the model outlives its session.
     // @p virtualize is null for a ForEach (no backend seam exists yet to dewindow a bare keyed stack); when

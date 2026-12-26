@@ -271,3 +271,46 @@ TEST_CASE("interpreter writes: a run holds its instance until it is answered, al
     h.reply(h.dispatcher.last("Lims_AddNote"), "null");
     CHECK(h.dispatcher.liveChannels() == 0);
 }
+
+// Mutation: a reply that outlives its screen marking nothing -> the list keeps the old name.
+TEST_CASE("interpreter writes: a write answered after its screen closed updates what other screens show",
+          "[ui][interpreter]") {
+    Harness h;
+    auto const list = h.mount(sample(R"("queries": { "rows": { "model": "sample", "action": "Push_ListRows" } },)",
+                                     R"({ "kind": "text", "testId": "name", "text": { "ref": "rows.0.name" } })"));
+    h.reply(0, R"([{"code":"a","name":"old"}])");
+    REQUIRE(h.text("name") == "old");
+    auto edit = h.mount(sample(
+        R"("mutations": { "save": { "model": "sample", "action": "Push_EditRow", "body": { "obj": { "code": { "lit": "a" } } } } },)",
+        button("save", R"({ "run": "save" })")));
+    press(h, "save");
+    REQUIRE(h.dispatcher.count("Push_EditRow") == 1);
+    edit.reset();
+    h.settle();
+    SECTION("it succeeded") {
+        h.reply(h.dispatcher.last("Push_EditRow"), R"([{"code":"a","name":"new"}])");
+        REQUIRE(h.dispatcher.count("Push_ListRows") == 2);
+        h.reply(h.dispatcher.last("Push_ListRows"), R"([{"code":"a","name":"new"}])");
+        CHECK(h.text("name") == "new");
+    }
+    SECTION("it failed: nothing changed, so nothing is read again") {
+        h.dispatcher.fail(h.dispatcher.last("Push_EditRow"));
+        h.settle();
+        CHECK(h.dispatcher.count("Push_ListRows") == 1);
+        CHECK(h.text("name") == "old");
+    }
+}
+
+// Mutation: the channel of a read whose call throws kept with the calls in flight.
+TEST_CASE("interpreter writes: a read whose call throws gives its instance up with its screen", "[ui][interpreter]") {
+    Harness h;
+    h.dispatcher.executeThrows = true;
+    auto screen = h.mount(sample(R"("queries": { "rows": { "model": "sample", "action": "Push_ListRows" } },)",
+                                 R"({ "kind": "text", "testId": "failed", "text": { "ref": "rows.$error" } })"));
+    h.settle();
+    CHECK(h.dispatcher.calls.empty());
+    REQUIRE(h.dispatcher.liveChannels() == 1);
+    screen.reset();
+    h.settle();
+    CHECK(h.dispatcher.liveChannels() == 0);
+}

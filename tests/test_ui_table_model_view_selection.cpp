@@ -602,6 +602,32 @@ TEST_CASE("view selection: a key of except that leaves the view is dropped from 
 
 // Mutation: except keys never pruned, which leaves except [3].
 
+// Mutations: a Ctrl-click taken as the whole selection -> 1 is lost; the rows held not told apart from the others ->
+// the row clicked off stays selected.
+TEST_CASE("view selection: a Ctrl-click keeps the selected rows the filter hides", "[ui][table][selection]") {
+    TableHarness h;
+    auto const screen = mountSelection(h);
+    int const table = h.byTestId("Table", "t");
+    h.backend.clickRow(table, std::int64_t{1});
+    h.backend.ctrlClickRow(table, std::int64_t{2});
+    h.settle();
+    REQUIRE(elementValue(h, "t", "selection") == value("[1,2]"));
+    // Another filter, which row 1 does not match.
+    REQUIRE(morph::ui::testing::elementOf(*screen, "t").tableRows->setFilter(morph::table::FilterSpec{}));
+    h.settle();
+    replyPage(h, selectionPage({{.key = 0}, {.key = 2}, {.key = 3}, {.key = 4}, {.key = 5}}, 5, "v2"));
+    REQUIRE(elementValue(h, "t", "selection") == value("[1,2]"));
+    h.backend.ctrlClickRow(table, std::int64_t{3});
+    h.settle();
+    CHECK(elementValue(h, "t", "selection") == value("[1,2,3]"));
+    h.backend.ctrlClickRow(table, std::int64_t{2});
+    h.settle();
+    CHECK(elementValue(h, "t", "selection") == value("[1,3]"));
+    h.backend.clickRow(table, std::int64_t{4});
+    h.settle();
+    CHECK(elementValue(h, "t", "selection") == value("[4]"));
+}
+
 TEST_CASE("view selection: its life", "[ui][table][selection]") {
     TableHarness h;
     addAction(h, "Lims_TagRows", std::string{kSelectionSchema}, samplesAction());

@@ -243,15 +243,6 @@ struct DateReading {
 /// @return The sort. Tracked.
 [[nodiscard]] Value tableSort(ElementState const& element);
 
-/// @brief The selected keys of the rows a table holds on pages other than the one shown, in their order: what an
-///        `Extend` report keeps, since the backend holds the shown page alone.
-/// @param view      The table's rows and page.
-/// @param selection The selection, a list of keys.
-/// @param rowKey    A row's key.
-/// @return The keys.
-[[nodiscard]] ValueList selectedOffPage(TableView const& view, Value const& selection,
-                                        std::function<Key(Value const&)> const& rowKey);
-
 [[nodiscard]] Value tableSelection(ElementState const& element);
 
 // --- Lowering --------------------------------------------------------------------------------------------------

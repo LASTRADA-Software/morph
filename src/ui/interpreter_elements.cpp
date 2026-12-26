@@ -845,29 +845,6 @@ namespace {
     return std::nullopt;
 }
 
-}  // namespace
-
-[[nodiscard]] ValueList selectedOffPage(TableView const& view, Value const& selection,
-                                        std::function<Key(Value const&)> const& rowKey) {
-    std::unordered_set<Key> onPage;
-    std::unordered_set<Key> offPage;
-    for (std::size_t index = 0; index < view.rows.size(); ++index) {
-        (index >= view.first && index < view.last ? onPage : offPage).insert(rowKey(view.rows.at(index)));
-    }
-    ValueList kept;
-    if (ValueList const* const selected = selection.asList()) {
-        for (Value const& item : *selected) {
-            Key const key = keyOf(item);
-            if (offPage.contains(key) && !onPage.contains(key)) {
-                kept.push_back(item);
-            }
-        }
-    }
-    return kept;
-}
-
-namespace {
-
 /// @brief The sortable column part of a table with the id @p columnId.
 /// @param table    The table.
 /// @param columnId The column's id.

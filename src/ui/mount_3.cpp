@@ -755,8 +755,25 @@ Widget& Mounter::mountSourceTable(reactive::Scope& scope, Table const& spec, Con
     // While the selection is of the view the backend marks it, and the key list it holds is not sent over it: what is
     // asserted again after a change the application refused is the view.
     auto& view = scope.make<std::optional<std::vector<Key>>>();
+    // The selection as the application last gave or took it. The backend reports the rows it holds alone, so an
+    // `Extend` is completed here with the selected keys of the others.
+    auto& chosen = scope.make<std::vector<Key>>();
+    auto onSelectionChange = spec.onSelectionChange;
+    if (onSelectionChange) {
+        onSelectionChange = [&table, &view, &chosen, handler = spec.onSelectionChange](std::vector<Key> keys,
+                                                                                       SelectionChange change) {
+            if (!view) {
+                if (change == SelectionChange::Extend) {
+                    keys = withUnheld(table, chosen, std::move(keys));
+                }
+                chosen = keys;
+            }
+            handler(std::move(keys), change);
+        };
+    }
     widget.setOnSelectionChange(inputEvent(
-        spec.onSelectionChange, controlled(scope, spec.selection, [&widget, &view](std::vector<Key> const& keys) {
+        onSelectionChange, controlled(scope, spec.selection, [&widget, &view, &chosen](std::vector<Key> const& keys) {
+            chosen = keys;
             if (view) {
                 widget.setSelectionView(*view);
             } else {
@@ -765,6 +782,40 @@ Widget& Mounter::mountSourceTable(reactive::Scope& scope, Table const& spec, Con
         })));
     bindSelectionView(scope, spec, widget, view);
     return widget;
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the selection before the report, and the report.
+std::vector<Key> Mounter::withUnheld(SourceTable const& table, std::vector<Key> const& chosen, std::vector<Key> keys) {
+    std::unordered_set<Key> const reported(keys.begin(), keys.end());
+    if (std::ranges::all_of(chosen, [&reported](Key const& key) { return reported.contains(key); })) {
+        return keys;
+    }
+    std::unordered_set<Key> heldRows;
+    for (SourceTable::Realized const& row : table.realized) {
+        if (row.key) {
+            heldRows.insert(*row.key);
+        }
+    }
+    if (!table.source.alwaysWindowed) {
+        // The backend is told every key of such a table's view, realized or not (`setExistingKeys`).
+        TableRows const& rows = *table.source.rows;
+        std::int64_t const count = rows.mountedTotal().rows;
+        for (std::int64_t at = 0; at < count; ++at) {
+            if (std::optional<TableRowRef> const ref = rows.row(at)) {
+                heldRows.insert(ref->key);
+            }
+        }
+    }
+    // In the order they were selected, as a backend that holds every row reports them.
+    std::vector<Key> whole;
+    std::unordered_set<Key> taken;
+    for (Key const& key : chosen) {
+        if ((reported.contains(key) || !heldRows.contains(key)) && taken.insert(key).second) {
+            whole.push_back(key);
+        }
+    }
+    std::ranges::copy_if(keys, std::back_inserter(whole), [&taken](Key const& key) { return !taken.contains(key); });
+    return whole;
 }
 
 void Mounter::measured(SourceTable& table, std::size_t column, ColumnMeasure const& reported) {
