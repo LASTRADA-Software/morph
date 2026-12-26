@@ -1121,8 +1121,8 @@ jobs:
       # (libsqlite3-dev, libyaml-cpp-dev, libzip-dev, unixodbc-dev and the
       # SQLite ODBC driver its fixtures open), and pace-cc; see the pace-image
       # action.
-      # This job's objects are the most of any, and a store that cannot hold a
-      # whole build evicts each object before the next run reads it. 9g is the
+      # This job compiles the most files of any, and a store at its limit can
+      # end up dropping new objects before the next run reads them. 9g is the
       # most that fits: the registry refuses a layer over 10 GB.
       - name: Start the shared CI image and its compile-cache seed
         if: steps.filter.outputs.run == 'true'
