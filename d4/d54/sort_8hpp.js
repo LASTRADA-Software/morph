@@ -26,6 +26,7 @@ var sort_8hpp =
     [ "morph::table::detail::parseInteger", "d4/d54/sort_8hpp.html#a56aeeed9920544287b6a36b53fb9b586", null ],
     [ "morph::table::detail::parseRealClassic", "d4/d54/sort_8hpp.html#a78f848f8e3ea89d6f64825449991417a", null ],
     [ "morph::table::detail::parseReal", "d4/d54/sort_8hpp.html#aef5ebc2d406d9f9882cb5c634b909365", null ],
+    [ "morph::table::detail::parseExact", "d4/d54/sort_8hpp.html#a2500a3799242449bd9c9066851da5c64", null ],
     [ "morph::table::detail::splitMeasureOperand", "d4/d54/sort_8hpp.html#a18529694efa47562a9a4a76e0d23871e", null ],
     [ "morph::table::detail::dimensionPlace", "d4/d54/sort_8hpp.html#a00ff6288cd97cb50c4252336d5e19edc", null ],
     [ "morph::table::buildKeys", "d4/d54/sort_8hpp.html#afc0b811b9f4059e9a19412519725d50a", null ],

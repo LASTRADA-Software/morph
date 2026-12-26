@@ -402,7 +402,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error, naming its column. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01665">1665</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01684">1684</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -531,7 +531,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Parses one operand for the column's kind into a slot of <code class="param">entry</code>. </p>
-<p>A <span class="tt">Measure</span> operand is a decimal, or a decimal, a space and a unit id (<span class="tt">detail::splitMeasureOperand</span>); its unit is live in <span class="tt">services.units</span>, its dimension allowed by the column, and its base amount fits. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>An exact number's operand is a decimal or a fraction <span class="tt">numerator/denominator</span> (<span class="tt">detail::parseExact</span>). A date's is what the date parser of <code class="param">services</code> reads, ISO text, or the whole day or second count. A <span class="tt">Measure</span> operand is a decimal, or a decimal, a space and a unit id (<span class="tt">detail::splitMeasureOperand</span>); its unit is live in <span class="tt">services.units</span>, its dimension allowed by the column, and its base amount fits. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">info</td><td>The column. </td></tr>
     <tr><td class="paramname">services</td><td>Collator (text is folded with it), date parser and units. </td></tr>
@@ -543,7 +543,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the text does not parse for the kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01206">1206</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01209">1209</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -596,7 +596,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The set, or <span class="tt">InvalidValue</span> naming the column when a member does not parse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01282">1282</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01301">1301</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -643,7 +643,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled entry, or the error naming the column: <span class="tt">SourceContract</span> for a <span class="tt">Measure</span> column without a unit registry, and <span class="tt">InvalidValue</span> for a <span class="tt">between</span> whose two measure operands are of two dimensions. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01335">1335</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01354">1354</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +684,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its index, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01387">1387</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01406">1406</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -720,7 +720,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01400">1400</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01419">1419</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -773,7 +773,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing, or the first entry's error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01410">1410</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01429">1429</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -826,7 +826,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01429">1429</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01448">1448</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -890,7 +890,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01453">1453</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01472">1472</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -973,7 +973,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing, or an error that is not one column's: <span class="tt">InvalidSpec</span> for an entry that sets no operator, or several, and <span class="tt">SourceContract</span> for a column read without what it needs. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01511">1511</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01530">1530</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1026,7 +1026,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled group, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01556">1556</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01575">1575</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1079,7 +1079,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01699">1699</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01718">1718</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

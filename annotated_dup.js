@@ -178,6 +178,7 @@ var annotated_dup =
         [ "SectionGroup", "d6/d7b/structmorph_1_1forms_1_1SectionGroup.html", "d6/d7b/structmorph_1_1forms_1_1SectionGroup" ],
         [ "SectionGroupTraits", "d5/d5d/structmorph_1_1forms_1_1SectionGroupTraits.html", null ],
         [ "SectionSet", "d4/ddc/classmorph_1_1forms_1_1SectionSet.html", "d4/ddc/classmorph_1_1forms_1_1SectionSet" ],
+        [ "SubmitTarget", "d5/d9c/structmorph_1_1forms_1_1SubmitTarget.html", "d5/d9c/structmorph_1_1forms_1_1SubmitTarget" ],
         [ "UnitOption", "d2/dca/structmorph_1_1forms_1_1UnitOption.html", "d2/dca/structmorph_1_1forms_1_1UnitOption" ],
         [ "UnknownRecordRefError", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError.html", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError" ],
         [ "UnsatisfiableFormError", "d0/d10/structmorph_1_1forms_1_1UnsatisfiableFormError.html", "d0/d10/structmorph_1_1forms_1_1UnsatisfiableFormError" ],
@@ -288,6 +289,7 @@ var annotated_dup =
         [ "detail", null, [
           [ "AcquireKeyOf", "d7/d2c/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf.html", "d7/d2c/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf" ],
           [ "AcquireKeyOf&lt; M &gt;", "dd/d49/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf_3_01M_01_4.html", "dd/d49/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf_3_01M_01_4" ],
+          [ "AcquireTurn", "d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn.html", "d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn" ],
           [ "HostScope", "de/d4c/classmorph_1_1procedure_1_1detail_1_1HostScope.html", "de/d4c/classmorph_1_1procedure_1_1detail_1_1HostScope" ],
           [ "IProcedureHost", "d0/df8/classmorph_1_1procedure_1_1detail_1_1IProcedureHost.html", "d0/df8/classmorph_1_1procedure_1_1detail_1_1IProcedureHost" ],
           [ "JournalFacts", "da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html", "da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts" ],
@@ -627,6 +629,8 @@ var annotated_dup =
           [ "detail", null, [
             [ "IsOptional", "db/d2c/structmorph_1_1ui_1_1author_1_1detail_1_1IsOptional.html", null ],
             [ "IsOptional&lt; std::optional&lt; T &gt; &gt;", "d9/d01/structmorph_1_1ui_1_1author_1_1detail_1_1IsOptional_3_01std_1_1optional_3_01T_01_4_01_4.html", null ],
+            [ "IsBlankable", "d6/d63/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable.html", "d6/d63/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable" ],
+            [ "IsBlankable&lt;::morph::forms::Blankable&lt; T &gt; &gt;", "d5/dad/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable_3_1_1morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html", "d5/dad/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable_3_1_1morph_1_1forms_1_1Blankable_3_01T_01_4_01_4" ],
             [ "Unwrapped", "d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html", "d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped" ],
             [ "Unwrapped&lt; std::optional&lt; T &gt; &gt;", "d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4.html", "d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4" ],
             [ "IsVector", "de/db8/structmorph_1_1ui_1_1author_1_1detail_1_1IsVector.html", null ],
@@ -737,6 +741,9 @@ var annotated_dup =
           [ "ScreenRegistry", "dc/d7c/classmorph_1_1ui_1_1author_1_1ScreenRegistry.html", "dc/d7c/classmorph_1_1ui_1_1author_1_1ScreenRegistry" ]
         ] ],
         [ "chat", null, [
+          [ "detail", null, [
+            [ "ConfigOpts", "d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html", "d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts" ]
+          ] ],
           [ "testing", null, [
             [ "FakeChatProvider", "d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html", "d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider" ],
             [ "FakeDictationRecorder", "d9/ddc/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeDictationRecorder.html", "d9/ddc/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeDictationRecorder" ],
@@ -830,10 +837,12 @@ var annotated_dup =
           [ "GestureNeeds", "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html", "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds" ],
           [ "HeadMenuModel", "df/d9e/structmorph_1_1ui_1_1detail_1_1HeadMenuModel.html", "df/d9e/structmorph_1_1ui_1_1detail_1_1HeadMenuModel" ],
           [ "HeadToolModel", "d4/d0d/structmorph_1_1ui_1_1detail_1_1HeadToolModel.html", "d4/d0d/structmorph_1_1ui_1_1detail_1_1HeadToolModel" ],
+          [ "Hider", "dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider.html", "dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider" ],
           [ "ImageClaim", "dd/d6c/classmorph_1_1ui_1_1detail_1_1ImageClaim.html", "dd/d6c/classmorph_1_1ui_1_1detail_1_1ImageClaim" ],
           [ "IsSlotBinding", "d7/d03/structmorph_1_1ui_1_1detail_1_1IsSlotBinding.html", null ],
           [ "IsSlotBinding&lt; SlotBinding&lt; F &gt; &gt;", "d2/df5/structmorph_1_1ui_1_1detail_1_1IsSlotBinding_3_01SlotBinding_3_01F_01_4_01_4.html", null ],
           [ "JsonDecimal", "db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal.html", "db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal" ],
+          [ "JsonNesting", "da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html", "da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting" ],
           [ "KeyedRow", "db/db0/structmorph_1_1ui_1_1detail_1_1KeyedRow.html", "db/db0/structmorph_1_1ui_1_1detail_1_1KeyedRow" ],
           [ "KeyedRows", "db/d17/structmorph_1_1ui_1_1detail_1_1KeyedRows.html", "db/d17/structmorph_1_1ui_1_1detail_1_1KeyedRows" ],
           [ "KeySpec", "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html", "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec" ],
@@ -859,6 +868,7 @@ var annotated_dup =
           [ "RowsObserver", "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html", "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver" ],
           [ "RowSpanEntry", "db/d48/structmorph_1_1ui_1_1detail_1_1RowSpanEntry.html", "db/d48/structmorph_1_1ui_1_1detail_1_1RowSpanEntry" ],
           [ "RtScope", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope" ],
+          [ "RunTarget", "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html", "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget" ],
           [ "ScopeEnv", "de/d21/classmorph_1_1ui_1_1detail_1_1ScopeEnv.html", "de/d21/classmorph_1_1ui_1_1detail_1_1ScopeEnv" ],
           [ "ScreenCore", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore" ],
           [ "SpanRow", "d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html", "d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow" ],
@@ -1151,6 +1161,7 @@ var annotated_dup =
         [ "HostCommand", "d3/d39/structmorph_1_1ui_1_1HostCommand.html", "d3/d39/structmorph_1_1ui_1_1HostCommand" ],
         [ "HostCommandResult", "d3/d01/structmorph_1_1ui_1_1HostCommandResult.html", "d3/d01/structmorph_1_1ui_1_1HostCommandResult" ],
         [ "HostCommands", "dd/d6a/structmorph_1_1ui_1_1HostCommands.html", "dd/d6a/structmorph_1_1ui_1_1HostCommands" ],
+        [ "HostScopes", "d1/d96/structmorph_1_1ui_1_1HostScopes.html", "d1/d96/structmorph_1_1ui_1_1HostScopes" ],
         [ "HostValue", "da/dd6/structmorph_1_1ui_1_1HostValue.html", "da/dd6/structmorph_1_1ui_1_1HostValue" ],
         [ "HostVocabulary", "d0/db2/classmorph_1_1ui_1_1HostVocabulary.html", "d0/db2/classmorph_1_1ui_1_1HostVocabulary" ],
         [ "IBundleStore", "d2/df7/classmorph_1_1ui_1_1IBundleStore.html", "d2/df7/classmorph_1_1ui_1_1IBundleStore" ],
@@ -1520,6 +1531,7 @@ var annotated_dup =
         [ "Envelope", "d5/d77/structmorph_1_1wire_1_1Envelope.html", "d5/d77/structmorph_1_1wire_1_1Envelope" ],
         [ "HelloOffer", "d7/d9d/structmorph_1_1wire_1_1HelloOffer.html", "d7/d9d/structmorph_1_1wire_1_1HelloOffer" ],
         [ "ProtocolRange", "da/d37/structmorph_1_1wire_1_1ProtocolRange.html", "da/d37/structmorph_1_1wire_1_1ProtocolRange" ],
+        [ "NotRunError", "d0/d34/classmorph_1_1wire_1_1NotRunError.html", null ],
         [ "EventBody", "d7/db7/structmorph_1_1wire_1_1EventBody.html", "d7/db7/structmorph_1_1wire_1_1EventBody" ],
         [ "InstanceTopic", "d7/d27/structmorph_1_1wire_1_1InstanceTopic.html", "d7/d27/structmorph_1_1wire_1_1InstanceTopic" ],
         [ "WatchBody", "d6/d4f/structmorph_1_1wire_1_1WatchBody.html", "d6/d4f/structmorph_1_1wire_1_1WatchBody" ],

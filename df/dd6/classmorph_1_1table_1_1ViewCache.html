@@ -135,8 +135,8 @@ Public Types</h2></td></tr>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:adef49c7b73e49791e12113182a59320b" id="r_adef49c7b73e49791e12113182a59320b"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#adef49c7b73e49791e12113182a59320b">ViewCache</a> (<a class="el" href="../../d9/d0f/structmorph_1_1table_1_1ViewCacheOptions.html">ViewCacheOptions</a> options={})</td></tr>
 <tr class="memdesc:adef49c7b73e49791e12113182a59320b"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cache bounded as <code class="param">options</code> says.  <br /></td></tr>
-<tr class="memitem:a8f9167814bef6bf3cfab4808ee1dc7b3" id="r_a8f9167814bef6bf3cfab4808ee1dc7b3"><td class="memItemLeft"><a class="el" href="#a1d909c2095bdc95fe2c162ac4e9003f1">Found</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8f9167814bef6bf3cfab4808ee1dc7b3">find</a> (<a class="el" href="../../d3/d5a/structmorph_1_1table_1_1ViewKey.html">ViewKey</a> const &amp;key, std::shared_ptr&lt; <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &gt; const &amp;snapshot, std::span&lt; std::pair&lt; std::string, std::uint64_t &gt; const &gt; levels, std::function&lt; std::expected&lt; <a class="el" href="../../d3/d8f/structmorph_1_1table_1_1ViewComputation.html">ViewComputation</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;()&gt; const &amp;compute, std::uint64_t newness=0)</td></tr>
-<tr class="memdesc:a8f9167814bef6bf3cfab4808ee1dc7b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entry of <code class="param">key</code> valid for <code class="param">snapshot</code> and <code class="param">levels</code>, computing it when there is none.  <br /></td></tr>
+<tr class="memitem:ab507c4f8cab67c3892dc58703f16fcd9" id="r_ab507c4f8cab67c3892dc58703f16fcd9"><td class="memItemLeft"><a class="el" href="#a1d909c2095bdc95fe2c162ac4e9003f1">Found</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab507c4f8cab67c3892dc58703f16fcd9">find</a> (<a class="el" href="../../d3/d5a/structmorph_1_1table_1_1ViewKey.html">ViewKey</a> const &amp;key, std::shared_ptr&lt; <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &gt; const &amp;snapshot, std::span&lt; std::pair&lt; std::string, std::uint64_t &gt; const &gt; levels, std::function&lt; std::expected&lt; <a class="el" href="../../d3/d8f/structmorph_1_1table_1_1ViewComputation.html">ViewComputation</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;()&gt; const &amp;compute, std::uint64_t newness=0, std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt; const &amp;units=nullptr)</td></tr>
+<tr class="memdesc:ab507c4f8cab67c3892dc58703f16fcd9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entry of <code class="param">key</code> valid for <code class="param">snapshot</code> and <code class="param">levels</code>, computing it when there is none.  <br /></td></tr>
 <tr class="memitem:a593f86970b5e743a3f049969a115ed63" id="r_a593f86970b5e743a3f049969a115ed63"><td class="memItemLeft"><a class="el" href="../../d9/d7c/structmorph_1_1table_1_1ViewCacheStats.html">ViewCacheStats</a>&#160;</td><td class="memItemRight"><a class="el" href="#a593f86970b5e743a3f049969a115ed63">stats</a> () const</td></tr>
 <tr class="memdesc:a593f86970b5e743a3f049969a115ed63"><td class="mdescLeft">&#160;</td><td class="mdescRight">The counters.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -207,8 +207,8 @@ Static Public Member Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="a8f9167814bef6bf3cfab4808ee1dc7b3" name="a8f9167814bef6bf3cfab4808ee1dc7b3"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8f9167814bef6bf3cfab4808ee1dc7b3">&#9670;&#160;</a></span>find()</h2>
+<a id="ab507c4f8cab67c3892dc58703f16fcd9" name="ab507c4f8cab67c3892dc58703f16fcd9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab507c4f8cab67c3892dc58703f16fcd9">&#9670;&#160;</a></span>find()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -239,7 +239,12 @@ Static Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::uint64_t</td>          <td class="paramname"><span class="paramname"><em>newness</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
+          <td class="paramtype">std::uint64_t</td>          <td class="paramname"><span class="paramname"><em>newness</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>units</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -257,6 +262,7 @@ Static Public Member Functions</h2></td></tr>
     <tr><td class="paramname">levels</td><td>Each order level the query reads, with its snapshot's generation. </td></tr>
     <tr><td class="paramname">compute</td><td>Computes the view over the request's snapshots. </td></tr>
     <tr><td class="paramname">newness</td><td>How recently <code class="param">snapshot</code> was taken, larger for later; 0 when unknown. </td></tr>
+    <tr><td class="paramname">units</td><td>The registry the view is computed with. An entry computed with another is no hit. </td></tr>
   </table>
   </dd>
 </dl>
@@ -296,7 +302,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The bytes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00188">188</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -326,7 +332,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The counters. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the cache has done, and the bytes it holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00194">194</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d5/dfd/view__cache_8hpp_source.html">view_cache.hpp</a>.</p>
 
 </div>
 </div>

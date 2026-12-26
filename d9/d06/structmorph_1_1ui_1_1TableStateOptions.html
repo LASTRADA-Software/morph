@@ -142,7 +142,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The table-state model's bounds. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00039">39</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="aa52f219ac9d850f090fb59868272a481" name="aa52f219ac9d850f090fb59868272a481"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa52f219ac9d850f090fb59868272a481">&#9670;&#160;</a></span>segmentBytes</h2>
@@ -158,7 +158,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest document kept in its head entry, in bytes; a larger one is written as segments, each a JSON string of at most this many bytes. A head also holds the key in clear and the revision, so a head of a document near this size is longer than it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00045">45</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -176,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The most document bytes one <span class="tt">save</span> part carries and one <span class="tt">load</span> head or <span class="tt">read</span> chunk answers: 16 to <span class="tt"><a class="el" href="../../d1/d9c/table__state__model_8hpp.html#a4ce259c98ded9156461f224c650074d5" title="The most document bytes one save part carries and one load head or read chunk answers,...">kTableStatePartBytes</a></span>. The client sends parts of <span class="tt"><a class="el" href="../../d1/d9c/table__state__model_8hpp.html#a4ce259c98ded9156461f224c650074d5" title="The most document bytes one save part carries and one load head or read chunk answers,...">kTableStatePartBytes</a></span>, so a server refuses its saves in parts when this is lower; a larger value is refused, since one head could then outgrow its envelope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -194,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>The operator's quota: the most document bytes one person may have stored, across every application. Unset, nothing limits a state. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00050">50</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +212,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long an upload in parts may wait for its next part before it is dropped. A client sends each part as soon as the previous one is answered, so a gap a hundred times a session's <span class="tt">tableStateTimeout</span> (300 ms) is an upload abandoned. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +230,7 @@ Public Attributes</h2></td></tr>
 
 <p>The clock <span class="tt"><a class="el" href="#a5d6ab568bd7d69f634a402bca94d412c" title="How long an upload in parts may wait for its next part before it is dropped. A client sends each part...">uploadExpiry</a></span> is measured on; empty uses <span class="tt">std::chrono::steady_clock</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>

@@ -138,6 +138,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a007b9a995ecc5d90b17e7a3dd42a246b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Upper bound on the exponential backoff between reconnect attempts.  <br /></td></tr>
 <tr class="memitem:a3eb7d1ba338774ed582fe26de164a4b9" id="r_a3eb7d1ba338774ed582fe26de164a4b9"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a3eb7d1ba338774ed582fe26de164a4b9">backoffMultiplier</a> = 2.0</td></tr>
 <tr class="memdesc:a3eb7d1ba338774ed582fe26de164a4b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Multiplier applied to the delay after each failed attempt.  <br /></td></tr>
+<tr class="memitem:a6726dd73d2c6ade121a7f5df72250396" id="r_a6726dd73d2c6ade121a7f5df72250396"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a6726dd73d2c6ade121a7f5df72250396">handshakeTimeout</a> {10000}</td></tr>
+<tr class="memdesc:a6726dd73d2c6ade121a7f5df72250396"><td class="mdescLeft">&#160;</td><td class="mdescRight">Time an attempt may take, from the dial to the server's answer to the WebSocket upgrade, before it is aborted and counts as a failed connect. <span class="tt">0</span> = disabled.  <br /></td></tr>
 <tr class="memitem:a5459a5899fe631510da3b7b9364615f7" id="r_a5459a5899fe631510da3b7b9364615f7"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5459a5899fe631510da3b7b9364615f7">helloOnConnect</a> = true</td></tr>
 <tr class="memdesc:a5459a5899fe631510da3b7b9364615f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether to send <span class="tt">"hello"</span> on every connect, the first included.  <br /></td></tr>
 <tr class="memitem:a04a4229d2bd90e77ec966e88b9cb33e5" id="r_a04a4229d2bd90e77ec966e88b9cb33e5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a04a4229d2bd90e77ec966e88b9cb33e5">rawBody</a> = true</td></tr>
@@ -241,6 +243,25 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a6726dd73d2c6ade121a7f5df72250396" name="a6726dd73d2c6ade121a7f5df72250396"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6726dd73d2c6ade121a7f5df72250396">&#9670;&#160;</a></span>handshakeTimeout</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::qt::QtWebSocketBackendConfig::handshakeTimeout {10000}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Time an attempt may take, from the dial to the server's answer to the WebSocket upgrade, before it is aborted and counts as a failed connect. <span class="tt">0</span> = disabled. </p>
+<p>Without it, a peer that accepts the TCP connection and never answers, such as a load balancer whose backend is down, would hold the attempt, and with it every reconnect, for ever. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a5459a5899fe631510da3b7b9364615f7" name="a5459a5899fe631510da3b7b9364615f7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5459a5899fe631510da3b7b9364615f7">&#9670;&#160;</a></span>helloOnConnect</h2>
 
@@ -256,7 +277,7 @@ Public Attributes</h2></td></tr>
 <p>Whether to send <span class="tt">"hello"</span> on every connect, the first included. </p>
 <p>The reply says whether the server honours <span class="tt">"cancel"</span> and takes the raw body form. Calls made before it arrives go out as they would without it. A server that does not know <span class="tt">"hello"</span> answers with an error the backend reads as a legacy peer; any other refusal is logged and the connection carries on. Off: no <span class="tt">"hello"</span> until <span class="tt">negotiateProtocolVersion</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -276,7 +297,7 @@ Public Attributes</h2></td></tr>
 <p>The backend reads both body forms whatever this says. See "Raw JSON
 bodies" in docs/spec/core/wire.md. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +316,7 @@ bodies" in docs/spec/core/wire.md. </p>
 <p>Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityBinaryFrames</span>, so that this backend writes binary frames once the server's reply names it. </p>
 <p>The backend reads both opcodes whatever this says, a binary message held to the UTF-8 check a text one gets. See "Binary frames" in docs/spec/core/wire.md. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>

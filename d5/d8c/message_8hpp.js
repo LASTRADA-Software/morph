@@ -41,6 +41,7 @@ var message_8hpp =
     [ "morph::ui::detail::numberOperand", "d5/d8c/message_8hpp.html#a032c1515f746876b32f94ddc07bfeb18", null ],
     [ "morph::ui::detail::matchKey", "d5/d8c/message_8hpp.html#ab6d2ed886e6433806127e23933958f4d", null ],
     [ "morph::ui::detail::formatPattern", "d5/d8c/message_8hpp.html#ac3370546cddc4627e9123327d832e71b", null ],
+    [ "morph::ui::detail::checkSelectors", "d5/d8c/message_8hpp.html#ace589506297ba261429afa5bdedf0c98", null ],
     [ "morph::ui::formatMessage", "d5/d8c/message_8hpp.html#a4df104175448db66ae3efcec1ad10446", null ],
     [ "morph::ui::detail::kPluralRules", "d5/d8c/message_8hpp.html#a785294b6243689cf34d47908dd95d811", null ]
 ];

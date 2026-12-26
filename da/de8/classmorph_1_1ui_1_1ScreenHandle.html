@@ -153,10 +153,14 @@ ScreenHandle &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (ScreenHa
 <tr class="memdesc:a8a791404c733714c898d9efb1539f38d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's identity: the document's <span class="tt"><a class="el" href="#a8a791404c733714c898d9efb1539f38d" title="The screen&#39;s identity: the document&#39;s identity, null when it declares none. A host re-keys a tab when...">identity</a></span>, <span class="tt">null</span> when it declares none. A host re-keys a tab when it changes.  <br /></td></tr>
 <tr class="memitem:ab649d647751f197859149860777cd270" id="r_ab649d647751f197859149860777cd270"><td class="memItemLeft">virtual <a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html">ScreenHead</a> *&#160;</td><td class="memItemRight"><a class="el" href="#ab649d647751f197859149860777cd270">head</a> () noexcept</td></tr>
 <tr class="memdesc:ab649d647751f197859149860777cd270"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's head beside its title, for a shell to show above it.  <br /></td></tr>
+<tr class="memitem:a51ae41fce32623eb013a2182288f30b6" id="r_a51ae41fce32623eb013a2182288f30b6"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a51ae41fce32623eb013a2182288f30b6">focusAgain</a> ()</td></tr>
+<tr class="memdesc:a51ae41fce32623eb013a2182288f30b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives the focus again to the control the screen's document marks with <span class="tt">autofocus</span>: a host that opens the screen's container after it mounted the screen calls it once the container is shown. The default does nothing.  <br /></td></tr>
 <tr class="memitem:a85c7c8455178a5d716c91ba683c7c5ee" id="r_a85c7c8455178a5d716c91ba683c7c5ee"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a85c7c8455178a5d716c91ba683c7c5ee">requestClose</a> (std::function&lt; void(bool closed)&gt; done)=0</td></tr>
 <tr class="memdesc:a85c7c8455178a5d716c91ba683c7c5ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks the screen to close (spec 6 §3).  <br /></td></tr>
 <tr class="memitem:a9242625e69c44dfdd57c1129cede65f4" id="r_a9242625e69c44dfdd57c1129cede65f4"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a9242625e69c44dfdd57c1129cede65f4">forceClose</a> ()=0</td></tr>
 <tr class="memdesc:a9242625e69c44dfdd57c1129cede65f4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes the screen without asking: skips <span class="tt">onClose</span> and the close guard, runs <span class="tt">onUnmount</span>, and answers a pending <span class="tt"><a class="el" href="#a85c7c8455178a5d716c91ba683c7c5ee" title="Asks the screen to close (spec 6 §3).">requestClose</a></span> with <span class="tt">true</span>. For application quit.  <br /></td></tr>
+<tr class="memitem:a25725818db26ce32bd0b48ac2de0f90c" id="r_a25725818db26ce32bd0b48ac2de0f90c"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a25725818db26ce32bd0b48ac2de0f90c">leaving</a> () const</td></tr>
+<tr class="memdesc:a25725818db26ce32bd0b48ac2de0f90c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the screen has given its result and closes in a moment, so that opening the same screen again mounts a new one rather than shows this one.  <br /></td></tr>
 <tr class="memitem:a4507a03f4764776353ef644c71024266" id="r_a4507a03f4764776353ef644c71024266"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a4507a03f4764776353ef644c71024266">canSave</a> () const</td></tr>
 <tr class="memdesc:a4507a03f4764776353ef644c71024266"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the screen can save its changes: a document screen that declares <span class="tt">onSave</span>, or a host screen whose handle implements <span class="tt"><a class="el" href="#a08079c795abec25606caa780c997fb76" title="Saves the screen&#39;s changes (spec 6 §15) and answers whether it is then clean.">save</a></span>. A close guard offers <em>save and close</em> only when this is <span class="tt">true</span>.  <br /></td></tr>
 <tr class="memitem:a08079c795abec25606caa780c997fb76" id="r_a08079c795abec25606caa780c997fb76"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a08079c795abec25606caa780c997fb76">save</a> (std::function&lt; void(bool clean)&gt; done)</td></tr>
@@ -288,6 +292,35 @@ ScreenHandle &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (ScreenHa
 
 </div>
 </div>
+<a id="a51ae41fce32623eb013a2182288f30b6" name="a51ae41fce32623eb013a2182288f30b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a51ae41fce32623eb013a2182288f30b6">&#9670;&#160;</a></span>focusAgain()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::ScreenHandle::focusAgain </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Gives the focus again to the control the screen's document marks with <span class="tt">autofocus</span>: a host that opens the screen's container after it mounted the screen calls it once the container is shown. The default does nothing. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a85c7c8455178a5d716c91ba683c7c5ee" name="a85c7c8455178a5d716c91ba683c7c5ee"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a85c7c8455178a5d716c91ba683c7c5ee">&#9670;&#160;</a></span>requestClose()</h2>
 
@@ -352,6 +385,36 @@ ScreenHandle &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (ScreenHa
 
 </div>
 </div>
+<a id="a25725818db26ce32bd0b48ac2de0f90c" name="a25725818db26ce32bd0b48ac2de0f90c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a25725818db26ce32bd0b48ac2de0f90c">&#9670;&#160;</a></span>leaving()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::ui::ScreenHandle::leaving </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the screen has given its result and closes in a moment, so that opening the same screen again mounts a new one rather than shows this one. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> for a handle that does not say. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00227">227</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a4507a03f4764776353ef644c71024266" name="a4507a03f4764776353ef644c71024266"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4507a03f4764776353ef644c71024266">&#9670;&#160;</a></span>canSave()</h2>
 
@@ -378,7 +441,7 @@ ScreenHandle &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (ScreenHa
 <p>Whether the screen can save its changes: a document screen that declares <span class="tt">onSave</span>, or a host screen whose handle implements <span class="tt"><a class="el" href="#a08079c795abec25606caa780c997fb76" title="Saves the screen&#39;s changes (spec 6 §15) and answers whether it is then clean.">save</a></span>. A close guard offers <em>save and close</em> only when this is <span class="tt">true</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; <span class="tt">false</span> unless a derived handle says otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
 
 </div>
 </div>

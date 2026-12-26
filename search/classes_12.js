@@ -182,12 +182,13 @@ var searchData=
   ['storedview_179',['StoredView',['../d3/d64/structmorph_1_1table_1_1detail_1_1StoredView.html',1,'morph::table::detail']]],
   ['storedviews_180',['StoredViews',['../d7/d21/structmorph_1_1table_1_1detail_1_1StoredViews.html',1,'morph::table::detail']]],
   ['stretchcolumn_181',['StretchColumn',['../d9/df7/structmorph_1_1ui_1_1StretchColumn.html',1,'morph::ui']]],
-  ['subscription_182',['Subscription',['../d5/d13/classmorph_1_1reactive_1_1Subscription.html',1,'morph::reactive']]],
-  ['summaryrows_183',['SummaryRows',['../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html',1,'morph::ui']]],
-  ['summaryspec_184',['SummarySpec',['../dd/d63/structmorph_1_1ui_1_1SummarySpec.html',1,'morph::ui']]],
-  ['switch_185',['Switch',['../d9/d60/structmorph_1_1ui_1_1Switch.html',1,'morph::ui']]],
-  ['switchcase_186',['SwitchCase',['../d9/d64/structmorph_1_1ui_1_1SwitchCase.html',1,'morph::ui']]],
-  ['synchronousbackendadapter_187',['SynchronousBackendAdapter',['../df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html',1,'morph::backend']]],
-  ['syncresult_188',['SyncResult',['../de/d6e/structmorph_1_1offline_1_1SyncResult.html',1,'morph::offline']]],
-  ['syncworker_189',['SyncWorker',['../d3/d55/classmorph_1_1offline_1_1SyncWorker.html',1,'morph::offline']]]
+  ['submittarget_182',['SubmitTarget',['../d5/d9c/structmorph_1_1forms_1_1SubmitTarget.html',1,'morph::forms']]],
+  ['subscription_183',['Subscription',['../d5/d13/classmorph_1_1reactive_1_1Subscription.html',1,'morph::reactive']]],
+  ['summaryrows_184',['SummaryRows',['../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html',1,'morph::ui']]],
+  ['summaryspec_185',['SummarySpec',['../dd/d63/structmorph_1_1ui_1_1SummarySpec.html',1,'morph::ui']]],
+  ['switch_186',['Switch',['../d9/d60/structmorph_1_1ui_1_1Switch.html',1,'morph::ui']]],
+  ['switchcase_187',['SwitchCase',['../d9/d64/structmorph_1_1ui_1_1SwitchCase.html',1,'morph::ui']]],
+  ['synchronousbackendadapter_188',['SynchronousBackendAdapter',['../df/dd0/classmorph_1_1backend_1_1SynchronousBackendAdapter.html',1,'morph::backend']]],
+  ['syncresult_189',['SyncResult',['../de/d6e/structmorph_1_1offline_1_1SyncResult.html',1,'morph::offline']]],
+  ['syncworker_190',['SyncWorker',['../d3/d55/classmorph_1_1offline_1_1SyncWorker.html',1,'morph::offline']]]
 ];

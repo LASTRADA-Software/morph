@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/dd9/recordi
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="../../d7/d4a/datetime_8hpp_source.html">../../util/datetime.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">../backend.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d0/df8/cell__format_8hpp_source.html">../cell_format.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../de/d06/hex__color_8hpp_source.html">../hex_color.hpp</a>&quot;</code><br />
 <code>#include &quot;../text_cursor.hpp&quot;</code><br />
 <code>#include &quot;../tree.hpp&quot;</code><br />
@@ -191,7 +192,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeBusy" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeBusy"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d8/d40/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeBusy.html">morph::ui::testing::detail::FakeBusy</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../d3/d98/classmorph_1_1ui_1_1BusyWidget.html" title="A progress indicator.">BusyWidget</a></span>: properties <span class="tt">active</span>, <span class="tt">label</span>.  <a href="../../d8/d40/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeBusy.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeDateTimeInput" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeDateTimeInput"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html">morph::ui::testing::detail::FakeDateTimeInput</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html" title="A date or date-and-time field, in the mode and display zone fixed at creation.">DateTimeInputWidget</a></span>: properties <span class="tt">mode</span>, <span class="tt">offset</span>, <span class="tt">value</span>, <span class="tt">pattern</span>, <span class="tt">caption</span>, <span class="tt">captionShown</span>.  <a href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html" title="A date or date-and-time field, in the mode and display zone fixed at creation.">DateTimeInputWidget</a></span>: properties <span class="tt">mode</span>, <span class="tt">offset</span>, <span class="tt">value</span>, <span class="tt">pattern</span>, <span class="tt">caption</span>, <span class="tt">captionShown</span>, and <span class="tt">typing</span> once an edit was started with typed text.  <a href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeSlider" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeSlider"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html">morph::ui::testing::detail::FakeSlider</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html" title="An integer on a range.">SliderWidget</a></span>: properties <span class="tt">range</span> (<span class="tt">minimum..maximum/step</span>), <span class="tt">value</span>, and <span class="tt">valueText</span> once it is told one.  <a href="../../d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeImage" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeImage"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeImage.html">morph::ui::testing::detail::FakeImage</a></td></tr>
@@ -204,7 +205,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeFilePicker" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeFilePicker"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dc/dd7/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeFilePicker.html">morph::ui::testing::detail::FakeFilePicker</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../d4/d2a/classmorph_1_1ui_1_1FilePickerWidget.html" title="A file path field, in the mode fixed at creation.">FilePickerWidget</a></span>: properties <span class="tt">mode</span>, <span class="tt">path</span>.  <a href="../../dc/dd7/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeFilePicker.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeTabs" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeTabs"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d8/d0c/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTabs.html">morph::ui::testing::detail::FakeTabs</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../de/d86/classmorph_1_1ui_1_1TabsWidget.html" title="A tab bar over page slots.">TabsWidget</a></span>: properties <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#ad8fe6a646863660b9d373f46ed7854f8" title="A tab bar over pages.">tabs</a></span>, <span class="tt">selected</span>, <span class="tt">barShown</span>.  <a href="../../d8/d0c/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTabs.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake <span class="tt"><a class="el" href="../../de/d86/classmorph_1_1ui_1_1TabsWidget.html" title="A tab bar over page slots.">TabsWidget</a></span>: properties <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#ad8fe6a646863660b9d373f46ed7854f8" title="A tab bar over pages.">tabs</a></span>, <span class="tt">selected</span>, <span class="tt"><a class="el" href="../../d8/d0c/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTabs.html#a92436d782f0de93fec9f071ad58e2e5b" title="Whether the strip is drawn.">barShown</a></span>.  <a href="../../d8/d0c/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTabs.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeOverlay_3C_20Interface_20_3E" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeOverlay_3C_20Interface_20_3E"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d6/dff/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeOverlay.html">morph::ui::testing::detail::FakeOverlay&lt; Interface &gt;</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A fake overlay's footer: a <span class="tt">Footer</span> child, made when it is first asked for, so an overlay that never shows actions logs none.  <a href="../../d6/dff/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeOverlay.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeDialog" id="r_morph_3A_3Aui_3A_3Atesting_3A_3Adetail_3A_3AFakeDialog"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dd/df1/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDialog.html">morph::ui::testing::detail::FakeDialog</a></td></tr>
@@ -358,7 +359,7 @@ Functions</h2></td></tr>
 
 <p>Properties fixed when a widget is created, as name and formatted value. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00045">45</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -395,7 +396,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> or <span class="tt">false</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00050">50</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -444,7 +445,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The escaped text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -480,7 +481,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The escaped text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -516,7 +517,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The escaped text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -552,7 +553,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Their text; <span class="tt">=</span>, <span class="tt">,</span>, <span class="tt">[</span>, <span class="tt">]</span> and <span class="tt">;</span> in a label or attribute are escaped. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -588,7 +589,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its text. A string key is escaped as <span class="tt">formatItem</span> escapes, and a double quote in it is preceded by a backslash. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00141">141</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -624,7 +625,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">formatKey(*key)</span>, or <span class="tt">none</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -660,7 +661,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">content</span>, <span class="tt">fixed(n)</span>, <span class="tt">stretch(n)</span> or <span class="tt">percent(n)</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -696,7 +697,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">stretch</span>, <span class="tt">start</span>, <span class="tt">center</span> or <span class="tt">end</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00178">178</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -732,7 +733,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">start</span>, <span class="tt">center</span>, <span class="tt">end</span> or <span class="tt">between</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00196">196</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -768,7 +769,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">width/height</span>, each as <span class="tt">formatSizing</span> gives it and followed by <span class="tt"> min=&lt;n&gt;</span> and <span class="tt"> max=&lt;n&gt;</span> for the bounds it has, then <span class="tt"> self=&lt;align&gt;</span> when the node places itself, such as <span class="tt">stretch(1) max=44/content self=center</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -804,7 +805,7 @@ template&lt;typename Special&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">none</span> for <span class="tt">nullopt</span>, <span class="tt">empty</span> for an empty <span class="tt">Timestamp</span>, else the ISO-8601 UTC instant. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -854,7 +855,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The list's text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00250">250</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -890,7 +891,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00267">267</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -926,7 +927,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -962,7 +963,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -998,7 +999,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00315">315</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00316">316</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1034,7 +1035,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Such as <span class="tt">0:Ascending,2:Descending</span>, or <span class="tt">none</span> for an empty chain. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00330">330</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1070,7 +1071,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1106,7 +1107,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00380">380</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00381">381</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1142,7 +1143,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00395">395</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1178,7 +1179,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00411">411</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00412">412</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1214,7 +1215,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00427">427</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00428">428</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1250,7 +1251,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Their text; <span class="tt">=</span>, <span class="tt">,</span>, <span class="tt">[</span>, <span class="tt">]</span> and <span class="tt">;</span> in a run are escaped, so a run cannot forge a flag. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00448">448</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00449">449</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1286,7 +1287,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Their text, unescaped. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00467">467</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00468">468</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1322,7 +1323,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00495">495</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00496">496</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1358,7 +1359,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00509">509</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00510">510</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1394,7 +1395,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text, such as <span class="tt">0.25</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00527">527</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00528">528</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1430,7 +1431,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00537">537</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1466,7 +1467,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00551">551</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00552">552</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1502,7 +1503,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00566">566</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1538,7 +1539,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The enumerator's name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00580">580</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1574,7 +1575,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The escaped text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01888">1888</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01950">1950</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1610,7 +1611,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">neutral</span>, <span class="tt">info</span>, <span class="tt">ok</span>, <span class="tt">warn</span> or <span class="tt">err</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01895">1895</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01957">1957</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1646,7 +1647,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">solid</span>, <span class="tt">dashed</span> or <span class="tt">dotted</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01904">1904</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01966">1966</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1682,7 +1683,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01915">1915</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01977">1977</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1718,7 +1719,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01936">1936</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01998">1998</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1765,7 +1766,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when the property is set and equals <code class="param">value</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02092">2092</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02154">2154</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1801,7 +1802,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True for a closed overlay. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02101">2101</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02163">2163</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1842,7 +1843,7 @@ template&lt;typename T, typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether a user could see it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02113">2113</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l02175">2175</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

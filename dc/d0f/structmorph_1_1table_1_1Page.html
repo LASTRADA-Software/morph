@@ -170,7 +170,7 @@ struct morph::table::Page&lt; Row &gt;</div><p>One page of a list action's reply
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00216">216</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a4f208d2d626c74e730d9367a442aa230" name="a4f208d2d626c74e730d9367a442aa230"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4f208d2d626c74e730d9367a442aa230">&#9670;&#160;</a></span>openMembers()</h2>
@@ -200,7 +200,7 @@ template&lt;typename Row&gt; </div>
 <p>The members that open a query cache entry holding the page: while either is set, a row the page does not hold may come to belong to it, so every change of its record marks the entry. A member the page does not have is skipped. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#a5a5f1937d7389c4b8f4cb9e72a2d5fd0" title="The order levels with a load wanted or in flight for at least one row. Not empty means the order and ...">awaiting</a></span> and <span class="tt"><a class="el" href="#ab3dacf732c616021b48ef9ae7e0c7b1a" title="A distinct-values reply only: the values; the page then has no rows.">distinct</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00244">244</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -232,7 +232,7 @@ template&lt;typename Row&gt; </div>
 <p>The member that makes a query cache entry holding the page partial: while it is set, a merge by key would leave it describing rows it no longer indexes, so an <span class="tt">updates</span> effect marks the entry instead. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#a6451b05a44be0e5ad9205b50df60f360" title="The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loade...">unloadedRows</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -253,7 +253,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The rows, in view order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -273,7 +273,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Rows in the whole filtered view, or a lower bound (see <span class="tt"><a class="el" href="#ad46f69cf703523f6559bce4b8c39c648" title="Whether total is the count or a lower bound; meaningful only when total is present.">totalKind</a></span>); absent when the server did not count them. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00221">221</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -293,7 +293,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The view row of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a>[0]</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00216">216</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -313,7 +313,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Whether <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is the count or a lower bound; meaningful only when <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is present. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -333,7 +333,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loaded; the members of a listed row at those levels hold whatever the server left, and are not read. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00221">221</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -353,7 +353,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Rows the filter can neither admit nor reject until a level loads. They are in no page. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +373,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The order levels with a load wanted or in flight for at least one row. Not empty means the order and the membership of the view may change without any row being edited. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,7 +393,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The order levels whose load failed for at least one row, and is not being tried again yet. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -413,7 +413,7 @@ template&lt;typename Row&gt; </div>
 
 <p>A keyed reply only: the view row of each of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -433,7 +433,7 @@ template&lt;typename Row&gt; </div>
 
 <p>A distinct-values reply only: the values; the page then has no rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00239">239</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -453,7 +453,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The indices, into <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>, of the retained rows (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>) the filter rejects, ascending. Left out of the JSON when empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -473,7 +473,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The view's membership (<span class="tt"><a class="el" href="../../d3/d3a/classmorph_1_1table_1_1MembershipDigest.html#ad6dd6fc11ca0dfcc739ca469bba26989" title="The digest as text.">MembershipDigest::text</a></span>): two pages with the same one are of views of the same rows, whatever their sort. Empty on a distinct-values reply, and then left out of the JSON. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00245">245</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

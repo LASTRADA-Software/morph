@@ -7,6 +7,8 @@ var author_8hpp =
     [ "morph::ui::author::CatalogFacts", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html", "d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts" ],
     [ "morph::ui::author::detail::IsOptional&lt; T &gt;", "db/d2c/structmorph_1_1ui_1_1author_1_1detail_1_1IsOptional.html", null ],
     [ "morph::ui::author::detail::IsOptional&lt; std::optional&lt; T &gt; &gt;", "d9/d01/structmorph_1_1ui_1_1author_1_1detail_1_1IsOptional_3_01std_1_1optional_3_01T_01_4_01_4.html", null ],
+    [ "morph::ui::author::detail::IsBlankable&lt; T &gt;", "d6/d63/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable.html", "d6/d63/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable" ],
+    [ "morph::ui::author::detail::IsBlankable&lt;::morph::forms::Blankable&lt; T &gt; &gt;", "d5/dad/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable_3_1_1morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html", "d5/dad/structmorph_1_1ui_1_1author_1_1detail_1_1IsBlankable_3_1_1morph_1_1forms_1_1Blankable_3_01T_01_4_01_4" ],
     [ "morph::ui::author::detail::Unwrapped&lt; T &gt;", "d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html", "d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped" ],
     [ "morph::ui::author::detail::Unwrapped&lt; std::optional&lt; T &gt; &gt;", "d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4.html", "d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4" ],
     [ "morph::ui::author::detail::IsVector&lt; T &gt;", "de/db8/structmorph_1_1ui_1_1author_1_1detail_1_1IsVector.html", null ],

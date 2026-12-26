@@ -23,7 +23,7 @@ var searchData=
   ['notequals_20',['NotEquals',['../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192a34b5af77cc5bf3a5f2a999f11f578255',1,'morph::ui']]],
   ['notfinite_21',['NotFinite',['../d1/de8/rational_8hpp.html#aaab92e6347c545ba2cda8c030bd7bb9eaff6e97b110349dae9c6e8be0ff7a85c3',1,'morph::math']]],
   ['notfound_22',['NotFound',['../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a38c300f4fc9ce8a77aad4a30de05cad8',1,'morph::ui']]],
-  ['nothing_23',['Nothing',['../d3/d98/structmorph_1_1ui_1_1ValueFilterPlan.html#abafac543823ef459cd6c0b114faee80faf80a4ad87fee7c9fdc19b7769495fdb5',1,'morph::ui::ValueFilterPlan::Nothing'],['../dd/def/query_8hpp.html#af1630f4b464d7b96c9c466c7ef492f88af80a4ad87fee7c9fdc19b7769495fdb5',1,'Nothingmorph::table']]],
+  ['nothing_23',['Nothing',['../d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3af80a4ad87fee7c9fdc19b7769495fdb5',1,'morph::ui::GridSource::Nothing'],['../d3/d98/structmorph_1_1ui_1_1ValueFilterPlan.html#abafac543823ef459cd6c0b114faee80faf80a4ad87fee7c9fdc19b7769495fdb5',1,'morph::ui::ValueFilterPlan::Nothing'],['../dd/def/query_8hpp.html#af1630f4b464d7b96c9c466c7ef492f88af80a4ad87fee7c9fdc19b7769495fdb5',1,'Nothingmorph::table']]],
   ['notify_24',['Notify',['../dd/d39/document_8hpp.html#ac0d7e4d139a4fa323e9fb63d9428cf0eaaaf9ed605d0193362321ba0def15c9b7',1,'morph::ui']]],
   ['notmade_25',['NotMade',['../d6/d90/structmorph_1_1ui_1_1FrontendError.html#a50c03832fcddff27c12375d02eeba9baa7b86632f6a59e5657e6f0ced241153ca',1,'morph::ui::FrontendError']]],
   ['notshared_26',['NotShared',['../d5/d36/state__store_8hpp.html#abae580a712c5d8a39f9b33461b13e7dfa36b64fa60e3b2212946d2b14e024b77a',1,'morph::table']]],

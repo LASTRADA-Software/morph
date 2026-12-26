@@ -121,6 +121,7 @@ var classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable =
     [ "rowOf", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#ada61c1161d06ab82beaf3e4f130bb3d1", null ],
     [ "selectByUser", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a04c4e54b323722ccb2071f433223d79c", null ],
     [ "select", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a12e36bc303555d8adb03dd8e83858f8a", null ],
+    [ "anchorAtCurrent", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#ae3eaf01df40c867129752525c9e774f5", null ],
     [ "clicked", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#afc0907c36fab4328afaefe162dba30ca", null ],
     [ "viewing", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#aa3b14ad5fca9e044bcca0504f539e2ce", null ],
     [ "current", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a441e06f00a1b8b5a4acff5fc28eb73cf", null ],

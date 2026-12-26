@@ -147,8 +147,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a1582b1dab2f48f9e3f9f84b54b425d0b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the full history (or one entity's slice of it) in append order. On the owner.  <br /></td></tr>
 <tr class="memitem:a37f8577c8cefe2048ea2e8b3ded867ed" id="r_a37f8577c8cefe2048ea2e8b3ded867ed"><td class="memItemLeft"><a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a37f8577c8cefe2048ea2e8b3ded867ed">owner</a> () const noexcept override</td></tr>
 <tr class="memdesc:a37f8577c8cefe2048ea2e8b3ded867ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">The executor given at construction.  <br /></td></tr>
-<tr class="memitem:a8a0a9e604a71fe05ce39de064e298333" id="r_a8a0a9e604a71fe05ce39de064e298333"><td class="memItemLeft">std::unique_ptr&lt;::morph::model::detail::IModelHolder &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8a0a9e604a71fe05ce39de064e298333">undoLast</a> (std::string_view modelTypeId, ::morph::model::detail::ModelRegistryFactory &amp;registry=::morph::model::detail::defaultRegistry(), ::morph::model::detail::ActionDispatcher &amp;dispatcher=::morph::model::detail::defaultDispatcher())</td></tr>
-<tr class="memdesc:a8a0a9e604a71fe05ce39de064e298333"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the most recent <span class="tt">Succeeded</span> entry and replays everything that remains against a fresh model instance, reconstructing the state the model was in immediately before that entry executed. On the owner.  <br /></td></tr>
+<tr class="memitem:a5f1be1d8d6b117d9972a991ad25db03d" id="r_a5f1be1d8d6b117d9972a991ad25db03d"><td class="memItemLeft">std::unique_ptr&lt;::morph::model::detail::IModelHolder &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5f1be1d8d6b117d9972a991ad25db03d">undoLast</a> (std::string_view modelTypeId, ::morph::model::detail::ModelRegistryFactory &amp;registry=::morph::model::detail::defaultRegistry(), ::morph::model::detail::ActionDispatcher &amp;dispatcher=::morph::model::detail::defaultDispatcher(), std::string_view primary={})</td></tr>
+<tr class="memdesc:a5f1be1d8d6b117d9972a991ad25db03d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the most recent <span class="tt">Succeeded</span> entry and replays everything that remains against a fresh model instance, reconstructing the state the model was in immediately before that entry executed. On the owner.  <br /></td></tr>
 <tr class="memitem:a9d1dab7c6941547a60111c39393fcbfa" id="r_a9d1dab7c6941547a60111c39393fcbfa"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa">checkpoint</a> (<a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html">IActionLog</a> &amp;durableSink, ::morph::model::detail::ActionDispatcher &amp;dispatcher=::morph::model::detail::defaultDispatcher())</td></tr>
 <tr class="memdesc:a9d1dab7c6941547a60111c39393fcbfa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Coalesces entries appended since the last checkpoint and forwards the reduced set, in order, to <code class="param">durableSink</code>; then flushes it. On the owner.  <br /></td></tr>
 <tr class="memitem:a39f31b62756c4daacd3f2e77a76222d2" id="r_a39f31b62756c4daacd3f2e77a76222d2"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::vector&lt; <a class="el" href="../../de/d2a/structmorph_1_1journal_1_1LogEntry.html">LogEntry</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a39f31b62756c4daacd3f2e77a76222d2">entries</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string entityKey={}) const</td></tr>
@@ -171,10 +171,10 @@ Protected Member Functions</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Full-fidelity, in-memory log of one model instance's executed actions. </p>
-<p>Attach directly via <span class="tt">IModelHolder::attachActionLog</span> — every successfully executed loggable action is appended here in order, regardless of any <span class="tt">ActionLogPolicy::coalesce</span> setting. This full history is the raw material for <span class="tt"><a class="el" href="#a8a0a9e604a71fe05ce39de064e298333" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span>. <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> is the one place coalescing actually happens: entries accumulated since the last checkpoint are reduced by <span class="tt">(modelType, entityKey, actionType)</span> — keeping only the latest <span class="tt">Succeeded</span> occurrence where the action's policy says <span class="tt">coalesce == true</span>, keeping every occurrence otherwise and every <span class="tt">Failed</span> attempt — and only that reduced set reaches the durable sink.</p>
-<dl class="section user"><dt>One owner</dt><dd>The history and the checkpoint watermark belong to the executor given at construction, which must run one task at a time. <span class="tt"><a class="el" href="#ad7fb2e3940c88d02d4d0fc0c29434e90" title="Appends entry, assigning a monotonically increasing seq, on the owner.">append()</a></span> runs there — at once when called on it, posted from a model's strand. <span class="tt"><a class="el" href="#a1582b1dab2f48f9e3f9f84b54b425d0b" title="Returns the full history (or one entity&#39;s slice of it) in append order. On the owner.">entries()</a></span>, <span class="tt"><a class="el" href="#a8a0a9e604a71fe05ce39de064e298333" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span> and <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> run only there; a caller elsewhere reads through <span class="tt">entries(replyExec, entityKey)</span>. Because a checkpoint and every append are tasks of the one owner, a checkpoint's slice-and-forward is never interleaved with an append or with another checkpoint. See <span class="tt">docs/spec/journal/journal.md</span>, "One owner". </dd></dl>
+<p>Attach directly via <span class="tt">IModelHolder::attachActionLog</span> — every successfully executed loggable action is appended here in order, regardless of any <span class="tt">ActionLogPolicy::coalesce</span> setting. This full history is the raw material for <span class="tt"><a class="el" href="#a5f1be1d8d6b117d9972a991ad25db03d" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span>. <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> is the one place coalescing actually happens: entries accumulated since the last checkpoint are reduced by <span class="tt">(modelType, entityKey, actionType)</span> — keeping only the latest <span class="tt">Succeeded</span> occurrence where the action's policy says <span class="tt">coalesce == true</span>, keeping every occurrence otherwise and every <span class="tt">Failed</span> attempt — and only that reduced set reaches the durable sink.</p>
+<dl class="section user"><dt>One owner</dt><dd>The history and the checkpoint watermark belong to the executor given at construction, which must run one task at a time. <span class="tt"><a class="el" href="#ad7fb2e3940c88d02d4d0fc0c29434e90" title="Appends entry, assigning a monotonically increasing seq, on the owner.">append()</a></span> runs there — at once when called on it, posted from a model's strand. <span class="tt"><a class="el" href="#a1582b1dab2f48f9e3f9f84b54b425d0b" title="Returns the full history (or one entity&#39;s slice of it) in append order. On the owner.">entries()</a></span>, <span class="tt"><a class="el" href="#a5f1be1d8d6b117d9972a991ad25db03d" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span> and <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> run only there; a caller elsewhere reads through <span class="tt">entries(replyExec, entityKey)</span>. Because a checkpoint and every append are tasks of the one owner, a checkpoint's slice-and-forward is never interleaved with an append or with another checkpoint. See <span class="tt">docs/spec/journal/journal.md</span>, "One owner". </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00412">412</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00421">421</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a9ad9e5de29db7de80fdfc8cf1df6a7dc" name="a9ad9e5de29db7de80fdfc8cf1df6a7dc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9ad9e5de29db7de80fdfc8cf1df6a7dc">&#9670;&#160;</a></span>SessionLog()</h2>
@@ -207,7 +207,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +236,7 @@ Protected Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Appends <code class="param">entry</code>, assigning a monotonically increasing <span class="tt">seq</span>, on the owner. </p>
-<p>Always full fidelity: this is what <span class="tt"><a class="el" href="#a8a0a9e604a71fe05ce39de064e298333" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span> walks back through, so nothing is coalesced or dropped here. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Always full fidelity: this is what <span class="tt"><a class="el" href="#a5f1be1d8d6b117d9972a991ad25db03d" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span> walks back through, so nothing is coalesced or dropped here. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">entry</td><td>Entry to append; <span class="tt">seq</span> is overwritten regardless of the input value. </td></tr>
   </table>
@@ -245,7 +245,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac49e1e4a818057762c752994295549db">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00438">438</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -276,7 +276,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a1166c1f704607f315395a209c27e2bf9">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00446">446</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -314,7 +314,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac13399c56e34fdd944a9a75cd8df4cda">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00452">452</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -346,12 +346,12 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#aa86b40cd5de2e717ad5f1545d79bbd8e">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00449">449</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00458">458</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a8a0a9e604a71fe05ce39de064e298333" name="a8a0a9e604a71fe05ce39de064e298333"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8a0a9e604a71fe05ce39de064e298333">&#9670;&#160;</a></span>undoLast()</h2>
+<a id="a5f1be1d8d6b117d9972a991ad25db03d" name="a5f1be1d8d6b117d9972a991ad25db03d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f1be1d8d6b117d9972a991ad25db03d">&#9670;&#160;</a></span>undoLast()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -372,7 +372,12 @@ Protected Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">::morph::model::detail::ActionDispatcher &amp;</td>          <td class="paramname"><span class="paramname"><em>dispatcher</em></span><span class="paramdefsep"> = </span><span class="paramdefval">::morph::model::detail::defaultDispatcher()</span>&#160;)</td>
+          <td class="paramtype">::morph::model::detail::ActionDispatcher &amp;</td>          <td class="paramname"><span class="paramname"><em>dispatcher</em></span><span class="paramdefsep"> = </span><span class="paramdefval">::morph::model::detail::defaultDispatcher()</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>primary</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -384,7 +389,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Drops the most recent <span class="tt">Succeeded</span> entry and replays everything that remains against a fresh model instance, reconstructing the state the model was in immediately before that entry executed. On the owner. </p>
 <p>No inverse/undo operations are needed on the action types themselves — this reuses <span class="tt">replay()</span> over the same log without that entry. <span class="tt">Failed</span> entries are attempts that changed nothing, so an undo passes over them to the last change that did apply, and leaves them in the history. With no <span class="tt">Succeeded</span> entry in the log nothing is dropped, and the result is a freshly created, un-replayed holder.</p>
-<p>Undo only rewinds this in-memory history; it never moves the checkpoint watermark, which is keyed by entry <span class="tt">seq</span> (see <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span>). Undoing an entry a prior <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> already forwarded does <b>not</b> un-forward it: the durable sink is append-only, so that entry stays durable while the reconstructed history diverges from it. A later <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> never re-forwards a coalesced-away, already-committed entry. Applications that need to durably reverse a checkpointed action must record a compensating action, not rely on <span class="tt"><a class="el" href="#a8a0a9e604a71fe05ce39de064e298333" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span>.</p>
+<p>Undo only rewinds this in-memory history; it never moves the checkpoint watermark, which is keyed by entry <span class="tt">seq</span> (see <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span>). Undoing an entry a prior <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> already forwarded does <b>not</b> un-forward it: the durable sink is append-only, so that entry stays durable while the reconstructed history diverges from it. A later <span class="tt"><a class="el" href="#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">checkpoint()</a></span> never re-forwards a coalesced-away, already-committed entry. Applications that need to durably reverse a checkpointed action must record a compensating action, not rely on <span class="tt"><a class="el" href="#a5f1be1d8d6b117d9972a991ad25db03d" title="Drops the most recent Succeeded entry and replays everything that remains against a fresh model insta...">undoLast()</a></span>.</p>
 <p>Replays through <span class="tt">replay()</span> with its default payload-schema settings. That gate cannot fire here in practice: the entries being replayed were appended by this same process, so their fingerprints are this build's by construction. Undo is not a cross-version path.</p>
 <p>Synchronous: it returns the reconstructed holder, and its caller — the application — is the owner.</p>
 <p>If the replay throws (an unregistered model or action, a payload that does not decode or fails the schema gate, a re-executed action that throws), the exception propagates and the history is left exactly as it was: nothing was undone, so nothing is dropped.</p>
@@ -393,18 +398,19 @@ Protected Member Functions</h2></td></tr>
     <tr><td class="paramname">modelTypeId</td><td>String type-id of the model to reconstruct. </td></tr>
     <tr><td class="paramname">registry</td><td>Model factory registry; defaults to the process-level singleton. </td></tr>
     <tr><td class="paramname">dispatcher</td><td>Action dispatcher; defaults to the process-level singleton. </td></tr>
+    <tr><td class="paramname">primary</td><td>The instance's own key, as <span class="tt">replay()</span> takes it; empty for an instance without one. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A freshly created holder with the pre-undo state replayed onto it. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error,or</td><td><span class="tt"><a class="el" href="../../d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError.html" title="Thrown by replay() when a recorded entry&#39;s payload fingerprint (LogEntry::schema) disagrees with the ...">SchemaMismatchError</a></span>, whatever <span class="tt">replay()</span> throws; the history is unchanged. </td></tr>
+    <tr><td class="paramname">std::runtime_error,or</td><td><span class="tt"><a class="el" href="../../d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError.html" title="Thrown by replay() when a recorded entry&#39;s payload fingerprint (LogEntry::schema) disagrees with the ...">SchemaMismatchError</a></span>, whatever <span class="tt">replay()</span> throws, or when the entry to take back is a procedure's; the history is unchanged. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00491">491</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00501">501</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -446,7 +452,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00549">549</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00566">566</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -489,7 +495,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#af9aad4a907dc5a79613a57c01c12615a">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dda/journal_8hpp_source.html#l00596">596</a> of file <a class="el" href="../../dd/dda/journal_8hpp_source.html">journal.hpp</a>.</p>
 
 </div>
 </div>
@@ -530,7 +536,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The matching entries, in append order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +572,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> once the entries are durable; rejected with the error <span class="tt"><a class="el" href="#aeff64f58add6666d429a581a485c4b65" title="No-op — checkpoint() is this class&#39;s real commit point. Callable anywhere.">flush()</a></span> would have thrown. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
 
 </div>
 </div>

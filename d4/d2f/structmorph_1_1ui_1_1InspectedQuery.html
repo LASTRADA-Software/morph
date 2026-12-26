@@ -148,6 +148,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a180fb02929049cb7667fccce9328eb7f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last failure's own text, as the failure carries it; empty when none.  <br /></td></tr>
 <tr class="memitem:abf53a7b71627a2da70c4d4c3fc5fbd5b" id="r_abf53a7b71627a2da70c4d4c3fc5fbd5b"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#abf53a7b71627a2da70c4d4c3fc5fbd5b">shownError</a></td></tr>
 <tr class="memdesc:abf53a7b71627a2da70c4d4c3fc5fbd5b"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a person is shown for the last failure: a refusal's text, or the sentence that stands for any other failure; empty when none.  <br /></td></tr>
+<tr class="memitem:a9eafdcfd70d82c853320f1de1d16126d" id="r_a9eafdcfd70d82c853320f1de1d16126d"><td class="memItemLeft">void const  *&#160;</td><td class="memItemRight"><a class="el" href="#a9eafdcfd70d82c853320f1de1d16126d">place</a> = nullptr</td></tr>
+<tr class="memdesc:a9eafdcfd70d82c853320f1de1d16126d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which live scope declares it, for <span class="tt"><a class="el" href="../../dd/db3/classmorph_1_1ui_1_1Inspector.html#a7ae932e787d6929c2a30e199650859ac" title="Refetches a query by running the document command {&quot;refetch&quot;: &quot;&lt;query&gt;&quot;} in the scope that declares i...">Inspector::refetch</a></span>; compared and never read through.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A query or mutation as the inspector lists it. </p>
@@ -331,6 +333,24 @@ Public Attributes</h2></td></tr>
 <p>What a person is shown for the last failure: a refusal's text, or the sentence that stands for any other failure; empty when none. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html">inspector.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9eafdcfd70d82c853320f1de1d16126d" name="a9eafdcfd70d82c853320f1de1d16126d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9eafdcfd70d82c853320f1de1d16126d">&#9670;&#160;</a></span>place</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void const* morph::ui::InspectedQuery::place = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Which live scope declares it, for <span class="tt"><a class="el" href="../../dd/db3/classmorph_1_1ui_1_1Inspector.html#a7ae932e787d6929c2a30e199650859ac" title="Refetches a query by running the document command {&quot;refetch&quot;: &quot;&lt;query&gt;&quot;} in the scope that declares i...">Inspector::refetch</a></span>; compared and never read through. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d9/df1/ui_2inspector_8hpp_source.html">inspector.hpp</a>.</p>
 
 </div>
 </div>

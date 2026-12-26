@@ -150,6 +150,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a63ba581d2d1de9c13f97df6ad8624af6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the person something the window does not show, with its tone; may be empty.  <br /></td></tr>
 <tr class="memitem:afa371c58af939bef4595512e5f4d70df" id="r_afa371c58af939bef4595512e5f4d70df"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#afa371c58af939bef4595512e5f4d70df">onListChanged</a></td></tr>
 <tr class="memdesc:afa371c58af939bef4595512e5f4d70df"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called after the custom screens listed, or whether they are offered, changed, so the shell lists its navigator's <a class="el" href="../../db/d27/structmorph_1_1ui_1_1Custom.html" title="A component the backend may load (spec 5 §10), with the built-in nodes shown when it does not.">Custom</a> section again; may be empty.  <br /></td></tr>
+<tr class="memitem:a2a5e7ad4a0a58f53469f591a79d2417e" id="r_a2a5e7ad4a0a58f53469f591a79d2417e"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d5/d5c/structmorph_1_1ui_1_1WorkspaceTabId.html">WorkspaceTabId</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2a5e7ad4a0a58f53469f591a79d2417e">onOpenedInPlace</a></td></tr>
+<tr class="memdesc:a2a5e7ad4a0a58f53469f591a79d2417e"><td class="mdescLeft">&#160;</td><td class="mdescRight">As <span class="tt"><a class="el" href="../../d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a14e025739fda8cbb74bfce3d9fcc4caf" title="Called after a screen took the place of the one in a tab (open as, save as, the base of a removed scr...">CustomScreenControllerOptions::onOpenedInPlace</a></span>; may be empty.  <br /></td></tr>
+<tr class="memitem:aa5a2a69a14b7f3af662ae3a2ff4356b9" id="r_aa5a2a69a14b7f3af662ae3a2ff4356b9"><td class="memItemLeft">std::function&lt; std::uint64_t()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa5a2a69a14b7f3af662ae3a2ff4356b9">navigations</a></td></tr>
+<tr class="memdesc:aa5a2a69a14b7f3af662ae3a2ff4356b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">As <span class="tt"><a class="el" href="../../d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#ad34288781dbc0f51ca820d30c8d72552" title="Counts what the host opened: a custom screen whose document arrives after the count moved is not open...">CustomScreenControllerOptions::navigations</a></span>; may be empty.  <br /></td></tr>
 <tr class="memitem:a368eac5a5302a32e9b5f3801398c3954" id="r_a368eac5a5302a32e9b5f3801398c3954"><td class="memItemLeft"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a368eac5a5302a32e9b5f3801398c3954">overlayParent</a> = nullptr</td></tr>
 <tr class="memdesc:a368eac5a5302a32e9b5f3801398c3954"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the overlays are made; null makes each a backend root.  <br /></td></tr>
 </table>
@@ -356,6 +360,42 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a2a5e7ad4a0a58f53469f591a79d2417e" name="a2a5e7ad4a0a58f53469f591a79d2417e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a5e7ad4a0a58f53469f591a79d2417e">&#9670;&#160;</a></span>onOpenedInPlace</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../d5/d5c/structmorph_1_1ui_1_1WorkspaceTabId.html">WorkspaceTabId</a>)&gt; morph::ui::CustomScreenChromeOptions::onOpenedInPlace</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>As <span class="tt"><a class="el" href="../../d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a14e025739fda8cbb74bfce3d9fcc4caf" title="Called after a screen took the place of the one in a tab (open as, save as, the base of a removed scr...">CustomScreenControllerOptions::onOpenedInPlace</a></span>; may be empty. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa5a2a69a14b7f3af662ae3a2ff4356b9" name="aa5a2a69a14b7f3af662ae3a2ff4356b9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5a2a69a14b7f3af662ae3a2ff4356b9">&#9670;&#160;</a></span>navigations</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::uint64_t()&gt; morph::ui::CustomScreenChromeOptions::navigations</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>As <span class="tt"><a class="el" href="../../d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#ad34288781dbc0f51ca820d30c8d72552" title="Counts what the host opened: a custom screen whose document arrives after the count moved is not open...">CustomScreenControllerOptions::navigations</a></span>; may be empty. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a368eac5a5302a32e9b5f3801398c3954" name="a368eac5a5302a32e9b5f3801398c3954"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a368eac5a5302a32e9b5f3801398c3954">&#9670;&#160;</a></span>overlayParent</h2>
 
@@ -370,7 +410,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where the overlays are made; null makes each a backend root. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
 
 </div>
 </div>

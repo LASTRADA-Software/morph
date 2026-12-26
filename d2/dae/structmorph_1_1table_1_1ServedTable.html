@@ -147,7 +147,7 @@ Public Attributes</h2></td></tr>
 <div class="textblock"><p>What a model's table function returns: everything the framework needs to answer a query. </p>
 <p>The function runs per request on the model's strand and returns shared, immutable things; the framework pins the source's snapshot there and builds the reply off the strand. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00766">766</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ab4e7f3d833705ca0daffdd6d8356323b" name="ab4e7f3d833705ca0daffdd6d8356323b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab4e7f3d833705ca0daffdd6d8356323b">&#9670;&#160;</a></span>description</h2>
@@ -163,7 +163,7 @@ Public Attributes</h2></td></tr>
 
 <p>The table as this caller sees it; its <span class="tt">revision</span> is set by the framework. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00761">761</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00768">768</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -181,7 +181,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows the caller may see, held in memory or read lazily: <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#a1b6fd79251eb1ced023af999695b556e" title="Runs query over source in the calling thread: the reference implementation of server mode.">apply</a></span> runs over it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00763">763</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00770">770</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -199,7 +199,7 @@ Public Attributes</h2></td></tr>
 
 <p>The slow levels, one per level the description names. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00765">765</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -217,7 +217,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the caller may read a column; empty allows every column of the description. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00774">774</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -235,7 +235,7 @@ Public Attributes</h2></td></tr>
 
 <p>Names everything about the caller that changes the view beyond the query: the row scope and the collation. Empty when every caller sees the same rows in the same order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00770">770</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00777">777</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -253,7 +253,7 @@ Public Attributes</h2></td></tr>
 
 <p>The collator, date parser, comparators and progress sink this caller's order uses. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00779">779</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -271,7 +271,7 @@ Public Attributes</h2></td></tr>
 
 <p>The bounds a query to this table is held to. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00774">774</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

@@ -173,7 +173,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3AUnit" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3AUnit"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/ddd/structmorph_1_1procedure_1_1detail_1_1Unit.html">morph::procedure::detail::Unit</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An empty value, for a wait that yields nothing.  <a href="../../de/ddd/structmorph_1_1procedure_1_1detail_1_1Unit.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3APending_3C_20T_20_3E" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3APending_3C_20T_20_3E"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html">morph::procedure::detail::Pending&lt; T &gt;</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled.">resolve</a></span> or <span class="tt"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on.  <a href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled. A value that throws while it is stored is deliv...">resolve</a></span> or <span class="tt"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on.  <a href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3APendingAwaiter_3C_20T_20_3E" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3APendingAwaiter_3C_20T_20_3E"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../df/d07/classmorph_1_1procedure_1_1detail_1_1PendingAwaiter.html">morph::procedure::detail::PendingAwaiter&lt; T &gt;</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Awaits a <span class="tt"><a class="el" href="../../da/dc1/classmorph_1_1procedure_1_1detail_1_1Pending.html" title="One result that another thread delivers and a coroutine awaits: the first resolve or reject wins,...">Pending</a></span>.  <a href="../../df/d07/classmorph_1_1procedure_1_1detail_1_1PendingAwaiter.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3ARejectOnStop_3C_20T_20_3E" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3ARejectOnStop_3C_20T_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/dab/structmorph_1_1procedure_1_1detail_1_1RejectOnStop.html">morph::procedure::detail::RejectOnStop&lt; T &gt;</a></td></tr>
@@ -184,6 +184,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One attempt of a procedure: what it holds, where it stands, and what its calls run under.  <a href="../../d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3ARequest" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3ARequest"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d03/structmorph_1_1procedure_1_1detail_1_1Request.html">morph::procedure::detail::Request</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One instance one <span class="tt">acquire</span> argument names.  <a href="../../d9/d03/structmorph_1_1procedure_1_1detail_1_1Request.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3AAcquireTurn" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3AAcquireTurn"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn.html">morph::procedure::detail::AcquireTurn</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks an attempt as acquiring for as long as one <span class="tt">acquire</span> runs.  <a href="../../d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3AJournalFacts" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3AJournalFacts"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html">morph::procedure::detail::JournalFacts</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a procedure's journal entry carries beyond an action's, and what its backend announces.  <a href="../../da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aprocedure_3A_3Adetail_3A_3AProcedureFunction_3C_20Action_20_3E" id="r_morph_3A_3Aprocedure_3A_3Adetail_3A_3AProcedureFunction_3C_20Action_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d85/structmorph_1_1procedure_1_1detail_1_1ProcedureFunction.html">morph::procedure::detail::ProcedureFunction&lt; Action &gt;</a></td></tr>
@@ -307,11 +309,11 @@ Variables</h2></td></tr>
 <div class="line">              <span class="stringliteral">&quot;a procedure&#39;s guard checks the payload alone: the host holds nothing a rule could read&quot;</span>); \</div>
 <div class="line">BRIDGE_REGISTER_ACTION_4(<a class="code hl_struct" href="../../d9/dfa/structmorph_1_1procedure_1_1Procedures.html">morph::procedure::Procedures</a>, A, NAME, ::morph::model::Loggable::Yes)           \</div>
 <div class="line">BRIDGE_DETAIL_REGISTER_PROCEDURE_ID(A)</div>
-<div class="ttc" id="aprocedure_8hpp_html_a451fcc65f3bc210a68dbdd62f290e1fc"><div class="ttname"><a href="#a451fcc65f3bc210a68dbdd62f290e1fc">morph::procedure::detail::ProcedureTask</a></div><div class="ttdeci">std::invoke_result_t&lt; decltype(ProcedureFunction&lt; Action &gt;::fn), Action const  &amp;, ProcedureContext &amp; &gt; ProcedureTask</div><div class="ttdoc">What Action&#39;s procedure function returns.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00705">procedure.hpp:705</a></div></div>
-<div class="ttc" id="aprocedure_8hpp_html_a5d63d8b2d9f7aa3ba2522829fa1715a1"><div class="ttname"><a href="#a5d63d8b2d9f7aa3ba2522829fa1715a1">morph::procedure::detail::ProcedureResult</a></div><div class="ttdeci">::morph::model::HandlerResultT&lt; ProcedureTask&lt; Action &gt; &gt; ProcedureResult</div><div class="ttdoc">The result type of Action&#39;s procedure.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00710">procedure.hpp:710</a></div></div>
-<div class="ttc" id="aprocedure_8hpp_html_a791db81ae860b4832d32587279a6000d"><div class="ttname"><a href="#a791db81ae860b4832d32587279a6000d">morph::procedure::detail::guardChecksPayload</a></div><div class="ttdeci">consteval bool guardChecksPayload()</div><div class="ttdoc">Whether Action&#39;s guard, if any, checks the payload alone.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00716">procedure.hpp:716</a></div></div>
-<div class="ttc" id="astructmorph_1_1procedure_1_1Procedures_html"><div class="ttname"><a href="../../d9/dfa/structmorph_1_1procedure_1_1Procedures.html">morph::procedure::Procedures</a></div><div class="ttdoc">The framework model every procedure is an action of, with type id morph.Procedures....</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00922">procedure.hpp:922</a></div></div>
-<div class="ttc" id="astructmorph_1_1procedure_1_1detail_1_1ProcedureFunction_html"><div class="ttname"><a href="../../de/d85/structmorph_1_1procedure_1_1detail_1_1ProcedureFunction.html">morph::procedure::detail::ProcedureFunction</a></div><div class="ttdoc">The function BRIDGE_REGISTER_PROCEDURE registered for Action; empty for any other type.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00696">procedure.hpp:696</a></div></div>
+<div class="ttc" id="aprocedure_8hpp_html_a451fcc65f3bc210a68dbdd62f290e1fc"><div class="ttname"><a href="#a451fcc65f3bc210a68dbdd62f290e1fc">morph::procedure::detail::ProcedureTask</a></div><div class="ttdeci">std::invoke_result_t&lt; decltype(ProcedureFunction&lt; Action &gt;::fn), Action const  &amp;, ProcedureContext &amp; &gt; ProcedureTask</div><div class="ttdoc">What Action&#39;s procedure function returns.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00747">procedure.hpp:747</a></div></div>
+<div class="ttc" id="aprocedure_8hpp_html_a5d63d8b2d9f7aa3ba2522829fa1715a1"><div class="ttname"><a href="#a5d63d8b2d9f7aa3ba2522829fa1715a1">morph::procedure::detail::ProcedureResult</a></div><div class="ttdeci">::morph::model::HandlerResultT&lt; ProcedureTask&lt; Action &gt; &gt; ProcedureResult</div><div class="ttdoc">The result type of Action&#39;s procedure.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00752">procedure.hpp:752</a></div></div>
+<div class="ttc" id="aprocedure_8hpp_html_a791db81ae860b4832d32587279a6000d"><div class="ttname"><a href="#a791db81ae860b4832d32587279a6000d">morph::procedure::detail::guardChecksPayload</a></div><div class="ttdeci">consteval bool guardChecksPayload()</div><div class="ttdoc">Whether Action&#39;s guard, if any, checks the payload alone.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00758">procedure.hpp:758</a></div></div>
+<div class="ttc" id="astructmorph_1_1procedure_1_1Procedures_html"><div class="ttname"><a href="../../d9/dfa/structmorph_1_1procedure_1_1Procedures.html">morph::procedure::Procedures</a></div><div class="ttdoc">The framework model every procedure is an action of, with type id morph.Procedures....</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00969">procedure.hpp:969</a></div></div>
+<div class="ttc" id="astructmorph_1_1procedure_1_1detail_1_1ProcedureFunction_html"><div class="ttname"><a href="../../de/d85/structmorph_1_1procedure_1_1detail_1_1ProcedureFunction.html">morph::procedure::detail::ProcedureFunction</a></div><div class="ttdoc">The function BRIDGE_REGISTER_PROCEDURE registered for Action; empty for any other type.</div><div class="ttdef"><b>Definition</b> <a href="../../d0/d7c/procedure_8hpp_source.html#l00738">procedure.hpp:738</a></div></div>
 <div class="ttc" id="atask__handler_8hpp_html_abe5ef353e6a2b4b74680daa92ef2efc5"><div class="ttname"><a href="../../d9/d37/task__handler_8hpp.html#abe5ef353e6a2b4b74680daa92ef2efc5">morph::model::isTaskHandler</a></div><div class="ttdeci">constexpr bool isTaskHandler</div><div class="ttdoc">Whether a handler returning T is a Task handler.</div><div class="ttdef"><b>Definition</b> <a href="../../d9/d37/task__handler_8hpp_source.html#l00060">task_handler.hpp:60</a></div></div>
 </div><!-- fragment -->
 <p>Registers <code class="param">FN</code> as the procedure for action <code class="param">A</code>, under the id <code class="param">NAME:</code> an action of <span class="tt"><a class="el" href="../../d9/dfa/structmorph_1_1procedure_1_1Procedures.html" title="The framework model every procedure is an action of, with type id morph.Procedures....">morph::procedure::Procedures</a></span> whose handler runs <code class="param">FN</code> with a fresh <span class="tt">ProcedureContext</span> for each attempt. </p>
@@ -324,7 +326,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l01065">1065</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l01112">1112</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,7 +365,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l01107">1107</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l01154">1154</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +410,7 @@ template&lt;typename M&gt; </div>
 
 <p>What runs <span class="tt">onProcedureIncomplete</span> on an instance, or null for a model without the hook. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -434,7 +436,7 @@ template&lt;IsProcedure Action&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00705">705</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00747">747</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -460,7 +462,7 @@ template&lt;IsProcedure Action&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00710">710</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -496,8 +498,14 @@ template&lt;typename M&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The request. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>for a keyed model's empty key, which names no shareable instance. </td></tr>
+  </table>
+  </dd>
+</dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00336">336</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -532,7 +540,7 @@ template&lt;typename M&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00357">357</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00368">368</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -571,7 +579,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completes when the reference is held. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00386">386</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -604,7 +612,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether the gate was taken. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -644,7 +652,7 @@ template&lt;typename M&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00418">418</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +692,7 @@ template&lt;typename M&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00467">467</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -717,7 +725,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>One lease per argument. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00473">473</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00512">512</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -756,7 +764,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completes once every hook has run; the releases are posted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00572">572</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00614">614</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -792,7 +800,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The names, in the order the instances were first acquired. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00621">621</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00663">663</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -828,7 +836,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its <span class="tt">what()</span>, or a fixed text for one that is not a <span class="tt">std::exception</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00676">676</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -862,7 +870,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it is a <span class="tt">ProcedureConflictError</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00646">646</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00688">688</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -892,7 +900,7 @@ template&lt;typename M&gt; </div>
 <p>A random wait in [<span class="tt">kConflictBackoffMin</span>, <span class="tt">kConflictBackoffMax</span>], so two procedures that collided do not collide again in lockstep. </p>
 <dl class="section return"><dt>Returns</dt><dd>The wait. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00659">659</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00701">701</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -928,7 +936,7 @@ template&lt;typename M&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>One per acquired shared instance, in the order the procedure first named them. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00683">683</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00725">725</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -966,7 +974,7 @@ template&lt;typename Action&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False for a guard that checks against the model. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00716">716</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00758">758</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>

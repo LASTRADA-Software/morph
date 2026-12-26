@@ -65,7 +65,7 @@ var description_8hpp =
     [ "morph::table::servedDescription", "d4/dcc/description_8hpp.html#aed52833661895471e2e487328019cf4d", null ],
     [ "morph::table::typed", "d4/dcc/description_8hpp.html#af937c8ff3ff75ca04caaed34fe9bd266", null ],
     [ "morph::table::scoped", "d4/dcc/description_8hpp.html#aaa0af21f97c6c0e4275473344d9aad89", null ],
-    [ "morph::table::detail::viewQueryOf", "d4/dcc/description_8hpp.html#a9f17b880291852b76c15c9d42eec9eec", null ],
+    [ "morph::table::detail::viewQueryOf", "d4/dcc/description_8hpp.html#aedbe4f4b9b49e9a329a1ecbdd14db094", null ],
     [ "morph::table::detail::pinned", "d4/dcc/description_8hpp.html#a57f8f99957749b9cee97c49e4243e889", null ],
     [ "morph::table::detail::orderColumnOf", "d4/dcc/description_8hpp.html#af44fbdfc57b1b22acdd0f40d1a1fc21b", null ],
     [ "morph::table::detail::answerQuery", "d4/dcc/description_8hpp.html#adb69a673c9195de945be156e1659dd65", null ],

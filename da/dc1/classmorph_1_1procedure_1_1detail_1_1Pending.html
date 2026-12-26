@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/dc1/classmo
 </div><!--header-->
 <div class="contents">
 
-<p>One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled.">resolve</a></span> or <span class="tt"><a class="el" href="#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on.  
+<p>One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled. A value that throws while it is stored is deliv...">resolve</a></span> or <span class="tt"><a class="el" href="#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>&gt;</code></p>
@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/dc1/classmo
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:aadf31a83ac2b35109a0d549cff37609e" id="r_aadf31a83ac2b35109a0d549cff37609e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aadf31a83ac2b35109a0d549cff37609e">resolve</a> (T value)</td></tr>
-<tr class="memdesc:aadf31a83ac2b35109a0d549cff37609e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Delivers <code class="param">value</code>, unless the result is already settled.  <br /></td></tr>
+<tr class="memdesc:aadf31a83ac2b35109a0d549cff37609e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Delivers <code class="param">value</code>, unless the result is already settled. A value that throws while it is stored is delivered as that failure, so the awaiting coroutine always resumes.  <br /></td></tr>
 <tr class="memitem:a7056f09e997a069b2ab81f197d55a44c" id="r_a7056f09e997a069b2ab81f197d55a44c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a7056f09e997a069b2ab81f197d55a44c">reject</a> (std::exception_ptr error)</td></tr>
 <tr class="memdesc:a7056f09e997a069b2ab81f197d55a44c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Delivers <code class="param">error</code>, unless the result is already settled.  <br /></td></tr>
 <tr class="memitem:a248395fd380233e00983b232246e6ed1" id="r_a248395fd380233e00983b232246e6ed1"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a248395fd380233e00983b232246e6ed1">done</a> () const noexcept</td></tr>
@@ -139,7 +139,7 @@ Public Member Functions</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename T&gt;<br />
-class morph::procedure::detail::Pending&lt; T &gt;</div><p>One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled.">resolve</a></span> or <span class="tt"><a class="el" href="#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on. </p>
+class morph::procedure::detail::Pending&lt; T &gt;</div><p>One result that another thread delivers and a coroutine awaits: the first <span class="tt"><a class="el" href="#aadf31a83ac2b35109a0d549cff37609e" title="Delivers value, unless the result is already settled. A value that throws while it is stored is deliv...">resolve</a></span> or <span class="tt"><a class="el" href="#a7056f09e997a069b2ab81f197d55a44c" title="Delivers error, unless the result is already settled.">reject</a></span> wins, and the awaiting coroutine resumes on the executor it suspended on. </p>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">T</td><td>The value type. </td></tr>
@@ -174,7 +174,7 @@ template&lt;typename T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Delivers <code class="param">value</code>, unless the result is already settled. </p>
+<p>Delivers <code class="param">value</code>, unless the result is already settled. A value that throws while it is stored is delivered as that failure, so the awaiting coroutine always resumes. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The value. </td></tr>
@@ -183,7 +183,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether this call settled it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -221,7 +221,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether this call settled it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -251,7 +251,7 @@ template&lt;typename T&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Whether the result has been delivered. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -289,7 +289,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False when the result arrived meanwhile and <code class="param">awaiting</code> continues at once. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,7 +319,7 @@ template&lt;typename T&gt; </div>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>The value; rethrows the failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>

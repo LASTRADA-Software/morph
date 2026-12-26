@@ -166,6 +166,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a67d4e5f0e92dd175a7694dc29c1b3380"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes a new list: matched to the held rows by key, then by the cells of the columns in use.  <br /></td></tr>
 <tr class="memitem:ab6b9e8406f27d622f20159d1ae2f2ba6" id="r_ab6b9e8406f27d622f20159d1ae2f2ba6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab6b9e8406f27d622f20159d1ae2f2ba6">setGroup</a> (std::function&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>(<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;<a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>)&gt; groupBy, <a class="el" href="../../d8/d0e/expression_8hpp.html#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> units)</td></tr>
 <tr class="memdesc:ab6b9e8406f27d622f20159d1ae2f2ba6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Groups the rows by the <span class="tt">group</span> part's <span class="tt">by</span>, read per row, and adds the hidden column <span class="tt"><a class="el" href="../../df/dca/table__rows_8hpp.html#a7c82650d84930eeb1683799b2cde2efd" title="The hidden leading sort key of a grouped rows table: an Integer column of each row&#39;s run index.">kGroupRunColumn</a></span>; notifies <span class="tt">Reset</span>.  <br /></td></tr>
+<tr class="memitem:aaa204f1113df5fb8c7512d8e49ffabde" id="r_aaa204f1113df5fb8c7512d8e49ffabde"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aaa204f1113df5fb8c7512d8e49ffabde">groupsStale</a> () const</td></tr>
+<tr class="memdesc:aaa204f1113df5fb8c7512d8e49ffabde"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <span class="tt">by</span> now gives a held row another value than the one its run was made with: what it reads besides the row has changed. <span class="tt"><a class="el" href="#ab6b9e8406f27d622f20159d1ae2f2ba6" title="Groups the rows by the group part&#39;s by, read per row, and adds the hidden column kGroupRunColumn; not...">setGroup</a></span> with the same <span class="tt">by</span> takes it in.  <br /></td></tr>
 <tr class="memitem:a67e78a709296c71be9d1cc1ae929c4a0" id="r_a67e78a709296c71be9d1cc1ae929c4a0"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a67e78a709296c71be9d1cc1ae929c4a0">runOf</a> (std::size_t sourceRow) const</td></tr>
 <tr class="memdesc:a67e78a709296c71be9d1cc1ae929c4a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The run a source row belongs to: its index among the runs of adjacent rows whose <span class="tt">by</span> is the same element as their run's first row's, in source order.  <br /></td></tr>
 <tr class="memitem:a6331c940dac725f6feaa369d81cdd0f0" id="r_a6331c940dac725f6feaa369d81cdd0f0"><td class="memItemLeft">std::span&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6331c940dac725f6feaa369d81cdd0f0">runRecords</a> () const noexcept</td></tr>
@@ -182,6 +184,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a930c74862aa4cffd1a5b312b3aa61aec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells derived so far: a row's field read, or its <span class="tt">sortBy</span> run, for a column in use.  <br /></td></tr>
 <tr class="memitem:a931b288a71ceaa5585d845c0c4519526" id="r_a931b288a71ceaa5585d845c0c4519526"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">table::ColumnKind</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a931b288a71ceaa5585d845c0c4519526">columnKind</a> (std::string_view column) const</td></tr>
 <tr class="memdesc:a931b288a71ceaa5585d845c0c4519526"><td class="mdescLeft">&#160;</td><td class="mdescRight">The kind of <code class="param">column</code>, also while nothing uses it: its literal <span class="tt">kind</span>, else the kind its cells infer from the rows held now.  <br /></td></tr>
+<tr class="memitem:a6a12e02a611bf350ac1c0ea4db0aa5a8" id="r_a6a12e02a611bf350ac1c0ea4db0aa5a8"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6a12e02a611bf350ac1c0ea4db0aa5a8">kindKnown</a> (std::string_view column) const</td></tr>
+<tr class="memdesc:a6a12e02a611bf350ac1c0ea4db0aa5a8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the kind of <code class="param">column</code>, a column in use, is more than a placeholder: declared, or inferred from a cell held now.  <br /></td></tr>
 <tr class="memitem:a1448d86f114b922b2654c277b879aa82" id="r_a1448d86f114b922b2654c277b879aa82"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a1448d86f114b922b2654c277b879aa82">invalidCells</a> (std::string_view column) const</td></tr>
 <tr class="memdesc:a1448d86f114b922b2654c277b879aa82"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells of <code class="param">column</code>, a column in use, that are not of its kind.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -500,6 +504,34 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="aaa204f1113df5fb8c7512d8e49ffabde" name="aaa204f1113df5fb8c7512d8e49ffabde"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaa204f1113df5fb8c7512d8e49ffabde">&#9670;&#160;</a></span>groupsStale()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::ValueRowsSource::groupsStale </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether <span class="tt">by</span> now gives a held row another value than the one its run was made with: what it reads besides the row has changed. <span class="tt"><a class="el" href="#ab6b9e8406f27d622f20159d1ae2f2ba6" title="Groups the rows by the group part&#39;s by, read per row, and adds the hidden column kGroupRunColumn; not...">setGroup</a></span> with the same <span class="tt">by</span> takes it in. </p>
+<dl class="section return"><dt>Returns</dt><dd>True when it does; false while the rows are not grouped. </dd></dl>
+
+</div>
+</div>
 <a id="a67e78a709296c71be9d1cc1ae929c4a0" name="a67e78a709296c71be9d1cc1ae929c4a0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a67e78a709296c71be9d1cc1ae929c4a0">&#9670;&#160;</a></span>runOf()</h2>
 
@@ -560,7 +592,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Each run's heading record <span class="tt">{key, count, first, last, items}</span>, with its heading key in <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a274e58773d2fecb277b3de5c4c62c6a9" title="The field of a table&#39;s heading entry that holds the heading row&#39;s key; the rest of the entry is the r...">detail::kGroupHeadingField</a></span>, by run index, as <span class="tt">TableView::runs</span> holds them. </p>
 <dl class="section return"><dt>Returns</dt><dd>The records; none when the table is not grouped. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01059">1059</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01064">1064</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -595,7 +627,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01065">1065</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01070">1070</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -731,7 +763,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Cells derived so far: a row's field read, or its <span class="tt">sortBy</span> run, for a column in use. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01086">1086</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01091">1091</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -766,6 +798,40 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The kind; none for an id the source does not have. </dd></dl>
+
+</div>
+</div>
+<a id="a6a12e02a611bf350ac1c0ea4db0aa5a8" name="a6a12e02a611bf350ac1c0ea4db0aa5a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6a12e02a611bf350ac1c0ea4db0aa5a8">&#9670;&#160;</a></span>kindKnown()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::ValueRowsSource::kindKnown </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the kind of <code class="param">column</code>, a column in use, is more than a placeholder: declared, or inferred from a cell held now. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The answer; <span class="tt">true</span> for an id the source does not have. </dd></dl>
 
 </div>
 </div>

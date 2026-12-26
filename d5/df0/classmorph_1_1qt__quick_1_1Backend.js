@@ -8,6 +8,7 @@ var classmorph_1_1qt__quick_1_1Backend =
     [ "setBrowserFileReleaser", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a18fc58010147a9bd307dd115325c6b20", null ],
     [ "setOnWidthClass", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a68ad617309b86656c83951abbab8cf42", null ],
     [ "copyText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#adde0ea72203067f7dfad04f4d9722b9c", null ],
+    [ "chordText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#aa94e3fafbec0e88dadf4a4521360d741", null ],
     [ "pasteText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a74fecb995b7823971293e3148dce48bc", null ],
     [ "createText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#af52d2f06f31dda620055849bed27ceb7", null ],
     [ "createButton", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#ad1cb8ce9e6bba4e013afecee23775a34", null ],

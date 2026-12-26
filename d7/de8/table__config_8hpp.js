@@ -121,6 +121,7 @@ var table__config_8hpp =
     [ "morph::ui::tableText::tooManyValues", "da/dc6/namespacemorph_1_1ui_1_1tableText.html#a42e386a34b2731fadc46fc77b511e332", null ],
     [ "morph::ui::tableText::tooManyDates", "da/dc6/namespacemorph_1_1ui_1_1tableText.html#ac1cd7ecea846b244d777f45f000acd93", null ],
     [ "morph::ui::tableText::mayGrow", "da/dc6/namespacemorph_1_1ui_1_1tableText.html#ad4ac8f35d852e1a742aedcf4ae3f3b15", null ],
+    [ "morph::ui::tableText::filterNotShown", "da/dc6/namespacemorph_1_1ui_1_1tableText.html#aa45d6e9512c7cfcf2dd1be44a5a8bf84", null ],
     [ "morph::ui::tableText::unreadable", "da/dc6/namespacemorph_1_1ui_1_1tableText.html#ae27b6c37510c80e325939481c60ed719", null ],
     [ "morph::ui::applySortGesture", "d7/de8/table__config_8hpp.html#aa3cc702f930fa09df43bf3516dabdfbd", null ],
     [ "morph::ui::detail::needsOf", "d7/de8/table__config_8hpp.html#a42835b6afe1b8a6c584d5df458eb97df", null ],

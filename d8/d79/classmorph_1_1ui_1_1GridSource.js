@@ -1,10 +1,17 @@
 var classmorph_1_1ui_1_1GridSource =
 [
+    [ "Typing", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3", [
+      [ "Draft", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3af03ab16cd58372c77ba45a3d9a5a1cb9", null ],
+      [ "Instant", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3a54828f327f31abd59f2f459c0247756d", null ],
+      [ "Nothing", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3af80a4ad87fee7c9fdc19b7769495fdb5", null ]
+    ] ],
     [ "rowCount", "d8/d79/classmorph_1_1ui_1_1GridSource.html#aa4e54a1674c64fe24e5d37cb662def00", null ],
     [ "keyAt", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a10f8b12f307dc4ec5cb4584f8e51e36f", null ],
     [ "positionOf", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a4fd76a6919f67c377c26c13424508014", null ],
+    [ "showsRow", "d8/d79/classmorph_1_1ui_1_1GridSource.html#aaac6a3811ea79b5248d65b9b07ae0ae5", null ],
     [ "columns", "d8/d79/classmorph_1_1ui_1_1GridSource.html#aba74d748cea6a88b04027ac761caa1a6", null ],
     [ "editor", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a1f37bb55fc7ca773c00d69d011b58982", null ],
+    [ "typing", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a4303ff828830a51d982b50fe9389dab6", null ],
     [ "toggles", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a5e2bd392192e959a1417aa9f8d8fcd68", null ],
     [ "readOnly", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a967738abf9ecdef75f265fb983bc2448", null ],
     [ "covered", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a69c73cd2c9d68541d3f1ee92623a7dfc", null ],
@@ -13,6 +20,7 @@ var classmorph_1_1ui_1_1GridSource =
     [ "cellContent", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a90f77803f893a9e4e309769c8153746d", null ],
     [ "cellView", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a86ac1220c653647bbe5b3d7b9b4cd7bd", null ],
     [ "draft", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a3bc1ce3711dae24f9ab68d76e0ac74d2", null ],
+    [ "draftUnit", "d8/d79/classmorph_1_1ui_1_1GridSource.html#af9b0ee0ac3f41fa1296b4ed3e9167302", null ],
     [ "text", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a7fc66277f23d61c73ae43ce7ed31dd91", null ],
     [ "copied", "d8/d79/classmorph_1_1ui_1_1GridSource.html#aa85bac09b8f923e4002256bf8d4df656", null ],
     [ "pasted", "d8/d79/classmorph_1_1ui_1_1GridSource.html#afe460481e15c0b103a076389b7d76fcb", null ],
@@ -25,6 +33,7 @@ var classmorph_1_1ui_1_1GridSource =
     [ "view", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a7080400d60aa9a5328e3bb45eaf6b34d", null ],
     [ "revertCell", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a3cf3ed32e6b21ce39079222233ecf036", null ],
     [ "revertRow", "d8/d79/classmorph_1_1ui_1_1GridSource.html#aa22acedee1dbc409a80b172a5181b80f", null ],
+    [ "reverts", "d8/d79/classmorph_1_1ui_1_1GridSource.html#ac45b50c5471d72667fbc587ed1e9984c", null ],
     [ "holdRow", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a410dbf5436cdb89aae1024abd8ed1403", null ],
     [ "editorOpened", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a1ee0db2257e3d5e13008071001c03bc3", null ],
     [ "editorCancelled", "d8/d79/classmorph_1_1ui_1_1GridSource.html#a3e2cddba9cbb101459aca5c35b8128c3", null ],

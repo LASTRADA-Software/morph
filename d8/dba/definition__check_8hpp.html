@@ -128,6 +128,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/dba/definit
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;expected&gt;</code><br />
+<code>#include &lt;numeric&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
@@ -137,6 +138,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/dba/definit
 <code>#include &quot;<a class="el" href="../../d3/da5/action__refusal_8hpp_source.html">../core/action_refusal.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d3/daa/definition__values_8hpp_source.html">definition_values.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d5/dc9/field__model_8hpp_source.html">engine/field_model.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d8/d26/rules_8hpp_source.html">engine/rules.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d8/d57/values_8hpp_source.html">engine/values.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>&quot;</code><br />
 </div>
@@ -176,6 +178,7 @@ Enumerations</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#a7dd5f511d11986b22cd7cf357e7cfe4fa90508afc6b98f4d0a57b470d4ed70f2e">NotAnOption</a>
 , <a class="el" href="#a7dd5f511d11986b22cd7cf357e7cfe4fa365b2699d38b61ef4b4c8a1066c8468f">OutOfRange</a>
+, <a class="el" href="#a7dd5f511d11986b22cd7cf357e7cfe4fa545c3bcf2a5f444da92e4c255a2b2a34">RuleBroken</a>
 <br />
  }</td></tr>
 <tr class="memdesc:a7dd5f511d11986b22cd7cf357e7cfe4f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a <span class="tt"><a class="el" href="../../d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html" title="The values of the fields one definition version declares, as one member of a compiled action.">DefinitionValues</a></span> is refused. A closed set: the check never reports anything else.  <a href="#a7dd5f511d11986b22cd7cf357e7cfe4f">More...</a><br /></td></tr>
@@ -191,7 +194,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a4eca5110cadbd3a524437d5e7b76ed60" id="r_a4eca5110cadbd3a524437d5e7b76ed60"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d7e/structmorph_1_1forms_1_1ValuesViolation.html">ValuesViolation</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4eca5110cadbd3a524437d5e7b76ed60">morph::forms::checkDefinitionLimits</a> (<a class="el" href="../../d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html">DefinitionValues</a> const &amp;values)</td></tr>
 <tr class="memdesc:a4eca5110cadbd3a524437d5e7b76ed60"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks the limits a <span class="tt"><a class="el" href="../../d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html" title="The values of the fields one definition version declares, as one member of a compiled action.">DefinitionValues</a></span> must keep, before its source is asked or any value is parsed: the id's length, the field count, and each name's length and value's size and nesting.  <br /></td></tr>
 <tr class="memitem:aa52738ef575eaaa84a5a55ccea28203e" id="r_aa52738ef575eaaa84a5a55ccea28203e"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d7e/structmorph_1_1forms_1_1ValuesViolation.html">ValuesViolation</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa52738ef575eaaa84a5a55ccea28203e">morph::forms::checkValuesAgainst</a> (std::string_view schemaJson, <a class="el" href="../../d3/daa/definition__values_8hpp.html#a27d530919d146ac2287b31f880edd071">DefinitionFieldValues</a> const &amp;fields)</td></tr>
-<tr class="memdesc:aa52738ef575eaaa84a5a55ccea28203e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks submitted values against a definition's schema text: every value names a field the schema declares, every required field has a value, and each value is one a form built from the schema would submit.  <br /></td></tr>
+<tr class="memdesc:aa52738ef575eaaa84a5a55ccea28203e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks submitted values against a definition's schema text: every value names a field the schema declares, every field required by itself or by a rule has a value, each value is one a form built from the schema would submit, and the definition's rules hold for them together.  <br /></td></tr>
 <tr class="memitem:a3b84cf8ec5ac36356fabf00d6b836f8b" id="r_a3b84cf8ec5ac36356fabf00d6b836f8b"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d7e/structmorph_1_1forms_1_1ValuesViolation.html">ValuesViolation</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3b84cf8ec5ac36356fabf00d6b836f8b">morph::forms::checkDefinitionValues</a> (<a class="el" href="../../d7/d25/classmorph_1_1forms_1_1IDefinitionSource.html">IDefinitionSource</a> const &amp;source, std::optional&lt; <a class="el" href="../../dc/de4/structmorph_1_1forms_1_1DefinitionKey.html">DefinitionKey</a> &gt; const &amp;expected, <a class="el" href="../../d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html">DefinitionValues</a> const &amp;values)</td></tr>
 <tr class="memdesc:a3b84cf8ec5ac36356fabf00d6b836f8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks a <span class="tt"><a class="el" href="../../d5/d6f/structmorph_1_1forms_1_1DefinitionValues.html" title="The values of the fields one definition version declares, as one member of a compiled action.">DefinitionValues</a></span> against the definition version its target is bound to and that version's schema in <code class="param">source:</code> the limits first, then the binding, then the lookup, then <span class="tt"><a class="el" href="#aa52738ef575eaaa84a5a55ccea28203e" title="Checks submitted values against a definition&#39;s schema text: every value names a field the schema decl...">checkValuesAgainst</a></span>.  <br /></td></tr>
 <tr class="memitem:a8f305b51c37973461726cda235b74204" id="r_a8f305b51c37973461726cda235b74204"><td class="memTemplParams" colspan="2">template&lt;typename Action&gt; </td></tr>
@@ -262,9 +265,11 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a7dd5f511d11986b22cd7cf357e7cfe4fa365b2699d38b61ef4b4c8a1066c8468f" name="a7dd5f511d11986b22cd7cf357e7cfe4fa365b2699d38b61ef4b4c8a1066c8468f"></a>OutOfRange&#160;</td><td class="fielddoc"><p>A number too large to hold exactly. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="a7dd5f511d11986b22cd7cf357e7cfe4fa545c3bcf2a5f444da92e4c255a2b2a34" name="a7dd5f511d11986b22cd7cf357e7cfe4fa545c3bcf2a5f444da92e4c255a2b2a34"></a>RuleBroken&#160;</td><td class="fielddoc"><p>A rule of the definition (<span class="tt">x-rules</span>) does not hold for the values. </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00035">35</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00037">37</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -299,9 +304,9 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">"idTooLong"</span>, <span class="tt">"tooManyFields"</span>, <span class="tt">"nameTooLong"</span>, <span class="tt">"valueTooLarge"</span>, <span class="tt">"nestedTooDeep"</span>, <span class="tt">"definitionMismatch"</span>, <span class="tt">"unknownDefinition"</span>, <span class="tt">"unreadableDefinition"</span>, <span class="tt">"unsupportedField"</span>, <span class="tt">"unknownField"</span>, <span class="tt">"required"</span>, <span class="tt">"malformed"</span>, <span class="tt">"tooPrecise"</span>, <span class="tt">"belowMinimum"</span>, <span class="tt">"aboveMaximum"</span>, <span class="tt">"notAMultiple"</span>, <span class="tt">"notAnOption"</span> or <span class="tt">"outOfRange"</span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">"idTooLong"</span>, <span class="tt">"tooManyFields"</span>, <span class="tt">"nameTooLong"</span>, <span class="tt">"valueTooLarge"</span>, <span class="tt">"nestedTooDeep"</span>, <span class="tt">"definitionMismatch"</span>, <span class="tt">"unknownDefinition"</span>, <span class="tt">"unreadableDefinition"</span>, <span class="tt">"unsupportedField"</span>, <span class="tt">"unknownField"</span>, <span class="tt">"required"</span>, <span class="tt">"malformed"</span>, <span class="tt">"tooPrecise"</span>, <span class="tt">"belowMinimum"</span>, <span class="tt">"aboveMaximum"</span>, <span class="tt">"notAMultiple"</span>, <span class="tt">"notAnOption"</span>, <span class="tt">"outOfRange"</span> or <span class="tt">"ruleBroken"</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -348,7 +353,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The model, or the error naming why the schema does not read. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +389,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The field's name, or <span class="tt">std::nullopt</span> when every field is taken. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00351">351</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00491">491</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -420,7 +425,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The violations, in that order; empty when every limit holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00504">504</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -451,7 +456,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Checks submitted values against a definition's schema text: every value names a field the schema declares, every required field has a value, and each value is one a form built from the schema would submit. </p>
+<p>Checks submitted values against a definition's schema text: every value names a field the schema declares, every field required by itself or by a rule has a value, each value is one a form built from the schema would submit, and the definition's rules hold for them together. </p>
 <p>The schema is read by <span class="tt">definitionModel</span>. A field <span class="tt">unsupportedDefinitionField</span> names refuses the definition, never a nearest kind. The limits are not checked here; see <span class="tt">checkDefinitionLimits</span>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">schemaJson</td><td>The schema. </td></tr>
@@ -459,9 +464,9 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The violations: unreadable or unsupported definition alone, else unknown and invalid values in name order, then required fields without a value in schema order. Empty when the values pass. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The violations: unreadable or unsupported definition alone, else unknown and invalid values in name order, then required fields without a value in schema order, then a broken rule when nothing else is wrong. Empty when the values pass. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -514,7 +519,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00434">434</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00580">580</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>
@@ -567,7 +572,7 @@ template&lt;typename Action&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00506">506</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dba/definition__check_8hpp_source.html#l00652">652</a> of file <a class="el" href="../../d8/dba/definition__check_8hpp_source.html">definition_check.hpp</a>.</p>
 
 </div>
 </div>

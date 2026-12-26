@@ -134,6 +134,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a4395e78dcaa01d9af9ca3c8657d3f59f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The document, pretty-printed (<span class="tt"><a class="el" href="../../df/d1f/json__source_8hpp.html#a4afed397dcb30da64191cc0f8d9a6c09" title="text pretty-printed for reading: indented by 2, with a container that fits within about 100 columns o...">prettyJson</a></span>).  <br /></td></tr>
 <tr class="memitem:a179901bb5b2d970b9cafd59deef5c5ce" id="r_a179901bb5b2d970b9cafd59deef5c5ce"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a179901bb5b2d970b9cafd59deef5c5ce">readOnly</a> = false</td></tr>
 <tr class="memdesc:a179901bb5b2d970b9cafd59deef5c5ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it may not be edited or saved: custom screens are not offered, or the stored screen is not the person's own.  <br /></td></tr>
+<tr class="memitem:a9288b9117828c8cc900d85012b56b429" id="r_a9288b9117828c8cc900d85012b56b429"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a9288b9117828c8cc900d85012b56b429">notMine</a> = false</td></tr>
+<tr class="memdesc:a9288b9117828c8cc900d85012b56b429"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it is read only because another person saved it.  <br /></td></tr>
 <tr class="memitem:acfd12cc494b58a71d88564bf9f100f8e" id="r_acfd12cc494b58a71d88564bf9f100f8e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#acfd12cc494b58a71d88564bf9f100f8e">stored</a> = false</td></tr>
 <tr class="memdesc:acfd12cc494b58a71d88564bf9f100f8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it is a stored custom screen's text (<span class="tt">storedSource</span>) rather than a tab's.  <br /></td></tr>
 <tr class="memitem:a79ab5e017954b95c1f5e407f69354c8c" id="r_a79ab5e017954b95c1f5e407f69354c8c"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d7/d68/structmorph_1_1ui_1_1CheckRefusal.html">CheckRefusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a79ab5e017954b95c1f5e407f69354c8c">broken</a></td></tr>
@@ -198,6 +200,24 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a9288b9117828c8cc900d85012b56b429" name="a9288b9117828c8cc900d85012b56b429"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9288b9117828c8cc900d85012b56b429">&#9670;&#160;</a></span>notMine</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::CustomScreenSource::notMine = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether it is read only because another person saved it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+
+</div>
+</div>
 <a id="acfd12cc494b58a71d88564bf9f100f8e" name="acfd12cc494b58a71d88564bf9f100f8e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acfd12cc494b58a71d88564bf9f100f8e">&#9670;&#160;</a></span>stored</h2>
 
@@ -212,7 +232,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it is a stored custom screen's text (<span class="tt">storedSource</span>) rather than a tab's. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +250,7 @@ Public Attributes</h2></td></tr>
 
 <p>The checks' refusal of the stored document, for a broken screen. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>

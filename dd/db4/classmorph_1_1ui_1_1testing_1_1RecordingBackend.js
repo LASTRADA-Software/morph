@@ -87,6 +87,7 @@ var classmorph_1_1ui_1_1testing_1_1RecordingBackend =
     [ "clickHeader", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a928d4c48ce91bb0a81aaace3e73d52b7", null ],
     [ "menuOf", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#aeb1ea513b1401a42d1ae77f5745de2ef", null ],
     [ "chooseMenu", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ad3dcacd1cbaab0ab9a5cde479d36fad4", null ],
+    [ "chooseShownMenu", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ac80c31e0b2f16c42652c1fe3e0e2487d", null ],
     [ "rightClickCell", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a3ff0a0c8968102493bdc8e322c7e01f6", null ],
     [ "cellMenuAsks", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#abda9fd878d860e504d20081763e9780a", null ],
     [ "chooseCellMenu", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a728f21f478370b049601af81197c3eaf", null ],

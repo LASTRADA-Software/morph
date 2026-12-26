@@ -134,7 +134,7 @@ Public Member Functions</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a25b68d970f839e776cf28d881a5d46c0" id="r_a25b68d970f839e776cf28d881a5d46c0"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a25b68d970f839e776cf28d881a5d46c0">keys</a></td></tr>
-<tr class="memdesc:a25b68d970f839e776cf28d881a5d46c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys to ask for: the event's keys and one probe per run of held rows.  <br /></td></tr>
+<tr class="memdesc:a25b68d970f839e776cf28d881a5d46c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys to ask for: the event's keys and one probe per held page.  <br /></td></tr>
 <tr class="memitem:ab70645a41d284db21f74f6f288f07824" id="r_ab70645a41d284db21f74f6f288f07824"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab70645a41d284db21f74f6f288f07824">columns</a></td></tr>
 <tr class="memdesc:ab70645a41d284db21f74f6f288f07824"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns to ask for: those of the latest <span class="tt">visible</span> call.  <br /></td></tr>
 <tr class="memitem:af608ce63cacdb9e62f2903a5db8011df" id="r_af608ce63cacdb9e62f2903a5db8011df"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#af608ce63cacdb9e62f2903a5db8011df">query</a> = 0</td></tr>
@@ -145,7 +145,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A keyed request a <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html" title="The pages a server-mode table holds around the visible rows, kept current under changes.">PageWindow</a></span> asks the client to send (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#a1cdc6bbe896f8e3de9b6f98f4eceac8e" title="When set, the reply holds only the view&#39;s rows with these keys, in view order, and page does not appl...">TableQuery::keys</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01583">1583</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01615">1615</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ad61a264b4c30a2e3759968c660b9c323" name="ad61a264b4c30a2e3759968c660b9c323"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad61a264b4c30a2e3759968c660b9c323">&#9670;&#160;</a></span>operator==()</h2>
@@ -194,9 +194,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The keys to ask for: the event's keys and one probe per run of held rows. </p>
+<p>The keys to ask for: the event's keys and one probe per held page. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01585">1585</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01617">1617</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -214,7 +214,7 @@ Public Attributes</h2></td></tr>
 
 <p>The columns to ask for: those of the latest <span class="tt">visible</span> call. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01587">1587</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01619">1619</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -232,7 +232,7 @@ Public Attributes</h2></td></tr>
 
 <p>The window's query when the fetch was made. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01589">1589</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01621">1621</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -250,7 +250,7 @@ Public Attributes</h2></td></tr>
 
 <p>The fetch's place among the window's keyed fetches; a later fetch has a larger one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01591">1591</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01623">1623</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

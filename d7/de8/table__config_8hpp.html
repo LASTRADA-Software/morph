@@ -349,6 +349,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ac1cd7ecea846b244d777f45f000acd93"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a date tree applies nothing: its buckets are over <span class="tt">QueryLimits::maxEntries</span>.  <br /></td></tr>
 <tr class="memitem:ad4ac8f35d852e1a742aedcf4ae3f3b15" id="r_ad4ac8f35d852e1a742aedcf4ae3f3b15"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="../../da/dc6/namespacemorph_1_1ui_1_1tableText.html#ad4ac8f35d852e1a742aedcf4ae3f3b15">morph::ui::tableText::mayGrow</a> ()</td></tr>
 <tr class="memdesc:ad4ac8f35d852e1a742aedcf4ae3f3b15"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note under a values list some rows were left out of while their cells load.  <br /></td></tr>
+<tr class="memitem:aa45d6e9512c7cfcf2dd1be44a5a8bf84" id="r_aa45d6e9512c7cfcf2dd1be44a5a8bf84"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="../../da/dc6/namespacemorph_1_1ui_1_1tableText.html#aa45d6e9512c7cfcf2dd1be44a5a8bf84">morph::ui::tableText::filterNotShown</a> ()</td></tr>
+<tr class="memdesc:aa45d6e9512c7cfcf2dd1be44a5a8bf84"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note in a menu whose column or group has a filter neither the values nor the two conditions can show.  <br /></td></tr>
 <tr class="memitem:ae27b6c37510c80e325939481c60ed719" id="r_ae27b6c37510c80e325939481c60ed719"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="../../da/dc6/namespacemorph_1_1ui_1_1tableText.html#ae27b6c37510c80e325939481c60ed719">morph::ui::tableText::unreadable</a> (std::size_t cells, std::string_view separator=&quot;,&quot;)</td></tr>
 <tr class="memdesc:ae27b6c37510c80e325939481c60ed719"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note under a values list about invalid cells.  <br /></td></tr>
 <tr class="memitem:aa3cc702f930fa09df43bf3516dabdfbd" id="r_aa3cc702f930fa09df43bf3516dabdfbd"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/db8/structmorph_1_1ui_1_1SortChange.html">SortChange</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa3cc702f930fa09df43bf3516dabdfbd">morph::ui::applySortGesture</a> (<a class="el" href="#adcc5ee00a23d4134876d86c889d6b4c3">SortChain</a> const &amp;chain, std::string const &amp;column, <a class="el" href="#a8e1b7a66eb82512d592ad8fc936fc198">SortGesture</a> gesture, std::size_t maxSortKeys)</td></tr>
@@ -452,21 +454,21 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 <b>Initial value:</b><div class="fragment"><div class="line">std::variant&lt;<a class="code hl_struct" href="../../d1/d33/structmorph_1_1ui_1_1MoveColumn.html">MoveColumn</a>, <a class="code hl_struct" href="../../d5/dae/structmorph_1_1ui_1_1MoveColumnTo.html">MoveColumnTo</a>, <a class="code hl_struct" href="../../d0/d61/structmorph_1_1ui_1_1HideColumn.html">HideColumn</a>, <a class="code hl_struct" href="../../d1/d95/structmorph_1_1ui_1_1ShowColumn.html">ShowColumn</a>, <a class="code hl_struct" href="../../d9/d81/structmorph_1_1ui_1_1PinColumn.html">PinColumn</a>, <a class="code hl_struct" href="../../d4/d27/structmorph_1_1ui_1_1UnpinColumn.html">UnpinColumn</a>,</div>
 <div class="line">                                  <a class="code hl_struct" href="../../d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html">ResizeColumn</a>, <a class="code hl_struct" href="../../d1/d3e/structmorph_1_1ui_1_1ResetColumns.html">ResetColumns</a>, <a class="code hl_struct" href="../../d4/ddc/structmorph_1_1ui_1_1SetDisplayUnit.html">SetDisplayUnit</a>, <a class="code hl_struct" href="../../de/d2e/structmorph_1_1ui_1_1FormGroup.html">FormGroup</a>, <a class="code hl_struct" href="../../d7/d24/structmorph_1_1ui_1_1RemoveGroup.html">RemoveGroup</a>&gt;</div>
-<div class="ttc" id="astructmorph_1_1ui_1_1FormGroup_html"><div class="ttname"><a href="../../de/d2e/structmorph_1_1ui_1_1FormGroup.html">morph::ui::FormGroup</a></div><div class="ttdoc">Forms a group of columns of one kind under a label.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00283">table_config.hpp:283</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1HideColumn_html"><div class="ttname"><a href="../../d0/d61/structmorph_1_1ui_1_1HideColumn.html">morph::ui::HideColumn</a></div><div class="ttdoc">Hides a column.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00238">table_config.hpp:238</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1MoveColumnTo_html"><div class="ttname"><a href="../../d5/dae/structmorph_1_1ui_1_1MoveColumnTo.html">morph::ui::MoveColumnTo</a></div><div class="ttdoc">Moves a column to a place among the visible columns, as a drag drops it.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00230">table_config.hpp:230</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1MoveColumn_html"><div class="ttname"><a href="../../d1/d33/structmorph_1_1ui_1_1MoveColumn.html">morph::ui::MoveColumn</a></div><div class="ttdoc">Moves a column among the visible columns by by places (negative: towards the leading edge).</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00222">table_config.hpp:222</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1PinColumn_html"><div class="ttname"><a href="../../d9/d81/structmorph_1_1ui_1_1PinColumn.html">morph::ui::PinColumn</a></div><div class="ttdoc">Pins a column: it moves right after the pinned columns, and the pinned count grows by one.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00250">table_config.hpp:250</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1RemoveGroup_html"><div class="ttname"><a href="../../d7/d24/structmorph_1_1ui_1_1RemoveGroup.html">morph::ui::RemoveGroup</a></div><div class="ttdoc">Removes a user-formed group.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00291">table_config.hpp:291</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1ResetColumns_html"><div class="ttname"><a href="../../d1/d3e/structmorph_1_1ui_1_1ResetColumns.html">morph::ui::ResetColumns</a></div><div class="ttdoc">Restores the declared order, visibility, pinning and widths.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00270">table_config.hpp:270</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1ResizeColumn_html"><div class="ttname"><a href="../../d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html">morph::ui::ResizeColumn</a></div><div class="ttdoc">Sets or clears a column&#39;s width.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00262">table_config.hpp:262</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1SetDisplayUnit_html"><div class="ttname"><a href="../../d4/ddc/structmorph_1_1ui_1_1SetDisplayUnit.html">morph::ui::SetDisplayUnit</a></div><div class="ttdoc">Sets or clears the unit a column shows one of its dimensions in.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00273">table_config.hpp:273</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1ShowColumn_html"><div class="ttname"><a href="../../d1/d95/structmorph_1_1ui_1_1ShowColumn.html">morph::ui::ShowColumn</a></div><div class="ttdoc">Shows a hidden column.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00244">table_config.hpp:244</a></div></div>
-<div class="ttc" id="astructmorph_1_1ui_1_1UnpinColumn_html"><div class="ttname"><a href="../../d4/d27/structmorph_1_1ui_1_1UnpinColumn.html">morph::ui::UnpinColumn</a></div><div class="ttdoc">Unpins a column: it moves to the first place after the pinned columns, which shrink by one.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00256">table_config.hpp:256</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1FormGroup_html"><div class="ttname"><a href="../../de/d2e/structmorph_1_1ui_1_1FormGroup.html">morph::ui::FormGroup</a></div><div class="ttdoc">Forms a group of columns of one kind under a label.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00289">table_config.hpp:289</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1HideColumn_html"><div class="ttname"><a href="../../d0/d61/structmorph_1_1ui_1_1HideColumn.html">morph::ui::HideColumn</a></div><div class="ttdoc">Hides a column.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00244">table_config.hpp:244</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1MoveColumnTo_html"><div class="ttname"><a href="../../d5/dae/structmorph_1_1ui_1_1MoveColumnTo.html">morph::ui::MoveColumnTo</a></div><div class="ttdoc">Moves a column to a place among the visible columns, as a drag drops it.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00236">table_config.hpp:236</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1MoveColumn_html"><div class="ttname"><a href="../../d1/d33/structmorph_1_1ui_1_1MoveColumn.html">morph::ui::MoveColumn</a></div><div class="ttdoc">Moves a column among the visible columns by by places (negative: towards the leading edge).</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00228">table_config.hpp:228</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1PinColumn_html"><div class="ttname"><a href="../../d9/d81/structmorph_1_1ui_1_1PinColumn.html">morph::ui::PinColumn</a></div><div class="ttdoc">Pins a column: it moves right after the pinned columns, and the pinned count grows by one.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00256">table_config.hpp:256</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1RemoveGroup_html"><div class="ttname"><a href="../../d7/d24/structmorph_1_1ui_1_1RemoveGroup.html">morph::ui::RemoveGroup</a></div><div class="ttdoc">Removes a user-formed group.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00297">table_config.hpp:297</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1ResetColumns_html"><div class="ttname"><a href="../../d1/d3e/structmorph_1_1ui_1_1ResetColumns.html">morph::ui::ResetColumns</a></div><div class="ttdoc">Restores the declared order, visibility, pinning and widths.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00276">table_config.hpp:276</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1ResizeColumn_html"><div class="ttname"><a href="../../d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html">morph::ui::ResizeColumn</a></div><div class="ttdoc">Sets or clears a column&#39;s width.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00268">table_config.hpp:268</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1SetDisplayUnit_html"><div class="ttname"><a href="../../d4/ddc/structmorph_1_1ui_1_1SetDisplayUnit.html">morph::ui::SetDisplayUnit</a></div><div class="ttdoc">Sets or clears the unit a column shows one of its dimensions in.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00279">table_config.hpp:279</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1ShowColumn_html"><div class="ttname"><a href="../../d1/d95/structmorph_1_1ui_1_1ShowColumn.html">morph::ui::ShowColumn</a></div><div class="ttdoc">Shows a hidden column.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00250">table_config.hpp:250</a></div></div>
+<div class="ttc" id="astructmorph_1_1ui_1_1UnpinColumn_html"><div class="ttname"><a href="../../d4/d27/structmorph_1_1ui_1_1UnpinColumn.html">morph::ui::UnpinColumn</a></div><div class="ttdoc">Unpins a column: it moves to the first place after the pinned columns, which shrink by one.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/de8/table__config_8hpp_source.html#l00262">table_config.hpp:262</a></div></div>
 </div><!-- fragment -->
 <p>Any gesture on a table's layout. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -547,7 +549,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -579,7 +581,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00444">444</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -613,7 +615,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00467">467</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00473">473</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -651,7 +653,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00527">527</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00533">533</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -703,7 +705,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00554">554</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00560">560</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -787,7 +789,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00604">604</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00610">610</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -1118,7 +1120,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The index; <span class="tt">visible.size()</span> when the column is not visible. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00343">343</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>
@@ -1788,7 +1790,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Filter {label}, {k} columns…</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00747">747</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00753">753</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>

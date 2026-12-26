@@ -296,84 +296,89 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db/ddb/timeout
 <div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span><span class="comment"></span> </div>
 <div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span><span class="comment">        /// Arms @p handle&#39;s timer, unless the scheduler has closed.</span></div>
 <div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>        <span class="keywordtype">void</span> arm(Handle handle, ::core::platform::SteadyTimePoint deadline, std::function&lt;<span class="keywordtype">void</span>()&gt; callback) {</div>
-<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>            ::morph::exec::detail::noteOwner(<span class="stringliteral">&quot;TimeoutScheduler::schedule&quot;</span>, loop.loop(), loop.runningHere());</div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>            <span class="comment">// First: a closed scheduler that owned its loop may have freed it while this task was still queued.</span></div>
 <div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span>            <span class="keywordflow">if</span> (closed) {</div>
 <div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>                <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>            }</div>
-<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>            <span class="keyword">auto</span> [<a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>, inserted] = pending.try_emplace(</div>
-<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>                handle, Entry{.owner = <span class="keyword">this</span>, .handle = handle, .id = {}, .callback = std::move(callback)});</div>
-<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>            <span class="keywordflow">if</span> (inserted) {</div>
-<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>                <a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>-&gt;second.id = loop.loop().addTimer(deadline, &amp;State::fire, &amp;<a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>-&gt;second);</div>
-<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>            }</div>
-<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>        }</div>
-<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span><span class="comment"></span> </div>
-<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span><span class="comment">        /// Retires @p handle&#39;s timer and releases its callback, if still pending.</span></div>
-<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>        <span class="keywordtype">void</span> disarm(Handle handle) {</div>
-<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>            ::morph::exec::detail::noteOwner(<span class="stringliteral">&quot;TimeoutScheduler::cancel&quot;</span>, loop.loop(), loop.runningHere());</div>
-<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>            <span class="keyword">auto</span> node = pending.extract(handle);</div>
-<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>            <span class="keywordflow">if</span> (node.empty()) {</div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>            ::morph::exec::detail::noteOwner(<span class="stringliteral">&quot;TimeoutScheduler::schedule&quot;</span>, loop.loop(), loop.runningHere());</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>            <span class="keyword">auto</span> [<a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>, inserted] = pending.try_emplace(</div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>                handle, Entry{.owner = <span class="keyword">this</span>, .handle = handle, .id = {}, .callback = std::move(callback)});</div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>            <span class="keywordflow">if</span> (inserted) {</div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>                <a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>-&gt;second.id = loop.loop().addTimer(deadline, &amp;State::fire, &amp;<a class="code hl_function" href="../../d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916">slot</a>-&gt;second);</div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>            }</div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>        }</div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span><span class="comment"></span> </div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span><span class="comment">        /// Retires @p handle&#39;s timer and releases its callback, if still pending.</span></div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>        <span class="keywordtype">void</span> disarm(Handle handle) {</div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>            <span class="comment">// First, as in `arm`: a closed scheduler has nothing pending, and its loop may be gone.</span></div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>            <span class="keywordflow">if</span> (closed) {</div>
 <div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>                <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>            }</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(loop.loop().cancelTimer(node.mapped().id));</div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>        }</div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span><span class="comment"></span> </div>
-<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span><span class="comment">        /// Retires every timer and hands back what was pending.</span></div>
-<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>        <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d">Pending</a> close() {</div>
-<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>            closed = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry : pending) {</div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>                <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(loop.loop().cancelTimer(entry.second.id));</div>
-<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>            }</div>
-<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>            <span class="keywordflow">return</span> std::exchange(pending, {});</div>
-<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>        }</div>
-<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span><span class="comment"></span> </div>
-<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span><span class="comment">        /// The loop&#39;s timer callback.</span></div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span><span class="comment">        /// @param entryPtr The `Entry` the timer was armed with.</span></div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>        <span class="keyword">static</span> <span class="keywordtype">void</span> fire(<span class="keywordtype">void</span>* entryPtr) {</div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>            <span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry = *<span class="keyword">static_cast&lt;</span>Entry const*<span class="keyword">&gt;</span>(entryPtr);</div>
-<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>            State&amp; <a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a> = *entry.owner;</div>
-<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>            <span class="comment">// Left pending, so `close()` hands it back with the rest to be destroyed unrun.</span></div>
-<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a>.closing.load(std::memory_order_acquire)) {</div>
-<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>            }</div>
-<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>            <span class="comment">// Out of the pending set before it runs, so a `cancel()` from</span></div>
-<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>            <span class="comment">// inside the callback, or from anywhere once it has started, finds</span></div>
-<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>            <span class="comment">// nothing. Nothing here touches `self` after the call: the</span></div>
-<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>            <span class="comment">// callback may destroy the scheduler.</span></div>
-<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>            <span class="keyword">auto</span> node = <a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a>.pending.extract(entry.handle);</div>
-<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>            <span class="keywordflow">if</span> (node.empty()) {</div>
-<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>                <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>            }</div>
-<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>            std::function&lt;void()&gt; <span class="keyword">const</span> callback = std::move(node.mapped().callback);</div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>            node = {};</div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>            <span class="keywordflow">try</span> {</div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>                callback();</div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>            } <span class="keywordflow">catch</span> (<span class="keyword">const</span> std::exception&amp; exc) {</div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>                ::morph::log::logError(<span class="stringliteral">&quot;[timeout-scheduler] callback threw: {}&quot;</span>, exc.what());</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>            } <span class="keywordflow">catch</span> (...) {</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>                ::morph::log::logError(<span class="stringliteral">&quot;[timeout-scheduler] callback threw unknown exception&quot;</span>);</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>            }</div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>        }</div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span> </div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>        <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members): bound to one loop at construction and never rebound; the state is neither copied nor assigned.</span></div>
-<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>        ::morph::exec::IoLoop&amp; loop;</div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>        <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d">Pending</a> pending;</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>        <span class="keywordtype">bool</span> closed{<span class="keyword">false</span>};<span class="comment"></span></div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span><span class="comment">        /// Set by the destructor on its own thread, before the close is posted, so a timer already due</span></div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span><span class="comment">        /// when destruction begins is dropped rather than run. Read by `fire()` on the loop.</span></div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        std::atomic&lt;bool&gt; closing{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>    };</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span><span class="comment"></span> </div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span><span class="comment">    /// Present only for the owning constructor. First, so it is destroyed</span></div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span><span class="comment">    /// last, after the destructor has closed the state on it.</span></div>
-<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>    std::unique_ptr&lt;::morph::exec::IoLoop&gt; _ownedLoop;</div>
-<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>    ::morph::exec::IoLoop* _loop;</div>
-<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>    std::atomic&lt;Handle&gt; _nextHandle{0};</div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>    std::shared_ptr&lt;State&gt; _state;</div>
-<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>};</div>
-<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span> </div>
-<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>}  <span class="comment">// namespace morph::async::detail</span></div>
-<div class="ttc" id="aauthor_8hpp_html_ae069ff7eb6323663ed2d0ca9ffc0f2bc"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">morph::ui::author::self</a></div><div class="ttdeci">constexpr Self self</div><div class="ttdoc">The innermost dialog or drawer whose content holds the command list, or the screen when there is none...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01609">author.hpp:1609</a></div></div>
-<div class="ttc" id="adocument_8hpp_html_a2e79a467dd05ffb590a4f801b1d08095a46a2a41cc6e552044816a2d04634545d"><div class="ttname"><a href="../../dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095a46a2a41cc6e552044816a2d04634545d">morph::ui::detail::NameCategory::State</a></div><div class="ttdeci">@ State</div><div class="ttdoc">State.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d39/document_8hpp_source.html#l00817">document.hpp:817</a></div></div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>            ::morph::exec::detail::noteOwner(<span class="stringliteral">&quot;TimeoutScheduler::cancel&quot;</span>, loop.loop(), loop.runningHere());</div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>            <span class="keyword">auto</span> node = pending.extract(handle);</div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>            <span class="keywordflow">if</span> (node.empty()) {</div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>            }</div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(loop.loop().cancelTimer(node.mapped().id));</div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>        }</div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span><span class="comment"></span> </div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span><span class="comment">        /// Retires every timer and hands back what was pending.</span></div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>        <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d">Pending</a> close() {</div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>            closed = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>            <span class="keywordflow">for</span> (<span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry : pending) {</div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>                <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(loop.loop().cancelTimer(entry.second.id));</div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>            }</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>            <span class="keywordflow">return</span> std::exchange(pending, {});</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>        }</div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span><span class="comment"></span> </div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span><span class="comment">        /// The loop&#39;s timer callback.</span></div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span><span class="comment">        /// @param entryPtr The `Entry` the timer was armed with.</span></div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>        <span class="keyword">static</span> <span class="keywordtype">void</span> fire(<span class="keywordtype">void</span>* entryPtr) {</div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>            <span class="keyword">auto</span> <span class="keyword">const</span>&amp; entry = *<span class="keyword">static_cast&lt;</span>Entry const*<span class="keyword">&gt;</span>(entryPtr);</div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>            State&amp; <a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a> = *entry.owner;</div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>            <span class="comment">// Left pending, so `close()` hands it back with the rest to be destroyed unrun.</span></div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a>.closing.load(std::memory_order_acquire)) {</div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>            }</div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>            <span class="comment">// Out of the pending set before it runs, so a `cancel()` from</span></div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>            <span class="comment">// inside the callback, or from anywhere once it has started, finds</span></div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>            <span class="comment">// nothing. Nothing here touches `self` after the call: the</span></div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>            <span class="comment">// callback may destroy the scheduler.</span></div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>            <span class="keyword">auto</span> node = <a class="code hl_variable" href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">self</a>.pending.extract(entry.handle);</div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>            <span class="keywordflow">if</span> (node.empty()) {</div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>                <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>            }</div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>            std::function&lt;void()&gt; <span class="keyword">const</span> callback = std::move(node.mapped().callback);</div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>            node = {};</div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>            <span class="keywordflow">try</span> {</div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>                callback();</div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>            } <span class="keywordflow">catch</span> (<span class="keyword">const</span> std::exception&amp; exc) {</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>                ::morph::log::logError(<span class="stringliteral">&quot;[timeout-scheduler] callback threw: {}&quot;</span>, exc.what());</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>            } <span class="keywordflow">catch</span> (...) {</div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>                ::morph::log::logError(<span class="stringliteral">&quot;[timeout-scheduler] callback threw unknown exception&quot;</span>);</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>            }</div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>        }</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span> </div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>        <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members): bound to one loop at construction and never rebound; the state is neither copied nor assigned.</span></div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        ::morph::exec::IoLoop&amp; loop;</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>        <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d">Pending</a> pending;</div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>        <span class="keywordtype">bool</span> closed{<span class="keyword">false</span>};<span class="comment"></span></div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span><span class="comment">        /// Set by the destructor on its own thread, before the close is posted, so a timer already due</span></div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span><span class="comment">        /// when destruction begins is dropped rather than run. Read by `fire()` on the loop.</span></div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>        std::atomic&lt;bool&gt; closing{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>    };</div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span><span class="comment"></span> </div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span><span class="comment">    /// Present only for the owning constructor. First, so it is destroyed</span></div>
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span><span class="comment">    /// last, after the destructor has closed the state on it.</span></div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>    std::unique_ptr&lt;::morph::exec::IoLoop&gt; _ownedLoop;</div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>    ::morph::exec::IoLoop* _loop;</div>
+<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>    std::atomic&lt;Handle&gt; _nextHandle{0};</div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>    std::shared_ptr&lt;State&gt; _state;</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>};</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span> </div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>}  <span class="comment">// namespace morph::async::detail</span></div>
+<div class="ttc" id="aauthor_8hpp_html_ae069ff7eb6323663ed2d0ca9ffc0f2bc"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">morph::ui::author::self</a></div><div class="ttdeci">constexpr Self self</div><div class="ttdoc">The innermost dialog or drawer whose content holds the command list, or the screen when there is none...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01646">author.hpp:1646</a></div></div>
+<div class="ttc" id="adocument_8hpp_html_a2e79a467dd05ffb590a4f801b1d08095a46a2a41cc6e552044816a2d04634545d"><div class="ttname"><a href="../../dd/d39/document_8hpp.html#a2e79a467dd05ffb590a4f801b1d08095a46a2a41cc6e552044816a2d04634545d">morph::ui::detail::NameCategory::State</a></div><div class="ttdeci">@ State</div><div class="ttdoc">State.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d39/document_8hpp_source.html#l00821">document.hpp:821</a></div></div>
 <div class="ttc" id="aexpression_8hpp_html_aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d"><div class="ttname"><a href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a2d13df6f8b5e4c5af9f87e0dc39df69d">morph::ui::ExprKind::Pending</a></div><div class="ttdeci">@ Pending</div><div class="ttdoc">{&quot;pending&quot;: &quot;q&quot;}: whether a query or mutation is in flight.</div><div class="ttdef"><b>Definition</b> <a href="../../d8/d0e/expression_8hpp_source.html#l00066">expression.hpp:66</a></div></div>
 <div class="ttc" id="aio__loop_8hpp_html"><div class="ttname"><a href="../../d2/d85/io__loop_8hpp.html">io_loop.hpp</a></div></div>
 <div class="ttc" id="aowner__probe_8hpp_html"><div class="ttname"><a href="../../d1/d3e/owner__probe_8hpp.html">owner_probe.hpp</a></div><div class="ttdoc">The check every loop-owned body makes on entry: &quot;am I on my owner?&quot;.</div></div>

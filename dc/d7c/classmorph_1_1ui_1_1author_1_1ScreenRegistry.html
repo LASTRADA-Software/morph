@@ -153,7 +153,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>The screens of an application, each validated once when it is registered. </p>
 <p>Registration emits a screen's JSON once, loads it with <span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#a76e8aa9369b168da3613fafebbc10f81" title="Parses JSON text as a UI document and runs its load-time validation.">loadDocumentText</a></span> and the registry's catalog — the facts of every model and action the registered screens name, the screen's own first — and then runs <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a627ec0d99a753bf37dfe8004117530bc" title="The accessibility rules of spec 5 §11, which registration runs after the load-time validation.">checkAccessibility</a></span>. A screen that fails is not registered. The load is recorded (<span class="tt"><a class="el" href="../../dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f" title="A catalog that answers as catalog does and writes every question and its answer into record.">recordingCatalog</a></span>), so a <span class="tt"><a class="el" href="../../d0/dc8/classmorph_1_1ui_1_1UiRegistry.html" title="Collects an application&#39;s screens and files and builds the bundle the UI service serves.">UiRegistry</a></span> given the registered screen need not load it again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06601">6601</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06635">6635</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a6805493f95da6d920a650d22a3fb95e0" name="a6805493f95da6d920a650d22a3fb95e0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6805493f95da6d920a650d22a3fb95e0">&#9670;&#160;</a></span>add()</h2>
@@ -187,7 +187,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registered screen, or the first refusal: the builder's, the load-time validation's, an accessibility rule's, or a duplicate id. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06607">6607</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06641">6641</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +230,7 @@ template&lt;std::invocable Make&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06650">6650</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l06656">6656</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

@@ -147,6 +147,9 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
+<tr class="memitem:a551ccd3f7f82007732507f74687b3d70" id="r_a551ccd3f7f82007732507f74687b3d70"><td class="memTemplParams" colspan="2">template&lt;<a class="el" href="../../df/d52/structmorph_1_1detail_1_1FixedString.html">morph::detail::FixedString</a> Tag&gt; </td></tr>
+<tr class="memitem:a551ccd3f7f82007732507f74687b3d70 template"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a551ccd3f7f82007732507f74687b3d70">morph::util::detail::kTagText</a> = Tag.view()</td></tr>
+<tr class="memdesc:a551ccd3f7f82007732507f74687b3d70"><td class="mdescLeft">&#160;</td><td class="mdescRight">A tag's text, with the static storage the schema's joined name needs.  <br /></td></tr>
 <tr class="memitem:a00c6d7d7ea7e5988e1103b1bc63014e1" id="r_a00c6d7d7ea7e5988e1103b1bc63014e1"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
 <tr class="memitem:a00c6d7d7ea7e5988e1103b1bc63014e1 template"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a00c6d7d7ea7e5988e1103b1bc63014e1">morph::util::isTagged</a> = <a class="el" href="../../d7/d54/structmorph_1_1util_1_1detail_1_1IsTagged.html">detail::IsTagged</a>&lt;std::remove_cvref_t&lt;T&gt;&gt;::value</td></tr>
 <tr class="memdesc:a00c6d7d7ea7e5988e1103b1bc63014e1"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">true</span> when <span class="tt">T</span> (cvref-stripped) is a <span class="tt"><a class="el" href="../../dc/d7a/structmorph_1_1util_1_1Tagged.html" title="An opaque, type-safe newtype wrapping a protocol scalar T, distinguished at compile time by the strin...">morph::util::Tagged</a></span>.  <br /></td></tr>
@@ -160,6 +163,34 @@ Variables</h2></td></tr>
 
 <p class="definition">Definition in file <a class="el" href="../../d9/ded/tagged_8hpp_source.html">tagged.hpp</a>.</p>
 </div><a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a551ccd3f7f82007732507f74687b3d70" name="a551ccd3f7f82007732507f74687b3d70"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a551ccd3f7f82007732507f74687b3d70">&#9670;&#160;</a></span>kTagText</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;<a class="el" href="../../df/d52/structmorph_1_1detail_1_1FixedString.html">morph::detail::FixedString</a> Tag&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::util::detail::kTagText = Tag.view()</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A tag's text, with the static storage the schema's joined name needs. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/ded/tagged_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../d9/ded/tagged_8hpp_source.html">tagged.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a00c6d7d7ea7e5988e1103b1bc63014e1" name="a00c6d7d7ea7e5988e1103b1bc63014e1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a00c6d7d7ea7e5988e1103b1bc63014e1">&#9670;&#160;</a></span>isTagged</h2>
 
@@ -184,7 +215,7 @@ template&lt;typename T&gt; </div>
 
 <p><span class="tt">true</span> when <span class="tt">T</span> (cvref-stripped) is a <span class="tt"><a class="el" href="../../dc/d7a/structmorph_1_1util_1_1Tagged.html" title="An opaque, type-safe newtype wrapping a protocol scalar T, distinguished at compile time by the strin...">morph::util::Tagged</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/ded/tagged_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../d9/ded/tagged_8hpp_source.html">tagged.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/ded/tagged_8hpp_source.html#l00124">124</a> of file <a class="el" href="../../d9/ded/tagged_8hpp_source.html">tagged.hpp</a>.</p>
 
 </div>
 </div>

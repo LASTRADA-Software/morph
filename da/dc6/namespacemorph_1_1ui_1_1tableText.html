@@ -152,6 +152,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ac1cd7ecea846b244d777f45f000acd93"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a date tree applies nothing: its buckets are over <span class="tt">QueryLimits::maxEntries</span>.  <br /></td></tr>
 <tr class="memitem:ad4ac8f35d852e1a742aedcf4ae3f3b15" id="r_ad4ac8f35d852e1a742aedcf4ae3f3b15"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad4ac8f35d852e1a742aedcf4ae3f3b15">mayGrow</a> ()</td></tr>
 <tr class="memdesc:ad4ac8f35d852e1a742aedcf4ae3f3b15"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note under a values list some rows were left out of while their cells load.  <br /></td></tr>
+<tr class="memitem:aa45d6e9512c7cfcf2dd1be44a5a8bf84" id="r_aa45d6e9512c7cfcf2dd1be44a5a8bf84"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aa45d6e9512c7cfcf2dd1be44a5a8bf84">filterNotShown</a> ()</td></tr>
+<tr class="memdesc:aa45d6e9512c7cfcf2dd1be44a5a8bf84"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note in a menu whose column or group has a filter neither the values nor the two conditions can show.  <br /></td></tr>
 <tr class="memitem:ae27b6c37510c80e325939481c60ed719" id="r_ae27b6c37510c80e325939481c60ed719"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae27b6c37510c80e325939481c60ed719">unreadable</a> (std::size_t cells, std::string_view separator=&quot;,&quot;)</td></tr>
 <tr class="memdesc:ae27b6c37510c80e325939481c60ed719"><td class="mdescLeft">&#160;</td><td class="mdescRight">The note under a values list about invalid cells.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -614,6 +616,36 @@ Variables</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">The list may grow while data loads</span>. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa45d6e9512c7cfcf2dd1be44a5a8bf84" name="aa45d6e9512c7cfcf2dd1be44a5a8bf84"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa45d6e9512c7cfcf2dd1be44a5a8bf84">&#9670;&#160;</a></span>filterNotShown()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::tableText::filterNotShown </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The note in a menu whose column or group has a filter neither the values nor the two conditions can show. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">This filter cannot be shown here; Apply keeps it unless you change something</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d7/de8/table__config_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d7/de8/table__config_8hpp_source.html">table_config.hpp</a>.</p>
 
 </div>
 </div>

@@ -144,10 +144,18 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a1ad17149657b4328835676b5970fdd44"><td class="mdescLeft">&#160;</td><td class="mdescRight">A key's stored state: the kept copy at once, with no call, when the key is known; otherwise from the store, one load in flight per key however many ask.  <br /></td></tr>
 <tr class="memitem:adeb786dfbfd7bc0c581975360148a1a1" id="r_adeb786dfbfd7bc0c581975360148a1a1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#adeb786dfbfd7bc0c581975360148a1a1">changed</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../db/d58/structmorph_1_1table_1_1StateDocument.html">table::StateDocument</a> const &amp;document, <a class="el" href="../../d2/da3/table__state_8hpp.html#a0bd815a0b3119b0fff71a9a4b3f096b0">StateParts</a> parts)</td></tr>
 <tr class="memdesc:adeb786dfbfd7bc0c581975360148a1a1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks <code class="param">parts</code> of the key's state changed to those of <code class="param">document</code>; a debounced save, one in flight per key.  <br /></td></tr>
+<tr class="memitem:abcc40351ef276dee369158e52c0929fc" id="r_abcc40351ef276dee369158e52c0929fc"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#abcc40351ef276dee369158e52c0929fc">keepEarly</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../db/d58/structmorph_1_1table_1_1StateDocument.html">table::StateDocument</a> &amp;document) const</td></tr>
+<tr class="memdesc:abcc40351ef276dee369158e52c0929fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Lays over a loaded state the parts that were changed before it arrived, so a table that shows it keeps what its user did meanwhile, as the save does.  <br /></td></tr>
 <tr class="memitem:a50029dec6064aebecaed9783fc5642a0" id="r_a50029dec6064aebecaed9783fc5642a0"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a50029dec6064aebecaed9783fc5642a0">start</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../db/d58/structmorph_1_1table_1_1StateDocument.html">table::StateDocument</a> document)</td></tr>
 <tr class="memdesc:a50029dec6064aebecaed9783fc5642a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes <code class="param">document</code> as the key's state now, without saving it, as a table does when it starts from a view while nothing is stored: the next change is saved on top of it, so the rest of what it started from is kept. Ignored until the key's load settles, and once a change has been made.  <br /></td></tr>
+<tr class="memitem:ac7213caa3f0560deba4389d734016a83" id="r_ac7213caa3f0560deba4389d734016a83"><td class="memItemLeft"><a id="ac7213caa3f0560deba4389d734016a83" name="ac7213caa3f0560deba4389d734016a83"></a>
+void&#160;</td><td class="memItemRight"><b>clear</b> ()</td></tr>
+<tr class="memdesc:ac7213caa3f0560deba4389d734016a83"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets every state, as when another person signs in: unsaved changes and the answers still to come are dropped, and a load still waited for finds nothing stored. <br /></td></tr>
 <tr class="memitem:ae478cb8b5ce9860845bcb7fb20662ee5" id="r_ae478cb8b5ce9860845bcb7fb20662ee5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae478cb8b5ce9860845bcb7fb20662ee5">flush</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key)</td></tr>
 <tr class="memdesc:ae478cb8b5ce9860845bcb7fb20662ee5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Saves a key's unsaved change now, as a table does when it unmounts; held until its load settles.  <br /></td></tr>
+<tr class="memitem:ae0aee021b028fae73af757bd3538c0c9" id="r_ae0aee021b028fae73af757bd3538c0c9"><td class="memItemLeft"><a id="ae0aee021b028fae73af757bd3538c0c9" name="ae0aee021b028fae73af757bd3538c0c9"></a>
+void&#160;</td><td class="memItemRight"><b>retry</b> ()</td></tr>
+<tr class="memdesc:ae0aee021b028fae73af757bd3538c0c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Saves again every change whose save the store did not answer, as a session does once its connection is back; a change over a state that could not be loaded loads it first. <br /></td></tr>
 <tr class="memitem:ae36a1dd9a530ddac6e3fc0aad6d759db" id="r_ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae36a1dd9a530ddac6e3fc0aad6d759db">onSaveFailed</a> (std::function&lt; void(<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;, <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;)&gt; handler)</td></tr>
 <tr class="memdesc:ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure worded by <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>.  <br /></td></tr>
 <tr class="memitem:a734b15c2946694eccf8bb8ecff795bb4" id="r_a734b15c2946694eccf8bb8ecff795bb4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4">wordFailures</a> (std::function&lt; std::string(std::exception_ptr const &amp;)&gt; word)</td></tr>
@@ -324,6 +332,36 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="abcc40351ef276dee369158e52c0929fc" name="abcc40351ef276dee369158e52c0929fc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abcc40351ef276dee369158e52c0929fc">&#9670;&#160;</a></span>keepEarly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::TableStates::keepEarly </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d58/structmorph_1_1table_1_1StateDocument.html">table::StateDocument</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>document</em></span>&#160;) const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Lays over a loaded state the parts that were changed before it arrived, so a table that shows it keeps what its user did meanwhile, as the save does. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The table. </td></tr>
+    <tr><td class="paramname">document</td><td>The loaded state; its changed parts are replaced. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a50029dec6064aebecaed9783fc5642a0" name="a50029dec6064aebecaed9783fc5642a0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a50029dec6064aebecaed9783fc5642a0">&#9670;&#160;</a></span>start()</h2>
 
@@ -410,7 +448,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -445,7 +483,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -481,7 +519,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The wording; nothing when no wording is set, and the caller words the failure itself. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00290">290</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -511,7 +549,7 @@ Public Member Functions</h2></td></tr>
 <p>The store it loads from and saves to, for a part this class does not debounce, such as saved views. Its completions are taken through <span class="tt"><a class="el" href="#ab424b07323e383cba34770e864d328fd" title="Takes a store&#39;s answer to a load on the owner, while these states live. Called on the owner.">onAnswer</a></span>, since the store may deliver them off the owner. </p>
 <dl class="section return"><dt>Returns</dt><dd>The store. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>

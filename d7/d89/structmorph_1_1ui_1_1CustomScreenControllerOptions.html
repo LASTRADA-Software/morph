@@ -148,11 +148,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a9ccadc99f0776e30ed55c689ce4ba457"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told each outcome the person should hear of that no command's own answer carries; may be empty.  <br /></td></tr>
 <tr class="memitem:a2a5af7ec6332ade094eb542c65a21fa2" id="r_a2a5af7ec6332ade094eb542c65a21fa2"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2a5af7ec6332ade094eb542c65a21fa2">onListChanged</a></td></tr>
 <tr class="memdesc:a2a5af7ec6332ade094eb542c65a21fa2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called after the custom screens listed, or whether they are offered, changed; may be empty.  <br /></td></tr>
+<tr class="memitem:a14e025739fda8cbb74bfce3d9fcc4caf" id="r_a14e025739fda8cbb74bfce3d9fcc4caf"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d5/d5c/structmorph_1_1ui_1_1WorkspaceTabId.html">WorkspaceTabId</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a14e025739fda8cbb74bfce3d9fcc4caf">onOpenedInPlace</a></td></tr>
+<tr class="memdesc:a14e025739fda8cbb74bfce3d9fcc4caf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called after a screen took the place of the one in a tab (open as, save as, the base of a removed screen), with the tab that shows it now; may be empty.  <br /></td></tr>
+<tr class="memitem:ad34288781dbc0f51ca820d30c8d72552" id="r_ad34288781dbc0f51ca820d30c8d72552"><td class="memItemLeft">std::function&lt; std::uint64_t()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad34288781dbc0f51ca820d30c8d72552">navigations</a></td></tr>
+<tr class="memdesc:ad34288781dbc0f51ca820d30c8d72552"><td class="mdescLeft">&#160;</td><td class="mdescRight">Counts what the host opened: a custom screen whose document arrives after the count moved is not opened over what the person chose since. Empty counts only what the controller opens.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a <span class="tt"><a class="el" href="../../d5/d95/classmorph_1_1ui_1_1CustomScreenController.html" title="The headless controller of custom screens over one workspace: what each tab holds and the commands ov...">CustomScreenController</a></span> works with. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00128">128</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ad409a89f23ae048c60326e70b2e9cf6a" name="ad409a89f23ae048c60326e70b2e9cf6a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad409a89f23ae048c60326e70b2e9cf6a">&#9670;&#160;</a></span>runtime</h2>
@@ -168,7 +172,7 @@ Public Attributes</h2></td></tr>
 
 <p>The runtime its state belongs to; its owner runs every command and every answer. Borrowed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -186,7 +190,7 @@ Public Attributes</h2></td></tr>
 
 <p>The host that mounts the screens it is for, which mounts and discards drafts. Borrowed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00134">134</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -204,7 +208,7 @@ Public Attributes</h2></td></tr>
 
 <p>The client of the server's custom screens. Borrowed; it outlives the controller. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00134">134</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -222,7 +226,7 @@ Public Attributes</h2></td></tr>
 
 <p>The loaded document of an application screen id, or null: the bundle's. Required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -240,7 +244,7 @@ Public Attributes</h2></td></tr>
 
 <p>The JSON text of an application screen's document as the bundle has it; empty for an unknown id. Required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00141">141</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -258,7 +262,7 @@ Public Attributes</h2></td></tr>
 
 <p>The catalog facts a draft loads with. Required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00141">141</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -276,7 +280,7 @@ Public Attributes</h2></td></tr>
 
 <p>The title of an application screen, as its navigator entry shows it; empty shows its id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -294,7 +298,7 @@ Public Attributes</h2></td></tr>
 
 <p>Opens a screen as a tab, as the shell's own navigation does, answering why when the mount was refused. Required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -312,7 +316,7 @@ Public Attributes</h2></td></tr>
 
 <p>Told each outcome the person should hear of that no command's own answer carries; may be empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -330,7 +334,43 @@ Public Attributes</h2></td></tr>
 
 <p>Called after the custom screens listed, or whether they are offered, changed; may be empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00152">152</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a14e025739fda8cbb74bfce3d9fcc4caf" name="a14e025739fda8cbb74bfce3d9fcc4caf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a14e025739fda8cbb74bfce3d9fcc4caf">&#9670;&#160;</a></span>onOpenedInPlace</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../d5/d5c/structmorph_1_1ui_1_1WorkspaceTabId.html">WorkspaceTabId</a>)&gt; morph::ui::CustomScreenControllerOptions::onOpenedInPlace</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called after a screen took the place of the one in a tab (open as, save as, the base of a removed screen), with the tab that shows it now; may be empty. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00155">155</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad34288781dbc0f51ca820d30c8d72552" name="ad34288781dbc0f51ca820d30c8d72552"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad34288781dbc0f51ca820d30c8d72552">&#9670;&#160;</a></span>navigations</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::uint64_t()&gt; morph::ui::CustomScreenControllerOptions::navigations</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Counts what the host opened: a custom screen whose document arrives after the count moved is not opened over what the person chose since. Empty counts only what the controller opens. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>

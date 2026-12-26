@@ -146,6 +146,11 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <tr class="memdesc:a59328acdd48a28a5e5e2195c8f2d3ed6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs <span class="tt">onUnmount</span>, then unmounts. <br /></td></tr>
 <tr class="memitem:ad1bf04a0719e46b540ec763128aa8bf0" id="r_ad1bf04a0719e46b540ec763128aa8bf0"><td class="memItemLeft"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ad1bf04a0719e46b540ec763128aa8bf0">root</a> () const</td></tr>
 <tr class="memdesc:ad1bf04a0719e46b540ec763128aa8bf0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The root widget.  <br /></td></tr>
+<tr class="memitem:aad5f25da45437601cc39f4dd977d28a0" id="r_aad5f25da45437601cc39f4dd977d28a0"><td class="memItemLeft"><a id="aad5f25da45437601cc39f4dd977d28a0" name="aad5f25da45437601cc39f4dd977d28a0"></a>
+void&#160;</td><td class="memItemRight"><b>focusAgain</b> ()</td></tr>
+<tr class="memdesc:aad5f25da45437601cc39f4dd977d28a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives the focus again to the document's <span class="tt">autofocus</span> control (<span class="tt"><a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html#a2cd57f0c05d1de9c3712d7354834f0c7" title="Gives the focus again to the autofocus widget it was given to as the tree was mounted: for a tree mou...">Mounted::focusAgain</a></span>). <br /></td></tr>
+<tr class="memitem:a9f01d0978ca970f1c1c5857f452e8be1" id="r_a9f01d0978ca970f1c1c5857f452e8be1"><td class="memItemLeft">void const *&#160;</td><td class="memItemRight"><a class="el" href="#a9f01d0978ca970f1c1c5857f452e8be1">instance</a> () const noexcept</td></tr>
+<tr class="memdesc:a9f01d0978ca970f1c1c5857f452e8be1"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ae21ea0b677b676ff53887ccdf054fe91" title="Ends the one mounted screen that ran return or close: self, which a host with several instances of a ...">InterpreterHost::closeInstance</a></span> names this screen by: unique among the screens mounted now.  <br /></td></tr>
 <tr class="memitem:a78f564fd876538a0ee0a7c9548119e8a" id="r_a78f564fd876538a0ee0a7c9548119e8a"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a78f564fd876538a0ee0a7c9548119e8a">id</a> () const noexcept</td></tr>
 <tr class="memdesc:a78f564fd876538a0ee0a7c9548119e8a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The document's id.  <br /></td></tr>
 <tr class="memitem:a796c86a009c132c2285612c6f8c6cc3f" id="r_a796c86a009c132c2285612c6f8c6cc3f"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a796c86a009c132c2285612c6f8c6cc3f">read</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;expression) const</td></tr>
@@ -223,7 +228,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <div class="textblock"><p>A mounted screen: its scopes, its view mounted through <span class="tt"><a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html" title="A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current.">Mounted</a></span>, and what its host asks of it. </p>
 <p>Neither copyable nor movable. It belongs to the runtime's owner; the runtime, the session, the dispatcher and the backend outlive it. Destroying it runs <span class="tt">onUnmount</span>, unmounts the view and releases every scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03158">3158</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03446">3446</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ad1bf04a0719e46b540ec763128aa8bf0" name="ad1bf04a0719e46b540ec763128aa8bf0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad1bf04a0719e46b540ec763128aa8bf0">&#9670;&#160;</a></span>root()</h2>
@@ -253,6 +258,36 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 
 </div>
 </div>
+<a id="a9f01d0978ca970f1c1c5857f452e8be1" name="a9f01d0978ca970f1c1c5857f452e8be1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9f01d0978ca970f1c1c5857f452e8be1">&#9670;&#160;</a></span>instance()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void const  * morph::ui::Screen::instance </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ae21ea0b677b676ff53887ccdf054fe91" title="Ends the one mounted screen that ran return or close: self, which a host with several instances of a ...">InterpreterHost::closeInstance</a></span> names this screen by: unique among the screens mounted now. </p>
+<dl class="section return"><dt>Returns</dt><dd>It, to be compared and never dereferenced. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03465">3465</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a78f564fd876538a0ee0a7c9548119e8a" name="a78f564fd876538a0ee0a7c9548119e8a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a78f564fd876538a0ee0a7c9548119e8a">&#9670;&#160;</a></span>id()</h2>
 
@@ -279,7 +314,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>The document's id. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03174">3174</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03469">3469</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -343,7 +378,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>Evaluates the document's <span class="tt"><a class="el" href="#a9d170f37684ec1cf1d5f5425b050925d" title="Evaluates the document&#39;s title.">title</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">null</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03184">3184</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03479">3479</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +408,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>Evaluates the document's <span class="tt"><a class="el" href="#a965ff0074fb10c900a0a1671aa9e9036" title="Evaluates the document&#39;s identity.">identity</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">null</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03188">3188</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03483">3483</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -627,7 +662,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>Evaluates the document's <span class="tt"><a class="el" href="#a8879f01640b240940fb57645be2b181f" title="Evaluates the document&#39;s eyebrow, the head&#39;s line above the title.">eyebrow</a></span>, the head's line above the title. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">null</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03241">3241</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03536">3536</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -685,7 +720,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>Evaluates the document's <span class="tt"><a class="el" href="#a9bd8bf05ce292888fa6dd27c279e4cbc" title="Evaluates the document&#39;s subtitle, the head&#39;s line under the title.">subtitle</a></span>, the head's line under the title. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">null</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03249">3249</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03544">3544</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -825,7 +860,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>The head menu's visible entries, in order, each with whether it is enabled. A separator that hidden entries leave first, last or next to another is left out, as a menu's mount leaves it out. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>They; empty when the document declares no <span class="tt"><a class="el" href="#a2b63635b425345b8ee2a0893d3d4d5d2" title="The head menu&#39;s visible entries, in order, each with whether it is enabled. A separator that hidden e...">menu</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03273">3273</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03568">3568</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1022,7 +1057,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>Whether the screen has work a close waits for: an open dialog or drawer, a mutation run, or an upload or download in flight, in any of its scopes (spec 6 §3). A tracked read, so an Effect that reads it runs again when it changes. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03313">3313</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03608">3608</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1052,7 +1087,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>The reactive runtime the screen runs on. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03317">3317</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03612">3612</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1136,7 +1171,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03333">3333</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03628">3628</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1191,7 +1226,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>The diagnostics reported so far, each path and reason once. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03341">3341</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03636">3636</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1252,7 +1287,7 @@ Screen &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Screen &amp;&a
 <p>The screen's document, whose <span class="tt">customize</span> block names the points a preferences store loads. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03352">3352</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03647">3647</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

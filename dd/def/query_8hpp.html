@@ -287,10 +287,10 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a9f85502cbbc98ea4b76f630a250cb77a" id="r_a9f85502cbbc98ea4b76f630a250cb77a"><td class="memItemLeft">MORPH_API <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9f85502cbbc98ea4b76f630a250cb77a">morph::table::detail::limitError</a> (std::string column, std::string message)</td></tr>
 <tr class="memdesc:a9f85502cbbc98ea4b76f630a250cb77a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">LimitExceeded</span> error.  <br /></td></tr>
-<tr class="memitem:a5e227721ad896ca2edab3090b8257c4e" id="r_a5e227721ad896ca2edab3090b8257c4e"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#a5e227721ad896ca2edab3090b8257c4e">morph::table::detail::entryTooLong</a> (<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;entry, std::size_t max)</td></tr>
-<tr class="memdesc:a5e227721ad896ca2edab3090b8257c4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether any operand of an entry is longer than <code class="param">max</code> bytes.  <br /></td></tr>
-<tr class="memitem:a875cc83166a1053585ffaf993bc3ee56" id="r_a875cc83166a1053585ffaf993bc3ee56"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a875cc83166a1053585ffaf993bc3ee56">morph::table::detail::anyTooLong</a> (std::span&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &gt; entries, std::size_t max)</td></tr>
-<tr class="memdesc:a875cc83166a1053585ffaf993bc3ee56"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether any of <code class="param">entries</code> has an operand longer than <code class="param">max</code> bytes.  <br /></td></tr>
+<tr class="memitem:a284a187ecf99f1d485953566fcb38f80" id="r_a284a187ecf99f1d485953566fcb38f80"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#a284a187ecf99f1d485953566fcb38f80">morph::table::detail::entryTooLong</a> (<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;entry, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits)</td></tr>
+<tr class="memdesc:a284a187ecf99f1d485953566fcb38f80"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether an operand of an entry is longer than its bound: <span class="tt">maxTextLength</span>, or for <span class="tt">eq</span>, <span class="tt">ne</span> and <span class="tt">oneOf</span>, which may hold a cell's own text, <span class="tt">maxQuerySetBytes</span>.  <br /></td></tr>
+<tr class="memitem:a386058b178581ef136c520210387c2ad" id="r_a386058b178581ef136c520210387c2ad"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a386058b178581ef136c520210387c2ad">morph::table::detail::anyTooLong</a> (std::span&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &gt; entries, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits)</td></tr>
+<tr class="memdesc:a386058b178581ef136c520210387c2ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether any of <code class="param">entries</code> has an operand longer than its bound (<span class="tt"><a class="el" href="#a284a187ecf99f1d485953566fcb38f80" title="Whether an operand of an entry is longer than its bound: maxTextLength, or for eq,...">entryTooLong</a></span>).  <br /></td></tr>
 <tr class="memitem:ad3d8a77c5bdaf17164bed6f5b8170946" id="r_ad3d8a77c5bdaf17164bed6f5b8170946"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad3d8a77c5bdaf17164bed6f5b8170946">morph::table::detail::checkColumn</a> (std::string const &amp;columnId, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead)</td></tr>
 <tr class="memdesc:ad3d8a77c5bdaf17164bed6f5b8170946"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks that a column exists and the principal may read it.  <br /></td></tr>
 <tr class="memitem:a722a1d6045d1fdfbecc6b591aea47fdc" id="r_a722a1d6045d1fdfbecc6b591aea47fdc"><td class="memItemLeft">MORPH_API std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a722a1d6045d1fdfbecc6b591aea47fdc">morph::table::detail::orderedColumns</a> (std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::vector&lt; std::string &gt; const &amp;asked)</td></tr>
@@ -299,6 +299,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a2c455cd8e80167bea7ff1e6c5be553cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns of a declared group.  <br /></td></tr>
 <tr class="memitem:a9a6e651ccc2b8833e9e6a4efb1276a6a" id="r_a9a6e651ccc2b8833e9e6a4efb1276a6a"><td class="memItemLeft">MORPH_API <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9a6e651ccc2b8833e9e6a4efb1276a6a">morph::table::detail::unknownGroup</a> (std::string const &amp;groupId)</td></tr>
 <tr class="memdesc:a9a6e651ccc2b8833e9e6a4efb1276a6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">An <span class="tt">UnknownColumn</span> error for a group id no declared group has.  <br /></td></tr>
+<tr class="memitem:afc2d25be7402182c83fd654bba469b8f" id="r_afc2d25be7402182c83fd654bba469b8f"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afc2d25be7402182c83fd654bba469b8f">morph::table::detail::checkFilterBounds</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;filters, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits)</td></tr>
+<tr class="memdesc:afc2d25be7402182c83fd654bba469b8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Refuses filters that hold more than a query may carry, whatever the columns are.  <br /></td></tr>
 <tr class="memitem:a5352f646a6f9ba7319252c7313758749" id="r_a5352f646a6f9ba7319252c7313758749"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5352f646a6f9ba7319252c7313758749">morph::table::detail::checkFilters</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;filters, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
 <tr class="memdesc:a5352f646a6f9ba7319252c7313758749"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks a filter's columns, entry counts and value lengths.  <br /></td></tr>
 <tr class="memitem:a43675cb6cd02e03b4a207626ebfef5d0" id="r_a43675cb6cd02e03b4a207626ebfef5d0"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a43675cb6cd02e03b4a207626ebfef5d0">morph::table::detail::checkDistinct</a> (<a class="el" href="../../d4/d55/structmorph_1_1table_1_1DistinctRequest.html">DistinctRequest</a> &amp;request, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;limits, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
@@ -331,10 +333,16 @@ Functions</h2></td></tr>
 <tr class="memdesc:a6abd55357e2c7486d976995d7e2a201d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Days since 1970-01-01 of a civil date.  <br /></td></tr>
 <tr class="memitem:a06d38e66abf37444cbc103866070452e" id="r_a06d38e66abf37444cbc103866070452e"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a06d38e66abf37444cbc103866070452e">morph::table::detail::isoDate</a> (std::int64_t days)</td></tr>
 <tr class="memdesc:a06d38e66abf37444cbc103866070452e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date as <span class="tt">YYYY-MM-DD</span>.  <br /></td></tr>
+<tr class="memitem:ab7580046b5f537d0f0685d6eaf920a7f" id="r_ab7580046b5f537d0f0685d6eaf920a7f"><td class="memItemLeft">MORPH_API <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab7580046b5f537d0f0685d6eaf920a7f">morph::table::detail::withExactPlaces</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> value)</td></tr>
+<tr class="memdesc:ab7580046b5f537d0f0685d6eaf920a7f"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">value</code> with the fewest decimal places that write it exactly, when they are more than its own.  <br /></td></tr>
 <tr class="memitem:a312e907efdd4f7063ef36d7e9ce37ff5" id="r_a312e907efdd4f7063ef36d7e9ce37ff5"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a312e907efdd4f7063ef36d7e9ce37ff5">morph::table::detail::exactDecimal</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> value)</td></tr>
-<tr class="memdesc:a312e907efdd4f7063ef36d7e9ce37ff5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A decimal written out to every place its value has, when it has finitely many within <span class="tt"><a class="el" href="../../d1/de8/rational_8hpp.html#a9205dc1c167f522dc22f8422c5749a1d" title="Largest decimal precision the type supports: 10^18 is the greatest power of ten that fits in std::int...">math::kMaxDecimalPlaces</a></span>; else to its own places.  <br /></td></tr>
+<tr class="memdesc:a312e907efdd4f7063ef36d7e9ce37ff5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A number as a filter operand that reads back to exactly it (<span class="tt"><a class="el" href="../../d4/d54/sort_8hpp.html#a2500a3799242449bd9c9066851da5c64" title="Parses an exact number&#39;s operand: a decimal (parseDecimal), or numerator/denominator,...">detail::parseExact</a></span>): a decimal with every place its value has, or <span class="tt">numerator/denominator</span> when it has no such decimal.  <br /></td></tr>
 <tr class="memitem:a7cd00db0fe638ec4db4b8ab4c66d45eb" id="r_a7cd00db0fe638ec4db4b8ab4c66d45eb"><td class="memItemLeft">MORPH_API std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a7cd00db0fe638ec4db4b8ab4c66d45eb">morph::table::detail::dayOfSeconds</a> (std::int64_t seconds)</td></tr>
 <tr class="memdesc:a7cd00db0fe638ec4db4b8ab4c66d45eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The day a date-time falls on, in UTC.  <br /></td></tr>
+<tr class="memitem:a831188a40f51adc706ef7ba1f1690fa1" id="r_a831188a40f51adc706ef7ba1f1690fa1"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a831188a40f51adc706ef7ba1f1690fa1">morph::table::detail::dateOperand</a> (std::int64_t days)</td></tr>
+<tr class="memdesc:a831188a40f51adc706ef7ba1f1690fa1"><td class="mdescLeft">&#160;</td><td class="mdescRight">A day as a date filter's operand: ISO text, or the count itself when its year has no four digits.  <br /></td></tr>
+<tr class="memitem:a007416004e72c09ad90aaf9933c85221" id="r_a007416004e72c09ad90aaf9933c85221"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a007416004e72c09ad90aaf9933c85221">morph::table::detail::dateTimeOperand</a> (std::int64_t seconds)</td></tr>
+<tr class="memdesc:a007416004e72c09ad90aaf9933c85221"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date-time as a filter's operand: ISO text, or the count itself when its year has no four digits.  <br /></td></tr>
 <tr class="memitem:ae934eadbfa2e1b0ad6e57d9ee0fda95b" id="r_ae934eadbfa2e1b0ad6e57d9ee0fda95b"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae934eadbfa2e1b0ad6e57d9ee0fda95b">morph::table::detail::isoDateTime</a> (std::int64_t seconds)</td></tr>
 <tr class="memdesc:ae934eadbfa2e1b0ad6e57d9ee0fda95b"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date-time as <span class="tt">YYYY-MM-DDTHH:MM:SSZ</span>.  <br /></td></tr>
 <tr class="memitem:a4ea79ca71a0eb961af72d424321a3dcd" id="r_a4ea79ca71a0eb961af72d424321a3dcd"><td class="memItemLeft">MORPH_API std::pair&lt; std::int64_t, std::int64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4ea79ca71a0eb961af72d424321a3dcd">morph::table::detail::bucketDays</a> (std::int64_t day, <a class="el" href="#abc12c1aa454aa28c9f55398174304973">DateBucket</a> bucket)</td></tr>
@@ -346,8 +354,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a14c509f18efea8be608b86efd612a8b8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Orders two valid cells of one kind, possibly in two columns, as a sort of one column would.  <br /></td></tr>
 <tr class="memitem:a1c122986015ebf92b7351500ddb7d5ff" id="r_a1c122986015ebf92b7351500ddb7d5ff"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html">Measure</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1c122986015ebf92b7351500ddb7d5ff">morph::table::detail::measureOf</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const &amp;cell, <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *units)</td></tr>
 <tr class="memdesc:a1c122986015ebf92b7351500ddb7d5ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell of a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column as a measure: what its key was read from.  <br /></td></tr>
-<tr class="memitem:abe982f9bb708be246ad2eb93809e24fc" id="r_abe982f9bb708be246ad2eb93809e24fc"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/de9/structmorph_1_1table_1_1DistinctValue.html">DistinctValue</a>&#160;</td><td class="memItemRight"><a class="el" href="#abe982f9bb708be246ad2eb93809e24fc">morph::table::detail::describeValue</a> (<a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &amp;snapshot, std::size_t column, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row, <a class="el" href="#abc12c1aa454aa28c9f55398174304973">DateBucket</a> bucket, <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *units=nullptr)</td></tr>
-<tr class="memdesc:abe982f9bb708be246ad2eb93809e24fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">text</span> and <span class="tt">operand</span> of a value: from its first row.  <br /></td></tr>
+<tr class="memitem:a38fa686156e6d3ba8c1f91cc429af4ed" id="r_a38fa686156e6d3ba8c1f91cc429af4ed"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/de9/structmorph_1_1table_1_1DistinctValue.html">DistinctValue</a>&#160;</td><td class="memItemRight"><a class="el" href="#a38fa686156e6d3ba8c1f91cc429af4ed">morph::table::detail::describeValue</a> (<a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &amp;snapshot, std::size_t column, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row, <a class="el" href="#abc12c1aa454aa28c9f55398174304973">DateBucket</a> bucket, <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *units=nullptr, std::int64_t offset=0)</td></tr>
+<tr class="memdesc:a38fa686156e6d3ba8c1f91cc429af4ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">text</span> and <span class="tt">operand</span> of a value: from its first row.  <br /></td></tr>
 <tr class="memitem:a1db8a91cff27920f3069c7136f6d7209" id="r_a1db8a91cff27920f3069c7136f6d7209"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d4/d3e/structmorph_1_1table_1_1DistinctValues.html">DistinctValues</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1db8a91cff27920f3069c7136f6d7209">morph::table::detail::distinctOver</a> (<a class="el" href="../../d1/d9c/structmorph_1_1table_1_1detail_1_1DistinctInput.html">DistinctInput</a> const &amp;input, <a class="el" href="../../d4/d55/structmorph_1_1table_1_1DistinctRequest.html">DistinctRequest</a> const &amp;validated)</td></tr>
 <tr class="memdesc:a1db8a91cff27920f3069c7136f6d7209"><td class="mdescLeft">&#160;</td><td class="mdescRight">The distinct values of one column, or pooled over a group's columns, over the rows <code class="param">input's</code> filter admits: the one core that <span class="tt"><a class="el" href="#adf7cd7f20c8ec15f74b18b18d996abe0" title="The distinct values of one column, or pooled over a declared group&#39;s columns, with their counts,...">distinctValues</a></span>, <span class="tt"><a class="el" href="../../dd/d72/classmorph_1_1table_1_1Engine.html#a2f780d174d199fdac4f27be906f4def3" title="The distinct values of a column over the rows the engine&#39;s other filters leave: client mode&#39;s distinc...">Engine::distinctValues</a></span> and a server's reply share.  <br /></td></tr>
 <tr class="memitem:a44b981c0e3b8f596ac3124ae7d37dc4e" id="r_a44b981c0e3b8f596ac3124ae7d37dc4e"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#a44b981c0e3b8f596ac3124ae7d37dc4e">morph::table::detail::withoutOwnFilter</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> &amp;filters, <a class="el" href="../../d4/d55/structmorph_1_1table_1_1DistinctRequest.html">DistinctRequest</a> const &amp;request)</td></tr>
@@ -420,7 +428,7 @@ Variables</h2></td></tr>
 
 <p>The source row of a key, or nothing when the snapshot has no row with that key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00585">585</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -446,7 +454,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01030">1030</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01062">1062</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +480,7 @@ template&lt;typename V&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01081">1081</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01113">1113</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -498,7 +506,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01185">1185</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01217">1217</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -524,7 +532,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01235">1235</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01267">1267</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -593,7 +601,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -627,7 +635,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01600">1600</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01632">1632</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -661,7 +669,7 @@ template&lt;typename Row&gt; </div>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01625">1625</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01657">1657</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -705,8 +713,8 @@ template&lt;typename Row&gt; </div>
 
 </div>
 </div>
-<a id="a5e227721ad896ca2edab3090b8257c4e" name="a5e227721ad896ca2edab3090b8257c4e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a5e227721ad896ca2edab3090b8257c4e">&#9670;&#160;</a></span>entryTooLong()</h2>
+<a id="a284a187ecf99f1d485953566fcb38f80" name="a284a187ecf99f1d485953566fcb38f80"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a284a187ecf99f1d485953566fcb38f80">&#9670;&#160;</a></span>entryTooLong()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -722,7 +730,7 @@ template&lt;typename Row&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>max</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>limits</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -732,11 +740,11 @@ template&lt;typename Row&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Whether any operand of an entry is longer than <code class="param">max</code> bytes. </p>
+<p>Whether an operand of an entry is longer than its bound: <span class="tt">maxTextLength</span>, or for <span class="tt">eq</span>, <span class="tt">ne</span> and <span class="tt">oneOf</span>, which may hold a cell's own text, <span class="tt">maxQuerySetBytes</span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">entry</td><td>The entry. </td></tr>
-    <tr><td class="paramname">max</td><td>The bound. </td></tr>
+    <tr><td class="paramname">limits</td><td>The bounds. </td></tr>
   </table>
   </dd>
 </dl>
@@ -744,8 +752,8 @@ template&lt;typename Row&gt; </div>
 
 </div>
 </div>
-<a id="a875cc83166a1053585ffaf993bc3ee56" name="a875cc83166a1053585ffaf993bc3ee56"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a875cc83166a1053585ffaf993bc3ee56">&#9670;&#160;</a></span>anyTooLong()</h2>
+<a id="a386058b178581ef136c520210387c2ad" name="a386058b178581ef136c520210387c2ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a386058b178581ef136c520210387c2ad">&#9670;&#160;</a></span>anyTooLong()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -761,7 +769,7 @@ template&lt;typename Row&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>max</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>limits</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -771,17 +779,17 @@ template&lt;typename Row&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Whether any of <code class="param">entries</code> has an operand longer than <code class="param">max</code> bytes. </p>
+<p>Whether any of <code class="param">entries</code> has an operand longer than its bound (<span class="tt">entryTooLong</span>). </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">entries</td><td>The entries. </td></tr>
-    <tr><td class="paramname">max</td><td>The bound. </td></tr>
+    <tr><td class="paramname">limits</td><td>The bounds. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when one has. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -939,6 +947,45 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The error, naming the id. </dd></dl>
+
+</div>
+</div>
+<a id="afc2d25be7402182c83fd654bba469b8f" name="afc2d25be7402182c83fd654bba469b8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afc2d25be7402182c83fd654bba469b8f">&#9670;&#160;</a></span>checkFilterBounds()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; TableError &gt; morph::table::detail::checkFilterBounds </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>filters</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html">QueryLimits</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>limits</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Refuses filters that hold more than a query may carry, whatever the columns are. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">filters</td><td>The filters. </td></tr>
+    <tr><td class="paramname">limits</td><td>The bounds: entries, set values and bytes, of one filter and of all. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Why, or nothing. </dd></dl>
 
 </div>
 </div>
@@ -1253,7 +1300,7 @@ template&lt;typename Row&gt; </div>
 </div><div class="memdoc">
 
 <p>The levels <code class="param">query</code> needs: <span class="tt">order</span> for the columns it sorts and filters, <span class="tt">display</span> for the columns it names. </p>
-<p><span class="tt">order</span> is the levels of the columns <span class="tt">apply</span> builds keys for: every sort key's column, and the columns the compiled filter reads. The filter is compiled here as <span class="tt">apply</span> compiles it, so a filtered column without an entry, a group without an <span class="tt">include</span> entry, and a group's column on which none of its entries compiles add nothing: a filter that reads no cell of a level does not need it. A filter that does not compile adds nothing either, since <span class="tt">apply</span> refuses the query; a group filter naming a declared group is compiled through <code class="param">groups</code>. A <span class="tt">distinct</span> request adds the level of the column, or of every column of the group, it lists, which is read for every candidate row. <span class="tt">display</span> is the levels of <span class="tt">query.columns</span>, or of every column <code class="param">mayRead</code> allows when <span class="tt">columns</span> is absent: a caller that does not say what it shows is taken to show everything. Both are sorted, without duplicates, and never hold the base level; a level may be in both. No row is read. Called on the query <span class="tt">validate</span> returned; a name that is no column is skipped. </p><dl class="params"><dt>Parameters</dt><dd>
+<p><span class="tt">order</span> is the levels of the columns <span class="tt">apply</span> builds keys for: every sort key's column, and the columns the compiled filter reads. The filter is compiled here as <span class="tt">apply</span> compiles it, so a filtered column without an entry, a group without an <span class="tt">include</span> entry, and a group's column on which none of its entries compiles add nothing: a filter that reads no cell of a level does not need it. A filter that does not compile adds nothing either, since <span class="tt">apply</span> refuses the query; a group filter naming a declared group is compiled through <code class="param">groups</code>. A <span class="tt">distinct</span> request reads every filter but its own (<span class="tt">detail::withoutOwnFilter</span>), and adds the level of the column, or of every column of the group, it lists, which is read for every candidate row. <span class="tt">display</span> is the levels of <span class="tt">query.columns</span>, or of every column <code class="param">mayRead</code> allows when <span class="tt">columns</span> is absent: a caller that does not say what it shows is taken to show everything. Both are sorted, without duplicates, and never hold the base level; a level may be in both. No row is read. Called on the query <span class="tt">validate</span> returned; a name that is no column is skipped. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">query</td><td>The validated query. </td></tr>
     <tr><td class="paramname">columns</td><td>The table's columns. </td></tr>
@@ -1692,7 +1739,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The date. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00748">748</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00764">764</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1728,7 +1775,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The days. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00755">755</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00771">771</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1766,6 +1813,40 @@ template&lt;typename Row&gt; </div>
 
 </div>
 </div>
+<a id="ab7580046b5f537d0f0685d6eaf920a7f" name="ab7580046b5f537d0f0685d6eaf920a7f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab7580046b5f537d0f0685d6eaf920a7f">&#9670;&#160;</a></span>withExactPlaces()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API math::Rational morph::table::detail::withExactPlaces </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a></td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p><code class="param">value</code> with the fewest decimal places that write it exactly, when they are more than its own. </p>
+<p>A product or quotient carries the places of its operands, which can be fewer than its value needs. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>It, with at least its own places; unchanged when no <span class="tt">math::kMaxDecimalPlaces</span> places write it. </dd></dl>
+
+</div>
+</div>
 <a id="a312e907efdd4f7063ef36d7e9ce37ff5" name="a312e907efdd4f7063ef36d7e9ce37ff5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a312e907efdd4f7063ef36d7e9ce37ff5">&#9670;&#160;</a></span>exactDecimal()</h2>
 
@@ -1789,14 +1870,14 @@ template&lt;typename Row&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>A decimal written out to every place its value has, when it has finitely many within <span class="tt">math::kMaxDecimalPlaces</span>; else to its own places. </p>
-<p>The text a filter operand takes, so that the exact comparison it feeds matches the value it came from: a product or quotient can carry fewer places than its value needs. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>A number as a filter operand that reads back to exactly it (<span class="tt">detail::parseExact</span>): a decimal with every place its value has, or <span class="tt">numerator/denominator</span> when it has no such decimal. </p>
+<dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The value. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Its decimal text. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Its text. </dd></dl>
 
 </div>
 </div>
@@ -1831,6 +1912,74 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Days since 1970-01-01. </dd></dl>
+
+</div>
+</div>
+<a id="a831188a40f51adc706ef7ba1f1690fa1" name="a831188a40f51adc706ef7ba1f1690fa1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a831188a40f51adc706ef7ba1f1690fa1">&#9670;&#160;</a></span>dateOperand()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::table::detail::dateOperand </td>
+          <td>(</td>
+          <td class="paramtype">std::int64_t</td>          <td class="paramname"><span class="paramname"><em>days</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A day as a date filter's operand: ISO text, or the count itself when its year has no four digits. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">days</td><td>Days since 1970-01-01. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text, which <span class="tt">parseOperand</span> reads back. </dd></dl>
+
+</div>
+</div>
+<a id="a007416004e72c09ad90aaf9933c85221" name="a007416004e72c09ad90aaf9933c85221"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a007416004e72c09ad90aaf9933c85221">&#9670;&#160;</a></span>dateTimeOperand()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::table::detail::dateTimeOperand </td>
+          <td>(</td>
+          <td class="paramtype">std::int64_t</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A date-time as a filter's operand: ISO text, or the count itself when its year has no four digits. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">seconds</td><td>Seconds since 1970-01-01T00:00:00Z. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text, which <span class="tt">parseOperand</span> reads back. </dd></dl>
 
 </div>
 </div>
@@ -1962,7 +2111,7 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00811">811</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2056,8 +2205,8 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
 
 </div>
 </div>
-<a id="abe982f9bb708be246ad2eb93809e24fc" name="abe982f9bb708be246ad2eb93809e24fc"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#abe982f9bb708be246ad2eb93809e24fc">&#9670;&#160;</a></span>describeValue()</h2>
+<a id="a38fa686156e6d3ba8c1f91cc429af4ed" name="a38fa686156e6d3ba8c1f91cc429af4ed"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a38fa686156e6d3ba8c1f91cc429af4ed">&#9670;&#160;</a></span>describeValue()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2098,7 +2247,12 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *</td>          <td class="paramname"><span class="paramname"><em>units</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const *</td>          <td class="paramname"><span class="paramname"><em>units</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::int64_t</td>          <td class="paramname"><span class="paramname"><em>offset</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -2118,6 +2272,7 @@ template&lt;typename Key, typename Hash = std::hash&lt;Key&gt;&gt; </div>
     <tr><td class="paramname">row</td><td>The value's first row. </td></tr>
     <tr><td class="paramname">bucket</td><td>The request's bucket. </td></tr>
     <tr><td class="paramname">units</td><td>The registry a <span class="tt">Measure</span> column's keys were built with. </td></tr>
+    <tr><td class="paramname">offset</td><td>The request's zone in seconds east of UTC, for a bucket of a <span class="tt">DateTime</span> column. </td></tr>
   </table>
   </dd>
 </dl>
@@ -2392,7 +2547,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The groups; none when the row type declares none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01050">1050</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01082">1082</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2430,7 +2585,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01087">1087</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01119">1119</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2474,7 +2629,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell: an <span class="tt">int64</span>, or text that an integer column reads as invalid when no <span class="tt">int64</span> holds the value (rather than a wrapped negative number). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01119">1119</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01151">1151</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2518,7 +2673,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01134">1134</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01166">1166</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2567,7 +2722,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell; a <span class="tt">MeasureValue</span> whose id <code class="param">units</code> does not hold is a measure of <span class="tt">kUnknownUnit</span>, an invalid cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01155">1155</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01187">1187</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2605,7 +2760,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The readers. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01191">1191</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01223">1223</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2649,7 +2804,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01206">1206</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01238">1238</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2704,7 +2859,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The refused levels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01439">1439</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01471">1471</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2765,7 +2920,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The levels, sorted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01458">1458</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01490">1490</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2844,7 +2999,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The page, or the typed error the client shows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01490">1490</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01522">1522</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2893,7 +3048,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when it is left out. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02544">2544</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02574">2574</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -2920,7 +3075,7 @@ template&lt;typename T&gt; </div>
 
 <p>What a view-row table holds for a source row that is not in the view. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00572">572</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00588">588</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

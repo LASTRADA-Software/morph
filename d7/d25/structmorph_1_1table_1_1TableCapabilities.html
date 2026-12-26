@@ -139,11 +139,19 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a56f8d05cbbb2133cf881fe936594fccc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Distinct values of a column.  <br /></td></tr>
 <tr class="memitem:a1c684421acf56e7877acfde21c899a26" id="r_a1c684421acf56e7877acfde21c899a26"><td class="memItemLeft">std::uint32_t&#160;</td><td class="memItemRight"><a class="el" href="#a1c684421acf56e7877acfde21c899a26">maxSortKeys</a> = 8</td></tr>
 <tr class="memdesc:a1c684421acf56e7877acfde21c899a26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sort keys a query may hold.  <br /></td></tr>
+<tr class="memitem:a98239d6a000992017cfa34e5c8cdb46d" id="r_a98239d6a000992017cfa34e5c8cdb46d"><td class="memItemLeft">std::optional&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a98239d6a000992017cfa34e5c8cdb46d">maxLimit</a></td></tr>
+<tr class="memdesc:a98239d6a000992017cfa34e5c8cdb46d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows a page may ask for, when the table's bound is below <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html" title="The bounds a server applies to every TableQuery, an untrusted body.">QueryLimits</a>{}</span>'s; so are the three below.  <br /></td></tr>
+<tr class="memitem:a245ed548e0752045c6d4932762738ab8" id="r_a245ed548e0752045c6d4932762738ab8"><td class="memItemLeft">std::optional&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a245ed548e0752045c6d4932762738ab8">maxColumns</a></td></tr>
+<tr class="memdesc:a245ed548e0752045c6d4932762738ab8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Columns a query may name.  <br /></td></tr>
+<tr class="memitem:a226c2029b13d513128182531c073cc39" id="r_a226c2029b13d513128182531c073cc39"><td class="memItemLeft">std::optional&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a226c2029b13d513128182531c073cc39">maxKeys</a></td></tr>
+<tr class="memdesc:a226c2029b13d513128182531c073cc39"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keys a keyed query may name.  <br /></td></tr>
+<tr class="memitem:a167c53fda6dc68d64a3e7077fd360c3e" id="r_a167c53fda6dc68d64a3e7077fd360c3e"><td class="memItemLeft">std::optional&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a167c53fda6dc68d64a3e7077fd360c3e">maxRetained</a></td></tr>
+<tr class="memdesc:a167c53fda6dc68d64a3e7077fd360c3e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows a query may retain.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What the server offers on a table beyond paging, sorting and filtering. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="af89447a1ca51b272775536cad9a676e0" name="af89447a1ca51b272775536cad9a676e0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af89447a1ca51b272775536cad9a676e0">&#9670;&#160;</a></span>operator==()</h2>
@@ -194,7 +202,7 @@ Public Attributes</h2></td></tr>
 
 <p>Keyed queries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00221">221</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00220">220</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +220,7 @@ Public Attributes</h2></td></tr>
 
 <p>Distinct values of a column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +238,79 @@ Public Attributes</h2></td></tr>
 
 <p>Sort keys a query may hold. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00224">224</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a98239d6a000992017cfa34e5c8cdb46d" name="a98239d6a000992017cfa34e5c8cdb46d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a98239d6a000992017cfa34e5c8cdb46d">&#9670;&#160;</a></span>maxLimit</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint32_t&gt; morph::table::TableCapabilities::maxLimit</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Rows a page may ask for, when the table's bound is below <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html" title="The bounds a server applies to every TableQuery, an untrusted body.">QueryLimits</a>{}</span>'s; so are the three below. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a245ed548e0752045c6d4932762738ab8" name="a245ed548e0752045c6d4932762738ab8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a245ed548e0752045c6d4932762738ab8">&#9670;&#160;</a></span>maxColumns</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint32_t&gt; morph::table::TableCapabilities::maxColumns</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Columns a query may name. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a226c2029b13d513128182531c073cc39" name="a226c2029b13d513128182531c073cc39"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a226c2029b13d513128182531c073cc39">&#9670;&#160;</a></span>maxKeys</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint32_t&gt; morph::table::TableCapabilities::maxKeys</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Keys a keyed query may name. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a167c53fda6dc68d64a3e7077fd360c3e" name="a167c53fda6dc68d64a3e7077fd360c3e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a167c53fda6dc68d64a3e7077fd360c3e">&#9670;&#160;</a></span>maxRetained</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint32_t&gt; morph::table::TableCapabilities::maxRetained</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Rows a query may retain. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

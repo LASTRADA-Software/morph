@@ -143,6 +143,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:af6a11c8333bd7f56121840635ba560c3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column extents of the table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> mounted last, for tests.  <br /></td></tr>
 <tr class="memitem:a23b1d4173f82e783b38ac19930736743" id="r_a23b1d4173f82e783b38ac19930736743"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a23b1d4173f82e783b38ac19930736743">focus</a> (std::string_view focusId)</td></tr>
 <tr class="memdesc:a23b1d4173f82e783b38ac19930736743"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves keyboard focus to the mounted widget whose <span class="tt">focusId</span> is <code class="param">focusId</code>.  <br /></td></tr>
+<tr class="memitem:a1a890e53e626dc154a9d1826ceee022d" id="r_a1a890e53e626dc154a9d1826ceee022d"><td class="memItemLeft"><a id="a1a890e53e626dc154a9d1826ceee022d" name="a1a890e53e626dc154a9d1826ceee022d"></a>
+void&#160;</td><td class="memItemRight"><b>focusAgain</b> ()</td></tr>
+<tr class="memdesc:a1a890e53e626dc154a9d1826ceee022d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives the focus again to the <span class="tt">autofocus</span> widget the last pass gave it to: for a mount into a container that was not shown yet, once it is. Does nothing when there was none, or it is gone. <br /></td></tr>
 <tr class="memitem:a8ee6225b66d3e576efd804ce0216a21e" id="r_a8ee6225b66d3e576efd804ce0216a21e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8ee6225b66d3e576efd804ce0216a21e">placeCursor</a> (std::string_view focusId, std::size_t offset)</td></tr>
 <tr class="memdesc:a8ee6225b66d3e576efd804ce0216a21e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves the text cursor of the mounted text input whose <span class="tt">focusId</span> is <code class="param">focusId</code> to <code class="param">offset</code>, focuses it and asks it to reveal the cursor's line.  <br /></td></tr>
 </table>
@@ -150,7 +153,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Builds widgets for nodes and wires their props and callbacks. </p>
 <p>One per <span class="tt"><a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html" title="A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current.">Mounted</a></span>. It must outlive every scope it mounted into: a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a>, <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a>, <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a>, <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a> binding calls back into it to mount content later. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00471">471</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00470">470</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a182ae17e8bb16fecf23e99ef54735ebe" name="a182ae17e8bb16fecf23e99ef54735ebe"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a182ae17e8bb16fecf23e99ef54735ebe">&#9670;&#160;</a></span>Mounter()</h2>
@@ -186,7 +189,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00475">475</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00474">474</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -333,7 +336,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node's widget, or null for a null node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00509">509</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00508">508</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,7 +366,7 @@ Public Member Functions</h2></td></tr>
 <p>What the mount did to the rows of its source tables. </p>
 <dl class="section return"><dt>Returns</dt><dd>The counters. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00514">514</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,7 +396,7 @@ Public Member Functions</h2></td></tr>
 <p>The column extents of the table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> mounted last, for tests. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, or null when no such table is mounted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00519">519</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00518">518</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>

@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d29/section
 <div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>                      <span class="stringliteral">&quot;SectionSet::set&lt;&gt;: the field&#39;s action is not a section of this group&quot;</span>);</div>
 <div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>        note(<span class="stringliteral">&quot;SectionSet::set&quot;</span>);</div>
 <div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>        std::get&lt;A&gt;(_drafts).*FieldPtr = std::move(value);</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="../../d5/d92/structmorph_1_1model_1_1ActionValidator.html#a3741692227c70903fcc7fa93011f636d">::morph::model::ActionValidator&lt;A&gt;::ready</a>(std::get&lt;A&gt;(_drafts))) {</div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>        <span class="keywordflow">if</span> (::morph::model::detail::readyWhenPrepared(std::get&lt;A&gt;(_drafts))) {</div>
 <div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>            fire&lt;A&gt;(std::get&lt;A&gt;(_drafts));</div>
 <div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>        }</div>
 <div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>    }</div>
@@ -445,49 +445,50 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d29/section
 <div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span>                      this-&gt;<span class="keyword">template</span> captureResult&lt;A&gt;(submitted, result);</div>
 <div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span>                  })</div>
 <div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span>            .onError(_callbacks, [<span class="keyword">this</span>](<span class="keyword">const</span> std::exception_ptr&amp; err) {</div>
-<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>                <span class="keywordflow">if</span> (_onError) {</div>
-<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>                    _onError(err);</div>
-<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span>                    logUnhandledError(::morph::model::ActionTraits&lt;A&gt;::typeId(), err);</div>
-<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>                }</div>
-<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>            });</div>
-<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>    }</div>
-<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span><span class="comment"></span> </div>
-<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span><span class="comment">    /// @brief Checks, in a debug build, that @p site runs on the handler&#39;s owner.</span></div>
-<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span><span class="comment">    /// @param site Name of the calling body.</span></div>
-<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>    <span class="keywordtype">void</span> note(<span class="keywordtype">char</span> <span class="keyword">const</span>* site) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
-<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>        ::morph::exec::detail::noteOwner(site, _handler.owner().coreExecutor(), _handler.onOwner());</div>
-<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>    }</div>
-<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span> </div>
-<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>    ::morph::bridge::BridgeHandler&lt;Model&gt;&amp; _handler;</div>
-<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>    std::function&lt;void(std::exception_ptr)&gt; _onError;</div>
-<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>    <span class="comment">// Touched only on the handler&#39;s owner: by set/reset/draft/resolved, and by</span></div>
-<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span>    <span class="comment">// a dispatch&#39;s continuation, delivered on the handler&#39;s `guiExec` — the</span></div>
-<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>    <span class="comment">// owner.</span></div>
-<div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span>    std::tuple&lt;<span class="keyword">typename</span> Sections::action...&gt; _drafts{};</div>
-<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>    std::unordered_map&lt;std::string, std::string&gt; _resolvedValues;</div>
-<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>    <span class="comment">// Declared last, so it is the first member destroyed: every gated callback</span></div>
-<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>    <span class="comment">// is stopped before the state those callbacks touch goes away.</span></div>
-<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>    ::morph::async::CallbackScope _callbacks;</div>
-<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>};</div>
+<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>                <span class="comment">// A copy: the callback may destroy this set, and with it the function it runs from.</span></div>
+<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>                <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> report = _onError) {</div>
+<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span>                    report(err);</div>
+<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>                    logUnhandledError(::morph::model::ActionTraits&lt;A&gt;::typeId(), err);</div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>                }</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>            });</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>    }</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span><span class="comment"></span> </div>
+<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span><span class="comment">    /// @brief Checks, in a debug build, that @p site runs on the handler&#39;s owner.</span></div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span><span class="comment">    /// @param site Name of the calling body.</span></div>
+<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>    <span class="keywordtype">void</span> note(<span class="keywordtype">char</span> <span class="keyword">const</span>* site) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
+<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>        ::morph::exec::detail::noteOwner(site, _handler.owner().coreExecutor(), _handler.onOwner());</div>
+<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span>    }</div>
+<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span> </div>
+<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>    ::morph::bridge::BridgeHandler&lt;Model&gt;&amp; _handler;</div>
+<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>    std::function&lt;void(std::exception_ptr)&gt; _onError;</div>
+<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span>    <span class="comment">// Touched only on the handler&#39;s owner: by set/reset/draft/resolved, and by</span></div>
+<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>    <span class="comment">// a dispatch&#39;s continuation, delivered on the handler&#39;s `guiExec` — the</span></div>
+<div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span>    <span class="comment">// owner.</span></div>
+<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>    std::tuple&lt;<span class="keyword">typename</span> Sections::action...&gt; _drafts{};</div>
+<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>    std::unordered_map&lt;std::string, std::string&gt; _resolvedValues;</div>
+<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>    <span class="comment">// Declared last, so it is the first member destroyed: every gated callback</span></div>
+<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>    <span class="comment">// is stopped before the state those callbacks touch goes away.</span></div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>    ::morph::async::CallbackScope _callbacks;</div>
+<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>};</div>
 </div>
-<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span> </div>
-<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>}  <span class="comment">// namespace morph::forms</span></div>
-<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span> </div>
-<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span><span class="comment">// clang-format off -- public macro surface; see CONTRIBUTING.md, &quot;Formatting/linting&quot;.</span></div>
-<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span><span class="comment">// NOLINTBEGIN(cppcoreguidelines-macro-usage) — registration macro is the intended public API</span><span class="comment"></span></div>
-<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span><span class="comment">/// @brief Specialises `morph::forms::SectionGroupTraits&lt;G&gt;` with the string type-id @p NAME.</span></div>
-<div class="foldopen" id="foldopen00338" data-start="" data-end="">
-<div class="line"><a id="l00338" name="l00338"></a><span class="lineno"><a class="line" href="../../d0/d29/sections_8hpp.html#a18df6c7cd732da20bd31620fd11d3fe4">  338</a></span><span class="preprocessor">#define BRIDGE_REGISTER_SECTION_GROUP(G, NAME)                               \</span></div>
-<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span><span class="preprocessor">    template &lt;&gt;                                                              \</span></div>
-<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span><span class="preprocessor">    struct morph::forms::SectionGroupTraits&lt;G&gt; {                             \</span></div>
-<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span><span class="preprocessor">        static constexpr std::string_view typeId() noexcept { return NAME; } \</span></div>
-<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span><span class="preprocessor">    };</span></div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span> </div>
+<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>}  <span class="comment">// namespace morph::forms</span></div>
+<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span> </div>
+<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span><span class="comment">// clang-format off -- public macro surface; see CONTRIBUTING.md, &quot;Formatting/linting&quot;.</span></div>
+<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span><span class="comment">// NOLINTBEGIN(cppcoreguidelines-macro-usage) — registration macro is the intended public API</span><span class="comment"></span></div>
+<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span><span class="comment">/// @brief Specialises `morph::forms::SectionGroupTraits&lt;G&gt;` with the string type-id @p NAME.</span></div>
+<div class="foldopen" id="foldopen00339" data-start="" data-end="">
+<div class="line"><a id="l00339" name="l00339"></a><span class="lineno"><a class="line" href="../../d0/d29/sections_8hpp.html#a18df6c7cd732da20bd31620fd11d3fe4">  339</a></span><span class="preprocessor">#define BRIDGE_REGISTER_SECTION_GROUP(G, NAME)                               \</span></div>
+<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span><span class="preprocessor">    template &lt;&gt;                                                              \</span></div>
+<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span><span class="preprocessor">    struct morph::forms::SectionGroupTraits&lt;G&gt; {                             \</span></div>
+<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span><span class="preprocessor">        static constexpr std::string_view typeId() noexcept { return NAME; } \</span></div>
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span><span class="preprocessor">    };</span></div>
 </div>
-<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span><span class="comment">// clang-format on</span></div>
-<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span><span class="comment">// NOLINTEND(cppcoreguidelines-macro-usage)</span></div>
+<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span><span class="comment">// clang-format on</span></div>
+<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span><span class="comment">// NOLINTEND(cppcoreguidelines-macro-usage)</span></div>
 <div class="ttc" id="achoice_8hpp_html_ab910f400a845e37456104830038b5c88"><div class="ttname"><a href="../../d1/d8b/choice_8hpp.html#ab910f400a845e37456104830038b5c88">morph::forms::FixedString</a></div><div class="ttdeci">::morph::detail::FixedString&lt; N &gt; FixedString</div><div class="ttdoc">A structural, NTTP-capable compile-time string (for naming the options action and its value/label res...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/d8b/choice_8hpp_source.html#l00065">choice.hpp:65</a></div></div>
-<div class="ttc" id="aclassmorph_1_1bridge_1_1BridgeHandler_html"><div class="ttname"><a href="../../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html">morph::bridge::BridgeHandler</a></div><div class="ttdoc">RAII wrapper that binds a single model type to a Bridge.</div><div class="ttdef"><b>Definition</b> <a href="../../d6/d1e/bridge_8hpp_source.html#l02754">bridge.hpp:2754</a></div></div>
+<div class="ttc" id="aclassmorph_1_1bridge_1_1BridgeHandler_html"><div class="ttname"><a href="../../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html">morph::bridge::BridgeHandler</a></div><div class="ttdoc">RAII wrapper that binds a single model type to a Bridge.</div><div class="ttdef"><b>Definition</b> <a href="../../d6/d1e/bridge_8hpp_source.html#l02887">bridge.hpp:2887</a></div></div>
 <div class="ttc" id="aclassmorph_1_1forms_1_1SectionSet_html"><div class="ttname"><a href="../../d4/ddc/classmorph_1_1forms_1_1SectionSet.html">morph::forms::SectionSet</a></div><div class="ttdoc">Drives N independently editable action drafts on one screen.</div><div class="ttdef"><b>Definition</b> <a href="#l00134">sections.hpp:134</a></div></div>
 <div class="ttc" id="aclassmorph_1_1forms_1_1SectionSet_html_a00bec9b9461f037793c755344651659d"><div class="ttname"><a href="../../d4/ddc/classmorph_1_1forms_1_1SectionSet.html#a00bec9b9461f037793c755344651659d">morph::forms::SectionSet::reset</a></div><div class="ttdeci">void reset()</div><div class="ttdoc">Clears one section&#39;s draft back to a default-constructed action.</div><div class="ttdef"><b>Definition</b> <a href="#l00207">sections.hpp:207</a></div></div>
 <div class="ttc" id="aclassmorph_1_1forms_1_1SectionSet_html_a17566554ed5683362f819b302f2a753f"><div class="ttname"><a href="../../d4/ddc/classmorph_1_1forms_1_1SectionSet.html#a17566554ed5683362f819b302f2a753f">morph::forms::SectionSet::draft</a></div><div class="ttdeci">A draft() const</div><div class="ttdoc">Snapshots one section&#39;s current draft.</div><div class="ttdef"><b>Definition</b> <a href="#l00220">sections.hpp:220</a></div></div>
@@ -507,8 +508,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d29/section
 <div class="ttc" id="astructmorph_1_1forms_1_1Section_html_a301aff5bc7f6a659928a6792f9c43fee"><div class="ttname"><a href="../../dc/df1/structmorph_1_1forms_1_1Section.html#a301aff5bc7f6a659928a6792f9c43fee">morph::forms::Section::binds</a></div><div class="ttdeci">std::tuple&lt; Binds... &gt; binds</div><div class="ttdoc">Tuple of this section&#39;s Bind&lt;...&gt; prefill declarations (possibly empty).</div><div class="ttdef"><b>Definition</b> <a href="#l00052">sections.hpp:52</a></div></div>
 <div class="ttc" id="astructmorph_1_1forms_1_1Section_html_a8222a25c37b58b6ce78a264d5ae67d58"><div class="ttname"><a href="../../dc/df1/structmorph_1_1forms_1_1Section.html#a8222a25c37b58b6ce78a264d5ae67d58">morph::forms::Section::action</a></div><div class="ttdeci">Action action</div><div class="ttdoc">The section&#39;s action type.</div><div class="ttdef"><b>Definition</b> <a href="#l00049">sections.hpp:49</a></div></div>
 <div class="ttc" id="astructmorph_1_1forms_1_1Section_html_ad202e4ac0b2488258b12c35d9be33cfc"><div class="ttname"><a href="../../dc/df1/structmorph_1_1forms_1_1Section.html#ad202e4ac0b2488258b12c35d9be33cfc">morph::forms::Section::title</a></div><div class="ttdeci">static constexpr std::string_view title() noexcept</div><div class="ttdoc">The section&#39;s display title.</div><div class="ttdef"><b>Definition</b> <a href="#l00056">sections.hpp:56</a></div></div>
-<div class="ttc" id="astructmorph_1_1model_1_1ActionTraits_html"><div class="ttname"><a href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">morph::model::ActionTraits</a></div><div class="ttdoc">Traits specialisation that maps an action type to its id, JSON codec, and result type.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00055">registry.hpp:55</a></div></div>
-<div class="ttc" id="astructmorph_1_1model_1_1ActionValidator_html_a3741692227c70903fcc7fa93011f636d"><div class="ttname"><a href="../../d5/d92/structmorph_1_1model_1_1ActionValidator.html#a3741692227c70903fcc7fa93011f636d">morph::model::ActionValidator::ready</a></div><div class="ttdeci">static constexpr bool ready(const Action &amp;action)</div><div class="ttdoc">Returns true if the action is in a state that should be executed.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00273">registry.hpp:273</a></div></div>
+<div class="ttc" id="astructmorph_1_1model_1_1ActionTraits_html"><div class="ttname"><a href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">morph::model::ActionTraits</a></div><div class="ttdoc">Traits specialisation that maps an action type to its id, JSON codec, and result type.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00058">registry.hpp:58</a></div></div>
 <div class="ttc" id="aview_8hpp_html_a27496baa3be32dfe93ae53501e082f6f"><div class="ttname"><a href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">morph::ui::Action</a></div><div class="ttdeci">std::function&lt; void()&gt; Action</div><div class="ttdoc">A widget event handler taking no arguments.</div><div class="ttdef"><b>Definition</b> <a href="../../d8/d11/view_8hpp_source.html#l00043">view.hpp:43</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->

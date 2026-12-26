@@ -136,6 +136,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aac6e9e170df9cf61e84d59f04bfdb408"><td class="mdescLeft">&#160;</td><td class="mdescRight">The schema's top-level <span class="tt"><a class="el" href="#aac6e9e170df9cf61e84d59f04bfdb408" title="The schema&#39;s top-level title, or the action type.">title</a></span>, or the action type.  <br /></td></tr>
 <tr class="memitem:a36e57219bdfcb917c963c16838739ac3" id="r_a36e57219bdfcb917c963c16838739ac3"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html">FieldSpec</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a36e57219bdfcb917c963c16838739ac3">fields</a> () const noexcept</td></tr>
 <tr class="memdesc:a36e57219bdfcb917c963c16838739ac3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The top-level fields, in <span class="tt">x-order</span>.  <br /></td></tr>
+<tr class="memitem:a8b274740c183ab19cda9c1459fc4e90e" id="r_a8b274740c183ab19cda9c1459fc4e90e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8b274740c183ab19cda9c1459fc4e90e">boundValues</a> (std::size_t bytes) noexcept</td></tr>
+<tr class="memdesc:a8b274740c183ab19cda9c1459fc4e90e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bounds the JSON of every top-level field's value (<span class="tt"><a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a8a4937c9968ffa5b8d419fd30fa77935" title="The longest JSON the field&#39;s value may have, in bytes; 0 for no bound.">FieldSpec::maxValueBytes</a></span>).  <br /></td></tr>
 <tr class="memitem:a2d9cb8fa07eb107ace145bd37e734c60" id="r_a2d9cb8fa07eb107ace145bd37e734c60"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d7/d43/structmorph_1_1forms_1_1FieldGroupSpec.html">FieldGroupSpec</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2d9cb8fa07eb107ace145bd37e734c60">groups</a> () const noexcept</td></tr>
 <tr class="memdesc:a2d9cb8fa07eb107ace145bd37e734c60"><td class="mdescLeft">&#160;</td><td class="mdescRight">The layout groups: the declared <span class="tt">x-layout</span> groups, then an implicit group of the fields none names; without <span class="tt">x-layout</span>, one implicit group of every field.  <br /></td></tr>
 <tr class="memitem:ac5d06ea7924f21acd2783d0cf48fa406" id="r_ac5d06ea7924f21acd2783d0cf48fa406"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d8/d29/classmorph_1_1forms_1_1RuleExpr.html">RuleExpr</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac5d06ea7924f21acd2783d0cf48fa406">rules</a> () const noexcept</td></tr>
@@ -157,7 +159,7 @@ Static Public Member Functions</h2></td></tr>
 <div class="textblock"><p>The immutable runtime model of one action's form. </p>
 <p>Built from schema JSON by <span class="tt"><a class="el" href="#a3644c120057c68ee59058adad6dfedb1" title="Reads a schema document, with the overlays a document or an application states for its fields.">fromSchema</a></span>; <span class="tt"><a class="el" href="#af48a034f23ba462c79d6cf9fff882f83" title="The model of a registered action&#39;s own form: fromSchema over ActionTraits&lt;A&gt;::typeId() and schemaJson...">forAction</a>&lt;A&gt;()</span> (which the typed facade <span class="tt"><a class="el" href="../../da/ded/classmorph_1_1forms_1_1Form.html" title="A form over action A: a FormSession built from schemaJson&lt;A&gt;(), submitting through a BridgeHandler,...">Form</a>&lt;A&gt;</span> uses) reads <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a25cc82b6b279223af29633fa946095ca" title="Generates the JSON Schema for action type A, ready for a client-side form renderer.">schemaJson</a>&lt;A&gt;()</span> through the same reader, so a typed and a runtime form of one action are the same model. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00835">835</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00855">855</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a3644c120057c68ee59058adad6dfedb1" name="a3644c120057c68ee59058adad6dfedb1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3644c120057c68ee59058adad6dfedb1">&#9670;&#160;</a></span>fromSchema()</h2>
@@ -202,7 +204,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The model, or the error naming where the document is malformed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00848">848</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00868">868</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +240,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The model. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00908">908</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00928">928</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -312,7 +314,7 @@ template&lt;class A&gt; </div>
 <p>The action type the form submits. </p>
 <dl class="section return"><dt>Returns</dt><dd>The type id passed to <span class="tt"><a class="el" href="#a3644c120057c68ee59058adad6dfedb1" title="Reads a schema document, with the overlays a document or an application states for its fields.">fromSchema</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00931">931</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00951">951</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -342,7 +344,7 @@ template&lt;class A&gt; </div>
 <p>The schema's top-level <span class="tt"><a class="el" href="#aac6e9e170df9cf61e84d59f04bfdb408" title="The schema&#39;s top-level title, or the action type.">title</a></span>, or the action type. </p>
 <dl class="section return"><dt>Returns</dt><dd>The title. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00935">935</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00955">955</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -372,7 +374,42 @@ template&lt;class A&gt; </div>
 <p>The top-level fields, in <span class="tt">x-order</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The fields. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00939">939</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00959">959</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8b274740c183ab19cda9c1459fc4e90e" name="a8b274740c183ab19cda9c1459fc4e90e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8b274740c183ab19cda9c1459fc4e90e">&#9670;&#160;</a></span>boundValues()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FormModel::boundValues </td>
+          <td>(</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>bytes</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Bounds the JSON of every top-level field's value (<span class="tt"><a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a8a4937c9968ffa5b8d419fd30fa77935" title="The longest JSON the field&#39;s value may have, in bytes; 0 for no bound.">FieldSpec::maxValueBytes</a></span>). </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bytes</td><td>The bound; 0 for none. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00963">963</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -402,7 +439,7 @@ template&lt;class A&gt; </div>
 <p>The layout groups: the declared <span class="tt">x-layout</span> groups, then an implicit group of the fields none names; without <span class="tt">x-layout</span>, one implicit group of every field. </p>
 <dl class="section return"><dt>Returns</dt><dd>The groups. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00944">944</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00972">972</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +469,7 @@ template&lt;class A&gt; </div>
 <p>The parsed <span class="tt">x-rules</span>, in declaration order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rules. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00948">948</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00976">976</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -462,7 +499,7 @@ template&lt;class A&gt; </div>
 <p>When the form submits. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Explicit</span> for <span class="tt">x-submitMode: explicit</span>, else <span class="tt">Automatic</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00952">952</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00980">980</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -498,7 +535,7 @@ template&lt;class A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The field, or null. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00957">957</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00985">985</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>

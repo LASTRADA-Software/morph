@@ -158,8 +158,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a1fe1480079fc1e1c70170c5c1301a82e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every declared module's count. A tracked read.  <br /></td></tr>
 <tr class="memitem:a3840fa89f301e5256d85d1e0b2deebf3" id="r_a3840fa89f301e5256d85d1e0b2deebf3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3840fa89f301e5256d85d1e0b2deebf3">chooseContext</a> (std::size_t index)</td></tr>
 <tr class="memdesc:a3840fa89f301e5256d85d1e0b2deebf3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Chooses an option of the switcher, as the person does: the same checks as the command's.  <br /></td></tr>
-<tr class="memitem:aac43276f5baa47f8a90ea28dc825cf08" id="r_aac43276f5baa47f8a90ea28dc825cf08"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aac43276f5baa47f8a90ea28dc825cf08">requestContext</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
-<tr class="memdesc:aac43276f5baa47f8a90ea28dc825cf08"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">setContext</span> command: changes the scope to <code class="param">value</code> if it is one of the options, asking once first when open tabs hold unsaved changes.  <br /></td></tr>
+<tr class="memitem:a4fd963e8e12d11715ba56476f1191915" id="r_a4fd963e8e12d11715ba56476f1191915"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4fd963e8e12d11715ba56476f1191915">requestContext</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::function&lt; void(bool switched)&gt; done={})</td></tr>
+<tr class="memdesc:a4fd963e8e12d11715ba56476f1191915"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">setContext</span> command: changes the scope to <code class="param">value</code> if it is one of the options, asking once first when open tabs hold unsaved changes.  <br /></td></tr>
 <tr class="memitem:ab485da65c61018256842320d256818b7" id="r_ab485da65c61018256842320d256818b7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab485da65c61018256842320d256818b7">setSearchText</a> (std::string const &amp;text)</td></tr>
 <tr class="memdesc:ab485da65c61018256842320d256818b7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the search field's text; the sources are asked after their pause.  <br /></td></tr>
 <tr class="memitem:a9e42884f407a84af6b1a9507f011afd3" id="r_a9e42884f407a84af6b1a9507f011afd3"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d0/d2f/structmorph_1_1ui_1_1ShellPartsModel_1_1Target.html">Target</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9e42884f407a84af6b1a9507f011afd3">hit</a> (std::size_t source, std::size_t hit) const</td></tr>
@@ -374,8 +374,8 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="aac43276f5baa47f8a90ea28dc825cf08" name="aac43276f5baa47f8a90ea28dc825cf08"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aac43276f5baa47f8a90ea28dc825cf08">&#9670;&#160;</a></span>requestContext()</h2>
+<a id="a4fd963e8e12d11715ba56476f1191915" name="a4fd963e8e12d11715ba56476f1191915"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4fd963e8e12d11715ba56476f1191915">&#9670;&#160;</a></span>requestContext()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -383,8 +383,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="memname">bool morph::ui::ShellPartsModel::requestContext </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">std::function&lt; void(bool switched)&gt;</td>          <td class="paramname"><span class="paramname"><em>done</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -393,10 +397,11 @@ Public Member Functions</h2></td></tr>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The option's value. </td></tr>
+    <tr><td class="paramname">done</td><td>Called once when the request was accepted, with whether the scope is now <code class="param">value:</code> at once, or from the person's answer, <span class="tt">false</span> when they keep their changes or the option has gone meanwhile. May be empty. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Whether the request was accepted: the value is an option's. The switch itself may wait for the answer. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the request was accepted: the value is an option's. </dd></dl>
 
 </div>
 </div>
@@ -518,7 +523,7 @@ Public Member Functions</h2></td></tr>
 <p>The screen the inbox button opens. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty with no inbox. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html#l00162">162</a> of file <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html">shell_parts_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html">shell_parts_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -646,7 +651,7 @@ Public Member Functions</h2></td></tr>
 <p>The language the session is in. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its tag. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html">shell_parts_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html#l00185">185</a> of file <a class="el" href="../../d0/db9/shell__parts__model_8hpp_source.html">shell_parts_model.hpp</a>.</p>
 
 </div>
 </div>

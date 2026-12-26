@@ -8,5 +8,6 @@ var structmorph_1_1ui_1_1chat_1_1TurnState =
     [ "parts", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#a10e2fac9bfebb6a88a5d9c5ba82bb16b", null ],
     [ "seq", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#a8dac7799ccf8423670ffabf28d89e143", null ],
     [ "draft", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#ae65d19675eaec5ecf834571480ee2cc7", null ],
-    [ "dictation", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#acf2abed22a125e697d59e80b90a5de7b", null ]
+    [ "dictation", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#acf2abed22a125e697d59e80b90a5de7b", null ],
+    [ "maxDraftBytes", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#ae46ad71ba1515e848e39b444dc948306", null ]
 ];

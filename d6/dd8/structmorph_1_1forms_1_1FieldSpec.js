@@ -36,6 +36,7 @@ var structmorph_1_1forms_1_1FieldSpec =
     [ "sliderMin", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#aaba95f6a454f8c78695f02367bca6f34", null ],
     [ "sliderMax", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#ab54f87ae35622d20a3e7603fc2f24b31", null ],
     [ "sliderStep", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a34adefc64f0b511ec39fa52520e053e6", null ],
+    [ "maxValueBytes", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a8a4937c9968ffa5b8d419fd30fa77935", null ],
     [ "itemType", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a3a964fa707f7629b8904946e1b672f09", null ],
     [ "minItems", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#af29ca246713c8f714dbd603d3d7329eb", null ],
     [ "maxItems", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#ab98273a856649f98deee570ace230fa1", null ],

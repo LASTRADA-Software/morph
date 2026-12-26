@@ -150,6 +150,8 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 <tr class="memdesc:a6b76ddb0f199f53e12cf5d785e89862d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens another screen.  <br /></td></tr>
 <tr class="memitem:ac18bcfccb5d20c16678996448909d5d7" id="r_ac18bcfccb5d20c16678996448909d5d7"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#ac18bcfccb5d20c16678996448909d5d7">closeSelf</a> (std::string const &amp;screen, std::optional&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; result)</td></tr>
 <tr class="memdesc:ac18bcfccb5d20c16678996448909d5d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the screen that ran <span class="tt">return</span> or <span class="tt">close: self</span>.  <br /></td></tr>
+<tr class="memitem:ae21ea0b677b676ff53887ccdf054fe91" id="r_ae21ea0b677b676ff53887ccdf054fe91"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#ae21ea0b677b676ff53887ccdf054fe91">closeInstance</a> (void const *instance, std::string const &amp;screen, std::optional&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; result)</td></tr>
+<tr class="memdesc:ae21ea0b677b676ff53887ccdf054fe91"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the one mounted screen that ran <span class="tt">return</span> or <span class="tt">close: self</span>, which a host with several instances of a screen open tells apart by <code class="param">instance</code>. The default passes on to <span class="tt"><a class="el" href="#ac18bcfccb5d20c16678996448909d5d7" title="Ends the screen that ran return or close: self.">closeSelf</a></span>.  <br /></td></tr>
 <tr class="memitem:a4a3ac15aaee933dad03faa59b4dfe819" id="r_a4a3ac15aaee933dad03faa59b4dfe819"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a4a3ac15aaee933dad03faa59b4dfe819">hostCommand</a> (std::string const &amp;name, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;args)</td></tr>
 <tr class="memdesc:a4a3ac15aaee933dad03faa59b4dfe819"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a command the application registered (<span class="tt">host/1</span>).  <br /></td></tr>
 <tr class="memitem:af11cc32c21800be673887e1f4f44780f" id="r_af11cc32c21800be673887e1f4f44780f"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#af11cc32c21800be673887e1f4f44780f">switchBackend</a> (std::string const &amp;name, std::function&lt; void(std::expected&lt; void, std::string &gt;)&gt; done)</td></tr>
@@ -186,7 +188,7 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What the application answers for the commands a document cannot carry out alone (spec 6). Every default answers "not supported", which the interpreter reports as a diagnostic. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a6b76ddb0f199f53e12cf5d785e89862d" name="a6b76ddb0f199f53e12cf5d785e89862d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6b76ddb0f199f53e12cf5d785e89862d">&#9670;&#160;</a></span>navigate()</h2>
@@ -263,6 +265,51 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 <p>Ends the screen that ran <span class="tt">return</span> or <span class="tt">close: self</span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
+    <tr><td class="paramname">screen</td><td>The screen's id. </td></tr>
+    <tr><td class="paramname">result</td><td>The value of <span class="tt">return</span>; <span class="tt">std::nullopt</span> for <span class="tt">close: self</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the screen was opened as something that can end. </dd></dl>
+
+</div>
+</div>
+<a id="ae21ea0b677b676ff53887ccdf054fe91" name="ae21ea0b677b676ff53887ccdf054fe91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae21ea0b677b676ff53887ccdf054fe91">&#9670;&#160;</a></span>closeInstance()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::ui::InterpreterHost::closeInstance </td>
+          <td>(</td>
+          <td class="paramtype">void const *</td>          <td class="paramname"><span class="paramname"><em>instance</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>screen</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>result</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Ends the one mounted screen that ran <span class="tt">return</span> or <span class="tt">close: self</span>, which a host with several instances of a screen open tells apart by <code class="param">instance</code>. The default passes on to <span class="tt"><a class="el" href="#ac18bcfccb5d20c16678996448909d5d7" title="Ends the screen that ran return or close: self.">closeSelf</a></span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">instance</td><td>Which mounted screen: its <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1ui_1_1Screen.html#a9f01d0978ca970f1c1c5857f452e8be1" title="What InterpreterHost::closeInstance names this screen by: unique among the screens mounted now.">Screen::instance</a></span>. </td></tr>
     <tr><td class="paramname">screen</td><td>The screen's id. </td></tr>
     <tr><td class="paramname">result</td><td>The value of <span class="tt">return</span>; <span class="tt">std::nullopt</span> for <span class="tt">close: self</span>. </td></tr>
   </table>
@@ -421,7 +468,7 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 
 <p>Reimplemented in <a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#a8863a338b2f610550568dcfa284e1e66">morph::client::ApplicationHost</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00310">310</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00320">320</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -529,7 +576,7 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 
 <p>Reimplemented in <a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#a27329f2fae90f50a71d574f94a29e828">morph::client::ApplicationHost</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00324">324</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00334">334</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -917,7 +964,9 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 
 <p>A call was refused with error kind <span class="tt">denied</span>: the permitted set is a snapshot, so the host asks the server again and calls <span class="tt"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html#a42fe016063e96da2b30601424bd2d1d9" title="Sets the action ids the principal may run, as the catalog reply lists them; {&quot;can&quot;: ....">Session::setPermitted</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00394">394</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p>Reimplemented in <a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#ad1b67d65990f858a95f02e61d6000e46">morph::client::ApplicationHost</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00404">404</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

@@ -19,5 +19,6 @@ var structmorph_1_1ui_1_1FilterMenuState =
     [ "combine", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#a86b7869b827c73c0e4692c7d1a6cbae8", null ],
     [ "match", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#a3f1d930e7c73e9e8f13fa3a8ed0f7156", null ],
     [ "count", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#af99afd3fb2fe3c3249df6ab52fdf00ee", null ],
-    [ "refusal", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#a6cf0f8e5e2d03da4279a57be7f2c5090", null ]
+    [ "refusal", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#a6cf0f8e5e2d03da4279a57be7f2c5090", null ],
+    [ "unshown", "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#a9b194f854c4943105056256539efe078", null ]
 ];

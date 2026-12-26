@@ -148,7 +148,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ac200cf43bffd4f746a674f14f54b97fe" id="r_ac200cf43bffd4f746a674f14f54b97fe"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ac200cf43bffd4f746a674f14f54b97fe">setSelectionMode</a> (<a class="el" href="../../d8/d11/view_8hpp.html#a73cb62db4fd6e0c04890e488668abab7">SelectionMode</a> mode)=0</td></tr>
 <tr class="memdesc:ac200cf43bffd4f746a674f14f54b97fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how many rows the user can select.  <br /></td></tr>
 <tr class="memitem:ae3017e5306e3fde63ec0366cca4983ff" id="r_ae3017e5306e3fde63ec0366cca4983ff"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ae3017e5306e3fde63ec0366cca4983ff">setRowKey</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;row, <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key)=0</td></tr>
-<tr class="memdesc:ae3017e5306e3fde63ec0366cca4983ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the table which key a row stands for; called once per row, right after it is built, and again when a table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> gives a row it holds to another key. Marks the row when its key is requested.  <br /></td></tr>
+<tr class="memdesc:ae3017e5306e3fde63ec0366cca4983ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the table which key a row stands for; called once per row, right after it is built, and again when a table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> gives a row it holds to another key. Marks the row when its key is requested. A row given another key hands keyboard focus held by a widget in it to the table, so a key pressed next never reaches a control that shows another row now.  <br /></td></tr>
 <tr class="memitem:a017d3b015da5d05d9a24478f9d497346" id="r_a017d3b015da5d05d9a24478f9d497346"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a017d3b015da5d05d9a24478f9d497346">setRowTone</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;row, std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a04ef0c7765638a62e529da8ba75fdf4a">Tone</a> &gt; tone)=0</td></tr>
 <tr class="memdesc:a017d3b015da5d05d9a24478f9d497346"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets a row's tone; called after <span class="tt"><a class="el" href="#ae3017e5306e3fde63ec0366cca4983ff" title="Tells the table which key a row stands for; called once per row, right after it is built,...">setRowKey</a></span> for a row given a tone, and on every change.  <br /></td></tr>
 <tr class="memitem:aed5ee88b1fd88dc92ef300d82bed26f7" id="r_aed5ee88b1fd88dc92ef300d82bed26f7"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#aed5ee88b1fd88dc92ef300d82bed26f7">setSelectColumn</a> (bool shown)=0</td></tr>
@@ -314,7 +314,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 <p>A user's selection replaces the requested keys, and the widget shows it whether or not the application binds the selection. <span class="tt">onSelectionChange</span> then gets exactly the keys of the existing rows now selected, in any mode: a key still waiting for its row is dropped by a user's change, while <span class="tt"><a class="el" href="#ae52b435d2acdb2e4d9c18594bf90a8c8" title="Requests the rows with these keys, and marks those it has. Never calls the onSelectionChange handler.">setSelection</a></span> keeps it waiting. It reports the user's selections only: no setter, and no row arriving or going, calls it.</p>
 <p>Every backend selects with the same inputs. In <span class="tt">Multiple</span> mode a click selects only its row and makes it the anchor, Ctrl+click toggles its row and makes it the anchor, Shift+click selects the rows from the anchor to it in place of the rest; Space toggles the current row, Shift+Up and Shift+Down move the current row and select from the anchor to it, and Ctrl+A selects every row, or clears them all when every row is selected already. In <span class="tt">Single</span> mode each of them selects the one row, and Ctrl+A goes on outwards. The arrows, Home, End, PageUp and PageDown move the current row without selecting, and Enter activates it. A report says which kind of change it was: a click, a Shift-click, a Shift+arrow and every <span class="tt">Single</span> change <span class="tt">Replace</span>; a Ctrl-click, Space and Ctrl+A <span class="tt">Extend</span>. A range runs over the keys in row order, rows the backend has not realized included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00822">822</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00821">821</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a57e44fc23672c4b59cbd608a0f3f6431" name="a57e44fc23672c4b59cbd608a0f3f6431"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a57e44fc23672c4b59cbd608a0f3f6431">&#9670;&#160;</a></span>setColumns()</h2>
@@ -448,7 +448,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 </table>
 </div><div class="memdoc">
 
-<p>Tells the table which key a row stands for; called once per row, right after it is built, and again when a table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> gives a row it holds to another key. Marks the row when its key is requested. </p>
+<p>Tells the table which key a row stands for; called once per row, right after it is built, and again when a table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> gives a row it holds to another key. Marks the row when its key is requested. A row given another key hands keyboard focus held by a widget in it to the table, so a key pressed next never reaches a control that shows another row now. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">row</td><td>One of this table's rows. </td></tr>
@@ -2061,7 +2061,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01197">1197</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01195">1195</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2098,7 +2098,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#aedff30a5129cc0efadab10c98177dd55">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01205">1205</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01203">1203</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2135,7 +2135,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a3f828155d0f494cd6b5530961bc71153">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01210">1210</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2170,7 +2170,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01216">1216</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01214">1214</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2207,7 +2207,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a135d5855b7669ef2e56d5f9331edd2d2">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01225">1225</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01223">1223</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2255,7 +2255,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a4dd1c28862ba00f22b403dfbd13bb136">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01231">1231</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01229">1229</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2292,7 +2292,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a5dfb5b6102e0b5626978925f1a5b9493">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01243">1243</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01240">1240</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2327,7 +2327,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01253">1253</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01250">1250</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2375,7 +2375,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#afa47c30d15ad64899d2e9b965618c822">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01268">1268</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01265">1265</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2417,7 +2417,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#aff6113254f45729b872750eab1d79332">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01278">1278</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01275">1275</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2459,7 +2459,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a06e7dd57b75e916345cb6e69ed0ba162">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01286">1286</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01283">1283</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2496,7 +2496,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a03529cb0443988f8a96ed8e76a42ed2f">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01293">1293</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01290">1290</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2533,7 +2533,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a5f43e424baedc6159842e8115be84e12">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01297">1297</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01294">1294</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2581,7 +2581,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#af631e4731753f58eac3b6502f18c3db8">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01308">1308</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01305">1305</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2623,7 +2623,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#af57fe744ae961476ec10cc301e806e80">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01320">1320</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01317">1317</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2655,7 +2655,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a18792454835dac6ecfbf3329fd07d28d">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01331">1331</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01328">1328</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -2692,7 +2692,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a70a86094d14377f694ff32bbde21f7f6">morph::ui::testing::detail::FakeTable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01342">1342</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01339">1339</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

@@ -2,6 +2,7 @@ var classmorph_1_1ui_1_1InterpreterHost =
 [
     [ "navigate", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a6b76ddb0f199f53e12cf5d785e89862d", null ],
     [ "closeSelf", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ac18bcfccb5d20c16678996448909d5d7", null ],
+    [ "closeInstance", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ae21ea0b677b676ff53887ccdf054fe91", null ],
     [ "hostCommand", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a4a3ac15aaee933dad03faa59b4dfe819", null ],
     [ "switchBackend", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#af11cc32c21800be673887e1f4f44780f", null ],
     [ "resetPrefs", "dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a7005d17005c525201ae8d2fdcc644fc3", null ],

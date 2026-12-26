@@ -35,6 +35,7 @@ var custom__screens_8hpp =
     [ "morph::ui::kMaxEscapedGrowth", "d5/d92/custom__screens_8hpp.html#ace662c40aebdcf642573fff59c576c78", null ],
     [ "morph::ui::kCustomScreenReplyOverhead", "d5/d92/custom__screens_8hpp.html#ab701556c495f1f0c32c7c2262368fd01", null ],
     [ "morph::ui::kCustomScreensModel", "d5/d92/custom__screens_8hpp.html#a5f4d53064ec65bb4aa3677f2ce432d8e", null ],
+    [ "morph::ui::kCustomScreensRefused", "d5/d92/custom__screens_8hpp.html#a61f6674154beccd0fc0796878bd3bff3", null ],
     [ "morph::ui::kCustomScreenRecord", "d5/d92/custom__screens_8hpp.html#ab34e444727e133776d7bbd2c7a92259f", null ],
     [ "morph::ui::kCustomScreensList", "d5/d92/custom__screens_8hpp.html#a8e82f7dfb52e3ca19c736753b8cef25f", null ],
     [ "morph::ui::kCustomScreensGet", "d5/d92/custom__screens_8hpp.html#a4c8ddc73a14740de012e324c87d75225", null ],

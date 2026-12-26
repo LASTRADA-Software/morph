@@ -135,7 +135,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a01347b2c0c868ddc4cc1b042d02d71b9" id="r_a01347b2c0c868ddc4cc1b042d02d71b9"><td class="memItemLeft">std::function&lt; int(std::FILE *file)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a01347b2c0c868ddc4cc1b042d02d71b9">fsync</a></td></tr>
 <tr class="memdesc:a01347b2c0c868ddc4cc1b042d02d71b9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Commits <code class="param">file's</code> contents to durable storage. POSIX <span class="tt"><a class="el" href="#a01347b2c0c868ddc4cc1b042d02d71b9" title="Commits file&#39;s contents to durable storage. POSIX fsync / Windows _commit, resolved from file via fil...">fsync</a></span> / Windows <span class="tt">_commit</span>, resolved from <code class="param">file</code> via <span class="tt">fileno</span>/<span class="tt">_fileno</span>.  <br /></td></tr>
 <tr class="memitem:acd327ebb97e9083cd5e322fc14a2aed9" id="r_acd327ebb97e9083cd5e322fc14a2aed9"><td class="memItemLeft">std::function&lt; std::FILE *(const std::string &amp;path, const char *mode)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#acd327ebb97e9083cd5e322fc14a2aed9">fopen</a></td></tr>
-<tr class="memdesc:acd327ebb97e9083cd5e322fc14a2aed9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens <code class="param">path</code> in mode <code class="param">mode</code>. Mirrors <span class="tt">std::fopen</span>.  <br /></td></tr>
+<tr class="memdesc:acd327ebb97e9083cd5e322fc14a2aed9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens <code class="param">path</code>, a UTF-8 file name (<span class="tt">utf8Path</span>), in mode <code class="param">mode</code>. Mirrors <span class="tt">std::fopen</span>; on Windows the name reaches the wide API, so it is not limited to the active code page.  <br /></td></tr>
 <tr class="memitem:a33824bd6e2788f345740debb6af70480" id="r_a33824bd6e2788f345740debb6af70480"><td class="memItemLeft">std::function&lt; bool(const std::filesystem::path &amp;path)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a33824bd6e2788f345740debb6af70480">canOpenForRead</a></td></tr>
 <tr class="memdesc:a33824bd6e2788f345740debb6af70480"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reports whether <code class="param">path</code> can be opened for reading right now. Stands in for <span class="tt">std::ifstream{path}</span>'s own open-succeeded check (<span class="tt">repairTornTail()</span>'s <span class="tt">if (!input)</span>) — a fault-injection test has no way to make a <em>real</em> <span class="tt">std::ifstream</span> construction fail without actually breaking the filesystem, so this predicate is consulted first; the real default performs the real open <span class="tt">std::ifstream</span> itself would.  <br /></td></tr>
 <tr class="memitem:a3c5a72a799fadf837c40a17b87da6fd4" id="r_a3c5a72a799fadf837c40a17b87da6fd4"><td class="memItemLeft">std::function&lt; void(const std::filesystem::path &amp;path, std::uintmax_t newSize, std::error_code &amp;errorCode)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3c5a72a799fadf837c40a17b87da6fd4">resizeFile</a></td></tr>
@@ -148,7 +148,7 @@ Public Attributes</h2></td></tr>
 <dl class="section user"><dt>Why this exists</dt><dd>Both classes have several branch arms that only run when a real OS-level file-I/O call fails partway through an otherwise-successful operation (disk full, fd closed underneath, a permission change racing an exact window). None of those are reachable from a portable unit test without this seam, and <span class="tt">FileActionLog</span> and <span class="tt">FileOfflineQueue</span> have the identical gap. A test constructs a <span class="tt"><a class="el" href="../../db/d00/structmorph_1_1core_1_1FileIoOps.html" title="The raw file-I/O primitives morph::journal::FileActionLog and morph::offline::FileOfflineQueue both c...">FileIoOps</a></span> whose relevant member fails on demand (or on the Nth call, or forever) and passes it to the class under test; every other member stays at its real default, so the rest of the class's I/O behaves normally around the one injected failure.</dd></dl>
 <dl class="section user"><dt>Thread safety</dt><dd><span class="tt"><a class="el" href="../../db/d00/structmorph_1_1core_1_1FileIoOps.html" title="The raw file-I/O primitives morph::journal::FileActionLog and morph::offline::FileOfflineQueue both c...">FileIoOps</a></span> itself is a plain value type with no shared state — copying or moving one has ordinary value semantics. Whether the <em>callbacks</em> themselves are safe to call from multiple threads concurrently is up to whatever a test installs; the real default callbacks are exactly the real syscalls, which already have their own well-defined thread-safety. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a71d292fdf71d8d58a6595e239475e122" name="a71d292fdf71d8d58a6595e239475e122"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a71d292fdf71d8d58a6595e239475e122">&#9670;&#160;</a></span>fwrite</h2>
@@ -167,7 +167,7 @@ Public Attributes</h2></td></tr>
 <p>Writes <code class="param">size</code> bytes from <code class="param">buffer</code> to <code class="param">file</code>. Mirrors <span class="tt">std::fwrite</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The number of bytes actually written; short of <code class="param">size</code> on failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -186,7 +186,7 @@ Public Attributes</h2></td></tr>
 <p>Flushes <code class="param">file's</code> stdio buffer. Mirrors <span class="tt">std::fflush</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">0</span> on success, nonzero on failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00095">95</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -212,7 +212,7 @@ Public Attributes</h2></td></tr>
 <p>Commits <code class="param">file's</code> contents to durable storage. POSIX <span class="tt"><a class="el" href="#a01347b2c0c868ddc4cc1b042d02d71b9" title="Commits file&#39;s contents to durable storage. POSIX fsync / Windows _commit, resolved from file via fil...">fsync</a></span> / Windows <span class="tt">_commit</span>, resolved from <code class="param">file</code> via <span class="tt">fileno</span>/<span class="tt">_fileno</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">0</span> on success, nonzero on failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -229,14 +229,21 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 <b>Initial value:</b><div class="fragment"><div class="line">                    = [](<span class="keyword">const</span> std::string&amp; path,</div>
 <div class="line">                                                                                <span class="keyword">const</span> <span class="keywordtype">char</span>* mode) {</div>
+<div class="line"> </div>
+<div class="line"> </div>
+<div class="line"> </div>
+<div class="line"> </div>
+<div class="line"> </div>
+<div class="line"> </div>
 <div class="line">    </div>
 <div class="line">    <span class="keywordflow">return</span> std::fopen(path.c_str(), mode);</div>
+<div class="line"> </div>
 <div class="line">}</div>
 </div><!-- fragment -->
-<p>Opens <code class="param">path</code> in mode <code class="param">mode</code>. Mirrors <span class="tt">std::fopen</span>. </p>
+<p>Opens <code class="param">path</code>, a UTF-8 file name (<span class="tt">utf8Path</span>), in mode <code class="param">mode</code>. Mirrors <span class="tt">std::fopen</span>; on Windows the name reaches the wide API, so it is not limited to the active code page. </p>
 <dl class="section return"><dt>Returns</dt><dd>The open file, or <span class="tt">nullptr</span> on failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -258,7 +265,7 @@ Public Attributes</h2></td></tr>
 <p>Reports whether <code class="param">path</code> can be opened for reading right now. Stands in for <span class="tt">std::ifstream{path}</span>'s own open-succeeded check (<span class="tt">repairTornTail()</span>'s <span class="tt">if (!input)</span>) — a fault-injection test has no way to make a <em>real</em> <span class="tt">std::ifstream</span> construction fail without actually breaking the filesystem, so this predicate is consulted first; the real default performs the real open <span class="tt">std::ifstream</span> itself would. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> if <code class="param">path</code> is currently readable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -287,7 +294,7 @@ Public Attributes</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00123">123</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>
@@ -337,7 +344,7 @@ Public Attributes</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">0</span> on success, otherwise the <span class="tt">errno</span> that caused the failure. Returning the code rather than a bare <span class="tt">-1</span> is what lets <span class="tt">classifyDirectorySync()</span> tell "this platform cannot do it" from "this platform tried and failed", which the call sites treat very differently. A custom (test) sink is free to return any nonzero value; anything it does not recognise counts as a real failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../d3/d58/file__io__ops_8hpp_source.html">file_io_ops.hpp</a>.</p>
 
 </div>
 </div>

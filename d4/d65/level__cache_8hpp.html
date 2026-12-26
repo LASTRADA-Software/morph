@@ -138,6 +138,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d4/d65/level__
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d3/da0/change__types_8hpp_source.html">morph/core/change_types.hpp</a>&gt;</code><br />
+<code>#include &lt;morph/core/detail/saturating_deadline.hpp&gt;</code><br />
 <code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../dd/def/query_8hpp_source.html">morph/table/query.hpp</a>&gt;</code><br />
 <code>#include &lt;mutex&gt;</code><br />
@@ -225,7 +226,7 @@ Variables</h2></td></tr>
 
 <p>The level cache whose value is a row's cells, in the level's column order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l01897">1897</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l01911">1911</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -260,7 +261,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00048">48</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +293,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -354,7 +355,7 @@ Variables</h2></td></tr>
 
 <p>The fewest shards a level cache spreads its keys over. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00191">191</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00192">192</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -380,7 +381,7 @@ Variables</h2></td></tr>
 
 <p>The most entries a level cache's shard averages: the shard count, a power of two, doubles past it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00194">194</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -406,7 +407,7 @@ Variables</h2></td></tr>
 
 <p>The most keys a <span class="tt">want</span> takes under the cache's writer mutex at once; the mutex is released between such chunks, so an invalidation waits for one chunk of a large want at most. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00199">199</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>

@@ -184,9 +184,10 @@ Public Attributes</h2></td></tr>
 
 <p>Per-frame size cap enforced before a message reaches <span class="tt">RemoteServer::handle()</span>. </p>
 <p>Defaults to <span class="tt">morph::wire::kMaxEnvelopeBytes</span>, the wire layer's own bound, so an unconfigured server is capped only there. Set lower to reject oversized frames earlier, before the cost of a pool round-trip and JSON decode.</p>
-<p>A message over the cap and up to twice it is answered with an <span class="tt">err</span> reply. Qt is told to refuse anything larger, so such a message closes the connection with close code 1009 while it arrives, before the server buffers it whole. </p>
+<p>A message over the cap and up to twice it is answered with an <span class="tt">err</span> reply. Qt is told to refuse anything larger, so such a message closes the connection with close code 1009 while it arrives, before the server buffers it whole.</p>
+<p>The framework's own clients send a file in chunks of about 345 KiB and a table's state in parts of 1 MiB, and do not cut them to this cap: <span class="tt">listen()</span> warns of one below 2 MiB, with which an upload, a dictated clip or a saved table can close the connection it is sent on. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -205,7 +206,7 @@ Public Attributes</h2></td></tr>
 <p>Per-connection token-bucket rate limit, in messages per second. <span class="tt">0</span> = unbounded. </p>
 <p>The bucket capacity equals <span class="tt"><a class="el" href="#ac3b4213d87c1ab2cc55a38f31b48c37e" title="Per-connection token-bucket rate limit, in messages per second. 0 = unbounded.">messagesPerSecond</a></span> (an immediate one-second burst is allowed right after connecting), refilling continuously at that rate. A frame that arrives with an empty bucket is <b>refused, not queued</b>: it never reaches <span class="tt">RemoteServer</span>, and the sender is answered with an <span class="tt">err "rate limited"</span> addressed to that frame's own <span class="tt">callId</span>, so a caller's <span class="tt">Completion</span> fails rather than waiting forever. The connection stays open — throttling slows a client down, it does not evict one. See <span class="tt">docs/spec/core/backend.md</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -224,7 +225,7 @@ Public Attributes</h2></td></tr>
 <p>Time allowed for a newly-accepted connection to send its first text frame before it is closed. <span class="tt">0</span> = disabled. </p>
 <p><span class="tt">QWebSocketServer::newConnection()</span> fires only after the WebSocket (and, in <span class="tt">SecureMode</span>, TLS) opening handshake has already completed, so in practice this bounds time-to-first-frame after that point, not the handshake itself — Qt exposes no earlier hook at this layer. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +245,7 @@ Public Attributes</h2></td></tr>
 <p>A ping or a pong from the peer does not count: QWebSocket answers a ping itself and reports none it receives, so a peer that only pings is closed as idle.</p>
 <p>Checked by a periodic housekeeping sweep (roughly once per second), so the actual close can lag the configured value by up to that sweep interval. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -261,9 +262,9 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Time a frame handed to a connection may stay unwritten before the connection is closed. <span class="tt">0</span> = disabled. </p>
-<p>A peer that stops reading leaves the oldest frame queued on its socket; once that frame is older than this, the socket is aborted, so the connection is retired — its models reclaimed, its events no longer written — instead of holding frames it will never read. The same bound, with the same default, as <span class="tt"><a class="el" href="../../d4/db0/structmorph_1_1net_1_1SocketServerConfig.html#ad5d6b90e070444d5ed25ca09b3a3aae2" title="Bound on writing one chunk (up to 64 KiB) of a reply frame.">morph::net::SocketServerConfig::sendTimeout</a></span>. </p>
+<p>A peer that stops reading leaves the oldest frame queued on its socket; once bytes have waited this long and none of them has been written, the socket is aborted, so the connection is retired — its models reclaimed, its events no longer written — instead of holding frames it will never read. Every write starts the time anew, so a peer that reads slowly keeps its connection. The pongs QWebSocket sends by itself count too, checked by the housekeeping sweep. The same bound, with the same default, as <span class="tt"><a class="el" href="../../d4/db0/structmorph_1_1net_1_1SocketServerConfig.html#ad5d6b90e070444d5ed25ca09b3a3aae2" title="Bound on writing one chunk (up to 64 KiB) of a reply frame.">morph::net::SocketServerConfig::sendTimeout</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -281,7 +282,7 @@ Public Attributes</h2></td></tr>
 
 <p>Address <span class="tt">listen()</span> binds to. Default <span class="tt">QHostAddress::LocalHost</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -299,7 +300,7 @@ Public Attributes</h2></td></tr>
 
 <p>Deliberate opt-out of the exposure guard: set <span class="tt">true</span> only to knowingly serve plaintext (no TLS) on a non-loopback <span class="tt"><a class="el" href="#a9d7b4c1a0aca4414d4789738389fd0ae" title="Address listen() binds to. Default QHostAddress::LocalHost.">bindAddress</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00105">105</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>

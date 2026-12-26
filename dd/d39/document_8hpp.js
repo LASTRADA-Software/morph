@@ -127,6 +127,7 @@ var document_8hpp =
     [ "morph::ui::partKinds", "dd/d39/document_8hpp.html#a4f06dbb7d6745e43eefd397f9bbd474e", null ],
     [ "morph::ui::tableQueryMembers", "dd/d39/document_8hpp.html#a9bb35789bb2d339989d94ec6ed9b49b3", null ],
     [ "morph::ui::kVocabulary", "dd/d39/document_8hpp.html#a3dad84fd95ceb27c0a93bd2c55fa5c4b", null ],
+    [ "morph::ui::kMaxReferenceChain", "dd/d39/document_8hpp.html#a0012b6e1acbd3f36a552441064885a2c", null ],
     [ "morph::ui::kMaxTourSteps", "dd/d39/document_8hpp.html#a0d4b56803ae17034305199c53d88bd25", null ],
     [ "morph::ui::kMaxTourIdBytes", "dd/d39/document_8hpp.html#aca4fda2222b079a283e804bb92f542d6", null ],
     [ "morph::ui::detail::kInner", "dd/d39/document_8hpp.html#ad41f9407453271cdbf6f401957387c74", null ],

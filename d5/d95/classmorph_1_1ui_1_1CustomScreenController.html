@@ -199,16 +199,21 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a09a90c25fad78c90a8ced5315c9d90cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">What changed in a custom screen's base since the version it knows: <span class="tt"><a class="el" href="../../d6/d25/custom__screen__versions_8hpp.html#aad8269df39de974c05616a2c9ba161e2" title="What changed in base since the version layout knows.">layoutChanges</a></span> of the stored document (<span class="tt">get</span>) against the base's text (<span class="tt">sourceOf</span>) and the catalog's schemas (<span class="tt">catalog().schema</span>).  <br /></td></tr>
 <tr class="memitem:a54f819300f9264064f513c833f4b5f74" id="r_a54f819300f9264064f513c833f4b5f74"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a54f819300f9264064f513c833f4b5f74">applyLayoutChoices</a> (std::string const &amp;screenId, <a class="el" href="../../dc/d25/structmorph_1_1ui_1_1LayoutChoices.html">LayoutChoices</a> choices, std::function&lt; void(<a class="el" href="../../d6/d64/structmorph_1_1ui_1_1CustomScreenCheckResult.html">CustomScreenCheckResult</a>)&gt; done)</td></tr>
 <tr class="memdesc:a54f819300f9264064f513c833f4b5f74"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes the person's choices over a custom screen's base changes and saves the result over the screen: the stored document (<span class="tt">get</span>) updated by <span class="tt"><a class="el" href="#a54f819300f9264064f513c833f4b5f74" title="Takes the person&#39;s choices over a custom screen&#39;s base changes and saves the result over the screen: ...">applyLayoutChoices</a></span>, checked by the server's <span class="tt">check</span>, then saved with the screen's listed attributes. <span class="tt">onOutcome</span> is told <span class="tt">Saved</span>.  <br /></td></tr>
+<tr class="memitem:af1b91cd49113277c9fd40cd17ffdc140" id="r_af1b91cd49113277c9fd40cd17ffdc140"><td class="memItemLeft"><a id="af1b91cd49113277c9fd40cd17ffdc140" name="af1b91cd49113277c9fd40cd17ffdc140"></a>
+void&#160;</td><td class="memItemRight"><b>titlesChanged</b> ()</td></tr>
+<tr class="memdesc:af1b91cd49113277c9fd40cd17ffdc140"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the controller that <span class="tt"><a class="el" href="#ab5d605d1499267327889e70f852413f4" title="A screen&#39;s title: a custom screen&#39;s store title, else the application screen&#39;s navigator title.">titleOf</a></span> answers differently now, as after a language change: what a view draws from <span class="tt"><a class="el" href="#abb180d27e08b8f1b90ea5a2c18733047" title="The entries Open as offers on a screen: the base, then each listed custom screen of that base....">openAsChoices</a></span> is computed anew. <br /></td></tr>
 <tr class="memitem:abb180d27e08b8f1b90ea5a2c18733047" id="r_abb180d27e08b8f1b90ea5a2c18733047"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../db/d84/structmorph_1_1ui_1_1CustomScreenChoice.html">CustomScreenChoice</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abb180d27e08b8f1b90ea5a2c18733047">openAsChoices</a> (std::string const &amp;screenId) const</td></tr>
 <tr class="memdesc:abb180d27e08b8f1b90ea5a2c18733047"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entries <b>Open as</b> offers on a screen: the base, then each listed custom screen of that base. Empty while custom screens are not offered, for a base that takes no params, and when none is listed. A tracked read of the list and the offer.  <br /></td></tr>
 <tr class="memitem:a1f2b8639c155d62c557e8fe699da70b6" id="r_a1f2b8639c155d62c557e8fe699da70b6"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../db/dc6/structmorph_1_1ui_1_1NavigatorCustomEntry.html">NavigatorCustomEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1f2b8639c155d62c557e8fe699da70b6">navigatorEntries</a> () const</td></tr>
 <tr class="memdesc:a1f2b8639c155d62c557e8fe699da70b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The navigator's <a class="el" href="../../db/d27/structmorph_1_1ui_1_1Custom.html" title="A component the backend may load (spec 5 §10), with the built-in nodes shown when it does not.">Custom</a> section: the listed screens whose base takes no params, broken ones included with their reason. Empty while custom screens are not offered.  <br /></td></tr>
+<tr class="memitem:a7fc9c0e61a59ab700c6940616c71de7c" id="r_a7fc9c0e61a59ab700c6940616c71de7c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a7fc9c0e61a59ab700c6940616c71de7c">listTruncated</a> () const noexcept</td></tr>
+<tr class="memdesc:a7fc9c0e61a59ab700c6940616c71de7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server left screens out of the list because there were more than it answers.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The headless controller of custom screens over one workspace: what each tab holds and the commands over it, with no view of its own. </p>
 <p>It keeps, per tab, the draft's text, a generation that changes with every draft mounted or ended, whether a save is in flight and the last refusal of a save. Its commands mount a checked edit as a tab's draft, save it as a new screen or over the person's own, discard it, open a screen in a tab's place, and remove a screen; an answer acts only on the draft it was asked about, and one that finds the tab holding another draft, or none, or closed, leaves the tab as it is and is told as an outcome. Outcomes and refusals are data (<span class="tt"><a class="el" href="../../d1/d97/structmorph_1_1ui_1_1CustomScreenOutcome.html" title="An outcome the person should be told of, as data: the view words it.">CustomScreenOutcome</a></span>, <span class="tt"><a class="el" href="../../d6/d64/structmorph_1_1ui_1_1CustomScreenCheckResult.html" title="What a check asked from a source view answers.">CustomScreenCheckResult</a></span>): wording them, in whatever language, is the view's. Its state is reactive, so a view's bindings follow it. Everything runs on the runtime's owner. Neither copyable nor movable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3e25f0069d15c6b81264f8770aa8c283" name="a3e25f0069d15c6b81264f8770aa8c283"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3e25f0069d15c6b81264f8770aa8c283">&#9670;&#160;</a></span>CustomScreenController()</h2>
@@ -881,7 +886,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Makes every check asked through <span class="tt"><a class="el" href="#af706b9f964ac5d1180b3feb4e1b481d6" title="Loads text in the client, asks the server&#39;s check against the screen&#39;s base, and mounts what passes a...">preview</a></span> or <span class="tt"><a class="el" href="#a84f732a3df93e54cc5eabe459212e87d" title="Checks text on the server against the stored screen&#39;s base and saves it over the screen: what a sourc...">checkAndSave</a></span> so far answer <span class="tt">Dropped</span>: what a view does when the source view that asked closes or is replaced. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>
@@ -1235,6 +1240,36 @@ Public Member Functions</h2></td></tr>
 
 <p>The navigator's <a class="el" href="../../db/d27/structmorph_1_1ui_1_1Custom.html" title="A component the backend may load (spec 5 §10), with the built-in nodes shown when it does not.">Custom</a> section: the listed screens whose base takes no params, broken ones included with their reason. Empty while custom screens are not offered. </p>
 <dl class="section return"><dt>Returns</dt><dd>The entries, in the list's order. </dd></dl>
+
+</div>
+</div>
+<a id="a7fc9c0e61a59ab700c6940616c71de7c" name="a7fc9c0e61a59ab700c6940616c71de7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7fc9c0e61a59ab700c6940616c71de7c">&#9670;&#160;</a></span>listTruncated()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::CustomScreenController::listTruncated </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the server left screens out of the list because there were more than it answers. </p>
+<dl class="section return"><dt>Returns</dt><dd>True when it did. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../de/d2e/custom__screen__controller_8hpp_source.html">custom_screen_controller.hpp</a>.</p>
 
 </div>
 </div>

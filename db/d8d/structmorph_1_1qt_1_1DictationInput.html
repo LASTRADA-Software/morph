@@ -138,6 +138,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0ec4d5052326bae4548d764237de76d0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The sample type.  <br /></td></tr>
 <tr class="memitem:a5a8f11d64f9a9b7a0116cab749ebc53d" id="r_a5a8f11d64f9a9b7a0116cab749ebc53d"><td class="memItemLeft">std::shared_ptr&lt; void &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5a8f11d64f9a9b7a0116cab749ebc53d">keepAlive</a></td></tr>
 <tr class="memdesc:a5a8f11d64f9a9b7a0116cab749ebc53d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whatever keeps the device open. Released on the recorder's thread, once control is back in its event loop after a recording ended, never from inside the device's own <span class="tt">readyRead</span>.  <br /></td></tr>
+<tr class="memitem:a4c4e4696a3980eb323599d248a4706aa" id="r_a4c4e4696a3980eb323599d248a4706aa"><td class="memItemLeft">std::function&lt; void(QObject &amp;context, std::function&lt; void()&gt; lost)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4c4e4696a3980eb323599d248a4706aa">watchLoss</a> = {}</td></tr>
+<tr class="memdesc:a4c4e4696a3980eb323599d248a4706aa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connects a loss of the device, such as an unplugged microphone, to <span class="tt">lost</span>, within <span class="tt">context</span>; the recorder calls it once, when the recording begins. Empty for an input that cannot tell.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An open audio input: the device its bytes arrive on, and the format they are in. </p>
@@ -231,6 +233,24 @@ Public Attributes</h2></td></tr>
 <p>Whatever keeps the device open. Released on the recorder's thread, once control is back in its event loop after a recording ended, never from inside the device's own <span class="tt">readyRead</span>. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d8/db0/qt__dictation__recorder_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../d8/db0/qt__dictation__recorder_8hpp_source.html">qt_dictation_recorder.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4c4e4696a3980eb323599d248a4706aa" name="a4c4e4696a3980eb323599d248a4706aa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4c4e4696a3980eb323599d248a4706aa">&#9670;&#160;</a></span>watchLoss</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(QObject&amp; context, std::function&lt;void()&gt; lost)&gt; morph::qt::DictationInput::watchLoss = {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Connects a loss of the device, such as an unplugged microphone, to <span class="tt">lost</span>, within <span class="tt">context</span>; the recorder calls it once, when the recording begins. Empty for an input that cannot tell. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/db0/qt__dictation__recorder_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../d8/db0/qt__dictation__recorder_8hpp_source.html">qt_dictation_recorder.hpp</a>.</p>
 
 </div>
 </div>

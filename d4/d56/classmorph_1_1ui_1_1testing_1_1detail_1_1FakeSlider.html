@@ -145,6 +145,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aac4b0e70e82c38757fec4cc414f08ccb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the range and the increment.  <br /></td></tr>
 <tr class="memitem:a806e7ce3eafcc9230d29708c8808aeea" id="r_a806e7ce3eafcc9230d29708c8808aeea"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a806e7ce3eafcc9230d29708c8808aeea">setValue</a> (std::int64_t value) override</td></tr>
 <tr class="memdesc:a806e7ce3eafcc9230d29708c8808aeea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows a value. Never calls the <span class="tt">onChange</span> handler.  <br /></td></tr>
+<tr class="memitem:a5ae9bce49302474cadf244689e571234" id="r_a5ae9bce49302474cadf244689e571234"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5ae9bce49302474cadf244689e571234">holds</a> (std::int64_t value) const noexcept</td></tr>
+<tr class="memdesc:a5ae9bce49302474cadf244689e571234"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the slider can be moved to a value.  <br /></td></tr>
+<tr class="memitem:a4c724cea07bd7d717c196e0b7d324c3f" id="r_a4c724cea07bd7d717c196e0b7d324c3f"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4c724cea07bd7d717c196e0b7d324c3f">takeDragged</a> (bool dragged) const noexcept</td></tr>
+<tr class="memdesc:a4c724cea07bd7d717c196e0b7d324c3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a drag is under way, and from now on whether one is.  <br /></td></tr>
 <tr class="memitem:ad7d6709ab0c04963ab690b0bf61e2bf1" id="r_ad7d6709ab0c04963ab690b0bf61e2bf1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad7d6709ab0c04963ab690b0bf61e2bf1">setValueText</a> (std::string_view text) override</td></tr>
 <tr class="memdesc:ad7d6709ab0c04963ab690b0bf61e2bf1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the text that stands for the value: drawn beside the track, and the first line of the slider's accessible description, before its messages. The mount calls it only for a slider that has one, and again on each change; a user's move leaves it as it was until then. Never calls a handler.  <br /></td></tr>
 <tr class="memitem:a9428abb84c4a20896dc6c4d347f8c69e" id="r_a9428abb84c4a20896dc6c4d347f8c69e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9428abb84c4a20896dc6c4d347f8c69e">setOnChange</a> (std::function&lt; void(std::int64_t)&gt; onChange) override</td></tr>
@@ -228,7 +232,7 @@ Additional Inherited Members</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A fake <span class="tt"><a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html" title="An integer on a range.">SliderWidget</a></span>: properties <span class="tt">range</span> (<span class="tt">minimum..maximum/step</span>), <span class="tt">value</span>, and <span class="tt">valueText</span> once it is told one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01560">1560</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01591">1591</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aac4b0e70e82c38757fec4cc414f08ccb" name="aac4b0e70e82c38757fec4cc414f08ccb"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aac4b0e70e82c38757fec4cc414f08ccb">&#9670;&#160;</a></span>setRange()</h2>
@@ -274,7 +278,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#abcf2b4223c5b8af6644055652bbeaa10">morph::ui::SliderWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01563">1563</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01594">1594</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -311,7 +315,79 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a3a15bebba06789559a0033ce0755d7c7">morph::ui::SliderWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01566">1566</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01599">1599</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5ae9bce49302474cadf244689e571234" name="a5ae9bce49302474cadf244689e571234"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5ae9bce49302474cadf244689e571234">&#9670;&#160;</a></span>holds()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::testing::detail::FakeSlider::holds </td>
+          <td>(</td>
+          <td class="paramtype">std::int64_t</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the slider can be moved to a value. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> within its range. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01603">1603</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4c724cea07bd7d717c196e0b7d324c3f" name="a4c724cea07bd7d717c196e0b7d324c3f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4c724cea07bd7d717c196e0b7d324c3f">&#9670;&#160;</a></span>takeDragged()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::testing::detail::FakeSlider::takeDragged </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>dragged</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a drag is under way, and from now on whether one is. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">dragged</td><td>Whether the move asked about is a drag's. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>It; a drag's own move asks nothing of it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01607">1607</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -348,7 +424,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a12e8a571a5086dcf8ba6403d227b264a">morph::ui::SliderWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01567">1567</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01610">1610</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -385,7 +461,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51">morph::ui::SliderWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01568">1568</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01611">1611</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -422,7 +498,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361">morph::ui::SliderWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01569">1569</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01612">1612</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

@@ -146,6 +146,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ae65d19675eaec5ecf834571480ee2cc7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The document of the last draft the server accepted this turn, as JSON text; absent when it accepted none. A draft reaches a client only through here and the <span class="tt"><a class="el" href="#ae65d19675eaec5ecf834571480ee2cc7" title="The document of the last draft the server accepted this turn, as JSON text; absent when it accepted n...">draft</a></span> event, and only after the server's checks passed it.  <br /></td></tr>
 <tr class="memitem:acf2abed22a125e697d59e80b90a5de7b" id="r_acf2abed22a125e697d59e80b90a5de7b"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d8/dd0/structmorph_1_1ui_1_1chat_1_1DictationOffer.html">DictationOffer</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf2abed22a125e697d59e80b90a5de7b">dictation</a></td></tr>
 <tr class="memdesc:acf2abed22a125e697d59e80b90a5de7b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dictation this server offers; set only in the answer to a request with no turn (the probe), and absent when the server offers none. An older peer ignores it.  <br /></td></tr>
+<tr class="memitem:ae46ad71ba1515e848e39b444dc948306" id="r_ae46ad71ba1515e848e39b444dc948306"><td class="memItemLeft">std::optional&lt; std::uint64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae46ad71ba1515e848e39b444dc948306">maxDraftBytes</a></td></tr>
+<tr class="memdesc:ae46ad71ba1515e848e39b444dc948306"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest draft a turn's request may carry, in bytes; set only in the answer to a request with no turn. A server that does not say so takes <span class="tt"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html" title="Bounds on what chats may consume.">ChatLimits</a></span>' default.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A turn's state as the server holds it, which outranks any event. </p>
@@ -292,7 +294,7 @@ Public Attributes</h2></td></tr>
 
 <p>The document of the last draft the server accepted this turn, as JSON text; absent when it accepted none. A draft reaches a client only through here and the <span class="tt"><a class="el" href="#ae65d19675eaec5ecf834571480ee2cc7" title="The document of the last draft the server accepted this turn, as JSON text; absent when it accepted n...">draft</a></span> event, and only after the server's checks passed it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +312,25 @@ Public Attributes</h2></td></tr>
 
 <p>The dictation this server offers; set only in the answer to a request with no turn (the probe), and absent when the server offers none. An older peer ignores it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae46ad71ba1515e848e39b444dc948306" name="ae46ad71ba1515e848e39b444dc948306"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae46ad71ba1515e848e39b444dc948306">&#9670;&#160;</a></span>maxDraftBytes</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint64_t&gt; morph::ui::chat::TurnState::maxDraftBytes</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The longest draft a turn's request may carry, in bytes; set only in the answer to a request with no turn. A server that does not say so takes <span class="tt"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html" title="Bounds on what chats may consume.">ChatLimits</a></span>' default. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>

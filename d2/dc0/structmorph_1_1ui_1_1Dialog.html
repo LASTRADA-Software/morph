@@ -130,6 +130,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/dc0/structm
 Public Attributes</h2></td></tr>
 <tr class="memitem:ab0af8265f9c5578a803f70bf4d8b7b03" id="r_ab0af8265f9c5578a803f70bf4d8b7b03"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab0af8265f9c5578a803f70bf4d8b7b03">open</a></td></tr>
 <tr class="memdesc:ab0af8265f9c5578a803f70bf4d8b7b03"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it is shown.  <br /></td></tr>
+<tr class="memitem:ae6635d93f25642243172619b28b2f639" id="r_ae6635d93f25642243172619b28b2f639"><td class="memItemLeft">std::function&lt; std::uint64_t()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae6635d93f25642243172619b28b2f639">opening</a></td></tr>
+<tr class="memdesc:ae6635d93f25642243172619b28b2f639"><td class="mdescLeft">&#160;</td><td class="mdescRight">Counts the openings, tracked: content mounted for one opening is mounted anew for another, also when the overlay was closed and opened again before its closing was drawn. Null when <span class="tt"><a class="el" href="#ab0af8265f9c5578a803f70bf4d8b7b03" title="Whether it is shown.">open</a></span> alone says it.  <br /></td></tr>
 <tr class="memitem:ae697662e9219ceaff1c9c9eddb09cd58" id="r_ae697662e9219ceaff1c9c9eddb09cd58"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae697662e9219ceaff1c9c9eddb09cd58">title</a></td></tr>
 <tr class="memdesc:ae697662e9219ceaff1c9c9eddb09cd58"><td class="mdescLeft">&#160;</td><td class="mdescRight">The title.  <br /></td></tr>
 <tr class="memitem:a1e9a48cad6e318f8c03409c5a7b43b50" id="r_a1e9a48cad6e318f8c03409c5a7b43b50"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1e9a48cad6e318f8c03409c5a7b43b50">description</a></td></tr>
@@ -156,7 +158,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A modal overlay; its content is mounted only while it is open. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01197">1197</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01201">1201</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ab0af8265f9c5578a803f70bf4d8b7b03" name="ab0af8265f9c5578a803f70bf4d8b7b03"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab0af8265f9c5578a803f70bf4d8b7b03">&#9670;&#160;</a></span>open</h2>
@@ -172,7 +174,25 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it is shown. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01199">1199</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01203">1203</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae6635d93f25642243172619b28b2f639" name="ae6635d93f25642243172619b28b2f639"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae6635d93f25642243172619b28b2f639">&#9670;&#160;</a></span>opening</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::uint64_t()&gt; morph::ui::Dialog::opening</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Counts the openings, tracked: content mounted for one opening is mounted anew for another, also when the overlay was closed and opened again before its closing was drawn. Null when <span class="tt"><a class="el" href="#ab0af8265f9c5578a803f70bf4d8b7b03" title="Whether it is shown.">open</a></span> alone says it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01206">1206</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +210,7 @@ Public Attributes</h2></td></tr>
 
 <p>The title. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01201">1201</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -208,7 +228,7 @@ Public Attributes</h2></td></tr>
 
 <p>A line under the title, in the head, that describes the dialog and is its accessible description; empty shows none. Applied only when bound or not empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01204">1204</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01211">1211</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +246,7 @@ Public Attributes</h2></td></tr>
 
 <p>The content; may be null. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01206">1206</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01213">1213</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +264,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called when the user dismisses it (Esc on the TUI). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01215">1215</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +282,7 @@ Public Attributes</h2></td></tr>
 
 <p>Visibility, enablement, layout, drag-and-drop. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01210">1210</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01217">1217</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,7 +300,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it is drawn as a sheet that fills the window, with a head holding a dismiss control and the title. Changing it while open keeps the content and its state. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01213">1213</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01220">1220</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +318,7 @@ Public Attributes</h2></td></tr>
 
 <p>The label of the dismiss control, a sheet's or <span class="tt"><a class="el" href="#aaca457c67510b3e1db16029438f79d61" title="Whether a dismiss control, labelled dismissLabel, is drawn on the title&#39;s row, against the trailing e...">closeButton</a></span>'s, which dismisses as Escape does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01215">1215</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01222">1222</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +336,7 @@ Public Attributes</h2></td></tr>
 
 <p>The description as runs; while bound or not empty, shown in place of <span class="tt"><a class="el" href="#a1e9a48cad6e318f8c03409c5a7b43b50" title="A line under the title, in the head, that describes the dialog and is its accessible description; emp...">description</a></span>, which an older client draws. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01218">1218</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01225">1225</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -334,7 +354,7 @@ Public Attributes</h2></td></tr>
 
 <p>A short muted note on the title's row, against the trailing edge; empty shows none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01220">1220</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01227">1227</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -352,7 +372,7 @@ Public Attributes</h2></td></tr>
 
 <p>A short muted note leading in the footer's row, opposite the actions; empty shows none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01222">1222</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01229">1229</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -370,7 +390,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether a dismiss control, labelled <span class="tt"><a class="el" href="#aed08238e04671670bd52d1ef4f873f00" title="The label of the dismiss control, a sheet&#39;s or closeButton&#39;s, which dismisses as Escape does.">dismissLabel</a></span>, is drawn on the title's row, against the trailing edge. A sheet's head holds one already, so this adds nothing while <span class="tt"><a class="el" href="#a60fe2eaccab23a760d47996f39d4da79" title="Whether it is drawn as a sheet that fills the window, with a head holding a dismiss control and the t...">sheet</a></span> holds. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01225">1225</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01232">1232</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

@@ -11,5 +11,6 @@ var structmorph_1_1ui_1_1chat_1_1ChatOptions =
     [ "now", "d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a596c51d00d81740da00f466d00a67376", null ],
     [ "tools", "d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a1b2748fe7bb84c075627597f10558d27", null ],
     [ "documentSource", "d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a6bda5475840e39d169fe01d66d9bcd77", null ],
+    [ "draftCheck", "d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a88489f54a887ee3acf179803a46f6cb2", null ],
     [ "dispatcher", "d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a029210c3527b886212dd1aa90ab2e63e", null ]
 ];

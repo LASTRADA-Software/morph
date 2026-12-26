@@ -216,7 +216,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Sorts, filters and maps the view of one table. </p>
 <p>Owner-affine; see the file comment for how it executes. Holds a shared reference to its source and subscribes to its changes for its lifetime. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01111">1111</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01124">1124</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a2ab2c231ed768220e7100484b25662be" name="a2ab2c231ed768220e7100484b25662be"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2ab2c231ed768220e7100484b25662be">&#9670;&#160;</a></span>Engine()</h2>
@@ -254,7 +254,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01116">1116</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01129">1129</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -283,7 +283,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Stops a running job and unsubscribes from the source. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01136">1136</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01149">1149</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -320,7 +320,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">UnknownColumn</span> when a key names no column; <span class="tt">ServiceFailed</span> when the sort ran inside the call and an injected service threw; <span class="tt">SourceContract</span> when it ran inside the call and a base-level column holds an unloaded cell, or when a key's column is <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> and the services have no unit registry. The sort is then unchanged. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01151">1151</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01164">1164</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -356,7 +356,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">SourceContract</span> when the source's declared groups are malformed; the compile error, naming its column; or <span class="tt">ServiceFailed</span> or <span class="tt">SourceContract</span>, as for <span class="tt"><a class="el" href="#a5d7bbddaa22ade9592f993eaf38f27ab" title="Sets the sort chain; an empty chain is source order.">setSort</a></span>, when the filter ran inside the call. The filter is then unchanged. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01176">1176</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01190">1190</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -392,7 +392,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">ServiceFailed</span> or <span class="tt">SourceContract</span>, as for <span class="tt"><a class="el" href="#a5d7bbddaa22ade9592f993eaf38f27ab" title="Sets the sort chain; an empty chain is source order.">setSort</a></span>, when the view was computed inside the call; the retained rows are then those of the view shown. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01199">1199</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01214">1214</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -422,7 +422,7 @@ Public Member Functions</h2></td></tr>
 <p>The retained rows asked for. </p>
 <dl class="section return"><dt>Returns</dt><dd>Their keys, as <span class="tt"><a class="el" href="#a2048d54c2089902e24bc75c3e7dc950e" title="Replaces the retained rows: rows the view keeps, at their sorted places, whatever the filter says of ...">retain</a></span> last set them. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01210">1210</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01225">1225</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -458,7 +458,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> for such a row; <span class="tt">false</span> past the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01215">1215</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01230">1230</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -488,7 +488,7 @@ Public Member Functions</h2></td></tr>
 <p>The current sort chain. </p>
 <dl class="section return"><dt>Returns</dt><dd>The chain. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01222">1222</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01237">1237</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -518,7 +518,7 @@ Public Member Functions</h2></td></tr>
 <p>The current filter. </p>
 <dl class="section return"><dt>Returns</dt><dd>The filter spec. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01226">1226</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01241">1241</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -548,7 +548,7 @@ Public Member Functions</h2></td></tr>
 <p>The columns of the applied view: what <span class="tt"><a class="el" href="#acc1e408afc0d916e0dc59aace6da6518" title="One cell of the view.">cellAt</a></span> indexes. A reset that changes the columns changes them when its view is applied, with a <span class="tt">Reset</span> change. </p>
 <dl class="section return"><dt>Returns</dt><dd>The columns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01232">1232</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01247">1247</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -578,7 +578,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows in the view. </p>
 <dl class="section return"><dt>Returns</dt><dd>View row count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01236">1236</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01251">1251</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -608,7 +608,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows in the source the view was computed from. </p>
 <dl class="section return"><dt>Returns</dt><dd>Source row count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01240">1240</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01255">1255</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -644,7 +644,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The source row, or nothing past the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01245">1245</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01260">1260</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -680,7 +680,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The view row, or nothing when the row is filtered out or past the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01255">1255</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01270">1270</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -716,7 +716,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row's key. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01266">1266</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01281">1281</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -752,7 +752,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The view row, or nothing when no row in the view has that key. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01271">1271</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01286">1286</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -793,7 +793,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell; empty for a column past <span class="tt"><a class="el" href="#aead9bf76852923fc51bb84d25bd8d150" title="The columns of the applied view: what cellAt indexes. A reset that changes the columns changes them w...">columns()</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01282">1282</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01297">1297</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -823,7 +823,7 @@ Public Member Functions</h2></td></tr>
 <p>The view as source rows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Source row indices in view order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01292">1292</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01307">1307</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -853,7 +853,7 @@ Public Member Functions</h2></td></tr>
 <p>The snapshot the view's rows index. </p>
 <dl class="section return"><dt>Returns</dt><dd>The snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01296">1296</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01311">1311</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -883,7 +883,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01301">1301</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01316">1316</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -913,7 +913,7 @@ Public Member Functions</h2></td></tr>
 <p>The undecided rows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Source rows of <span class="tt"><a class="el" href="#a2df2021d41b02af22cb31248695a040f" title="The snapshot the view&#39;s rows index.">viewSnapshot()</a></span>, ascending. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01305">1305</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01320">1320</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -943,7 +943,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a computation is in flight. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> from an asynchronous request until its result is applied. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01309">1309</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01324">1324</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -978,7 +978,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01314">1314</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01329">1329</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1013,7 +1013,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01320">1320</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01335">1335</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1048,7 +1048,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01324">1324</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01339">1339</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1083,7 +1083,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01331">1331</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01346">1346</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1113,7 +1113,7 @@ Public Member Functions</h2></td></tr>
 <p>Counters. </p>
 <dl class="section return"><dt>Returns</dt><dd>The engine's counters so far. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01335">1335</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01350">1350</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1149,7 +1149,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The values, or the request's error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00922">922</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00954">954</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1184,7 +1184,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01351">1351</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01366">1366</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1219,7 +1219,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01360">1360</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01375">1375</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1248,7 +1248,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Releases every deferred row not being edited, as the settle interval does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01372">1372</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01387">1387</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1277,7 +1277,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Takes in every change the source notified at once, rather than at the owner's next turn: what a caller that changed the source and reads the view in the same turn calls. Nothing notified, nothing done. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01380">1380</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01395">1395</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1307,7 +1307,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows currently held in place by <span class="tt">Deferred</span> reorder. </p>
 <dl class="section return"><dt>Returns</dt><dd>Their keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01384">1384</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01399">1399</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

@@ -153,13 +153,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a1b2748fe7bb84c075627597f10558d27"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tools offered beside the ones the open screen names. A turn offers each one whose <span class="tt">offer</span> accepts it, and a call of one runs its handler in place of an action. Their names must be valid, and distinct from each other; see <span class="tt"><a class="el" href="../../d2/d2a/structmorph_1_1ui_1_1chat_1_1ChatTool.html" title="A tool added to a chat.">ChatTool</a></span>.  <br /></td></tr>
 <tr class="memitem:a6bda5475840e39d169fe01d66d9bcd77" id="r_a6bda5475840e39d169fe01d66d9bcd77"><td class="memItemLeft"><a class="el" href="../../d7/db0/chat_2service_8hpp.html#a4e8bbf849cb16afaedab1f0779e4996f">ChatDocumentSource</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6bda5475840e39d169fe01d66d9bcd77">documentSource</a></td></tr>
 <tr class="memdesc:a6bda5475840e39d169fe01d66d9bcd77"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the document of a screen outside the bundle is read, so the chat can offer such a screen's actions. Empty: a screen the bundle does not hold is not available to the chat.  <br /></td></tr>
+<tr class="memitem:a88489f54a887ee3acf179803a46f6cb2" id="r_a88489f54a887ee3acf179803a46f6cb2"><td class="memItemLeft"><a class="el" href="../../d7/db0/chat_2service_8hpp.html#a4ffc26c91ab87530f78a60a31df7c458">ChatDraftCheck</a>&#160;</td><td class="memItemRight"><a class="el" href="#a88489f54a887ee3acf179803a46f6cb2">draftCheck</a></td></tr>
+<tr class="memdesc:a88489f54a887ee3acf179803a46f6cb2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks the draft shown in place of a screen, so a turn offers the actions of the draft. While it is empty, for a draft it refuses, and when it has not answered within <span class="tt"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a1d0a10eb687b15ce3f12c13f57aaffef" title="How long the chat waits for one extra tool&#39;s offer or handler, for the document source,...">ChatLimits::toolCallTimeout</a></span>, the turn offers those of the screen's own document.  <br /></td></tr>
 <tr class="memitem:a029210c3527b886212dd1aa90ab2e63e" id="r_a029210c3527b886212dd1aa90ab2e63e"><td class="memItemLeft">::morph::model::detail::ActionDispatcher *&#160;</td><td class="memItemRight"><a class="el" href="#a029210c3527b886212dd1aa90ab2e63e">dispatcher</a> = &amp;::morph::model::detail::defaultDispatcher()</td></tr>
 <tr class="memdesc:a029210c3527b886212dd1aa90ab2e63e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dispatcher the server's actions are registered on. Borrowed.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a <span class="tt"><a class="el" href="../../db/df0/classmorph_1_1ui_1_1chat_1_1ChatService.html" title="Answers the chat kinds, and runs each turn&#39;s loop on the worker: read what the screen offers,...">ChatService</a></span> is built with. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aca954f2f1bd5f00d40644501e911ead2" name="aca954f2f1bd5f00d40644501e911ead2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aca954f2f1bd5f00d40644501e911ead2">&#9670;&#160;</a></span>configure()</h2>
@@ -201,7 +203,7 @@ Public Attributes</h2></td></tr>
 
 <p>The model behind the chat. Null: the service serves no kind, so a client shows no chat. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -219,7 +221,7 @@ Public Attributes</h2></td></tr>
 
 <p>Turns a dictated clip into text. Null: the service serves neither transcription kind and its probe offers no dictation. Needs a provider, since the text goes into the chat's input. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -237,7 +239,7 @@ Public Attributes</h2></td></tr>
 
 <p>The language a clip is transcribed in when its request names none; nothing leaves it to the transcriber. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -255,7 +257,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where turns run. Borrowed: it outlives the service and every turn. Required with a provider. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -273,7 +275,7 @@ Public Attributes</h2></td></tr>
 
 <p>The bundle screens are looked up in. Required with a provider. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -291,7 +293,7 @@ Public Attributes</h2></td></tr>
 
 <p>The bounds. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -309,7 +311,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the assistant is told about how to behave. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -327,7 +329,7 @@ Public Attributes</h2></td></tr>
 
 <p>The clock retention reads; empty for <span class="tt">steady_clock</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -345,7 +347,7 @@ Public Attributes</h2></td></tr>
 
 <p>Tools offered beside the ones the open screen names. A turn offers each one whose <span class="tt">offer</span> accepts it, and a call of one runs its handler in place of an action. Their names must be valid, and distinct from each other; see <span class="tt"><a class="el" href="../../d2/d2a/structmorph_1_1ui_1_1chat_1_1ChatTool.html" title="A tool added to a chat.">ChatTool</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,7 +365,25 @@ Public Attributes</h2></td></tr>
 
 <p>Where the document of a screen outside the bundle is read, so the chat can offer such a screen's actions. Empty: a screen the bundle does not hold is not available to the chat. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a88489f54a887ee3acf179803a46f6cb2" name="a88489f54a887ee3acf179803a46f6cb2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a88489f54a887ee3acf179803a46f6cb2">&#9670;&#160;</a></span>draftCheck</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d7/db0/chat_2service_8hpp.html#a4ffc26c91ab87530f78a60a31df7c458">ChatDraftCheck</a> morph::ui::chat::ChatOptions::draftCheck</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Checks the draft shown in place of a screen, so a turn offers the actions of the draft. While it is empty, for a draft it refuses, and when it has not answered within <span class="tt"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a1d0a10eb687b15ce3f12c13f57aaffef" title="How long the chat waits for one extra tool&#39;s offer or handler, for the document source,...">ChatLimits::toolCallTimeout</a></span>, the turn offers those of the screen's own document. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>
@@ -381,7 +401,7 @@ Public Attributes</h2></td></tr>
 
 <p>The dispatcher the server's actions are registered on. Borrowed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../d7/db0/chat_2service_8hpp_source.html">service.hpp</a>.</p>
 
 </div>
 </div>

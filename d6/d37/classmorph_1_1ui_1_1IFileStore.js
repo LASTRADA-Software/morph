@@ -5,5 +5,6 @@ var classmorph_1_1ui_1_1IFileStore =
     [ "finish", "d6/d37/classmorph_1_1ui_1_1IFileStore.html#ac94c91e367ad2587fa776754aaf8ac99", null ],
     [ "issue", "d6/d37/classmorph_1_1ui_1_1IFileStore.html#a78c16a42cb0445c29ef7c1925952a576", null ],
     [ "read", "d6/d37/classmorph_1_1ui_1_1IFileStore.html#a0fb4e0e1562821a8a2e1b4a1dcdc0958", null ],
+    [ "discard", "d6/d37/classmorph_1_1ui_1_1IFileStore.html#a7ad6a71c0ece38d4b4dcffff528474ff", null ],
     [ "releasePrincipal", "d6/d37/classmorph_1_1ui_1_1IFileStore.html#ab3f6fb13a154acc85c77b6460cc6f220", null ]
 ];

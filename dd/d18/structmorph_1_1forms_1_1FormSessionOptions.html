@@ -142,11 +142,19 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a7eda2976c3977bebc3b9da00c1874fe4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pattern a date-time field shows and reads, such as <span class="tt">dd.MM.yyyy HH:mm</span>; empty keeps ISO.  <br /></td></tr>
 <tr class="memitem:a3513142ed1f657c510c5146a86c34824" id="r_a3513142ed1f657c510c5146a86c34824"><td class="memItemLeft">std::function&lt; bool(std::string_view bodyJson)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3513142ed1f657c510c5146a86c34824">accepts</a></td></tr>
 <tr class="memdesc:a3513142ed1f657c510c5146a86c34824"><td class="mdescLeft">&#160;</td><td class="mdescRight">An extra readiness gate over the assembled body; empty means none. <span class="tt"><a class="el" href="../../da/ded/classmorph_1_1forms_1_1Form.html" title="A form over action A: a FormSession built from schemaJson&lt;A&gt;(), submitting through a BridgeHandler,...">Form</a>&lt;A&gt;</span> puts the action's own <span class="tt">validate()</span> here.  <br /></td></tr>
+<tr class="memitem:ab5119e944a8fc9248f50193db4f2c8f1" id="r_ab5119e944a8fc9248f50193db4f2c8f1"><td class="memItemLeft">std::function&lt; void(std::function&lt; void()&gt; const  &amp;write)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab5119e944a8fc9248f50193db4f2c8f1">userWrite</a></td></tr>
+<tr class="memdesc:ab5119e944a8fc9248f50193db4f2c8f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a write the person's gesture makes in a field, for a host that tells the person's writes from its own: it calls its argument once, at once. Empty: the write is made as it is.  <br /></td></tr>
+<tr class="memitem:a74982488ea0854a0b5908718f48e5f61" id="r_a74982488ea0854a0b5908718f48e5f61"><td class="memItemLeft">std::function&lt; <a class="el" href="../../d5/d9c/structmorph_1_1forms_1_1SubmitTarget.html">SubmitTarget</a>()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a74982488ea0854a0b5908718f48e5f61">target</a></td></tr>
+<tr class="memdesc:a74982488ea0854a0b5908718f48e5f61"><td class="mdescLeft">&#160;</td><td class="mdescRight">The target of a submission made now. An automatic form takes it when an edit has to wait, for the submission in flight or a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options, so the edit is sent to the record it was made on. Empty: every submission goes through the session's <span class="tt"><a class="el" href="../../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5" title="Executes a form&#39;s action: the action type and its JSON body in, the JSON reply out.">Submitter</a></span> when it is sent.  <br /></td></tr>
+<tr class="memitem:a75a19c76143825af2b38d7f7791c26f1" id="r_a75a19c76143825af2b38d7f7791c26f1"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a75a19c76143825af2b38d7f7791c26f1">keepsLoadedChoice</a> = false</td></tr>
+<tr class="memdesc:a75a19c76143825af2b38d7f7791c26f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> keeps the value it was loaded with when the options do not list it, instead of blanking it. A value the person chose is blanked either way once the options no longer have it.  <br /></td></tr>
+<tr class="memitem:a8316a39457075b7b933ed6332d4f2d59" id="r_a8316a39457075b7b933ed6332d4f2d59"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8316a39457075b7b933ed6332d4f2d59">held</a> = false</td></tr>
+<tr class="memdesc:a8316a39457075b7b933ed6332d4f2d59"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the session starts held: it submits nothing on its own and asks for no <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options until <span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a4b9e2e6e21375a82a7a37b13802895db" title="Ends the wait of a session built held: options are asked for and an automatic form submits from now o...">FormSession::release</a></span>. For a form built before the person reaches it, such as a wizard's later step.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How a session reads numbers, dates and text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00045">45</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a190b9760df416f0b37d430c1beed774e" name="a190b9760df416f0b37d430c1beed774e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a190b9760df416f0b37d430c1beed774e">&#9670;&#160;</a></span>locale</h2>
@@ -162,7 +170,7 @@ Public Attributes</h2></td></tr>
 
 <p>How numbers are typed and shown. It holds views: the strings it names must outlive the session. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -180,7 +188,7 @@ Public Attributes</h2></td></tr>
 
 <p>The locale translations are resolved in. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -198,7 +206,7 @@ Public Attributes</h2></td></tr>
 
 <p>The host's catalog; empty means every label is the schema's literal. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -216,7 +224,7 @@ Public Attributes</h2></td></tr>
 
 <p>The display zone for date-times, in minutes east of UTC. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00053">53</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -234,7 +242,7 @@ Public Attributes</h2></td></tr>
 
 <p>The pattern a date field shows and reads (<span class="tt"><a class="el" href="../../d3/d89/date__pattern_8hpp.html#a89c061e04e31b770e72f93ac6e97b730" title="Checks a date pattern: only the tokens yyyy, MM, MMM, dd, HH, mm, ss and xxx and the literals -,...">ui::checkDatePattern</a></span>), such as <span class="tt">dd.MM.yyyy</span>; empty keeps ISO. Only the input follows it: the draft text, and so the stored value, stays ISO. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +260,7 @@ Public Attributes</h2></td></tr>
 
 <p>The pattern a date-time field shows and reads, such as <span class="tt">dd.MM.yyyy HH:mm</span>; empty keeps ISO. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +278,79 @@ Public Attributes</h2></td></tr>
 
 <p>An extra readiness gate over the assembled body; empty means none. <span class="tt"><a class="el" href="../../da/ded/classmorph_1_1forms_1_1Form.html" title="A form over action A: a FormSession built from schemaJson&lt;A&gt;(), submitting through a BridgeHandler,...">Form</a>&lt;A&gt;</span> puts the action's own <span class="tt">validate()</span> here. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab5119e944a8fc9248f50193db4f2c8f1" name="ab5119e944a8fc9248f50193db4f2c8f1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab5119e944a8fc9248f50193db4f2c8f1">&#9670;&#160;</a></span>userWrite</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::function&lt;void()&gt; const&amp; write)&gt; morph::forms::FormSessionOptions::userWrite</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Runs a write the person's gesture makes in a field, for a host that tells the person's writes from its own: it calls its argument once, at once. Empty: the write is made as it is. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a74982488ea0854a0b5908718f48e5f61" name="a74982488ea0854a0b5908718f48e5f61"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a74982488ea0854a0b5908718f48e5f61">&#9670;&#160;</a></span>target</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;<a class="el" href="../../d5/d9c/structmorph_1_1forms_1_1SubmitTarget.html">SubmitTarget</a>()&gt; morph::forms::FormSessionOptions::target</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The target of a submission made now. An automatic form takes it when an edit has to wait, for the submission in flight or a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options, so the edit is sent to the record it was made on. Empty: every submission goes through the session's <span class="tt"><a class="el" href="../../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5" title="Executes a form&#39;s action: the action type and its JSON body in, the JSON reply out.">Submitter</a></span> when it is sent. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a75a19c76143825af2b38d7f7791c26f1" name="a75a19c76143825af2b38d7f7791c26f1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a75a19c76143825af2b38d7f7791c26f1">&#9670;&#160;</a></span>keepsLoadedChoice</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FormSessionOptions::keepsLoadedChoice = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> keeps the value it was loaded with when the options do not list it, instead of blanking it. A value the person chose is blanked either way once the options no longer have it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8316a39457075b7b933ed6332d4f2d59" name="a8316a39457075b7b933ed6332d4f2d59"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8316a39457075b7b933ed6332d4f2d59">&#9670;&#160;</a></span>held</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FormSessionOptions::held = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the session starts held: it submits nothing on its own and asks for no <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options until <span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a4b9e2e6e21375a82a7a37b13802895db" title="Ends the wait of a session built held: options are asked for and an automatic form submits from now o...">FormSession::release</a></span>. For a form built before the person reaches it, such as a wizard's later step. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>

@@ -11,5 +11,7 @@ var structmorph_1_1ui_1_1CustomScreenChromeOptions =
     [ "openTab", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#a9bc329a49cf3649e002989231a891a49", null ],
     [ "notify", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#a63ba581d2d1de9c13f97df6ad8624af6", null ],
     [ "onListChanged", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#afa371c58af939bef4595512e5f4d70df", null ],
+    [ "onOpenedInPlace", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#a2a5e7ad4a0a58f53469f591a79d2417e", null ],
+    [ "navigations", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#aa5a2a69a14b7f3af662ae3a2ff4356b9", null ],
     [ "overlayParent", "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#a368eac5a5302a32e9b5f3801398c3954", null ]
 ];

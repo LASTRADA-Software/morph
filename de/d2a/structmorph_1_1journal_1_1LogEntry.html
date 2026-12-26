@@ -164,6 +164,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:adbd8143bfe245c795b93b8136022bd41"><td class="mdescLeft">&#160;</td><td class="mdescRight">The instances a procedure acquired, in the order it first acquired them: <span class="tt">"&lt;<a class="el" href="#a3e73309d5145498bd68fed82167c3771" title="String type-id of the model the action ran against (ModelTraits&lt;M&gt;::typeId()).">modelType</a>&gt;/&lt;primary&gt;"</span> for a shared instance, <span class="tt">"&lt;<a class="el" href="#a3e73309d5145498bd68fed82167c3771" title="String type-id of the model the action ran against (ModelTraits&lt;M&gt;::typeId()).">modelType</a>&gt;"</span> for a temporary. Empty for an ordinary action.  <br /></td></tr>
 <tr class="memitem:a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9" id="r_a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9">commit</a></td></tr>
 <tr class="memdesc:a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a procedure that threw stood relative to its commit point: <span class="tt">"unknown"</span> for a throw while it committed, <span class="tt">"committed"</span> for a throw after. Empty for an ordinary action and for a procedure that succeeded or threw before its commit point.  <br /></td></tr>
+<tr class="memitem:a31279d8f478fb860b04c3c3f94b153d3" id="r_a31279d8f478fb860b04c3c3f94b153d3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a31279d8f478fb860b04c3c3f94b153d3">inProcess</a> = false</td></tr>
+<tr class="memdesc:a31279d8f478fb860b04c3c3f94b153d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the action was executed in process, from the caller's own object.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One recorded execution of an action against a model instance. </p>
@@ -500,6 +502,25 @@ fingerprint".</p>
 <p>Where a procedure that threw stood relative to its commit point: <span class="tt">"unknown"</span> for a throw while it committed, <span class="tt">"committed"</span> for a throw after. Empty for an ordinary action and for a procedure that succeeded or threw before its commit point. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00164">164</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a31279d8f478fb860b04c3c3f94b153d3" name="a31279d8f478fb860b04c3c3f94b153d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a31279d8f478fb860b04c3c3f94b153d3">&#9670;&#160;</a></span>inProcess</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::journal::LogEntry::inProcess = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the action was executed in process, from the caller's own object. </p>
+<p>Such an action passes no wire gate: its quantities keep the precision the caller gave them. <span class="tt">replay()</span> decodes the entry without those gates too, so the rebuilt model gets the values the live one got. An older line has no such key and reads as <span class="tt">false</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
 
 </div>
 </div>

@@ -32,5 +32,6 @@ var field__model_8hpp =
       [ "Explicit", "d5/dc9/field__model_8hpp.html#ad7bd075645a4f59f7cf110b0b4fc3510a9d71760e2dd451db2df354d0fd29cd7f", null ]
     ] ],
     [ "morph::forms::fieldKindName", "d5/dc9/field__model_8hpp.html#aebd6e6e112ff5c1327f51dd5eef48b7b", null ],
+    [ "morph::forms::optionSpelled", "d5/dc9/field__model_8hpp.html#a48410eab54ede6ebf76db961271ab365", null ],
     [ "morph::forms::kMaxNestingDepth", "d5/dc9/field__model_8hpp.html#a6ea53cf90753d42a7875aeaf7ceced77", null ]
 ];

@@ -162,6 +162,9 @@ void&#160;</td><td class="memItemRight"><b>refetch</b> ()</td></tr>
 <tr class="memitem:aa6207e8e5cdc3bbb3ae3c25293f449ca" id="r_aa6207e8e5cdc3bbb3ae3c25293f449ca"><td class="memItemLeft"><a id="aa6207e8e5cdc3bbb3ae3c25293f449ca" name="aa6207e8e5cdc3bbb3ae3c25293f449ca"></a>
 void&#160;</td><td class="memItemRight"><b>refetchCurrent</b> ()</td></tr>
 <tr class="memdesc:aa6207e8e5cdc3bbb3ae3c25293f449ca"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches the key its body has now, inside the batch that changed the body: switches to that key's entry when it differs from the current one, and fetches the current one otherwise. A backend switch uses it, so a body <span class="tt">onBackendChange</span> changed is fetched once, with what the recovery set, and the old key is not fetched first. <br /></td></tr>
+<tr class="memitem:a2149157849157ec1059e73be6a4cafd5" id="r_a2149157849157ec1059e73be6a4cafd5"><td class="memItemLeft"><a id="a2149157849157ec1059e73be6a4cafd5" name="a2149157849157ec1059e73be6a4cafd5"></a>
+void&#160;</td><td class="memItemRight"><b>follow</b> ()</td></tr>
+<tr class="memdesc:a2149157849157ec1059e73be6a4cafd5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Switches to the key as it is now, which its effect does in the next flush; nothing while the key waits for its <span class="tt">debounce</span> or is the current one. <br /></td></tr>
 <tr class="memitem:a96c4a06c67ce46512d4f312f4a10ac7e" id="r_a96c4a06c67ce46512d4f312f4a10ac7e"><td class="memItemLeft"><a id="a96c4a06c67ce46512d4f312f4a10ac7e" name="a96c4a06c67ce46512d4f312f4a10ac7e"></a>
 void&#160;</td><td class="memItemRight"><b>invalidate</b> ()</td></tr>
 <tr class="memdesc:a96c4a06c67ce46512d4f312f4a10ac7e"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../d3/d93/structmorph_1_1ui_1_1detail_1_1Marks.html" title="The entries one change marks stale, each once, in the order they were found.">Marks</a> its entry stale and refetches it. <br /></td></tr>
@@ -174,13 +177,15 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <tr class="memdesc:ab3d7f37afac0ffe20cf23a72018044d5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The declaration.  <br /></td></tr>
 <tr class="memitem:a00d9ae4c4c1deebebea0cdbefb4d7b30" id="r_a00d9ae4c4c1deebebea0cdbefb4d7b30"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a00d9ae4c4c1deebebea0cdbefb4d7b30">typeId</a> () const noexcept</td></tr>
 <tr class="memdesc:a00d9ae4c4c1deebebea0cdbefb4d7b30"><td class="mdescLeft">&#160;</td><td class="mdescRight">The model type.  <br /></td></tr>
+<tr class="memitem:a0319b952aa1f19ff5ac66ca4b5da4447" id="r_a0319b952aa1f19ff5ac66ca4b5da4447"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a0319b952aa1f19ff5ac66ca4b5da4447">carried</a> () const</td></tr>
+<tr class="memdesc:a0319b952aa1f19ff5ac66ca4b5da4447"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <span class="tt"><a class="el" href="#a6e43dccf4cbb073c9f66df68aa1836a9" title="The value: the entry&#39;s, kept from the previous key while the new one has none. A tracked read.">value()</a></span> is another key's: the key moved on and what it names has not answered yet. Tracked.  <br /></td></tr>
 <tr class="memitem:a422c6269ec40107efcacc6d6065078ae" id="r_a422c6269ec40107efcacc6d6065078ae"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">ModelChannel</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a422c6269ec40107efcacc6d6065078ae">channel</a> () const</td></tr>
 <tr class="memdesc:a422c6269ec40107efcacc6d6065078ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The channel its alias is bound to now.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A query at run time (spec 5 §5): a key over the scope, an entry of the session's cache, latest wins. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01877">1877</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02028">2028</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a6730b678581e1071579ff5d97257e021" name="a6730b678581e1071579ff5d97257e021"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6730b678581e1071579ff5d97257e021">&#9670;&#160;</a></span>QueryRuntime()</h2>
@@ -413,7 +418,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The current entry. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">nullptr</span> while idle. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01938">1938</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02093">2093</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -443,7 +448,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The declaration. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01942">1942</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02097">2097</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -473,7 +478,35 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The model type. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01946">1946</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02101">2101</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0319b952aa1f19ff5ac66ca4b5da4447" name="a0319b952aa1f19ff5ac66ca4b5da4447"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0319b952aa1f19ff5ac66ca4b5da4447">&#9670;&#160;</a></span>carried()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::detail::QueryRuntime::carried </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether <span class="tt"><a class="el" href="#a6e43dccf4cbb073c9f66df68aa1836a9" title="The value: the entry&#39;s, kept from the previous key while the new one has none. A tracked read.">value()</a></span> is another key's: the key moved on and what it names has not answered yet. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while it is. </dd></dl>
 
 </div>
 </div>

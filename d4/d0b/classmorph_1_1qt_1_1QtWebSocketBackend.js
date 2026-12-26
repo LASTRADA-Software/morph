@@ -19,6 +19,7 @@ var classmorph_1_1qt_1_1QtWebSocketBackend =
     [ "notifyBackendChanged", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a74433cc659e1bf91a8dcba58b6dec2b0", null ],
     [ "cancelPending", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#aaeeb1552d6d0d5601f9457d5bd3494cf", null ],
     [ "setReconnectHandler", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a947937584b492ea3590f6edb194a5368", null ],
+    [ "reconnectCount", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a1f93b2a99b3f760cd52e4e3e04f8b29f", null ],
     [ "setConnectHandler", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#ab67ef0cfd83f0e7fd5c5a857e94215bf", null ],
     [ "setDisconnectHandler", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a741e68faad6ca0388f2d6c3740a3c784", null ],
     [ "setEventHandler", "d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a91d7ceaf1e490760eba5c05ba85b0bc2", null ],

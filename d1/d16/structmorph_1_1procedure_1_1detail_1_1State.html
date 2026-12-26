@@ -157,12 +157,14 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a2dfe92cc02f0d0aabf40301d19a85893"><td class="mdescLeft">&#160;</td><td class="mdescRight">The attempt has ended and released what it held.  <br /></td></tr>
 <tr class="memitem:a596727856ebd90e3b4f673c36052405a" id="r_a596727856ebd90e3b4f673c36052405a"><td class="memItemLeft">std::vector&lt; std::unique_ptr&lt; <a class="el" href="../../d0/d1a/structmorph_1_1procedure_1_1detail_1_1Lease.html">Lease</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a596727856ebd90e3b4f673c36052405a">leases</a></td></tr>
 <tr class="memdesc:a596727856ebd90e3b4f673c36052405a"><td class="mdescLeft">&#160;</td><td class="mdescRight">In the order they were first named; owned here so a handle's pointer stays valid.  <br /></td></tr>
+<tr class="memitem:a02d7e78dc893890362068f003d73db64" id="r_a02d7e78dc893890362068f003d73db64"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a02d7e78dc893890362068f003d73db64">acquiring</a> = false</td></tr>
+<tr class="memdesc:a02d7e78dc893890362068f003d73db64"><td class="mdescLeft">&#160;</td><td class="mdescRight">An <span class="tt">acquire</span> is taking its leases.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One attempt of a procedure: what it holds, where it stands, and what its calls run under. </p>
 <p>Touched on the procedure's strand, except <span class="tt"><a class="el" href="#a0c9777e09b304c7d6a23b75b64dbb1c4" title="Where the attempt stands.">phase</a></span>, <span class="tt"><a class="el" href="#a2dfe92cc02f0d0aabf40301d19a85893" title="The attempt has ended and released what it held.">ended</a></span> and each lease's <span class="tt">busy</span>, which a handle copied out of the procedure may read from anywhere. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00269">269</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="afe019d5c4e45202c43af2be3a56cd91a" name="afe019d5c4e45202c43af2be3a56cd91a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afe019d5c4e45202c43af2be3a56cd91a">&#9670;&#160;</a></span>~State()</h2>
@@ -189,7 +191,7 @@ Public Attributes</h2></td></tr>
 
 <p>Gives back what an attempt still holds when it goes without ending: its frame destroyed while suspended. An attempt that ended released everything already, and this finds nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00295">295</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00302">302</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -208,7 +210,7 @@ Public Attributes</h2></td></tr>
 
 <p>The backend's side, or null when no backend started the procedure. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +228,7 @@ Public Attributes</h2></td></tr>
 
 <p>The procedure's action type id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00278">278</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +246,7 @@ Public Attributes</h2></td></tr>
 
 <p>The session its calls run under. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00275">275</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00280">280</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +264,7 @@ Public Attributes</h2></td></tr>
 
 <p>The server's origin of the call, if any. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,7 +282,7 @@ Public Attributes</h2></td></tr>
 
 <p>The procedure's stop token. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +300,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where the attempt stands. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00281">281</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +318,7 @@ Public Attributes</h2></td></tr>
 
 <p>The attempt has ended and released what it held. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>
@@ -334,7 +336,25 @@ Public Attributes</h2></td></tr>
 
 <p>In the order they were first named; owned here so a handle's pointer stays valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00290">290</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a02d7e78dc893890362068f003d73db64" name="a02d7e78dc893890362068f003d73db64"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a02d7e78dc893890362068f003d73db64">&#9670;&#160;</a></span>acquiring</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::procedure::detail::State::acquiring = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>An <span class="tt">acquire</span> is taking its leases. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d7c/procedure_8hpp_source.html#l00292">292</a> of file <a class="el" href="../../d0/d7c/procedure_8hpp_source.html">procedure.hpp</a>.</p>
 
 </div>
 </div>

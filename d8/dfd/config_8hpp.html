@@ -149,6 +149,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which speech-to-text provider a chat's dictation uses, and how to reach it.  <a href="../../d1/d91/structmorph_1_1ui_1_1chat_1_1TranscriptionConfig.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Achat_3A_3AChatConfig" id="r_morph_3A_3Aui_3A_3Achat_3A_3AChatConfig"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d12/structmorph_1_1ui_1_1chat_1_1ChatConfig.html">morph::ui::chat::ChatConfig</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Everything a chat is configured with.  <a href="../../d6/d12/structmorph_1_1ui_1_1chat_1_1ChatConfig.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3Achat_3A_3Adetail_3A_3AConfigOpts" id="r_morph_3A_3Aui_3A_3Achat_3A_3Adetail_3A_3AConfigOpts"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html">morph::ui::chat::detail::ConfigOpts</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a configuration is read: strictly, and to its end, so a stray closing brace cannot drop what follows it.  <a href="../../d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -165,6 +167,11 @@ Functions</h2></td></tr>
 <tr class="memdesc:a8445da2cff7325527a61463c7d348ea9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a chat's configuration from JSON text.  <br /></td></tr>
 <tr class="memitem:aed3be00b7a4a4770b310a3866fb2c2b3" id="r_aed3be00b7a4a4770b310a3866fb2c2b3"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d6/d12/structmorph_1_1ui_1_1chat_1_1ChatConfig.html">ChatConfig</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aed3be00b7a4a4770b310a3866fb2c2b3">morph::ui::chat::loadChatConfig</a> (std::filesystem::path const &amp;path, <a class="el" href="#ad7cc3de7d6f8358ac07351aeccdb33e3">EnvironmentLookup</a> const &amp;environment=<a class="el" href="#ac9cf60505cc81ab3144c64d05cac4289">detail::processEnvironment</a>)</td></tr>
 <tr class="memdesc:aed3be00b7a4a4770b310a3866fb2c2b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a chat's configuration from a JSON file. See <span class="tt"><a class="el" href="#a8445da2cff7325527a61463c7d348ea9" title="Reads a chat&#39;s configuration from JSON text.">parseChatConfig</a></span>.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:ab635f976bbf07c7677ef3d672d27bbd1" id="r_ab635f976bbf07c7677ef3d672d27bbd1"><td class="memItemLeft">constexpr <a class="el" href="../../d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html">ConfigOpts</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab635f976bbf07c7677ef3d672d27bbd1">morph::ui::chat::detail::kConfigOpts</a> {{glz::opts{.null_terminated = false, .error_on_unknown_keys = true}}}</td></tr>
+<tr class="memdesc:ab635f976bbf07c7677ef3d672d27bbd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The one set of options every configuration is read with.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a chat is configured with, and an optional reader that fills it from a JSON file. An application may fill <span class="tt">ChatConfig</span> from anywhere: the file is one way, not the way. Specified in <span class="tt">docs/spec/ui/chat.md</span>. </p>
@@ -222,7 +229,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its value; nothing when it is not set. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00124">124</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
 
 </div>
 </div>
@@ -275,7 +282,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The key, empty for none, or why not: both named, or a variable that is not set. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +323,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The configuration, or why not. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
 
 </div>
 </div>
@@ -357,7 +364,34 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The configuration, or why not. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="ab635f976bbf07c7677ef3d672d27bbd1" name="ab635f976bbf07c7677ef3d672d27bbd1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab635f976bbf07c7677ef3d672d27bbd1">&#9670;&#160;</a></span>kConfigOpts</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">ConfigOpts morph::ui::chat::detail::kConfigOpts {{glz::opts{.null_terminated = false, .error_on_unknown_keys = true}}}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The one set of options every configuration is read with. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dfd/config_8hpp_source.html#l00121">121</a> of file <a class="el" href="../../d8/dfd/config_8hpp_source.html">config.hpp</a>.</p>
 
 </div>
 </div>

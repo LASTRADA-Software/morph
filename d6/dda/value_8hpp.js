@@ -5,6 +5,7 @@ var value_8hpp =
     [ "morph::ui::Quantity", "d8/d23/structmorph_1_1ui_1_1Quantity.html", "d8/d23/structmorph_1_1ui_1_1Quantity" ],
     [ "morph::ui::Value", "da/d54/classmorph_1_1ui_1_1Value.html", "da/d54/classmorph_1_1ui_1_1Value" ],
     [ "morph::ui::Type", "df/d58/structmorph_1_1ui_1_1Type.html", "df/d58/structmorph_1_1ui_1_1Type" ],
+    [ "morph::ui::detail::JsonNesting", "da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html", "da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting" ],
     [ "morph::ui::detail::WholeDocumentOpts", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts.html", "d7/d37/structmorph_1_1ui_1_1detail_1_1WholeDocumentOpts" ],
     [ "morph::ui::Json", "d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b", null ],
     [ "morph::ui::ValueList", "d6/dda/value_8hpp.html#a5bc161239292773472a840de4f8ffe7e", null ],
@@ -48,6 +49,7 @@ var value_8hpp =
     [ "morph::ui::detail::tableValueFromJson", "d6/dda/value_8hpp.html#a01938b740d5048cab0352322f2e4abc7", null ],
     [ "morph::ui::valueFromJson", "d6/dda/value_8hpp.html#a3dde09a1cece40dd7d60977efda0fc95", null ],
     [ "morph::ui::valueToJson", "d6/dda/value_8hpp.html#a3508d4c1e3b7ae6e859435e1b05dc806", null ],
+    [ "morph::ui::detail::nestingOf", "d6/dda/value_8hpp.html#acd0cebb671f37c79f7f79db85449b0b9", null ],
     [ "morph::ui::detail::nestsTooDeep", "d6/dda/value_8hpp.html#abc5f920c1bfbbdaa9a16acd19e579fe9", null ],
     [ "morph::ui::parseJson", "d6/dda/value_8hpp.html#a20fe54bd802ff09f9ac750f7c20ea32e", null ],
     [ "morph::ui::kMaxJsonDepth", "d6/dda/value_8hpp.html#acc5f1eed1d2fc9a76dccdbbffbda77e9", null ]

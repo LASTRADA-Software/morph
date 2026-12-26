@@ -123,7 +123,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/dfe/client_
 
 <p>The client's side of a chat. Specified in <span class="tt">docs/spec/ui/chat.md</span>.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;chrono&gt;</code><br />
+<div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;chrono&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;exception&gt;</code><br />
@@ -136,10 +137,12 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/dfe/client_
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
+<code>#include &quot;../../core/logger.hpp&quot;</code><br />
 <code>#include &quot;../../core/wire.hpp&quot;</code><br />
 <code>#include &quot;../../session/session.hpp&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d1/da6/base64_8hpp_source.html">../base64.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../dd/d56/service__client_8hpp_source.html">../service_client.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>&quot;</code><br />
 </div>
@@ -153,6 +156,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One line to show.  <a href="../../d5/de2/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Entry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Achat_3A_3AChatClient_3A_3ADraftProposal" id="r_morph_3A_3Aui_3A_3Achat_3A_3AChatClient_3A_3ADraftProposal"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html">morph::ui::chat::ChatClient::DraftProposal</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A draft the server accepted, and where the turn that proposed it was started.  <a href="../../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3Achat_3A_3AChatClient_3A_3ARefused" id="r_morph_3A_3Aui_3A_3Achat_3A_3AChatClient_3A_3ARefused"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html">morph::ui::chat::ChatClient::Refused</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A message the server refused, so whoever took it from the person can give it back.  <a href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html#details">More...</a><br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The client's side of a chat. Specified in <span class="tt">docs/spec/ui/chat.md</span>. </p>

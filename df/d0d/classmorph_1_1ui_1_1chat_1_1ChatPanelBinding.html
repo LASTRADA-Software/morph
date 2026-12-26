@@ -147,7 +147,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Connects the panel document to a client, through a <span class="tt"><a class="el" href="../../d0/db2/classmorph_1_1ui_1_1HostVocabulary.html" title="The client&#39;s host vocabulary: what it registered, and whether its documents came over a verified conn...">HostVocabulary</a></span>: <span class="tt">chat.entries</span>, <span class="tt">chat.running</span>, <span class="tt">chat.onScreen</span> and <span class="tt">chat.canSend</span> to read, <span class="tt">chat.send</span> and <span class="tt">chat.cancel</span> to run, and, for the panel document alone, the dictation names. </p>
 <p>The commands are safe for an untrusted document: they do only what the person could do by typing, under their own session, and every action they lead to is checked on the server. A shell calls <span class="tt"><a class="el" href="#a04e888bd7527fbe293a9538870fc128a" title="Publishes what the client shows now, whether the person is on a screen, and the dictation&#39;s state....">refresh</a></span> from the client's change callback, and when the active tab changes. Neither copyable nor movable; on the runtime's owner. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00110">110</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ac8e816c9b4355abe2adec2dbbe00d921" name="ac8e816c9b4355abe2adec2dbbe00d921"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac8e816c9b4355abe2adec2dbbe00d921">&#9670;&#160;</a></span>ChatPanelBinding()</h2>
@@ -215,7 +215,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +244,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Clears the recorder's callbacks, then stops a recording, whose clip then reaches no one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +274,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Publishes what the client shows now, whether the person is on a screen, and the dictation's state. Stops a recording and drops its clip when the panel is no longer visible, the dictation offer is gone (as after the client's <span class="tt">end</span> at sign-out) or no document is behind the panel. The microphone never runs without its indicator; the button also stays shown while a clip is being transcribed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d6e/panel_8hpp_source.html#l00191">191</a> of file <a class="el" href="../../dd/d6e/panel_8hpp_source.html">panel.hpp</a>.</p>
 
 </div>
 </div>

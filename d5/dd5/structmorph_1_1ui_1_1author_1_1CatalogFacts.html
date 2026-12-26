@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d5/dd5/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:ac7f4adba1dae42ddd4d5aaf1924074f1" id="r_ac7f4adba1dae42ddd4d5aaf1924074f1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac7f4adba1dae42ddd4d5aaf1924074f1">merge</a> (<a class="el" href="../../d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html">CatalogFacts</a> const &amp;other)</td></tr>
-<tr class="memdesc:ac7f4adba1dae42ddd4d5aaf1924074f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds another set of facts; a fact already present is kept.  <br /></td></tr>
+<tr class="memdesc:ac7f4adba1dae42ddd4d5aaf1924074f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds another set of facts; a fact already present is kept, and a view or wizard document that differs from the one present is told by <span class="tt"><a class="el" href="#a460482762da2d0c8abbf4eef06b77c1d" title="The first action two different view or wizard documents were recorded for, as a sentence; empty when ...">clash</a></span>.  <br /></td></tr>
 <tr class="memitem:a67683c76680299f9da0908b4c13086ce" id="r_a67683c76680299f9da0908b4c13086ce"><td class="memTemplParams" colspan="2">template&lt;typename Model&gt; </td></tr>
 <tr class="memitem:a67683c76680299f9da0908b4c13086ce template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a67683c76680299f9da0908b4c13086ce">model</a> ()</td></tr>
 <tr class="memdesc:a67683c76680299f9da0908b4c13086ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records a model type.  <br /></td></tr>
@@ -152,6 +152,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a415a8f6a23614adee0757b62ab5b1c02"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">w-*</span> wizard documents <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#abab6c15d842c49ed038fa080bcd2aca3" title="A wizard node: the forms engine&#39;s wizard over an action.">wizard</a></span> nodes build from, by the action of their first step.  <br /></td></tr>
 <tr class="memitem:a2edf16fdc3971360e9773b23fe11d9c0" id="r_a2edf16fdc3971360e9773b23fe11d9c0"><td class="memItemLeft">std::map&lt; std::string, std::string, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2edf16fdc3971360e9773b23fe11d9c0">schemas</a></td></tr>
 <tr class="memdesc:a2edf16fdc3971360e9773b23fe11d9c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Each action's schema, as a client is answered it (<span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aa28ffa5458ce9e59bfab56a0abe49b1c" title="The schema a client is answered for an action: Action&#39;s description as its model&#39;s schemas document l...">detail::actionSchema</a></span>), by action id.  <br /></td></tr>
+<tr class="memitem:a460482762da2d0c8abbf4eef06b77c1d" id="r_a460482762da2d0c8abbf4eef06b77c1d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a460482762da2d0c8abbf4eef06b77c1d">clash</a></td></tr>
+<tr class="memdesc:a460482762da2d0c8abbf4eef06b77c1d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The first action two different view or wizard documents were recorded for, as a sentence; empty when none was. A node names its document by the action, so a screen or a registry with such facts is refused.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The catalog facts the builders gathered from the model and action types a screen names. </p>
@@ -181,7 +183,7 @@ Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Adds another set of facts; a fact already present is kept. </p>
+<p>Adds another set of facts; a fact already present is kept, and a view or wizard document that differs from the one present is told by <span class="tt"><a class="el" href="#a460482762da2d0c8abbf4eef06b77c1d" title="The first action two different view or wizard documents were recorded for, as a sentence; empty when ...">clash</a></span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">other</td><td>The facts to add. </td></tr>
@@ -189,7 +191,7 @@ Public Attributes</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +228,7 @@ template&lt;typename Model&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -271,7 +273,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -301,7 +303,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 <p>The facts as a <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html" title="The facts load-time validation needs from the application&#39;s catalog. Local mode answers them from the...">ui::Catalog</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>Lookups over a copy of the facts, so the catalog outlives this object. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00307">307</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,6 +395,24 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 <p>Each action's schema, as a client is answered it (<span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aa28ffa5458ce9e59bfab56a0abe49b1c" title="The schema a client is answered for an action: Action&#39;s description as its model&#39;s schemas document l...">detail::actionSchema</a></span>), by action id. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a460482762da2d0c8abbf4eef06b77c1d" name="a460482762da2d0c8abbf4eef06b77c1d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a460482762da2d0c8abbf4eef06b77c1d">&#9670;&#160;</a></span>clash</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::author::CatalogFacts::clash</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The first action two different view or wizard documents were recorded for, as a sentence; empty when none was. A node names its document by the action, so a screen or a registry with such facts is refused. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

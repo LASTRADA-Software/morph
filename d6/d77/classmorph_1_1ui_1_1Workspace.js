@@ -24,6 +24,7 @@ var classmorph_1_1ui_1_1Workspace =
     [ "closeDirtyTabs", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a8e5bedd16893da44df7043f42380e62c", null ],
     [ "active", "d6/d77/classmorph_1_1ui_1_1Workspace.html#ae818ab3fa0bd893cba6a6d5485213e7c", null ],
     [ "handleOf", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a0c05abb39feb16f73b579d7632c318d5", null ],
+    [ "setHeadPlacement", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a7a70ee7815c67ebcd606b65bc417f2d3", null ],
     [ "activeHandle", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a83bb553575e38fc48442a7eeba61ffd8", null ],
     [ "headPartsForActive", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a1fdfed590ac3019f0c93e8e40616b3da", null ],
     [ "activeLeadPlacement", "d6/d77/classmorph_1_1ui_1_1Workspace.html#a17070c044a2f7b20059d4a181165e1a8", null ],

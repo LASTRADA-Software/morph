@@ -151,7 +151,7 @@ IDictationRecorder &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (ID
 <tr class="memitem:ae11933cb1f810ba222edfecb2dc664c4" id="r_ae11933cb1f810ba222edfecb2dc664c4"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ae11933cb1f810ba222edfecb2dc664c4">start</a> (<a class="el" href="../../da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html">DictationLimits</a> limits)=0</td></tr>
 <tr class="memdesc:ae11933cb1f810ba222edfecb2dc664c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts recording, asking for permission first where the platform does. Answers through <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span>.  <br /></td></tr>
 <tr class="memitem:a4bba53631acb85cc16ad91be9147c489" id="r_a4bba53631acb85cc16ad91be9147c489"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a4bba53631acb85cc16ad91be9147c489">stop</a> ()=0</td></tr>
-<tr class="memdesc:a4bba53631acb85cc16ad91be9147c489"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the clip; <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span> follows.  <br /></td></tr>
+<tr class="memdesc:a4bba53631acb85cc16ad91be9147c489"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the clip; <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.">onClip</a></span> follows.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
@@ -160,11 +160,13 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a96dc52e0216e74c66fda72765da836fd" id="r_a96dc52e0216e74c66fda72765da836fd"><td class="memItemLeft">std::function&lt; void(std::chrono::seconds)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a96dc52e0216e74c66fda72765da836fd">onProgress</a></td></tr>
 <tr class="memdesc:a96dc52e0216e74c66fda72765da836fd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The seconds recorded so far, as they pass.  <br /></td></tr>
 <tr class="memitem:afed65e6bcde0f1e55700cfea2bc5fa4b" id="r_afed65e6bcde0f1e55700cfea2bc5fa4b"><td class="memItemLeft">std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b">onClip</a></td></tr>
-<tr class="memdesc:afed65e6bcde0f1e55700cfea2bc5fa4b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The clip as WAV bytes, or why there is none.  <br /></td></tr>
+<tr class="memdesc:afed65e6bcde0f1e55700cfea2bc5fa4b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.  <br /></td></tr>
+<tr class="memitem:ac4c81c5bc248565fe1087de64e2923c2" id="r_ac4c81c5bc248565fe1087de64e2923c2"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac4c81c5bc248565fe1087de64e2923c2">onAvailability</a></td></tr>
+<tr class="memdesc:ac4c81c5bc248565fe1087de64e2923c2"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <span class="tt"><a class="el" href="#a502ba3f1c7229bd57c9c9b32011b7178" title="What is known now, without asking, that keeps it from recording, such as no input device....">unavailable</a></span> answers may have changed, as when a microphone was plugged in or removed.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Records a dictated clip from the device's microphone. </p>
-<p>Each <span class="tt"><a class="el" href="#ae11933cb1f810ba222edfecb2dc664c4" title="Starts recording, asking for permission first where the platform does. Answers through onStarted.">start</a></span> ends in exactly one of: <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with an error, when recording could not begin (nothing follows); or <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span>, possibly preceded by <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with success. A <span class="tt"><a class="el" href="#a4bba53631acb85cc16ad91be9147c489" title="Ends the clip; onClip follows.">stop</a></span> before recording began cancels the start, and is answered by <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span> with an error. The callbacks run on the thread that owns the recorder. The interface sits in the UI layer, so what drives it is tested without a toolkit. </p>
+<p>Each <span class="tt"><a class="el" href="#ae11933cb1f810ba222edfecb2dc664c4" title="Starts recording, asking for permission first where the platform does. Answers through onStarted.">start</a></span> ends in exactly one of: <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with an error, when recording could not begin (nothing follows); or <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.">onClip</a></span>, possibly preceded by <span class="tt"><a class="el" href="#ac93ea842505d291a4d3c11d6bd76d7ab" title="Recording began, or why it did not.">onStarted</a></span> with success. A <span class="tt"><a class="el" href="#a4bba53631acb85cc16ad91be9147c489" title="Ends the clip; onClip follows.">stop</a></span> before recording began cancels the start, and is answered by <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.">onClip</a></span> with an error. The callbacks run on the thread that owns the recorder. The interface sits in the UI layer, so what drives it is tested without a toolkit. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
@@ -256,7 +258,7 @@ Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Ends the clip; <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none.">onClip</a></span> follows. </p>
+<p>Ends the clip; <span class="tt"><a class="el" href="#afed65e6bcde0f1e55700cfea2bc5fa4b" title="The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded.">onClip</a></span> follows. </p>
 
 <p>Implemented in <a class="el" href="../../d6/d34/classmorph_1_1qt_1_1QtDictationRecorder.html#a29c70dbe9588caa5e21583fc44810c1e">morph::qt::QtDictationRecorder</a>, and <a class="el" href="../../d9/ddc/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeDictationRecorder.html#a8a19d03bd74b6d175110d308e364e6c2">morph::ui::chat::testing::FakeDictationRecorder</a>.</p>
 
@@ -311,9 +313,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The clip as WAV bytes, or why there is none. </p>
+<p>The clip as WAV bytes, or why there is none, as when the microphone was lost while it recorded. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac4c81c5bc248565fe1087de64e2923c2" name="ac4c81c5bc248565fe1087de64e2923c2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac4c81c5bc248565fe1087de64e2923c2">&#9670;&#160;</a></span>onAvailability</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::chat::IDictationRecorder::onAvailability</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What <span class="tt"><a class="el" href="#a502ba3f1c7229bd57c9c9b32011b7178" title="What is known now, without asking, that keeps it from recording, such as no input device....">unavailable</a></span> answers may have changed, as when a microphone was plugged in or removed. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d4a/dictation_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../dd/d4a/dictation_8hpp_source.html">dictation.hpp</a>.</p>
 
 </div>
 </div>

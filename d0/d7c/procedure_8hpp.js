@@ -10,6 +10,7 @@ var procedure_8hpp =
     [ "morph::procedure::detail::Lease", "d0/d1a/structmorph_1_1procedure_1_1detail_1_1Lease.html", "d0/d1a/structmorph_1_1procedure_1_1detail_1_1Lease" ],
     [ "morph::procedure::detail::State", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State" ],
     [ "morph::procedure::detail::Request", "d9/d03/structmorph_1_1procedure_1_1detail_1_1Request.html", "d9/d03/structmorph_1_1procedure_1_1detail_1_1Request" ],
+    [ "morph::procedure::detail::AcquireTurn", "d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn.html", "d7/d1b/classmorph_1_1procedure_1_1detail_1_1AcquireTurn" ],
     [ "morph::procedure::detail::JournalFacts", "da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html", "da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts" ],
     [ "morph::procedure::detail::ProcedureFunction&lt; Action &gt;", "de/d85/structmorph_1_1procedure_1_1detail_1_1ProcedureFunction.html", null ],
     [ "morph::procedure::Acquired&lt; Model &gt;", "d9/d72/classmorph_1_1procedure_1_1Acquired.html", "d9/d72/classmorph_1_1procedure_1_1Acquired" ],

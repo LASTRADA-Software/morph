@@ -143,7 +143,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a37c2daa8db93f49178482265c33f432b" id="r_a37c2daa8db93f49178482265c33f432b"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a37c2daa8db93f49178482265c33f432b">maxGroupColumns</a> = 16</td></tr>
 <tr class="memdesc:a37c2daa8db93f49178482265c33f432b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Columns of one group.  <br /></td></tr>
 <tr class="memitem:a46ab03a6fd374f5ef6d7ac5197dd6861" id="r_a46ab03a6fd374f5ef6d7ac5197dd6861"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a46ab03a6fd374f5ef6d7ac5197dd6861">maxTextLength</a> = 256</td></tr>
-<tr class="memdesc:a46ab03a6fd374f5ef6d7ac5197dd6861"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bytes of one filter value.  <br /></td></tr>
+<tr class="memdesc:a46ab03a6fd374f5ef6d7ac5197dd6861"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bytes of one filter value written by hand (a bound, a text condition, a search) and of a key. <span class="tt">eq</span>, <span class="tt">ne</span> and <span class="tt">oneOf</span> values, which may be a cell's own text, are bounded by <span class="tt"><a class="el" href="#a9120b410b1deb8ecc9e3bf8c8bd89642" title="Bytes of the members of every oneOf entry of one query together.">maxQuerySetBytes</a></span> alone.  <br /></td></tr>
 <tr class="memitem:a860371116f56559f13ebc2668d5c0939" id="r_a860371116f56559f13ebc2668d5c0939"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a860371116f56559f13ebc2668d5c0939">totalCap</a> = 100'000</td></tr>
 <tr class="memdesc:a860371116f56559f13ebc2668d5c0939"><td class="mdescLeft">&#160;</td><td class="mdescRight">A total above this is not reported.  <br /></td></tr>
 <tr class="memitem:a99b0dc0cd13fa8f818b6bd953fa5bf56" id="r_a99b0dc0cd13fa8f818b6bd953fa5bf56"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a99b0dc0cd13fa8f818b6bd953fa5bf56">maxColumns</a> = 512</td></tr>
@@ -166,7 +166,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The bounds a server applies to every <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html" title="A table&#39;s sort, filters and page, as a list action&#39;s body carries them.">TableQuery</a></span>, an untrusted body. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="aed1e5b87db435ac5c01c65b3bdb122a1" name="aed1e5b87db435ac5c01c65b3bdb122a1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aed1e5b87db435ac5c01c65b3bdb122a1">&#9670;&#160;</a></span>maxLimit</h2>
@@ -182,7 +182,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">page.limit</span> above this is clamped to it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -200,7 +200,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">page.offset</span> above this is refused. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -218,7 +218,7 @@ Public Attributes</h2></td></tr>
 
 <p>Sort keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +236,7 @@ Public Attributes</h2></td></tr>
 
 <p>Filtered columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +254,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">include</span> plus <span class="tt">exclude</span> entries of one column or group. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00265">265</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +272,7 @@ Public Attributes</h2></td></tr>
 
 <p>Groups. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00267">267</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +290,7 @@ Public Attributes</h2></td></tr>
 
 <p>Columns of one group. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00269">269</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -306,9 +306,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Bytes of one filter value. </p>
+<p>Bytes of one filter value written by hand (a bound, a text condition, a search) and of a key. <span class="tt">eq</span>, <span class="tt">ne</span> and <span class="tt">oneOf</span> values, which may be a cell's own text, are bounded by <span class="tt"><a class="el" href="#a9120b410b1deb8ecc9e3bf8c8bd89642" title="Bytes of the members of every oneOf entry of one query together.">maxQuerySetBytes</a></span> alone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -326,7 +326,7 @@ Public Attributes</h2></td></tr>
 
 <p>A total above this is not reported. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00281">281</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -344,7 +344,7 @@ Public Attributes</h2></td></tr>
 
 <p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ab0034b89fdfb7ad52bc5f342294d6b31" title="The columns the reply carries, by id. Absent means every column the caller may read; empty means none...">TableQuery::columns</a></span>, counted as received, duplicates included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00275">275</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -362,7 +362,7 @@ Public Attributes</h2></td></tr>
 
 <p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#a1cdc6bbe896f8e3de9b6f98f4eceac8e" title="When set, the reply holds only the view&#39;s rows with these keys, in view order, and page does not appl...">TableQuery::keys</a></span>, counted as received, duplicates included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -380,7 +380,7 @@ Public Attributes</h2></td></tr>
 
 <p>Members of one <span class="tt">oneOf</span> entry. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -398,7 +398,7 @@ Public Attributes</h2></td></tr>
 
 <p>Members of every <span class="tt">oneOf</span> entry of one query together. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00281">281</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00289">289</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -416,7 +416,7 @@ Public Attributes</h2></td></tr>
 
 <p>Bytes of the members of every <span class="tt">oneOf</span> entry of one query together. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00291">291</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -434,7 +434,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows of a view a selection of the view may resolve to; a larger view is <span class="tt">LimitExceeded</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00293">293</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -452,7 +452,7 @@ Public Attributes</h2></td></tr>
 
 <p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>, counted as received, duplicates included. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00295">295</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -470,7 +470,7 @@ Public Attributes</h2></td></tr>
 
 <p>Data levels one table's columns name, the base level not counted; a description naming more is refused, and so is a page read against one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00290">290</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00298">298</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

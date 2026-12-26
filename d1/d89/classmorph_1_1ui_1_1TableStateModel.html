@@ -147,7 +147,7 @@ Public Member Functions</h2></td></tr>
 <p>The <span class="tt">shared</span> part is the exception: it is the views published for everyone, so its entries are kept with no person, and every verified caller's <span class="tt">load</span> and <span class="tt">read</span> reach the same document. It is written only by <span class="tt">publish</span>, an action of its own, so an authoriser admits or refuses publishing by action id; <span class="tt">save</span> of it answers <span class="tt">Refused</span> and <span class="tt">remove</span> of it is refused. It counts against the operator's quota as an account of its own, the person "", so the ceiling bounds it as it bounds each person's state.</p>
 <p>A key's entries are the caller's person's, of the key's <span class="tt">application</span>, under the scope <span class="tt">detail::tableStateScope(key)</span>. The point <span class="tt">&lt;part&gt;</span> is the head: the key in clear, the revision, and the document itself when it is at most <span class="tt">segmentBytes</span>, else its segment count and length, the segments being the points <span class="tt">&lt;part&gt;.&lt;revision&gt;.&lt;index&gt;</span>. The store can only get, set and remove by exact key, so it cannot list a scope's segments; a save that writes segments, or replaces segmented ones, first writes an intent at <span class="tt">&lt;part&gt;.pending</span> naming both revisions, and the next save of the key removes whatever segments the intent names and the head does not. The write order is: clean up a previous intent, write the intent, the segments, the head, then remove the replaced segments and the intent. A reader takes the head and then the segments it names, so it reads one whole revision or the other. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00422">422</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="afe446c3ebfdffe9d6a047597c16075cf" name="afe446c3ebfdffe9d6a047597c16075cf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afe446c3ebfdffe9d6a047597c16075cf">&#9670;&#160;</a></span>TableStateModel()</h2>
@@ -230,7 +230,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00440">440</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00442">442</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -266,7 +266,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The bytes from the offset, or the current revision with no bytes when it is not the one asked for. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00482">482</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00484">484</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -302,7 +302,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Saved</span> with the new revision; <span class="tt">Conflict</span> with the current one when <span class="tt">expected</span> does not hold; <span class="tt">Refused</span> over the quota, and for the <span class="tt">shared</span> part, which only <span class="tt">publish</span> writes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00518">518</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00520">520</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -344,7 +344,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -386,7 +386,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00605">605</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html#l00608">608</a> of file <a class="el" href="../../d1/d9c/table__state__model_8hpp_source.html">table_state_model.hpp</a>.</p>
 
 </div>
 </div>

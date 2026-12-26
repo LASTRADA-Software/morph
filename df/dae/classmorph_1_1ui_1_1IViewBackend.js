@@ -42,5 +42,6 @@ var classmorph_1_1ui_1_1IViewBackend =
     [ "widthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a78d8a5bc452f99b64b0e44c27de571b0", null ],
     [ "setOnWidthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324", null ],
     [ "copyText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b", null ],
+    [ "chordText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23cd2b73403d42d35a24eb640f0359e4", null ],
     [ "pasteText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc", null ]
 ];

@@ -167,6 +167,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a544a03520f16987ec9395799b23ac4ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">The draft's encoding. Tracked.  <br /></td></tr>
 <tr class="memitem:aef04b2b92ac0c9a8c5714ed85460782a" id="r_aef04b2b92ac0c9a8c5714ed85460782a"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; std::optional&lt; <a class="el" href="../../d5/da5/structmorph_1_1forms_1_1FieldError.html">FieldError</a> &gt; &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aef04b2b92ac0c9a8c5714ed85460782a">error</a> () const noexcept</td></tr>
 <tr class="memdesc:aef04b2b92ac0c9a8c5714ed85460782a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the draft does not encode, if it does not. Tracked.  <br /></td></tr>
+<tr class="memitem:a4a978f355e4e9eecb8275a7e7df5734d" id="r_a4a978f355e4e9eecb8275a7e7df5734d"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4a978f355e4e9eecb8275a7e7df5734d">shownError</a> () const</td></tr>
+<tr class="memdesc:a4a978f355e4e9eecb8275a7e7df5734d"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the field shows as its error: why its draft does not encode, else why the last submission's reply refused it (<span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a728295623ff0080417650f87353a7db3" title="Why the last submission&#39;s reply refused a field: the reply&#39;s errors member, an object of field paths ...">FormSession::refusal</a></span>). Tracked.  <br /></td></tr>
 <tr class="memitem:a90710744b9c7489a62f658e0f7be5e5b" id="r_a90710744b9c7489a62f658e0f7be5e5b"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; bool &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a90710744b9c7489a62f658e0f7be5e5b">visible</a> () const noexcept</td></tr>
 <tr class="memdesc:a90710744b9c7489a62f658e0f7be5e5b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field is shown: not <span class="tt">x-hidden</span>, and no <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a70452f0c1618273f2b12f28b77387052" title="Builds a VisibleWhen&lt;V, A, Cond&gt; presentation rule: field is shown only while when holds.">visibleWhen</a></span> naming it is False.  <br /></td></tr>
 <tr class="memitem:a965dc3c2928e06602b1b85f43fb1f348" id="r_a965dc3c2928e06602b1b85f43fb1f348"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; bool &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a965dc3c2928e06602b1b85f43fb1f348">readonly</a> () const noexcept</td></tr>
@@ -185,9 +187,22 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a312becd4376af5c5e455009fc3e0f1f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Narrows the options <span class="tt"><a class="el" href="#a286720a0eeb4ca7ee5f9bd37bdae4eaf" title="The selectable options: an Enum&#39;s from the schema, a Choice&#39;s as last fetched for its current parents...">options()</a></span> offers to those whose value is listed: a grid column's <span class="tt"><a class="el" href="#a286720a0eeb4ca7ee5f9bd37bdae4eaf" title="The selectable options: an Enum&#39;s from the schema, a Choice&#39;s as last fetched for its current parents...">options</a></span> overlay for the field's row.  <br /></td></tr>
 <tr class="memitem:a2a2d27c4cb6dac8666e665f1b17e8ac6" id="r_a2a2d27c4cb6dac8666e665f1b17e8ac6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2a2d27c4cb6dac8666e665f1b17e8ac6">overridePlaceholder</a> (std::string text)</td></tr>
 <tr class="memdesc:a2a2d27c4cb6dac8666e665f1b17e8ac6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the placeholder: a grid column's <span class="tt"><a class="el" href="#a48f56a40482e6397a0947b229f9e3efd" title="The placeholder: the one overridePlaceholder set, else x-placeholder resolved like the label,...">placeholder</a></span> overlay for the field's row.  <br /></td></tr>
+<tr class="memitem:a6047f89644bf1c4f1a768febd7703ee9" id="r_a6047f89644bf1c4f1a768febd7703ee9"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6047f89644bf1c4f1a768febd7703ee9">memberLabel</a> (<a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html">FieldSpec</a> const &amp;member) const</td></tr>
+<tr class="memdesc:a6047f89644bf1c4f1a768febd7703ee9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The label of a member of this field's rows, for a header drawn beside no field of its own: its <span class="tt">x-i18nKey</span> through the catalogue, else its title. Tracked.  <br /></td></tr>
+<tr class="memitem:a12bc6d5b6a9668354ed2312261ea1dd9" id="r_a12bc6d5b6a9668354ed2312261ea1dd9"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a12bc6d5b6a9668354ed2312261ea1dd9">optionsFailed</a> () const</td></tr>
+<tr class="memdesc:a12bc6d5b6a9668354ed2312261ea1dd9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the last fetch of a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options failed and none is out. Tracked.  <br /></td></tr>
+<tr class="memitem:a5c5840f97388dd30dbe8be71727c339e" id="r_a5c5840f97388dd30dbe8be71727c339e"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a5c5840f97388dd30dbe8be71727c339e">retryLabel</a> () const</td></tr>
+<tr class="memdesc:a5c5840f97388dd30dbe8be71727c339e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The label of a button that fetches the options again, from the catalogue's <span class="tt">morph.retry</span>. Tracked.  <br /></td></tr>
+<tr class="memitem:a1e8fe54993ecc19ce620da0487259003" id="r_a1e8fe54993ecc19ce620da0487259003"><td class="memItemLeft"><a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a1e8fe54993ecc19ce620da0487259003">numberLocale</a> () const</td></tr>
+<tr class="memdesc:a1e8fe54993ecc19ce620da0487259003"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number locale the session shows and reads numbers in. Tracked.  <br /></td></tr>
 <tr class="memitem:adf06297e52754e1ac35c70135875bf48" id="r_adf06297e52754e1ac35c70135875bf48"><td class="memItemLeft"><a id="adf06297e52754e1ac35c70135875bf48" name="adf06297e52754e1ac35c70135875bf48"></a>
 void&#160;</td><td class="memItemRight"><b>openOptions</b> ()</td></tr>
 <tr class="memdesc:adf06297e52754e1ac35c70135875bf48"><td class="mdescLeft">&#160;</td><td class="mdescRight">What an editor of the field runs as it opens: a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> member of a collection row fetches its options from now on (a column of rows fetches only for the rows a user opens), and a failed fetch is retried (<span class="tt"><a class="el" href="#a160092d6c1408ac1e74ca3df2afcbf1a" title="Fetches a Choice&#39;s options again when the last fetch failed; does nothing otherwise....">retryOptions</a></span>). <br /></td></tr>
+<tr class="memitem:a83195cc9becf16871e07e25173e484fe" id="r_a83195cc9becf16871e07e25173e484fe"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a83195cc9becf16871e07e25173e484fe">chooseSpelled</a> (std::string const &amp;text, std::string meanwhile)</td></tr>
+<tr class="memdesc:a83195cc9becf16871e07e25173e484fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes the option of a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> that a text spells: its value, its text or its label. Options not fetched yet are asked for, and the text is matched once they arrive; until then the draft is <code class="param">meanwhile</code>.  <br /></td></tr>
+<tr class="memitem:aabe1688bacabecb4e09562e99d5e6cdc" id="r_aabe1688bacabecb4e09562e99d5e6cdc"><td class="memItemLeft"><a id="aabe1688bacabecb4e09562e99d5e6cdc" name="aabe1688bacabecb4e09562e99d5e6cdc"></a>
+void&#160;</td><td class="memItemRight"><b>reloadOptions</b> ()</td></tr>
+<tr class="memdesc:aabe1688bacabecb4e09562e99d5e6cdc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> field's options again, unless a call for them is out; the ones it has are offered until the answer, and the selection is judged against the answer. <br /></td></tr>
 <tr class="memitem:a160092d6c1408ac1e74ca3df2afcbf1a" id="r_a160092d6c1408ac1e74ca3df2afcbf1a"><td class="memItemLeft"><a id="a160092d6c1408ac1e74ca3df2afcbf1a" name="a160092d6c1408ac1e74ca3df2afcbf1a"></a>
 void&#160;</td><td class="memItemRight"><b>retryOptions</b> ()</td></tr>
 <tr class="memdesc:a160092d6c1408ac1e74ca3df2afcbf1a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options again when the last fetch failed; does nothing otherwise. What opening its select runs, so options that could not be fetched when the form was built are fetched once the user asks for them. <br /></td></tr>
@@ -205,6 +220,8 @@ void&#160;</td><td class="memItemRight"><b>retryOptions</b> ()</td></tr>
 <tr class="memdesc:a3758a55db261e057199c56a8439b65bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">A collection's rows, in order. Tracked.  <br /></td></tr>
 <tr class="memitem:adeab8ebef6641d2635c3e0b78d3af43d" id="r_adeab8ebef6641d2635c3e0b78d3af43d"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#adeab8ebef6641d2635c3e0b78d3af43d">addRow</a> ()</td></tr>
 <tr class="memdesc:adeab8ebef6641d2635c3e0b78d3af43d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends a blank row to a collection and engages it. A user action.  <br /></td></tr>
+<tr class="memitem:adf7706256df0e2312dacd64754f88cfa" id="r_adf7706256df0e2312dacd64754f88cfa"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#adf7706256df0e2312dacd64754f88cfa">userWrite</a> (std::function&lt; void()&gt; const &amp;write)</td></tr>
+<tr class="memdesc:adf7706256df0e2312dacd64754f88cfa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs <code class="param">write</code> as the person's (<span class="tt"><a class="el" href="../../dd/d18/structmorph_1_1forms_1_1FormSessionOptions.html#ab5119e944a8fc9248f50193db4f2c8f1" title="Runs a write the person&#39;s gesture makes in a field, for a host that tells the person&#39;s writes from it...">FormSessionOptions::userWrite</a></span>); every control does.  <br /></td></tr>
 <tr class="memitem:a18cbb1b18feea071ad87e97a0d65c244" id="r_a18cbb1b18feea071ad87e97a0d65c244"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a18cbb1b18feea071ad87e97a0d65c244">insertRow</a> (std::size_t position)</td></tr>
 <tr class="memdesc:a18cbb1b18feea071ad87e97a0d65c244"><td class="mdescLeft">&#160;</td><td class="mdescRight">Inserts a blank row into a collection before the row at <code class="param">position</code> and engages it. A user action.  <br /></td></tr>
 <tr class="memitem:ab7110f054fa59416b20873acb5b5f9db" id="r_ab7110f054fa59416b20873acb5b5f9db"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab7110f054fa59416b20873acb5b5f9db">removeRow</a> (std::uint64_t key)</td></tr>
@@ -223,6 +240,17 @@ void&#160;</td><td class="memItemRight"><b>retryOptions</b> ()</td></tr>
 <tr class="memdesc:a4106fb400b0a55f2238086fdb4f5202b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the draft with the decoded wire value; null or absent is blank. Does not mark the change programmatic — the caller does, in the same batch.  <br /></td></tr>
 <tr class="memitem:a679b2953bf99462224fba63af0050459" id="r_a679b2953bf99462224fba63af0050459"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a679b2953bf99462224fba63af0050459">keepWire</a> (detail::engine::Json const *value)</td></tr>
 <tr class="memdesc:a679b2953bf99462224fba63af0050459"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes <code class="param">value</code> as the loaded value without writing the draft, which already encodes as it does (<span class="tt"><a class="el" href="#a6ebe793d7ce68ee492bfda712681698a" title="Whether loading value would leave what the field encodes unchanged: a scalar whose draft decodes from...">encodesLike</a></span>). A field of a kind with no places keeps none.  <br /></td></tr>
+<tr class="memitem:acb9326fe939fc103d83953e6cda123c3" id="r_acb9326fe939fc103d83953e6cda123c3"><td class="memItemLeft"><a id="acb9326fe939fc103d83953e6cda123c3" name="acb9326fe939fc103d83953e6cda123c3"></a>
+void&#160;</td><td class="memItemRight"><b>forgetWire</b> ()</td></tr>
+<tr class="memdesc:acb9326fe939fc103d83953e6cda123c3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets the loaded value of this field, its members and its rows' cells wherever the draft no longer shows it: a value saved over it is what the draft now stands for. <br /></td></tr>
+<tr class="memitem:af3e5deea928218bf518dad3ca0aab38c" id="r_af3e5deea928218bf518dad3ca0aab38c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af3e5deea928218bf518dad3ca0aab38c">collectRespelled</a> (std::vector&lt; <a class="el" href="#adac99be138c5fe6062eb791b83d6398d">FieldState</a> * &gt; &amp;out, bool instants)</td></tr>
+<tr class="memdesc:af3e5deea928218bf518dad3ca0aab38c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds every scalar whose text follows the session's format, in this field, its members and its rows: a list of numbers, and an instant.  <br /></td></tr>
+<tr class="memitem:a96948d2be2f5c67db2c284f2768ef7f7" id="r_a96948d2be2f5c67db2c284f2768ef7f7"><td class="memItemLeft">std::optional&lt; detail::engine::Json &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a96948d2be2f5c67db2c284f2768ef7f7">readAs</a> (std::string const &amp;text) const</td></tr>
+<tr class="memdesc:a96948d2be2f5c67db2c284f2768ef7f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <code class="param">text</code> says in this field, read in the session's current format.  <br /></td></tr>
+<tr class="memitem:ac51062a67a2966211bd3445f4ce9ad32" id="r_ac51062a67a2966211bd3445f4ce9ad32"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ac51062a67a2966211bd3445f4ce9ad32">spelled</a> (detail::engine::Json const &amp;value) const</td></tr>
+<tr class="memdesc:ac51062a67a2966211bd3445f4ce9ad32"><td class="mdescLeft">&#160;</td><td class="mdescRight">The draft that says <code class="param">value</code> in the session's current format.  <br /></td></tr>
+<tr class="memitem:a68379068c2bf0df241ad4279874d84e5" id="r_a68379068c2bf0df241ad4279874d84e5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a68379068c2bf0df241ad4279874d84e5">showSpelled</a> (detail::engine::Json const &amp;value)</td></tr>
+<tr class="memdesc:a68379068c2bf0df241ad4279874d84e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes the draft again from the value it said, in the session's current format.  <br /></td></tr>
 <tr class="memitem:a86ce70ebf447bb108613a635eb0f4012" id="r_a86ce70ebf447bb108613a635eb0f4012"><td class="memItemLeft"><a id="a86ce70ebf447bb108613a635eb0f4012" name="a86ce70ebf447bb108613a635eb0f4012"></a>
 void&#160;</td><td class="memItemRight"><b>clear</b> ()</td></tr>
 <tr class="memdesc:a86ce70ebf447bb108613a635eb0f4012"><td class="mdescLeft">&#160;</td><td class="mdescRight">Blanks the draft, the unit, the engagement, the members and the rows. <br /></td></tr>
@@ -233,7 +261,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The reactive state of one field: its draft and everything derived from it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00298">298</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="adac99be138c5fe6062eb791b83d6398d" name="adac99be138c5fe6062eb791b83d6398d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adac99be138c5fe6062eb791b83d6398d">&#9670;&#160;</a></span>FieldState()</h2>
@@ -308,7 +336,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The field's spec. </p>
 <dl class="section return"><dt>Returns</dt><dd>The spec. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00267">267</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00317">317</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -338,7 +366,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The instance path. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">name</span>, <span class="tt">parent.member</span>, or <span class="tt"><a class="el" href="#a3758a55db261e057199c56a8439b65bc" title="A collection&#39;s rows, in order. Tracked.">rows</a>#key.member</span> inside a collection row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00321">321</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -424,7 +452,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field has a help text now, read without tracking: what a view decides, when it is built, whether to give the help a line of its own. The line's text is <span class="tt"><a class="el" href="#afd4a49561c68f023b36697148009fe58" title="The help text, resolved like the label. Tracked.">help()</a></span>, which follows the translations. </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether <span class="tt"><a class="el" href="#afd4a49561c68f023b36697148009fe58" title="The help text, resolved like the label. Tracked.">help()</a></span> is not empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -482,7 +510,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft: what the control holds. Setting it is a user edit. </p>
 <dl class="section return"><dt>Returns</dt><dd>The draft signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00346">346</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -512,7 +540,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft, read-only. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the control holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00350">350</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -542,7 +570,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A Decimal's or Quantity's entry unit, an index into <span class="tt"><a class="el" href="#ab6cb38a69c81ae3ef952ed81d6449175" title="The field&#39;s spec.">spec()</a>.units</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The unit signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00304">304</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00354">354</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -572,7 +600,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A Decimal's or Quantity's entry unit, read-only. </p>
 <dl class="section return"><dt>Returns</dt><dd>The unit signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00358">358</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -602,7 +630,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The field's places as a record gives them after the form was built, with the meaning of <span class="tt">x-decimalPlaces</span>: the canonical unit's entry places and the wire <span class="tt">dp</span>. Another unit of a Quantity keeps its own. Unset keeps the schema's. A change checks the draft again and leaves its text as typed. </p>
 <dl class="section return"><dt>Returns</dt><dd>The places signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00314">314</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -632,7 +660,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether a blank-capable field was filled once (an <span class="tt">x-blankAs: empty</span> text, or a collection that had rows). </p>
 <dl class="section return"><dt>Returns</dt><dd>The engagement signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00369">369</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -662,7 +690,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the control was engaged, read-only. </p>
 <dl class="section return"><dt>Returns</dt><dd>The engaged signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00373">373</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -692,7 +720,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft's encoding. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The encoding computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00327">327</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -722,7 +750,35 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Why the draft does not encode, if it does not. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The error computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00381">381</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4a978f355e4e9eecb8275a7e7df5734d" name="a4a978f355e4e9eecb8275a7e7df5734d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4a978f355e4e9eecb8275a7e7df5734d">&#9670;&#160;</a></span>shownError()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::string &gt; morph::forms::FieldState::shownError </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the field shows as its error: why its draft does not encode, else why the last submission's reply refused it (<span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a728295623ff0080417650f87353a7db3" title="Why the last submission&#39;s reply refused a field: the reply&#39;s errors member, an object of field paths ...">FormSession::refusal</a></span>). Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd>The message; empty when neither holds. </dd></dl>
 
 </div>
 </div>
@@ -752,7 +808,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field is shown: not <span class="tt">x-hidden</span>, and no <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a70452f0c1618273f2b12f28b77387052" title="Builds a VisibleWhen&lt;V, A, Cond&gt; presentation rule: field is shown only while when holds.">visibleWhen</a></span> naming it is False. </p>
 <dl class="section return"><dt>Returns</dt><dd>The visibility computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00335">335</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00390">390</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -782,7 +838,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field is frozen: <span class="tt">x-readonly</span>, <span class="tt">x-computed</span>, <span class="tt">x-derived</span>, a frozen parent, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#ae4b80c0eb9efb8f3ffeb75c8a0e48f98" title="Builds a ReadonlyWhen&lt;V, A, Cond&gt; presentation rule: field is editable only while when does not hold.">readonlyWhen</a></span> naming it that is True. </p>
 <dl class="section return"><dt>Returns</dt><dd>The read-only computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00341">341</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00395">395</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -812,7 +868,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field must be filled: <span class="tt"><a class="el" href="#a9631da126e1ad7681839e7e459a0e468" title="Whether the field must be filled: required, or a requiredWhen naming it that is True.">required</a></span>, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a47ff330bcc91279ef1943b194d1ca643" title="Builds a RequiredWhen&lt;V, A, Cond&gt; rule: field becomes required exactly when when holds.">requiredWhen</a></span> naming it that is True. </p>
 <dl class="section return"><dt>Returns</dt><dd>The required computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00399">399</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -926,7 +982,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The selectable options: an Enum's from the schema, a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s as last fetched for its current parents, less those <span class="tt"><a class="el" href="#a312becd4376af5c5e455009fc3e0f1f5" title="Narrows the options options() offers to those whose value is listed: a grid column&#39;s options overlay ...">narrowOptions</a></span> leaves out. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The options; empty for every other kind, and for a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> with nothing fetched. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00366">366</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -986,7 +1042,159 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6047f89644bf1c4f1a768febd7703ee9" name="a6047f89644bf1c4f1a768febd7703ee9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6047f89644bf1c4f1a768febd7703ee9">&#9670;&#160;</a></span>memberLabel()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::forms::FieldState::memberLabel </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html">FieldSpec</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>member</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The label of a member of this field's rows, for a header drawn beside no field of its own: its <span class="tt">x-i18nKey</span> through the catalogue, else its title. Tracked. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">member</td><td>The member. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+</div>
+</div>
+<a id="a12bc6d5b6a9668354ed2312261ea1dd9" name="a12bc6d5b6a9668354ed2312261ea1dd9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a12bc6d5b6a9668354ed2312261ea1dd9">&#9670;&#160;</a></span>optionsFailed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FieldState::optionsFailed </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the last fetch of a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options failed and none is out. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while the options could not be fetched. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00439">439</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5c5840f97388dd30dbe8be71727c339e" name="a5c5840f97388dd30dbe8be71727c339e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5c5840f97388dd30dbe8be71727c339e">&#9670;&#160;</a></span>retryLabel()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::forms::FieldState::retryLabel </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The label of a button that fetches the options again, from the catalogue's <span class="tt">morph.retry</span>. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text, or <span class="tt">Try again</span>. </dd></dl>
+
+</div>
+</div>
+<a id="a1e8fe54993ecc19ce620da0487259003" name="a1e8fe54993ecc19ce620da0487259003"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1e8fe54993ecc19ce620da0487259003">&#9670;&#160;</a></span>numberLocale()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> const  &amp; morph::forms::FieldState::numberLocale </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number locale the session shows and reads numbers in. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd>It. Its views live as long as the session's. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00449">449</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a83195cc9becf16871e07e25173e484fe" name="a83195cc9becf16871e07e25173e484fe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a83195cc9becf16871e07e25173e484fe">&#9670;&#160;</a></span>chooseSpelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FieldState::chooseSpelled </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>meanwhile</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Takes the option of a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> that a text spells: its value, its text or its label. Options not fetched yet are asked for, and the text is matched once they arrive; until then the draft is <code class="param">meanwhile</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text, trimmed. </td></tr>
+    <tr><td class="paramname">meanwhile</td><td>The JSON literal held while no option is known to match. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -1016,7 +1224,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options request is in flight. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while fetching. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00389">389</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00473">473</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1097,7 +1305,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>An Object's members, in <span class="tt">x-order</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The members; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00407">407</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00491">491</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1161,7 +1369,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A collection's rows, in order. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00416">416</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00500">500</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1182,6 +1390,31 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 
 <p>Appends a blank row to a collection and engages it. A user action. </p>
 <dl class="section return"><dt>Returns</dt><dd>The new row's key; 0 when the field is not a collection, or a truncated one. </dd></dl>
+
+</div>
+</div>
+<a id="adf7706256df0e2312dacd64754f88cfa" name="adf7706256df0e2312dacd64754f88cfa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adf7706256df0e2312dacd64754f88cfa">&#9670;&#160;</a></span>userWrite()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FieldState::userWrite </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void()&gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>write</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Runs <code class="param">write</code> as the person's (<span class="tt"><a class="el" href="../../dd/d18/structmorph_1_1forms_1_1FormSessionOptions.html#ab5119e944a8fc9248f50193db4f2c8f1" title="Runs a write the person&#39;s gesture makes in a field, for a host that tells the person&#39;s writes from it...">FormSessionOptions::userWrite</a></span>); every control does. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">write</td><td>Writes the field. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -1242,7 +1475,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00430">430</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00518">518</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1429,6 +1662,129 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The wire value, or null for blank. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="af3e5deea928218bf518dad3ca0aab38c" name="af3e5deea928218bf518dad3ca0aab38c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af3e5deea928218bf518dad3ca0aab38c">&#9670;&#160;</a></span>collectRespelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FieldState::collectRespelled </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="#adac99be138c5fe6062eb791b83d6398d">FieldState</a> * &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>instants</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Adds every scalar whose text follows the session's format, in this field, its members and its rows: a list of numbers, and an instant. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">out</td><td>Receives the fields. </td></tr>
+    <tr><td class="paramname">instants</td><td>Whether an instant is added too. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a96948d2be2f5c67db2c284f2768ef7f7" name="a96948d2be2f5c67db2c284f2768ef7f7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a96948d2be2f5c67db2c284f2768ef7f7">&#9670;&#160;</a></span>readAs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; detail::engine::Json &gt; morph::forms::FieldState::readAs </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What <code class="param">text</code> says in this field, read in the session's current format. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>A draft of this field. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The value; <span class="tt">nullopt</span> for a blank text and one that is no value. </dd></dl>
+
+</div>
+</div>
+<a id="ac51062a67a2966211bd3445f4ce9ad32" name="ac51062a67a2966211bd3445f4ce9ad32"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac51062a67a2966211bd3445f4ce9ad32">&#9670;&#160;</a></span>spelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::forms::FieldState::spelled </td>
+          <td>(</td>
+          <td class="paramtype">detail::engine::Json const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The draft that says <code class="param">value</code> in the session's current format. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>A value <span class="tt"><a class="el" href="#a96948d2be2f5c67db2c284f2768ef7f7" title="What text says in this field, read in the session&#39;s current format.">readAs</a></span> returned. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+</div>
+</div>
+<a id="a68379068c2bf0df241ad4279874d84e5" name="a68379068c2bf0df241ad4279874d84e5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a68379068c2bf0df241ad4279874d84e5">&#9670;&#160;</a></span>showSpelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FieldState::showSpelled </td>
+          <td>(</td>
+          <td class="paramtype">detail::engine::Json const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Writes the draft again from the value it said, in the session's current format. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value <span class="tt"><a class="el" href="#a96948d2be2f5c67db2c284f2768ef7f7" title="What text says in this field, read in the session&#39;s current format.">readAs</a></span> returned for it. </td></tr>
   </table>
   </dd>
 </dl>

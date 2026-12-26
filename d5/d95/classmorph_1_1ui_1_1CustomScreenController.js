@@ -31,6 +31,8 @@ var classmorph_1_1ui_1_1CustomScreenController =
     [ "remove", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a4ecf4a0f434033df1a7de0b931ecacbd", null ],
     [ "layoutChangesOf", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a09a90c25fad78c90a8ced5315c9d90cf", null ],
     [ "applyLayoutChoices", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a54f819300f9264064f513c833f4b5f74", null ],
+    [ "titlesChanged", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#af1b91cd49113277c9fd40cd17ffdc140", null ],
     [ "openAsChoices", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#abb180d27e08b8f1b90ea5a2c18733047", null ],
-    [ "navigatorEntries", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a1f2b8639c155d62c557e8fe699da70b6", null ]
+    [ "navigatorEntries", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a1f2b8639c155d62c557e8fe699da70b6", null ],
+    [ "listTruncated", "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a7fc9c0e61a59ab700c6940616c71de7c", null ]
 ];

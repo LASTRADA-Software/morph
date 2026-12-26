@@ -171,8 +171,7 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a column turns its cells into text on the client. It changes what a cell shows and nothing a sort, a filter, a distinct value or a selection uses.  <a href="../../df/dec/structmorph_1_1table_1_1ColumnDisplay.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AEditInfo" id="r_morph_3A_3Atable_3A_3AEditInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/de9/structmorph_1_1table_1_1EditInfo.html">morph::table::EditInfo</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The action that edits a column's cells, on a model's table (<span class="tt">docs/spec/table/editing.md</span>, "Cells of a
-model's
-       table").  <a href="../../dc/de9/structmorph_1_1table_1_1EditInfo.html#details">More...</a><br /></td></tr>
+       model's table").  <a href="../../dc/de9/structmorph_1_1table_1_1EditInfo.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ATableColumn" id="r_morph_3A_3Atable_3A_3ATableColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/ddd/structmorph_1_1table_1_1TableColumn.html">morph::table::TableColumn</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One column of a table's description.  <a href="../../da/ddd/structmorph_1_1table_1_1TableColumn.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ATableCapabilities" id="r_morph_3A_3Atable_3A_3ATableCapabilities"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d25/structmorph_1_1table_1_1TableCapabilities.html">morph::table::TableCapabilities</a></td></tr>
@@ -304,8 +303,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:af937c8ff3ff75ca04caaed34fe9bd266"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a table from typed rows: its description is built from <code class="param">Row</code> and its rows are served through a <span class="tt"><a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html" title="A DataSource over typed rows: one column per key glaze writes, its kind inferred from the value&#39;s typ...">RowsSource</a>&lt;Row&gt;</span>.  <br /></td></tr>
 <tr class="memitem:aaa0af21f97c6c0e4275473344d9aad89" id="r_aaa0af21f97c6c0e4275473344d9aad89"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html">DataSource</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaa0af21f97c6c0e4275473344d9aad89">morph::table::scoped</a> (std::shared_ptr&lt; <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html">DataSource</a> const &gt; source, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt; keys)</td></tr>
 <tr class="memdesc:aaa0af21f97c6c0e4275473344d9aad89"><td class="mdescLeft">&#160;</td><td class="mdescRight">A source of the rows of <code class="param">source</code> whose key is in <code class="param">keys</code>, without copying a cell.  <br /></td></tr>
-<tr class="memitem:a9f17b880291852b76c15c9d42eec9eec" id="r_a9f17b880291852b76c15c9d42eec9eec"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9f17b880291852b76c15c9d42eec9eec">morph::table::detail::viewQueryOf</a> (<a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;validated)</td></tr>
-<tr class="memdesc:a9f17b880291852b76c15c9d42eec9eec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The canonical text of a validated query's sort and filter: the part of a view's key the query gives.  <br /></td></tr>
+<tr class="memitem:aedbe4f4b9b49e9a329a1ecbdd14db094" id="r_aedbe4f4b9b49e9a329a1ecbdd14db094"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aedbe4f4b9b49e9a329a1ecbdd14db094">morph::table::detail::viewQueryOf</a> (<a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;validated, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns={}, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
+<tr class="memdesc:aedbe4f4b9b49e9a329a1ecbdd14db094"><td class="mdescLeft">&#160;</td><td class="mdescRight">The canonical text of a validated query's sort and filter, and of the columns they read as the description gives them: the part of a view's key the query gives.  <br /></td></tr>
 <tr class="memitem:a57f8f99957749b9cee97c49e4243e889" id="r_a57f8f99957749b9cee97c49e4243e889"><td class="memItemLeft">MORPH_API <a class="el" href="../../d2/dae/structmorph_1_1table_1_1ServedTable.html">ServedTable</a>&#160;</td><td class="memItemRight"><a class="el" href="#a57f8f99957749b9cee97c49e4243e889">morph::table::detail::pinned</a> (<a class="el" href="../../d2/dae/structmorph_1_1table_1_1ServedTable.html">ServedTable</a> served)</td></tr>
 <tr class="memdesc:a57f8f99957749b9cee97c49e4243e889"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">served</code> with its source replaced by a <span class="tt"><a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html" title="A source holding one snapshot: what a reply is built from off the owner&#39;s thread.">PinnedSource</a></span> of one snapshot taken now.  <br /></td></tr>
 <tr class="memitem:af44fbdfc57b1b22acdd0f40d1a1fc21b" id="r_af44fbdfc57b1b22acdd0f40d1a1fc21b"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#af44fbdfc57b1b22acdd0f40d1a1fc21b">morph::table::detail::orderColumnOf</a> (<a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;query, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::string_view level, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
@@ -367,7 +366,7 @@ Variables</h2></td></tr>
 
 <p>One row of a generic page: one cell per entry of the page's <span class="tt">columns</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00352">352</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,7 +392,7 @@ template&lt;typename F&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01156">1156</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01168">1168</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -717,7 +716,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The power. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00402">402</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00409">409</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -909,7 +908,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">k</span> when it is <span class="tt">10^k</span> with <span class="tt">k ≤ kMaxDecimalPlaces</span>, otherwise <span class="tt">kMaxDecimalPlaces</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00496">496</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00503">503</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1324,7 +1323,7 @@ template&lt;typename Row, typename Fn&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registration's function, for <span class="tt">BRIDGE_REGISTER_TABLE</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00882">882</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00889">889</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1365,12 +1364,12 @@ template&lt;typename Row, typename Fn&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The scoped source. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01039">1039</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01046">1046</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a9f17b880291852b76c15c9d42eec9eec" name="a9f17b880291852b76c15c9d42eec9eec"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9f17b880291852b76c15c9d42eec9eec">&#9670;&#160;</a></span>viewQueryOf()</h2>
+<a id="aedbe4f4b9b49e9a329a1ecbdd14db094" name="aedbe4f4b9b49e9a329a1ecbdd14db094"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aedbe4f4b9b49e9a329a1ecbdd14db094">&#9670;&#160;</a></span>viewQueryOf()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1381,8 +1380,17 @@ template&lt;typename Row, typename Fn&gt; </div>
         <tr>
           <td class="memname">MORPH_API std::optional&lt; std::string &gt; morph::table::detail::viewQueryOf </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>validated</em></span></td><td>)</td>
+          <td class="paramtype"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html">TableQuery</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>validated</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>groups</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -1392,10 +1400,12 @@ template&lt;typename Row, typename Fn&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>The canonical text of a validated query's sort and filter: the part of a view's key the query gives. </p>
+<p>The canonical text of a validated query's sort and filter, and of the columns they read as the description gives them: the part of a view's key the query gives. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">validated</td><td>The query as <span class="tt">validate</span> returned it. </td></tr>
+    <tr><td class="paramname">columns</td><td>The table's columns, as the caller's description has them. </td></tr>
+    <tr><td class="paramname">groups</td><td>The source's column groups. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1679,7 +1689,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The member function pointer. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01163">1163</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01175">1175</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1724,7 +1734,7 @@ template&lt;auto Key, typename... Options&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01199">1199</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01211">1211</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1768,7 +1778,7 @@ template&lt;typename Row&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The projection, or nothing when <code class="param">Row</code> has no such member. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01220">1220</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1830,7 +1840,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01243">1243</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01255">1255</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1880,7 +1890,7 @@ template&lt;auto Function, typename Model&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The served table, its source live. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01304">1304</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01316">1316</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1918,7 +1928,7 @@ template&lt;auto Function&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The registered record's name, valid for the process, and its <span class="tt">privateKeys</span>; empty and false when the registries hold no such record. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01328">1328</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l01340">1340</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -1984,7 +1994,7 @@ template&lt;auto Function&gt; </div>
 
 <p>The most sort keys a table's <span class="tt">limits</span> may allow. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00785">785</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

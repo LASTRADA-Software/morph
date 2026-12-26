@@ -44,6 +44,7 @@ var structmorph_1_1ui_1_1TableOptions =
     [ "onFocusOut", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#a5f92eaac8cde00a1b1a8d68cd3bf9361", null ],
     [ "editing", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#a9bca912e36c46cd2e6ab729a225b2c7b", null ],
     [ "editor", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#aa1350afcfe64f84a862807c2ca64a4ba", null ],
+    [ "editorTyped", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#a732facb33eb66c3b055c8a1bec0eb45d", null ],
     [ "onKey", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#a411148ace1c664eaeaaef1dd70afc276", null ],
     [ "keyChords", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#aed2148e3398877c2ee5ccea1faf1b4b3", null ],
     [ "onText", "d7/d25/structmorph_1_1ui_1_1TableOptions.html#af0ebec9be0d4d090e57cc68d6fa81de4", null ],

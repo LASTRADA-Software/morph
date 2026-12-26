@@ -168,6 +168,8 @@ void&#160;</td><td class="memItemRight"><b>confirmSaveAs</b> ()</td></tr>
 <tr class="memdesc:af01c2dd8a5d6318828c95c7c99362faa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The draft bar's <b>Discard</b>: mounts the screen's own document again, fetching a custom screen's first when the cache no longer holds it.  <br /></td></tr>
 <tr class="memitem:a24b352cac058ebf1686121cc260ac824" id="r_a24b352cac058ebf1686121cc260ac824"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../db/dc6/structmorph_1_1ui_1_1NavigatorCustomEntry.html">NavigatorCustomEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a24b352cac058ebf1686121cc260ac824">navigatorEntries</a> () const</td></tr>
 <tr class="memdesc:a24b352cac058ebf1686121cc260ac824"><td class="mdescLeft">&#160;</td><td class="mdescRight">The navigator's <a class="el" href="../../db/d27/structmorph_1_1ui_1_1Custom.html" title="A component the backend may load (spec 5 §10), with the built-in nodes shown when it does not.">Custom</a> section: the listed screens whose base takes no params, so they open with none, broken ones included with their reason. Empty while custom screens are not offered.  <br /></td></tr>
+<tr class="memitem:ab9706215ec1f3fda0ac2a284590130be" id="r_ab9706215ec1f3fda0ac2a284590130be"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab9706215ec1f3fda0ac2a284590130be">navigatorNote</a> () const</td></tr>
+<tr class="memdesc:ab9706215ec1f3fda0ac2a284590130be"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the navigator says under the entries: that more screens are stored than the server lists.  <br /></td></tr>
 <tr class="memitem:a60bdfd6629826ea81b0269e6a16331c7" id="r_a60bdfd6629826ea81b0269e6a16331c7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a60bdfd6629826ea81b0269e6a16331c7">openCustom</a> (std::string const &amp;screenId, <a class="el" href="../../dd/d78/host_8hpp.html#a5b073a0b5244977f291a4f30780868df">ParamMap</a> params, std::function&lt; void(std::expected&lt; void, std::string &gt;)&gt; const &amp;done={})</td></tr>
 <tr class="memdesc:a60bdfd6629826ea81b0269e6a16331c7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens a custom screen: fetches its document into the cache when it is not there, then opens it as a tab through <span class="tt">openTab</span>. A broken one opens its source view instead, since it is never mounted.  <br /></td></tr>
 <tr class="memitem:aed6af4fd17e692f8c7727e2f8fbe662d" id="r_aed6af4fd17e692f8c7727e2f8fbe662d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aed6af4fd17e692f8c7727e2f8fbe662d">isBroken</a> (std::string_view screenId) const</td></tr>
@@ -194,7 +196,7 @@ Static Public Member Functions</h2></td></tr>
 <p>For each document screen's tab, <span class="tt"><a class="el" href="#ab7fee6e32e73c3b32ee0588c817182a9" title="The chrome of one tab, for WorkspaceOptions::chrome.">chromeFor</a></span> gives a draft bar, shown while the tab holds a draft (Save for a draft of the person's own custom screen, Save as…, Source and Discard, and the last refusal of a save), and a row with the <b>Source</b> button, shown while it does not. <b>Source</b> opens the source view, an overlay with the document's JSON pretty-printed: read only while custom screens are not offered. <b>Preview</b> loads the text in the client, asks the server's <span class="tt">check</span>, and mounts what passes as the tab's draft (<span class="tt"><a class="el" href="../../d9/d53/classmorph_1_1ui_1_1DocumentScreenHost.html#ac7fa61e45d35ae05cc50519af4e8c3c7" title="Mounts draft in place of a screen this host mounted, as remount does, and marks the handle as showing...">DocumentScreenHost::mountDraft</a></span>); a refusal is shown with the line its pointer names, and choosing it moves the cursor there; the editor is read only while the check runs, so the draft is exactly the text previewed. <b>Save as…</b> asks a name, saves, and opens the saved screen in the tab's place. A reply to a save acts only on the draft that was saved: a tab that holds a newer draft, or none, keeps it and the person is told. <b>Remove</b>, on a screen of the person's own, asks once and removes it; a tab that showed it opens its base.</p>
 <p>It is a view over a <span class="tt"><a class="el" href="../../d5/d95/classmorph_1_1ui_1_1CustomScreenController.html" title="The headless controller of custom screens over one workspace: what each tab holds and the commands ov...">CustomScreenController</a></span>, which holds every tab's draft and runs every command: the chrome draws the controller's state, and words its outcomes and refusals. Its fixed words are English; they are the view's, so localising them is the view's too. An application with controls of its own draws them over a controller of its own instead. Everything runs on the runtime's owner. Neither copyable nor movable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ad0135001c44dcc68b262d75dd1090872" name="ad0135001c44dcc68b262d75dd1090872"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad0135001c44dcc68b262d75dd1090872">&#9670;&#160;</a></span>CustomScreenChrome()</h2>
@@ -579,6 +581,34 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ab9706215ec1f3fda0ac2a284590130be" name="ab9706215ec1f3fda0ac2a284590130be"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab9706215ec1f3fda0ac2a284590130be">&#9670;&#160;</a></span>navigatorNote()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::CustomScreenChrome::navigatorNote </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the navigator says under the entries: that more screens are stored than the server lists. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text; empty while the list is whole. </dd></dl>
+
+</div>
+</div>
 <a id="a60bdfd6629826ea81b0269e6a16331c7" name="a60bdfd6629826ea81b0269e6a16331c7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a60bdfd6629826ea81b0269e6a16331c7">&#9670;&#160;</a></span>openCustom()</h2>
 
@@ -755,7 +785,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The controller the chrome draws. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, owned by the chrome. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../dc/def/custom__screen__chrome_8hpp_source.html">custom_screen_chrome.hpp</a>.</p>
 
 </div>
 </div>

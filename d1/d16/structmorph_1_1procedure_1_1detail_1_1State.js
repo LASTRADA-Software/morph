@@ -8,5 +8,6 @@ var structmorph_1_1procedure_1_1detail_1_1State =
     [ "token", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a23c343e0a8756575ab5c73dbc3e00b0f", null ],
     [ "phase", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a0c9777e09b304c7d6a23b75b64dbb1c4", null ],
     [ "ended", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a2dfe92cc02f0d0aabf40301d19a85893", null ],
-    [ "leases", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a596727856ebd90e3b4f673c36052405a", null ]
+    [ "leases", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a596727856ebd90e3b4f673c36052405a", null ],
+    [ "acquiring", "d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html#a02d7e78dc893890362068f003d73db64", null ]
 ];

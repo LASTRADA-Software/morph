@@ -216,6 +216,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a9bca912e36c46cd2e6ab729a225b2c7b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the cell whose editor is open, or none (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a6792ae95ac82b87445eff814157b076f" title="Engaged: the cell whose editor is open, or none. While it names a cell, the mount builds editor for i...">Table::editing</a></span>).  <br /></td></tr>
 <tr class="memitem:aa1350afcfe64f84a862807c2ca64a4ba" id="r_aa1350afcfe64f84a862807c2ca64a4ba"><td class="memItemLeft">std::function&lt; <a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> const  &amp;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa1350afcfe64f84a862807c2ca64a4ba">editor</a></td></tr>
 <tr class="memdesc:aa1350afcfe64f84a862807c2ca64a4ba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the editor of the cell <span class="tt"><a class="el" href="#a9bca912e36c46cd2e6ab729a225b2c7b" title="Engaged: the cell whose editor is open, or none (Table::editing).">editing</a></span> names.  <br /></td></tr>
+<tr class="memitem:a732facb33eb66c3b055c8a1bec0eb45d" id="r_a732facb33eb66c3b055c8a1bec0eb45d"><td class="memItemLeft">std::function&lt; std::string()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a732facb33eb66c3b055c8a1bec0eb45d">editorTyped</a></td></tr>
+<tr class="memdesc:a732facb33eb66c3b055c8a1bec0eb45d"><td class="mdescLeft">&#160;</td><td class="mdescRight">What was typed on the cell as its editor opened, asked once per opening: a date input takes it as its first typed text. Null or empty for an editor that shows the value it has.  <br /></td></tr>
 <tr class="memitem:a411148ace1c664eaeaaef1dd70afc276" id="r_a411148ace1c664eaeaaef1dd70afc276"><td class="memItemLeft">std::function&lt; <a class="el" href="../../d8/d11/view_8hpp.html#afed2f34bf39fe2750f63cffe1927a750">KeyOutcome</a>(std::string const  &amp;chord)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a411148ace1c664eaeaaef1dd70afc276">onKey</a></td></tr>
 <tr class="memdesc:a411148ace1c664eaeaaef1dd70afc276"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with each chord of <span class="tt"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3" title="The chords onKey takes.">keyChords</a></span> pressed while focus is in the table.  <br /></td></tr>
 <tr class="memitem:aed2148e3398877c2ee5ccea1faf1b4b3" id="r_aed2148e3398877c2ee5ccea1faf1b4b3"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3">keyChords</a></td></tr>
@@ -230,7 +232,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything about a <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b" title="A table of keyed rows: one Row of cells per row, under the column headers.">table</a></span> beyond its columns and rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03008">3008</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03022">3022</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a01a82e7dc72b5b8ae9b47ae2cf395942" name="a01a82e7dc72b5b8ae9b47ae2cf395942"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a01a82e7dc72b5b8ae9b47ae2cf395942">&#9670;&#160;</a></span>showHeader</h2>
@@ -246,7 +248,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the header row is drawn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03010">3010</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03024">3024</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -264,7 +266,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row count and margin above which a row's widget is realized only near the visible range. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03012">3012</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03026">3026</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -282,7 +284,7 @@ Public Attributes</h2></td></tr>
 
 <p>How many rows the user can select. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03014">3014</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03028">3028</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -300,7 +302,7 @@ Public Attributes</h2></td></tr>
 
 <p>The selected rows' keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03016">3016</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03030">3030</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -318,7 +320,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the keys the user selected and what kind of change it was. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03018">3018</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03032">3032</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -336,7 +338,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the table draws its selection as a leading column of check boxes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03020">3020</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03034">3034</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -354,7 +356,7 @@ Public Attributes</h2></td></tr>
 
 <p>The accessible name of the select column's header box. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03022">3022</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03036">3036</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -372,7 +374,7 @@ Public Attributes</h2></td></tr>
 
 <p>The sort chain the headers show, most significant key first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03024">3024</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03038">3038</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -390,7 +392,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a sortable column's index when the user asks to sort by it, and whether <span class="tt">Shift</span> was held. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03026">3026</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03040">3040</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +410,7 @@ Public Attributes</h2></td></tr>
 
 <p>The entries of a header's menu, given its column, or of the table's menu, given none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03028">3028</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03042">3042</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,7 +428,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the menu's column (none for the table's menu) and the chosen entry's path. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03030">3030</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03044">3044</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -444,7 +446,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a column the user moved and its new place among the visible columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03032">3032</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03046">3046</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -462,7 +464,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a column the user resized and its width in units, or none to restore its declared width. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03034">3034</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03048">3048</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -480,7 +482,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a filterable column's index when the user presses its filter button. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03036">3036</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03050">3050</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -498,7 +500,7 @@ Public Attributes</h2></td></tr>
 
 <p>The columns that have a filter. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03038">3038</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03052">3052</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -516,7 +518,7 @@ Public Attributes</h2></td></tr>
 
 <p>The column groups whose header row is drawn over their columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03040">3040</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03054">3054</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -534,7 +536,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a group's index when the user presses its filter button. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03042">3042</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03056">3056</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -552,7 +554,7 @@ Public Attributes</h2></td></tr>
 
 <p>The header bands over the columns (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a34ecd9c5d5537550a7dd9f3d86b493ff" title="The header bands over the columns, outermost first, nested at most table::kMaxBandLevels levels; set ...">Table::bands</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03044">3044</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03058">3058</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -570,7 +572,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called when the user asks to copy (<span class="tt">Ctrl+C</span> on the focused table). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03046">3046</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03060">3060</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -588,7 +590,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a row's key when the user activates it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03048">3048</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03062">3062</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -606,7 +608,7 @@ Public Attributes</h2></td></tr>
 
 <p>Visibility, enablement, layout, drag-and-drop of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03050">3050</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03064">3064</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -624,7 +626,7 @@ Public Attributes</h2></td></tr>
 
 <p>When set, the table's rows come by view index from the source, and the rows a builder is given are ignored. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03053">3053</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03067">3067</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -642,7 +644,7 @@ Public Attributes</h2></td></tr>
 
 <p>The status line; the default takes no space. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03055">3055</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03069">3069</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -660,7 +662,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called when the user chooses the status line's "Retry". </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03057">3057</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03071">3071</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -678,7 +680,7 @@ Public Attributes</h2></td></tr>
 
 <p>Which columns show, their order, the pinned count and the user's widths. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03059">3059</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03073">3073</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -696,7 +698,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row a linked chart highlights; disengaged for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03061">3061</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03075">3075</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -714,7 +716,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a range gesture the backend cannot resolve itself, as two view rows and the kind of change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03063">3063</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03077">3077</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -732,7 +734,7 @@ Public Attributes</h2></td></tr>
 
 <p>The focused cell; disengaged leaves focus where the user put it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03065">3065</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03079">3079</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -750,7 +752,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the cell the user's keys moved focus to, once its row is fetched. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03067">3067</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03081">3081</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -768,7 +770,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called, in place of <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>, when the user asks a <span class="tt">Multiple</span> table to select every row (<span class="tt">Ctrl+A</span>): the handler selects the whole view, rows the backend does not hold included. Empty: the backend selects the rows it holds and reports them through <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03071">3071</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03085">3085</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -786,7 +788,7 @@ Public Attributes</h2></td></tr>
 
 <p>The entries of a cell's menu, given its row's key and its column; empty for no cell menu. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03073">3073</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03087">3087</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -804,7 +806,7 @@ Public Attributes</h2></td></tr>
 
 <p>The chords <span class="tt"><a class="el" href="#a267b423a0962b93d4111989031ecaf05" title="The entries of a cell&#39;s menu, given its row&#39;s key and its column; empty for no cell menu.">cellMenu</a></span>'s entries may declare; any other key never asks for a cell's entries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03075">3075</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03089">3089</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -822,7 +824,7 @@ Public Attributes</h2></td></tr>
 
 <p>The caller's entries of a header's menu, given its column, shown after <span class="tt"><a class="el" href="#afa8c0fee6d5025a87d078a1ba2e4fc3f" title="The entries of a header&#39;s menu, given its column, or of the table&#39;s menu, given none.">menu</a></span>'s own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03077">3077</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03091">3091</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -840,7 +842,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the header's sort, filter and arrangement entries are enabled. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03079">3079</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03093">3093</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -858,7 +860,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: the selection is every row of the view less these keys, which the mount gives the backend through <span class="tt">setSelectionView</span> on each change; when it disengages the mount sets <span class="tt"><a class="el" href="#adcd6f6dd1b98f575376ee5b6cabb8dc6" title="The selected rows&#39; keys.">selection</a></span> again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03082">3082</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03096">3096</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -876,7 +878,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows an action gave new keys: the mount's focus and highlighted row follow a row from its old key to its new one, and focus the change that removed the old key already moved to the row at its index is taken back to the new key. A table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> only. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03086">3086</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03100">3100</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -894,7 +896,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the id of the status line's entry the user chose. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03088">3088</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03102">3102</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -912,7 +914,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: the table's focus is a grid's (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a272a4ebc4daee008befd8e77d19186ac" title="Engaged: the table&#39;s focus is a grid&#39;s. The mount shows the cell it names, at its key&#39;s view position...">Table::gridFocus</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03090">3090</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03104">3104</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -930,7 +932,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the cell a click or a <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010" title="A key that moves a table&#39;s focused cell, which the mount resolves over rows and columns it may not ha...">FocusMove</a></span> resolves to, while <span class="tt"><a class="el" href="#a7750fc58d772fd8d3700e9e6c10589e1" title="Engaged: the table&#39;s focus is a grid&#39;s (Table::gridFocus).">gridFocus</a></span> is engaged. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03092">3092</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03106">3106</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -948,7 +950,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the cell the user double-clicked. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03094">3094</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03108">3108</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -966,7 +968,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the cell the user clicked once (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a45821056a373e0d896170e63899f977b" title="Called with the cell the user clicked once, after the click moved focus (a fetched row&#39;s only).">Table::onClickCell</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03096">3096</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03110">3110</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -984,7 +986,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called when focus leaves the table and everything inside it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03098">3098</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03112">3112</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1002,7 +1004,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: the cell whose editor is open, or none (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a6792ae95ac82b87445eff814157b076f" title="Engaged: the cell whose editor is open, or none. While it names a cell, the mount builds editor for i...">Table::editing</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03100">3100</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03114">3114</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1020,7 +1022,25 @@ Public Attributes</h2></td></tr>
 
 <p>Builds the editor of the cell <span class="tt"><a class="el" href="#a9bca912e36c46cd2e6ab729a225b2c7b" title="Engaged: the cell whose editor is open, or none (Table::editing).">editing</a></span> names. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03102">3102</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03116">3116</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a732facb33eb66c3b055c8a1bec0eb45d" name="a732facb33eb66c3b055c8a1bec0eb45d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a732facb33eb66c3b055c8a1bec0eb45d">&#9670;&#160;</a></span>editorTyped</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::string()&gt; morph::ui::TableOptions::editorTyped</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What was typed on the cell as its editor opened, asked once per opening: a date input takes it as its first typed text. Null or empty for an editor that shows the value it has. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03119">3119</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1038,7 +1058,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with each chord of <span class="tt"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3" title="The chords onKey takes.">keyChords</a></span> pressed while focus is in the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03104">3104</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03121">3121</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1056,7 +1076,7 @@ Public Attributes</h2></td></tr>
 
 <p>The chords <span class="tt"><a class="el" href="#a411148ace1c664eaeaaef1dd70afc276" title="Called with each chord of keyChords pressed while focus is in the table.">onKey</a></span> takes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03106">3106</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03123">3123</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1074,7 +1094,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with printable text typed while a cell has focus and no editor is open. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03108">3108</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03125">3125</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1092,7 +1112,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: the table selects cells, and this is the selected rectangle (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad16a85daa4c88a4e8a1d0a6650f1740e" title="Engaged: the table selects cells, not rows, and this is the selected rectangle, or none....">Table::cellSelection</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03110">3110</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03127">3127</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1110,7 +1130,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the rectangle the user selected (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a59bf56e1b3d4bef363af3bd81ff98493" title="Called, while cellSelection is engaged, with the rectangle the user selected: a drag from cell to cel...">Table::onCellSelect</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03112">3112</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l03129">3129</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

@@ -178,18 +178,22 @@ void&#160;</td><td class="memItemRight"><b>leave</b> ()</td></tr>
 <tr class="memdesc:a877456e558af0cdb90b2f629c567e10e"><td class="mdescLeft">&#160;</td><td class="mdescRight">An entry chosen in the status line: <span class="tt">recalculate</span> makes one more round of derived values, <span class="tt"><a class="el" href="#a147f39b056e1c5c00ab769a7310a5107" title="Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to ...">undo</a></span> puts back the rows the last deletion removed (<span class="tt"><a class="el" href="#a147f39b056e1c5c00ab769a7310a5107" title="Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to ...">undo</a></span>).  <br /></td></tr>
 <tr class="memitem:ae7e4ea3c17f37705775e3e8347151317" id="r_ae7e4ea3c17f37705775e3e8347151317"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae7e4ea3c17f37705775e3e8347151317">cellEntries</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;row, std::string_view column)</td></tr>
 <tr class="memdesc:ae7e4ea3c17f37705775e3e8347151317"><td class="mdescLeft">&#160;</td><td class="mdescRight">The grid's entries of a cell's menu: "Revert cell", enabled while the cell is modified, and "Revert
-row", enabled while the row is modified, each restoring the loaded value and then committing once; then, unless the rows are fixed, a separator and the row entries (<span class="tt"><a class="el" href="#a806fc91076eb59a7fc4d4efa97470b6f" title="The row entries of a row&#39;s menus: &quot;Insert row above&quot;, &quot;Insert row below&quot; and &quot;Delete row&quot;,...">rowEntries</a></span>).  <br /></td></tr>
+       row", enabled while the row is modified, each restoring the loaded value and then committing once; then, unless the rows are fixed, a separator and the row entries (<span class="tt"><a class="el" href="#a806fc91076eb59a7fc4d4efa97470b6f" title="The row entries of a row&#39;s menus: &quot;Insert row above&quot;, &quot;Insert row below&quot; and &quot;Delete row&quot;,...">rowEntries</a></span>).  <br /></td></tr>
 <tr class="memitem:a806fc91076eb59a7fc4d4efa97470b6f" id="r_a806fc91076eb59a7fc4d4efa97470b6f"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a806fc91076eb59a7fc4d4efa97470b6f">rowEntries</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;row)</td></tr>
 <tr class="memdesc:a806fc91076eb59a7fc4d4efa97470b6f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row entries of a row's menus: "Insert row above", "Insert row below" and "Delete row", or "Delete
        rows" when the cell selection spans more than one row and <code class="param">row</code> is among them, deleting every row it spans. An insertion is disabled at <span class="tt">maxItems</span> and a deletion where it would leave fewer than <span class="tt">minItems</span>, each with the bound as its description. Each is one change.  <br /></td></tr>
 <tr class="memitem:a30e934ac76c46629c885362461bd3e05" id="r_a30e934ac76c46629c885362461bd3e05"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a30e934ac76c46629c885362461bd3e05">selection</a> () const</td></tr>
 <tr class="memdesc:a30e934ac76c46629c885362461bd3e05"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell selection. Tracked.  <br /></td></tr>
 <tr class="memitem:a0c65677e0bddeeb783fbea5a3e19a438" id="r_a0c65677e0bddeeb783fbea5a3e19a438"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0c65677e0bddeeb783fbea5a3e19a438">copySummaries</a> (std::shared_ptr&lt; <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html">SummaryRows</a> &gt; rows, std::function&lt; std::string(<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;record, std::string const &amp;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; text)</td></tr>
-<tr class="memdesc:a0c65677e0bddeeb783fbea5a3e19a438"><td class="mdescLeft">&#160;</td><td class="mdescRight">Copies the summary rows a rectangle spans with the data rows (<span class="tt"><a class="el" href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a></span>): the rows the grid is mounted over, and a summary cell's text.  <br /></td></tr>
+<tr class="memdesc:a0c65677e0bddeeb783fbea5a3e19a438"><td class="mdescLeft">&#160;</td><td class="mdescRight">Copies the summary rows a rectangle spans with the data rows (<span class="tt"><a class="el" href="#a2e1ea7667ed599e47d0557feca435281" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a></span>): the rows the grid is mounted over, and a summary cell's text.  <br /></td></tr>
 <tr class="memitem:aa82113e69e50947f1a8c1e377c788bac" id="r_aa82113e69e50947f1a8c1e377c788bac"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa82113e69e50947f1a8c1e377c788bac">select</a> (std::optional&lt; <a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a> &gt; range)</td></tr>
 <tr class="memdesc:aa82113e69e50947f1a8c1e377c788bac"><td class="mdescLeft">&#160;</td><td class="mdescRight">Selects a range of cells, or none; focus stays where it is.  <br /></td></tr>
-<tr class="memitem:a1c2b1e148afe1f04e06d0b7bd9f6a5d4" id="r_a1c2b1e148afe1f04e06d0b7bd9f6a5d4"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4">copy</a> () const</td></tr>
-<tr class="memdesc:a1c2b1e148afe1f04e06d0b7bd9f6a5d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cells of the selection, else the focused cell, as clipboard text.  <br /></td></tr>
+<tr class="memitem:a2e1ea7667ed599e47d0557feca435281" id="r_a2e1ea7667ed599e47d0557feca435281"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2e1ea7667ed599e47d0557feca435281">copy</a> (std::function&lt; std::string(std::string const &amp;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; const &amp;labelOf={}) const</td></tr>
+<tr class="memdesc:a2e1ea7667ed599e47d0557feca435281"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cells of the selection, else the focused cell, as clipboard text.  <br /></td></tr>
+<tr class="memitem:a63d0c933b340a666239c92e55880d4f3" id="r_a63d0c933b340a666239c92e55880d4f3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a63d0c933b340a666239c92e55880d4f3">rowsGone</a> (std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">table::RowId</a> const &gt; keys)</td></tr>
+<tr class="memdesc:a63d0c933b340a666239c92e55880d4f3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes the editor of a row that is gone, whose text nothing can take.  <br /></td></tr>
+<tr class="memitem:a69b61f09958d232e0e2f5985ace4c956" id="r_a69b61f09958d232e0e2f5985ace4c956"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a69b61f09958d232e0e2f5985ace4c956">takeTyped</a> ()</td></tr>
+<tr class="memdesc:a69b61f09958d232e0e2f5985ace4c956"><td class="mdescLeft">&#160;</td><td class="mdescRight">What was typed as the open editor opened, for its first text; it is handed out once.  <br /></td></tr>
 <tr class="memitem:ab0ab5388386270757553e786525b2829" id="r_ab0ab5388386270757553e786525b2829"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab0ab5388386270757553e786525b2829">copyRefusal</a> (std::string_view separator=&quot;,&quot;) const</td></tr>
 <tr class="memdesc:ab0ab5388386270757553e786525b2829"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a copy of the selection, else of the focused cell, is refused: it spans more than <span class="tt"><a class="el" href="../../d4/db8/structmorph_1_1ui_1_1GridOptions.html#a8c829064c88a93c91a9b08f0b463203d" title="The most rows one copy puts on the clipboard (GridController::copyRefusal).">GridOptions::maxCopyRows</a></span> rows.  <br /></td></tr>
 <tr class="memitem:ae797432f97f659584ecaebeb08ce5f77" id="r_ae797432f97f659584ecaebeb08ce5f77"><td class="memItemLeft"><a class="el" href="../../db/d08/structmorph_1_1ui_1_1PasteResult.html">PasteResult</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae797432f97f659584ecaebeb08ce5f77">paste</a> (std::string_view text)</td></tr>
@@ -207,7 +211,7 @@ void&#160;</td><td class="memItemRight"><b>deleteRows</b> ()</td></tr>
 <tr class="memdesc:ace6f8bef0c7a6d4afee54b71fb7d8eca"><td class="mdescLeft">&#160;</td><td class="mdescRight">Deletes the rows the cell selection spans, else the focused row, as one change, at once. When one of them held a value the status line says <span class="tt">Deleted {n} rows</span> (<span class="tt">Deleted 1 <a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e" title="Children laid out left to right.">row</a></span>) with the entry "Undo" (<span class="tt"><a class="el" href="#a147f39b056e1c5c00ab769a7310a5107" title="Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to ...">undo</a></span>). <br /></td></tr>
 <tr class="memitem:a147f39b056e1c5c00ab769a7310a5107" id="r_a147f39b056e1c5c00ab769a7310a5107"><td class="memItemLeft"><a id="a147f39b056e1c5c00ab769a7310a5107" name="a147f39b056e1c5c00ab769a7310a5107"></a>
 void&#160;</td><td class="memItemRight"><b>undo</b> ()</td></tr>
-<tr class="memdesc:a147f39b056e1c5c00ab769a7310a5107"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to undo it stands: until the grid's next change, or <span class="tt"><a class="el" href="../../d4/db8/structmorph_1_1ui_1_1GridOptions.html#a887943f07000f23b5f383e7c5dfc8d45" title="How long the offer to undo a deletion lasts, unless a change of the grid ends it first: a status line...">GridOptions::undoHold</a></span> after the deletion, whichever comes first. Once the offer ends it does nothing. <br /></td></tr>
+<tr class="memdesc:a147f39b056e1c5c00ab769a7310a5107"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts back the rows the last deletion removed, each where it stood, as one change, while the offer to undo it stands: until the grid's next change, or <span class="tt"><a class="el" href="../../d4/db8/structmorph_1_1ui_1_1GridOptions.html#a887943f07000f23b5f383e7c5dfc8d45" title="How long the offer to undo a deletion lasts, unless a change of the grid ends it first: a status line...">GridOptions::undoHold</a></span> after the deletion, whichever comes first. Once the offer ends it does nothing, and so it does while the grid's rows cannot be edited. <br /></td></tr>
 <tr class="memitem:a656636fc8eececeec795e0c1a71c77a6" id="r_a656636fc8eececeec795e0c1a71c77a6"><td class="memItemLeft"><a class="el" href="../../d8/d65/structmorph_1_1ui_1_1RowOps.html">RowOps</a>&#160;</td><td class="memItemRight"><a class="el" href="#a656636fc8eececeec795e0c1a71c77a6">rowOps</a> () const</td></tr>
 <tr class="memdesc:a656636fc8eececeec795e0c1a71c77a6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which row operations the grid offers now. Tracked.  <br /></td></tr>
 <tr class="memitem:a911d742b968744861b2972322d74a05b" id="r_a911d742b968744861b2972322d74a05b"><td class="memItemLeft"><a id="a911d742b968744861b2972322d74a05b" name="a911d742b968744861b2972322d74a05b"></a>
@@ -233,7 +237,7 @@ Static Public Attributes</h2></td></tr>
 <div class="textblock"><p>A grid's focus, its cell editor and its walk over a <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html" title="What a grid edits: its rows by view index, which a model&#39;s table holds only a window of,...">GridSource</a></span>, and the table node that shows them. </p>
 <p>The editor's text is the cell's draft, live: an opening keeps the draft the cell held, a commit closes the editor and calls <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad96a2ab94b24a6f34e7546ec969d2186" title="An edit is meant: called once per change a user commits.">GridSource::committed</a></span> once when the draft changed, and <span class="tt">Escape</span> writes the kept draft back. A paste, a fill, a clear and each row operation is one change too: it calls <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad96a2ab94b24a6f34e7546ec969d2186" title="An edit is meant: called once per change a user commits.">GridSource::committed</a></span> once, however many cells or rows it touches. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00693">693</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00725">725</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aa8466ddb05af5b212f055c397f410bc5" name="aa8466ddb05af5b212f055c397f410bc5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa8466ddb05af5b212f055c397f410bc5">&#9670;&#160;</a></span>GridController()</h2>
@@ -429,7 +433,7 @@ Static Public Attributes</h2></td></tr>
 <p>The cell whose editor is open. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The cell, or none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -457,7 +461,7 @@ Static Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The chords the table declares, what <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a057db233fd1e46731771b552a026796a" title="The chords onKey takes, declared to the backend again on each change.">Table::keyChords</a></span> binds. Tracked. </p>
-<dl class="section return"><dt>Returns</dt><dd>With an editor open exactly <span class="tt">Enter</span>, <span class="tt"><a class="el" href="../../d2/d33/structmorph_1_1ui_1_1Tab.html" title="One page of Tabs.">Tab</a></span>, <span class="tt">Shift+Tab</span>, <span class="tt">Escape</span> and <span class="tt">Ctrl+Enter</span>, so every other key reaches the editor; with none, also <span class="tt">F2</span>, <span class="tt">Space</span>, <span class="tt">Delete</span>, <span class="tt">Shift</span> with an arrow, <span class="tt">Ctrl+A</span>, <span class="tt">Ctrl+V</span>, <span class="tt">Ctrl+D</span>, <span class="tt">Ctrl+Shift+=</span> and <span class="tt">Ctrl+-</span>. <span class="tt">Ctrl+C</span> is the table's own copy key, which copies <span class="tt"><a class="el" href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4" title="The cells of the selection, else the focused cell, as clipboard text.">copy()</a></span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>With an editor open exactly <span class="tt">Enter</span>, <span class="tt"><a class="el" href="../../d2/d33/structmorph_1_1ui_1_1Tab.html" title="One page of Tabs.">Tab</a></span>, <span class="tt">Shift+Tab</span>, <span class="tt">Escape</span> and <span class="tt">Ctrl+Enter</span>, so every other key reaches the editor; with none, also <span class="tt">F2</span>, <span class="tt">Space</span>, <span class="tt">Delete</span>, <span class="tt">Shift</span> with an arrow, <span class="tt">Ctrl+A</span>, <span class="tt">Ctrl+V</span>, <span class="tt">Ctrl+D</span>, <span class="tt">Ctrl+Shift+=</span> and <span class="tt">Ctrl+-</span>. <span class="tt">Ctrl+C</span> is the table's own copy key, which copies <span class="tt"><a class="el" href="#a2e1ea7667ed599e47d0557feca435281" title="The cells of the selection, else the focused cell, as clipboard text.">copy()</a></span>. </dd></dl>
 
 </div>
 </div>
@@ -566,7 +570,7 @@ Static Public Attributes</h2></td></tr>
 <p>How many refusals and notices were given: it moves on each, so one equal to the last is posted again. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00798">798</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -621,7 +625,7 @@ Static Public Attributes</h2></td></tr>
 <p>The choices the latest notice offers. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The entries. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00775">775</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00806">806</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -734,7 +738,7 @@ Static Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The grid's entries of a cell's menu: "Revert cell", enabled while the cell is modified, and "Revert
-row", enabled while the row is modified, each restoring the loaded value and then committing once; then, unless the rows are fixed, a separator and the row entries (<span class="tt"><a class="el" href="#a806fc91076eb59a7fc4d4efa97470b6f" title="The row entries of a row&#39;s menus: &quot;Insert row above&quot;, &quot;Insert row below&quot; and &quot;Delete row&quot;,...">rowEntries</a></span>). </p>
+       row", enabled while the row is modified, each restoring the loaded value and then committing once; then, unless the rows are fixed, a separator and the row entries (<span class="tt"><a class="el" href="#a806fc91076eb59a7fc4d4efa97470b6f" title="The row entries of a row&#39;s menus: &quot;Insert row above&quot;, &quot;Insert row below&quot; and &quot;Delete row&quot;,...">rowEntries</a></span>). </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">row</td><td>The row's key. </td></tr>
@@ -799,15 +803,13 @@ row", enabled while the row is modified, each restoring the loaded value and the
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
 <p>The cell selection. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The range by its corners; none while no cell range is selected. </dd></dl>
-
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00812">812</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -830,7 +832,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
       </table>
 </div><div class="memdoc">
 
-<p>Copies the summary rows a rectangle spans with the data rows (<span class="tt"><a class="el" href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a></span>): the rows the grid is mounted over, and a summary cell's text. </p>
+<p>Copies the summary rows a rectangle spans with the data rows (<span class="tt"><a class="el" href="#a2e1ea7667ed599e47d0557feca435281" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a></span>): the rows the grid is mounted over, and a summary cell's text. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">rows</td><td>The summary rows over this grid's rows; null copies data rows only. </td></tr>
@@ -872,12 +874,12 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00824">824</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00852">852</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a1c2b1e148afe1f04e06d0b7bd9f6a5d4" name="a1c2b1e148afe1f04e06d0b7bd9f6a5d4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4">&#9670;&#160;</a></span>copy()</h2>
+<a id="a2e1ea7667ed599e47d0557feca435281" name="a2e1ea7667ed599e47d0557feca435281"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2e1ea7667ed599e47d0557feca435281">&#9670;&#160;</a></span>copy()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -888,7 +890,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
         <tr>
           <td class="memname">std::string morph::ui::GridController::copy </td>
           <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramtype">std::function&lt; std::string(std::string const &amp;<a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>labelOf</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
@@ -900,7 +902,68 @@ row", enabled while the row is modified, each restoring the loaded value and the
 </div><div class="memdoc">
 
 <p>The cells of the selection, else the focused cell, as clipboard text. </p>
-<dl class="section return"><dt>Returns</dt><dd>Each cell's display text, tab-separated, a line per row in view order and the columns in layout order; a tab or a line break inside a cell written as a space. Empty when no cell is selected or focused. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Each cell's display text, tab-separated, a line per row in view order and the columns in layout order; a tab or a line break inside a cell written as a space, and each line ended by a line break, so that a blank last row is a row when pasted. Empty when no cell is selected or focused. </dd></dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">labelOf</td><td>Gives a column's label for a first line of labels; null copies the cells alone. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a63d0c933b340a666239c92e55880d4f3" name="a63d0c933b340a666239c92e55880d4f3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a63d0c933b340a666239c92e55880d4f3">&#9670;&#160;</a></span>rowsGone()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::GridController::rowsGone </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">table::RowId</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Closes the editor of a row that is gone, whose text nothing can take. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">keys</td><td>The keys of the rows gone. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a69b61f09958d232e0e2f5985ace4c956" name="a69b61f09958d232e0e2f5985ace4c956"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69b61f09958d232e0e2f5985ace4c956">&#9670;&#160;</a></span>takeTyped()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::GridController::takeTyped </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What was typed as the open editor opened, for its first text; it is handed out once. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text; empty when nothing waits. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00868">868</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -934,7 +997,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">A <a class="el" href="#a1c2b1e148afe1f04e06d0b7bd9f6a5d4" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a> <a class="el" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022" title="Whether set holds part.">holds</a> at most {maxCopyRows} rows</span>; nothing when the copy may go ahead. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">A <a class="el" href="#a2e1ea7667ed599e47d0557feca435281" title="The cells of the selection, else the focused cell, as clipboard text.">copy</a> <a class="el" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022" title="Whether set holds part.">holds</a> at most {maxCopyRows} rows</span>; nothing when the copy may go ahead. </dd></dl>
 
 </div>
 </div>
@@ -1048,7 +1111,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00884">884</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00921">921</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1083,7 +1146,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00890">890</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00927">927</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1118,7 +1181,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00894">894</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00931">931</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1190,7 +1253,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
 
 <p>The status line's refusal of typing on a read-only cell. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00908">908</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00945">945</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1216,7 +1279,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
 
 <p>The standing state while a round of derived values failed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00910">910</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00947">947</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>

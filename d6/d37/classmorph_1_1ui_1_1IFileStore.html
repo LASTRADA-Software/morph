@@ -155,6 +155,8 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 <tr class="memdesc:a78c16a42cb0445c29ef7c1925952a576"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files bytes the server made for a principal, such as a report a reply returns.  <br /></td></tr>
 <tr class="memitem:a0fb4e0e1562821a8a2e1b4a1dcdc0958" id="r_a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="memItemLeft">virtual std::expected&lt; <a class="el" href="../../d4/d03/structmorph_1_1ui_1_1FileSlice.html">FileSlice</a>, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0fb4e0e1562821a8a2e1b4a1dcdc0958">read</a> (std::string const &amp;principal, std::string const &amp;ref, std::size_t offset, std::size_t length)=0</td></tr>
 <tr class="memdesc:a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a slice of a file.  <br /></td></tr>
+<tr class="memitem:a7ad6a71c0ece38d4b4dcffff528474ff" id="r_a7ad6a71c0ece38d4b4dcffff528474ff"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a7ad6a71c0ece38d4b4dcffff528474ff">discard</a> (std::string const &amp;principal, std::string const &amp;held)</td></tr>
+<tr class="memdesc:a7ad6a71c0ece38d4b4dcffff528474ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops an upload in progress or a file: what a client that gives up an upload asks for, and what the service does with what a visitor of a server that does not authenticate leaves behind.  <br /></td></tr>
 <tr class="memitem:ab3f6fb13a154acc85c77b6460cc6f220" id="r_ab3f6fb13a154acc85c77b6460cc6f220"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ab3f6fb13a154acc85c77b6460cc6f220">releasePrincipal</a> (std::string const &amp;principal)</td></tr>
 <tr class="memdesc:ab3f6fb13a154acc85c77b6460cc6f220"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, and keeps every other principal's.  <br /></td></tr>
 </table>
@@ -162,7 +164,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 <div class="textblock"><p>Where uploaded and issued files live. Every call names the principal it is made for, and an upload id or a file reference works only for the principal it was made for. </p>
 <p>A reference is a capability: whoever presents it, as the principal it belongs to, may read the file. It is therefore unguessable (<span class="tt"><a class="el" href="../../dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4" title="A new unguessable id: prefix, then 32 lower-case hex digits read straight from std::random_device.">newFileRef</a></span>), and a store answers a reference of another principal exactly as one that does not exist. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ab31e00612f644cb40dd394dac6644cc0" name="ab31e00612f644cb40dd394dac6644cc0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab31e00612f644cb40dd394dac6644cc0">&#9670;&#160;</a></span>begin()</h2>
@@ -399,6 +401,48 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 </div>
 </div>
+<a id="a7ad6a71c0ece38d4b4dcffff528474ff" name="a7ad6a71c0ece38d4b4dcffff528474ff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7ad6a71c0ece38d4b4dcffff528474ff">&#9670;&#160;</a></span>discard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::IFileStore::discard </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>principal</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>held</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Drops an upload in progress or a file: what a client that gives up an upload asks for, and what the service does with what a visitor of a server that does not authenticate leaves behind. </p>
+<p>Nothing for an id that is unknown or another principal's. The default does nothing, so a store that does not override it keeps an abandoned upload until it expires one. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">principal</td><td>The principal it belongs to. </td></tr>
+    <tr><td class="paramname">held</td><td>The upload id or the file's reference. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9c6a7ecff7d824913c6085ac05ac661c">morph::ui::MemoryFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
 <a id="ab3f6fb13a154acc85c77b6460cc6f220" name="ab3f6fb13a154acc85c77b6460cc6f220"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab3f6fb13a154acc85c77b6460cc6f220">&#9670;&#160;</a></span>releasePrincipal()</h2>
 
@@ -432,7 +476,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255">morph::ui::MemoryFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

@@ -209,12 +209,14 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <tr class="memdesc:a386b78dec0267401bcb51f48c74a938d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what choosing a tour, from the button or the compact submenu, calls.  <br /></td></tr>
 <tr class="memitem:a212c26812893cf8b0498069cecd55384" id="r_a212c26812893cf8b0498069cecd55384"><td class="memItemLeft"><a class="el" href="../../d0/d56/classmorph_1_1ui_1_1SpotlightWidget.html">SpotlightWidget</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a212c26812893cf8b0498069cecd55384">spotlight</a> ()</td></tr>
 <tr class="memdesc:a212c26812893cf8b0498069cecd55384"><td class="mdescLeft">&#160;</td><td class="mdescRight">The spotlight a guided tour is shown in: made the first time it is asked for (<span class="tt">shell_spotlight</span>), as the last child of the main column, where it takes no room and covers the whole window, and kept as long as the frame.  <br /></td></tr>
+<tr class="memitem:a09d2c8facc748600cd02718af533651d" id="r_a09d2c8facc748600cd02718af533651d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a09d2c8facc748600cd02718af533651d">barParts</a> () const noexcept</td></tr>
+<tr class="memdesc:a09d2c8facc748600cd02718af533651d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the top bar shows any part of its own: search, the inbox, the principal, help or tours.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The frame around a client's screens. </p>
 <p>A row filling the window: the sidebar (surface <span class="tt">sidebar</span>, <span class="tt"><a class="el" href="../../db/d4f/shell__frame_8hpp.html#af30fd407fc56d3ebb11309ba2e1c7cd5" title="The frame&#39;s width for the sidebar, in units.">kShellSidebarWidth</a></span> units wide), holding the application's name and a <span class="tt"><a class="el" href="../../d6/d15/classmorph_1_1ui_1_1Navigator.html" title="The catalog as a list a person opens screens from, with a title search and pinned shortcuts.">Navigator</a></span>, and the main column holding the top bar (surface <span class="tt">toolbar</span>) above the page (surface <span class="tt"><a class="el" href="#a9b2a9f0ffca9203de6da44a84bb5fbe4" title="The container the client places the workspace in.">page</a></span>), where the client places the workspace. The top bar is one line that wraps only when it is out of room: the shown screen's title with the active head's lead (subtitle and badges) under it, and the head's trail (tools and actions, then the principal while it sits in the head) at the trailing edge, dropping to a line of its own where it does not fit. The principal and a sign-out button sit at the sidebar's foot. Signed out, the sidebar and the top bar are hidden and the page is all there is. Compact (<span class="tt">setCompact(true)</span>), the sidebar is hidden and the top bar starts with a navigation menu over the navigator's entries, ending with the principal's sign-out entry, so the page has nearly the whole window. The navigator's widgets are made the first time the sidebar is shown, signed in and not compact; until then the navigator keeps its state and the navigation menu lists it. Neither copyable nor movable; owned by the owner thread of its backend. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a8e5ef822f08f6b883b6c7007482e1bef" name="a8e5ef822f08f6b883b6c7007482e1bef"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8e5ef822f08f6b883b6c7007482e1bef">&#9670;&#160;</a></span>ShellFrame()</h2>
@@ -279,7 +281,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container the client places the workspace in. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -309,7 +311,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container a client mounts a chat panel into, at the window's trailing edge. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -364,7 +366,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The navigator in the sidebar. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,7 +396,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container a client mounts the active head's eyebrow into: at the top of the lead block, above the title, shown only while <span class="tt">setHeadShown(true)</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -424,7 +426,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container a client mounts the active head's lead into: under the title, in the top bar's first line, shown only while <span class="tt">setHeadShown(true)</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -454,7 +456,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container a client mounts the active head's inline lead into: on the title's line, right after the title, shown only while <span class="tt">setLeadInline(true)</span> and <span class="tt">setHeadShown(true)</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00121">121</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +486,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The container a client mounts the active head's trail into: at the trailing edge of the top bar's line, followed by the principal while it sits in the head, as one wrapping row that drops under the title where it does not fit beside it. Shown only while <span class="tt">setHeadShown(true)</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00128">128</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -544,7 +546,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -679,7 +681,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00166">166</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -909,7 +911,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>Whether the frame has its compact form. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00217">217</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -939,7 +941,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>Whether the chat column is in view: there is a chat, someone is signed in, and the frame is not compact. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00221">221</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -999,7 +1001,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -1054,7 +1056,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>The texts the frame wrote for the navigation menu, so the client can name the module rows with the same words. </p>
 <dl class="section return"><dt>Returns</dt><dd>The current labels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00246">246</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -1186,7 +1188,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00275">275</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -1215,6 +1217,36 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 
 <p>The spotlight a guided tour is shown in: made the first time it is asked for (<span class="tt">shell_spotlight</span>), as the last child of the main column, where it takes no room and covers the whole window, and kept as long as the frame. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
+
+</div>
+</div>
+<a id="a09d2c8facc748600cd02718af533651d" name="a09d2c8facc748600cd02718af533651d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09d2c8facc748600cd02718af533651d">&#9670;&#160;</a></span>barParts()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::ShellFrame::barParts </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the top bar shows any part of its own: search, the inbox, the principal, help or tours. </p>
+<dl class="section return"><dt>Returns</dt><dd>True when it does; a screen's head then belongs in the page. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>

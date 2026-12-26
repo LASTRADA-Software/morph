@@ -139,6 +139,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a797b1ce5f3222e931bf4aacbf185b1e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the draft is the one a settled commit sent, which the row's next fetch ends.  <br /></td></tr>
 <tr class="memitem:a3c0d62a3e5633995a2a7d88afbca2ff5" id="r_a3c0d62a3e5633995a2a7d88afbca2ff5"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3c0d62a3e5633995a2a7d88afbca2ff5">error</a></td></tr>
 <tr class="memdesc:a3c0d62a3e5633995a2a7d88afbca2ff5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cell's error; nothing for none.  <br /></td></tr>
+<tr class="memitem:a74753207e664ecf53a64f33831dddbff" id="r_a74753207e664ecf53a64f33831dddbff"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a74753207e664ecf53a64f33831dddbff">unit</a> = 0</td></tr>
+<tr class="memdesc:a74753207e664ecf53a64f33831dddbff"><td class="mdescLeft">&#160;</td><td class="mdescRight">The unit the draft was entered in, as an index into its field's units; 0 for a field with none.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A cell's draft as <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">CellEdits</a></span> holds it, without its modified mark: what an editor closed without a commit puts back. </p>
@@ -231,6 +233,24 @@ Public Attributes</h2></td></tr>
 <p>The cell's error; nothing for none. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a74753207e664ecf53a64f33831dddbff" name="a74753207e664ecf53a64f33831dddbff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a74753207e664ecf53a64f33831dddbff">&#9670;&#160;</a></span>unit</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::HeldDraft::unit = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The unit the draft was entered in, as an index into its field's units; 0 for a field with none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00183">183</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>

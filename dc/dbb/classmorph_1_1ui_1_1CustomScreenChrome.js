@@ -15,6 +15,7 @@ var classmorph_1_1ui_1_1CustomScreenChrome =
     [ "save", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#aa53bc9256011ae9361bdfe043e138efb", null ],
     [ "discard", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#af01c2dd8a5d6318828c95c7c99362faa", null ],
     [ "navigatorEntries", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#a24b352cac058ebf1686121cc260ac824", null ],
+    [ "navigatorNote", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#ab9706215ec1f3fda0ac2a284590130be", null ],
     [ "openCustom", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#a60bdfd6629826ea81b0269e6a16331c7", null ],
     [ "isBroken", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#aed6af4fd17e692f8c7727e2f8fbe662d", null ],
     [ "showStoredSource", "dc/dbb/classmorph_1_1ui_1_1CustomScreenChrome.html#a66dd5363dba49d642e92e12c28b5ceb5", null ],

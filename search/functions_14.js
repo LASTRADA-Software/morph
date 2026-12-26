@@ -9,7 +9,7 @@ var searchData=
   ['undecidedrowcount_6',['undecidedRowCount',['../dd/d72/classmorph_1_1table_1_1Engine.html#a3ef18afad089f0893d572f77ff3b2e09',1,'morph::table::Engine']]],
   ['undecidedrows_7',['undecidedRows',['../dd/d72/classmorph_1_1table_1_1Engine.html#a582c91515d2ce138dd56e3d9358f4fd1',1,'morph::table::Engine']]],
   ['undo_8',['undo',['../d4/da4/classmorph_1_1ui_1_1GridController.html#a147f39b056e1c5c00ab769a7310a5107',1,'morph::ui::GridController']]],
-  ['undolast_9',['undoLast',['../da/d23/classmorph_1_1journal_1_1SessionLog.html#a8a0a9e604a71fe05ce39de064e298333',1,'morph::journal::SessionLog']]],
+  ['undolast_9',['undoLast',['../da/d23/classmorph_1_1journal_1_1SessionLog.html#a5f1be1d8d6b117d9972a991ad25db03d',1,'morph::journal::SessionLog']]],
   ['undoremove_10',['undoRemove',['../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7799c301c111a76b7a20b7d9aaaae54d',1,'morph::ui::GridSource::undoRemove()'],['../d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a27f8e3e7775ea358a257c32040d50cb2',1,'morph::ui::FormGridSource::undoRemove()']]],
   ['unit_11',['unit',['../d0/d0d/classmorph_1_1forms_1_1FieldState.html#acfd51bd5c033bc6af9d0af75d9480e31',1,'morph::forms::FieldState::unit() noexcept'],['../d0/d0d/classmorph_1_1forms_1_1FieldState.html#aa0f410cc2a237132c146c0c67c973650',1,'morph::forms::FieldState::unit() const noexcept']]],
   ['unitalternatives_12',['unitAlternatives',['../d5/dda/structmorph_1_1units_1_1Quantity.html#a98aad53730bc9d5da2a7d921c0d10374',1,'morph::units::Quantity']]],
@@ -50,7 +50,8 @@ var searchData=
   ['usablehere_47',['usableHere',['../de/d54/qt__quick_2frontend_8hpp.html#a682cba56cbf2eb5f27f26a332946933b',1,'morph::qt_quick']]],
   ['use_48',['use',['../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a757fa42475bc242833e5ce8824066fa1',1,'morph::ui::ValueRowsSource']]],
   ['useclipboard_49',['useClipboard',['../d4/da4/classmorph_1_1ui_1_1GridController.html#a628ba36a1a1ebf1ceda5b11922c8ebd1',1,'morph::ui::GridController']]],
-  ['usescomparator_50',['usesComparator',['../d2/d92/structmorph_1_1table_1_1KeyColumn.html#ad8a8f54b95db0e8c34c1b521a52192e1',1,'morph::table::KeyColumn']]],
-  ['utf8length_51',['utf8Length',['../d8/d3a/locale__format_8hpp.html#a83a0b371622c8c036bcf237de42d8599',1,'morph::render::detail']]],
-  ['utf8prefix_52',['utf8Prefix',['../d1/d9c/table__state__model_8hpp.html#a52e8045ebde8b5c8c92f0b07992ae9f7',1,'morph::ui::detail']]]
+  ['userwrite_50',['userWrite',['../d0/d0d/classmorph_1_1forms_1_1FieldState.html#adf7706256df0e2312dacd64754f88cfa',1,'morph::forms::FieldState']]],
+  ['usescomparator_51',['usesComparator',['../d2/d92/structmorph_1_1table_1_1KeyColumn.html#ad8a8f54b95db0e8c34c1b521a52192e1',1,'morph::table::KeyColumn']]],
+  ['utf8length_52',['utf8Length',['../d8/d3a/locale__format_8hpp.html#a83a0b371622c8c036bcf237de42d8599',1,'morph::render::detail']]],
+  ['utf8prefix_53',['utf8Prefix',['../d1/d9c/table__state__model_8hpp.html#a52e8045ebde8b5c8c92f0b07992ae9f7',1,'morph::ui::detail']]]
 ];

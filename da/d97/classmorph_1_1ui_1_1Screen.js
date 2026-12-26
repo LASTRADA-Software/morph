@@ -3,6 +3,8 @@ var classmorph_1_1ui_1_1Screen =
     [ "BoundAlias", "d4/d41/structmorph_1_1ui_1_1Screen_1_1BoundAlias.html", "d4/d41/structmorph_1_1ui_1_1Screen_1_1BoundAlias" ],
     [ "~Screen", "da/d97/classmorph_1_1ui_1_1Screen.html#a59328acdd48a28a5e5e2195c8f2d3ed6", null ],
     [ "root", "da/d97/classmorph_1_1ui_1_1Screen.html#ad1bf04a0719e46b540ec763128aa8bf0", null ],
+    [ "focusAgain", "da/d97/classmorph_1_1ui_1_1Screen.html#aad5f25da45437601cc39f4dd977d28a0", null ],
+    [ "instance", "da/d97/classmorph_1_1ui_1_1Screen.html#a9f01d0978ca970f1c1c5857f452e8be1", null ],
     [ "id", "da/d97/classmorph_1_1ui_1_1Screen.html#a78f564fd876538a0ee0a7c9548119e8a", null ],
     [ "read", "da/d97/classmorph_1_1ui_1_1Screen.html#a796c86a009c132c2285612c6f8c6cc3f", null ],
     [ "title", "da/d97/classmorph_1_1ui_1_1Screen.html#a9d170f37684ec1cf1d5f5425b050925d", null ],

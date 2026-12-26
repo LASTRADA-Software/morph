@@ -15,6 +15,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::Marks", "d3/d93/structmorph_1_1ui_1_1detail_1_1Marks.html", "d3/d93/structmorph_1_1ui_1_1detail_1_1Marks" ],
     [ "morph::ui::HostCommandResult", "d3/d01/structmorph_1_1ui_1_1HostCommandResult.html", "d3/d01/structmorph_1_1ui_1_1HostCommandResult" ],
     [ "morph::ui::HostCommands", "dd/d6a/structmorph_1_1ui_1_1HostCommands.html", "dd/d6a/structmorph_1_1ui_1_1HostCommands" ],
+    [ "morph::ui::HostScopes", "d1/d96/structmorph_1_1ui_1_1HostScopes.html", "d1/d96/structmorph_1_1ui_1_1HostScopes" ],
     [ "morph::ui::WatchHolder", "d0/d70/classmorph_1_1ui_1_1WatchHolder.html", "d0/d70/classmorph_1_1ui_1_1WatchHolder" ],
     [ "morph::ui::RunStarted", "dc/d9b/structmorph_1_1ui_1_1RunStarted.html", "dc/d9b/structmorph_1_1ui_1_1RunStarted" ],
     [ "morph::ui::RunSettled", "d0/da5/structmorph_1_1ui_1_1RunSettled.html", "d0/da5/structmorph_1_1ui_1_1RunSettled" ],
@@ -31,6 +32,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::ModelAlias", "d7/d28/structmorph_1_1ui_1_1detail_1_1ModelAlias.html", "d7/d28/structmorph_1_1ui_1_1detail_1_1ModelAlias" ],
     [ "morph::ui::detail::TransferState", "da/d6d/structmorph_1_1ui_1_1detail_1_1TransferState.html", "da/d6d/structmorph_1_1ui_1_1detail_1_1TransferState" ],
     [ "morph::ui::detail::TableView", "d5/da8/structmorph_1_1ui_1_1detail_1_1TableView.html", "d5/da8/structmorph_1_1ui_1_1detail_1_1TableView" ],
+    [ "morph::ui::detail::Hider", "dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider.html", "dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider" ],
     [ "morph::ui::detail::ElementState", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState" ],
     [ "morph::ui::detail::CheckRuntime", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime.html", "d4/dad/structmorph_1_1ui_1_1detail_1_1CheckRuntime" ],
     [ "morph::ui::detail::NameRef", "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html", "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef" ],
@@ -38,6 +40,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::RtScope", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope" ],
     [ "morph::ui::detail::ScopeEnv", "de/d21/classmorph_1_1ui_1_1detail_1_1ScopeEnv.html", "de/d21/classmorph_1_1ui_1_1detail_1_1ScopeEnv" ],
     [ "morph::ui::detail::QueryRuntime", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime" ],
+    [ "morph::ui::detail::RunTarget", "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html", "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget" ],
     [ "morph::ui::detail::MutationRuntime", "de/dfa/classmorph_1_1ui_1_1detail_1_1MutationRuntime.html", "de/dfa/classmorph_1_1ui_1_1detail_1_1MutationRuntime" ],
     [ "morph::ui::InterpreterOptions", "d5/d55/structmorph_1_1ui_1_1InterpreterOptions.html", "d5/d55/structmorph_1_1ui_1_1InterpreterOptions" ],
     [ "morph::ui::detail::CommandCtx", "d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx.html", "d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx" ],
@@ -72,7 +75,6 @@ var interpreter_8hpp =
     [ "morph::ui::Evaluator", "db/d42/interpreter_8hpp.html#ad2bb1c25ff29729e8df7001d21c5e666", null ],
     [ "morph::ui::Watcher", "db/d42/interpreter_8hpp.html#ab1da6e62f0770d24628900fab76a3b58", null ],
     [ "morph::ui::detail::RowsByKey", "db/d42/interpreter_8hpp.html#afcb4d5d0f21900606ab6bd8ee90a3bc7", null ],
-    [ "morph::ui::HostScopes", "db/d42/interpreter_8hpp.html#aa262e4f1b80f69754e8b4fe1f9f2d8c0", null ],
     [ "morph::ui::detail::Bindings", "db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907", null ],
     [ "morph::ui::detail::RunDone", "db/d42/interpreter_8hpp.html#adb1bad3b6835a38393f5c80badce05e4", null ],
     [ "morph::ui::detail::Done", "db/d42/interpreter_8hpp.html#a82972b9a51cae8a658d17961a41c62fa", null ],
@@ -84,6 +86,10 @@ var interpreter_8hpp =
     [ "morph::ui::ReplyUse", "db/d42/interpreter_8hpp.html#acd38e4a7196e4cfc2575a5fe285eb2c6", [
       [ "Applied", "db/d42/interpreter_8hpp.html#acd38e4a7196e4cfc2575a5fe285eb2c6a733d43480c8589b1368e5def6b480415", null ],
       [ "Discarded", "db/d42/interpreter_8hpp.html#acd38e4a7196e4cfc2575a5fe285eb2c6a5d5fbe880f62680a14a5e3979a19c861", null ]
+    ] ],
+    [ "morph::ui::HostNameKind", "db/d42/interpreter_8hpp.html#a92777e1d07e13a26e07976a174beb535", [
+      [ "Command", "db/d42/interpreter_8hpp.html#a92777e1d07e13a26e07976a174beb535aee97be03cb04119af45014d815621ce1", null ],
+      [ "Value", "db/d42/interpreter_8hpp.html#a92777e1d07e13a26e07976a174beb535a689202409e48743b914713f96d93947c", null ]
     ] ],
     [ "morph::ui::TableInputKind", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830c", [
       [ "Selection", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830ca6ff9dd0d34f65181173c1e4bc39939de", null ],
@@ -113,7 +119,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::keyedRowsOf", "db/d42/interpreter_8hpp.html#ae630eff3e853c5aca435dbcd74d1256b", null ],
     [ "morph::ui::detail::patchHeldRows", "db/d42/interpreter_8hpp.html#a39f918f9d50341009b56df078ae9b8fc", null ],
     [ "morph::ui::tableInputsOf", "db/d42/interpreter_8hpp.html#abd64aae62ded3e3369dc290135a82070", null ],
-    [ "morph::ui::detail::evalIn", "db/d42/interpreter_8hpp.html#afdca65a76fc93b47c58820b812dae86c", null ],
+    [ "morph::ui::detail::evalIn", "db/d42/interpreter_8hpp.html#a97db1386c0419551873bf05f7b51e6e0", null ],
     [ "morph::ui::detail::engaged", "db/d42/interpreter_8hpp.html#ad7d772cfd7722d4d1c420daa58e5c1fb", null ],
     [ "morph::ui::detail::textOf", "db/d42/interpreter_8hpp.html#acbdf3fab2a2b6a4dc897db4fdc01c327", null ],
     [ "morph::ui::detail::valueOfKey", "db/d42/interpreter_8hpp.html#a5be30831da0b69cdcd8e43d917cfef37", null ],

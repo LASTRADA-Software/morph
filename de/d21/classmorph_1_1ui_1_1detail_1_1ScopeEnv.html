@@ -137,8 +137,8 @@ Inheritance diagram for morph::ui::detail::ScopeEnv:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a4e404117d3f6db38f22c9a846faa4b1e" id="r_a4e404117d3f6db38f22c9a846faa4b1e"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a4e404117d3f6db38f22c9a846faa4b1e">ScopeEnv</a> (<a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> const &amp;scope, <a class="el" href="../../db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const *bindings, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const *row=nullptr)</td></tr>
-<tr class="memdesc:a4e404117d3f6db38f22c9a846faa4b1e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads <code class="param">scope</code>.  <br /></td></tr>
+<tr class="memitem:a225b529020dc951c5acdf5dfc7e59b25" id="r_a225b529020dc951c5acdf5dfc7e59b25"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a225b529020dc951c5acdf5dfc7e59b25">ScopeEnv</a> (<a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> const &amp;scope, <a class="el" href="../../db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const *bindings, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const *row=nullptr, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const *format=nullptr)</td></tr>
+<tr class="memdesc:a225b529020dc951c5acdf5dfc7e59b25"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads <code class="param">scope</code>.  <br /></td></tr>
 <tr class="memitem:a8deaf7f3ac85bd312931d68526255dd9" id="r_a8deaf7f3ac85bd312931d68526255dd9"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8deaf7f3ac85bd312931d68526255dd9">ref</a> (std::string_view head, std::span&lt; std::string const &gt; path) const override</td></tr>
 <tr class="memdesc:a8deaf7f3ac85bd312931d68526255dd9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a name: a binding, then the scope chain.  <br /></td></tr>
 <tr class="memitem:acf5b946a816dafa467946981acef4751" id="r_acf5b946a816dafa467946981acef4751"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#acf5b946a816dafa467946981acef4751">row</a> (std::span&lt; std::string const &gt; path) const override</td></tr>
@@ -150,7 +150,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:addfdb1f7c7e81ca9310841c9258f32d8" id="r_addfdb1f7c7e81ca9310841c9258f32d8"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#addfdb1f7c7e81ca9310841c9258f32d8">client</a> (<a class="el" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663">ExprKind</a> form, std::string_view name) const override</td></tr>
 <tr class="memdesc:addfdb1f7c7e81ca9310841c9258f32d8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads <span class="tt">env</span>, <span class="tt">session</span> or <span class="tt">host</span>.  <br /></td></tr>
 <tr class="memitem:af20d4e4122191c074ea31d1403a36f31" id="r_af20d4e4122191c074ea31d1403a36f31"><td class="memItemLeft"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#af20d4e4122191c074ea31d1403a36f31">formatting</a> () const override</td></tr>
-<tr class="memdesc:af20d4e4122191c074ea31d1403a36f31"><td class="mdescLeft">&#160;</td><td class="mdescRight">The session's formatting facts.  <br /></td></tr>
+<tr class="memdesc:af20d4e4122191c074ea31d1403a36f31"><td class="mdescLeft">&#160;</td><td class="mdescRight">The formatting facts at the place read: the ones given, else the scope's, a locale scope's or the session's.  <br /></td></tr>
 <tr class="memitem:a998a98d83a211ef46b2ec0da31a0d647" id="r_a998a98d83a211ef46b2ec0da31a0d647"><td class="memItemLeft"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a998a98d83a211ef46b2ec0da31a0d647">entryFormatting</a> () const override</td></tr>
 <tr class="memdesc:a998a98d83a211ef46b2ec0da31a0d647"><td class="mdescLeft">&#160;</td><td class="mdescRight">The session's formatting facts, which typed text is read in whatever locale scope encloses it.  <br /></td></tr>
 <tr class="memitem:a1d6c23b6e705990ace6378fbfe8e7c58" id="r_a1d6c23b6e705990ace6378fbfe8e7c58"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1d6c23b6e705990ace6378fbfe8e7c58">report</a> (std::string_view path, std::string_view reason) const override</td></tr>
@@ -168,10 +168,10 @@ Environment &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Environme
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The <span class="tt"><a class="el" href="../../dc/d40/classmorph_1_1ui_1_1Environment.html" title="What an evaluated expression reads: the interpreter implements it over its reactive values.">Environment</a></span> the evaluator reads through: a scope chain and the names bound at one place. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01795">1795</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01940">1940</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a4e404117d3f6db38f22c9a846faa4b1e" name="a4e404117d3f6db38f22c9a846faa4b1e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4e404117d3f6db38f22c9a846faa4b1e">&#9670;&#160;</a></span>ScopeEnv()</h2>
+<a id="a225b529020dc951c5acdf5dfc7e59b25" name="a225b529020dc951c5acdf5dfc7e59b25"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a225b529020dc951c5acdf5dfc7e59b25">&#9670;&#160;</a></span>ScopeEnv()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -192,7 +192,12 @@ Environment &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Environme
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const *</td>          <td class="paramname"><span class="paramname"><em>row</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const *</td>          <td class="paramname"><span class="paramname"><em>row</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const *</td>          <td class="paramname"><span class="paramname"><em>format</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -208,11 +213,12 @@ Environment &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Environme
     <tr><td class="paramname">scope</td><td>The scope. </td></tr>
     <tr><td class="paramname">bindings</td><td>The names bound here; may be <span class="tt">nullptr</span>. </td></tr>
     <tr><td class="paramname">row</td><td>A row to read instead of the scope's (a table's <span class="tt">key</span>, evaluated before its row scope exists). </td></tr>
+    <tr><td class="paramname">format</td><td>The formatting facts instead of the scope's; <span class="tt">nullptr</span> for the scope's. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01801">1801</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01947">1947</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -440,7 +446,7 @@ Environment &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Environme
 </table>
 </div><div class="memdoc">
 
-<p>The session's formatting facts. </p>
+<p>The formatting facts at the place read: the ones given, else the scope's, a locale scope's or the session's. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
 <p>Implements <a class="el" href="../../dc/d40/classmorph_1_1ui_1_1Environment.html#a187bcb45765db0fa43ea723761993494">morph::ui::Environment</a>.</p>

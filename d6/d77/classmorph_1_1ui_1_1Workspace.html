@@ -178,13 +178,16 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a20905db6ad9a8347936a52870a23ea6a" id="r_a20905db6ad9a8347936a52870a23ea6a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a20905db6ad9a8347936a52870a23ea6a">closeSaved</a> (std::function&lt; void(bool)&gt; done)</td></tr>
 <tr class="memdesc:a20905db6ad9a8347936a52870a23ea6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes every tab without unsaved changes, one at a time, stopping at the first veto.  <br /></td></tr>
 <tr class="memitem:ad3b57b7e6eec53a580796d1d3fb4a7eb" id="r_ad3b57b7e6eec53a580796d1d3fb4a7eb"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ad3b57b7e6eec53a580796d1d3fb4a7eb">dirtyTabs</a> () const</td></tr>
-<tr class="memdesc:ad3b57b7e6eec53a580796d1d3fb4a7eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many open tabs hold unsaved changes.  <br /></td></tr>
-<tr class="memitem:a8e5bedd16893da44df7043f42380e62c" id="r_a8e5bedd16893da44df7043f42380e62c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8e5bedd16893da44df7043f42380e62c">closeDirtyTabs</a> ()</td></tr>
-<tr class="memdesc:a8e5bedd16893da44df7043f42380e62c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes the tabs that hold unsaved changes without asking: what a change of scope does once the person agreed to discard the work.  <br /></td></tr>
+<tr class="memdesc:ad3b57b7e6eec53a580796d1d3fb4a7eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many open tabs, dialogs and drawers hold unsaved changes.  <br /></td></tr>
+<tr class="memitem:a8e5bedd16893da44df7043f42380e62c" id="r_a8e5bedd16893da44df7043f42380e62c"><td class="memItemLeft"><a id="a8e5bedd16893da44df7043f42380e62c" name="a8e5bedd16893da44df7043f42380e62c"></a>
+void&#160;</td><td class="memItemRight"><b>closeDirtyTabs</b> ()</td></tr>
+<tr class="memdesc:a8e5bedd16893da44df7043f42380e62c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes the dialogs and drawers, newest first, and then the tabs that hold unsaved changes without asking: what a change of scope does once the person agreed to discard the work. <br /></td></tr>
 <tr class="memitem:ae818ab3fa0bd893cba6a6d5485213e7c" id="r_ae818ab3fa0bd893cba6a6d5485213e7c"><td class="memItemLeft">std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae818ab3fa0bd893cba6a6d5485213e7c">active</a> () const</td></tr>
 <tr class="memdesc:ae818ab3fa0bd893cba6a6d5485213e7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The active tab's index.  <br /></td></tr>
 <tr class="memitem:a0c05abb39feb16f73b579d7632c318d5" id="r_a0c05abb39feb16f73b579d7632c318d5"><td class="memItemLeft"><a class="el" href="../../da/de8/classmorph_1_1ui_1_1ScreenHandle.html">ScreenHandle</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a0c05abb39feb16f73b579d7632c318d5">handleOf</a> (std::size_t index) const noexcept</td></tr>
 <tr class="memdesc:a0c05abb39feb16f73b579d7632c318d5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen handle of a tab: what a client remounts for development reload and inspects.  <br /></td></tr>
+<tr class="memitem:a7a70ee7815c67ebcd606b65bc417f2d3" id="r_a7a70ee7815c67ebcd606b65bc417f2d3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7a70ee7815c67ebcd606b65bc417f2d3">setHeadPlacement</a> (<a class="el" href="../../dc/de1/workspace_8hpp.html#ac588613cfacc29776a836250b58694ec">HeadPlacement</a> place)</td></tr>
+<tr class="memdesc:a7a70ee7815c67ebcd606b65bc417f2d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves the head rows of the open tabs, and of those opened from now on, to <code class="param">place</code>.  <br /></td></tr>
 <tr class="memitem:a83bb553575e38fc48442a7eeba61ffd8" id="r_a83bb553575e38fc48442a7eeba61ffd8"><td class="memItemLeft"><a class="el" href="../../da/de8/classmorph_1_1ui_1_1ScreenHandle.html">ScreenHandle</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a83bb553575e38fc48442a7eeba61ffd8">activeHandle</a> () const</td></tr>
 <tr class="memdesc:a83bb553575e38fc48442a7eeba61ffd8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The active tab's screen handle.  <br /></td></tr>
 <tr class="memitem:a1fdfed590ac3019f0c93e8e40616b3da" id="r_a1fdfed590ac3019f0c93e8e40616b3da"><td class="memItemLeft"><a class="el" href="../../d5/d48/structmorph_1_1ui_1_1HeadParts.html">HeadParts</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1fdfed590ac3019f0c93e8e40616b3da">headPartsForActive</a> () const</td></tr>
@@ -219,7 +222,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 <div class="textblock"><p><a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> over screens: a tab bar over a <span class="tt"><a class="el" href="../../d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html" title="The workspace&#39;s tabs with no widgets: which screens are open, in which order, which is active,...">WorkspaceModel</a></span>, one screen instance per tab, mounted into the tab's page through <span class="tt"><a class="el" href="../../d9/d53/classmorph_1_1ui_1_1DocumentScreenHost.html#ae18b34d901128c1151b06b5a1c5708ae" title="Mounts a screen as mount does, with its root widget appended to parent instead of made a backend root...">DocumentScreenHost::mountInto</a></span>, with the screen's head row above it or, when the placement is <span class="tt">External</span>, mounted by the host instead. </p>
 <p>The model holds the tab logic: tabs keep the order they were opened in, opening a screen whose identity an open tab already has focuses that tab, a singleton screen has one tab, and closing runs each screen's close protocol (spec 6 §3), one tab at a time, a walk over several tabs stopping at the first veto. The bar shows the model's tabs and takes Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+W, which documents may not declare. A screen a document navigates to as a dialog or a drawer is shown over the tabs (<span class="tt"><a class="el" href="#aa573ab184c041849706ff9b28260a0ad" title="Shows a document screen over the tabs, as a dialog (as: dialog) or a drawer on the end side (as: draw...">openOverlay</a></span>). Neither copyable nor movable; owned by the owner thread of its runtime. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a340308fb37647b78ee0d5d12b133566e" name="a340308fb37647b78ee0d5d12b133566e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a340308fb37647b78ee0d5d12b133566e">&#9670;&#160;</a></span>Workspace()</h2>
@@ -302,7 +305,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 <p>The tab bar: the shell's root widget, which the host places. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00115">115</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +335,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 <p>The tab logic the bar shows, for an application that reads or drives it by tab id. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, valid as long as the shell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -404,7 +407,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The tab and whether a screen was mounted for it, or why the screen could not be mounted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -544,7 +547,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The number of tabs opened. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00166">166</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -573,7 +576,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 
 <p>Writes the record now, cancelling a pending debounced write: what sign-out does before the session is cleared. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -603,7 +606,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 <p>The record as it would be written now: the routes of the open tabs, in order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The routes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -657,7 +660,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 
 <p>Shows the next tab in most-recently-used order (Ctrl+Tab). Repeated calls walk the order as it was at the first of them; any other activation starts a new walk. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -686,7 +689,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
 
 <p>Shows the previous tab in most-recently-used order (Ctrl+Shift+Tab). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00185">185</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -781,7 +784,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00199">199</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -816,7 +819,7 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -838,44 +841,13 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
-<p>How many open tabs hold unsaved changes. </p>
+<p>How many open tabs, dialogs and drawers hold unsaved changes. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
-
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
-
-</div>
-</div>
-<a id="a8e5bedd16893da44df7043f42380e62c" name="a8e5bedd16893da44df7043f42380e62c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8e5bedd16893da44df7043f42380e62c">&#9670;&#160;</a></span>closeDirtyTabs()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void morph::ui::Workspace::closeDirtyTabs </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Closes the tabs that hold unsaved changes without asking: what a change of scope does once the person agreed to discard the work. </p>
-
-<p class="definition">Definition at line <a class="el" href="../../dc/de1/workspace_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../dc/de1/workspace_8hpp_source.html">workspace.hpp</a>.</p>
 
 </div>
 </div>
@@ -938,6 +910,31 @@ void&#160;</td><td class="memItemRight"><b>forceCloseAll</b> ()</td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its handle, valid while the tab is open; null past the end. </dd></dl>
+
+</div>
+</div>
+<a id="a7a70ee7815c67ebcd606b65bc417f2d3" name="a7a70ee7815c67ebcd606b65bc417f2d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7a70ee7815c67ebcd606b65bc417f2d3">&#9670;&#160;</a></span>setHeadPlacement()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::Workspace::setHeadPlacement </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/de1/workspace_8hpp.html#ac588613cfacc29776a836250b58694ec">HeadPlacement</a></td>          <td class="paramname"><span class="paramname"><em>place</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Moves the head rows of the open tabs, and of those opened from now on, to <code class="param">place</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">place</td><td>Where they are drawn; with <span class="tt">External</span> the host mounts <span class="tt"><a class="el" href="#a1fdfed590ac3019f0c93e8e40616b3da" title="The active tab&#39;s head as two parts, the same reactive content headRow builds for the in-page renderin...">headPartsForActive()</a></span> itself. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

@@ -165,7 +165,7 @@ Public Attributes</h2></td></tr>
 <div class="textblock"><p>A page of a table read through its description: row arrays under one header of column ids. </p>
 <p>Its JSON members, in order: <span class="tt"><a class="el" href="#abee7aef0f8ed454e992df7c422ce00a2" title="The revision of the description the page was written against.">revision</a></span>, <span class="tt"><a class="el" href="#ab79666ee1b458b354999b97bd9bb40dc" title="The columns of each row, in the description&#39;s order.">columns</a></span>, <span class="tt"><a class="el" href="#aa76918146656d172eebdd8b78bac8c8a" title="Each row&#39;s key, whether or not the key column is among columns.">keys</a></span>, <span class="tt"><a class="el" href="#a6ff5cef9551b65c74df1974b0d004451" title="The rows, in view order.">rows</a></span>, <span class="tt"><a class="el" href="#af9bfa6574c8bae8de92d426ea5ded146" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> (absent when not counted), <span class="tt"><a class="el" href="#a763d90915581fc79f70e535fed4676d0" title="Whether total is the count or a lower bound.">totalKind</a></span>, <span class="tt"><a class="el" href="#a7305c1edef35e2c07b6fbcf07a120f72" title="The view row of rows[0].">offset</a></span>, <span class="tt"><a class="el" href="#a338092e776c508bf378c40b9d97a5a0e" title="The rows of this page that have unloaded levels, ascending by index. A row not listed is fully loaded...">unloadedRows</a></span>, <span class="tt"><a class="el" href="#a0c29619ff35779942c2e7b467700bd19" title="Rows the filter can neither admit nor reject until a level loads. They are in no page.">undecided</a></span>, <span class="tt"><a class="el" href="#a285c51765e9d0604f8e40263e2fb01e1" title="The order levels with a load wanted or in flight for at least one row.">awaiting</a></span>, <span class="tt"><a class="el" href="#a657efa42f38a1d69f856f280171634bb" title="The order levels whose load failed for at least one row, and is not being tried again yet.">failed</a></span>, <span class="tt"><a class="el" href="#a9b423623c7b94fd449927b320f08ac13" title="A keyed reply only: the view row of each of rows.">indices</a></span> and <span class="tt"><a class="el" href="#ab514e0a97b76fea712669f5a9150db51" title="A distinct-values reply only: the values; the page then has no rows.">distinct</a></span>. An empty <span class="tt"><a class="el" href="#a657efa42f38a1d69f856f280171634bb" title="The order levels whose load failed for at least one row, and is not being tried again yet.">failed</a></span> or <span class="tt"><a class="el" href="#a9b423623c7b94fd449927b320f08ac13" title="A keyed reply only: the view row of each of rows.">indices</a></span> is left out, as is a row's empty <span class="tt"><a class="el" href="#a657efa42f38a1d69f856f280171634bb" title="The order levels whose load failed for at least one row, and is not being tried again yet.">failed</a></span> in <span class="tt"><a class="el" href="#a338092e776c508bf378c40b9d97a5a0e" title="The rows of this page that have unloaded levels, ascending by index. A row not listed is fully loaded...">unloadedRows</a></span>, and <span class="tt"><a class="el" href="#ab514e0a97b76fea712669f5a9150db51" title="A distinct-values reply only: the values; the page then has no rows.">distinct</a></span> is written only on a distinct-values reply; the reader takes each member from <span class="tt"><a class="el" href="#a338092e776c508bf378c40b9d97a5a0e" title="The rows of this page that have unloaded levels, ascending by index. A row not listed is fully loaded...">unloadedRows</a></span> on as present or absent, so a page without them is a fully loaded page that is not a keyed reply. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00357">357</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="abee7aef0f8ed454e992df7c422ce00a2" name="abee7aef0f8ed454e992df7c422ce00a2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abee7aef0f8ed454e992df7c422ce00a2">&#9670;&#160;</a></span>revision</h2>
@@ -181,7 +181,7 @@ Public Attributes</h2></td></tr>
 
 <p>The revision of the description the page was written against. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00359">359</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00366">366</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -199,7 +199,7 @@ Public Attributes</h2></td></tr>
 
 <p>The columns of each row, in the description's order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00361">361</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00368">368</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -217,7 +217,7 @@ Public Attributes</h2></td></tr>
 
 <p>Each row's key, whether or not the key column is among <span class="tt"><a class="el" href="#ab79666ee1b458b354999b97bd9bb40dc" title="The columns of each row, in the description&#39;s order.">columns</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00363">363</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00370">370</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -235,7 +235,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows, in view order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00365">365</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00372">372</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -253,7 +253,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows in the whole filtered view, or a lower bound (see <span class="tt"><a class="el" href="#a763d90915581fc79f70e535fed4676d0" title="Whether total is the count or a lower bound.">totalKind</a></span>); absent when the server did not count them. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00368">368</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -271,7 +271,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether <span class="tt"><a class="el" href="#af9bfa6574c8bae8de92d426ea5ded146" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is the count or a lower bound. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00370">370</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -289,7 +289,7 @@ Public Attributes</h2></td></tr>
 
 <p>The view row of <span class="tt"><a class="el" href="#a6ff5cef9551b65c74df1974b0d004451" title="The rows, in view order.">rows</a>[0]</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00372">372</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -307,7 +307,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows of this page that have unloaded levels, ascending by index. A row not listed is fully loaded; a cell at a listed level is <span class="tt">null</span> on the wire. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00382">382</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -325,7 +325,7 @@ Public Attributes</h2></td></tr>
 
 <p>Rows the filter can neither admit nor reject until a level loads. They are in no page. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00384">384</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -343,7 +343,7 @@ Public Attributes</h2></td></tr>
 
 <p>The order levels with a load wanted or in flight for at least one row. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00386">386</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -361,7 +361,7 @@ Public Attributes</h2></td></tr>
 
 <p>The order levels whose load failed for at least one row, and is not being tried again yet. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00381">381</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00388">388</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -379,7 +379,7 @@ Public Attributes</h2></td></tr>
 
 <p>A keyed reply only: the view row of each of <span class="tt"><a class="el" href="#a6ff5cef9551b65c74df1974b0d004451" title="The rows, in view order.">rows</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00383">383</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00390">390</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -397,7 +397,7 @@ Public Attributes</h2></td></tr>
 
 <p>A distinct-values reply only: the values; the page then has no rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00385">385</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -415,7 +415,7 @@ Public Attributes</h2></td></tr>
 
 <p>The indices, into <span class="tt"><a class="el" href="#a6ff5cef9551b65c74df1974b0d004451" title="The rows, in view order.">rows</a></span>, of the retained rows (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>) the filter rejects, ascending. Left out of the JSON when empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00388">388</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00395">395</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -433,7 +433,7 @@ Public Attributes</h2></td></tr>
 
 <p>The view's membership (<span class="tt"><a class="el" href="../../d3/d3a/classmorph_1_1table_1_1MembershipDigest.html#ad6dd6fc11ca0dfcc739ca469bba26989" title="The digest as text.">MembershipDigest::text</a></span>): two pages with the same one are of views of the same rows, whatever their sort. Empty on a distinct-values reply, and then left out of the JSON. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00391">391</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00398">398</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>
@@ -451,7 +451,7 @@ Public Attributes</h2></td></tr>
 
 <p>The id of each unit number the page's <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> cells hold, by which they are written: filled by <span class="tt"><a class="el" href="../../d4/dcc/description_8hpp.html#aeb068aaf395cb9453e72bad2be42424a" title="Builds the generic page of page&#39;s rows.">writeGenericPage</a></span> and <span class="tt"><a class="el" href="../../d4/dcc/description_8hpp.html#ad8e04e738a9cc4c7bb13a93de32449ff" title="Reads a generic page against its table&#39;s description.">readGenericPage</a></span>. Not a member of the JSON, where a measure names its unit's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00394">394</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/dcc/description_8hpp_source.html#l00401">401</a> of file <a class="el" href="../../d4/dcc/description_8hpp_source.html">description.hpp</a>.</p>
 
 </div>
 </div>

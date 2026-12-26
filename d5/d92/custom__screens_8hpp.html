@@ -231,6 +231,8 @@ Variables</h2></td></tr>
 <tr class="memdesc:ab701556c495f1f0c32c7c2262368fd01"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bytes of a <span class="tt">get</span> reply that are not its document: one capped summary, at most <span class="tt"><a class="el" href="#ace662c40aebdcf642573fff59c576c78" title="The most a byte of a summary grows to in an envelope: the reply is written with control bytes escaped...">kMaxEscapedGrowth</a> * <a class="el" href="#ac45aedb8ac6070c9933b0c53e6de4587" title="The most bytes one summary takes before escaping. Every field is capped when the summary is built: id...">kMaxSummaryBytes</a></span> = 28 KiB once escaped, with a margin to 64 KiB.  <br /></td></tr>
 <tr class="memitem:a5f4d53064ec65bb4aa3677f2ce432d8e" id="r_a5f4d53064ec65bb4aa3677f2ce432d8e"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a5f4d53064ec65bb4aa3677f2ce432d8e">morph::ui::kCustomScreensModel</a> = &quot;morph.customScreens&quot;</td></tr>
 <tr class="memdesc:a5f4d53064ec65bb4aa3677f2ce432d8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The type id the custom screens model is registered under.  <br /></td></tr>
+<tr class="memitem:a61f6674154beccd0fc0796878bd3bff3" id="r_a61f6674154beccd0fc0796878bd3bff3"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a61f6674154beccd0fc0796878bd3bff3">morph::ui::kCustomScreensRefused</a> = &quot;morph.customScreens.refused&quot;</td></tr>
+<tr class="memdesc:a61f6674154beccd0fc0796878bd3bff3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The code of every refusal of the model's actions, whose text is worded for the person who asked.  <br /></td></tr>
 <tr class="memitem:ab34e444727e133776d7bbd2c7a92259f" id="r_ab34e444727e133776d7bbd2c7a92259f"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#ab34e444727e133776d7bbd2c7a92259f">morph::ui::kCustomScreenRecord</a> = &quot;morph.customScreens&quot;</td></tr>
 <tr class="memdesc:ab34e444727e133776d7bbd2c7a92259f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The record type a custom screen's summary is, which <span class="tt">save</span> and <span class="tt">remove</span> change.  <br /></td></tr>
 <tr class="memitem:a8e82f7dfb52e3ca19c736753b8cef25f" id="r_a8e82f7dfb52e3ca19c736753b8cef25f"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a8e82f7dfb52e3ca19c736753b8cef25f">morph::ui::kCustomScreensList</a> = &quot;morph.customScreens.list&quot;</td></tr>
@@ -825,6 +827,32 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a61f6674154beccd0fc0796878bd3bff3" name="a61f6674154beccd0fc0796878bd3bff3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a61f6674154beccd0fc0796878bd3bff3">&#9670;&#160;</a></span>kCustomScreensRefused</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::kCustomScreensRefused = &quot;morph.customScreens.refused&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The code of every refusal of the model's actions, whose text is worded for the person who asked. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+
+</div>
+</div>
 <a id="ab34e444727e133776d7bbd2c7a92259f" name="ab34e444727e133776d7bbd2c7a92259f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab34e444727e133776d7bbd2c7a92259f">&#9670;&#160;</a></span>kCustomScreenRecord</h2>
 
@@ -847,7 +875,7 @@ Variables</h2></td></tr>
 
 <p>The record type a custom screen's summary is, which <span class="tt">save</span> and <span class="tt">remove</span> change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00427">427</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -873,7 +901,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">list</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00427">427</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -899,7 +927,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">get</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00431">431</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -925,7 +953,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">check</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00431">431</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -951,7 +979,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">save</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>
@@ -977,7 +1005,7 @@ Variables</h2></td></tr>
 
 <p>The <span class="tt">remove</span> action's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00435">435</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../d5/d92/custom__screens_8hpp_source.html">custom_screens.hpp</a>.</p>
 
 </div>
 </div>

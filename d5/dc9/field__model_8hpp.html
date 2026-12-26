@@ -204,6 +204,8 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:aebd6e6e112ff5c1327f51dd5eef48b7b" id="r_aebd6e6e112ff5c1327f51dd5eef48b7b"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#aebd6e6e112ff5c1327f51dd5eef48b7b">morph::forms::fieldKindName</a> (<a class="el" href="#a0ab75baf4b2fd216b784dc38dc98eaed">FieldKind</a> kind) noexcept</td></tr>
 <tr class="memdesc:aebd6e6e112ff5c1327f51dd5eef48b7b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The stable name of a field kind (what <span class="tt"><a class="el" href="../../d7/d6b/classmorph_1_1forms_1_1Overrides.html#a81445e90d1d09242fc56f0ff9814e5c6" title="Overrides every field of a kind.">Overrides::byKind</a></span> documents and tests print).  <br /></td></tr>
+<tr class="memitem:a48410eab54ede6ebf76db961271ab365" id="r_a48410eab54ede6ebf76db961271ab365"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a48410eab54ede6ebf76db961271ab365">morph::forms::optionSpelled</a> (std::vector&lt; <a class="el" href="../../d5/de9/structmorph_1_1forms_1_1ChoiceOption.html">ChoiceOption</a> &gt; const &amp;options, std::string const &amp;text)</td></tr>
+<tr class="memdesc:a48410eab54ede6ebf76db961271ab365"><td class="mdescLeft">&#160;</td><td class="mdescRight">The option a text spells: the one whose literal it is, else the one that holds it as text, else the one labelled so.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -230,7 +232,7 @@ Variables</h2></td></tr>
 
 <p>The overlays of a form's fields, by wire name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00275">275</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,6 +365,45 @@ Variables</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">"text"</span>, <span class="tt">"multiline"</span>, <span class="tt">"integer"</span>, <span class="tt">"number"</span>, <span class="tt">"decimal"</span>, <span class="tt">"quantity"</span>, <span class="tt">"boolean"</span>, <span class="tt">"enum"</span>, <span class="tt">"choice"</span>, <span class="tt">"datetime"</span>, <span class="tt">"date"</span>, <span class="tt">"epochDateTime"</span>, <span class="tt">"epochDate"</span>, <span class="tt">"slider"</span>, <span class="tt">"array"</span>, <span class="tt">"object"</span> or <span class="tt">"objectArray"</span>. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a48410eab54ede6ebf76db961271ab365" name="a48410eab54ede6ebf76db961271ab365"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48410eab54ede6ebf76db961271ab365">&#9670;&#160;</a></span>optionSpelled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; std::string &gt; morph::forms::optionSpelled </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d5/de9/structmorph_1_1forms_1_1ChoiceOption.html">ChoiceOption</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>options</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>text</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The option a text spells: the one whose literal it is, else the one that holds it as text, else the one labelled so. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">options</td><td>The options. </td></tr>
+    <tr><td class="paramname">text</td><td>The text. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The option's JSON literal; <span class="tt">nullopt</span> when none matches. </dd></dl>
 
 </div>
 </div>

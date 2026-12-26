@@ -129,6 +129,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d2e/classmo
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a85e1edf35995808686c1056ecc53323c" id="r_a85e1edf35995808686c1056ecc53323c"><td class="memItemLeft">std::shared_ptr&lt;::morph::async::detail::TimeoutScheduler &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a85e1edf35995808686c1056ecc53323c">get</a> ()</td></tr>
+<tr class="memitem:aef657500b7af4660b372ccb86323fbd3" id="r_aef657500b7af4660b372ccb86323fbd3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aef657500b7af4660b372ccb86323fbd3">stop</a> ()</td></tr>
+<tr class="memdesc:aef657500b7af4660b372ccb86323fbd3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the timers: drops every pending one, waits for a callback still running, and arms none afterwards. Idempotent; from any thread.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A host's timers, made on first use under the host's own lock. </p>
@@ -157,9 +159,38 @@ Public Member Functions</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<dl class="section return"><dt>Returns</dt><dd>The scheduler, made now if this is the first call. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The scheduler, made now if this is the first call; a stopped one once <span class="tt"><a class="el" href="#aef657500b7af4660b372ccb86323fbd3" title="Ends the timers: drops every pending one, waits for a callback still running, and arms none afterward...">stop()</a></span> has run. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aef657500b7af4660b372ccb86323fbd3" name="aef657500b7af4660b372ccb86323fbd3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aef657500b7af4660b372ccb86323fbd3">&#9670;&#160;</a></span>stop()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::procedure::detail::LazyTimeouts::stop </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Ends the timers: drops every pending one, waits for a callback still running, and arms none afterwards. Idempotent; from any thread. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 
 </div>
 </div>

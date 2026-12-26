@@ -145,8 +145,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a777b454feee5854c151590cc41acf92d"><td class="mdescLeft">&#160;</td><td class="mdescRight">When the form submits.  <br /></td></tr>
 <tr class="memitem:ae71dc1ef3f256bc1d66aaf0cba8ec032" id="r_ae71dc1ef3f256bc1d66aaf0cba8ec032"><td class="memItemLeft"><a class="el" href="../../dd/d18/structmorph_1_1forms_1_1FormSessionOptions.html">FormSessionOptions</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ae71dc1ef3f256bc1d66aaf0cba8ec032">options</a> () const noexcept</td></tr>
 <tr class="memdesc:ae71dc1ef3f256bc1d66aaf0cba8ec032"><td class="mdescLeft">&#160;</td><td class="mdescRight">The session options.  <br /></td></tr>
-<tr class="memitem:af8e56e5805129b4ce748be40fb6f4ccd" id="r_af8e56e5805129b4ce748be40fb6f4ccd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af8e56e5805129b4ce748be40fb6f4ccd">setFormat</a> (<a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> locale, std::string datePattern, std::string dateTimePattern)</td></tr>
-<tr class="memdesc:af8e56e5805129b4ce748be40fb6f4ccd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the number locale and the date patterns the form reads, so a mounted form follows a change of the session's formatting. Drafts keep their text and are checked again against the new format.  <br /></td></tr>
+<tr class="memitem:a88a46d96552ef24d567e4a52b4159e8d" id="r_a88a46d96552ef24d567e4a52b4159e8d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a88a46d96552ef24d567e4a52b4159e8d">setFormat</a> (<a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> locale, std::string datePattern, std::string dateTimePattern, std::optional&lt; int &gt; displayOffsetMinutes=std::nullopt)</td></tr>
+<tr class="memdesc:a88a46d96552ef24d567e4a52b4159e8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the number locale and the date patterns the form reads, so a mounted form follows a change of the session's formatting. Drafts keep their text and are checked again against the new format; a list of numbers, whose separator follows the locale, is written again in it.  <br /></td></tr>
 <tr class="memitem:a35a1a57d90181fe28d105cc02313f564" id="r_a35a1a57d90181fe28d105cc02313f564"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a35a1a57d90181fe28d105cc02313f564">pattern</a> (bool date) const</td></tr>
 <tr class="memdesc:a35a1a57d90181fe28d105cc02313f564"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pattern the form's date or date-time inputs show. Tracked.  <br /></td></tr>
 <tr class="memitem:a338624a4533986613d24438666971bd4" id="r_a338624a4533986613d24438666971bd4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a338624a4533986613d24438666971bd4">setTranslations</a> (<a class="el" href="../../d8/d22/render_2i18n_8hpp.html#a6022e390d39cf81cd37bba36b5f65283">render::TranslationProvider</a> translations, std::string bcp47)</td></tr>
@@ -170,6 +170,17 @@ void&#160;</td><td class="memItemRight"><b>submit</b> ()</td></tr>
 <tr class="memdesc:a940685a66b4561b9dba6517641457c47"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads a stored payload like <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span>, except that a top-level field the user changed since the form was last loaded keeps what they entered: a later value of the record being edited, such as its first value arriving after the user started typing, or a refetch, does not discard the edit. A successful submission ends the edit of every field still holding what it sent, so the record's later values reach those. An automatic form submits while the person may still be typing, so there a saved scalar takes a record value only when it encodes differently from the draft: the record's form of the same value (<span class="tt">1.000</span> for a typed <span class="tt">1</span>) leaves the text alone. A saved object or collection of an automatic form stays an edit. Nothing is submitted. Text that is not a JSON object changes nothing.  <br /></td></tr>
 <tr class="memitem:a566022aa74f3dae7d51a349db68d4256" id="r_a566022aa74f3dae7d51a349db68d4256"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a566022aa74f3dae7d51a349db68d4256">assign</a> (std::string_view path, std::string_view jsonValue)</td></tr>
 <tr class="memdesc:a566022aa74f3dae7d51a349db68d4256"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets one field from a JSON value, programmatically (nothing is submitted).  <br /></td></tr>
+<tr class="memitem:a4b9e2e6e21375a82a7a37b13802895db" id="r_a4b9e2e6e21375a82a7a37b13802895db"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4b9e2e6e21375a82a7a37b13802895db">release</a> ()</td></tr>
+<tr class="memdesc:a4b9e2e6e21375a82a7a37b13802895db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the wait of a session built <span class="tt"><a class="el" href="#a1a964266dc33f772f4c3efe968f02f9c" title="Whether the session is still held. Tracked.">held</a></span>: options are asked for and an automatic form submits from now on. Does nothing to another.  <br /></td></tr>
+<tr class="memitem:a1a964266dc33f772f4c3efe968f02f9c" id="r_a1a964266dc33f772f4c3efe968f02f9c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a1a964266dc33f772f4c3efe968f02f9c">held</a> () const</td></tr>
+<tr class="memdesc:a1a964266dc33f772f4c3efe968f02f9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the session is still held. Tracked.  <br /></td></tr>
+<tr class="memitem:a30f5b864880483e6de07373331276405" id="r_a30f5b864880483e6de07373331276405"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a30f5b864880483e6de07373331276405">edited</a> ()</td></tr>
+<tr class="memdesc:a30f5b864880483e6de07373331276405"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a field holds something else than the last load or successful submission left in it.  <br /></td></tr>
+<tr class="memitem:a6c73ad2a1cf90e85f9d715668a568908" id="r_a6c73ad2a1cf90e85f9d715668a568908"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a6c73ad2a1cf90e85f9d715668a568908">clearField</a> (std::string_view path)</td></tr>
+<tr class="memdesc:a6c73ad2a1cf90e85f9d715668a568908"><td class="mdescLeft">&#160;</td><td class="mdescRight">Blanks one field without engaging it, programmatically: an <span class="tt">x-blankAs</span> field is left out of the body, as a record without the member leaves it. Nothing is submitted.  <br /></td></tr>
+<tr class="memitem:adc597b71ac1b99bb15f1f6f0f6aa3114" id="r_adc597b71ac1b99bb15f1f6f0f6aa3114"><td class="memItemLeft"><a id="adc597b71ac1b99bb15f1f6f0f6aa3114" name="adc597b71ac1b99bb15f1f6f0f6aa3114"></a>
+void&#160;</td><td class="memItemRight"><b>reloadOptions</b> ()</td></tr>
+<tr class="memdesc:adc597b71ac1b99bb15f1f6f0f6aa3114"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks the options of every <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> again, those inside an object or a row included (<span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#aabe1688bacabecb4e09562e99d5e6cdc" title="Asks a Choice field&#39;s options again, unless a call for them is out; the ones it has are offered until...">FieldState::reloadOptions</a></span>): what a form shown again for another record does, since a record made meanwhile is among them only then. <br /></td></tr>
 <tr class="memitem:a73c567f983b84fb204fd28eaa409638e" id="r_a73c567f983b84fb204fd28eaa409638e"><td class="memItemLeft"><a id="a73c567f983b84fb204fd28eaa409638e" name="a73c567f983b84fb204fd28eaa409638e"></a>
 void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <tr class="memdesc:a73c567f983b84fb204fd28eaa409638e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Blanks every field, programmatically (nothing is submitted). <br /></td></tr>
@@ -183,12 +194,16 @@ void&#160;</td><td class="memItemRight"><b>reset</b> ()</td></tr>
 <tr class="memdesc:ad5efc0c3c5506d1a8e72404adcffc7fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a scalar field holds another entry than when the form was last loaded: its draft or its unit differs, or it is a member of a row added since. Tracked. A computed or derived member is never modified: only a round writes it. Any other member stays modified whatever freezes it after the user typed in it.  <br /></td></tr>
 <tr class="memitem:aeefa35a1ceaf47ddeb503c9a63e4c640" id="r_aeefa35a1ceaf47ddeb503c9a63e4c640"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#aeefa35a1ceaf47ddeb503c9a63e4c640">loadGeneration</a> () const</td></tr>
 <tr class="memdesc:aeefa35a1ceaf47ddeb503c9a63e4c640"><td class="mdescLeft">&#160;</td><td class="mdescRight">A count that moves with each load: each write through <span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#a4106fb400b0a55f2238086fdb4f5202b" title="Replaces the draft with the decoded wire value; null or absent is blank. Does not mark the change pro...">FieldState::load</a></span>, which sets the fields it writes afresh, their units included. Construction, <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span>, <span class="tt"><a class="el" href="#a73c567f983b84fb204fd28eaa409638e" title="Blanks every field, programmatically (nothing is submitted).">reset</a></span>, a <span class="tt"><a class="el" href="#a940685a66b4561b9dba6517641457c47" title="Loads a stored payload like prefill, except that a top-level field the user changed since the form wa...">refill</a></span> that loads a field, a submission that ends a field's edit and a round of derived values that writes a member are loads; a switch of units as loaded alone is not, and nor is a revert. Tracked.  <br /></td></tr>
+<tr class="memitem:a4011ad8ac6f59ac5c22b1c193755389e" id="r_a4011ad8ac6f59ac5c22b1c193755389e"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a4011ad8ac6f59ac5c22b1c193755389e">recordGeneration</a> () const</td></tr>
+<tr class="memdesc:a4011ad8ac6f59ac5c22b1c193755389e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A count that moves with each record loaded: each <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span> and each <span class="tt"><a class="el" href="#a73c567f983b84fb204fd28eaa409638e" title="Blanks every field, programmatically (nothing is submitted).">reset</a></span>. A refill, a save and a round of derived values are about the record already loaded and leave it. Tracked.  <br /></td></tr>
 <tr class="memitem:ad27e67351acc8705c9276547e526f01e" id="r_ad27e67351acc8705c9276547e526f01e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ad27e67351acc8705c9276547e526f01e">rowModified</a> (std::string_view arrayPath, std::uint64_t key) const</td></tr>
 <tr class="memdesc:ad27e67351acc8705c9276547e526f01e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a row of a collection holds another entry than when the form was last loaded: one of its members is modified, or the row was added since. Tracked.  <br /></td></tr>
 <tr class="memitem:a728295623ff0080417650f87353a7db3" id="r_a728295623ff0080417650f87353a7db3"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a728295623ff0080417650f87353a7db3">refusal</a> (std::string_view path) const</td></tr>
 <tr class="memdesc:a728295623ff0080417650f87353a7db3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the last submission's reply refused a field: the reply's <span class="tt">errors</span> member, an object of field paths (<span class="tt"><a class="el" href="#a045b3c6bd718cf8d692ae05ace6b6cd5" title="A field by path: name, parent.member, rows[i].member (a row by position) or rows#key....">field</a></span>) to a message or a list of messages, names it. Held while the field keeps the draft it had then. Tracked.  <br /></td></tr>
 <tr class="memitem:aeb01c04cd09be266cfbafca0c9380139" id="r_aeb01c04cd09be266cfbafca0c9380139"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aeb01c04cd09be266cfbafca0c9380139">saves</a> (std::string const &amp;reply) const</td></tr>
 <tr class="memdesc:aeb01c04cd09be266cfbafca0c9380139"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a successful reply saved the record: one whose <span class="tt">errors</span> member names a field of this form refused it (see <span class="tt"><a class="el" href="#a728295623ff0080417650f87353a7db3" title="Why the last submission&#39;s reply refused a field: the reply&#39;s errors member, an object of field paths ...">refusal</a></span>), and what it was sent for stays an edit. What a wizard step and a collection editor ask of a reply before they take it as a save. Untracked.  <br /></td></tr>
+<tr class="memitem:a0487137469ba438a8c6d441ebb16e959" id="r_a0487137469ba438a8c6d441ebb16e959"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0487137469ba438a8c6d441ebb16e959">refusedBy</a> (std::string const &amp;reply) const</td></tr>
+<tr class="memdesc:a0487137469ba438a8c6d441ebb16e959"><td class="mdescLeft">&#160;</td><td class="mdescRight">The first message of a successful reply's <span class="tt">errors</span> member that names a field of this form. Untracked.  <br /></td></tr>
 <tr class="memitem:a990432f37c85bbc2b79402f15f0d7fb2" id="r_a990432f37c85bbc2b79402f15f0d7fb2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a990432f37c85bbc2b79402f15f0d7fb2">revert</a> (std::string_view path)</td></tr>
 <tr class="memdesc:a990432f37c85bbc2b79402f15f0d7fb2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a scalar's draft, unit and engagement, or each member of a row (<span class="tt">rows#key</span>). A row added since the load is removed; once none is left, a collection the record left out is left out of the body again.  <br /></td></tr>
 <tr class="memitem:ade7c36aceb55ba8af0e6529ad7536cce" id="r_ade7c36aceb55ba8af0e6529ad7536cce"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ade7c36aceb55ba8af0e6529ad7536cce">deriveWith</a> (<a class="el" href="../../d7/de0/structmorph_1_1forms_1_1DeriveOptions.html">DeriveOptions</a> options)</td></tr>
@@ -243,7 +258,7 @@ Static Public Member Functions</h2></td></tr>
 <div class="textblock"><p>The reactive state of one form: a controller over a <span class="tt"><a class="el" href="../../d5/dbe/classmorph_1_1forms_1_1FormModel.html" title="The immutable runtime model of one action&#39;s form.">FormModel</a></span>. </p>
 <p>Non-copyable and non-movable: fields, bindings and in-flight replies point into it. Destroy a mounted view of it before the session. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00617">617</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00747">747</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a4861e198168b7ee358ff83f0ea98b88a" name="a4861e198168b7ee358ff83f0ea98b88a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4861e198168b7ee358ff83f0ea98b88a">&#9670;&#160;</a></span>FormSession()</h2>
@@ -324,7 +339,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The form model. </p>
 <dl class="section return"><dt>Returns</dt><dd>The model. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00766">766</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -354,7 +369,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The runtime. </p>
 <dl class="section return"><dt>Returns</dt><dd>The runtime passed at construction. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00770">770</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +399,7 @@ Static Public Member Functions</h2></td></tr>
 <p>When the form submits. </p>
 <dl class="section return"><dt>Returns</dt><dd>The model's submit mode. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00644">644</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00774">774</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -414,18 +429,15 @@ Static Public Member Functions</h2></td></tr>
 <p>The session options. </p>
 <dl class="section return"><dt>Returns</dt><dd>The options. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00648">648</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
-<a id="af8e56e5805129b4ce748be40fb6f4ccd" name="af8e56e5805129b4ce748be40fb6f4ccd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af8e56e5805129b4ce748be40fb6f4ccd">&#9670;&#160;</a></span>setFormat()</h2>
+<a id="a88a46d96552ef24d567e4a52b4159e8d" name="a88a46d96552ef24d567e4a52b4159e8d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a88a46d96552ef24d567e4a52b4159e8d">&#9670;&#160;</a></span>setFormat()</h2>
 
 <div class="memitem">
 <div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname">void morph::forms::FormSession::setFormat </td>
@@ -440,27 +452,26 @@ Static Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>dateTimePattern</em></span>&#160;)</td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>dateTimePattern</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; int &gt;</td>          <td class="paramname"><span class="paramname"><em>displayOffsetMinutes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::nullopt</span>&#160;)</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
 
-<p>Replaces the number locale and the date patterns the form reads, so a mounted form follows a change of the session's formatting. Drafts keep their text and are checked again against the new format. </p>
+<p>Replaces the number locale and the date patterns the form reads, so a mounted form follows a change of the session's formatting. Drafts keep their text and are checked again against the new format; a list of numbers, whose separator follows the locale, is written again in it. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">locale</td><td>The number format. Its views must outlive the session or the next call. </td></tr>
     <tr><td class="paramname">datePattern</td><td>The date pattern; empty keeps ISO. </td></tr>
     <tr><td class="paramname">dateTimePattern</td><td>The date-time pattern; empty keeps ISO. </td></tr>
+    <tr><td class="paramname">displayOffsetMinutes</td><td>The display zone's offset from UTC; <span class="tt">nullopt</span> keeps the one held. A date-time field that names an instant keeps the instant, shown in the new zone. </td></tr>
   </table>
   </dd>
 </dl>
-
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00655">655</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -496,7 +507,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The pattern; empty keeps ISO. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00662">662</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00794">794</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -536,7 +547,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00669">669</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00801">801</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -594,7 +605,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The top-level fields, in <span class="tt">x-order</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The fields. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00680">680</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00812">812</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -698,7 +709,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether the form can submit. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every required field encodes, no field has an error, no gating rule is False, and <span class="tt"><a class="el" href="#ae71dc1ef3f256bc1d66aaf0cba8ec032" title="The session options.">options()</a>.accepts</span> (when set) accepts the body. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00698">698</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00830">830</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -728,7 +739,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The body the form would submit. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The JSON body, fields in <span class="tt">x-order</span>, while ready; <span class="tt">std::nullopt</span> otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00702">702</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00834">834</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -818,6 +829,124 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a4b9e2e6e21375a82a7a37b13802895db" name="a4b9e2e6e21375a82a7a37b13802895db"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4b9e2e6e21375a82a7a37b13802895db">&#9670;&#160;</a></span>release()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FormSession::release </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Ends the wait of a session built <span class="tt"><a class="el" href="#a1a964266dc33f772f4c3efe968f02f9c" title="Whether the session is still held. Tracked.">held</a></span>: options are asked for and an automatic form submits from now on. Does nothing to another. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00868">868</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1a964266dc33f772f4c3efe968f02f9c" name="a1a964266dc33f772f4c3efe968f02f9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1a964266dc33f772f4c3efe968f02f9c">&#9670;&#160;</a></span>held()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FormSession::held </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the session is still held. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> until <span class="tt"><a class="el" href="#a4b9e2e6e21375a82a7a37b13802895db" title="Ends the wait of a session built held: options are asked for and an automatic form submits from now o...">release</a></span>, for a session built with <span class="tt"><a class="el" href="../../dd/d18/structmorph_1_1forms_1_1FormSessionOptions.html#a8316a39457075b7b933ed6332d4f2d59" title="Whether the session starts held: it submits nothing on its own and asks for no Choice&#39;s options until...">FormSessionOptions::held</a></span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00872">872</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a30f5b864880483e6de07373331276405" name="a30f5b864880483e6de07373331276405"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a30f5b864880483e6de07373331276405">&#9670;&#160;</a></span>edited()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FormSession::edited </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a field holds something else than the last load or successful submission left in it. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when one does. </dd></dl>
+
+</div>
+</div>
+<a id="a6c73ad2a1cf90e85f9d715668a568908" name="a6c73ad2a1cf90e85f9d715668a568908"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6c73ad2a1cf90e85f9d715668a568908">&#9670;&#160;</a></span>clearField()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::forms::FormSession::clearField </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>path</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Blanks one field without engaging it, programmatically: an <span class="tt">x-blankAs</span> field is left out of the body, as a record without the member leaves it. Nothing is submitted. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">path</td><td>The field. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::out_of_range</td><td>when no field has that path. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="ab9a1484860a4ca92826b2fc65f83cef1" name="ab9a1484860a4ca92826b2fc65f83cef1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab9a1484860a4ca92826b2fc65f83cef1">&#9670;&#160;</a></span>alive()</h2>
 
@@ -844,7 +973,7 @@ Static Public Member Functions</h2></td></tr>
 <p>A token that expires when the session is destroyed: what an object that may outlive it (a grid's source, whose node a mount holds) checks before it calls back into the session. </p>
 <dl class="section return"><dt>Returns</dt><dd>The token. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00740">740</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00895">895</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -913,7 +1042,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00750">750</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00905">905</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -977,7 +1106,37 @@ Static Public Member Functions</h2></td></tr>
 <p>A count that moves with each load: each write through <span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#a4106fb400b0a55f2238086fdb4f5202b" title="Replaces the draft with the decoded wire value; null or absent is blank. Does not mark the change pro...">FieldState::load</a></span>, which sets the fields it writes afresh, their units included. Construction, <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span>, <span class="tt"><a class="el" href="#a73c567f983b84fb204fd28eaa409638e" title="Blanks every field, programmatically (nothing is submitted).">reset</a></span>, a <span class="tt"><a class="el" href="#a940685a66b4561b9dba6517641457c47" title="Loads a stored payload like prefill, except that a top-level field the user changed since the form wa...">refill</a></span> that loads a field, a submission that ends a field's edit and a round of derived values that writes a member are loads; a switch of units as loaded alone is not, and nor is a revert. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00922">922</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4011ad8ac6f59ac5c22b1c193755389e" name="a4011ad8ac6f59ac5c22b1c193755389e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4011ad8ac6f59ac5c22b1c193755389e">&#9670;&#160;</a></span>recordGeneration()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t morph::forms::FormSession::recordGeneration </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A count that moves with each record loaded: each <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span> and each <span class="tt"><a class="el" href="#a73c567f983b84fb204fd28eaa409638e" title="Blanks every field, programmatically (nothing is submitted).">reset</a></span>. A refill, a save and a round of derived values are about the record already loaded and leave it. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00927">927</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1086,7 +1245,41 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> unless the reply names a field error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00788">788</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00948">948</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0487137469ba438a8c6d441ebb16e959" name="a0487137469ba438a8c6d441ebb16e959"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0487137469ba438a8c6d441ebb16e959">&#9670;&#160;</a></span>refusedBy()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::string &gt; morph::forms::FormSession::refusedBy </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>reply</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The first message of a successful reply's <span class="tt">errors</span> member that names a field of this form. Untracked. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">reply</td><td>The reply. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The message; empty for a reply that saved the record. </dd></dl>
 
 </div>
 </div>
@@ -1166,7 +1359,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Where the derived values stand. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Running</span> while a round is in flight, <span class="tt">Failed</span> after a round whose evaluation or derive call failed, else <span class="tt">Current</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00815">815</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00978">978</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1196,7 +1389,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether the derived values are the last ones loaded before a failure: true from a round that failed until a round succeeds, so it holds through a retry in flight (what "Recalculate" offers stays until it worked). Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while the last round to settle failed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00822">822</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00984">984</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1394,7 +1587,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether a submission is in flight. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while one is. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00876">876</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01038">1038</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1424,7 +1617,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The last successful reply. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The reply JSON, or <span class="tt">std::nullopt</span> before the first success. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00880">880</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01042">1042</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1454,7 +1647,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The last failure. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The exception, or null; cleared by the next success. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00884">884</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01046">1046</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1484,7 +1677,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether <span class="tt"><a class="el" href="#a85494f938c8f8707e7e8838c294e0b21" title="The last successful reply. Tracked.">lastReply()</a></span> and <span class="tt"><a class="el" href="#a5720ea10cff684a2f45bdff7bc59a790" title="The last failure. Tracked.">lastError()</a></span> are about the record the form holds: the submission they came from was sent after the last <span class="tt"><a class="el" href="#a6f6036d196b6dec1fe6f2b742471c637" title="Loads a stored payload for editing. Every field is replaced (an absent member starts blank),...">prefill</a></span> or <span class="tt"><a class="el" href="#a73c567f983b84fb204fd28eaa409638e" title="Blanks every field, programmatically (nothing is submitted).">reset</a></span>. A reply that lands after another record was loaded is about the record before it, so what shows a save's outcome hides it, and it marks nothing of the loaded record saved or refused. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while the last outcome is the loaded record's, and before any submission. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00891">891</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01053">1053</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1514,7 +1707,7 @@ Static Public Member Functions</h2></td></tr>
 <p>How many submissions have succeeded. Tracked; each success ticks it, so an observer sees every submission even when two replies are equal. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00896">896</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01058">1058</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1544,7 +1737,7 @@ Static Public Member Functions</h2></td></tr>
 <p>How many submissions have been sent, automatic and explicit. Tracked; a submission the <span class="tt">Exclusive</span> mutation refused while another was in flight does not count. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00901">901</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01063">1063</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1586,7 +1779,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00907">907</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01069">1069</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1628,7 +1821,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00913">913</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l01075">1075</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>

@@ -10,6 +10,7 @@ var edits_8hpp =
     [ "morph::table::RowEditRequest", "d7/d9d/structmorph_1_1table_1_1RowEditRequest.html", "d7/d9d/structmorph_1_1table_1_1RowEditRequest" ],
     [ "morph::table::HeldDraft", "d7/dc1/structmorph_1_1table_1_1HeldDraft.html", "d7/dc1/structmorph_1_1table_1_1HeldDraft" ],
     [ "morph::table::CellEdits", "d3/d63/classmorph_1_1table_1_1CellEdits.html", "d3/d63/classmorph_1_1table_1_1CellEdits" ],
+    [ "morph::table::CellEdits::Landing", "d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing.html", "d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing" ],
     [ "morph::table::EditDone", "dc/d42/edits_8hpp.html#add604e5b05905b01b75b6e94ee006718", null ],
     [ "morph::table::EditCommit", "dc/d42/edits_8hpp.html#aec4bca828b2a3c0e31d6eeb56c713309", null ],
     [ "morph::table::RowEditDone", "dc/d42/edits_8hpp.html#a28612194a659421383d726771d065649", null ],

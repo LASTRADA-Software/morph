@@ -225,6 +225,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ab6d2ed886e6433806127e23933958f4d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a variant key matches a selector's value.  <br /></td></tr>
 <tr class="memitem:ac3370546cddc4627e9123327d832e71b" id="r_ac3370546cddc4627e9123327d832e71b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac3370546cddc4627e9123327d832e71b">morph::ui::detail::formatPattern</a> (std::vector&lt; <a class="el" href="../../d8/d99/structmorph_1_1ui_1_1MessagePart.html">MessagePart</a> &gt; const &amp;pattern, <a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;args, std::vector&lt; std::pair&lt; std::string, <a class="el" href="#a8c033a22e5d475365dcf7c830826337e">MessageFunction</a> &gt; &gt; const &amp;functions, <a class="el" href="../../d1/d25/structmorph_1_1ui_1_1MessageLocale.html">MessageLocale</a> const &amp;locale, <a class="el" href="../../d8/d21/structmorph_1_1ui_1_1FormattedMessage.html">FormattedMessage</a> &amp;out)</td></tr>
 <tr class="memdesc:ac3370546cddc4627e9123327d832e71b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Formats one pattern.  <br /></td></tr>
+<tr class="memitem:ace589506297ba261429afa5bdedf0c98" id="r_ace589506297ba261429afa5bdedf0c98"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ace589506297ba261429afa5bdedf0c98">morph::ui::detail::checkSelectors</a> (<a class="el" href="../../de/de4/structmorph_1_1ui_1_1MessagePattern.html">MessagePattern</a> const &amp;message, <a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;args, <a class="el" href="../../d8/d21/structmorph_1_1ui_1_1FormattedMessage.html">FormattedMessage</a> &amp;out)</td></tr>
+<tr class="memdesc:ace589506297ba261429afa5bdedf0c98"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records, once a variable, each selector whose argument cannot choose a variant: the <span class="tt">*</span> it falls to says nothing of why.  <br /></td></tr>
 <tr class="memitem:a4df104175448db66ae3efcec1ad10446" id="r_a4df104175448db66ae3efcec1ad10446"><td class="memItemLeft"><a class="el" href="../../d8/d21/structmorph_1_1ui_1_1FormattedMessage.html">FormattedMessage</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4df104175448db66ae3efcec1ad10446">morph::ui::formatMessage</a> (<a class="el" href="../../de/de4/structmorph_1_1ui_1_1MessagePattern.html">MessagePattern</a> const &amp;message, <a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;args, <a class="el" href="../../d1/d25/structmorph_1_1ui_1_1MessageLocale.html">MessageLocale</a> const &amp;locale)</td></tr>
 <tr class="memdesc:a4df104175448db66ae3efcec1ad10446"><td class="mdescLeft">&#160;</td><td class="mdescRight">Formats a parsed message with named arguments.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -1136,6 +1138,52 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="ace589506297ba261429afa5bdedf0c98" name="ace589506297ba261429afa5bdedf0c98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ace589506297ba261429afa5bdedf0c98">&#9670;&#160;</a></span>checkSelectors()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::detail::checkSelectors </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../de/de4/structmorph_1_1ui_1_1MessagePattern.html">MessagePattern</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>message</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>args</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d21/structmorph_1_1ui_1_1FormattedMessage.html">FormattedMessage</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>out</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Records, once a variable, each selector whose argument cannot choose a variant: the <span class="tt">*</span> it falls to says nothing of why. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">message</td><td>The message. </td></tr>
+    <tr><td class="paramname">args</td><td>The named arguments. </td></tr>
+    <tr><td class="paramname">out</td><td>The message being built. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00829">829</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a4df104175448db66ae3efcec1ad10446" name="a4df104175448db66ae3efcec1ad10446"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4df104175448db66ae3efcec1ad10446">&#9670;&#160;</a></span>formatMessage()</h2>
 
@@ -1179,7 +1227,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text and the errors of the variables that could not be formatted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00834">834</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d8c/message_8hpp_source.html#l00858">858</a> of file <a class="el" href="../../d5/d8c/message_8hpp_source.html">message.hpp</a>.</p>
 
 </div>
 </div>

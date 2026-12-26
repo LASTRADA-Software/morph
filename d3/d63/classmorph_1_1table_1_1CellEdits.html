@@ -126,6 +126,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d63/classmo
 
 <p><code>#include &lt;<a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:Landing" id="r_Landing"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing.html">Landing</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the server's answers made of a cell. What an editor read before a landing is out of date after it.  <a href="../../d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a6f05b5eddd82bc8990f52bf5842da451" id="r_a6f05b5eddd82bc8990f52bf5842da451"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a6f05b5eddd82bc8990f52bf5842da451">CellEdits</a> (<a class="el" href="../../d1/dc6/classmorph_1_1table_1_1RowPatcher.html">RowPatcher</a> &amp;patcher, <a class="el" href="../../dc/d42/edits_8hpp.html#aec4bca828b2a3c0e31d6eeb56c713309">EditCommit</a> commit, <a class="el" href="../../dd/d72/classmorph_1_1table_1_1Engine.html">Engine</a> *engine=nullptr)</td></tr>
@@ -147,8 +152,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a96456747f2d6bc9aca687646c8eacf7f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Commits an edit: now, or after the row's earlier edits settle.  <br /></td></tr>
 <tr class="memitem:a0551204c9ee8da436dad54b6de67a121" id="r_a0551204c9ee8da436dad54b6de67a121"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0551204c9ee8da436dad54b6de67a121">commitRow</a> (<a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">RowEditRequest</a> request)</td></tr>
 <tr class="memdesc:a0551204c9ee8da436dad54b6de67a121"><td class="mdescLeft">&#160;</td><td class="mdescRight">Commits a row's cells as one request: now, or after the row's earlier row commits settle, in order.  <br /></td></tr>
-<tr class="memitem:ab48aacba3898f22f693abf1ecc45b65d" id="r_ab48aacba3898f22f693abf1ecc45b65d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab48aacba3898f22f693abf1ecc45b65d">setDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column, std::string text, std::optional&lt; std::string &gt; error)</td></tr>
-<tr class="memdesc:ab48aacba3898f22f693abf1ecc45b65d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds a cell's draft, as the user typed it, with the error it does not encode by.  <br /></td></tr>
+<tr class="memitem:af35b7f254c78797a004e16eab57cc287" id="r_af35b7f254c78797a004e16eab57cc287"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af35b7f254c78797a004e16eab57cc287">setDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column, std::string text, std::optional&lt; std::string &gt; error, std::optional&lt; std::size_t &gt; unit=std::nullopt)</td></tr>
+<tr class="memdesc:af35b7f254c78797a004e16eab57cc287"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds a cell's draft, as the user typed it, with the error it does not encode by.  <br /></td></tr>
 <tr class="memitem:abd6f4fa63047f05d44b65e5fb1a91207" id="r_abd6f4fa63047f05d44b65e5fb1a91207"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abd6f4fa63047f05d44b65e5fb1a91207">draft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column) const</td></tr>
 <tr class="memdesc:abd6f4fa63047f05d44b65e5fb1a91207"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's draft.  <br /></td></tr>
 <tr class="memitem:ae5246eb8ae9180381d5717693ddfe6d8" id="r_ae5246eb8ae9180381d5717693ddfe6d8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae5246eb8ae9180381d5717693ddfe6d8">clearDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column)</td></tr>
@@ -157,10 +162,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aa227ac405a03b20b83a7ee8094782b22"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's draft, whether it is settled, and its error, as <span class="tt"><a class="el" href="#ad9ba56a59eba175e27fc3dbfa0dae2a7" title="Puts back what heldDraft read of a cell, settled draft included; the modified mark is left as it is.">restoreDraft</a></span> puts them back.  <br /></td></tr>
 <tr class="memitem:ad9ba56a59eba175e27fc3dbfa0dae2a7" id="r_ad9ba56a59eba175e27fc3dbfa0dae2a7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad9ba56a59eba175e27fc3dbfa0dae2a7">restoreDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column, <a class="el" href="../../d7/dc1/structmorph_1_1table_1_1HeldDraft.html">HeldDraft</a> held)</td></tr>
 <tr class="memdesc:ad9ba56a59eba175e27fc3dbfa0dae2a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts back what <span class="tt"><a class="el" href="#aa227ac405a03b20b83a7ee8094782b22" title="A cell&#39;s draft, whether it is settled, and its error, as restoreDraft puts them back.">heldDraft</a></span> read of a cell, settled draft included; the modified mark is left as it is.  <br /></td></tr>
+<tr class="memitem:a06c261e85c78e26b91133a7a9bc86005" id="r_a06c261e85c78e26b91133a7a9bc86005"><td class="memItemLeft"><a class="el" href="../../d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing.html">Landing</a>&#160;</td><td class="memItemRight"><a class="el" href="#a06c261e85c78e26b91133a7a9bc86005">landing</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column) const</td></tr>
+<tr class="memdesc:a06c261e85c78e26b91133a7a9bc86005"><td class="mdescLeft">&#160;</td><td class="mdescRight">The answers of the server that landed on a cell.  <br /></td></tr>
 <tr class="memitem:a364fdbc5ccc8c57ba034fb606d95686e" id="r_a364fdbc5ccc8c57ba034fb606d95686e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a364fdbc5ccc8c57ba034fb606d95686e">modified</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column) const</td></tr>
 <tr class="memdesc:a364fdbc5ccc8c57ba034fb606d95686e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a cell is modified: from its row commit's success until the row is next fetched.  <br /></td></tr>
 <tr class="memitem:aec578b0c58ff0d2feadce9fcc44f6a59" id="r_aec578b0c58ff0d2feadce9fcc44f6a59"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aec578b0c58ff0d2feadce9fcc44f6a59">rowEdited</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row) const</td></tr>
 <tr class="memdesc:aec578b0c58ff0d2feadce9fcc44f6a59"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a row holds a modified mark or a draft in any of its cells.  <br /></td></tr>
+<tr class="memitem:aeddfa4300a1ab6cb4a8f4b49d4550aef" id="r_aeddfa4300a1ab6cb4a8f4b49d4550aef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aeddfa4300a1ab6cb4a8f4b49d4550aef">columnsSaved</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::vector&lt; std::string &gt; const &amp;columns)</td></tr>
+<tr class="memdesc:aeddfa4300a1ab6cb4a8f4b49d4550aef"><td class="mdescLeft">&#160;</td><td class="mdescRight">A sender that makes several calls for one row commit says which columns a call saved, before it settles the commit: refused as a whole, those columns still count as saved and take no error.  <br /></td></tr>
 <tr class="memitem:af07b8b4746bca26e20d639e2eca47edf" id="r_af07b8b4746bca26e20d639e2eca47edf"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af07b8b4746bca26e20d639e2eca47edf">rowFetched</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row)</td></tr>
 <tr class="memdesc:af07b8b4746bca26e20d639e2eca47edf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The window fetched a row: its modified marks end, and so do the drafts its row commits settled. A cell still stale is left as it is: its commit has not replied, so the row fetched does not hold it yet.  <br /></td></tr>
 <tr class="memitem:a1642f6dfdbbf9b463e107af27781d8e9" id="r_a1642f6dfdbbf9b463e107af27781d8e9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1642f6dfdbbf9b463e107af27781d8e9">rowAbsent</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row)</td></tr>
@@ -189,7 +198,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
 <div class="textblock"><p>Commits cell edits row by row, in order. </p>
 <p>Owner-affine. A completion that arrives after the <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">CellEdits</a></span> is destroyed is ignored, and destroying it ends the engine edit of every row it still has in flight. The commit function, the patcher and the engine's handlers may commit again, or destroy this object, from inside a call it makes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a6f05b5eddd82bc8990f52bf5842da451" name="a6f05b5eddd82bc8990f52bf5842da451"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6f05b5eddd82bc8990f52bf5842da451">&#9670;&#160;</a></span>CellEdits() <span class="overload">[1/2]</span></h2>
@@ -233,7 +242,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>
@@ -268,7 +277,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00208">208</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>
@@ -323,8 +332,8 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
 
 </div>
 </div>
-<a id="ab48aacba3898f22f693abf1ecc45b65d" name="ab48aacba3898f22f693abf1ecc45b65d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab48aacba3898f22f693abf1ecc45b65d">&#9670;&#160;</a></span>setDraft()</h2>
+<a id="af35b7f254c78797a004e16eab57cc287" name="af35b7f254c78797a004e16eab57cc287"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af35b7f254c78797a004e16eab57cc287">&#9670;&#160;</a></span>setDraft()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -347,7 +356,12 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::optional&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>error</em></span>&#160;)</td>
+          <td class="paramtype">std::optional&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>error</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; std::size_t &gt;</td>          <td class="paramname"><span class="paramname"><em>unit</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::nullopt</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -359,6 +373,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
     <tr><td class="paramname">column</td><td>The column's id. </td></tr>
     <tr><td class="paramname">text</td><td>The draft. </td></tr>
     <tr><td class="paramname">error</td><td>Why it does not encode; nothing when it does. </td></tr>
+    <tr><td class="paramname">unit</td><td>The unit the draft was entered in, as an index into its field's units; nothing keeps the one held. </td></tr>
   </table>
   </dd>
 </dl>
@@ -509,6 +524,45 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
 
 </div>
 </div>
+<a id="a06c261e85c78e26b91133a7a9bc86005" name="a06c261e85c78e26b91133a7a9bc86005"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a06c261e85c78e26b91133a7a9bc86005">&#9670;&#160;</a></span>landing()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d8/da7/structmorph_1_1table_1_1CellEdits_1_1Landing.html">Landing</a> morph::table::CellEdits::landing </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The answers of the server that landed on a cell. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">row</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What they made of it; a count of 0 before the first. </dd></dl>
+
+</div>
+</div>
 <a id="a364fdbc5ccc8c57ba034fb606d95686e" name="a364fdbc5ccc8c57ba034fb606d95686e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a364fdbc5ccc8c57ba034fb606d95686e">&#9670;&#160;</a></span>modified()</h2>
 
@@ -579,6 +633,36 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when one does. </dd></dl>
+
+</div>
+</div>
+<a id="aeddfa4300a1ab6cb4a8f4b49d4550aef" name="aeddfa4300a1ab6cb4a8f4b49d4550aef"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeddfa4300a1ab6cb4a8f4b49d4550aef">&#9670;&#160;</a></span>columnsSaved()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::CellEdits::columnsSaved </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A sender that makes several calls for one row commit says which columns a call saved, before it settles the commit: refused as a whole, those columns still count as saved and take no error. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">row</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">columns</td><td>The columns' ids. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -774,7 +858,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00311">311</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>

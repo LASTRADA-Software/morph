@@ -132,11 +132,15 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One line to show.  <a href="../../d5/de2/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Entry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:DraftProposal" id="r_DraftProposal"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html">DraftProposal</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A draft the server accepted, and where the turn that proposed it was started.  <a href="../../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html#details">More...</a><br /></td></tr>
+<tr class="memitem:Refused" id="r_Refused"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html">Refused</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A message the server refused, so whoever took it from the person can give it back.  <a href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a4c445e46859b942fce2264933c5cf2cd" id="r_a4c445e46859b942fce2264933c5cf2cd"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a4c445e46859b942fce2264933c5cf2cd">ChatClient</a> (<a class="el" href="../../dd/d56/service__client_8hpp.html#a96f7e4884f3c2bd61741d715df661bf2">Exchange</a> exchange, std::function&lt; <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">session::Context</a>()&gt; session, std::function&lt; void()&gt; changed)</td></tr>
 <tr class="memdesc:a4c445e46859b942fce2264933c5cf2cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">A client over <code class="param">exchange</code>.  <br /></td></tr>
+<tr class="memitem:ae35202b1dae670be57955e5ce43cf2e3" id="r_ae35202b1dae670be57955e5ce43cf2e3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae35202b1dae670be57955e5ce43cf2e3">onUndelivered</a> (std::function&lt; std::string()&gt; worded)</td></tr>
+<tr class="memdesc:ae35202b1dae670be57955e5ce43cf2e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the sentence shown for a request that never got an answer, in the application's language; without it the exchange's own is shown.  <br /></td></tr>
 <tr class="memitem:ad9a826d65dcfdc4dfaee6ebfe6d580b2" id="r_ad9a826d65dcfdc4dfaee6ebfe6d580b2"><td class="memItemLeft"><a id="ad9a826d65dcfdc4dfaee6ebfe6d580b2" name="ad9a826d65dcfdc4dfaee6ebfe6d580b2"></a>
 &#160;</td><td class="memItemRight"><b>ChatClient</b> (ChatClient const &amp;)=delete</td></tr>
 <tr class="memitem:a6a6f0f4643b052932fef0b769ad517ea" id="r_a6a6f0f4643b052932fef0b769ad517ea"><td class="memItemLeft"><a id="a6a6f0f4643b052932fef0b769ad517ea" name="a6a6f0f4643b052932fef0b769ad517ea"></a>
@@ -149,6 +153,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a013ef6aaaf9df7d7a7238db1a046100c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks whether this server offers this principal a chat, and dictation, which <span class="tt"><a class="el" href="#a168e9c0ed5215fea89a00af4caef1dc4" title="Whether the last probe found a chat.">available</a></span> and <span class="tt"><a class="el" href="#a91cdf503dd21b1e84c644c9abb4b221d" title="The dictation the last probe found offered.">dictation</a></span> then answer.  <br /></td></tr>
 <tr class="memitem:a168e9c0ed5215fea89a00af4caef1dc4" id="r_a168e9c0ed5215fea89a00af4caef1dc4"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a168e9c0ed5215fea89a00af4caef1dc4">available</a> () const noexcept</td></tr>
 <tr class="memdesc:a168e9c0ed5215fea89a00af4caef1dc4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the last probe found a chat.  <br /></td></tr>
+<tr class="memitem:a1e88ded21964f1aee42e302e406dbeb1" id="r_a1e88ded21964f1aee42e302e406dbeb1"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a1e88ded21964f1aee42e302e406dbeb1">maxDraftBytes</a> () const noexcept</td></tr>
+<tr class="memdesc:a1e88ded21964f1aee42e302e406dbeb1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest draft the server takes with a message, from the last probe's answer.  <br /></td></tr>
+<tr class="memitem:a2a44b6f3f521be1076b0e841f289d31d" id="r_a2a44b6f3f521be1076b0e841f289d31d"><td class="memItemLeft"><a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html">Refused</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a2a44b6f3f521be1076b0e841f289d31d">lastRefused</a> () const noexcept</td></tr>
+<tr class="memdesc:a2a44b6f3f521be1076b0e841f289d31d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last message no turn was started for.  <br /></td></tr>
+<tr class="memitem:ad09be6187cf1038ee9e749e53aea791c" id="r_ad09be6187cf1038ee9e749e53aea791c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad09be6187cf1038ee9e749e53aea791c">onConnection</a> (std::function&lt; std::uint64_t()&gt; connection)</td></tr>
+<tr class="memdesc:ad09be6187cf1038ee9e749e53aea791c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the client which connection it is on, so a reconnect ends only what ran on an earlier one: a message sent while there was no connection is sent, and may be answered, before the reconnect is heard.  <br /></td></tr>
 <tr class="memitem:a91cdf503dd21b1e84c644c9abb4b221d" id="r_a91cdf503dd21b1e84c644c9abb4b221d"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html">DictationLimits</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a91cdf503dd21b1e84c644c9abb4b221d">dictation</a> () const noexcept</td></tr>
 <tr class="memdesc:a91cdf503dd21b1e84c644c9abb4b221d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dictation the last probe found offered.  <br /></td></tr>
 <tr class="memitem:a7defd0ab2bc1402114883df3430f9930" id="r_a7defd0ab2bc1402114883df3430f9930"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7defd0ab2bc1402114883df3430f9930">transcribe</a> (std::string wav, std::optional&lt; std::string &gt; language, std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt; done)</td></tr>
@@ -158,13 +168,15 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ad2f1e1fdbf13434b379b46130158638a" id="r_ad2f1e1fdbf13434b379b46130158638a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad2f1e1fdbf13434b379b46130158638a">onDraft</a> (std::function&lt; void(<a class="el" href="../../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html">DraftProposal</a> const &amp;)&gt; handler)</td></tr>
 <tr class="memdesc:ad2f1e1fdbf13434b379b46130158638a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what receives a draft the server accepted. Called on the owner, once per distinct document of a turn, from an event or from the state read; whichever carries it first.  <br /></td></tr>
 <tr class="memitem:ad6e2a1b18275ee4536c2188b8437dfec" id="r_ad6e2a1b18275ee4536c2188b8437dfec"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad6e2a1b18275ee4536c2188b8437dfec">send</a> (<a class="el" href="../../d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html">TurnRequest</a> const &amp;request, std::uint64_t origin=0)</td></tr>
-<tr class="memdesc:ad6e2a1b18275ee4536c2188b8437dfec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a turn, and selects its conversation. Refused locally while a turn runs, as the server would.  <br /></td></tr>
+<tr class="memdesc:ad6e2a1b18275ee4536c2188b8437dfec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a turn, and selects its conversation. <a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html" title="A message the server refused, so whoever took it from the person can give it back.">Refused</a> locally while a turn runs, as the server would.  <br /></td></tr>
 <tr class="memitem:ac0aa0145cf2c56293d9494020fcb5dad" id="r_ac0aa0145cf2c56293d9494020fcb5dad"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac0aa0145cf2c56293d9494020fcb5dad">cancel</a> ()</td></tr>
 <tr class="memdesc:ac0aa0145cf2c56293d9494020fcb5dad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks the server to stop the running turn.  <br /></td></tr>
 <tr class="memitem:a419a4fa8e89023a6097d289b8b080b0a" id="r_a419a4fa8e89023a6097d289b8b080b0a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a419a4fa8e89023a6097d289b8b080b0a">forget</a> ()</td></tr>
 <tr class="memdesc:a419a4fa8e89023a6097d289b8b080b0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets what this client was showing, without asking the server: its conversations, its running turn and its dictation. Its conversations are filed by screen and record, not by person, so a change of session forgets them whatever the server offers.  <br /></td></tr>
 <tr class="memitem:a5da4f6ce56ca33cafe23491511bb8155" id="r_a5da4f6ce56ca33cafe23491511bb8155"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5da4f6ce56ca33cafe23491511bb8155">end</a> (std::function&lt; void()&gt; done)</td></tr>
 <tr class="memdesc:a5da4f6ce56ca33cafe23491511bb8155"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the chat: the server stops this connection's turn and drops the principal's conversations, and this client forgets what it was showing. Sent ahead of a sign-out, while the session still proves who is asking.  <br /></td></tr>
+<tr class="memitem:aa2c9266d0ab0300d0d8d375376059177" id="r_aa2c9266d0ab0300d0d8d375376059177"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa2c9266d0ab0300d0d8d375376059177">handOver</a> ()</td></tr>
+<tr class="memdesc:aa2c9266d0ab0300d0d8d375376059177"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands the chat to another session on the same connection: ends what runs on the server under the session before, whose turn and dictation the next one could neither see nor stop, and forgets the conversations.  <br /></td></tr>
 <tr class="memitem:acaa663c883d4af787d19fe19b3ac7761" id="r_acaa663c883d4af787d19fe19b3ac7761"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#acaa663c883d4af787d19fe19b3ac7761">selectConversation</a> (std::string screenId, std::string identity)</td></tr>
 <tr class="memdesc:acaa663c883d4af787d19fe19b3ac7761"><td class="mdescLeft">&#160;</td><td class="mdescRight">Selects which conversation <span class="tt"><a class="el" href="#aeeb74d644d313d58ad01ce195f351b90" title="What the selected conversation shows.">entries</a></span> shows.  <br /></td></tr>
 <tr class="memitem:a2056e37bf110dcd7792d46b45f02a7e9" id="r_a2056e37bf110dcd7792d46b45f02a7e9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2056e37bf110dcd7792d46b45f02a7e9">deliverEvent</a> (<a class="el" href="../../d7/db7/structmorph_1_1wire_1_1EventBody.html">wire::EventBody</a> const &amp;event)</td></tr>
@@ -181,7 +193,7 @@ Public Member Functions</h2></td></tr>
 <p>Events are hints and the server's <span class="tt"><a class="el" href="../../d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html" title="A turn&#39;s state as the server holds it, which outranks any event.">TurnState</a></span> is the record: the client reads it when a turn starts, when an event says one ended, and on <span class="tt">resync</span>, and what it reads replaces what events built. What it shows lasts the session, and only for display. The server keeps the conversation itself.</p>
 <p>Everything runs on the owner: every call, and the exchange's replies. A turn belongs to the conversation it started in, so switching conversations does not move it. Neither copyable nor movable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00038">38</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00041">41</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a4c445e46859b942fce2264933c5cf2cd" name="a4c445e46859b942fce2264933c5cf2cd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4c445e46859b942fce2264933c5cf2cd">&#9670;&#160;</a></span>ChatClient()</h2>
@@ -225,11 +237,46 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="ae35202b1dae670be57955e5ce43cf2e3" name="ae35202b1dae670be57955e5ce43cf2e3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae35202b1dae670be57955e5ce43cf2e3">&#9670;&#160;</a></span>onUndelivered()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::chat::ChatClient::onUndelivered </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; std::string()&gt;</td>          <td class="paramname"><span class="paramname"><em>worded</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets the sentence shown for a request that never got an answer, in the application's language; without it the exchange's own is shown. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">worded</td><td>Makes the sentence; read at each failure. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a013ef6aaaf9df7d7a7238db1a046100c" name="a013ef6aaaf9df7d7a7238db1a046100c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a013ef6aaaf9df7d7a7238db1a046100c">&#9670;&#160;</a></span>probe()</h2>
 
@@ -255,7 +302,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Asks whether this server offers this principal a chat, and dictation, which <span class="tt"><a class="el" href="#a168e9c0ed5215fea89a00af4caef1dc4" title="Whether the last probe found a chat.">available</a></span> and <span class="tt"><a class="el" href="#a91cdf503dd21b1e84c644c9abb4b221d" title="The dictation the last probe found offered.">dictation</a></span> then answer. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -285,7 +332,102 @@ Public Member Functions</h2></td></tr>
 <p>Whether the last probe found a chat. </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether it did. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00110">110</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1e88ded21964f1aee42e302e406dbeb1" name="a1e88ded21964f1aee42e302e406dbeb1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1e88ded21964f1aee42e302e406dbeb1">&#9670;&#160;</a></span>maxDraftBytes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::chat::ChatClient::maxDraftBytes </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The longest draft the server takes with a message, from the last probe's answer. </p>
+<dl class="section return"><dt>Returns</dt><dd>The bytes; the default limit until a probe answered. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2a44b6f3f521be1076b0e841f289d31d" name="a2a44b6f3f521be1076b0e841f289d31d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a44b6f3f521be1076b0e841f289d31d">&#9670;&#160;</a></span>lastRefused()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html">Refused</a> const  &amp; morph::ui::chat::ChatClient::lastRefused </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The last message no turn was started for. </p>
+<dl class="section return"><dt>Returns</dt><dd>It; <span class="tt">seq</span> 0 while there is none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad09be6187cf1038ee9e749e53aea791c" name="ad09be6187cf1038ee9e749e53aea791c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad09be6187cf1038ee9e749e53aea791c">&#9670;&#160;</a></span>onConnection()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::chat::ChatClient::onConnection </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; std::uint64_t()&gt;</td>          <td class="paramname"><span class="paramname"><em>connection</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Tells the client which connection it is on, so a reconnect ends only what ran on an earlier one: a message sent while there was no connection is sent, and may be answered, before the reconnect is heard. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">connection</td><td>Counts the connections; empty for a client that hears of every reconnect at once. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -315,7 +457,7 @@ Public Member Functions</h2></td></tr>
 <p>The dictation the last probe found offered. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its bounds, or nothing when the server offers none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00102">102</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00135">135</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -361,7 +503,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -396,7 +538,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00166">166</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -431,7 +573,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00175">175</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -462,7 +604,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Starts a turn, and selects its conversation. Refused locally while a turn runs, as the server would. </p>
+<p>Starts a turn, and selects its conversation. <a class="el" href="../../d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html" title="A message the server refused, so whoever took it from the person can give it back.">Refused</a> locally while a turn runs, as the server would. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">request</td><td>What the person said, and where they are. </td></tr>
@@ -471,7 +613,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -500,7 +642,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Asks the server to stop the running turn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -529,7 +671,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Forgets what this client was showing, without asking the server: its conversations, its running turn and its dictation. Its conversations are filed by screen and record, not by person, so a change of session forgets them whatever the server offers. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -564,7 +706,36 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa2c9266d0ab0300d0d8d375376059177" name="aa2c9266d0ab0300d0d8d375376059177"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa2c9266d0ab0300d0d8d375376059177">&#9670;&#160;</a></span>handOver()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::chat::ChatClient::handOver </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Hands the chat to another session on the same connection: ends what runs on the server under the session before, whose turn and dictation the next one could neither see nor stop, and forgets the conversations. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -604,7 +775,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -639,7 +810,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -668,7 +839,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Tells the client its connection was replaced. A running turn ended with the old connection, since a new one has new instance ids; what was shown stays, and the conversation goes on from the next turn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00301">301</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -698,7 +869,7 @@ Public Member Functions</h2></td></tr>
 <p>What the selected conversation shows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its entries, oldest first. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>
@@ -728,7 +899,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a turn is running, in any conversation. </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether one is. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/dfe/client_8hpp_source.html#l00326">326</a> of file <a class="el" href="../../d2/dfe/client_8hpp_source.html">client.hpp</a>.</p>
 
 </div>
 </div>

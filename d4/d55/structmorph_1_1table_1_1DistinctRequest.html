@@ -139,8 +139,12 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a20a5c664ba1574d835dffa9819e36f5c"><td class="mdescLeft">&#160;</td><td class="mdescRight">In place of <span class="tt"><a class="el" href="#ad2201f98b97b491de7a08b890cfff8b3" title="The column whose values are listed.">column</a></span>: a declared group's id, for values pooled over its columns.  <br /></td></tr>
 <tr class="memitem:a52a1f30f5c3b92d7a8476bb9b2ee78dd" id="r_a52a1f30f5c3b92d7a8476bb9b2ee78dd"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a52a1f30f5c3b92d7a8476bb9b2ee78dd">search</a></td></tr>
 <tr class="memdesc:a52a1f30f5c3b92d7a8476bb9b2ee78dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Narrows to values whose text contains this, both folded; empty for all.  <br /></td></tr>
+<tr class="memitem:a349c843b1a12796f7b07cf6b3cd22d1d" id="r_a349c843b1a12796f7b07cf6b3cd22d1d"><td class="memItemLeft">std::optional&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a349c843b1a12796f7b07cf6b3cd22d1d">also</a></td></tr>
+<tr class="memdesc:a349c843b1a12796f7b07cf6b3cd22d1d"><td class="mdescLeft">&#160;</td><td class="mdescRight">With <span class="tt"><a class="el" href="#a52a1f30f5c3b92d7a8476bb9b2ee78dd" title="Narrows to values whose text contains this, both folded; empty for all.">search</a></span>: the operands of values it finds whatever their text, such as those a client shows under a label that contains it. Bounded by <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html#ac4b9205cd750608c8c887ff1f1c82fb5" title="Members of one oneOf entry.">QueryLimits::maxSetValues</a></span>.  <br /></td></tr>
 <tr class="memitem:a920eb84d0f0341d21a08a1e20fe37e6a" id="r_a920eb84d0f0341d21a08a1e20fe37e6a"><td class="memItemLeft"><a class="el" href="../../dd/def/query_8hpp.html#abc12c1aa454aa28c9f55398174304973">DateBucket</a>&#160;</td><td class="memItemRight"><a class="el" href="#a920eb84d0f0341d21a08a1e20fe37e6a">bucket</a> = <a class="el" href="../../dd/def/query_8hpp.html#abc12c1aa454aa28c9f55398174304973a689202409e48743b914713f96d93947c">DateBucket::Value</a></td></tr>
 <tr class="memdesc:a920eb84d0f0341d21a08a1e20fe37e6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">For <span class="tt">Date</span> and <span class="tt">DateTime</span>: <span class="tt">Value</span>, or the bucket to count by.  <br /></td></tr>
+<tr class="memitem:ae54b17d4bdb0de708073d3b8509ad41f" id="r_ae54b17d4bdb0de708073d3b8509ad41f"><td class="memItemLeft">std::optional&lt; std::int32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae54b17d4bdb0de708073d3b8509ad41f">utcOffsetMinutes</a></td></tr>
+<tr class="memdesc:ae54b17d4bdb0de708073d3b8509ad41f"><td class="mdescLeft">&#160;</td><td class="mdescRight">For a bucket of a <span class="tt">DateTime</span> column: the display zone, in minutes east of UTC, whose days, months and years are counted; absent for UTC. A bucket's operand is the zone's first and last instant of it, in UTC. At most a day either way, else the request is refused.  <br /></td></tr>
 <tr class="memitem:a245066bae826d0ecacb7dc7574d9fdf7" id="r_a245066bae826d0ecacb7dc7574d9fdf7"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a245066bae826d0ecacb7dc7574d9fdf7">offset</a> = 0</td></tr>
 <tr class="memdesc:a245066bae826d0ecacb7dc7574d9fdf7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The first value of the reply, in the list's order.  <br /></td></tr>
 <tr class="memitem:af05785f3e17248c1ef7cc1d6b45223cd" id="r_af05785f3e17248c1ef7cc1d6b45223cd"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#af05785f3e17248c1ef7cc1d6b45223cd">limit</a> = 200</td></tr>
@@ -240,6 +244,24 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a349c843b1a12796f7b07cf6b3cd22d1d" name="a349c843b1a12796f7b07cf6b3cd22d1d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a349c843b1a12796f7b07cf6b3cd22d1d">&#9670;&#160;</a></span>also</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::vector&lt;std::string&gt; &gt; morph::table::DistinctRequest::also</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>With <span class="tt"><a class="el" href="#a52a1f30f5c3b92d7a8476bb9b2ee78dd" title="Narrows to values whose text contains this, both folded; empty for all.">search</a></span>: the operands of values it finds whatever their text, such as those a client shows under a label that contains it. Bounded by <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html#ac4b9205cd750608c8c887ff1f1c82fb5" title="Members of one oneOf entry.">QueryLimits::maxSetValues</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a920eb84d0f0341d21a08a1e20fe37e6a" name="a920eb84d0f0341d21a08a1e20fe37e6a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a920eb84d0f0341d21a08a1e20fe37e6a">&#9670;&#160;</a></span>bucket</h2>
 
@@ -254,7 +276,25 @@ Public Attributes</h2></td></tr>
 
 <p>For <span class="tt">Date</span> and <span class="tt">DateTime</span>: <span class="tt">Value</span>, or the bucket to count by. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae54b17d4bdb0de708073d3b8509ad41f" name="ae54b17d4bdb0de708073d3b8509ad41f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae54b17d4bdb0de708073d3b8509ad41f">&#9670;&#160;</a></span>utcOffsetMinutes</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::int32_t&gt; morph::table::DistinctRequest::utcOffsetMinutes</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>For a bucket of a <span class="tt">DateTime</span> column: the display zone, in minutes east of UTC, whose days, months and years are counted; absent for UTC. A bucket's operand is the zone's first and last instant of it, in UTC. At most a day either way, else the request is refused. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +312,7 @@ Public Attributes</h2></td></tr>
 
 <p>The first value of the reply, in the list's order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +330,7 @@ Public Attributes</h2></td></tr>
 
 <p>Values wanted; clamped to <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html#aed1e5b87db435ac5c01c65b3bdb122a1" title="page.limit above this is clamped to it.">QueryLimits::maxLimit</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00096">96</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

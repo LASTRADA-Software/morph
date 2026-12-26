@@ -21,7 +21,8 @@ var definition__check_8hpp =
       [ "AboveMaximum", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4fa6f0f225b00de32fafd07918b39848dfa", null ],
       [ "NotAMultiple", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4faf6df5696dd250f922116af4da0f6aecb", null ],
       [ "NotAnOption", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4fa90508afc6b98f4d0a57b470d4ed70f2e", null ],
-      [ "OutOfRange", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4fa365b2699d38b61ef4b4c8a1066c8468f", null ]
+      [ "OutOfRange", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4fa365b2699d38b61ef4b4c8a1066c8468f", null ],
+      [ "RuleBroken", "d8/dba/definition__check_8hpp.html#a7dd5f511d11986b22cd7cf357e7cfe4fa545c3bcf2a5f444da92e4c255a2b2a34", null ]
     ] ],
     [ "morph::forms::valuesViolationName", "d8/dba/definition__check_8hpp.html#a2af9d4d3903134d817d160cf4a46bde8", null ],
     [ "morph::forms::definitionModel", "d8/dba/definition__check_8hpp.html#a5ea5ce28371f64d38f4c87e1c8c7e4d3", null ],

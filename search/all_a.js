@@ -20,12 +20,13 @@ var searchData=
   ['jsondecimal_17',['jsonDecimal',['../df/dca/table__rows_8hpp.html#a6d4012b8d9c9cce2ba3b7bd5d9aadc7e',1,'morph::ui::detail']]],
   ['jsonint_18',['jsonInt',['../d6/dda/value_8hpp.html#ae17a8d6aeb774cdfa58e3e892d943e4f',1,'morph::ui::detail']]],
   ['jsoninteger_19',['jsonInteger',['../df/dca/table__rows_8hpp.html#a320a2b79477766f88fd3e36efa6595e9',1,'morph::ui::detail']]],
-  ['jsonstring_20',['jsonString',['../d6/da7/shell__parts_8hpp.html#a10cbba618cffee875554de155fa23aa1',1,'morph::ui::detail']]],
-  ['jsontextvalue_21',['jsonTextValue',['../db/d42/interpreter_8hpp.html#a947da57a07ea4e8b7ce4adac1588dee4',1,'morph::ui::detail']]],
-  ['jsontype_22',['jsonType',['../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a63fa87e66ac01e645662124dd66678ca',1,'morph::forms::FieldSpec']]],
-  ['jsonvote_23',['JsonVote',['../df/dca/table__rows_8hpp.html#aae650d1868d3288e3ccba0cf60a4640b',1,'morph::ui::detail']]],
-  ['jsonvoteof_24',['jsonVoteOf',['../df/dca/table__rows_8hpp.html#a04a3adf6312df0ee351a5b1f9826ea60',1,'morph::ui::detail']]],
-  ['justify_25',['Justify',['../d9/dd9/alignment_8hpp.html#a6ab0675190c3eca7470bbdb9c73654c4',1,'morph::ui']]],
-  ['justify_26',['justify',['../d1/d7d/structmorph_1_1ui_1_1author_1_1ContainerOptions.html#ac16b631ab76472b5eb3803e81efdda28',1,'morph::ui::author::ContainerOptions::justify'],['../d2/dc4/structmorph_1_1ui_1_1author_1_1ActionBarOptions.html#aff4460f7209e0acffd21aa72c0b3d738',1,'morph::ui::author::ActionBarOptions::justify'],['../d1/d05/structmorph_1_1ui_1_1Column.html#abed9ca87522026d8aace7862496f7757',1,'morph::ui::Column::justify'],['../d7/da8/structmorph_1_1ui_1_1Row.html#a26605fdac1155e8aa5d6c536b5d9a43c',1,'morph::ui::Row::justify'],['../d6/dda/structmorph_1_1ui_1_1ActionBar.html#a65c519be52b48db25fc5421c7d306d84',1,'morph::ui::ActionBar::justify']]],
-  ['justifyname_27',['justifyName',['../d1/dc0/author_8hpp.html#aac4092d72452a9298795c8dd6d9b77f4',1,'morph::ui::author::detail']]]
+  ['jsonnesting_20',['JsonNesting',['../da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html',1,'morph::ui::detail']]],
+  ['jsonstring_21',['jsonString',['../d6/da7/shell__parts_8hpp.html#a10cbba618cffee875554de155fa23aa1',1,'morph::ui::detail']]],
+  ['jsontextvalue_22',['jsonTextValue',['../db/d42/interpreter_8hpp.html#a947da57a07ea4e8b7ce4adac1588dee4',1,'morph::ui::detail']]],
+  ['jsontype_23',['jsonType',['../d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a63fa87e66ac01e645662124dd66678ca',1,'morph::forms::FieldSpec']]],
+  ['jsonvote_24',['JsonVote',['../df/dca/table__rows_8hpp.html#aae650d1868d3288e3ccba0cf60a4640b',1,'morph::ui::detail']]],
+  ['jsonvoteof_25',['jsonVoteOf',['../df/dca/table__rows_8hpp.html#a04a3adf6312df0ee351a5b1f9826ea60',1,'morph::ui::detail']]],
+  ['justify_26',['Justify',['../d9/dd9/alignment_8hpp.html#a6ab0675190c3eca7470bbdb9c73654c4',1,'morph::ui']]],
+  ['justify_27',['justify',['../d1/d7d/structmorph_1_1ui_1_1author_1_1ContainerOptions.html#ac16b631ab76472b5eb3803e81efdda28',1,'morph::ui::author::ContainerOptions::justify'],['../d2/dc4/structmorph_1_1ui_1_1author_1_1ActionBarOptions.html#aff4460f7209e0acffd21aa72c0b3d738',1,'morph::ui::author::ActionBarOptions::justify'],['../d1/d05/structmorph_1_1ui_1_1Column.html#abed9ca87522026d8aace7862496f7757',1,'morph::ui::Column::justify'],['../d7/da8/structmorph_1_1ui_1_1Row.html#a26605fdac1155e8aa5d6c536b5d9a43c',1,'morph::ui::Row::justify'],['../d6/dda/structmorph_1_1ui_1_1ActionBar.html#a65c519be52b48db25fc5421c7d306d84',1,'morph::ui::ActionBar::justify']]],
+  ['justifyname_28',['justifyName',['../d1/dc0/author_8hpp.html#aac4092d72452a9298795c8dd6d9b77f4',1,'morph::ui::author::detail']]]
 ];

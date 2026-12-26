@@ -14,5 +14,6 @@ var searchData=
   ['tri_11',['Tri',['../d8/d26/rules_8hpp.html#a47ab229d7c8484a52f99e68d3274a865',1,'morph::forms']]],
   ['tryitkind_12',['TryItKind',['../d9/da5/explorer_8hpp.html#a6b393f9a7c4fab3681ed905652701c7d',1,'morph::ui']]],
   ['turnstatus_13',['TurnStatus',['../d8/dd1/protocol_8hpp.html#ad91478fea6e18364f199511bbb666ec7',1,'morph::ui::chat']]],
-  ['typekind_14',['TypeKind',['../d6/dda/value_8hpp.html#a27e5bbe43ff5d326e03ca9ad78d27349',1,'morph::ui']]]
+  ['typekind_14',['TypeKind',['../d6/dda/value_8hpp.html#a27e5bbe43ff5d326e03ca9ad78d27349',1,'morph::ui']]],
+  ['typing_15',['Typing',['../d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3',1,'morph::ui::GridSource']]]
 ];

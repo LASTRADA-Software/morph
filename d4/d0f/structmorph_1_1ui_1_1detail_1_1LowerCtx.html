@@ -136,11 +136,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a15959720eb8ca233bf921c07df0a22b8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The innermost boundary.  <br /></td></tr>
 <tr class="memitem:aa28d8c880b8c738eb0d1891e3d1c7419" id="r_aa28d8c880b8c738eb0d1891e3d1c7419"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#aa28d8c880b8c738eb0d1891e3d1c7419">listGap</a> = 0</td></tr>
 <tr class="memdesc:aa28d8c880b8c738eb0d1891e3d1c7419"><td class="mdescLeft">&#160;</td><td class="mdescRight">The spacing step of the vertical list whose node is being lowered; 0 where the node sits in no such list. Only a <span class="tt">switch</span> reads it, so its cases space their nodes as the list around the switch does.  <br /></td></tr>
+<tr class="memitem:ab77d58810007f3185b3a6305b7e1f432" id="r_ab77d58810007f3185b3a6305b7e1f432"><td class="memItemLeft">std::shared_ptr&lt; DetachedLower const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab77d58810007f3185b3a6305b7e1f432">latest</a> = nullptr</td></tr>
+<tr class="memdesc:ab77d58810007f3185b3a6305b7e1f432"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set for what an element keeps over a new lowering: where it was lowered last (<span class="tt"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#adfa19e6ca9b6121dca6cf22cb5c1a6e8" title="Where a grid the element keeps was lowered last, which its cells&#39; expressions are read in; null for a...">ElementState::lowered</a></span>).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Where a node is lowered: its scope, the names bound there and the boundary that owns its queries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02127">2127</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02322">2322</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="adb102588c2d12de88152feddd9113f37" name="adb102588c2d12de88152feddd9113f37"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adb102588c2d12de88152feddd9113f37">&#9670;&#160;</a></span>scope</h2>
@@ -156,7 +158,7 @@ Public Attributes</h2></td></tr>
 
 <p>The scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02129">2129</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02324">2324</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -174,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The names bound here. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02131">2131</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02326">2326</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -192,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>The innermost boundary. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02133">2133</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02328">2328</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -210,7 +212,25 @@ Public Attributes</h2></td></tr>
 
 <p>The spacing step of the vertical list whose node is being lowered; 0 where the node sits in no such list. Only a <span class="tt">switch</span> reads it, so its cases space their nodes as the list around the switch does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02136">2136</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02331">2331</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab77d58810007f3185b3a6305b7e1f432" name="ab77d58810007f3185b3a6305b7e1f432"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab77d58810007f3185b3a6305b7e1f432">&#9670;&#160;</a></span>latest</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;DetachedLower const&gt; morph::ui::detail::LowerCtx::latest = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Set for what an element keeps over a new lowering: where it was lowered last (<span class="tt"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#adfa19e6ca9b6121dca6cf22cb5c1a6e8" title="Where a grid the element keeps was lowered last, which its cells&#39; expressions are read in; null for a...">ElementState::lowered</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02333">2333</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,6 @@
 var classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore =
 [
+    [ "contains", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#aef1d1f9cba1346bc326dfa321ddcaf46", null ],
     [ "create", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a4be93cb97f3bace54976fe0868a29d41", null ],
     [ "set", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#ad95880674fa05e69390c9421db2ef6a0", null ],
     [ "setByUser", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a2f0196cab77f42edc67613a381683b51", null ],

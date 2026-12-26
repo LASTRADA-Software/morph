@@ -35,5 +35,6 @@ var classmorph_1_1ui_1_1ShellFrame =
     [ "showToast", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a55cbb1a55d1a868699f768dbbe70153c", null ],
     [ "setTours", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#ae04e7660e0d210cff9aaf2bdac5152ab", null ],
     [ "setOnTour", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a386b78dec0267401bcb51f48c74a938d", null ],
-    [ "spotlight", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a212c26812893cf8b0498069cecd55384", null ]
+    [ "spotlight", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a212c26812893cf8b0498069cecd55384", null ],
+    [ "barParts", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a09d2c8facc748600cd02718af533651d", null ]
 ];

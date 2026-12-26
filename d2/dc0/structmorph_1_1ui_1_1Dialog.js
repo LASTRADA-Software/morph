@@ -1,6 +1,7 @@
 var structmorph_1_1ui_1_1Dialog =
 [
     [ "open", "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ab0af8265f9c5578a803f70bf4d8b7b03", null ],
+    [ "opening", "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae6635d93f25642243172619b28b2f639", null ],
     [ "title", "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae697662e9219ceaff1c9c9eddb09cd58", null ],
     [ "description", "d2/dc0/structmorph_1_1ui_1_1Dialog.html#a1e9a48cad6e318f8c03409c5a7b43b50", null ],
     [ "child", "d2/dc0/structmorph_1_1ui_1_1Dialog.html#a44c363b9282c0addcb4cd40635e8d3df", null ],

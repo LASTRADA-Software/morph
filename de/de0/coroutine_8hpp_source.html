@@ -352,80 +352,85 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/de0/corouti
 <div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> Promise&gt;</div>
 <div class="foldopen" id="foldopen00224" data-start="{" data-end="}">
 <div class="line"><a id="l00224" name="l00224"></a><span class="lineno"><a class="line" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a4b2223d2445a7d8eb0ca55c1059f3d4e">  224</a></span>    <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a4b2223d2445a7d8eb0ca55c1059f3d4e">await_suspend</a>(std::coroutine_handle&lt;Promise&gt; awaiting) {</div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>        <span class="comment">// Copied before `armed` is published: from then on a stop may resume</span></div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>        <span class="comment">// the coroutine and free this awaiter with its frame.</span></div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>        <span class="keyword">auto</span> shared = _shared;</div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>        <span class="keyword">auto</span> <span class="keyword">const</span> duration = _duration;</div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>        shared-&gt;continuation = awaiting;</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>        shared-&gt;context = ::core::async::ResumeTarget::current();</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>        <span class="keywordflow">if</span> <span class="keyword">constexpr</span> (::core::async::HasStopToken&lt;Promise&gt;) {</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>            ::core::async::StopToken <span class="keyword">const</span> token = awaiting.promise().stopToken();</div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>            <span class="keywordflow">if</span> (token.stop_requested()) {</div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>                shared-&gt;outcome.store(Outcome::Cancelled);</div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>            }</div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>            <span class="keywordflow">if</span> (token.stop_possible()) {</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>                shared-&gt;stopCallback.emplace(token, OnStop{shared.get()});</div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>            }</div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>        }</div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        shared-&gt;armed.store(<span class="keyword">true</span>, std::memory_order_seq_cst);</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>        <span class="keywordflow">if</span> (shared-&gt;outcome.load(std::memory_order_seq_cst) == Outcome::Cancelled) {</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>            <span class="keywordflow">return</span> shared-&gt;claimed.exchange(<span class="keyword">true</span>, std::memory_order_acq_rel);</div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>        }</div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>        <span class="keyword">auto</span> <span class="keyword">const</span> handle = shared-&gt;scheduler-&gt;schedule(duration, [shared] {</div>
-<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>            <span class="keywordflow">if</span> (shared-&gt;decide(Outcome::Fired)) {</div>
-<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>                shared-&gt;resume();</div>
-<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>            }</div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>        });</div>
-<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>        shared-&gt;timer.store(handle);</div>
-<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>        <span class="comment">// A stop that won between arming and here found no timer to cancel.</span></div>
-<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>        <span class="keywordflow">if</span> (shared-&gt;outcome.load() == Outcome::Cancelled) {</div>
-<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>            shared-&gt;scheduler-&gt;cancel(handle);</div>
-<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>        }</div>
-<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>        <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>    }</div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>        <span class="comment">// Copied before `armed` is published: from then on a stop may resume the coroutine and free</span></div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>        <span class="comment">// this awaiter with its frame. A wait of its own each time: one that ended has its outcome.</span></div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>        <span class="keywordflow">if</span> (_shared-&gt;outcome.load() != Outcome::Pending) {</div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>            <span class="keyword">auto</span> fresh = std::make_shared&lt;Shared&gt;();</div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>            fresh-&gt;scheduler = _shared-&gt;scheduler;</div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>            _shared = std::move(fresh);</div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>        }</div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>        <span class="keyword">auto</span> shared = _shared;</div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>        <span class="keyword">auto</span> <span class="keyword">const</span> duration = _duration;</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>        shared-&gt;continuation = awaiting;</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>        shared-&gt;context = ::core::async::ResumeTarget::current();</div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>        <span class="keywordflow">if</span> <span class="keyword">constexpr</span> (::core::async::HasStopToken&lt;Promise&gt;) {</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>            ::core::async::StopToken <span class="keyword">const</span> token = awaiting.promise().stopToken();</div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>            <span class="keywordflow">if</span> (token.stop_requested()) {</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>                shared-&gt;outcome.store(Outcome::Cancelled);</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>                <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>            }</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>            <span class="keywordflow">if</span> (token.stop_possible()) {</div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>                shared-&gt;stopCallback.emplace(token, OnStop{shared.get()});</div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>            }</div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>        }</div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>        shared-&gt;armed.store(<span class="keyword">true</span>, std::memory_order_seq_cst);</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>        <span class="keywordflow">if</span> (shared-&gt;outcome.load(std::memory_order_seq_cst) == Outcome::Cancelled) {</div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>            <span class="keywordflow">return</span> shared-&gt;claimed.exchange(<span class="keyword">true</span>, std::memory_order_acq_rel);</div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>        }</div>
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>        <span class="keyword">auto</span> <span class="keyword">const</span> handle = shared-&gt;scheduler-&gt;schedule(duration, [shared] {</div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>            <span class="keywordflow">if</span> (shared-&gt;decide(Outcome::Fired)) {</div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>                shared-&gt;resume();</div>
+<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>            }</div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>        });</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>        shared-&gt;timer.store(handle);</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>        <span class="comment">// A stop that won between arming and here found no timer to cancel.</span></div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        <span class="keywordflow">if</span> (shared-&gt;outcome.load() == Outcome::Cancelled) {</div>
+<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>            shared-&gt;scheduler-&gt;cancel(handle);</div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>        }</div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>        <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>    }</div>
 </div>
-<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span><span class="comment"></span> </div>
-<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span><span class="comment">    /// @throws core::async::OperationCancelled if a stop withdrew the wait.</span></div>
-<div class="foldopen" id="foldopen00259" data-start="{" data-end="}">
-<div class="line"><a id="l00259" name="l00259"></a><span class="lineno"><a class="line" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">  259</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">await_resume</a>() {</div>
-<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>        _shared-&gt;stopCallback.reset();</div>
-<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>        <span class="keywordflow">if</span> (_shared-&gt;outcome.load() == Outcome::Cancelled) {</div>
-<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>            throw ::core::async::OperationCancelled{};</div>
-<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span>        }</div>
-<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>    }</div>
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span><span class="comment"></span> </div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span><span class="comment">    /// @throws core::async::OperationCancelled if a stop withdrew the wait.</span></div>
+<div class="foldopen" id="foldopen00264" data-start="{" data-end="}">
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno"><a class="line" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">  264</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">await_resume</a>() {</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>        _shared-&gt;stopCallback.reset();</div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>        <span class="keywordflow">if</span> (_shared-&gt;outcome.load() == Outcome::Cancelled) {</div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>            throw ::core::async::OperationCancelled{};</div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>        }</div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>    }</div>
 </div>
-<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span> </div>
-<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>    std::shared_ptr&lt;Shared&gt; _shared;</div>
-<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    std::chrono::milliseconds _duration;</div>
-<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>};</div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span> </div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span>    std::shared_ptr&lt;Shared&gt; _shared;</div>
+<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span>    std::chrono::milliseconds _duration;</div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>};</div>
 </div>
-<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span><span class="comment"></span> </div>
-<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span><span class="comment">/// @brief Suspends the awaiting coroutine for at least @p duration.</span></div>
-<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span><span class="comment">///</span></div>
-<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span><span class="comment">/// `co_await morph::async::delay(scheduler, 50ms)`. Stop-aware; see</span></div>
-<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span><span class="comment">/// `DelayAwaiter`.</span></div>
-<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span><span class="comment">/// @param scheduler The scheduler whose entry times the wait; must outlive it.</span></div>
-<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span><span class="comment">/// @param duration  How long to wait at least.</span></div>
-<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span><span class="comment">/// @return The awaiter.</span></div>
-<div class="foldopen" id="foldopen00278" data-start="{" data-end="}">
-<div class="line"><a id="l00278" name="l00278"></a><span class="lineno"><a class="line" href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">  278</a></span>[[nodiscard]] <span class="keyword">inline</span> <a class="code hl_class" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html">DelayAwaiter</a> <a class="code hl_function" href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">delay</a>(detail::TimeoutScheduler&amp; scheduler MORPH_LIFETIMEBOUND,</div>
-<div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span>                                        std::chrono::milliseconds duration) {</div>
-<div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span>    <span class="keywordflow">return</span> <a class="code hl_class" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html">DelayAwaiter</a>{scheduler, duration};</div>
-<div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span>}</div>
+<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span><span class="comment"></span> </div>
+<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span><span class="comment">/// @brief Suspends the awaiting coroutine for at least @p duration.</span></div>
+<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span><span class="comment">///</span></div>
+<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span><span class="comment">/// `co_await morph::async::delay(scheduler, 50ms)`. Stop-aware; see</span></div>
+<div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span><span class="comment">/// `DelayAwaiter`.</span></div>
+<div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span><span class="comment">/// @param scheduler The scheduler whose entry times the wait; must outlive it.</span></div>
+<div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span><span class="comment">/// @param duration  How long to wait at least.</span></div>
+<div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span><span class="comment">/// @return The awaiter.</span></div>
+<div class="foldopen" id="foldopen00283" data-start="{" data-end="}">
+<div class="line"><a id="l00283" name="l00283"></a><span class="lineno"><a class="line" href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">  283</a></span>[[nodiscard]] <span class="keyword">inline</span> <a class="code hl_class" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html">DelayAwaiter</a> <a class="code hl_function" href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">delay</a>(detail::TimeoutScheduler&amp; scheduler MORPH_LIFETIMEBOUND,</div>
+<div class="line"><a id="l00284" name="l00284"></a><span class="lineno">  284</span>                                        std::chrono::milliseconds duration) {</div>
+<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>    <span class="keywordflow">return</span> <a class="code hl_class" href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html">DelayAwaiter</a>{scheduler, duration};</div>
+<div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>}</div>
 </div>
-<div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span> </div>
-<div class="line"><a id="l00283" name="l00283"></a><span class="lineno">  283</span>}  <span class="comment">// namespace morph::async</span></div>
-<div class="ttc" id="aauthor_8hpp_html_ae069ff7eb6323663ed2d0ca9ffc0f2bc"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">morph::ui::author::self</a></div><div class="ttdeci">constexpr Self self</div><div class="ttdoc">The innermost dialog or drawer whose content holds the command list, or the screen when there is none...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01609">author.hpp:1609</a></div></div>
+<div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span> </div>
+<div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span>}  <span class="comment">// namespace morph::async</span></div>
+<div class="ttc" id="aauthor_8hpp_html_ae069ff7eb6323663ed2d0ca9ffc0f2bc"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ae069ff7eb6323663ed2d0ca9ffc0f2bc">morph::ui::author::self</a></div><div class="ttdeci">constexpr Self self</div><div class="ttdoc">The innermost dialog or drawer whose content holds the command list, or the screen when there is none...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01646">author.hpp:1646</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html">morph::async::DelayAwaiter</a></div><div class="ttdoc">The awaiter delay() returns: suspends until a TimeoutScheduler entry fires, or until a stop withdraws...</div><div class="ttdef"><b>Definition</b> <a href="#l00139">coroutine.hpp:139</a></div></div>
-<div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_a0bfa653c2445caaef6af8f0f8d821f47"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">morph::async::DelayAwaiter::await_resume</a></div><div class="ttdeci">void await_resume()</div><div class="ttdef"><b>Definition</b> <a href="#l00259">coroutine.hpp:259</a></div></div>
+<div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_a0bfa653c2445caaef6af8f0f8d821f47"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a0bfa653c2445caaef6af8f0f8d821f47">morph::async::DelayAwaiter::await_resume</a></div><div class="ttdeci">void await_resume()</div><div class="ttdef"><b>Definition</b> <a href="#l00264">coroutine.hpp:264</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_a4b2223d2445a7d8eb0ca55c1059f3d4e"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a4b2223d2445a7d8eb0ca55c1059f3d4e">morph::async::DelayAwaiter::await_suspend</a></div><div class="ttdeci">bool await_suspend(std::coroutine_handle&lt; Promise &gt; awaiting)</div><div class="ttdef"><b>Definition</b> <a href="#l00224">coroutine.hpp:224</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_a502a54189dc1c7bb9ebcafbe2d7d53e1"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#a502a54189dc1c7bb9ebcafbe2d7d53e1">morph::async::DelayAwaiter::~DelayAwaiter</a></div><div class="ttdeci">~DelayAwaiter()</div><div class="ttdoc">Withdraws the wait if the frame is destroyed while suspended.</div><div class="ttdef"><b>Definition</b> <a href="#l00202">coroutine.hpp:202</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_ab9e9f93f068acb799ed176e40a19b5ff"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#ab9e9f93f068acb799ed176e40a19b5ff">morph::async::DelayAwaiter::DelayAwaiter</a></div><div class="ttdeci">DelayAwaiter(detail::TimeoutScheduler &amp;scheduler, std::chrono::milliseconds duration)</div><div class="ttdef"><b>Definition</b> <a href="#l00196">coroutine.hpp:196</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1DelayAwaiter_html_aecc9e2a65087c9fc9d3bd8cf6b6fdec2"><div class="ttname"><a href="../../dc/d3b/classmorph_1_1async_1_1DelayAwaiter.html#aecc9e2a65087c9fc9d3bd8cf6b6fdec2">morph::async::DelayAwaiter::await_ready</a></div><div class="ttdeci">constexpr bool await_ready() const noexcept</div><div class="ttdef"><b>Definition</b> <a href="#l00217">coroutine.hpp:217</a></div></div>
 <div class="ttc" id="acompletion__awaiter_8hpp_html"><div class="ttname"><a href="../../d0/d96/completion__awaiter_8hpp.html">completion_awaiter.hpp</a></div><div class="ttdoc">The awaiter behind Completion&lt;T&gt;::operator co_await.</div></div>
-<div class="ttc" id="acoroutine_8hpp_html_a9b97fa15363e0367f889e83b17777cb9"><div class="ttname"><a href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">morph::async::delay</a></div><div class="ttdeci">DelayAwaiter delay(detail::TimeoutScheduler &amp;scheduler, std::chrono::milliseconds duration)</div><div class="ttdoc">Suspends the awaiting coroutine for at least duration.</div><div class="ttdef"><b>Definition</b> <a href="#l00278">coroutine.hpp:278</a></div></div>
+<div class="ttc" id="acoroutine_8hpp_html_a9b97fa15363e0367f889e83b17777cb9"><div class="ttname"><a href="../../de/de0/coroutine_8hpp.html#a9b97fa15363e0367f889e83b17777cb9">morph::async::delay</a></div><div class="ttdeci">DelayAwaiter delay(detail::TimeoutScheduler &amp;scheduler, std::chrono::milliseconds duration)</div><div class="ttdoc">Suspends the awaiting coroutine for at least duration.</div><div class="ttdef"><b>Definition</b> <a href="#l00283">coroutine.hpp:283</a></div></div>
 <div class="ttc" id="acoroutine_8hpp_html_af6b5841e8c8bc8b2e06b896be4540fbb"><div class="ttname"><a href="../../de/de0/coroutine_8hpp.html#af6b5841e8c8bc8b2e06b896be4540fbb">morph::async::spawn</a></div><div class="ttdeci">void spawn(::morph::exec::IExecutor &amp;executor, ::core::async::Task&lt; void &gt; task)</div><div class="ttdoc">Starts task detached, with every resumption – its first step included – posted to executor.</div><div class="ttdef"><b>Definition</b> <a href="#l00125">coroutine.hpp:125</a></div></div>
 <div class="ttc" id="astructmorph_1_1exec_1_1IExecutor_html"><div class="ttname"><a href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">morph::exec::IExecutor</a></div><div class="ttdoc">Abstract executor interface.</div><div class="ttdef"><b>Definition</b> <a href="../../d7/d76/executor_8hpp_source.html#l00123">executor.hpp:123</a></div></div>
 <div class="ttc" id="atask__handler_8hpp_html"><div class="ttname"><a href="../../d9/d37/task__handler_8hpp.html">task_handler.hpp</a></div><div class="ttdoc">What drives a model&#39;s Task handler: the driver coroutine that starts and finishes it,...</div></div>

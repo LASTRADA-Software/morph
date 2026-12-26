@@ -132,13 +132,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a073f34a1fe6e03fa2999bab0eee4cc3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row's key, unique among the grid's parts.  <br /></td></tr>
 <tr class="memitem:ad13c120e210d6b7ae54672e444a2d66b" id="r_ad13c120e210d6b7ae54672e444a2d66b"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad13c120e210d6b7ae54672e444a2d66b">label</a></td></tr>
 <tr class="memdesc:ad13c120e210d6b7ae54672e444a2d66b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row's name: what an assistive technology reads for it.  <br /></td></tr>
+<tr class="memitem:a7b07aac578b6ce00ba995540b387a11f" id="r_a7b07aac578b6ce00ba995540b387a11f"><td class="memItemLeft">std::function&lt; std::string()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7b07aac578b6ce00ba995540b387a11f">labelNow</a></td></tr>
+<tr class="memdesc:a7b07aac578b6ce00ba995540b387a11f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row's name while it follows something, such as the language; read in place of <span class="tt"><a class="el" href="#ad13c120e210d6b7ae54672e444a2d66b" title="The row&#39;s name: what an assistive technology reads for it.">label</a></span> when given. Tracked.  <br /></td></tr>
 <tr class="memitem:af19e9550490035d11b87912cd0bf3c97" id="r_af19e9550490035d11b87912cd0bf3c97"><td class="memItemLeft">std::map&lt; std::string, <a class="el" href="../../d7/d91/structmorph_1_1ui_1_1FixedCell.html">FixedCell</a>, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af19e9550490035d11b87912cd0bf3c97">cells</a></td></tr>
 <tr class="memdesc:af19e9550490035d11b87912cd0bf3c97"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row's cells, by column id; a column with no cell here shows nothing and takes no edit.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One row of a fixed grid: its key, its label and its cells by column id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00701">701</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00739">739</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a073f34a1fe6e03fa2999bab0eee4cc3f" name="a073f34a1fe6e03fa2999bab0eee4cc3f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a073f34a1fe6e03fa2999bab0eee4cc3f">&#9670;&#160;</a></span>key</h2>
@@ -154,7 +156,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row's key, unique among the grid's parts. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00703">703</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00741">741</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -172,7 +174,25 @@ Public Attributes</h2></td></tr>
 
 <p>The row's name: what an assistive technology reads for it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00705">705</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00743">743</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7b07aac578b6ce00ba995540b387a11f" name="a7b07aac578b6ce00ba995540b387a11f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7b07aac578b6ce00ba995540b387a11f">&#9670;&#160;</a></span>labelNow</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::string()&gt; morph::ui::FixedRow::labelNow</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The row's name while it follows something, such as the language; read in place of <span class="tt"><a class="el" href="#ad13c120e210d6b7ae54672e444a2d66b" title="The row&#39;s name: what an assistive technology reads for it.">label</a></span> when given. Tracked. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00746">746</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +210,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row's cells, by column id; a column with no cell here shows nothing and takes no edit. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00707">707</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00748">748</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

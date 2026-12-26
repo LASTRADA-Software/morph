@@ -176,9 +176,9 @@ Functions</h2></td></tr>
 <tr class="memitem:ab33a0e43dd7148d820d4e659b8ff2df6" id="r_ab33a0e43dd7148d820d4e659b8ff2df6"><td class="memItemLeft">MORPH_API std::optional&lt; std::int64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab33a0e43dd7148d820d4e659b8ff2df6">morph::ui::detail::filtermenu::dayOf</a> (std::string_view text)</td></tr>
 <tr class="memdesc:ab33a0e43dd7148d820d4e659b8ff2df6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The day a <span class="tt">YYYY-MM-DD</span> date, or the date part of an ISO date-time, falls on.  <br /></td></tr>
 <tr class="memitem:a1edf344b69cb70b6d6af7da6fd5ab33a" id="r_a1edf344b69cb70b6d6af7da6fd5ab33a"><td class="memItemLeft">MORPH_API std::optional&lt; std::pair&lt; std::int64_t, std::int64_t &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1edf344b69cb70b6d6af7da6fd5ab33a">morph::ui::detail::filtermenu::rangeOf</a> (std::string_view operand)</td></tr>
-<tr class="memdesc:a1edf344b69cb70b6d6af7da6fd5ab33a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date bucket's range, as days.  <br /></td></tr>
+<tr class="memdesc:a1edf344b69cb70b6d6af7da6fd5ab33a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A date bucket's range in seconds. An end written as a day alone is that day's first second, or its last at the range's end, so a stored filter of days covers a date-time column's instants.  <br /></td></tr>
 <tr class="memitem:a6e5aba96b053c5b45e69c78eec4af2e8" id="r_a6e5aba96b053c5b45e69c78eec4af2e8"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6e5aba96b053c5b45e69c78eec4af2e8">morph::ui::detail::filtermenu::rangeText</a> (std::int64_t first, std::int64_t last, bool dateTime)</td></tr>
-<tr class="memdesc:a6e5aba96b053c5b45e69c78eec4af2e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">A range of days as a date bucket's operand.  <br /></td></tr>
+<tr class="memdesc:a6e5aba96b053c5b45e69c78eec4af2e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">A range as a date bucket's operand.  <br /></td></tr>
 <tr class="memitem:aecf712f679ce7e0e26019a6c672191cb" id="r_aecf712f679ce7e0e26019a6c672191cb"><td class="memItemLeft">MORPH_API std::pair&lt; bool, bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aecf712f679ce7e0e26019a6c672191cb">morph::ui::detail::filtermenu::coverOf</a> (std::span&lt; std::string const &gt; ranges, std::string const &amp;bucket)</td></tr>
 <tr class="memdesc:aecf712f679ce7e0e26019a6c672191cb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a ticked range covers a bucket.  <br /></td></tr>
 <tr class="memitem:a09444a3a5b3d8c6af2de24f1c8bb4043" id="r_a09444a3a5b3d8c6af2de24f1c8bb4043"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a09444a3a5b3d8c6af2de24f1c8bb4043">morph::ui::detail::filtermenu::takesOperand</a> (<a class="el" href="../../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192">ConditionOp</a> op)</td></tr>
@@ -342,7 +342,7 @@ template&lt;typename Number&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether the slice starts with a number. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00177">177</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
 
 </div>
 </div>
@@ -403,14 +403,14 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>A date bucket's range, as days. </p>
+<p>A date bucket's range in seconds. An end written as a day alone is that day's first second, or its last at the range's end, so a stored filter of days covers a date-time column's instants. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">operand</td><td>The bucket's operand, <span class="tt">a..b</span>. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Its first and last day; nothing when it does not read. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Its first and last second since 1970-01-01T00:00:00Z; nothing when it does not read. </dd></dl>
 
 </div>
 </div>
@@ -446,12 +446,12 @@ template&lt;typename Number&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>A range of days as a date bucket's operand. </p>
+<p>A range as a date bucket's operand. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">first</td><td>Its first day. </td></tr>
-    <tr><td class="paramname">last</td><td>Its last day. </td></tr>
-    <tr><td class="paramname">dateTime</td><td>Whether the column holds date-times: its ends are <span class="tt">YYYY-MM-DDT00:00:00Z</span> and <span class="tt">…T23:59:59Z</span>. </td></tr>
+    <tr><td class="paramname">first</td><td>Its first second. </td></tr>
+    <tr><td class="paramname">last</td><td>Its last second. </td></tr>
+    <tr><td class="paramname">dateTime</td><td>Whether the column holds date-times: its ends are instants, <span class="tt">YYYY-MM-DDTHH:MM:SSZ</span>, and else days. </td></tr>
   </table>
   </dd>
 </dl>
@@ -530,7 +530,7 @@ template&lt;typename Number&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> for <span class="tt">is empty</span> and <span class="tt">is not empty</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00205">205</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
 
 </div>
 </div>
@@ -599,7 +599,7 @@ template&lt;typename Number&gt; </div>
 <p>The ranges are sorted by their first end; one inside another adds nothing, and two that touch (the next begins the day after the previous ends, or the second after on a date-time column) or overlap become one. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">ticked</td><td>The ticked buckets' operands, <span class="tt">a..b</span>, in any order. </td></tr>
-    <tr><td class="paramname">dateTime</td><td>Whether the column holds date-times: its ends are <span class="tt">YYYY-MM-DDT00:00:00Z</span> and <span class="tt">…T23:59:59Z</span>. </td></tr>
+    <tr><td class="paramname">dateTime</td><td>Whether the column holds date-times: its ends are instants, <span class="tt">YYYY-MM-DDTHH:MM:SSZ</span>. </td></tr>
   </table>
   </dd>
 </dl>

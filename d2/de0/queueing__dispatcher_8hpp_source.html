@@ -383,20 +383,23 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/de0/queuein
 <div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>            <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
 <div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>        } <span class="keywordflow">catch</span> (backend::DisconnectedError <span class="keyword">const</span>&amp;) {</div>
 <div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>            <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>        } <span class="keywordflow">catch</span> (...) {</div>
-<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>            <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>        }</div>
-<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>    }</div>
-<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span> </div>
-<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>    Dispatcher* _inner;</div>
-<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>    std::shared_ptr&lt;State&gt; _state;</div>
-<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>};</div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span>        } <span class="keywordflow">catch</span> (wire::NotRunError <span class="keyword">const</span>&amp;) {</div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>            <span class="comment">// The server was reached and ran nothing: it is as good as unreachable for this call.</span></div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>            <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span>        } <span class="keywordflow">catch</span> (...) {</div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span>            <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>        }</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>    }</div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span> </div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>    Dispatcher* _inner;</div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    std::shared_ptr&lt;State&gt; _state;</div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>};</div>
 </div>
-<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span> </div>
-<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>}  <span class="comment">// namespace morph::ui</span></div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span> </div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>}  <span class="comment">// namespace morph::ui</span></div>
 <div class="ttc" id="aaction__refusal_8hpp_html"><div class="ttname"><a href="../../d3/da5/action__refusal_8hpp.html">action_refusal.hpp</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1Completion_1_1Promise_html"><div class="ttname"><a href="../../d7/d95/classmorph_1_1async_1_1Completion_1_1Promise.html">morph::async::Completion::Promise</a></div><div class="ttdoc">Producer-side handle paired with a Completion&lt;T&gt; by makeSettleable().</div><div class="ttdef"><b>Definition</b> <a href="../../d1/d76/completion_8hpp_source.html#l00684">completion.hpp:684</a></div></div>
-<div class="ttc" id="aclassmorph_1_1ui_1_1ModelChannel_html"><div class="ttname"><a href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">morph::ui::ModelChannel</a></div><div class="ttdoc">One bound model alias: the instance a document&#39;s alias names, and the calls made through it.</div><div class="ttdef"><b>Definition</b> <a href="../../db/d42/interpreter_8hpp_source.html#l00127">interpreter.hpp:127</a></div></div>
+<div class="ttc" id="aclassmorph_1_1ui_1_1ModelChannel_html"><div class="ttname"><a href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">morph::ui::ModelChannel</a></div><div class="ttdoc">One bound model alias: the instance a document&#39;s alias names, and the calls made through it.</div><div class="ttdef"><b>Definition</b> <a href="../../db/d42/interpreter_8hpp_source.html#l00129">interpreter.hpp:129</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1QueueingDispatcher_html_a9264e8a16ec67f36330883f6b031bfd7"><div class="ttname"><a href="../../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#a9264e8a16ec67f36330883f6b031bfd7">morph::ui::QueueingDispatcher::setOnHeld</a></div><div class="ttdeci">void setOnHeld(std::function&lt; void(std::size_t)&gt; observer)</div><div class="ttdoc">Called with the held count whenever it changes, such as for a &quot;waiting to send&quot; indicator.</div><div class="ttdef"><b>Definition</b> <a href="#l00090">queueing_dispatcher.hpp:90</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1QueueingDispatcher_html_a929059a2e9ada890ae15707756e71386"><div class="ttname"><a href="../../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#a929059a2e9ada890ae15707756e71386">morph::ui::QueueingDispatcher::replay</a></div><div class="ttdeci">void replay()</div><div class="ttdoc">Re-sends the held calls, oldest first, one at a time; each caller&#39;s completion settles with its repla...</div><div class="ttdef"><b>Definition</b> <a href="#l00073">queueing_dispatcher.hpp:73</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1QueueingDispatcher_html_aa16caf2cef35aeba99f5c506e909a099"><div class="ttname"><a href="../../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#aa16caf2cef35aeba99f5c506e909a099">morph::ui::QueueingDispatcher::bind</a></div><div class="ttdeci">std::shared_ptr&lt; ModelChannel &gt; bind(std::string const &amp;typeId, bridge::BindSharing sharing, std::string const &amp;instanceKey) override</div><div class="ttdoc">Binds through the wrapped dispatcher.</div><div class="ttdef"><b>Definition</b> <a href="#l00065">queueing_dispatcher.hpp:65</a></div></div>

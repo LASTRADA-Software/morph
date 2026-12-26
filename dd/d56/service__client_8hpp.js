@@ -12,5 +12,6 @@ var service__client_8hpp =
     [ "morph::ui::exchangeOver", "dd/d56/service__client_8hpp.html#a908cb58903fb9fcc97a22a96c0a2a384", null ],
     [ "morph::ui::evaluationValue", "dd/d56/service__client_8hpp.html#a4b1f32e04122b75e73d3ff60a88f26bd", null ],
     [ "morph::ui::evaluatorOver", "dd/d56/service__client_8hpp.html#aaef073f998e6c0c1525329ae8214e41b", null ],
-    [ "morph::ui::watcherOver", "dd/d56/service__client_8hpp.html#a4d3b7f4a8c3c2b3542f543860d56f98f", null ]
+    [ "morph::ui::watcherOver", "dd/d56/service__client_8hpp.html#a4d3b7f4a8c3c2b3542f543860d56f98f", null ],
+    [ "morph::ui::kUndelivered", "dd/d56/service__client_8hpp.html#ab907b817a96357e200829490f3ddbedb", null ]
 ];

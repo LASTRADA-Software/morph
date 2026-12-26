@@ -148,8 +148,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a589efe67975370d9e38f564a20b53324"><td class="mdescLeft">&#160;</td><td class="mdescRight">The node.  <br /></td></tr>
 <tr class="memitem:aad6bb9589f1391ef520d88245cb5405d" id="r_aad6bb9589f1391ef520d88245cb5405d"><td class="memItemLeft"><a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> *&#160;</td><td class="memItemRight"><a class="el" href="#aad6bb9589f1391ef520d88245cb5405d">scope</a> = nullptr</td></tr>
 <tr class="memdesc:aad6bb9589f1391ef520d88245cb5405d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The scope that declares it.  <br /></td></tr>
-<tr class="memitem:a278b6bb20b0f0431db4f6df0b1b2ff4d" id="r_a278b6bb20b0f0431db4f6df0b1b2ff4d"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const  * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a278b6bb20b0f0431db4f6df0b1b2ff4d">hiders</a></td></tr>
-<tr class="memdesc:a278b6bb20b0f0431db4f6df0b1b2ff4d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The nodes enclosing it in its scope that have a <span class="tt">visible</span>, outermost first: it is hidden while any of them is.  <br /></td></tr>
+<tr class="memitem:acf2f07efe057ad91beb057c3ab9abf10" id="r_acf2f07efe057ad91beb057c3ab9abf10"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider.html">Hider</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf2f07efe057ad91beb057c3ab9abf10">hiders</a></td></tr>
+<tr class="memdesc:acf2f07efe057ad91beb057c3ab9abf10"><td class="mdescLeft">&#160;</td><td class="mdescRight">What encloses it in its scope and may hide it, outermost first: it is hidden while any of them hides it.  <br /></td></tr>
 <tr class="memitem:a0495623e28b252d69995ce0db3f69f41" id="r_a0495623e28b252d69995ce0db3f69f41"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0495623e28b252d69995ce0db3f69f41">draft</a></td></tr>
 <tr class="memdesc:a0495623e28b252d69995ce0db3f69f41"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the user is editing: a text input's text, a checkbox's state, a select's key, a slider's number, a date-time input's timestamp.  <br /></td></tr>
 <tr class="memitem:a9f091114b68ee9792752fd4747842681" id="r_a9f091114b68ee9792752fd4747842681"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9f091114b68ee9792752fd4747842681">committed</a></td></tr>
@@ -158,10 +158,14 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a5497148404d6652cd6b9976c5c2e46ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the user changed the draft since it last followed the bound value.  <br /></td></tr>
 <tr class="memitem:af2af21f4c395c620210b2eab7a24c9ce" id="r_af2af21f4c395c620210b2eab7a24c9ce"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af2af21f4c395c620210b2eab7a24c9ce">touched</a></td></tr>
 <tr class="memdesc:af2af21f4c395c620210b2eab7a24c9ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it has been committed at least once (Enter or focus leaving after an edit).  <br /></td></tr>
+<tr class="memitem:ab64437fee5f82564b97e1f2820bbddcd" id="r_ab64437fee5f82564b97e1f2820bbddcd"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../de/df1/classmorph_1_1reactive_1_1Scope.html">reactive::Scope</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab64437fee5f82564b97e1f2820bbddcd">events</a></td></tr>
+<tr class="memdesc:ab64437fee5f82564b97e1f2820bbddcd"><td class="mdescLeft">&#160;</td><td class="mdescRight">A form's <span class="tt">onSubmit</span>, <span class="tt">onSuccess</span> and <span class="tt">onError</span> effects, made anew at each lowering of the form.  <br /></td></tr>
 <tr class="memitem:aadd36dae8eb50fa7421aa5702fb4b4fe" id="r_aadd36dae8eb50fa7421aa5702fb4b4fe"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aadd36dae8eb50fa7421aa5702fb4b4fe">focused</a></td></tr>
 <tr class="memdesc:aadd36dae8eb50fa7421aa5702fb4b4fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it has keyboard focus. The view tree reports no focus, so it stays false.  <br /></td></tr>
 <tr class="memitem:ad87d042dadc9f727e9062b781851b562" id="r_ad87d042dadc9f727e9062b781851b562"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad87d042dadc9f727e9062b781851b562">open</a></td></tr>
 <tr class="memdesc:ad87d042dadc9f727e9062b781851b562"><td class="mdescLeft">&#160;</td><td class="mdescRight">A dialog's or drawer's <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span>, set by <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> and <span class="tt">close</span>.  <br /></td></tr>
+<tr class="memitem:afeab770350bc544ee548dcc2265a3fe2" id="r_afeab770350bc544ee548dcc2265a3fe2"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; std::uint64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afeab770350bc544ee548dcc2265a3fe2">openings</a></td></tr>
+<tr class="memdesc:afeab770350bc544ee548dcc2265a3fe2"><td class="mdescLeft">&#160;</td><td class="mdescRight">How often <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> opened a dialog or drawer that was closed.  <br /></td></tr>
 <tr class="memitem:aa017ba064313e52ec7940afaaf67d9d9" id="r_aa017ba064313e52ec7940afaaf67d9d9"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa017ba064313e52ec7940afaaf67d9d9">submitted</a></td></tr>
 <tr class="memdesc:aa017ba064313e52ec7940afaaf67d9d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">A dialog's or drawer's <span class="tt"><a class="el" href="#aa017ba064313e52ec7940afaaf67d9d9" title="A dialog&#39;s or drawer&#39;s submitted.">submitted</a></span>.  <br /></td></tr>
 <tr class="memitem:af6a1d021de4e988a2f469e4f9c8252bd" id="r_af6a1d021de4e988a2f469e4f9c8252bd"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af6a1d021de4e988a2f469e4f9c8252bd">selection</a></td></tr>
@@ -180,6 +184,18 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a85894188ea7ccc42fc85b315b47f0b6b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value an expression binds (<span class="tt">value</span>, <span class="tt">checked</span>, <span class="tt">selected</span>, a table's <span class="tt"><a class="el" href="#af6a1d021de4e988a2f469e4f9c8252bd" title="A table&#39;s selected keys.">selection</a></span>); <span class="tt">nullptr</span> when the element is uncontrolled.  <br /></td></tr>
 <tr class="memitem:a9bcceb3094a1cdd51b8e99a5982e3180" id="r_a9bcceb3094a1cdd51b8e99a5982e3180"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180">errors</a> = nullptr</td></tr>
 <tr class="memdesc:a9bcceb3094a1cdd51b8e99a5982e3180"><td class="mdescLeft">&#160;</td><td class="mdescRight">What is wrong now, as a list of strings: <span class="tt">required</span> unmet, the node's <span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span>, the reply's field errors and the failing checks' messages.  <br /></td></tr>
+<tr class="memitem:a0511b6f8d8867de5e8cbe4eab1bbab3e" id="r_a0511b6f8d8867de5e8cbe4eab1bbab3e"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a0511b6f8d8867de5e8cbe4eab1bbab3e">ownErrors</a> = nullptr</td></tr>
+<tr class="memdesc:a0511b6f8d8867de5e8cbe4eab1bbab3e"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span> without those a mutation's reply gave: what keeps a dialog from its next submission, since the reply's own go only with another reply.  <br /></td></tr>
+<tr class="memitem:a91cf6abeb10d7f6bc331548298e2ee5f" id="r_a91cf6abeb10d7f6bc331548298e2ee5f"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f">visible</a> = nullptr</td></tr>
+<tr class="memdesc:a91cf6abeb10d7f6bc331548298e2ee5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.  <br /></td></tr>
+<tr class="memitem:a3fce9152a1137e361257b1d5017a9918" id="r_a3fce9152a1137e361257b1d5017a9918"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918">enabled</a> = nullptr</td></tr>
+<tr class="memdesc:a3fce9152a1137e361257b1d5017a9918"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.     <br /></td></tr>
+<tr class="memitem:a4bd6344451ceecf7da3e256732c363b4" id="r_a4bd6344451ceecf7da3e256732c363b4"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a4bd6344451ceecf7da3e256732c363b4">openNow</a> = nullptr</td></tr>
+<tr class="memdesc:a4bd6344451ceecf7da3e256732c363b4"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.     <br /></td></tr>
+<tr class="memitem:a33a1fa18da2140626bbd3db05fac3bdc" id="r_a33a1fa18da2140626bbd3db05fac3bdc"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; std::shared_ptr&lt; <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const  &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a33a1fa18da2140626bbd3db05fac3bdc">format</a></td></tr>
+<tr class="memdesc:a33a1fa18da2140626bbd3db05fac3bdc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The facts of the locale scope a table or a select is mounted in, below the scope that declares it, which its rows, options and column labels are written in; null writes them in the declaring scope's.  <br /></td></tr>
+<tr class="memitem:adfa19e6ca9b6121dca6cf22cb5c1a6e8" id="r_adfa19e6ca9b6121dca6cf22cb5c1a6e8"><td class="memItemLeft">std::shared_ptr&lt; DetachedLower &gt;&#160;</td><td class="memItemRight"><a class="el" href="#adfa19e6ca9b6121dca6cf22cb5c1a6e8">lowered</a></td></tr>
+<tr class="memdesc:adfa19e6ca9b6121dca6cf22cb5c1a6e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a grid the element keeps was lowered last, which its cells' expressions are read in; null for an element that keeps none.  <br /></td></tr>
 <tr class="memitem:a1e5d0c426d2c18cfb40a25d020127438" id="r_a1e5d0c426d2c18cfb40a25d020127438"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438">rows</a> = nullptr</td></tr>
 <tr class="memdesc:a1e5d0c426d2c18cfb40a25d020127438"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table's rows or a select's options, for its counts and <span class="tt">selectedOption</span>.  <br /></td></tr>
 <tr class="memitem:a523ca3ee06ff2a4cf7de5588367c8a13" id="r_a523ca3ee06ff2a4cf7de5588367c8a13"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; *&#160;</td><td class="memItemRight"><a class="el" href="#a523ca3ee06ff2a4cf7de5588367c8a13">sortBound</a> = nullptr</td></tr>
@@ -192,6 +208,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ad216c42aca15f1af97d8a1a4929da580"><td class="mdescLeft">&#160;</td><td class="mdescRight">A model-backed table's window over the server's pages; null for any other element.  <br /></td></tr>
 <tr class="memitem:a71536346fc591492bee40816ec25796a" id="r_a71536346fc591492bee40816ec25796a"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html">forms::FormSession</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a71536346fc591492bee40816ec25796a">form</a></td></tr>
 <tr class="memdesc:a71536346fc591492bee40816ec25796a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt"><a class="el" href="#a71536346fc591492bee40816ec25796a" title="A form&#39;s session (spec 2), made when the element is wired; null when its schema is unknown.">form</a></span>'s session (spec 2), made when the element is wired; null when its schema is unknown.  <br /></td></tr>
+<tr class="memitem:aa282375b926075b7f80d95bde0338e92" id="r_aa282375b926075b7f80d95bde0338e92"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa282375b926075b7f80d95bde0338e92">followPrefill</a></td></tr>
+<tr class="memdesc:aa282375b926075b7f80d95bde0338e92"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads the form with what its <span class="tt">prefill</span> gives now, when that changed since it was last loaded; empty for a form without one. A command that reads a form right after a <span class="tt">set</span> its prefill follows runs it first.  <br /></td></tr>
+<tr class="memitem:acf69e48b22ea26463f272db729dc7f85" id="r_acf69e48b22ea26463f272db729dc7f85"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf69e48b22ea26463f272db729dc7f85">reload</a></td></tr>
+<tr class="memdesc:acf69e48b22ea26463f272db729dc7f85"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts a form back to what its <span class="tt">prefill</span> gives now, whatever was typed; empty for a form without one.  <br /></td></tr>
 <tr class="memitem:a2386249559cbedb11911818a512e2c09" id="r_a2386249559cbedb11911818a512e2c09"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../df/d8a/classmorph_1_1forms_1_1CollectionSession.html">forms::CollectionSession</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2386249559cbedb11911818a512e2c09">collection</a></td></tr>
 <tr class="memdesc:a2386249559cbedb11911818a512e2c09"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt"><a class="el" href="#a2386249559cbedb11911818a512e2c09" title="A collection&#39;s session (spec 2), made when the element is wired; null when its view document is unkno...">collection</a></span>'s session (spec 2), made when the element is wired; null when its view document is unknown or does not build.  <br /></td></tr>
 <tr class="memitem:a61861dd646bf624c7790632dcccdd9f5" id="r_a61861dd646bf624c7790632dcccdd9f5"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d4/df2/classmorph_1_1forms_1_1WizardSession.html">forms::WizardSession</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a61861dd646bf624c7790632dcccdd9f5">wizard</a></td></tr>
@@ -208,7 +228,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An element's live values (spec 5 §6). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01527">1527</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01621">1621</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a2863b8eda54d714a0bba9197c3c86071" name="a2863b8eda54d714a0bba9197c3c86071"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2863b8eda54d714a0bba9197c3c86071">&#9670;&#160;</a></span>ElementState()</h2>
@@ -258,7 +278,7 @@ Public Attributes</h2></td></tr>
 
 <p>The node. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01540">1540</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01634">1634</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -276,25 +296,25 @@ Public Attributes</h2></td></tr>
 
 <p>The scope that declares it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01542">1542</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01636">1636</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a278b6bb20b0f0431db4f6df0b1b2ff4d" name="a278b6bb20b0f0431db4f6df0b1b2ff4d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a278b6bb20b0f0431db4f6df0b1b2ff4d">&#9670;&#160;</a></span>hiders</h2>
+<a id="acf2f07efe057ad91beb057c3ab9abf10" name="acf2f07efe057ad91beb057c3ab9abf10"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acf2f07efe057ad91beb057c3ab9abf10">&#9670;&#160;</a></span>hiders</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt;<a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const*&gt; morph::ui::detail::ElementState::hiders</td>
+          <td class="memname">std::vector&lt;<a class="el" href="../../dc/dc5/structmorph_1_1ui_1_1detail_1_1Hider.html">Hider</a>&gt; morph::ui::detail::ElementState::hiders</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>The nodes enclosing it in its scope that have a <span class="tt">visible</span>, outermost first: it is hidden while any of them is. </p>
+<p>What encloses it in its scope and may hide it, outermost first: it is hidden while any of them hides it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01545">1545</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01638">1638</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -312,7 +332,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the user is editing: a text input's text, a checkbox's state, a select's key, a slider's number, a date-time input's timestamp. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01548">1548</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01641">1641</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -330,7 +350,7 @@ Public Attributes</h2></td></tr>
 
 <p>The committed value of an input whose value no expression binds. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01550">1550</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01643">1643</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -348,7 +368,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the user changed the draft since it last followed the bound value. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01552">1552</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01645">1645</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -366,7 +386,25 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it has been committed at least once (Enter or focus leaving after an edit). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01554">1554</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01647">1647</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab64437fee5f82564b97e1f2820bbddcd" name="ab64437fee5f82564b97e1f2820bbddcd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab64437fee5f82564b97e1f2820bbddcd">&#9670;&#160;</a></span>events</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unique_ptr&lt;<a class="el" href="../../de/df1/classmorph_1_1reactive_1_1Scope.html">reactive::Scope</a>&gt; morph::ui::detail::ElementState::events</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A form's <span class="tt">onSubmit</span>, <span class="tt">onSuccess</span> and <span class="tt">onError</span> effects, made anew at each lowering of the form. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01649">1649</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +422,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it has keyboard focus. The view tree reports no focus, so it stays false. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01556">1556</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01651">1651</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -402,7 +440,25 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span>, set by <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> and <span class="tt">close</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01558">1558</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01653">1653</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afeab770350bc544ee548dcc2265a3fe2" name="afeab770350bc544ee548dcc2265a3fe2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afeab770350bc544ee548dcc2265a3fe2">&#9670;&#160;</a></span>openings</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt;std::uint64_t&gt; morph::ui::detail::ElementState::openings</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How often <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> opened a dialog or drawer that was closed. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01655">1655</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -420,7 +476,7 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's <span class="tt"><a class="el" href="#aa017ba064313e52ec7940afaaf67d9d9" title="A dialog&#39;s or drawer&#39;s submitted.">submitted</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01560">1560</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01657">1657</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -438,7 +494,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's selected keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01562">1562</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01659">1659</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -456,7 +512,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's own sort, a list of keys, while no <span class="tt"><a class="el" href="#a2f093daf50a0f2ee699368319ae7c7cf" title="A table&#39;s own sort, a list of keys, while no sort key binds one.">sort</a></span> key binds one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01564">1564</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01661">1661</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +530,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's last activated key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01566">1566</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01663">1663</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -492,7 +548,7 @@ Public Attributes</h2></td></tr>
 
 <p>Bumped when a check targeting it comes or goes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01568">1568</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01665">1665</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -510,7 +566,7 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's scope while its content is mounted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01570">1570</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01667">1667</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -528,7 +584,7 @@ Public Attributes</h2></td></tr>
 
 <p>The checks targeting it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01572">1572</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01669">1669</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -546,7 +602,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value an expression binds (<span class="tt">value</span>, <span class="tt">checked</span>, <span class="tt">selected</span>, a table's <span class="tt"><a class="el" href="#af6a1d021de4e988a2f469e4f9c8252bd" title="A table&#39;s selected keys.">selection</a></span>); <span class="tt">nullptr</span> when the element is uncontrolled. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01575">1575</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01672">1672</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -564,7 +620,115 @@ Public Attributes</h2></td></tr>
 
 <p>What is wrong now, as a list of strings: <span class="tt">required</span> unmet, the node's <span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span>, the reply's field errors and the failing checks' messages. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01578">1578</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01675">1675</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0511b6f8d8867de5e8cbe4eab1bbab3e" name="a0511b6f8d8867de5e8cbe4eab1bbab3e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0511b6f8d8867de5e8cbe4eab1bbab3e">&#9670;&#160;</a></span>ownErrors</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt;<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&gt;* morph::ui::detail::ElementState::ownErrors = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span> without those a mutation's reply gave: what keeps a dialog from its next submission, since the reply's own go only with another reply. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01678">1678</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a91cf6abeb10d7f6bc331548298e2ee5f" name="a91cf6abeb10d7f6bc331548298e2ee5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a91cf6abeb10d7f6bc331548298e2ee5f">&#9670;&#160;</a></span>visible</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt;<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&gt;* morph::ui::detail::ElementState::visible = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01681">1681</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3fce9152a1137e361257b1d5017a9918" name="a3fce9152a1137e361257b1d5017a9918"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3fce9152a1137e361257b1d5017a9918">&#9670;&#160;</a></span>enabled</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt;<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&gt;* morph::ui::detail::ElementState::enabled = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.    </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01683">1683</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4bd6344451ceecf7da3e256732c363b4" name="a4bd6344451ceecf7da3e256732c363b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4bd6344451ceecf7da3e256732c363b4">&#9670;&#160;</a></span>openNow</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt;<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&gt;* morph::ui::detail::ElementState::openNow = nullptr</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.    </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01685">1685</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a33a1fa18da2140626bbd3db05fac3bdc" name="a33a1fa18da2140626bbd3db05fac3bdc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a33a1fa18da2140626bbd3db05fac3bdc">&#9670;&#160;</a></span>format</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt;std::shared_ptr&lt;<a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const&gt; &gt; morph::ui::detail::ElementState::format</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The facts of the locale scope a table or a select is mounted in, below the scope that declares it, which its rows, options and column labels are written in; null writes them in the declaring scope's. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01688">1688</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="adfa19e6ca9b6121dca6cf22cb5c1a6e8" name="adfa19e6ca9b6121dca6cf22cb5c1a6e8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adfa19e6ca9b6121dca6cf22cb5c1a6e8">&#9670;&#160;</a></span>lowered</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;DetachedLower&gt; morph::ui::detail::ElementState::lowered</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where a grid the element keeps was lowered last, which its cells' expressions are read in; null for an element that keeps none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01691">1691</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -582,7 +746,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's rows or a select's options, for its counts and <span class="tt">selectedOption</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01580">1580</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01693">1693</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -600,7 +764,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's bound <span class="tt"><a class="el" href="#a2f093daf50a0f2ee699368319ae7c7cf" title="A table&#39;s own sort, a list of keys, while no sort key binds one.">sort</a></span>; <span class="tt">nullptr</span> while the table holds its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01582">1582</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01695">1695</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -618,7 +782,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's rows as it shows them, in its engine's order, and the page of them it shows: what every reader of the table's element values reads; <span class="tt">nullptr</span> for a table without <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01585">1585</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01698">1698</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -636,7 +800,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows a table's mount reads: a table over <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span> its <span class="tt"><a class="el" href="../../d1/d61/classmorph_1_1ui_1_1EngineRows.html" title="A table&#39;s rows over a table::Engine: every row is present.">EngineRows</a></span>, a model-backed table the rows over its window that tell the element of each change and gesture, a collection its engine's rows that tell its table of each change; null for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01589">1589</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01702">1702</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -654,7 +818,7 @@ Public Attributes</h2></td></tr>
 
 <p>A model-backed table's window over the server's pages; null for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01591">1591</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01704">1704</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -672,7 +836,43 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a71536346fc591492bee40816ec25796a" title="A form&#39;s session (spec 2), made when the element is wired; null when its schema is unknown.">form</a></span>'s session (spec 2), made when the element is wired; null when its schema is unknown. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01593">1593</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01706">1706</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa282375b926075b7f80d95bde0338e92" name="aa282375b926075b7f80d95bde0338e92"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa282375b926075b7f80d95bde0338e92">&#9670;&#160;</a></span>followPrefill</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::detail::ElementState::followPrefill</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Loads the form with what its <span class="tt">prefill</span> gives now, when that changed since it was last loaded; empty for a form without one. A command that reads a form right after a <span class="tt">set</span> its prefill follows runs it first. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01709">1709</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="acf69e48b22ea26463f272db729dc7f85" name="acf69e48b22ea26463f272db729dc7f85"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acf69e48b22ea26463f272db729dc7f85">&#9670;&#160;</a></span>reload</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::detail::ElementState::reload</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Puts a form back to what its <span class="tt">prefill</span> gives now, whatever was typed; empty for a form without one. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -690,7 +890,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a2386249559cbedb11911818a512e2c09" title="A collection&#39;s session (spec 2), made when the element is wired; null when its view document is unkno...">collection</a></span>'s session (spec 2), made when the element is wired; null when its view document is unknown or does not build. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01596">1596</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01714">1714</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -708,7 +908,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a61861dd646bf624c7790632dcccdd9f5" title="A wizard&#39;s session (spec 2), made when the element is wired; null when its wizard document or a step&#39;...">wizard</a></span>'s session (spec 2), made when the element is wired; null when its wizard document or a step's schema is unknown or does not build. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01599">1599</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01717">1717</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -726,7 +926,7 @@ Public Attributes</h2></td></tr>
 
 <p>A model-backed table's rows, description, persisted state and status line, made when the element is wired; null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01602">1602</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01720">1720</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -744,7 +944,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table over <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span>: its source, engine and page, its persisted state and its status line, made when the element is wired; a collection's table: its engine over the session's source, its configuring, persisted state and status line. Null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01606">1606</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01724">1724</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -762,7 +962,7 @@ Public Attributes</h2></td></tr>
 
 <p>A grid of a form (a table with <span class="tt"><a class="el" href="#a71536346fc591492bee40816ec25796a" title="A form&#39;s session (spec 2), made when the element is wired; null when its schema is unknown.">form</a></span> and <span class="tt">field</span>) or a fixed grid (a table with <span class="tt">layoutRows</span>): its grid and its status line, made when the table is first lowered; null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01610">1610</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01728">1728</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -780,7 +980,7 @@ Public Attributes</h2></td></tr>
 
 <p>A form's fields drawn as grids through a field overlay's <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a1b3c921ce2a6f18f482f6022a88ef42d" title="Cells in a fixed number of columns.">grid</a></span> part, by the field's name: each an element of its own, whose node is the part, holding its grid. Empty for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01614">1614</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01731">1731</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

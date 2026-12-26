@@ -167,6 +167,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a model's table's cells are edited and shown with.  <a href="../../dc/d4b/structmorph_1_1ui_1_1ModelGridContext.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AModelGridSource" id="r_morph_3A_3Aui_3A_3AModelGridSource"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d5/d59/classmorph_1_1ui_1_1ModelGridSource.html">morph::ui::ModelGridSource</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cells of a model's table as a grid edits them: rows the window holds, each editable column's cells the field of its edit action, drafts and their errors held by <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">table::CellEdits</a></span> by row key and column.  <a href="../../d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AModelGridSource_3A_3AUnsent" id="r_morph_3A_3Aui_3A_3AModelGridSource_3A_3AUnsent"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d7f/structmorph_1_1ui_1_1ModelGridSource_1_1Unsent.html">morph::ui::ModelGridSource::Unsent</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a grid holds of edits not sent yet, kept while the table is mounted again.  <a href="../../d6/d7f/structmorph_1_1ui_1_1ModelGridSource_1_1Unsent.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AFormGrid" id="r_morph_3A_3Aui_3A_3AFormGrid"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d33/structmorph_1_1ui_1_1FormGrid.html">morph::ui::FormGrid</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A grid of a form, owned whole: the source, the controller, and the node that shows them.  <a href="../../de/d33/structmorph_1_1ui_1_1FormGrid.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -180,15 +182,17 @@ Enumerations</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a28fd956aa76b3e7c111b2488a07cbffa" id="r_a28fd956aa76b3e7c111b2488a07cbffa"><td class="memItemLeft">MORPH_API <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a>&#160;</td><td class="memItemRight"><a class="el" href="#a28fd956aa76b3e7c111b2488a07cbffa">morph::ui::formatOf</a> (<a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html">forms::FormSession</a> const &amp;form)</td></tr>
-<tr class="memdesc:a28fd956aa76b3e7c111b2488a07cbffa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The formatting a form's values are shown in, read from its options when called: a later <span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#af8e56e5805129b4ce748be40fb6f4ccd" title="Replaces the number locale and the date patterns the form reads, so a mounted form follows a change o...">forms::FormSession::setFormat</a></span> is read by the next call.  <br /></td></tr>
+<tr class="memdesc:a28fd956aa76b3e7c111b2488a07cbffa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The formatting a form's values are shown in, read from its options when called: a later <span class="tt"><a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html#a88a46d96552ef24d567e4a52b4159e8d" title="Replaces the number locale and the date patterns the form reads, so a mounted form follows a change o...">forms::FormSession::setFormat</a></span> is read by the next call.  <br /></td></tr>
 <tr class="memitem:aaf80b1ae3a8d8d713881d73137cde7c0" id="r_aaf80b1ae3a8d8d713881d73137cde7c0"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#aaf80b1ae3a8d8d713881d73137cde7c0">morph::ui::detail::applyUnitOverlay</a> (std::unordered_map&lt; std::string, std::optional&lt; std::string &gt; &gt; &amp;applied, <a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> &amp;state, std::optional&lt; std::string &gt; const &amp;unit, std::vector&lt; std::pair&lt; <a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> *, std::size_t &gt; &gt; &amp;asLoaded)</td></tr>
 <tr class="memdesc:aaf80b1ae3a8d8d713881d73137cde7c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies a <span class="tt">unit</span> overlay to a field: only when it first gives a unit, or gives another one than it last did, since the overlay is read again on every change and a unit the user then picks in the editor must stay. It switches as the editor does, converting the draft; no unit, or one the field does not have, after a unit restores the field's entry unit. The first unit a field is given is part of how it is shown as loaded: it goes to <code class="param">asLoaded</code>, so the cell is not modified by it and a revert returns to it. A unit the field already holds is not switched to, so applying the overlay again writes nothing.  <br /></td></tr>
 <tr class="memitem:a89b23f4bf00e18a7898e8a060a1727de" id="r_a89b23f4bf00e18a7898e8a060a1727de"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a89b23f4bf00e18a7898e8a060a1727de">morph::ui::detail::fieldText</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> &amp;state, std::string_view column, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format, <a class="el" href="../../df/dec/structmorph_1_1table_1_1ColumnDisplay.html">table::ColumnDisplay</a> const &amp;display={})</td></tr>
 <tr class="memdesc:a89b23f4bf00e18a7898e8a060a1727de"><td class="mdescLeft">&#160;</td><td class="mdescRight">A field's cell text as a grid shows it. Tracked.  <br /></td></tr>
+<tr class="memitem:a6914472b7fb0b8d210fd119c1f8628ee" id="r_a6914472b7fb0b8d210fd119c1f8628ee"><td class="memItemLeft">MORPH_API <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a0fd0b6648f32f7ee63689a764de92ec3">GridSource::Typing</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6914472b7fb0b8d210fd119c1f8628ee">morph::ui::detail::typingOf</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const *field)</td></tr>
+<tr class="memdesc:a6914472b7fb0b8d210fd119c1f8628ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a character typed on a cell of a field is: text for its draft, the start of a date, or, on a choice, only a reason to open the editor.  <br /></td></tr>
 <tr class="memitem:ad32d072cd290cbf78d527eaa271cfd4e" id="r_ad32d072cd290cbf78d527eaa271cfd4e"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad32d072cd290cbf78d527eaa271cfd4e">morph::ui::detail::copiedText</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> &amp;state, std::string_view column, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
-<tr class="memdesc:ad32d072cd290cbf78d527eaa271cfd4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A field's text for the clipboard, which <span class="tt"><a class="el" href="#ace9721a765f5be1654460a53130bc21d" title="Writes pasted text into a field as the draft its kind takes: an option by its literal,...">pasteField</a></span> reads back as the same value: the text of <span class="tt"><a class="el" href="#a89b23f4bf00e18a7898e8a060a1727de" title="A field&#39;s cell text as a grid shows it. Tracked.">fieldText</a></span> with no column display, an amount of a field with several units always naming its unit; a list's and a date's draft; a choice whose text spells another literal, as its own literal. Tracked.  <br /></td></tr>
-<tr class="memitem:ace9721a765f5be1654460a53130bc21d" id="r_ace9721a765f5be1654460a53130bc21d"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#ace9721a765f5be1654460a53130bc21d">morph::ui::detail::pasteField</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> &amp;state, std::string text)</td></tr>
-<tr class="memdesc:ace9721a765f5be1654460a53130bc21d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its label; an amount that names one of the field's units, in that unit; anything else as it is.  <br /></td></tr>
+<tr class="memdesc:ad32d072cd290cbf78d527eaa271cfd4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A field's text for the clipboard, which <span class="tt"><a class="el" href="#a1e7230595b2f404cd7a39f19d02b4e7a" title="Writes pasted text into a field as the draft its kind takes: an option by its literal,...">pasteField</a></span> reads back as the same value: the text of <span class="tt"><a class="el" href="#a89b23f4bf00e18a7898e8a060a1727de" title="A field&#39;s cell text as a grid shows it. Tracked.">fieldText</a></span> with no column display, an amount of a field with several units always naming its unit; a list's and a date's draft; a choice whose text spells another literal, as its own literal. Tracked.  <br /></td></tr>
+<tr class="memitem:a1e7230595b2f404cd7a39f19d02b4e7a" id="r_a1e7230595b2f404cd7a39f19d02b4e7a"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#a1e7230595b2f404cd7a39f19d02b4e7a">morph::ui::detail::pasteField</a> (<a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> &amp;state, std::string text, <a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> const &amp;locale)</td></tr>
+<tr class="memdesc:a1e7230595b2f404cd7a39f19d02b4e7a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its label; an amount that names one of the field's units, in that unit; anything else as it is. A user action.  <br /></td></tr>
 <tr class="memitem:a7ec85f1975df4cb3e0c1ce7f5ed1708d" id="r_a7ec85f1975df4cb3e0c1ce7f5ed1708d"><td class="memItemLeft">MORPH_API <a class="el" href="../../de/d33/structmorph_1_1ui_1_1FormGrid.html">FormGrid</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7ec85f1975df4cb3e0c1ce7f5ed1708d">morph::ui::makeFormGrid</a> (<a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html">forms::FormSession</a> &amp;form, <a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const &amp;array, std::vector&lt; <a class="el" href="../../d5/d11/structmorph_1_1ui_1_1GridColumn.html">GridColumn</a> &gt; columns, <a class="el" href="../../d4/db8/structmorph_1_1ui_1_1GridOptions.html">GridOptions</a> options, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> format, <a class="el" href="../../d7/d25/structmorph_1_1ui_1_1TableOptions.html">TableOptions</a> table={}, std::vector&lt; <a class="el" href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html">TableColumn</a> &gt; shown={})</td></tr>
 <tr class="memdesc:a7ec85f1975df4cb3e0c1ce7f5ed1708d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds a grid of a form's collection: the source, the controller over the form's runtime, whose commit of an open editor the form's submit runs first, and the node over one table column per grid column.  <br /></td></tr>
 <tr class="memitem:a02af0d20263e8e93f90f82fce580fa0e" id="r_a02af0d20263e8e93f90f82fce580fa0e"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a02af0d20263e8e93f90f82fce580fa0e">morph::ui::formGrid</a> (<a class="el" href="../../dc/dd2/classmorph_1_1forms_1_1FormSession.html">forms::FormSession</a> &amp;form, <a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const &amp;array, std::vector&lt; <a class="el" href="../../d5/d11/structmorph_1_1ui_1_1GridColumn.html">GridColumn</a> &gt; columns, <a class="el" href="../../d4/db8/structmorph_1_1ui_1_1GridOptions.html">GridOptions</a> options, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> format)</td></tr>
@@ -229,7 +233,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01067">1067</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01131">1131</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -362,6 +366,40 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a6914472b7fb0b8d210fd119c1f8628ee" name="a6914472b7fb0b8d210fd119c1f8628ee"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6914472b7fb0b8d210fd119c1f8628ee">&#9670;&#160;</a></span>typingOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API GridSource::Typing morph::ui::detail::typingOf </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">forms::FieldState</a> const *</td>          <td class="paramname"><span class="paramname"><em>field</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What a character typed on a cell of a field is: text for its draft, the start of a date, or, on a choice, only a reason to open the editor. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">field</td><td>The field; <span class="tt">nullptr</span> takes text. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What it is. </dd></dl>
+
+</div>
+</div>
 <a id="ad32d072cd290cbf78d527eaa271cfd4e" name="ad32d072cd290cbf78d527eaa271cfd4e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad32d072cd290cbf78d527eaa271cfd4e">&#9670;&#160;</a></span>copiedText()</h2>
 
@@ -407,8 +445,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ace9721a765f5be1654460a53130bc21d" name="ace9721a765f5be1654460a53130bc21d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ace9721a765f5be1654460a53130bc21d">&#9670;&#160;</a></span>pasteField()</h2>
+<a id="a1e7230595b2f404cd7a39f19d02b4e7a" name="a1e7230595b2f404cd7a39f19d02b4e7a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1e7230595b2f404cd7a39f19d02b4e7a">&#9670;&#160;</a></span>pasteField()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -421,16 +459,22 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>&#160;)</td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dc/ddc/structmorph_1_1render_1_1NumericLocale.html">render::NumericLocale</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>locale</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its label; an amount that names one of the field's units, in that unit; anything else as it is. </p>
+<p>Writes pasted text into a field as the draft its kind takes: an option by its literal, its text or its label; an amount that names one of the field's units, in that unit; anything else as it is. A user action. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">state</td><td>The field. </td></tr>
     <tr><td class="paramname">text</td><td>The text. </td></tr>
+    <tr><td class="paramname">locale</td><td>The numbers of the locale the text is written in. </td></tr>
   </table>
   </dd>
 </dl>
@@ -567,7 +611,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node; it keeps the grid alive. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01545">1545</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01660">1660</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

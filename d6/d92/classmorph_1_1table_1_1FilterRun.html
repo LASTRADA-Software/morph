@@ -142,7 +142,7 @@ Public Member Functions</h2></td></tr>
 <p>Each column filter, then each group, compacts the surviving candidates in place, so later columns test fewer rows. The order of the candidates is kept, which is how a filter over a cached sorted order stays sorted.</p>
 <p>A stage that answers <span class="tt">No</span> drops a row; one that answers <span class="tt">Unknown</span> keeps it marked, and a later stage may still drop it. The unmarked survivors are the view (<span class="tt"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb" title="The rows every stage admitted. Valid once run returned true; may be called once, before or after take...">take</a></span>), the marked ones the undecided rows (<span class="tt"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234" title="The rows no stage rejected and some stage could not decide. Valid once run returned true; may be call...">takeUndecided</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01725">1725</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01744">1744</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a14134bbb2996fd0d56280b86140d30c6" name="a14134bbb2996fd0d56280b86140d30c6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a14134bbb2996fd0d56280b86140d30c6">&#9670;&#160;</a></span>FilterRun()</h2>
@@ -186,7 +186,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01732">1732</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01751">1751</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -228,7 +228,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every stage has run. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01743">1743</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01762">1762</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -258,7 +258,7 @@ Public Member Functions</h2></td></tr>
 <p>The rows every stage admitted. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234" title="The rows no stage rejected and some stage could not decide. Valid once run returned true; may be call...">takeUndecided</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows, in candidate order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01774">1774</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01793">1793</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -288,7 +288,7 @@ Public Member Functions</h2></td></tr>
 <p>The rows no stage rejected and some stage could not decide. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb" title="The rows every stage admitted. Valid once run returned true; may be called once, before or after take...">take</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows, in candidate order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01779">1779</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01798">1798</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
