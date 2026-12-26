@@ -168,7 +168,7 @@ std::optional<std::string> marksOf(TableHarness& h, std::int64_t key, std::strin
 // changed by another person not fetched; an answer that comes after a later edit of the cell taken for that edit's.
 TEST_CASE("table edits: a cell without a mark shows what the server holds, whatever was typed, taken and refused",
           "[ui][table][edit][gestures]") {
-    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 5U, 6U);
+    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 5U, 6U, 1021U, 1045U);
     bool const byRow = GENERATE(false, true);
     CAPTURE(seed, byRow);
     TableHarness h;
@@ -261,6 +261,8 @@ TEST_CASE("table edits: a cell without a mark shows what the server holds, whate
     };
     h.backend.press(table, "Escape");
     h.settle();
+    // Two clicks: the first cell may be the focused one, and only leaving a row sends its edits.
+    clickCell(1, "count", false);
     clickCell(0, "count", false);
     settleAll();
     static_cast<void>(agree());
@@ -275,6 +277,7 @@ TEST_CASE("table edits: a cell without a mark shows what the server holds, whate
                 }
             }
         }
+        clickCell(1, "count", false);
         clickCell(0, "count", false);
         settleAll();
     }

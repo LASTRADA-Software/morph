@@ -1388,7 +1388,7 @@ private:
     void applyFacts(std::string locale);
 
     std::set<std::pair<std::string, std::string>> _unwatchInstances;
-    // The topics whose last `watch` failed.
+    // The topics whose last `watch` failed, or is not known to have reached the server yet.
     struct {
         std::set<std::string, std::less<>> records;
         std::set<std::pair<std::string, std::string>> instances;
@@ -2226,7 +2226,8 @@ private:
         std::uint64_t id = 0;
         /// The id observers know the run by: `Session::nextRunId`, unique across mutations.
         std::uint64_t sessionRun = 0;
-        /// The action's id, which a reply that outlives the mutation still names.
+        /// The model's type and the action's id, which a reply that outlives the mutation still names.
+        std::string typeId;
         std::string action;
         Value body;
         std::shared_ptr<Bindings const> bindings;
@@ -2256,7 +2257,8 @@ private:
     /// Folds the run's layers into the confirmed values (@p confirmed) or removes them. It needs no mutation, so a
     /// reply that arrives after its mutation is gone still settles the layers it left on shared entries.
     static void settleLayers(Session& session, Run& run, bool confirmed);
-    /// Tells the session's observers of a run whose mutation is gone: what marked rows for it lets them go.
+    /// Settles a run whose mutation is gone: a success marks what the action's effects name, and the session's
+    /// observers are told, so that what marked rows for the run lets them go.
     static void settleGone(Session& session, Run const& run, Value const& reply, bool succeeded,
                            std::exception_ptr const& error);
     /// A latest mutation's runs other than the newest: their replies are never applied, so their layers go.
