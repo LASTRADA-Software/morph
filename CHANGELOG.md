@@ -1079,6 +1079,10 @@ API surface).
 
 ### Fixed
 
+- **Work one person started is not finished as another.** When someone signs in
+  or out while a screen still waits for an answer, the runs, uploads and edits
+  that had not been sent are dropped instead of going out under the new
+  person's name, and the commands after the awaited answer do not run.
 - **A table's values list whose own filter does not apply** loads its levels and
   its order, as the list without that filter does, instead of staying marked
   incomplete.

@@ -536,6 +536,7 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_cov_h_table_state.cpp
     test_ui_table_state_steps.cpp
     test_ui_random_use.cpp
+    test_timing_rig.cpp
     test_ui_cov_grid_unknown.cpp
     test_ui_cov_j_grid_source.cpp
     test_ui_cov_grid_paste.cpp

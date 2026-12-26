@@ -508,7 +508,9 @@ said before the submission, which makes it a read older than the write.
 flight, or while a Choice's options are out, is sent when its turn comes to the
 record it was made on (`FormSessionOptions::target`, a `SubmitTarget` taken when
 the edit has to wait). Loading another record holds the edit not sent yet, and
-held edits are sent oldest first, before those of the record shown.
+held edits are sent oldest first, before those of the record shown. In a screen
+an edit that still waits when another person signs in is refused and not sent
+([../ui/interpreter.md](../ui/interpreter.md), "Mutations").
 
 **A field changed during a submission** is compared with what was sent once that
 is saved, since the record holds it: the value the form was loaded with, typed

@@ -315,6 +315,17 @@ names when it arrives. The session holds a sent call's channel until the call
 settles, so a screen that closes at once does not take a call still waiting for
 its bind with it.
 
+**What one person starts is not finished as another.** `Session::clear`, which a
+sign-in and a sign-out call, ends the work of the person before on screens that
+are still mounted. What was not sent is not sent: a waiting run of a `serial`
+mutation, the elements left of an `each`, the run after an `upload`, an edit an
+automatic form or a table's row holds back. A reply to what was sent settles the
+run's optimistic layers and the pending count, marks what the write staled, and runs neither `onSuccess` nor
+`onError`, nor the steps after it; so does the answer to a `download`, a
+`switchBackend` or a `navigate` with `onResult`. The commands that themselves
+sign in or out go on: a `signIn` in a run's `onSuccess` does not stop the steps
+after that run.
+
 ## Relations
 
 - **Tabs.** The tab ids map to indices once. A bound `selected` is the controlled index: a pick runs `onChoose`

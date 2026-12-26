@@ -1381,6 +1381,12 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             }
         }
     }
+    if (command.kind == CommandKind::Download || command.kind == CommandKind::SwitchBackend) {
+        // The host answers these later, maybe with another person signed in: what follows was the last one's to do.
+        done = [done = std::move(done), &owner = session, started = session.clearings()](bool succeeded) {
+            done(succeeded && owner.clearings() == started);
+        };
+    }
     auto const eval = [&](ExprPtr const& expr) { return evalIn(scope, ctx.bindings.get(), expr); };
     auto const finish = [&done](bool succeeded) { done(succeeded); };
     switch (command.kind) {
@@ -1464,8 +1470,10 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
             }
             std::weak_ptr<RtScope> const weak = ctx.scope;
             CommandCtx const kept = detached(ctx);
-            auto onResult = [this, weak, kept, list = &command.commands](Value const& result) {
-                if (auto const held = weak.lock()) {
+            // A screen that answers after another person signed in answers the person who left.
+            auto const same = [this, started = session.clearings()] { return session.clearings() == started; };
+            auto onResult = [this, weak, kept, same, list = &command.commands](Value const& result) {
+                if (auto const held = weak.lock(); held && same()) {
                     auto const bindings = std::make_shared<Bindings>(*kept.bindings);
                     bindings->push_back(Binding{.name = "event", .read = [result] { return result; }});
                     CommandCtx const next{
@@ -1477,8 +1485,8 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
                     runtime().batch([&] { runList(*list, next, {}); });
                 }
             };
-            auto onCancel = [this, weak, kept, list = &command.alternative] {
-                if (auto const held = weak.lock()) {
+            auto onCancel = [this, weak, kept, same, list = &command.alternative] {
+                if (auto const held = weak.lock(); held && same()) {
                     CommandCtx next = kept;
                     next.scope = held;
                     runtime().batch([&] { runList(*list, next, {}); });

@@ -445,6 +445,15 @@ public:
         }
     }
 
+    // Edits that wait behind a row's earlier one, and drafts, are the last person's.
+    void cleared() override {
+        if (std::shared_ptr<ModelGridSource> const grid = _model->editGrid.lock()) {
+            grid->forgetRows();
+        } else if (_model->edits != nullptr) {
+            _model->edits->forgetRows();
+        }
+    }
+
     // A selected key that left the view is dropped from the selection and its failed mark goes; while a run that
     // changes the table is in flight the drop waits for it to settle, since its reply may name the key as a row's
     // old key, and its own change event can come before it.
