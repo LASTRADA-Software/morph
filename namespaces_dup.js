@@ -281,6 +281,8 @@ var namespaces_dup =
           [ "pageGeometryOf", "dd/d39/document_8hpp.html#ac0edcf2d477a0c89ba2c05fc5f2d68a3", null ],
           [ "regionGeometryOf", "dd/d39/document_8hpp.html#a9c9fe5919d64afc5998e9566763e8edf", null ],
           [ "findKind", "dd/d39/document_8hpp.html#a3e278c51aea0b31b98c21da83efbe3e3", null ],
+          [ "commonKeys", "dd/d39/document_8hpp.html#a601cd52131a4f49924e03a4bf6c351c4", null ],
+          [ "fieldKeys", "dd/d39/document_8hpp.html#aacf4b213f7c23005f0fbc0c33478be6d", null ],
           [ "splitPath", "d8/d0e/expression_8hpp.html#a15bb614900f1053aa46a20778cf18a13", null ],
           [ "typeAlong", "d8/d0e/expression_8hpp.html#ab6c3c70c366d52d57f7391af27a2d7ee", null ],
           [ "countNamed", "d8/d0e/expression_8hpp.html#a97025d4cf44e482bfa25e1bd27a6cb8d", null ],

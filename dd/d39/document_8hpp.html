@@ -327,6 +327,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a9c9fe5919d64afc5998e9566763e8edf"><td class="mdescLeft">&#160;</td><td class="mdescRight">A page region's geometry, from its literal keys.  <br /></td></tr>
 <tr class="memitem:a3e278c51aea0b31b98c21da83efbe3e3" id="r_a3e278c51aea0b31b98c21da83efbe3e3"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html">KindSpec</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a3e278c51aea0b31b98c21da83efbe3e3">morph::ui::detail::findKind</a> (std::string_view kind, bool part)</td></tr>
 <tr class="memdesc:a3e278c51aea0b31b98c21da83efbe3e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Looks up a node kind or a part kind.  <br /></td></tr>
+<tr class="memitem:a601cd52131a4f49924e03a4bf6c351c4" id="r_a601cd52131a4f49924e03a4bf6c351c4"><td class="memItemLeft">MORPH_API std::span&lt; <a class="el" href="../../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html">KeySpec</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a601cd52131a4f49924e03a4bf6c351c4">morph::ui::detail::commonKeys</a> () noexcept</td></tr>
+<tr class="memdesc:a601cd52131a4f49924e03a4bf6c351c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys every node takes, whatever its kind; a part takes none of them. <span class="tt"><a class="el" href="../../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html#a2298fdd33450c83d53f1b844a8c84901" title="Its own keys.">KindSpec::keys</a></span> leaves them out.  <br /></td></tr>
+<tr class="memitem:aacf4b213f7c23005f0fbc0c33478be6d" id="r_aacf4b213f7c23005f0fbc0c33478be6d"><td class="memItemLeft">MORPH_API std::span&lt; <a class="el" href="../../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html">KeySpec</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aacf4b213f7c23005f0fbc0c33478be6d">morph::ui::detail::fieldKeys</a> () noexcept</td></tr>
+<tr class="memdesc:aacf4b213f7c23005f0fbc0c33478be6d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The input decorations a kind with <span class="tt"><a class="el" href="#af62737cfeb1b1b0d19d69542600c0e2a" title="It carries the input decorations readonly, required, errors and stale.">kField</a></span> takes. <span class="tt"><a class="el" href="../../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html#a2298fdd33450c83d53f1b844a8c84901" title="Its own keys.">KindSpec::keys</a></span> leaves them out.  <br /></td></tr>
 <tr class="memitem:ad7dcdfd8c1f620ee9e35f6741b497aad" id="r_ad7dcdfd8c1f620ee9e35f6741b497aad"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad7dcdfd8c1f620ee9e35f6741b497aad">morph::ui::loadDocument</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json, <a class="el" href="../../d8/dc0/structmorph_1_1ui_1_1LoadOptions.html">LoadOptions</a> const &amp;options={})</td></tr>
 <tr class="memdesc:ad7dcdfd8c1f620ee9e35f6741b497aad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses a UI document and runs its load-time validation (spec 5 §3).  <br /></td></tr>
 <tr class="memitem:a76e8aa9369b168da3613fafebbc10f81" id="r_a76e8aa9369b168da3613fafebbc10f81"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a76e8aa9369b168da3613fafebbc10f81">morph::ui::loadDocumentText</a> (std::string_view text, <a class="el" href="../../d8/dc0/structmorph_1_1ui_1_1LoadOptions.html">LoadOptions</a> const &amp;options={})</td></tr>
@@ -1029,6 +1033,62 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The spec, or <span class="tt">nullptr</span>. </dd></dl>
+
+</div>
+</div>
+<a id="a601cd52131a4f49924e03a4bf6c351c4" name="a601cd52131a4f49924e03a4bf6c351c4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a601cd52131a4f49924e03a4bf6c351c4">&#9670;&#160;</a></span>commonKeys()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::span&lt; KeySpec const  &gt; morph::ui::detail::commonKeys </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The keys every node takes, whatever its kind; a part takes none of them. <span class="tt">KindSpec::keys</span> leaves them out. </p>
+<dl class="section return"><dt>Returns</dt><dd>The keys. </dd></dl>
+
+</div>
+</div>
+<a id="aacf4b213f7c23005f0fbc0c33478be6d" name="aacf4b213f7c23005f0fbc0c33478be6d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aacf4b213f7c23005f0fbc0c33478be6d">&#9670;&#160;</a></span>fieldKeys()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::span&lt; KeySpec const  &gt; morph::ui::detail::fieldKeys </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The input decorations a kind with <span class="tt">kField</span> takes. <span class="tt">KindSpec::keys</span> leaves them out. </p>
+<dl class="section return"><dt>Returns</dt><dd>The keys. </dd></dl>
 
 </div>
 </div>

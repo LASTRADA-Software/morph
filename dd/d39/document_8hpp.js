@@ -118,6 +118,8 @@ var document_8hpp =
     [ "morph::ui::detail::pageGeometryOf", "dd/d39/document_8hpp.html#ac0edcf2d477a0c89ba2c05fc5f2d68a3", null ],
     [ "morph::ui::detail::regionGeometryOf", "dd/d39/document_8hpp.html#a9c9fe5919d64afc5998e9566763e8edf", null ],
     [ "morph::ui::detail::findKind", "dd/d39/document_8hpp.html#a3e278c51aea0b31b98c21da83efbe3e3", null ],
+    [ "morph::ui::detail::commonKeys", "dd/d39/document_8hpp.html#a601cd52131a4f49924e03a4bf6c351c4", null ],
+    [ "morph::ui::detail::fieldKeys", "dd/d39/document_8hpp.html#aacf4b213f7c23005f0fbc0c33478be6d", null ],
     [ "morph::ui::loadDocument", "dd/d39/document_8hpp.html#ad7dcdfd8c1f620ee9e35f6741b497aad", null ],
     [ "morph::ui::loadDocumentText", "dd/d39/document_8hpp.html#a76e8aa9369b168da3613fafebbc10f81", null ],
     [ "morph::ui::recordingCatalog", "dd/d39/document_8hpp.html#acfb989bf7006f00e5d31abffd123159f", null ],

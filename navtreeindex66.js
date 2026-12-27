@@ -1,5 +1,7 @@
 var NAVTREEINDEX66 =
 {
+"de/dd1/structmorph_1_1forms_1_1SchemaError.html#a3b9db1fe61228a90eec1d28d03bd1f63":[3,0,0,10,73,1],
+"de/dd1/structmorph_1_1forms_1_1SchemaError.html#a6fe846da1456a7f2d75cee42a73d59d2":[3,0,0,10,73,2],
 "de/dd1/structmorph_1_1forms_1_1SchemaError.html#aa638804794118c94c867ffc4d1809890":[3,0,0,10,73,0],
 "de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html":[1,0,0,1,0,36],
 "de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html":[3,0,0,30,2,39],
@@ -247,7 +249,5 @@ var NAVTREEINDEX66 =
 "de/dea/structmorph_1_1ui_1_1PreferencesLoaded.html#ab75a08bb3486f5f50fc8fb82b7e85ce2":[3,0,0,30,323,1],
 "de/def/structmorph_1_1ui_1_1ChartExtremes.html":[1,0,0,1,55],
 "de/def/structmorph_1_1ui_1_1ChartExtremes.html":[3,0,0,30,56],
-"de/def/structmorph_1_1ui_1_1ChartExtremes.html#a509271d26c2772c4431869b542924346":[1,0,0,1,55,3],
-"de/def/structmorph_1_1ui_1_1ChartExtremes.html#a509271d26c2772c4431869b542924346":[3,0,0,30,56,3],
-"de/def/structmorph_1_1ui_1_1ChartExtremes.html#a5876bdaa837d1c6f611e3c16f5b63bbe":[1,0,0,1,55,2]
+"de/def/structmorph_1_1ui_1_1ChartExtremes.html#a509271d26c2772c4431869b542924346":[1,0,0,1,55,3]
 };

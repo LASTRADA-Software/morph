@@ -1299,252 +1299,256 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d9b/form__s
 <div class="line"><a id="l01148" name="l01148"></a><span class="lineno"> 1148</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
 <div class="line"><a id="l01149" name="l01149"></a><span class="lineno"> 1149</span>    <span class="keywordtype">void</span> recordCells(FieldState <span class="keyword">const</span>&amp; state, LoadedCells&amp; cells) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l01150" name="l01150"></a><span class="lineno"> 1150</span> </div>
-<div class="line"><a id="l01151" name="l01151"></a><span class="lineno"> 1151</span>    <span class="comment">// Puts what @p cells hold of a top-level field in the place of what it was loaded with.</span></div>
-<div class="line"><a id="l01152" name="l01152"></a><span class="lineno"> 1152</span>    <span class="keywordtype">void</span> replaceLoaded(FieldState <span class="keyword">const</span>&amp; state, LoadedCells <span class="keyword">const</span>&amp; cells);</div>
+<div class="line"><a id="l01151" name="l01151"></a><span class="lineno"> 1151</span>    <span class="comment">// Puts what @p cells hold of a top-level field in the place of what @p held has of it.</span></div>
+<div class="line"><a id="l01152" name="l01152"></a><span class="lineno"> 1152</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> replaceCells(FieldState <span class="keyword">const</span>&amp; state, LoadedCells <span class="keyword">const</span>&amp; cells, LoadedCells&amp; held);</div>
 <div class="line"><a id="l01153" name="l01153"></a><span class="lineno"> 1153</span> </div>
-<div class="line"><a id="l01154" name="l01154"></a><span class="lineno"> 1154</span>    <span class="comment">// `refusal` of a field already found.</span></div>
-<div class="line"><a id="l01155" name="l01155"></a><span class="lineno"> 1155</span>    [[nodiscard]] std::optional&lt;std::string&gt; refusalOf(FieldState <span class="keyword">const</span>&amp; state) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01154" name="l01154"></a><span class="lineno"> 1154</span>    <span class="comment">// `replaceCells` of what the field was loaded with.</span></div>
+<div class="line"><a id="l01155" name="l01155"></a><span class="lineno"> 1155</span>    <span class="keywordtype">void</span> replaceLoaded(FieldState <span class="keyword">const</span>&amp; state, LoadedCells <span class="keyword">const</span>&amp; cells);</div>
 <div class="line"><a id="l01156" name="l01156"></a><span class="lineno"> 1156</span> </div>
-<div class="line"><a id="l01157" name="l01157"></a><span class="lineno"> 1157</span>    <span class="comment">// A round of derived values loads its targets (`FieldState::load` sets each afresh, its unit included): the load</span></div>
-<div class="line"><a id="l01158" name="l01158"></a><span class="lineno"> 1158</span>    <span class="comment">// count moves when it wrote any.</span></div>
-<div class="line"><a id="l01159" name="l01159"></a><span class="lineno"> 1159</span>    <span class="keywordtype">void</span> noteLoads(std::size_t written);</div>
-<div class="line"><a id="l01160" name="l01160"></a><span class="lineno"> 1160</span> </div>
-<div class="line"><a id="l01161" name="l01161"></a><span class="lineno"> 1161</span>    <span class="comment">// What @p record holds for the top-level field at @p index, as JSON; empty when it has no such member.</span></div>
-<div class="line"><a id="l01162" name="l01162"></a><span class="lineno"> 1162</span>    [[nodiscard]] std::string recordText(detail::engine::Json <span class="keyword">const</span>&amp; record, std::size_t index) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01157" name="l01157"></a><span class="lineno"> 1157</span>    <span class="comment">// `refusal` of a field already found.</span></div>
+<div class="line"><a id="l01158" name="l01158"></a><span class="lineno"> 1158</span>    [[nodiscard]] std::optional&lt;std::string&gt; refusalOf(FieldState <span class="keyword">const</span>&amp; state) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01159" name="l01159"></a><span class="lineno"> 1159</span> </div>
+<div class="line"><a id="l01160" name="l01160"></a><span class="lineno"> 1160</span>    <span class="comment">// A round of derived values loads its targets (`FieldState::load` sets each afresh, its unit included): the load</span></div>
+<div class="line"><a id="l01161" name="l01161"></a><span class="lineno"> 1161</span>    <span class="comment">// count moves when it wrote any.</span></div>
+<div class="line"><a id="l01162" name="l01162"></a><span class="lineno"> 1162</span>    <span class="keywordtype">void</span> noteLoads(std::size_t written);</div>
 <div class="line"><a id="l01163" name="l01163"></a><span class="lineno"> 1163</span> </div>
-<div class="line"><a id="l01164" name="l01164"></a><span class="lineno"> 1164</span>    <span class="comment">// Keeps what the record a load brought holds for each top-level field.</span></div>
-<div class="line"><a id="l01165" name="l01165"></a><span class="lineno"> 1165</span>    <span class="keywordtype">void</span> noteRecord(detail::engine::Json <span class="keyword">const</span>&amp; record);</div>
+<div class="line"><a id="l01164" name="l01164"></a><span class="lineno"> 1164</span>    <span class="comment">// What @p record holds for the top-level field at @p index, as JSON; empty when it has no such member.</span></div>
+<div class="line"><a id="l01165" name="l01165"></a><span class="lineno"> 1165</span>    [[nodiscard]] std::string recordText(detail::engine::Json <span class="keyword">const</span>&amp; record, std::size_t index) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l01166" name="l01166"></a><span class="lineno"> 1166</span> </div>
-<div class="line"><a id="l01167" name="l01167"></a><span class="lineno"> 1167</span>    <span class="comment">// Loads each top-level field of @p indexes from what @p valueOf gives for it, as no edit of the person&#39;s.</span></div>
-<div class="line"><a id="l01168" name="l01168"></a><span class="lineno"> 1168</span>    <span class="keywordtype">void</span> refillFields(std::vector&lt;std::size_t&gt; <span class="keyword">const</span>&amp; indexes,</div>
-<div class="line"><a id="l01169" name="l01169"></a><span class="lineno"> 1169</span>                      std::function&lt;detail::engine::Json <span class="keyword">const</span>*(std::size_t)&gt; <span class="keyword">const</span>&amp; valueOf);</div>
-<div class="line"><a id="l01170" name="l01170"></a><span class="lineno"> 1170</span> </div>
-<div class="line"><a id="l01171" name="l01171"></a><span class="lineno"> 1171</span>    <span class="comment">// An edit of an automatic form that could not be sent yet: its body, the record it was made on, and where it goes.</span></div>
-<div class="line"><a id="l01172" name="l01172"></a><span class="lineno"> 1172</span>    <span class="keyword">struct </span>Waiting {</div>
-<div class="line"><a id="l01173" name="l01173"></a><span class="lineno"> 1173</span>        SubmitTarget target;</div>
-<div class="line"><a id="l01174" name="l01174"></a><span class="lineno"> 1174</span>        std::string body;</div>
-<div class="line"><a id="l01175" name="l01175"></a><span class="lineno"> 1175</span>        std::uint64_t record = 0;</div>
-<div class="line"><a id="l01176" name="l01176"></a><span class="lineno"> 1176</span>    };</div>
-<div class="line"><a id="l01177" name="l01177"></a><span class="lineno"> 1177</span> </div>
-<div class="line"><a id="l01178" name="l01178"></a><span class="lineno"> 1178</span>    <span class="comment">// Notes that @p body, the user&#39;s latest, waits; one waiting for another target is held as it is.</span></div>
-<div class="line"><a id="l01179" name="l01179"></a><span class="lineno"> 1179</span>    <span class="keywordtype">void</span> noteWaiting(std::string <span class="keyword">const</span>&amp; body);</div>
+<div class="line"><a id="l01167" name="l01167"></a><span class="lineno"> 1167</span>    <span class="comment">// Keeps what the record a load brought holds for each top-level field.</span></div>
+<div class="line"><a id="l01168" name="l01168"></a><span class="lineno"> 1168</span>    <span class="keywordtype">void</span> noteRecord(detail::engine::Json <span class="keyword">const</span>&amp; record);</div>
+<div class="line"><a id="l01169" name="l01169"></a><span class="lineno"> 1169</span> </div>
+<div class="line"><a id="l01170" name="l01170"></a><span class="lineno"> 1170</span>    <span class="comment">// Loads each top-level field of @p indexes from what @p valueOf gives for it, as no edit of the person&#39;s.</span></div>
+<div class="line"><a id="l01171" name="l01171"></a><span class="lineno"> 1171</span>    <span class="keywordtype">void</span> refillFields(std::vector&lt;std::size_t&gt; <span class="keyword">const</span>&amp; indexes,</div>
+<div class="line"><a id="l01172" name="l01172"></a><span class="lineno"> 1172</span>                      std::function&lt;detail::engine::Json <span class="keyword">const</span>*(std::size_t)&gt; <span class="keyword">const</span>&amp; valueOf);</div>
+<div class="line"><a id="l01173" name="l01173"></a><span class="lineno"> 1173</span> </div>
+<div class="line"><a id="l01174" name="l01174"></a><span class="lineno"> 1174</span>    <span class="comment">// An edit of an automatic form that could not be sent yet: its body, the record it was made on, and where it goes.</span></div>
+<div class="line"><a id="l01175" name="l01175"></a><span class="lineno"> 1175</span>    <span class="keyword">struct </span>Waiting {</div>
+<div class="line"><a id="l01176" name="l01176"></a><span class="lineno"> 1176</span>        SubmitTarget target;</div>
+<div class="line"><a id="l01177" name="l01177"></a><span class="lineno"> 1177</span>        std::string body;</div>
+<div class="line"><a id="l01178" name="l01178"></a><span class="lineno"> 1178</span>        std::uint64_t record = 0;</div>
+<div class="line"><a id="l01179" name="l01179"></a><span class="lineno"> 1179</span>    };</div>
 <div class="line"><a id="l01180" name="l01180"></a><span class="lineno"> 1180</span> </div>
-<div class="line"><a id="l01181" name="l01181"></a><span class="lineno"> 1181</span>    <span class="comment">// Before another record&#39;s values replace the fields: holds the edit that was not sent yet, to be sent in its turn.</span></div>
-<div class="line"><a id="l01182" name="l01182"></a><span class="lineno"> 1182</span>    <span class="keywordtype">void</span> holdUnsent();</div>
+<div class="line"><a id="l01181" name="l01181"></a><span class="lineno"> 1181</span>    <span class="comment">// Notes that @p body, the user&#39;s latest, waits; one waiting for another target is held as it is.</span></div>
+<div class="line"><a id="l01182" name="l01182"></a><span class="lineno"> 1182</span>    <span class="keywordtype">void</span> noteWaiting(std::string <span class="keyword">const</span>&amp; body);</div>
 <div class="line"><a id="l01183" name="l01183"></a><span class="lineno"> 1183</span> </div>
-<div class="line"><a id="l01184" name="l01184"></a><span class="lineno"> 1184</span>    <span class="comment">// Sends the first held edit.</span></div>
-<div class="line"><a id="l01185" name="l01185"></a><span class="lineno"> 1185</span>    <span class="keywordtype">void</span> sendHeld();</div>
+<div class="line"><a id="l01184" name="l01184"></a><span class="lineno"> 1184</span>    <span class="comment">// Before another record&#39;s values replace the fields: holds the edit that was not sent yet, to be sent in its turn.</span></div>
+<div class="line"><a id="l01185" name="l01185"></a><span class="lineno"> 1185</span>    <span class="keywordtype">void</span> holdUnsent();</div>
 <div class="line"><a id="l01186" name="l01186"></a><span class="lineno"> 1186</span> </div>
-<div class="line"><a id="l01187" name="l01187"></a><span class="lineno"> 1187</span>    <span class="comment">// Records a top-level field as loaded again, forgetting what it held before.</span></div>
-<div class="line"><a id="l01188" name="l01188"></a><span class="lineno"> 1188</span>    <span class="keywordtype">void</span> reloaded(FieldState <span class="keyword">const</span>&amp; state);</div>
+<div class="line"><a id="l01187" name="l01187"></a><span class="lineno"> 1187</span>    <span class="comment">// Sends the first held edit.</span></div>
+<div class="line"><a id="l01188" name="l01188"></a><span class="lineno"> 1188</span>    <span class="keywordtype">void</span> sendHeld();</div>
 <div class="line"><a id="l01189" name="l01189"></a><span class="lineno"> 1189</span> </div>
-<div class="line"><a id="l01190" name="l01190"></a><span class="lineno"> 1190</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members are fields.</span></div>
-<div class="line"><a id="l01191" name="l01191"></a><span class="lineno"> 1191</span>    [[nodiscard]] <span class="keywordtype">bool</span> modified(FieldState <span class="keyword">const</span>&amp; state) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01192" name="l01192"></a><span class="lineno"> 1192</span> </div>
-<div class="line"><a id="l01193" name="l01193"></a><span class="lineno"> 1193</span>    <span class="comment">// A collection&#39;s row by key, tracked; null when there is none.</span></div>
-<div class="line"><a id="l01194" name="l01194"></a><span class="lineno"> 1194</span>    [[nodiscard]] RowState <span class="keyword">const</span>* rowOf(std::string_view arrayPath, std::uint64_t key) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01195" name="l01195"></a><span class="lineno"> 1195</span> </div>
-<div class="line"><a id="l01196" name="l01196"></a><span class="lineno"> 1196</span>    [[nodiscard]] <span class="keywordtype">bool</span> addedSinceLoad(RowState <span class="keyword">const</span>&amp; row) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01197" name="l01197"></a><span class="lineno"> 1197</span> </div>
-<div class="line"><a id="l01198" name="l01198"></a><span class="lineno"> 1198</span>    <span class="comment">// Puts back what a scalar held when the form was last loaded, or blanks a member of a row added since.</span></div>
-<div class="line"><a id="l01199" name="l01199"></a><span class="lineno"> 1199</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members are fields.</span></div>
-<div class="line"><a id="l01200" name="l01200"></a><span class="lineno"> 1200</span>    <span class="keywordtype">void</span> restoreLoaded(FieldState&amp; state);</div>
+<div class="line"><a id="l01190" name="l01190"></a><span class="lineno"> 1190</span>    <span class="comment">// Records the top-level field at @p index as loaded with what it holds now, forgetting what it held before. While</span></div>
+<div class="line"><a id="l01191" name="l01191"></a><span class="lineno"> 1191</span>    <span class="comment">// a submission is out it stands for what was sent of the field too.</span></div>
+<div class="line"><a id="l01192" name="l01192"></a><span class="lineno"> 1192</span>    <span class="keywordtype">void</span> noteLoaded(std::size_t index);</div>
+<div class="line"><a id="l01193" name="l01193"></a><span class="lineno"> 1193</span> </div>
+<div class="line"><a id="l01194" name="l01194"></a><span class="lineno"> 1194</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members are fields.</span></div>
+<div class="line"><a id="l01195" name="l01195"></a><span class="lineno"> 1195</span>    [[nodiscard]] <span class="keywordtype">bool</span> modified(FieldState <span class="keyword">const</span>&amp; state) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01196" name="l01196"></a><span class="lineno"> 1196</span> </div>
+<div class="line"><a id="l01197" name="l01197"></a><span class="lineno"> 1197</span>    <span class="comment">// A collection&#39;s row by key, tracked; null when there is none.</span></div>
+<div class="line"><a id="l01198" name="l01198"></a><span class="lineno"> 1198</span>    [[nodiscard]] RowState <span class="keyword">const</span>* rowOf(std::string_view arrayPath, std::uint64_t key) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01199" name="l01199"></a><span class="lineno"> 1199</span> </div>
+<div class="line"><a id="l01200" name="l01200"></a><span class="lineno"> 1200</span>    [[nodiscard]] <span class="keywordtype">bool</span> addedSinceLoad(RowState <span class="keyword">const</span>&amp; row) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l01201" name="l01201"></a><span class="lineno"> 1201</span> </div>
-<div class="line"><a id="l01202" name="l01202"></a><span class="lineno"> 1202</span>    [[nodiscard]] std::optional&lt;std::string&gt; assemble() <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01203" name="l01203"></a><span class="lineno"> 1203</span> </div>
-<div class="line"><a id="l01204" name="l01204"></a><span class="lineno"> 1204</span>    <span class="keywordtype">void</span> autoSubmit();</div>
+<div class="line"><a id="l01202" name="l01202"></a><span class="lineno"> 1202</span>    <span class="comment">// Puts back what a scalar held when the form was last loaded, or blanks a member of a row added since.</span></div>
+<div class="line"><a id="l01203" name="l01203"></a><span class="lineno"> 1203</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members are fields.</span></div>
+<div class="line"><a id="l01204" name="l01204"></a><span class="lineno"> 1204</span>    <span class="keywordtype">void</span> restoreLoaded(FieldState&amp; state);</div>
 <div class="line"><a id="l01205" name="l01205"></a><span class="lineno"> 1205</span> </div>
-<div class="line"><a id="l01206" name="l01206"></a><span class="lineno"> 1206</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> isComposite(FieldSpec <span class="keyword">const</span>&amp; spec) <span class="keyword">noexcept</span> {</div>
-<div class="line"><a id="l01207" name="l01207"></a><span class="lineno"> 1207</span>        <span class="keywordflow">return</span> spec.truncated || spec.kind == FieldKind::Object || spec.kind == FieldKind::ObjectArray;</div>
-<div class="line"><a id="l01208" name="l01208"></a><span class="lineno"> 1208</span>    }</div>
+<div class="line"><a id="l01206" name="l01206"></a><span class="lineno"> 1206</span>    [[nodiscard]] std::optional&lt;std::string&gt; assemble() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01207" name="l01207"></a><span class="lineno"> 1207</span> </div>
+<div class="line"><a id="l01208" name="l01208"></a><span class="lineno"> 1208</span>    <span class="keywordtype">void</span> autoSubmit();</div>
 <div class="line"><a id="l01209" name="l01209"></a><span class="lineno"> 1209</span> </div>
-<div class="line"><a id="l01210" name="l01210"></a><span class="lineno"> 1210</span>    <span class="comment">// What one field adds to the partial body: a scalar&#39;s encoding, an object&#39;s or a collection&#39;s members that encode;</span></div>
-<div class="line"><a id="l01211" name="l01211"></a><span class="lineno"> 1211</span>    <span class="comment">// nothing for a blank field or one that does not encode.</span></div>
-<div class="line"><a id="l01212" name="l01212"></a><span class="lineno"> 1212</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
-<div class="line"><a id="l01213" name="l01213"></a><span class="lineno"> 1213</span>    [[nodiscard]] <span class="keyword">static</span> std::optional&lt;std::string&gt; partialOf(FieldState <span class="keyword">const</span>&amp; field);</div>
-<div class="line"><a id="l01214" name="l01214"></a><span class="lineno"> 1214</span> </div>
-<div class="line"><a id="l01215" name="l01215"></a><span class="lineno"> 1215</span>    <span class="comment">// Every collection&#39;s row keys, by its path, in order, its rows&#39; own collections included.</span></div>
+<div class="line"><a id="l01210" name="l01210"></a><span class="lineno"> 1210</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> isComposite(FieldSpec <span class="keyword">const</span>&amp; spec) <span class="keyword">noexcept</span> {</div>
+<div class="line"><a id="l01211" name="l01211"></a><span class="lineno"> 1211</span>        <span class="keywordflow">return</span> spec.truncated || spec.kind == FieldKind::Object || spec.kind == FieldKind::ObjectArray;</div>
+<div class="line"><a id="l01212" name="l01212"></a><span class="lineno"> 1212</span>    }</div>
+<div class="line"><a id="l01213" name="l01213"></a><span class="lineno"> 1213</span> </div>
+<div class="line"><a id="l01214" name="l01214"></a><span class="lineno"> 1214</span>    <span class="comment">// What one field adds to the partial body: a scalar&#39;s encoding, an object&#39;s or a collection&#39;s members that encode;</span></div>
+<div class="line"><a id="l01215" name="l01215"></a><span class="lineno"> 1215</span>    <span class="comment">// nothing for a blank field or one that does not encode.</span></div>
 <div class="line"><a id="l01216" name="l01216"></a><span class="lineno"> 1216</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
-<div class="line"><a id="l01217" name="l01217"></a><span class="lineno"> 1217</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> collectRowKeys(FieldState <span class="keyword">const</span>&amp; field,</div>
-<div class="line"><a id="l01218" name="l01218"></a><span class="lineno"> 1218</span>                               std::map&lt;std::string, std::vector&lt;std::uint64_t&gt;, std::less&lt;&gt;&gt;&amp; out);</div>
-<div class="line"><a id="l01219" name="l01219"></a><span class="lineno"> 1219</span> </div>
-<div class="line"><a id="l01220" name="l01220"></a><span class="lineno"> 1220</span>    <span class="comment">// Where a reply&#39;s path lands: a field, a row removed since the round was sent, or nothing the body held.</span></div>
-<div class="line"><a id="l01221" name="l01221"></a><span class="lineno"> 1221</span>    <span class="keyword">struct </span>Resolved {</div>
-<div class="line"><a id="l01222" name="l01222"></a><span class="lineno"> 1222</span>        <span class="keyword">enum class</span> <a class="code hl_enumeration" href="../../d0/d83/effects_8hpp.html#a95c1d46008a561c5a4aff6df16f1e063">Kind</a> : std::uint8_t { Found, <a class="code hl_enumvalue" href="../../de/d2e/custom__screen__controller_8hpp.html#a8b009aa7b23ed3fad013d7af66ce936ea74339e8d9916761b9b69183a081076c6">Dropped</a>, Missing } kind = Kind::Missing;</div>
-<div class="line"><a id="l01223" name="l01223"></a><span class="lineno"> 1223</span>        FieldState* field = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l01224" name="l01224"></a><span class="lineno"> 1224</span>    };</div>
-<div class="line"><a id="l01225" name="l01225"></a><span class="lineno"> 1225</span> </div>
-<div class="line"><a id="l01226" name="l01226"></a><span class="lineno"> 1226</span>    <span class="comment">// Resolves `name`, `parent.member` and `rows[i].member` against the body @p round sent: `rows[i]` is the row whose</span></div>
-<div class="line"><a id="l01227" name="l01227"></a><span class="lineno"> 1227</span>    <span class="comment">// key was i-th when it was sent, wherever it is now.</span></div>
-<div class="line"><a id="l01228" name="l01228"></a><span class="lineno"> 1228</span>    <span class="comment">// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per segment&#39;s form.</span></div>
-<div class="line"><a id="l01229" name="l01229"></a><span class="lineno"> 1229</span>    [[nodiscard]] Resolved <a class="code hl_function" href="../../d0/d83/effects_8hpp.html#a4c608582762af92a5dcfb88190cfc567">resolve</a>(DeriveRound <span class="keyword">const</span>&amp; round, std::string_view path) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01230" name="l01230"></a><span class="lineno"> 1230</span> </div>
-<div class="line"><a id="l01231" name="l01231"></a><span class="lineno"> 1231</span>    <span class="comment">// The computed members under one field and their values in the recomputed body: a scalar&#39;s when computed, an</span></div>
-<div class="line"><a id="l01232" name="l01232"></a><span class="lineno"> 1232</span>    <span class="comment">// object&#39;s members, a collection&#39;s rows by the keys they had when the round was sent. A computed member the body</span></div>
-<div class="line"><a id="l01233" name="l01233"></a><span class="lineno"> 1233</span>    <span class="comment">// leaves out of an object it holds is written blank (a null value).</span></div>
-<div class="line"><a id="l01234" name="l01234"></a><span class="lineno"> 1234</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
-<div class="line"><a id="l01235" name="l01235"></a><span class="lineno"> 1235</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> collectComputed(DeriveRound <span class="keyword">const</span>&amp; round, FieldState&amp; field, detail::engine::Json <span class="keyword">const</span>&amp; <span class="keywordtype">object</span>,</div>
-<div class="line"><a id="l01236" name="l01236"></a><span class="lineno"> 1236</span>                                std::vector&lt;std::pair&lt;FieldState*, detail::engine::Json const*&gt;&gt;&amp; out);</div>
-<div class="line"><a id="l01237" name="l01237"></a><span class="lineno"> 1237</span> </div>
-<div class="line"><a id="l01238" name="l01238"></a><span class="lineno"> 1238</span>    <span class="comment">// Whether a scalar holds what the form recorded for it at the last load. A member of a row added since holds no</span></div>
-<div class="line"><a id="l01239" name="l01239"></a><span class="lineno"> 1239</span>    <span class="comment">// loaded value.</span></div>
-<div class="line"><a id="l01240" name="l01240"></a><span class="lineno"> 1240</span>    [[nodiscard]] <span class="keywordtype">bool</span> holdsLoaded(FieldState <span class="keyword">const</span>&amp; field) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01217" name="l01217"></a><span class="lineno"> 1217</span>    [[nodiscard]] <span class="keyword">static</span> std::optional&lt;std::string&gt; partialOf(FieldState <span class="keyword">const</span>&amp; field);</div>
+<div class="line"><a id="l01218" name="l01218"></a><span class="lineno"> 1218</span> </div>
+<div class="line"><a id="l01219" name="l01219"></a><span class="lineno"> 1219</span>    <span class="comment">// Every collection&#39;s row keys, by its path, in order, its rows&#39; own collections included.</span></div>
+<div class="line"><a id="l01220" name="l01220"></a><span class="lineno"> 1220</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
+<div class="line"><a id="l01221" name="l01221"></a><span class="lineno"> 1221</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> collectRowKeys(FieldState <span class="keyword">const</span>&amp; field,</div>
+<div class="line"><a id="l01222" name="l01222"></a><span class="lineno"> 1222</span>                               std::map&lt;std::string, std::vector&lt;std::uint64_t&gt;, std::less&lt;&gt;&gt;&amp; out);</div>
+<div class="line"><a id="l01223" name="l01223"></a><span class="lineno"> 1223</span> </div>
+<div class="line"><a id="l01224" name="l01224"></a><span class="lineno"> 1224</span>    <span class="comment">// Where a reply&#39;s path lands: a field, a row removed since the round was sent, or nothing the body held.</span></div>
+<div class="line"><a id="l01225" name="l01225"></a><span class="lineno"> 1225</span>    <span class="keyword">struct </span>Resolved {</div>
+<div class="line"><a id="l01226" name="l01226"></a><span class="lineno"> 1226</span>        <span class="keyword">enum class</span> <a class="code hl_enumeration" href="../../d0/d83/effects_8hpp.html#a95c1d46008a561c5a4aff6df16f1e063">Kind</a> : std::uint8_t { Found, <a class="code hl_enumvalue" href="../../de/d2e/custom__screen__controller_8hpp.html#a8b009aa7b23ed3fad013d7af66ce936ea74339e8d9916761b9b69183a081076c6">Dropped</a>, Missing } kind = Kind::Missing;</div>
+<div class="line"><a id="l01227" name="l01227"></a><span class="lineno"> 1227</span>        FieldState* field = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l01228" name="l01228"></a><span class="lineno"> 1228</span>    };</div>
+<div class="line"><a id="l01229" name="l01229"></a><span class="lineno"> 1229</span> </div>
+<div class="line"><a id="l01230" name="l01230"></a><span class="lineno"> 1230</span>    <span class="comment">// Resolves `name`, `parent.member` and `rows[i].member` against the body @p round sent: `rows[i]` is the row whose</span></div>
+<div class="line"><a id="l01231" name="l01231"></a><span class="lineno"> 1231</span>    <span class="comment">// key was i-th when it was sent, wherever it is now.</span></div>
+<div class="line"><a id="l01232" name="l01232"></a><span class="lineno"> 1232</span>    <span class="comment">// NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per segment&#39;s form.</span></div>
+<div class="line"><a id="l01233" name="l01233"></a><span class="lineno"> 1233</span>    [[nodiscard]] Resolved <a class="code hl_function" href="../../d0/d83/effects_8hpp.html#a4c608582762af92a5dcfb88190cfc567">resolve</a>(DeriveRound <span class="keyword">const</span>&amp; round, std::string_view path) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01234" name="l01234"></a><span class="lineno"> 1234</span> </div>
+<div class="line"><a id="l01235" name="l01235"></a><span class="lineno"> 1235</span>    <span class="comment">// The computed members under one field and their values in the recomputed body: a scalar&#39;s when computed, an</span></div>
+<div class="line"><a id="l01236" name="l01236"></a><span class="lineno"> 1236</span>    <span class="comment">// object&#39;s members, a collection&#39;s rows by the keys they had when the round was sent. A computed member the body</span></div>
+<div class="line"><a id="l01237" name="l01237"></a><span class="lineno"> 1237</span>    <span class="comment">// leaves out of an object it holds is written blank (a null value).</span></div>
+<div class="line"><a id="l01238" name="l01238"></a><span class="lineno"> 1238</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): an Object&#39;s members and a row&#39;s are fields.</span></div>
+<div class="line"><a id="l01239" name="l01239"></a><span class="lineno"> 1239</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> collectComputed(DeriveRound <span class="keyword">const</span>&amp; round, FieldState&amp; field, detail::engine::Json <span class="keyword">const</span>&amp; <span class="keywordtype">object</span>,</div>
+<div class="line"><a id="l01240" name="l01240"></a><span class="lineno"> 1240</span>                                std::vector&lt;std::pair&lt;FieldState*, detail::engine::Json const*&gt;&gt;&amp; out);</div>
 <div class="line"><a id="l01241" name="l01241"></a><span class="lineno"> 1241</span> </div>
-<div class="line"><a id="l01242" name="l01242"></a><span class="lineno"> 1242</span>    <span class="comment">// A programmatic write into @p targets that is no edit: a target that held its loaded value is recorded as loaded</span></div>
-<div class="line"><a id="l01243" name="l01243"></a><span class="lineno"> 1243</span>    <span class="comment">// with its new one, a modified target stays modified, and each top-level field that held its loaded value, or what</span></div>
-<div class="line"><a id="l01244" name="l01244"></a><span class="lineno"> 1244</span>    <span class="comment">// the submission in flight sent, keeps holding it. Nothing is submitted.</span></div>
-<div class="line"><a id="l01245" name="l01245"></a><span class="lineno"> 1245</span>    <span class="comment">// A round writes only computed and derived members, which no snapshot holds, so it passes `keepTop` false: the</span></div>
-<div class="line"><a id="l01246" name="l01246"></a><span class="lineno"> 1246</span>    <span class="comment">// top-level fields&#39; loaded and sent snapshots are unchanged by it already.</span></div>
-<div class="line"><a id="l01247" name="l01247"></a><span class="lineno"> 1247</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> Write&gt;</div>
-<div class="line"><a id="l01248" name="l01248"></a><span class="lineno"> 1248</span>    <span class="keywordtype">void</span> writeKeepingLoaded(std::span&lt;FieldState* const&gt; targets, Write <span class="keyword">const</span>&amp; write, <span class="keywordtype">bool</span> keepTop = <span class="keyword">true</span>) {</div>
-<div class="line"><a id="l01249" name="l01249"></a><span class="lineno"> 1249</span>        std::vector&lt;bool&gt; heldLoaded;</div>
-<div class="line"><a id="l01250" name="l01250"></a><span class="lineno"> 1250</span>        std::vector&lt;bool&gt; topLoaded(_fields.size(), <span class="keyword">false</span>);</div>
-<div class="line"><a id="l01251" name="l01251"></a><span class="lineno"> 1251</span>        std::vector&lt;bool&gt; topSent(_fields.size(), <span class="keyword">false</span>);</div>
-<div class="line"><a id="l01252" name="l01252"></a><span class="lineno"> 1252</span>        runtime().untracked([&amp;] {</div>
-<div class="line"><a id="l01253" name="l01253"></a><span class="lineno"> 1253</span>            <span class="keywordflow">for</span> (FieldState <span class="keyword">const</span>* <span class="keyword">const</span> target : targets) {</div>
-<div class="line"><a id="l01254" name="l01254"></a><span class="lineno"> 1254</span>                heldLoaded.push_back(holdsLoaded(*target));</div>
-<div class="line"><a id="l01255" name="l01255"></a><span class="lineno"> 1255</span>            }</div>
-<div class="line"><a id="l01256" name="l01256"></a><span class="lineno"> 1256</span>            <span class="keywordflow">for</span> (std::size_t index = 0; keepTop &amp;&amp; index &lt; _fields.size(); ++index) {</div>
-<div class="line"><a id="l01257" name="l01257"></a><span class="lineno"> 1257</span>                std::string <span class="keyword">const</span> snap = _fields.at(index)-&gt;snapshot();</div>
-<div class="line"><a id="l01258" name="l01258"></a><span class="lineno"> 1258</span>                topLoaded.at(index) = snap == _loaded.at(index);</div>
-<div class="line"><a id="l01259" name="l01259"></a><span class="lineno"> 1259</span>                topSent.at(index) = index &lt; _sent.size() &amp;&amp; snap == _sent.at(index);</div>
-<div class="line"><a id="l01260" name="l01260"></a><span class="lineno"> 1260</span>            }</div>
-<div class="line"><a id="l01261" name="l01261"></a><span class="lineno"> 1261</span>        });</div>
-<div class="line"><a id="l01262" name="l01262"></a><span class="lineno"> 1262</span>        runtime().batch([&amp;] {</div>
-<div class="line"><a id="l01263" name="l01263"></a><span class="lineno"> 1263</span>            _core-&gt;beginProgrammatic();</div>
-<div class="line"><a id="l01264" name="l01264"></a><span class="lineno"> 1264</span>            <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>();</div>
-<div class="line"><a id="l01265" name="l01265"></a><span class="lineno"> 1265</span>            _core-&gt;markProgrammatic();</div>
-<div class="line"><a id="l01266" name="l01266"></a><span class="lineno"> 1266</span>        });</div>
-<div class="line"><a id="l01267" name="l01267"></a><span class="lineno"> 1267</span>        runtime().untracked([&amp;] {</div>
-<div class="line"><a id="l01268" name="l01268"></a><span class="lineno"> 1268</span>            <span class="keywordflow">for</span> (std::size_t at = 0; at &lt; targets.size(); ++at) {</div>
-<div class="line"><a id="l01269" name="l01269"></a><span class="lineno"> 1269</span>                <span class="keywordflow">if</span> (heldLoaded.at(at)) {</div>
-<div class="line"><a id="l01270" name="l01270"></a><span class="lineno"> 1270</span>                    <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): at &lt; targets.size()</span></div>
-<div class="line"><a id="l01271" name="l01271"></a><span class="lineno"> 1271</span>                    FieldState <span class="keyword">const</span>&amp; target = *targets[at];</div>
-<div class="line"><a id="l01272" name="l01272"></a><span class="lineno"> 1272</span>                    _loadedCells.insert_or_assign(target.path(), LoadedCell{.text = target.draft(),</div>
-<div class="line"><a id="l01273" name="l01273"></a><span class="lineno"> 1273</span>                                                                            .unit = target.unit().peek(),</div>
-<div class="line"><a id="l01274" name="l01274"></a><span class="lineno"> 1274</span>                                                                            .engaged = target.engaged().peek()});</div>
-<div class="line"><a id="l01275" name="l01275"></a><span class="lineno"> 1275</span>                }</div>
-<div class="line"><a id="l01276" name="l01276"></a><span class="lineno"> 1276</span>            }</div>
-<div class="line"><a id="l01277" name="l01277"></a><span class="lineno"> 1277</span>            <span class="keywordflow">for</span> (std::size_t index = 0; index &lt; _fields.size(); ++index) {</div>
-<div class="line"><a id="l01278" name="l01278"></a><span class="lineno"> 1278</span>                <span class="keywordflow">if</span> (!topLoaded.at(index) &amp;&amp; !topSent.at(index)) {</div>
-<div class="line"><a id="l01279" name="l01279"></a><span class="lineno"> 1279</span>                    <span class="keywordflow">continue</span>;</div>
-<div class="line"><a id="l01280" name="l01280"></a><span class="lineno"> 1280</span>                }</div>
-<div class="line"><a id="l01281" name="l01281"></a><span class="lineno"> 1281</span>                std::string <span class="keyword">const</span> snap = _fields.at(index)-&gt;snapshot();</div>
-<div class="line"><a id="l01282" name="l01282"></a><span class="lineno"> 1282</span>                <span class="keywordflow">if</span> (topLoaded.at(index)) {</div>
-<div class="line"><a id="l01283" name="l01283"></a><span class="lineno"> 1283</span>                    _loaded.at(index) = snap;</div>
+<div class="line"><a id="l01242" name="l01242"></a><span class="lineno"> 1242</span>    <span class="comment">// Whether a scalar holds what the form recorded for it at the last load. A member of a row added since holds no</span></div>
+<div class="line"><a id="l01243" name="l01243"></a><span class="lineno"> 1243</span>    <span class="comment">// loaded value.</span></div>
+<div class="line"><a id="l01244" name="l01244"></a><span class="lineno"> 1244</span>    [[nodiscard]] <span class="keywordtype">bool</span> holdsLoaded(FieldState <span class="keyword">const</span>&amp; field) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01245" name="l01245"></a><span class="lineno"> 1245</span> </div>
+<div class="line"><a id="l01246" name="l01246"></a><span class="lineno"> 1246</span>    <span class="comment">// A programmatic write into @p targets that is no edit: a target that held its loaded value is recorded as loaded</span></div>
+<div class="line"><a id="l01247" name="l01247"></a><span class="lineno"> 1247</span>    <span class="comment">// with its new one, a modified target stays modified, and each top-level field that held its loaded value, or what</span></div>
+<div class="line"><a id="l01248" name="l01248"></a><span class="lineno"> 1248</span>    <span class="comment">// the submission in flight sent, keeps holding it. Nothing is submitted.</span></div>
+<div class="line"><a id="l01249" name="l01249"></a><span class="lineno"> 1249</span>    <span class="comment">// A round writes only computed and derived members, which no snapshot holds, so it passes `keepTop` false: the</span></div>
+<div class="line"><a id="l01250" name="l01250"></a><span class="lineno"> 1250</span>    <span class="comment">// top-level fields&#39; loaded and sent snapshots are unchanged by it already.</span></div>
+<div class="line"><a id="l01251" name="l01251"></a><span class="lineno"> 1251</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> Write&gt;</div>
+<div class="line"><a id="l01252" name="l01252"></a><span class="lineno"> 1252</span>    <span class="keywordtype">void</span> writeKeepingLoaded(std::span&lt;FieldState* const&gt; targets, Write <span class="keyword">const</span>&amp; write, <span class="keywordtype">bool</span> keepTop = <span class="keyword">true</span>) {</div>
+<div class="line"><a id="l01253" name="l01253"></a><span class="lineno"> 1253</span>        std::vector&lt;bool&gt; heldLoaded;</div>
+<div class="line"><a id="l01254" name="l01254"></a><span class="lineno"> 1254</span>        std::vector&lt;bool&gt; topLoaded(_fields.size(), <span class="keyword">false</span>);</div>
+<div class="line"><a id="l01255" name="l01255"></a><span class="lineno"> 1255</span>        std::vector&lt;bool&gt; topSent(_fields.size(), <span class="keyword">false</span>);</div>
+<div class="line"><a id="l01256" name="l01256"></a><span class="lineno"> 1256</span>        runtime().untracked([&amp;] {</div>
+<div class="line"><a id="l01257" name="l01257"></a><span class="lineno"> 1257</span>            <span class="keywordflow">for</span> (FieldState <span class="keyword">const</span>* <span class="keyword">const</span> target : targets) {</div>
+<div class="line"><a id="l01258" name="l01258"></a><span class="lineno"> 1258</span>                heldLoaded.push_back(holdsLoaded(*target));</div>
+<div class="line"><a id="l01259" name="l01259"></a><span class="lineno"> 1259</span>            }</div>
+<div class="line"><a id="l01260" name="l01260"></a><span class="lineno"> 1260</span>            <span class="keywordflow">for</span> (std::size_t index = 0; keepTop &amp;&amp; index &lt; _fields.size(); ++index) {</div>
+<div class="line"><a id="l01261" name="l01261"></a><span class="lineno"> 1261</span>                std::string <span class="keyword">const</span> snap = _fields.at(index)-&gt;snapshot();</div>
+<div class="line"><a id="l01262" name="l01262"></a><span class="lineno"> 1262</span>                topLoaded.at(index) = snap == _loaded.at(index);</div>
+<div class="line"><a id="l01263" name="l01263"></a><span class="lineno"> 1263</span>                topSent.at(index) = index &lt; _sent.size() &amp;&amp; snap == _sent.at(index);</div>
+<div class="line"><a id="l01264" name="l01264"></a><span class="lineno"> 1264</span>            }</div>
+<div class="line"><a id="l01265" name="l01265"></a><span class="lineno"> 1265</span>        });</div>
+<div class="line"><a id="l01266" name="l01266"></a><span class="lineno"> 1266</span>        runtime().batch([&amp;] {</div>
+<div class="line"><a id="l01267" name="l01267"></a><span class="lineno"> 1267</span>            _core-&gt;beginProgrammatic();</div>
+<div class="line"><a id="l01268" name="l01268"></a><span class="lineno"> 1268</span>            <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>();</div>
+<div class="line"><a id="l01269" name="l01269"></a><span class="lineno"> 1269</span>            _core-&gt;markProgrammatic();</div>
+<div class="line"><a id="l01270" name="l01270"></a><span class="lineno"> 1270</span>        });</div>
+<div class="line"><a id="l01271" name="l01271"></a><span class="lineno"> 1271</span>        runtime().untracked([&amp;] {</div>
+<div class="line"><a id="l01272" name="l01272"></a><span class="lineno"> 1272</span>            <span class="keywordflow">for</span> (std::size_t at = 0; at &lt; targets.size(); ++at) {</div>
+<div class="line"><a id="l01273" name="l01273"></a><span class="lineno"> 1273</span>                <span class="keywordflow">if</span> (heldLoaded.at(at)) {</div>
+<div class="line"><a id="l01274" name="l01274"></a><span class="lineno"> 1274</span>                    <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): at &lt; targets.size()</span></div>
+<div class="line"><a id="l01275" name="l01275"></a><span class="lineno"> 1275</span>                    FieldState <span class="keyword">const</span>&amp; target = *targets[at];</div>
+<div class="line"><a id="l01276" name="l01276"></a><span class="lineno"> 1276</span>                    _loadedCells.insert_or_assign(target.path(), LoadedCell{.text = target.draft(),</div>
+<div class="line"><a id="l01277" name="l01277"></a><span class="lineno"> 1277</span>                                                                            .unit = target.unit().peek(),</div>
+<div class="line"><a id="l01278" name="l01278"></a><span class="lineno"> 1278</span>                                                                            .engaged = target.engaged().peek()});</div>
+<div class="line"><a id="l01279" name="l01279"></a><span class="lineno"> 1279</span>                }</div>
+<div class="line"><a id="l01280" name="l01280"></a><span class="lineno"> 1280</span>            }</div>
+<div class="line"><a id="l01281" name="l01281"></a><span class="lineno"> 1281</span>            <span class="keywordflow">for</span> (std::size_t index = 0; index &lt; _fields.size(); ++index) {</div>
+<div class="line"><a id="l01282" name="l01282"></a><span class="lineno"> 1282</span>                <span class="keywordflow">if</span> (!topLoaded.at(index) &amp;&amp; !topSent.at(index)) {</div>
+<div class="line"><a id="l01283" name="l01283"></a><span class="lineno"> 1283</span>                    <span class="keywordflow">continue</span>;</div>
 <div class="line"><a id="l01284" name="l01284"></a><span class="lineno"> 1284</span>                }</div>
-<div class="line"><a id="l01285" name="l01285"></a><span class="lineno"> 1285</span>                <span class="keywordflow">if</span> (topSent.at(index)) {</div>
-<div class="line"><a id="l01286" name="l01286"></a><span class="lineno"> 1286</span>                    _sent.at(index) = snap;</div>
-<div class="line"><a id="l01287" name="l01287"></a><span class="lineno"> 1287</span>                }</div>
-<div class="line"><a id="l01288" name="l01288"></a><span class="lineno"> 1288</span>            }</div>
-<div class="line"><a id="l01289" name="l01289"></a><span class="lineno"> 1289</span>        });</div>
-<div class="line"><a id="l01290" name="l01290"></a><span class="lineno"> 1290</span>        _loadGeneration.set(_loadGeneration.peek() + 1);</div>
-<div class="line"><a id="l01291" name="l01291"></a><span class="lineno"> 1291</span>    }</div>
-<div class="line"><a id="l01292" name="l01292"></a><span class="lineno"> 1292</span> </div>
-<div class="line"><a id="l01293" name="l01293"></a><span class="lineno"> 1293</span>    <span class="comment">// One round in flight: what it sent, which replies settled, whether one failed, and whether a commit came since.</span></div>
-<div class="line"><a id="l01294" name="l01294"></a><span class="lineno"> 1294</span>    <span class="keyword">struct </span>InFlight {</div>
-<div class="line"><a id="l01295" name="l01295"></a><span class="lineno"> 1295</span>        DeriveRound <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a01fcf8d480cb811594954dcdb67598c0">round</a>;</div>
-<div class="line"><a id="l01296" name="l01296"></a><span class="lineno"> 1296</span>        <span class="keywordtype">bool</span> evaluated = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01297" name="l01297"></a><span class="lineno"> 1297</span>        <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/da5/derive_8hpp.html#a4653383d78ce043ce44d588d1c3025fd">derived</a> = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01298" name="l01298"></a><span class="lineno"> 1298</span>        <span class="keywordtype">bool</span> failed = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01299" name="l01299"></a><span class="lineno"> 1299</span>        <span class="keywordtype">bool</span> stale = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01300" name="l01300"></a><span class="lineno"> 1300</span>    };</div>
-<div class="line"><a id="l01301" name="l01301"></a><span class="lineno"> 1301</span> </div>
-<div class="line"><a id="l01302" name="l01302"></a><span class="lineno"> 1302</span>    <span class="comment">// Every round sent so far was computed from what the fields held before a load replaced them, so none of its</span></div>
-<div class="line"><a id="l01303" name="l01303"></a><span class="lineno"> 1303</span>    <span class="comment">// replies loads: derived values computed for one record never land on another.</span></div>
-<div class="line"><a id="l01304" name="l01304"></a><span class="lineno"> 1304</span>    <span class="keywordtype">void</span> dropRoundsSent();</div>
+<div class="line"><a id="l01285" name="l01285"></a><span class="lineno"> 1285</span>                std::string <span class="keyword">const</span> snap = _fields.at(index)-&gt;snapshot();</div>
+<div class="line"><a id="l01286" name="l01286"></a><span class="lineno"> 1286</span>                <span class="keywordflow">if</span> (topLoaded.at(index)) {</div>
+<div class="line"><a id="l01287" name="l01287"></a><span class="lineno"> 1287</span>                    _loaded.at(index) = snap;</div>
+<div class="line"><a id="l01288" name="l01288"></a><span class="lineno"> 1288</span>                }</div>
+<div class="line"><a id="l01289" name="l01289"></a><span class="lineno"> 1289</span>                <span class="keywordflow">if</span> (topSent.at(index)) {</div>
+<div class="line"><a id="l01290" name="l01290"></a><span class="lineno"> 1290</span>                    _sent.at(index) = snap;</div>
+<div class="line"><a id="l01291" name="l01291"></a><span class="lineno"> 1291</span>                }</div>
+<div class="line"><a id="l01292" name="l01292"></a><span class="lineno"> 1292</span>            }</div>
+<div class="line"><a id="l01293" name="l01293"></a><span class="lineno"> 1293</span>        });</div>
+<div class="line"><a id="l01294" name="l01294"></a><span class="lineno"> 1294</span>        _loadGeneration.set(_loadGeneration.peek() + 1);</div>
+<div class="line"><a id="l01295" name="l01295"></a><span class="lineno"> 1295</span>    }</div>
+<div class="line"><a id="l01296" name="l01296"></a><span class="lineno"> 1296</span> </div>
+<div class="line"><a id="l01297" name="l01297"></a><span class="lineno"> 1297</span>    <span class="comment">// One round in flight: what it sent, which replies settled, whether one failed, and whether a commit came since.</span></div>
+<div class="line"><a id="l01298" name="l01298"></a><span class="lineno"> 1298</span>    <span class="keyword">struct </span>InFlight {</div>
+<div class="line"><a id="l01299" name="l01299"></a><span class="lineno"> 1299</span>        DeriveRound <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a01fcf8d480cb811594954dcdb67598c0">round</a>;</div>
+<div class="line"><a id="l01300" name="l01300"></a><span class="lineno"> 1300</span>        <span class="keywordtype">bool</span> evaluated = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01301" name="l01301"></a><span class="lineno"> 1301</span>        <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/da5/derive_8hpp.html#a4653383d78ce043ce44d588d1c3025fd">derived</a> = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01302" name="l01302"></a><span class="lineno"> 1302</span>        <span class="keywordtype">bool</span> failed = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01303" name="l01303"></a><span class="lineno"> 1303</span>        <span class="keywordtype">bool</span> stale = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01304" name="l01304"></a><span class="lineno"> 1304</span>    };</div>
 <div class="line"><a id="l01305" name="l01305"></a><span class="lineno"> 1305</span> </div>
-<div class="line"><a id="l01306" name="l01306"></a><span class="lineno"> 1306</span>    <span class="comment">// Sends a round: the evaluation and the derive call, each with the partial body.</span></div>
-<div class="line"><a id="l01307" name="l01307"></a><span class="lineno"> 1307</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): a stale round&#39;s settling starts the next round, which settles through its replies in turn.</span></div>
-<div class="line"><a id="l01308" name="l01308"></a><span class="lineno"> 1308</span>    <span class="keywordtype">void</span> startRound();</div>
+<div class="line"><a id="l01306" name="l01306"></a><span class="lineno"> 1306</span>    <span class="comment">// Every round sent so far was computed from what the fields held before a load replaced them, so none of its</span></div>
+<div class="line"><a id="l01307" name="l01307"></a><span class="lineno"> 1307</span>    <span class="comment">// replies loads: derived values computed for one record never land on another.</span></div>
+<div class="line"><a id="l01308" name="l01308"></a><span class="lineno"> 1308</span>    <span class="keywordtype">void</span> dropRoundsSent();</div>
 <div class="line"><a id="l01309" name="l01309"></a><span class="lineno"> 1309</span> </div>
-<div class="line"><a id="l01310" name="l01310"></a><span class="lineno"> 1310</span>    <span class="comment">// One reply of the round in flight settled; once both did, the state follows, and a stale round makes one more.</span></div>
+<div class="line"><a id="l01310" name="l01310"></a><span class="lineno"> 1310</span>    <span class="comment">// Sends a round: the evaluation and the derive call, each with the partial body.</span></div>
 <div class="line"><a id="l01311" name="l01311"></a><span class="lineno"> 1311</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): a stale round&#39;s settling starts the next round, which settles through its replies in turn.</span></div>
-<div class="line"><a id="l01312" name="l01312"></a><span class="lineno"> 1312</span>    <span class="keywordtype">void</span> settled(std::uint64_t sequence, <span class="keywordtype">bool</span> evaluation, <span class="keywordtype">bool</span> failed);</div>
+<div class="line"><a id="l01312" name="l01312"></a><span class="lineno"> 1312</span>    <span class="keywordtype">void</span> startRound();</div>
 <div class="line"><a id="l01313" name="l01313"></a><span class="lineno"> 1313</span> </div>
-<div class="line"><a id="l01314" name="l01314"></a><span class="lineno"> 1314</span>    std::unique_ptr&lt;detail::engine::SessionCore&gt; _core;</div>
-<div class="line"><a id="l01315" name="l01315"></a><span class="lineno"> 1315</span>    <a class="code hl_typedef" href="../../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5">Submitter</a> _submit;</div>
-<div class="line"><a id="l01316" name="l01316"></a><span class="lineno"> 1316</span>    std::vector&lt;std::unique_ptr&lt;FieldState&gt;&gt; _fields;</div>
-<div class="line"><a id="l01317" name="l01317"></a><span class="lineno"> 1317</span>    std::vector&lt;std::unique_ptr&lt;reactive::Signal&lt;bool&gt;&gt;&gt; _collapsed;</div>
-<div class="line"><a id="l01318" name="l01318"></a><span class="lineno"> 1318</span>    std::vector&lt;std::unique_ptr&lt;reactive::Signal&lt;std::size_t&gt;&gt;&gt; _tabs;</div>
-<div class="line"><a id="l01319" name="l01319"></a><span class="lineno"> 1319</span>    reactive::Computed&lt;std::optional&lt;std::string&gt;&gt; _assembled;</div>
-<div class="line"><a id="l01320" name="l01320"></a><span class="lineno"> 1320</span>    reactive::Computed&lt;bool&gt; _ready;</div>
-<div class="line"><a id="l01321" name="l01321"></a><span class="lineno"> 1321</span>    reactive::Computed&lt;std::optional&lt;std::string&gt;&gt; _body;</div>
-<div class="line"><a id="l01322" name="l01322"></a><span class="lineno"> 1322</span>    reactive::Mutation&lt;std::string, std::string&gt; _mutation;</div>
-<div class="line"><a id="l01323" name="l01323"></a><span class="lineno"> 1323</span>    reactive::Signal&lt;std::uint64_t&gt; _attempts;<span class="comment"></span></div>
-<div class="line"><a id="l01324" name="l01324"></a><span class="lineno"> 1324</span><span class="comment">    /// @brief The body automatic submission last sent or was told to take as seen; it sends only a body other than</span></div>
-<div class="line"><a id="l01325" name="l01325"></a><span class="lineno"> 1325</span><span class="comment">    ///        this one.</span></div>
-<div class="line"><a id="l01326" name="l01326"></a><span class="lineno"> 1326</span>    std::optional&lt;std::string&gt; _lastSubmitted;<span class="comment"></span></div>
-<div class="line"><a id="l01327" name="l01327"></a><span class="lineno"> 1327</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot when `_lastSubmitted` was taken: a form whose snapshots differ holds an</span></div>
-<div class="line"><a id="l01328" name="l01328"></a><span class="lineno"> 1328</span><span class="comment">    ///        edit not yet sent, which a programmatic change must not mark as seen.</span></div>
-<div class="line"><a id="l01329" name="l01329"></a><span class="lineno"> 1329</span>    std::vector&lt;std::string&gt; _seenSnapshots;<span class="comment"></span></div>
-<div class="line"><a id="l01330" name="l01330"></a><span class="lineno"> 1330</span><span class="comment">    /// @brief The edit that waits for its turn, and those of records no longer shown, oldest first.</span></div>
-<div class="line"><a id="l01331" name="l01331"></a><span class="lineno"> 1331</span>    std::optional&lt;Waiting&gt; _waiting;</div>
-<div class="line"><a id="l01332" name="l01332"></a><span class="lineno"> 1332</span>    std::deque&lt;Waiting&gt; _heldEdits;<span class="comment"></span></div>
-<div class="line"><a id="l01333" name="l01333"></a><span class="lineno"> 1333</span><span class="comment">    /// @brief Moves with each edit held, which wakes the automatic submission.</span></div>
-<div class="line"><a id="l01334" name="l01334"></a><span class="lineno"> 1334</span>    reactive::Signal&lt;std::uint64_t&gt; _heldEditsVersion;<span class="comment"></span></div>
-<div class="line"><a id="l01335" name="l01335"></a><span class="lineno"> 1335</span><span class="comment">    /// @brief Where the run being started goes; nothing for the session&#39;s own `Submitter`.</span></div>
-<div class="line"><a id="l01336" name="l01336"></a><span class="lineno"> 1336</span>    std::optional&lt;Waiting&gt; _via;<span class="comment"></span></div>
-<div class="line"><a id="l01337" name="l01337"></a><span class="lineno"> 1337</span><span class="comment">    /// @brief Whether the programmatic change being made began over a form holding no edit not yet sent.</span></div>
-<div class="line"><a id="l01338" name="l01338"></a><span class="lineno"> 1338</span>    <span class="keywordtype">bool</span> _programmaticOverSeen = <span class="keyword">false</span>;<span class="comment"></span></div>
-<div class="line"><a id="l01339" name="l01339"></a><span class="lineno"> 1339</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot as last loaded; a field whose snapshot differs was edited since.</span></div>
-<div class="line"><a id="l01340" name="l01340"></a><span class="lineno"> 1340</span>    std::vector&lt;std::string&gt; _loaded;<span class="comment"></span></div>
-<div class="line"><a id="l01341" name="l01341"></a><span class="lineno"> 1341</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot when the explicit submission in flight was sent.</span></div>
-<div class="line"><a id="l01342" name="l01342"></a><span class="lineno"> 1342</span>    std::vector&lt;std::string&gt; _sent;<span class="comment"></span></div>
-<div class="line"><a id="l01343" name="l01343"></a><span class="lineno"> 1343</span><span class="comment">    /// @brief What the last record loaded holds for each top-level field, as JSON; empty for a member it lacks.</span></div>
-<div class="line"><a id="l01344" name="l01344"></a><span class="lineno"> 1344</span>    std::vector&lt;std::string&gt; _recordTexts;<span class="comment"></span></div>
-<div class="line"><a id="l01345" name="l01345"></a><span class="lineno"> 1345</span><span class="comment">    /// @brief What a record that landed during the submission in flight holds for the fields it sent, by index: loaded</span></div>
-<div class="line"><a id="l01346" name="l01346"></a><span class="lineno"> 1346</span><span class="comment">    ///        when the submission succeeds. Nothing for a member the record lacks.</span></div>
-<div class="line"><a id="l01347" name="l01347"></a><span class="lineno"> 1347</span>    std::map&lt;std::size_t, std::optional&lt;detail::engine::Json&gt;&gt; _heldRefill;<span class="comment"></span></div>
-<div class="line"><a id="l01348" name="l01348"></a><span class="lineno"> 1348</span><span class="comment">    /// @brief Each collection&#39;s row keys when the submission in flight was sent: a reply&#39;s `rows[i]` names the row</span></div>
-<div class="line"><a id="l01349" name="l01349"></a><span class="lineno"> 1349</span><span class="comment">    ///        that was i-th then, wherever it is now.</span></div>
-<div class="line"><a id="l01350" name="l01350"></a><span class="lineno"> 1350</span>    DeriveRound _sentRows;</div>
-<div class="line"><a id="l01351" name="l01351"></a><span class="lineno"> 1351</span>    std::uint64_t _acceptedSuccesses = 0;<span class="comment"></span></div>
-<div class="line"><a id="l01352" name="l01352"></a><span class="lineno"> 1352</span><span class="comment">    /// @brief What each scalar held when the form was last loaded, by its path, and each row of a collection then.</span></div>
-<div class="line"><a id="l01353" name="l01353"></a><span class="lineno"> 1353</span>    LoadedCells _loadedCells;<span class="comment"></span></div>
-<div class="line"><a id="l01354" name="l01354"></a><span class="lineno"> 1354</span><span class="comment">    /// @brief What each held when the submission in flight was sent: what the record holds once that has saved it.</span></div>
-<div class="line"><a id="l01355" name="l01355"></a><span class="lineno"> 1355</span>    LoadedCells _sentCells;<span class="comment"></span></div>
-<div class="line"><a id="l01356" name="l01356"></a><span class="lineno"> 1356</span><span class="comment">    /// @brief `entryOf` of every field then, by path.</span></div>
-<div class="line"><a id="l01357" name="l01357"></a><span class="lineno"> 1357</span>    std::map&lt;std::string, std::string, std::less&lt;&gt;&gt; _sentEntries;<span class="comment"></span></div>
-<div class="line"><a id="l01358" name="l01358"></a><span class="lineno"> 1358</span><span class="comment">    /// @brief Moves on every change of `_loadedCells`, so what compares against it is evaluated again.</span></div>
-<div class="line"><a id="l01359" name="l01359"></a><span class="lineno"> 1359</span>    reactive::Signal&lt;std::uint64_t&gt; _loadGeneration;<span class="comment"></span></div>
-<div class="line"><a id="l01360" name="l01360"></a><span class="lineno"> 1360</span><span class="comment">    /// @brief Moves with each load (`loadGeneration`); a switch of units as loaded leaves it.</span></div>
-<div class="line"><a id="l01361" name="l01361"></a><span class="lineno"> 1361</span>    reactive::Signal&lt;std::uint64_t&gt; _loads;<span class="comment"></span></div>
-<div class="line"><a id="l01362" name="l01362"></a><span class="lineno"> 1362</span><span class="comment">    /// @brief Moves with each `prefill` and `reset`: a new record, which no earlier submission was about.</span></div>
-<div class="line"><a id="l01363" name="l01363"></a><span class="lineno"> 1363</span>    reactive::Signal&lt;std::uint64_t&gt; _record;<span class="comment"></span></div>
-<div class="line"><a id="l01364" name="l01364"></a><span class="lineno"> 1364</span><span class="comment">    /// @brief `_record` when the submission whose outcome the mutation holds was sent; set as it settles, before the</span></div>
-<div class="line"><a id="l01365" name="l01365"></a><span class="lineno"> 1365</span><span class="comment">    ///        mutation applies the outcome, so every Effect that reacts to the outcome reads the record it is about.</span></div>
-<div class="line"><a id="l01366" name="l01366"></a><span class="lineno"> 1366</span>    reactive::Signal&lt;std::uint64_t&gt; _outcomeRecord;<span class="comment"></span></div>
-<div class="line"><a id="l01367" name="l01367"></a><span class="lineno"> 1367</span><span class="comment">    /// @brief The body of the submission in flight, or the last one sent.</span></div>
-<div class="line"><a id="l01368" name="l01368"></a><span class="lineno"> 1368</span>    std::optional&lt;std::string&gt; _runBody;<span class="comment"></span></div>
-<div class="line"><a id="l01369" name="l01369"></a><span class="lineno"> 1369</span><span class="comment">    /// @brief What `submit` runs first, by id, in the order added.</span></div>
-<div class="line"><a id="l01370" name="l01370"></a><span class="lineno"> 1370</span>    std::vector&lt;std::pair&lt;std::size_t, std::function&lt;void()&gt;&gt;&gt; _beforeSubmit;</div>
-<div class="line"><a id="l01371" name="l01371"></a><span class="lineno"> 1371</span>    std::size_t _nextHook = 0;</div>
-<div class="line"><a id="l01372" name="l01372"></a><span class="lineno"> 1372</span>    std::shared_ptr&lt;void const&gt; _alive = std::make_shared&lt;int const&gt;(0);<span class="comment"></span></div>
-<div class="line"><a id="l01373" name="l01373"></a><span class="lineno"> 1373</span><span class="comment">    /// @brief The fields the last failed submission refused, by path, and the failure they were read from.</span></div>
-<div class="line"><a id="l01374" name="l01374"></a><span class="lineno"> 1374</span>    reactive::Signal&lt;std::map&lt;std::string, Refused, std::less&lt;&gt;&gt;&gt; _refusals;</div>
-<div class="line"><a id="l01375" name="l01375"></a><span class="lineno"> 1375</span>    std::exception_ptr _refusalSeen;</div>
-<div class="line"><a id="l01376" name="l01376"></a><span class="lineno"> 1376</span>    std::uint64_t _errorsSeenSuccesses = 0;<span class="comment"></span></div>
-<div class="line"><a id="l01377" name="l01377"></a><span class="lineno"> 1377</span><span class="comment">    /// @brief How the session asks for derived values, and the round in flight.</span></div>
-<div class="line"><a id="l01378" name="l01378"></a><span class="lineno"> 1378</span>    DeriveOptions _derive;</div>
-<div class="line"><a id="l01379" name="l01379"></a><span class="lineno"> 1379</span>    std::optional&lt;InFlight&gt; _round;</div>
-<div class="line"><a id="l01380" name="l01380"></a><span class="lineno"> 1380</span>    std::uint64_t _sequence = 0;<span class="comment"></span></div>
-<div class="line"><a id="l01381" name="l01381"></a><span class="lineno"> 1381</span><span class="comment">    /// @brief The first round whose replies may load: `prefill`, `reset` and a `refill` that loads drop the older.</span></div>
-<div class="line"><a id="l01382" name="l01382"></a><span class="lineno"> 1382</span>    std::uint64_t _roundsFrom = 0;</div>
-<div class="line"><a id="l01383" name="l01383"></a><span class="lineno"> 1383</span>    std::uint64_t _derivedLoaded = 0;</div>
-<div class="line"><a id="l01384" name="l01384"></a><span class="lineno"> 1384</span>    std::uint64_t _evaluationLoaded = 0;</div>
-<div class="line"><a id="l01385" name="l01385"></a><span class="lineno"> 1385</span>    reactive::Signal&lt;DeriveState&gt; _deriveState;</div>
-<div class="line"><a id="l01386" name="l01386"></a><span class="lineno"> 1386</span>    reactive::Signal&lt;bool&gt; _deriveFailing;</div>
-<div class="line"><a id="l01387" name="l01387"></a><span class="lineno"> 1387</span>    reactive::TimerHandle _debounce;</div>
-<div class="line"><a id="l01388" name="l01388"></a><span class="lineno"> 1388</span>    async::CallbackScope _deriveScope;</div>
-<div class="line"><a id="l01389" name="l01389"></a><span class="lineno"> 1389</span>    async::CallbackScope _submitScope;</div>
-<div class="line"><a id="l01390" name="l01390"></a><span class="lineno"> 1390</span>    std::unique_ptr&lt;reactive::Effect&gt; _autoSubmit;</div>
-<div class="line"><a id="l01391" name="l01391"></a><span class="lineno"> 1391</span>    std::unique_ptr&lt;reactive::Effect&gt; _acceptSent;</div>
-<div class="line"><a id="l01392" name="l01392"></a><span class="lineno"> 1392</span>    std::unique_ptr&lt;reactive::Effect&gt; _refused;</div>
-<div class="line"><a id="l01393" name="l01393"></a><span class="lineno"> 1393</span>};</div>
+<div class="line"><a id="l01314" name="l01314"></a><span class="lineno"> 1314</span>    <span class="comment">// One reply of the round in flight settled; once both did, the state follows, and a stale round makes one more.</span></div>
+<div class="line"><a id="l01315" name="l01315"></a><span class="lineno"> 1315</span>    <span class="comment">// NOLINTNEXTLINE(misc-no-recursion): a stale round&#39;s settling starts the next round, which settles through its replies in turn.</span></div>
+<div class="line"><a id="l01316" name="l01316"></a><span class="lineno"> 1316</span>    <span class="keywordtype">void</span> settled(std::uint64_t sequence, <span class="keywordtype">bool</span> evaluation, <span class="keywordtype">bool</span> failed);</div>
+<div class="line"><a id="l01317" name="l01317"></a><span class="lineno"> 1317</span> </div>
+<div class="line"><a id="l01318" name="l01318"></a><span class="lineno"> 1318</span>    std::unique_ptr&lt;detail::engine::SessionCore&gt; _core;</div>
+<div class="line"><a id="l01319" name="l01319"></a><span class="lineno"> 1319</span>    <a class="code hl_typedef" href="../../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5">Submitter</a> _submit;</div>
+<div class="line"><a id="l01320" name="l01320"></a><span class="lineno"> 1320</span>    std::vector&lt;std::unique_ptr&lt;FieldState&gt;&gt; _fields;</div>
+<div class="line"><a id="l01321" name="l01321"></a><span class="lineno"> 1321</span>    std::vector&lt;std::unique_ptr&lt;reactive::Signal&lt;bool&gt;&gt;&gt; _collapsed;</div>
+<div class="line"><a id="l01322" name="l01322"></a><span class="lineno"> 1322</span>    std::vector&lt;std::unique_ptr&lt;reactive::Signal&lt;std::size_t&gt;&gt;&gt; _tabs;</div>
+<div class="line"><a id="l01323" name="l01323"></a><span class="lineno"> 1323</span>    reactive::Computed&lt;std::optional&lt;std::string&gt;&gt; _assembled;</div>
+<div class="line"><a id="l01324" name="l01324"></a><span class="lineno"> 1324</span>    reactive::Computed&lt;bool&gt; _ready;</div>
+<div class="line"><a id="l01325" name="l01325"></a><span class="lineno"> 1325</span>    reactive::Computed&lt;std::optional&lt;std::string&gt;&gt; _body;</div>
+<div class="line"><a id="l01326" name="l01326"></a><span class="lineno"> 1326</span>    reactive::Mutation&lt;std::string, std::string&gt; _mutation;</div>
+<div class="line"><a id="l01327" name="l01327"></a><span class="lineno"> 1327</span>    reactive::Signal&lt;std::uint64_t&gt; _attempts;<span class="comment"></span></div>
+<div class="line"><a id="l01328" name="l01328"></a><span class="lineno"> 1328</span><span class="comment">    /// @brief The body automatic submission last sent or was told to take as seen; it sends only a body other than</span></div>
+<div class="line"><a id="l01329" name="l01329"></a><span class="lineno"> 1329</span><span class="comment">    ///        this one.</span></div>
+<div class="line"><a id="l01330" name="l01330"></a><span class="lineno"> 1330</span>    std::optional&lt;std::string&gt; _lastSubmitted;<span class="comment"></span></div>
+<div class="line"><a id="l01331" name="l01331"></a><span class="lineno"> 1331</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot when `_lastSubmitted` was taken: a form whose snapshots differ holds an</span></div>
+<div class="line"><a id="l01332" name="l01332"></a><span class="lineno"> 1332</span><span class="comment">    ///        edit not yet sent, which a programmatic change must not mark as seen.</span></div>
+<div class="line"><a id="l01333" name="l01333"></a><span class="lineno"> 1333</span>    std::vector&lt;std::string&gt; _seenSnapshots;<span class="comment"></span></div>
+<div class="line"><a id="l01334" name="l01334"></a><span class="lineno"> 1334</span><span class="comment">    /// @brief The edit that waits for its turn, and those of records no longer shown, oldest first.</span></div>
+<div class="line"><a id="l01335" name="l01335"></a><span class="lineno"> 1335</span>    std::optional&lt;Waiting&gt; _waiting;</div>
+<div class="line"><a id="l01336" name="l01336"></a><span class="lineno"> 1336</span>    std::deque&lt;Waiting&gt; _heldEdits;<span class="comment"></span></div>
+<div class="line"><a id="l01337" name="l01337"></a><span class="lineno"> 1337</span><span class="comment">    /// @brief Moves with each edit held, which wakes the automatic submission.</span></div>
+<div class="line"><a id="l01338" name="l01338"></a><span class="lineno"> 1338</span>    reactive::Signal&lt;std::uint64_t&gt; _heldEditsVersion;<span class="comment"></span></div>
+<div class="line"><a id="l01339" name="l01339"></a><span class="lineno"> 1339</span><span class="comment">    /// @brief Where the run being started goes; nothing for the session&#39;s own `Submitter`.</span></div>
+<div class="line"><a id="l01340" name="l01340"></a><span class="lineno"> 1340</span>    std::optional&lt;Waiting&gt; _via;<span class="comment"></span></div>
+<div class="line"><a id="l01341" name="l01341"></a><span class="lineno"> 1341</span><span class="comment">    /// @brief Whether the programmatic change being made began over a form holding no edit not yet sent.</span></div>
+<div class="line"><a id="l01342" name="l01342"></a><span class="lineno"> 1342</span>    <span class="keywordtype">bool</span> _programmaticOverSeen = <span class="keyword">false</span>;<span class="comment"></span></div>
+<div class="line"><a id="l01343" name="l01343"></a><span class="lineno"> 1343</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot as last loaded; a field whose snapshot differs was edited since.</span></div>
+<div class="line"><a id="l01344" name="l01344"></a><span class="lineno"> 1344</span>    std::vector&lt;std::string&gt; _loaded;<span class="comment"></span></div>
+<div class="line"><a id="l01345" name="l01345"></a><span class="lineno"> 1345</span><span class="comment">    /// @brief Each top-level field&#39;s snapshot when the explicit submission in flight was sent.</span></div>
+<div class="line"><a id="l01346" name="l01346"></a><span class="lineno"> 1346</span>    std::vector&lt;std::string&gt; _sent;<span class="comment"></span></div>
+<div class="line"><a id="l01347" name="l01347"></a><span class="lineno"> 1347</span><span class="comment">    /// @brief What the last record loaded holds for each top-level field, as JSON; empty for a member it lacks.</span></div>
+<div class="line"><a id="l01348" name="l01348"></a><span class="lineno"> 1348</span>    std::vector&lt;std::string&gt; _recordTexts;<span class="comment"></span></div>
+<div class="line"><a id="l01349" name="l01349"></a><span class="lineno"> 1349</span><span class="comment">    /// @brief What a record that landed during the submission in flight holds for the fields it sent, by index: loaded</span></div>
+<div class="line"><a id="l01350" name="l01350"></a><span class="lineno"> 1350</span><span class="comment">    ///        when the submission succeeds. Nothing for a member the record lacks.</span></div>
+<div class="line"><a id="l01351" name="l01351"></a><span class="lineno"> 1351</span>    std::map&lt;std::size_t, std::optional&lt;detail::engine::Json&gt;&gt; _heldRefill;<span class="comment"></span></div>
+<div class="line"><a id="l01352" name="l01352"></a><span class="lineno"> 1352</span><span class="comment">    /// @brief Each collection&#39;s row keys when the submission in flight was sent: a reply&#39;s `rows[i]` names the row</span></div>
+<div class="line"><a id="l01353" name="l01353"></a><span class="lineno"> 1353</span><span class="comment">    ///        that was i-th then, wherever it is now.</span></div>
+<div class="line"><a id="l01354" name="l01354"></a><span class="lineno"> 1354</span>    DeriveRound _sentRows;</div>
+<div class="line"><a id="l01355" name="l01355"></a><span class="lineno"> 1355</span>    std::uint64_t _acceptedSuccesses = 0;<span class="comment"></span></div>
+<div class="line"><a id="l01356" name="l01356"></a><span class="lineno"> 1356</span><span class="comment">    /// @brief What each scalar held when the form was last loaded, by its path, and each row of a collection then.</span></div>
+<div class="line"><a id="l01357" name="l01357"></a><span class="lineno"> 1357</span>    LoadedCells _loadedCells;<span class="comment"></span></div>
+<div class="line"><a id="l01358" name="l01358"></a><span class="lineno"> 1358</span><span class="comment">    /// @brief What each held when the submission in flight was sent: what the record holds once that has saved it.</span></div>
+<div class="line"><a id="l01359" name="l01359"></a><span class="lineno"> 1359</span>    LoadedCells _sentCells;<span class="comment"></span></div>
+<div class="line"><a id="l01360" name="l01360"></a><span class="lineno"> 1360</span><span class="comment">    /// @brief `entryOf` of every field then, by path.</span></div>
+<div class="line"><a id="l01361" name="l01361"></a><span class="lineno"> 1361</span>    std::map&lt;std::string, std::string, std::less&lt;&gt;&gt; _sentEntries;<span class="comment"></span></div>
+<div class="line"><a id="l01362" name="l01362"></a><span class="lineno"> 1362</span><span class="comment">    /// @brief Moves on every change of `_loadedCells`, so what compares against it is evaluated again.</span></div>
+<div class="line"><a id="l01363" name="l01363"></a><span class="lineno"> 1363</span>    reactive::Signal&lt;std::uint64_t&gt; _loadGeneration;<span class="comment"></span></div>
+<div class="line"><a id="l01364" name="l01364"></a><span class="lineno"> 1364</span><span class="comment">    /// @brief Moves with each load (`loadGeneration`); a switch of units as loaded leaves it.</span></div>
+<div class="line"><a id="l01365" name="l01365"></a><span class="lineno"> 1365</span>    reactive::Signal&lt;std::uint64_t&gt; _loads;<span class="comment"></span></div>
+<div class="line"><a id="l01366" name="l01366"></a><span class="lineno"> 1366</span><span class="comment">    /// @brief Moves with each `prefill` and `reset`: a new record, which no earlier submission was about.</span></div>
+<div class="line"><a id="l01367" name="l01367"></a><span class="lineno"> 1367</span>    reactive::Signal&lt;std::uint64_t&gt; _record;<span class="comment"></span></div>
+<div class="line"><a id="l01368" name="l01368"></a><span class="lineno"> 1368</span><span class="comment">    /// @brief `_record` when the submission whose outcome the mutation holds was sent; set as it settles, before the</span></div>
+<div class="line"><a id="l01369" name="l01369"></a><span class="lineno"> 1369</span><span class="comment">    ///        mutation applies the outcome, so every Effect that reacts to the outcome reads the record it is about.</span></div>
+<div class="line"><a id="l01370" name="l01370"></a><span class="lineno"> 1370</span>    reactive::Signal&lt;std::uint64_t&gt; _outcomeRecord;<span class="comment"></span></div>
+<div class="line"><a id="l01371" name="l01371"></a><span class="lineno"> 1371</span><span class="comment">    /// @brief The body of the submission in flight, or the last one sent.</span></div>
+<div class="line"><a id="l01372" name="l01372"></a><span class="lineno"> 1372</span>    std::optional&lt;std::string&gt; _runBody;<span class="comment"></span></div>
+<div class="line"><a id="l01373" name="l01373"></a><span class="lineno"> 1373</span><span class="comment">    /// @brief What `submit` runs first, by id, in the order added.</span></div>
+<div class="line"><a id="l01374" name="l01374"></a><span class="lineno"> 1374</span>    std::vector&lt;std::pair&lt;std::size_t, std::function&lt;void()&gt;&gt;&gt; _beforeSubmit;</div>
+<div class="line"><a id="l01375" name="l01375"></a><span class="lineno"> 1375</span>    std::size_t _nextHook = 0;</div>
+<div class="line"><a id="l01376" name="l01376"></a><span class="lineno"> 1376</span>    std::shared_ptr&lt;void const&gt; _alive = std::make_shared&lt;int const&gt;(0);<span class="comment"></span></div>
+<div class="line"><a id="l01377" name="l01377"></a><span class="lineno"> 1377</span><span class="comment">    /// @brief The fields the last failed submission refused, by path, and the failure they were read from.</span></div>
+<div class="line"><a id="l01378" name="l01378"></a><span class="lineno"> 1378</span>    reactive::Signal&lt;std::map&lt;std::string, Refused, std::less&lt;&gt;&gt;&gt; _refusals;</div>
+<div class="line"><a id="l01379" name="l01379"></a><span class="lineno"> 1379</span>    std::exception_ptr _refusalSeen;</div>
+<div class="line"><a id="l01380" name="l01380"></a><span class="lineno"> 1380</span>    std::uint64_t _errorsSeenSuccesses = 0;<span class="comment"></span></div>
+<div class="line"><a id="l01381" name="l01381"></a><span class="lineno"> 1381</span><span class="comment">    /// @brief How the session asks for derived values, and the round in flight.</span></div>
+<div class="line"><a id="l01382" name="l01382"></a><span class="lineno"> 1382</span>    DeriveOptions _derive;</div>
+<div class="line"><a id="l01383" name="l01383"></a><span class="lineno"> 1383</span>    std::optional&lt;InFlight&gt; _round;</div>
+<div class="line"><a id="l01384" name="l01384"></a><span class="lineno"> 1384</span>    std::uint64_t _sequence = 0;<span class="comment"></span></div>
+<div class="line"><a id="l01385" name="l01385"></a><span class="lineno"> 1385</span><span class="comment">    /// @brief The first round whose replies may load: `prefill`, `reset` and a `refill` that loads drop the older.</span></div>
+<div class="line"><a id="l01386" name="l01386"></a><span class="lineno"> 1386</span>    std::uint64_t _roundsFrom = 0;</div>
+<div class="line"><a id="l01387" name="l01387"></a><span class="lineno"> 1387</span>    std::uint64_t _derivedLoaded = 0;</div>
+<div class="line"><a id="l01388" name="l01388"></a><span class="lineno"> 1388</span>    std::uint64_t _evaluationLoaded = 0;</div>
+<div class="line"><a id="l01389" name="l01389"></a><span class="lineno"> 1389</span>    reactive::Signal&lt;DeriveState&gt; _deriveState;</div>
+<div class="line"><a id="l01390" name="l01390"></a><span class="lineno"> 1390</span>    reactive::Signal&lt;bool&gt; _deriveFailing;</div>
+<div class="line"><a id="l01391" name="l01391"></a><span class="lineno"> 1391</span>    reactive::TimerHandle _debounce;</div>
+<div class="line"><a id="l01392" name="l01392"></a><span class="lineno"> 1392</span>    async::CallbackScope _deriveScope;</div>
+<div class="line"><a id="l01393" name="l01393"></a><span class="lineno"> 1393</span>    async::CallbackScope _submitScope;</div>
+<div class="line"><a id="l01394" name="l01394"></a><span class="lineno"> 1394</span>    std::unique_ptr&lt;reactive::Effect&gt; _autoSubmit;</div>
+<div class="line"><a id="l01395" name="l01395"></a><span class="lineno"> 1395</span>    std::unique_ptr&lt;reactive::Effect&gt; _acceptSent;</div>
+<div class="line"><a id="l01396" name="l01396"></a><span class="lineno"> 1396</span>    std::unique_ptr&lt;reactive::Effect&gt; _refused;</div>
+<div class="line"><a id="l01397" name="l01397"></a><span class="lineno"> 1397</span>};</div>
 </div>
-<div class="line"><a id="l01394" name="l01394"></a><span class="lineno"> 1394</span> </div>
-<div class="line"><a id="l01395" name="l01395"></a><span class="lineno"> 1395</span>}  <span class="comment">// namespace morph::forms</span></div>
+<div class="line"><a id="l01398" name="l01398"></a><span class="lineno"> 1398</span> </div>
+<div class="line"><a id="l01399" name="l01399"></a><span class="lineno"> 1399</span>}  <span class="comment">// namespace morph::forms</span></div>
 <div class="ttc" id="aauthor_8hpp_html_a01fcf8d480cb811594954dcdb67598c0"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a01fcf8d480cb811594954dcdb67598c0">morph::ui::author::round</a></div><div class="ttdeci">AnyHandle round(AnyHandle const &amp;value, std::int64_t places, Rounding mode=Rounding::HalfEven)</div><div class="ttdoc">round(x, dp, mode?): the number rounded once at places.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l01192">author.hpp:1192</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1Completion_html"><div class="ttname"><a href="../../dd/de7/classmorph_1_1async_1_1Completion.html">morph::async::Completion</a></div><div class="ttdoc">Move-only handle representing the eventual result of an asynchronous operation.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/d76/completion_8hpp_source.html#l00466">completion.hpp:466</a></div></div>
 <div class="ttc" id="aclassmorph_1_1forms_1_1FieldState_html"><div class="ttname"><a href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html">morph::forms::FieldState</a></div><div class="ttdoc">The reactive state of one field: its draft and everything derived from it.</div><div class="ttdef"><b>Definition</b> <a href="#l00298">form_session.hpp:298</a></div></div>

@@ -1,5 +1,7 @@
 var NAVTREEINDEX68 =
 {
+"df/d11/classmorph_1_1ui_1_1author_1_1Point.html#a681ad0282c17c2a3dd40578d6fcad2f2":[3,0,0,30,0,30,2],
+"df/d18/structmorph_1_1ui_1_1CustomScreen.html":[1,0,0,1,101],
 "df/d18/structmorph_1_1ui_1_1CustomScreen.html":[3,0,0,30,102],
 "df/d18/structmorph_1_1ui_1_1CustomScreen.html#a0345d3aeb9ef72e3e9571a28d665cb03":[1,0,0,1,101,6],
 "df/d18/structmorph_1_1ui_1_1CustomScreen.html#a0345d3aeb9ef72e3e9571a28d665cb03":[3,0,0,30,102,6],
@@ -247,7 +249,5 @@ var NAVTREEINDEX68 =
 "df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach.html#abcdba937e1686c128e542157e9cd4bf2":[3,0,0,30,2,73,0],
 "df/d32/structmorph_1_1table_1_1Typed.html":[3,0,0,26,119],
 "df/d32/structmorph_1_1table_1_1Typed.html#ac6f30ca832b77489c1083b8fdf8e89bf":[3,0,0,26,119,0],
-"df/d34/owner__affinity_8hpp.html":[4,0,0,1,0,6],
-"df/d34/owner__affinity_8hpp_source.html":[4,0,0,1,0,6],
-"df/d36/structmorph_1_1forms_1_1ValueContext.html":[3,0,0,10,82]
+"df/d34/owner__affinity_8hpp.html":[4,0,0,1,0,6]
 };
