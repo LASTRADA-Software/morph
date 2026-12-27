@@ -962,22 +962,12 @@ TEST_CASE("tui conformance: Shift+Down ranges from an anchor whose row a windowe
     CHECK(reports.back().change == ui::SelectionChange::Replace);
 }
 
-// What the terminal cannot do yet. A case listed here must fail with this message: one that passes fails the test.
-constexpr std::array<ui::testing::WalkGap, 2> kWalkGaps{{
-    {.name = "a dialog taller than the screen brings its focused control into view",
-     .failure = "the focused widget lies outside the screen",
-     .reason = "a dialog cuts content that does not fit instead of scrolling it"},
-    {.name = "a drawer taller than the screen brings its focused control into view",
-     .failure = "the focused widget lies outside the screen",
-     .reason = "a drawer cuts content that does not fit instead of scrolling it"},
-}};
-
 // Mutation: let ScrollViewport::followFocus follow nothing, let moveFocus skip a widget, or let WidgetBase::pointer
 // handle every wheel report, also one its widget cannot use.
 TEST_CASE("tui conformance: the terminal backend passes every step of the keyboard and scrolling walk",
           "[tui][conformance][walk]") {
     std::vector<std::string> const problems =
-        ui::testing::walkProblems([] { return std::make_unique<TuiProbe>(); }, kWalkGaps);
+        ui::testing::walkProblems([] { return std::make_unique<TuiProbe>(); }, {});
     for (std::string const& problem : problems) {
         UNSCOPED_INFO(problem);
     }

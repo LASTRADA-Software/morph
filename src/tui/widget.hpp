@@ -369,6 +369,13 @@ public:
     [[nodiscard]] std::span<WidgetBase* const> children() const noexcept { return _children; }
     [[nodiscard]] std::vector<WidgetBase*> shownChildren() const;
     [[nodiscard]] virtual ::core::tui::Component& host() { return view(); }
+    /// The component @p child's view goes into: `host()`, or a part of it that clips the child to less.
+    [[nodiscard]] virtual ::core::tui::Component& hostOf(WidgetBase const& /*child*/) { return host(); }
+    /// The children a scroll of this container moves; the others stand still beside them.
+    [[nodiscard]] virtual std::vector<WidgetBase*> scrolledChildren() const { return _children; }
+    /// Whether a child that stretches down fills the view when this container scrolls, as in one that does not scroll,
+    /// rather than taking its natural height.
+    [[nodiscard]] virtual bool fillsScroll() const { return false; }
     /// Whether the children may take input while this container is actionable itself; false while it holds them
     /// out of reach (a collapsed panel, a closed dialog).
     [[nodiscard]] virtual bool letsChildrenAct() const { return true; }
