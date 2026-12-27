@@ -29,6 +29,19 @@ struct SummarySpec;
 
 namespace detail {
 
+struct ModelTable;
+
+/// The instance a table's edits go to, whatever the table shows by the time they are sent.
+struct EditTarget {
+    std::shared_ptr<ModelChannel> channel;
+    std::string token;
+    /// `Session::clearings` when it was taken: an edit of the person before is not sent.
+    std::uint64_t clearings = 0;
+};
+
+/// Sends the edits a table leaves behind, as it closes or goes to another instance, to the one they were made on.
+void sendLeftEdits(ScreenCore const& core, ModelTable& model, std::vector<table::RowEditRequest> const& requests);
+
 /// The rows a model-backed table's mount reads: its `WindowRows`, with what the table hears of them. A change of the
 /// rows, or of their counts and error, bumps the table's version, which its status line, its `empty` content and its
 /// element values read. A `visible` call other than a new mount's first is the user's scroll. The fields the table's
@@ -403,6 +416,10 @@ struct ModelTable {
     // NOLINTNEXTLINE(bugprone-exception-escape): the table's teardown has no recovery if unlinking the runs observer or flushing the state throws, so terminating is the outcome
     ~ModelTable() {
         if (core != nullptr) {
+            if (edits != nullptr) {
+                // What the person committed is saved though the screen closes before its turn came.
+                sendLeftEdits(*core, *this, edits->leaveRows());
+            }
             std::erase(core->modelTables, element);
             if (runs != nullptr) {
                 core->session.removeRunObserver(runs.get());
@@ -515,9 +532,12 @@ struct ModelTable {
     std::size_t cellScopesKept = 64;
     /// The table's saved views; none without persistence.
     std::unique_ptr<TableViews> views;
-    /// The calls of the table's model alias: what the table's own edits are sent through, and a choice's options
-    /// fetched with.
+    /// The calls of the table's model alias, which a choice's options are fetched with.
     forms::Submitter calls;
+    /// The model alias, which names the instance an edit goes to when it is made.
+    ModelAlias* alias = nullptr;
+    /// Where the last edit went: the instance of every edit that waits behind one.
+    EditTarget editTarget;
     /// The drafts, errors, marks and commits of the table's editable cells, held by row key for as long as the table:
     /// a new description's mount finds them where they were.
     std::unique_ptr<table::CellEdits> edits;

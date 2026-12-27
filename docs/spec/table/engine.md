@@ -435,7 +435,11 @@ Drafts and their errors are held by row key and column (`setDraft`, `draft`,
 `clearDraft`), not by the window: a row that scrolls out and back finds them.
 `moveRow` moves a row's drafts, errors, marks and queued requests to its new
 key; `rowAbsent` drops them, and the requests not yet sent, for a row a keyed
-refetch found gone, while the one out settles unheard; `keepColumns` drops
+refetch found gone, while the one out settles unheard; `leaveRows` drops
+them for every row, for a table that goes to other records or away while the
+records it showed still exist: it returns the requests not yet sent, a row's in
+order, for the caller to send where they were made, and a commit of a key from
+then on waits for none made before; `keepColumns` drops
 every column a new description lacks, and a commit in flight that settles
 afterwards leaves no error or modified mark on a dropped column, since no
 cell of it is shown or edited to clear one. `errorCount` and `modifiedCount` count

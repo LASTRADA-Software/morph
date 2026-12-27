@@ -379,6 +379,12 @@ void ModelGridSource::forgetRows() {
     bump();
 }
 
+std::vector<table::RowEditRequest> ModelGridSource::leaveRows() {
+    std::vector<table::RowEditRequest> waiting = _edits->leaveRows();
+    forgetRows();
+    return waiting;
+}
+
 void ModelGridSource::moveKey(Key const& from, Key const& destination) {
     if (from == destination) {
         return;

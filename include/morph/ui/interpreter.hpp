@@ -650,6 +650,7 @@ struct MORPH_API Marks {
     void add(CacheEntry& entry);
 };
 
+class EditLanes;
 class QueryRuntime;
 class RtScope;
 class ScreenCore;
@@ -842,6 +843,10 @@ public:
         const noexcept {
         return _callsInFlight;
     }
+
+    /// @brief The order of the table rows' edits that are out: they outlive the table that made them.
+    /// @return It, never null.
+    [[nodiscard]] std::shared_ptr<detail::EditLanes> const& editLanes() const noexcept { return _editLanes; }
 
     /// @brief An empty session.
     /// @param runtime The runtime. Borrowed.
@@ -1269,6 +1274,7 @@ public:
 private:
     // A cap of 0 moves nothing inline, and one above the largest would not fit an envelope once encoded.
     [[nodiscard]] static SessionOptions checkedOptions(SessionOptions options);
+    [[nodiscard]] static std::shared_ptr<detail::EditLanes> makeEditLanes();
 
     void settleReply(detail::CacheEntry& entry, std::string const& reply);
 
@@ -1431,6 +1437,7 @@ private:
     std::shared_ptr<TableStates> _tableStates;
     std::shared_ptr<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>> _callsInFlight =
         std::make_shared<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>>();
+    std::shared_ptr<detail::EditLanes> _editLanes = makeEditLanes();
 };
 // ---------------------------------------------------------------------------------------------------------------
 // Runtime structures
@@ -2986,8 +2993,9 @@ private:
                                                        std::shared_ptr<std::weak_ptr<ModelGridSource>> const& drafts);
     /// Makes a model-backed table's rows, its description query and its persisted state's load.
     void wireModelTable(ElementState& element);
-    /// The table's model alias names another instance: the edits and the selection go, unsent, and the rows are read
-    /// from @p channel, or from nothing while it is null.
+    /// The table's model alias names another instance: the drafts and the selection go, unsent, a committed edit that
+    /// waits goes to the instance it was made on, and the rows are read from @p channel, or from nothing while it is
+    /// null.
     void anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const;
     /// Fits the arrangement, sort and filters the table holds, with what earlier descriptions left out, to
     /// @p description: what it lacks is carried, to be saved back as it was.

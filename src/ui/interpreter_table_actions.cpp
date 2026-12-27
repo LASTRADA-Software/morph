@@ -4,6 +4,7 @@
 
 #include <morph/util/json_write.hpp>
 
+#include "edit_lanes.hpp"
 #include "interpreter_grid_detail.hpp"
 #include "shown_failure.hpp"
 
@@ -776,35 +777,23 @@ std::vector<table::FieldError> editErrorsOf(Value const& reply, FormatContext co
     return out;
 }
 
-// Sends a row commit of a model's table through the table's alias, not as a run of the session, so no row is busy for
-// it: a call per `CellEdit` cell, and one per `RowEdit` action with every cell of the request it edits. The commit
-// settles once every call has: refused with each call's field errors, a failed row or a failure's sentence, else
-// succeeded. A changed row with a `from` moves what the table holds by key. A success whose replies name the row as
-// changed waits for the change event's refetch; one that names it nowhere changed nothing the window would fetch, so
-// the row counts as fetched at once.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): sends one row commit: a call per cell and per action, settled once every call has, merging each call's outcome in order
-void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest const& request, table::RowEditDone done) {
-    table::TableDescription const* const description = model.window->description();
-    std::string const key = std::visit(
-        [](auto const& value) -> std::string {
-            if constexpr (std::is_same_v<std::decay_t<decltype(value)>, std::string>) {
-                return ::morph::json::write(value).value_or("\"\"");
-            } else {
-                return std::to_string(value);
-            }
-        },
-        request.row);
-    struct Call {
-        std::string action;
-        std::string body;
-        std::vector<std::string> names;
-        std::vector<std::string> columns;  // the column of each of `names`
-    };
-    std::vector<Call> calls;
-    std::vector<table::FieldError> refused;
-    std::map<std::string, std::string, std::less<>> rowEdits;
-    std::map<std::string, std::vector<std::string>, std::less<>> rowNames;
-    std::map<std::string, std::vector<std::string>, std::less<>> rowColumns;
+// One call of a row commit: a `CellEdit` of one cell, or a `RowEdit` of the cells its action edits.
+struct RowEditCall {
+    std::string action;
+    std::string rest;                  // the body after its key
+    std::vector<std::string> names;    // what a field error calls each cell
+    std::vector<std::string> columns;  // the column of each of `names`
+};
+
+struct RowEditCalls {
+    std::vector<RowEditCall> calls;
+    std::vector<table::FieldError> refused;  // the cells no call carries
+};
+
+// The calls a row commit is sent as, under the description held now.
+RowEditCalls rowEditCalls(table::TableDescription const* description, table::RowEditRequest const& request) {
+    RowEditCalls out;
+    std::map<std::string, RowEditCall, std::less<>> rowEdits;
     for (table::EditCell const& cell : request.cells) {
         table::EditInfo const* edit = nullptr;
         if (description != nullptr) {
@@ -812,188 +801,324 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                 description->columns, [&](table::TableColumn const& column) { return column.info.id == cell.column; });
             edit = found != description->columns.end() && found->edit ? &*found->edit : nullptr;
         }
+        std::string const& name = cell.member.empty() ? cell.column : cell.member;
         if (edit == nullptr) {
-            refused.push_back(table::FieldError{.column = cell.member.empty() ? cell.column : cell.member,
-                                                .message = "This column is not edited here any more"});
+            out.refused.push_back(
+                table::FieldError{.column = name, .message = "This column is not edited here any more"});
         } else if (edit->member.empty()) {
-            calls.push_back(Call{.action = edit->action,
-                                 .body = R"({"key":)" + key + R"(,"value":)" + cell.json + "}",
-                                 .names = {cell.member.empty() ? cell.column : cell.member},
-                                 .columns = {cell.column}});
+            out.calls.push_back(RowEditCall{.action = edit->action,
+                                            .rest = R"(,"value":)" + cell.json + "}",
+                                            .names = {name},
+                                            .columns = {cell.column}});
         } else {
-            rowNames[edit->action].push_back(cell.member.empty() ? cell.column : cell.member);
-            rowColumns[edit->action].push_back(cell.column);
-            std::string& values = rowEdits[edit->action];
-            values +=
-                (values.empty() ? "" : ",") + ::morph::json::write(edit->member).value_or("\"\"") + ":" + cell.json;
+            RowEditCall& call = rowEdits[edit->action];
+            call.names.push_back(name);
+            call.columns.push_back(cell.column);
+            call.rest +=
+                (call.rest.empty() ? "" : ",") + ::morph::json::write(edit->member).value_or("\"\"") + ":" + cell.json;
         }
     }
-    for (auto const& [action, values] : rowEdits) {
-        calls.push_back(Call{
-            .action = action,
-            // NOLINTNEXTLINE(performance-inefficient-string-concatenation): builds one request body from four pieces, once per call, on a path that waits on the network
-            .body = R"({"key":)" + key + R"(,"values":{)" + values + "}}",
-            .names = rowNames[action],
-            .columns = rowColumns[action]});
+    for (auto& [action, call] : rowEdits) {
+        call.action = action;
+        call.rest = R"(,"values":{)" + call.rest + "}}";
+        out.calls.push_back(std::move(call));
     }
-    if (!calls.empty() && !model.calls) {
-        refused.push_back(table::FieldError{.column = {}, .message = "This table cannot save edits"});
-    }
-    if (calls.empty() || !model.calls) {
-        done(refused.empty() ? std::expected<void, std::vector<table::FieldError>>{} : std::unexpected(refused));
-        return;
-    }
-    struct Settling {
-        std::size_t remaining = 0;
-        std::vector<table::FieldError> errors;
-        std::vector<std::string> saved;  // the columns whose call was not refused
-        bool named = false;
-        table::RowId row;
-        table::RowEditDone done;
-        std::uint64_t held = 0;  // what holds the refetches until every call settled; 0 for nothing
-    };
-    auto const settling = std::make_shared<Settling>(Settling{.remaining = calls.size(),
-                                                              .errors = std::move(refused),
-                                                              .saved = {},
-                                                              .named = false,
-                                                              .row = request.row,
-                                                              .done = std::move(done),
-                                                              .held = 0});
-    // As a run on a table with `retainChanged` does: the row an edit moves out of the filter is retained before the
-    // refetch its change event asks for. The session counts its runs from 1 up, so these count from the other end.
-    if (model.retainChanged) {
-        settling->held = ~model.editsSent++;
-        model.rows->holdRefetches(settling->held);
-    }
-    auto const finish = [&model, settling] {
-        if (--settling->remaining > 0) {
-            return;
-        }
-        if (settling->held != 0) {
-            model.rows->releaseRefetches(settling->held);
-        }
-        table::RowEditDone const settle = std::move(settling->done);
-        if (!settling->errors.empty()) {
-            if (model.edits != nullptr) {
-                model.edits->columnsSaved(settling->row, settling->saved);
+    return out;
+}
+
+std::string rowKeyJson(table::RowId const& row) {
+    return std::visit(
+        [](auto const& value) -> std::string {
+            if constexpr (std::is_same_v<std::decay_t<decltype(value)>, std::string>) {
+                return ::morph::json::write(value).value_or("\"\"");
+            } else {
+                return std::to_string(value);
             }
-            settle(std::unexpected(std::move(settling->errors)));
+        },
+        row);
+}
+
+// The table that made a row commit, while its screen is open and it reads the instance the commit went to. Nothing of
+// it is touched otherwise.
+struct EditMaker {
+    ScreenCore* core = nullptr;
+    ModelTable* model = nullptr;
+    async::CallbackToken alive;
+    std::uint64_t instance = 0;
+    table::RowEditDone done;
+
+    [[nodiscard]] bool open() const { return alive.active(); }
+    [[nodiscard]] bool here() const { return open() && model->instance.peek() == instance; }
+};
+
+// A row commit whose calls are out. It settles once every call has: refused with each call's field errors, a failed
+// row or a failure's sentence, else succeeded. A changed row with a `from` moves what the table holds by key. A
+// success whose replies name the row as changed waits for the change event's refetch; one that names it nowhere
+// changed nothing the window would fetch, so the row counts as fetched at once.
+class RowEditRun : public std::enable_shared_from_this<RowEditRun> {
+public:
+    RowEditRun(Session& session, EditTarget target, std::string modelType, std::string table, RowEditCalls calls,
+               EditMaker maker, table::RowId const& row, EditLanes::Settled settled)
+        : _session{&session},
+          _lanes{session.editLanes()},
+          _target{std::move(target)},
+          _modelType{std::move(modelType)},
+          _table{std::move(table)},
+          _calls{std::move(calls.calls)},
+          _errors{std::move(calls.refused)},
+          _maker{std::move(maker)},
+          _sentRow{row},
+          _row{row},
+          _settled{std::move(settled)} {}
+
+    void send() {
+        // What waited since before another person signed in is not sent under that person's name.
+        if (_target.clearings != _session->clearings()) {
+            _calls.clear();
+            if (_errors.empty()) {
+                _errors.push_back(
+                    table::FieldError{.column = {}, .message = "Another person signed in before this was saved"});
+            }
+            settle();
             return;
         }
-        settle({});
-        if (!settling->named && model.edits != nullptr) {
-            model.edits->rowFetched(settling->row);
+        // As a run on a table with `retainChanged` does: the row an edit moves out of the filter is retained before
+        // the refetch its change event asks for. The session counts its runs from 1 up, so these count from the other
+        // end.
+        if (_maker.here() && _maker.model->retainChanged) {
+            _held = ~_maker.model->editsSent++;
+            _maker.model->rows->holdRefetches(_held);
+        }
+        _remaining = _calls.size();
+        std::string const head = R"({"key":)" + rowKeyJson(_sentRow);
+        // By index and size taken first: a call that settles at once does not end the loop early.
+        for (std::size_t at = 0, count = _calls.size(); at < count; ++at) {
+            if (_target.channel == nullptr) {
+                failed(at, std::make_exception_ptr(std::runtime_error{"the node's model alias is not bound"}));
+                continue;
+            }
+            try {
+                _target.channel->execute(_calls.at(at).action, head + _calls.at(at).rest, CallOptions{})
+                    .then([self = shared_from_this(), at](std::string const& text) {
+                        if (!self->_lanes.expired()) {
+                            self->replied(at, text);
+                        }
+                    })
+                    .onError([self = shared_from_this(), at](std::exception_ptr const& error) {
+                        if (!self->_lanes.expired()) {
+                            self->failed(at, error);
+                        }
+                    });
+            } catch (...) {
+                failed(at, std::current_exception());
+            }
+        }
+    }
+
+private:
+    // A refusal is this call's cells': a request of several calls settles as one, and another call's cells may
+    // have been saved, so a refusal that names none of this call's cells (a field error of another name, a failed
+    // row, a failure's sentence) is put on each of them by name rather than reaching every cell of the row.
+    // An error naming one of this call's cells is put on that cell by its column, since two calls' cells may
+    // answer to one name (`value`).
+    void refuse(std::size_t at, table::FieldError error) {
+        if (_calls.size() == 1) {
+            _errors.push_back(std::move(error));
+            return;
+        }
+        RowEditCall const& call = _calls.at(at);
+        for (std::size_t cell = 0; cell < call.names.size(); ++cell) {
+            if (call.names.at(cell) == error.column) {
+                _errors.push_back(
+                    table::FieldError{.column = call.columns.at(cell), .message = std::move(error.message)});
+                return;
+            }
+        }
+        for (std::string const& column : call.columns) {
+            _errors.push_back(table::FieldError{.column = column, .message = error.message});
+        }
+    }
+
+    void replied(std::size_t at, std::string const& text) {
+        RowEditCall const& call = _calls.at(at);
+        auto const json = parseJson(text);
+        Value const reply = json ? valueFromJson(*json).value_or(Value{}) : Value{};
+        std::vector<table::FieldError> errors = editErrorsOf(reply, _session->formatting());
+        if (!errors.empty()) {
+            for (table::FieldError& error : errors) {
+                refuse(at, std::move(error));
+            }
+            finishOne();
+            return;
+        }
+        Catalog const& catalog = _session->options().catalog;
+        std::optional<ActionInfo> const info = catalog.action ? catalog.action(call.action) : std::nullopt;
+        if (!info || !applyChanged(at, changedRowsOf(reply, *info, _modelType + "." + _table))) {
+            std::ranges::copy(call.columns, std::back_inserter(_saved));
+        }
+        // The edit's effects reach the cache and the watched records, as a form's do, though its screen closed.
+        _session->actionSucceeded(_modelType, call.action, reply, ReplyUse::Applied, _target.token);
+        finishOne();
+    }
+
+    // What the reply says of the rows it changed. True when it names this row as failed.
+    bool applyChanged(std::size_t at, ChangedRowsValue const& changed) {
+        bool failed = false;
+        std::vector<table::FailedRow> others;
+        for (table::FailedRow const& other : changed.failed) {
+            // The key the call named, too: the row's other call may have given it a new one since.
+            if (other.key == _row || other.key == _sentRow) {
+                failed = true;
+                refuse(at, table::FieldError{.column = {}, .message = other.message});
+            } else {
+                others.push_back(other);
+            }
+        }
+        std::vector<std::pair<Key, Key>> moves;
+        for (table::ChangedRow const& row : changed.rows) {
+            bool const moved = row.from && *row.from == _row && row.key != _row;
+            _named = _named || row.key == _row || row.key == _sentRow || moved;
+            if (moved) {
+                moves.emplace_back(*row.from, row.key);
+            }
+        }
+        if (!moves.empty()) {
+            _row = moves.back().second;
+        }
+        if (!_maker.here()) {
+            // The reply's keys are of an instance no table of this commit shows.
+            return failed;
+        }
+        ScreenCore& core = *_maker.core;
+        ModelTable& model = *_maker.model;
+        if (!others.empty()) {
+            model.rows->states().fail(others);
+            model.marksRevision.set(model.marksRevision.peek() + 1);
+        }
+        if (!moves.empty()) {
+            moveHeldKeys(core, *model.config.element, model, moves);
+            model.keyMoves.set(
+                KeyMoves{.generation = model.keyMoves.peek().generation + 1, .moves = std::move(moves)});
+        }
+        if (model.retainChanged) {
+            keepChangedRows(core, *model.config.element, model, changed);
+        }
+        return failed;
+    }
+
+    void failed(std::size_t at, std::exception_ptr const& error) {
+        refuse(at, table::FieldError{.column = {}, .message = shownFailureText(error, _session->formatting())});
+        // The permissions the client holds are behind the server's.
+        if (_maker.open() && _session->classify(error) == "denied" && _maker.core->host != nullptr) {
+            _maker.core->host->permissionsStale();
+        }
+        finishOne();
+    }
+
+    void finishOne() {
+        if (--_remaining == 0) {
+            settle();
+        }
+    }
+
+    void settle() {
+        // Kept: the lane's next edit, or the table's, may destroy what holds this run.
+        std::shared_ptr<RowEditRun> const self = shared_from_this();
+        if (_held != 0 && _maker.open()) {
+            _maker.model->rows->releaseRefetches(_held);
+        }
+        if (_maker.here()) {
+            tellTable();
+        } else if (!_errors.empty()) {
+            ::morph::log::logWarn("an edit of `{}.{}` was not saved after its table was left: {}", _modelType, _table,
+                                  _errors.front().message);
+        }
+        if (!_lanes.expired()) {
+            _settled(_row);
+        }
+    }
+
+    void tellTable() {
+        ModelTable& model = *_maker.model;
+        table::RowEditDone const done = std::move(_maker.done);
+        if (!_errors.empty()) {
+            if (model.edits != nullptr) {
+                model.edits->columnsSaved(_row, _saved);
+            }
+            done(std::unexpected(std::move(_errors)));
+            return;
+        }
+        done({});
+        // The table may have gone in the handler of the edit's settling.
+        if (!_named && _maker.here() && model.edits != nullptr) {
+            model.edits->rowFetched(_row);
             if (std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock()) {
                 grid->touch();
             }
         }
-    };
-    std::string const record = model.modelType + "." + model.id;
-    for (Call const& call : calls) {
-        // A refusal is this call's cells': a request of several calls settles as one, and another call's cells may
-        // have been saved, so a refusal that names none of this call's cells (a field error of another name, a failed
-        // row, a failure's sentence) is put on each of them by name rather than reaching every cell of the row.
-        // An error naming one of this call's cells is put on that cell by its column, since two calls' cells may
-        // answer to one name (`value`).
-        auto const unnamed = [settling, names = calls.size() > 1 ? call.names : std::vector<std::string>{},
-                              columns = call.columns](table::FieldError error) {
-            if (names.empty()) {
-                settling->errors.push_back(std::move(error));
-                return;
-            }
-            // `columns` holds the column of each of `names`, in the same order.
-            auto cell = columns.begin();
-            for (std::string const& name : names) {
-                if (name == error.column) {
-                    settling->errors.push_back(
-                        table::FieldError{.column = *cell, .message = std::move(error.message)});
-                    return;
-                }
-                ++cell;
-            }
-            for (std::string const& column : columns) {
-                settling->errors.push_back(table::FieldError{.column = column, .message = error.message});
-            }
-        };
-        table::RowId const sentRow = request.row;
-        model.calls(call.action, call.body)
-            .then(model.scope,
-                  // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per outcome of a row's save
-                  [&core, &model, settling, finish, unnamed, record, action = call.action, columns = call.columns,
-                   sentRow, instance = model.instance.peek(), token = model.token](std::string const& text) {
-                      auto const json = parseJson(text);
-                      Value const reply = json ? valueFromJson(*json).value_or(Value{}) : Value{};
-                      std::vector<table::FieldError> errors = editErrorsOf(reply, core.session.formatting());
-                      if (!errors.empty()) {
-                          for (table::FieldError& error : errors) {
-                              unnamed(std::move(error));
-                          }
-                          finish();
-                          return;
-                      }
-                      Catalog const& catalog = core.session.options().catalog;
-                      std::optional<ActionInfo> const info = catalog.action ? catalog.action(action) : std::nullopt;
-                      bool failed = false;
-                      if (info) {
-                          ChangedRowsValue const changed = changedRowsOf(reply, *info, record);
-                          bool const same = model.instance.peek() == instance;
-                          std::vector<table::FailedRow> others;
-                          for (table::FailedRow const& other : changed.failed) {
-                              // The key the call named, too: the row's other call may have given it a new one since.
-                              if (other.key == settling->row || other.key == sentRow) {
-                                  failed = true;
-                                  unnamed(table::FieldError{.column = {}, .message = other.message});
-                              } else if (same) {
-                                  others.push_back(other);
-                              }
-                          }
-                          std::vector<std::pair<Key, Key>> moves;
-                          for (table::ChangedRow const& row : changed.rows) {
-                              bool const moved = row.from && *row.from == settling->row && row.key != settling->row;
-                              settling->named =
-                                  settling->named || row.key == settling->row || row.key == sentRow || moved;
-                              if (moved) {
-                                  moves.emplace_back(*row.from, row.key);
-                              }
-                          }
-                          if (!others.empty()) {
-                              model.rows->states().fail(others);
-                              model.marksRevision.set(model.marksRevision.peek() + 1);
-                          }
-                          if (!same) {
-                              // The reply's keys are of the instance the table left.
-                              moves.clear();
-                          }
-                          if (!moves.empty()) {
-                              settling->row = moves.back().second;
-                              moveHeldKeys(core, *model.config.element, model, moves);
-                              model.keyMoves.set(KeyMoves{.generation = model.keyMoves.peek().generation + 1,
-                                                          .moves = std::move(moves)});
-                          }
-                          if (same && model.retainChanged) {
-                              keepChangedRows(core, *model.config.element, model, changed);
-                          }
-                      }
-                      if (!failed) {
-                          std::ranges::copy(columns, std::back_inserter(settling->saved));
-                      }
-                      // The edit's effects reach the cache and the watched records, as a form's do.
-                      core.session.actionSucceeded(model.modelType, action, reply, ReplyUse::Applied, token);
-                      finish();
-                  })
-            .onError(model.scope, [&core, finish, unnamed](std::exception_ptr const& error) {
-                unnamed(
-                    table::FieldError{.column = {}, .message = shownFailureText(error, core.session.formatting())});
-                // The permissions the client holds are behind the server's.
-                if (core.session.classify(error) == "denied" && core.host != nullptr) {
-                    core.host->permissionsStale();
-                }
-                finish();
-            });
     }
+
+    Session* _session;
+    std::weak_ptr<EditLanes> _lanes;
+    EditTarget _target;
+    std::string _modelType;
+    std::string _table;
+    std::vector<RowEditCall> _calls;
+    std::vector<table::FieldError> _errors;
+    EditMaker _maker;
+    table::RowId _sentRow;
+    table::RowId _row;
+    EditLanes::Settled _settled;
+    std::size_t _remaining = 0;
+    std::vector<std::string> _saved;  // the columns whose call was not refused
+    bool _named = false;
+    std::uint64_t _held = 0;  // what holds the refetches until every call settled; 0 for nothing
+};
+
+// Puts a row commit in its row's lane.
+void addRowEdit(ScreenCore const& core, ModelTable const& model, table::RowId const& row, RowEditCalls calls,
+                EditTarget const& target, EditMaker maker) {
+    core.session.editLanes()->add(
+        EditLanes::Lane{model.modelType + "." + model.id, target.token, row},
+        [&session = core.session, target, modelType = model.modelType, table = model.id, calls = std::move(calls),
+         maker = std::move(maker)](table::RowId const& now, EditLanes::Settled settled) {
+            std::make_shared<RowEditRun>(session, target, modelType, table, calls, maker, now, std::move(settled))
+                ->send();
+        });
+}
+
+// Sends a row commit of a model's table to the instance its alias names now, not as a run of the session, so no row is
+// busy for it: a call per `CellEdit` cell, and one per `RowEdit` action with every cell of the request it edits.
+void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest const& request, table::RowEditDone done) {
+    RowEditCalls calls = rowEditCalls(model.window->description(), request);
+    if (calls.calls.empty()) {
+        done(calls.refused.empty() ? std::expected<void, std::vector<table::FieldError>>{}
+                                   : std::unexpected(std::move(calls.refused)));
+        return;
+    }
+    model.editTarget = EditTarget{.channel = channelOf(*model.alias, core),
+                                  .token = core.runtime().untracked([&] { return model.alias->token->get(); }),
+                                  .clearings = core.session.clearings()};
+    addRowEdit(core, model, request.row, std::move(calls), model.editTarget,
+               EditMaker{.core = &core,
+                         .model = &model,
+                         .alive = model.scope.token(),
+                         .instance = model.instance.peek(),
+                         .done = std::move(done)});
 }
 
 }  // namespace
+
+void sendLeftEdits(ScreenCore const& core, ModelTable& model, std::vector<table::RowEditRequest> const& requests) {
+    for (table::RowEditRequest const& request : requests) {
+        RowEditCalls calls = rowEditCalls(model.window->description(), request);
+        if (calls.calls.empty()) {
+            continue;
+        }
+        // An edit waits only behind one that went to the same instance.
+        addRowEdit(core, model, request.row, std::move(calls), model.editTarget, EditMaker{});
+    }
+}
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): wires a model's table: rows, runs, states, selection and actions, each taking the config and element the previous stage set up
 void ScreenCore::wireModelTable(ElementState& element) {
@@ -1160,6 +1285,7 @@ void ScreenCore::wireModelTable(ElementState& element) {
         }));
     element.tableRows = model.rows;
     model.calls = aliasCalls(alias);
+    model.alias = alias;
     model.edits = std::make_unique<table::CellEdits>(
         [this, &model](table::RowEditRequest const& request, table::RowEditDone done) {
             sendRowEdit(*this, model, request, std::move(done));
@@ -1459,12 +1585,10 @@ void ScreenCore::storedTableState(ElementState& element, std::optional<std::stri
 void ScreenCore::anotherInstance(ElementState& element, std::shared_ptr<ModelChannel> channel) const {
     ModelTable& model = *element.modelTable;
     runtime().batch([&] {
-        // The edits first, unsent: a key they name is another record's in the instance read from now on.
-        if (std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock()) {
-            grid->forgetRows();
-        } else {
-            model.edits->forgetRows();
-        }
+        // The edits first: a key they name is another record's in the instance read from now on. The drafts go; what
+        // was committed goes to the record it was made on.
+        std::shared_ptr<ModelGridSource> const grid = model.editGrid.lock();
+        sendLeftEdits(*this, model, grid != nullptr ? grid->leaveRows() : model.edits->leaveRows());
         model.unsent = {};
         ++model.selectionGestures;
         model.viewSelection.set(std::nullopt);

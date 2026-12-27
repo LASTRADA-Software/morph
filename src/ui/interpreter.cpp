@@ -6,6 +6,7 @@
 #include <morph/ui/table_state.hpp>
 #include <morph/util/json_write.hpp>
 
+#include "edit_lanes.hpp"
 #include "interpreter_detail.hpp"
 #include "shown_failure.hpp"
 
@@ -1300,6 +1301,8 @@ void Session::markStale(detail::CacheEntry& entry) {
         entry.refetchAfter = true;
     }
 }
+
+std::shared_ptr<detail::EditLanes> Session::makeEditLanes() { return std::make_shared<detail::EditLanes>(); }
 
 SessionOptions Session::checkedOptions(SessionOptions options) {
     if (options.maxInlineFileBytes == 0 || options.maxInlineFileBytes > kMaxInlineFileBytes) {

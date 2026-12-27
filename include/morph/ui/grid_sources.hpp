@@ -1219,8 +1219,13 @@ public:
     /// @param unsent The edits.
     void adopt(Unsent unsent);
 
-    /// @brief The rows are another instance's: every draft, mark, held cell and open editor goes, unsent.
+    /// @brief The rows are another person's to read: every draft, mark, held cell and open editor goes, unsent.
     void forgetRows();
+
+    /// @brief The rows are another instance's, read by the same person: all goes as `forgetRows` lets it
+    ///        go, but the committed edits that wait behind an earlier one of their row are handed over.
+    /// @return The commits to send to the instance they were made on, one row's in order.
+    [[nodiscard]] std::vector<table::RowEditRequest> leaveRows();
 
     /// @brief A row's key changed: the rows, the drafts, the cells held for the row's request and the focus move
     ///        what they hold by it.
