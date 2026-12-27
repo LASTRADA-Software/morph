@@ -442,8 +442,8 @@ inline core::async::Task<int> flaky(const PtFlaky& action, ProcedureContext& con
 }
 
 inline core::async::Task<int> temps(const PtTemps& /*action*/, ProcedureContext& context) {
-    auto [first, second] =
-        co_await context.acquire<PtCalc, PtCalc>(morph::procedure::temporary, morph::procedure::temporary);
+    auto acquired = co_await context.acquire<PtCalc, PtCalc>(morph::procedure::temporary, morph::procedure::temporary);
+    auto& [first, second] = acquired;
     auto const* one = co_await first.call([](PtCalc& calc) { return &calc; });
     auto const* two = co_await second.call([](PtCalc& calc) { return &calc; });
     co_return one != two && !first.primary().has_value() ? 1 : 0;
