@@ -11,7 +11,8 @@ import "MorphReveal.js" as Reveal
 // natural height, a child that stretches down fills the slot but is never shorter than its `minHeight`, and content
 // that cannot be narrower than the slot scrolls sideways. The inset lies inside the scroll, so a page that scrolls
 // clips at its own edges and its bar sits at them, and a bleeding child reaches them. The viewport keeps the focused
-// item in view.
+// item in view, and is a Tab stop the keys move while it scrolls and holds nothing the keyboard can be on
+// (`MorphScrollStop`).
 MorphWidget {
     id: root
 
@@ -90,6 +91,13 @@ MorphWidget {
     onOverXChanged: {
         if (!overX)
             flick.contentX = 0
+    }
+
+    MorphScrollStop {
+        anchors.fill: parent
+        view: flick
+        visible: root.scrolls
+        owner: root
     }
 
     Flickable {

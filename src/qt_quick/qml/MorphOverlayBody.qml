@@ -55,7 +55,8 @@ ColumnLayout {
     }
     enabled: contentColumn.owner.enabled
 
-    // Gives the focus to the first control of the content, else of the footer, else to the body, unless something in it
+    // Gives the focus to the first control of the content, else of the footer, else to the body, on
+    // the stop that scrolls it while it does not fit, unless something in it
     // has the focus: keys go up from the focused item, so a chord of the body runs from the start.
     function focusFirst() {
         for (let at = contentColumn.Window.activeFocusItem; at; at = at.parent) {
@@ -71,7 +72,8 @@ ColumnLayout {
                 }
             }
         }
-        column.forceActiveFocus(Qt.TabFocusReason)
+        const rest = scrollStop.moves ? scrollStop : column
+        rest.forceActiveFocus(Qt.TabFocusReason)
     }
 
     // The chords declared on the overlay's own node: the popup's items are not its children, so its own handler never
@@ -225,6 +227,15 @@ ColumnLayout {
         Layout.rightMargin: -contentColumn.popup.rightPadding
         Layout.topMargin: contentColumn.ruleMargin
         Layout.bottomMargin: contentColumn.ruleMargin
+    }
+
+    // Content the keyboard can be nowhere in is moved from here (`MorphScrollStop`).
+    MorphScrollStop {
+        id: scrollStop
+        parent: scroll
+        anchors.fill: parent
+        view: scroll.contentItem as Flickable
+        owner: contentColumn.owner
     }
 
     // A ScrollView, not a bare Flickable, lets a plain click on an interactive child pass through to it rather than
