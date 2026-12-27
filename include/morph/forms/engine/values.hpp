@@ -451,6 +451,48 @@ struct DraftItem {
     return out;
 }
 
+/// @brief Encodes one item of an Array draft by the item type, and holds it to the items' bounds and options.
+/// @param spec      The field.
+/// @param text      The item's text.
+/// @param ungrouped The locale's number format without grouping.
+/// @param context   The locale, and messages.
+/// @return The item's JSON, or why it is refused.
+[[nodiscard]] inline std::expected<std::string, FieldError> encodeArrayItem(FieldSpec const& spec,
+                                                                            std::string const& text,
+                                                                            render::NumericLocale const& ungrouped,
+                                                                            ValueContext const& context) {
+    std::string literal;
+    if (spec.itemType == "integer") {
+        if (!isCanonicalInteger(text)) {
+            return std::unexpected(fieldError("malformed", context));
+        }
+        literal = stripLeadingZeros(text);
+    } else if (spec.itemType == "number") {
+        auto const canonical = render::normalizeLocaleNumber(text, ungrouped);
+        if (!canonical || !isCanonicalDecimal(*canonical)) {
+            return std::unexpected(fieldError("malformed", context));
+        }
+        literal = stripLeadingZeros(*canonical);
+    } else if (spec.itemType == "boolean") {
+        if (text != "true" && text != "false") {
+            return std::unexpected(fieldError("malformed", context));
+        }
+        literal = text;
+    } else {
+        literal = quote(text);
+    }
+    if (spec.itemType == "integer" || spec.itemType == "number") {
+        FieldSpec const bounds{.minimum = spec.itemMinimum, .maximum = spec.itemMaximum};
+        if (auto const violation = decimalBounds(bounds, literal, context)) {
+            return std::unexpected(*violation);
+        }
+    }
+    if (!spec.itemOptions.empty() && !std::ranges::contains(spec.itemOptions, literal, &ChoiceOption::valueJson)) {
+        return std::unexpected(fieldError("not-an-option", context));
+    }
+    return literal;
+}
+
 /// @brief Encodes an Array draft by the item type: items separated by `listSeparator`, numbers in the locale without
 ///        grouping, text items optionally in double quotes.
 /// @param spec    The field.
@@ -467,38 +509,13 @@ struct DraftItem {
     if (spec.maxItems && items->size() > *spec.maxItems && !spec.computed && !spec.derived) {
         return std::unexpected(fieldError("too-long", context));
     }
-    FieldSpec const bounds{.minimum = spec.itemMinimum, .maximum = spec.itemMaximum};
     std::string json = "[";
     for (DraftItem const& item : *items) {
-        std::string literal;
-        if (spec.itemType == "integer") {
-            if (!isCanonicalInteger(item.text)) {
-                return std::unexpected(fieldError("malformed", context));
-            }
-            literal = stripLeadingZeros(item.text);
-        } else if (spec.itemType == "number") {
-            auto const canonical = render::normalizeLocaleNumber(item.text, ungrouped);
-            if (!canonical || !isCanonicalDecimal(*canonical)) {
-                return std::unexpected(fieldError("malformed", context));
-            }
-            literal = stripLeadingZeros(*canonical);
-        } else if (spec.itemType == "boolean") {
-            if (item.text != "true" && item.text != "false") {
-                return std::unexpected(fieldError("malformed", context));
-            }
-            literal = item.text;
-        } else {
-            literal = quote(item.text);
+        auto const literal = encodeArrayItem(spec, item.text, ungrouped, context);
+        if (!literal) {
+            return std::unexpected(literal.error());
         }
-        if (spec.itemType == "integer" || spec.itemType == "number") {
-            if (auto const violation = decimalBounds(bounds, literal, context)) {
-                return std::unexpected(*violation);
-            }
-        }
-        if (!spec.itemOptions.empty() && !std::ranges::contains(spec.itemOptions, literal, &ChoiceOption::valueJson)) {
-            return std::unexpected(fieldError("not-an-option", context));
-        }
-        json += (json.size() == 1 ? "" : ",") + literal;
+        json += (json.size() == 1 ? "" : ",") + *literal;
     }
     json += ']';
     auto const parsed = parseJson(json);
