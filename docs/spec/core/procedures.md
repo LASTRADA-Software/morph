@@ -153,7 +153,8 @@ A procedure, sketched for `lims` (the model functions it calls are illustrative)
 
 ```cpp
 core::async::Task<InvoiceView> postInvoice(PostInvoice const& action, ProcedureContext& ctx) {
-    auto [invoices, ledger] = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
+    auto acquired = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
+    auto& [invoices, ledger] = acquired;
 
     Lightweight::DataMapper mapper;                         // the application's transaction
     auto request = co_await invoices.call(&InvoiceModel::postingRequestIn, std::ref(mapper), action);
@@ -170,6 +171,11 @@ Rules:
 
 - **A procedure is a coroutine.** `fn` must return `core::async::Task<R>`; a
   synchronous function is refused at compile time, because acquiring waits.
+- **The handles go into a variable before they are unpacked**, as above. The one
+  statement `auto [a, b] = co_await ctx.acquire<A, B>(…)` must not be used where
+  gcc builds the code: when `acquire` throws, gcc 15's code destroys the tuple
+  that was never made, and the process crashes instead of the caller getting the
+  error. clang builds both forms correctly.
 - **`Action` and `R` are ordinary action types.** They meet every requirement
   `BRIDGE_REGISTER_ACTION` places on an action and a result: a validator, a
   guard, records in the result, effects, a schema.

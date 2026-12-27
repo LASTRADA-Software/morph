@@ -1090,6 +1090,10 @@ API surface).
 
 ### Fixed
 
+- **The documented way to acquire instances in a procedure works with gcc.** The
+  handles go into a variable first, then `auto& [a, b] = acquired;`. The one
+  statement the documentation showed crashes under gcc 15 when `acquire` throws,
+  because of a fault in that compiler.
 - **Work one person started is not finished as another.** When someone signs in
   or out while a screen still waits for an answer, the runs, uploads and edits
   that had not been sent are dropped instead of going out under the new

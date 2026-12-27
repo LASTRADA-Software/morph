@@ -888,6 +888,10 @@ public:
     /// New gates are taken one at a time in ascending gate-key order. One above every gate held is waited for, up to
     /// the acquire timeout; one below a held gate is taken only if it is free now. An instance already held is
     /// returned again and takes nothing.
+    ///
+    /// Keep the tuple in a variable and unpack that: `auto acquired = co_await context.acquire<M>(key);` and then
+    /// `auto& [model] = acquired;`. gcc 15 destroys the tuple of a one-statement `auto [model] = co_await ...` that a
+    /// throw kept from being made.
     /// @tparam Models The model types, one per key.
     /// @param keys The keys: `temporary` for a stateless model, the primary key for a keyed one.
     /// @return One handle per key.
