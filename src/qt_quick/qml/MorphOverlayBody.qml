@@ -229,19 +229,17 @@ ColumnLayout {
         Layout.bottomMargin: contentColumn.ruleMargin
     }
 
-    // Content the keyboard can be nowhere in is moved from here (`MorphScrollStop`).
-    MorphScrollStop {
-        id: scrollStop
-        parent: scroll
-        anchors.fill: parent
-        view: scroll.contentItem as Flickable
-        owner: contentColumn.owner
-    }
-
     // A ScrollView, not a bare Flickable, lets a plain click on an interactive child pass through to it rather than
     // being claimed by the scroll gesture's own press handling.
     ScrollView {
         id: scroll
+
+        // Content the keyboard can be nowhere in is moved from here. The view lays its background out over itself.
+        background: MorphScrollStop {
+            id: scrollStop
+            view: scroll.contentItem as Flickable
+            owner: contentColumn.owner
+        }
 
         // Scrolls so that the rectangle at (`x`, `y`) of size `width` by `height`, in `item`'s own coordinates and with
         // `item` somewhere inside the body, is in view.
