@@ -1392,6 +1392,8 @@ TEST_CASE("qt_quick containers: a page of text alone is moved with the keys", "[
     scene.settle();
     auto* const flick = Scene::itemOf(*slot).findChild<QQuickItem*>(QStringLiteral("flick"));
     REQUIRE(flick != nullptr);
+    // Past the tab bar.
+    scene.key(Qt::Key_Tab);
     scene.key(Qt::Key_Tab);
     scene.key(Qt::Key_PageDown);
     scene.settle();
