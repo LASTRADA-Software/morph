@@ -11,6 +11,19 @@ API surface).
 
 ### Changed
 
+- **A form checks the bounds of a unit.** The schema of a `Quantity` states
+  `UnitTraits::bounds`, so a form marks a value outside them instead of
+  sending one the server refuses; a field's own bounds can only narrow them.
+- **A table page is bounded in bytes too.** A page of long texts comes back
+  with fewer rows instead of failing at the envelope limit.
+- **A dialog or drawer taller than the terminal scrolls its content**, and the
+  focused control is always in view.
+- **A Qt Quick table with a height of its own scrolls its rows inside it**, and
+  a scroll that holds only text is a Tab stop the keys move.
+- **A waiting table edit is sent to the record it was made on** when the table
+  goes to another record or its screen closes, instead of being dropped.
+- **`pickBrowserFiles` always answers.** A file the browser cannot read or hold
+  comes back with a `PickFailure` instead of ending the request without a word.
 - **A `ui/1` dialog refuses `side`.** It is a drawer's key; on a dialog it was
   accepted and changed nothing. A form's `showErrors`, which a client does not
   follow yet, is now reported at its path.
@@ -46,6 +59,17 @@ API surface).
 
 ### Added
 
+- **An action can ask the user before it finishes.** `model::askUser(question)`
+  returns the caller's answer or refuses with the question. The client's shell
+  asks in a dialog on Qt Quick and the terminal and sends the same call again
+  with the answer beside the payload; `BridgeHandler::executeConfirmed` does it
+  for C++ callers, and an MCP tool takes `confirmationAnswers`. The journal
+  keeps the answers, so a replay takes the same branch.
+- **Client and server can agree on the application's release.** Each states
+  `{application, version}` at connect, and a `release::Policy` (exact, same
+  minor, a minimum, or a rule of the application's) on either side refuses a
+  pair that does not fit, with a code the client words. `testing::connectReleases`
+  connects two given releases in a test.
 - **A front end can be walked as a person walks it.**
   `morph/ui/testing/keyboard_walk.hpp` holds `walkCases()`, 17 screens gone
   through with the keys and the wheel alone, for a `WalkProbe`: every control is
