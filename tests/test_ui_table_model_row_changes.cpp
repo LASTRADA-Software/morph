@@ -259,6 +259,24 @@ TEST_CASE("retained rows: an action over the bound retains none", "[ui][table][r
 
 // Mutation: a partial add up to the bound, which retains one of the two.
 
+// Mutation: the library's own bound shown in place of the one the table's description gives.
+TEST_CASE("retained rows: the message names the bound of the table's description", "[ui][table][retain]") {
+    TableHarness h;
+    addAction(h, "Lims_TagRows", std::string{kSelectionSchema}, samplesAction());
+    addAction(h, "Lims_CloseRows", std::string{kSelectionSchema}, samplesAction());
+    auto const screen = h.mount(selectionDoc(kRetainTable, kCloseMutations, h));
+    table::TableDescription described = selectionDescription();
+    described.capabilities.maxRetained = 2;
+    described = table::describe(std::move(described));
+    replyDescribe(h, describeJson(described));
+    replyPage(h, selectionReply(openRows(), 6, "v1", {}, false, "", described));
+    runMutation(h, "close");
+    settleMutation(h, "close", closedReply({1, 2, 3}));
+    CHECK(elementOf(*screen, "t").tableWindow->retained().empty());
+    CHECK(statusOf(h, h.byTestId("Table", "t")).message ==
+          "The changed rows are not kept in view: a table keeps at most 2");
+}
+
 TEST_CASE("retained rows: an event before its action's reply is held", "[ui][table][retain]") {
     TableHarness h;
     SECTION("with retainChanged") {

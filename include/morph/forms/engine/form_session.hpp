@@ -1148,7 +1148,10 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members and a row's are fields.
     void recordCells(FieldState const& state, LoadedCells& cells) const;
 
-    // Puts what @p cells hold of a top-level field in the place of what it was loaded with.
+    // Puts what @p cells hold of a top-level field in the place of what @p held has of it.
+    static void replaceCells(FieldState const& state, LoadedCells const& cells, LoadedCells& held);
+
+    // `replaceCells` of what the field was loaded with.
     void replaceLoaded(FieldState const& state, LoadedCells const& cells);
 
     // `refusal` of a field already found.
@@ -1184,8 +1187,9 @@ private:
     // Sends the first held edit.
     void sendHeld();
 
-    // Records a top-level field as loaded again, forgetting what it held before.
-    void reloaded(FieldState const& state);
+    // Records the top-level field at @p index as loaded with what it holds now, forgetting what it held before. While
+    // a submission is out it stands for what was sent of the field too.
+    void noteLoaded(std::size_t index);
 
     // NOLINTNEXTLINE(misc-no-recursion): an Object's members are fields.
     [[nodiscard]] bool modified(FieldState const& state) const;

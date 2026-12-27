@@ -502,7 +502,9 @@ itself, so a form saves back a value nobody edited unchanged.
 **A record that lands during a submission.** `refill` leaves a field alone while
 the user's entry for it is on its way. What the record says of such a field is
 kept and loaded when the submission succeeds, unless the record says only what it
-said before the submission, which makes it a read older than the write.
+said before the submission, which makes it a read older than the write. A field
+the user had not changed takes the record's value at once, and that value counts
+as what was sent of it: the submission's success must not turn it into an edit.
 
 **An automatic form's edits that wait.** An edit made while a submission is in
 flight, or while a Choice's options are out, is sent when its turn comes to the

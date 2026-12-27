@@ -1344,8 +1344,7 @@ void FormSession::refillFields(std::vector<std::size_t> const& indexes,
         _core->markProgrammatic();
     });
     for (std::size_t const index : loaded) {
-        _loaded.at(index) = _fields.at(index)->snapshot();
-        reloaded(*_fields.at(index));
+        noteLoaded(index);
     }
     // The round in flight was computed from what the fields held before: its replies load nothing, and one more round
     // follows it with what the refill left, as after a commit.
@@ -1377,8 +1376,7 @@ void FormSession::countLoaded(std::string_view path) {
         std::string const& name = _fields.at(index)->spec().name;
         if (path.starts_with(name) && (path.size() == name.size() || path.at(name.size()) == '.' ||
                                        path.at(name.size()) == '[' || path.at(name.size()) == '#')) {
-            _loaded.at(index) = _fields.at(index)->snapshot();
-            reloaded(*_fields.at(index));
+            noteLoaded(index);
         }
     }
 }
@@ -1904,21 +1902,32 @@ void FormSession::noteLoads(std::size_t written) {
     }
 }
 
-void FormSession::reloaded(FieldState const& state) {
+void FormSession::noteLoaded(std::size_t index) {
+    FieldState const& state = *_fields.at(index);
+    _loaded.at(index) = state.snapshot();
     LoadedCells now;
     recordCells(state, now);
+    if (index < _sent.size()) {
+        // Loaded while a submission is out: the record holds this of the field, and not what was sent.
+        _sent.at(index) = _loaded.at(index);
+        replaceCells(state, now, _sentCells);
+    }
     replaceLoaded(state, now);
 }
 
-void FormSession::replaceLoaded(FieldState const& state, LoadedCells const& cells) {
+void FormSession::replaceCells(FieldState const& state, LoadedCells const& cells, LoadedCells& held) {
     std::string const& name = state.path();
     auto const within = [&name](auto const& entry) {
         std::string const& path = entry.first;
         return path == name || (path.size() > name.size() && path.starts_with(name) &&
                                 (path.at(name.size()) == '.' || path.at(name.size()) == '#'));
     };
-    std::erase_if(_loadedCells, within);
-    std::ranges::copy_if(cells, std::inserter(_loadedCells, _loadedCells.end()), within);
+    std::erase_if(held, within);
+    std::ranges::copy_if(cells, std::inserter(held, held.end()), within);
+}
+
+void FormSession::replaceLoaded(FieldState const& state, LoadedCells const& cells) {
+    replaceCells(state, cells, _loadedCells);
     _loadGeneration.set(_loadGeneration.peek() + 1);
     _loads.set(_loads.peek() + 1);
 }

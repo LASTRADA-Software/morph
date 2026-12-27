@@ -2914,6 +2914,9 @@ take the selection as every row of the table.
   toggles a row in `except`, and a `Shift` range adds or removes a range of `except` through `keysOf`. A plain
   click replaces the selection with that one key. A table held whole on the client selects all by keys, since it
   holds them.
+- **Selected rows out of sight.** A selection of keys keeps the rows the backend does not hold: those scrolled away,
+  and those another filter hides. A `Ctrl`+click must keep them, on a table over `rows` as on a model-backed one, and
+  a plain click replaces them with the rest. A selected row whose own change takes it out of the view is dropped.
 - **Its count.** `selectedCount` is the view's total less the keys of `except` the window still sees in the
   view; a key of `except` that has left the view is dropped from it when the window learns so. The count is
   exact when the total is and no key of `except` is unaccounted for; the element value `selectedCountKind`

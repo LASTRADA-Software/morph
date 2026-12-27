@@ -111,6 +111,9 @@ public:
     /// @brief Replies sent at once, by action.
     // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test double.
     std::map<std::string, std::string, std::less<>> autoReply;
+    /// @brief Whether `execute` throws in place of sending the call.
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test double.
+    bool executeThrows = false;
 
     /// @brief The calls of an action.
     /// @param action The action.
@@ -190,6 +193,9 @@ private:
 
         [[nodiscard]] async::Completion<std::string> execute(std::string const& actionId, std::string const& bodyJson,
                                                              CallOptions options) override {
+            if (_owner->executeThrows) {
+                throw std::runtime_error{"the channel is broken"};
+            }
             auto [completion, promise] = async::Completion<std::string>::makeSettleable(_owner->_owner);
             _owner->calls.push_back(Call{.typeId = _typeId,
                                          .sharing = _sharing,

@@ -235,9 +235,16 @@ private:
 
 }  // namespace
 
-// Mutation: `removeExtraWatch` leaves a failed watch queued -> the server is asked to hold it for nobody.
+// Mutations: `removeExtraWatch` leaves a failed watch queued -> the server is asked to hold it for nobody; a watch
+// that failed taken for one the server holds, where a queued unwatch cancels its repeat, where the last query on an
+// extra-watched record goes, or where the unwatch was queued before the failure came (seed 4880) -> its events are
+// lost.
 TEST_CASE("ui watch set: the server ends up holding what the client still needs", "[ui][interpreter][cache]") {
+    std::vector<std::uint32_t> seeds{905U, 3751U, 4880U};
     for (std::uint32_t seed = 1; seed <= 300; ++seed) {
+        seeds.push_back(seed);
+    }
+    for (std::uint32_t const seed : seeds) {
         CAPTURE(seed);
         Rig rig{seed};
         for (int step = 0; step < 40; ++step) {

@@ -401,8 +401,11 @@ void keepChangedRows(ScreenCore& core, ElementState& element, ModelTable& model,
     if (keys.empty() || model.rows->retain(keys) != RetainResult::OverBound) {
         return;
     }
-    std::string const bound = render::formatCanonicalNumber(std::to_string(table::QueryLimits{}.maxRetained),
-                                                            core.session.formatting().numeric);
+    table::TableDescription const* const description = model.window->description();
+    std::size_t const most = description != nullptr && description->capabilities.maxRetained
+                                 ? std::size_t{*description->capabilities.maxRetained}
+                                 : table::QueryLimits{}.maxRetained;
+    std::string const bound = render::formatCanonicalNumber(std::to_string(most), core.session.formatting().numeric);
     core.tableMessage(element, "The changed rows are not kept in view: a table keeps at most " + bound);
 }
 

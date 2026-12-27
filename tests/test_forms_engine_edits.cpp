@@ -318,3 +318,52 @@ TEST_CASE("FormSession: a value longer than the model's bound is an error of its
     CHECK_FALSE(form.ready());
     CHECK(form.field("s").error().get().has_value());
 }
+
+// Mutation: a load during a submission not counted as what was sent -> the field is an edit once the submission
+// succeeds, the next refill leaves it, and a revert puts the older value back.
+TEST_CASE("FormSession: a field the record loads during a submission is no edit after it", "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](auto const&) { return std::nullopt; });
+    auto const form = harness.session("Note", R"({"properties":{"name":{"type":"string","x-order":0},
+        "version":{"type":["integer","null"],"x-order":1}},"required":["name"],"x-submitMode":"explicit"})");
+    form->prefill(R"({"name":"a","version":1})");
+    harness.settle();
+    harness.type(*form, "name", "b");
+    form->submit();
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 1);
+    // The record as the write left it, before the write is answered.
+    form->refill(R"({"name":"b","version":2})");
+    harness.settle();
+    SECTION("the submission succeeds") {
+        harness.server.resolveSubmit(0, "{}");
+        harness.settle();
+        CHECK(form->field("version").text().peek() == "2");
+        CHECK_FALSE(form->edited());
+        form->refill(R"({"name":"b","version":3})");
+        harness.settle();
+        CHECK(form->field("version").text().peek() == "3");
+        form->revert("version");
+        harness.settle();
+        CHECK(form->field("version").text().peek() == "3");
+        CHECK(form->body().value_or("") == R"({"name":"b","version":3})");
+    }
+    SECTION("the submission fails: what was sent stays an edit, what was loaded does not become one") {
+        harness.server.rejectSubmit(0, "no");
+        harness.settle();
+        CHECK(form->edited());
+        form->refill(R"({"name":"a","version":3})");
+        harness.settle();
+        CHECK(form->field("name").text().peek() == "b");
+        CHECK(form->field("version").text().peek() == "3");
+    }
+    SECTION("the loaded field is typed into before the reply: it is an edit") {
+        harness.type(*form, "version", "9");
+        harness.server.resolveSubmit(0, "{}");
+        harness.settle();
+        CHECK(form->edited());
+        form->refill(R"({"name":"b","version":3})");
+        harness.settle();
+        CHECK(form->field("version").text().peek() == "9");
+    }
+}

@@ -1207,16 +1207,15 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
     }
     entry->pending.set(true);
     std::weak_ptr<detail::CacheEntry> const weak = entry;
+    // The channel lives until the read settles: closed with whoever asked, one not bound yet drops the call it holds.
+    std::uint64_t const read = kReadIds + ++_reads;
+    callsInFlight()->insert_or_assign(read, channel);
+    auto const answered = [calls = std::weak_ptr{callsInFlight()}, read] {
+        if (auto const held = calls.lock()) {
+            held->erase(read);
+        }
+    };
     try {
-        // The channel lives until the read settles: closed with whoever asked, one not bound yet drops the call it
-        // holds.
-        std::uint64_t const read = kReadIds + ++_reads;
-        callsInFlight()->insert_or_assign(read, channel);
-        auto const answered = [calls = std::weak_ptr{callsInFlight()}, read] {
-            if (auto const held = calls.lock()) {
-                held->erase(read);
-            }
-        };
         auto completion = channel->execute(entry->action, entry->body, CallOptions{.evaluate = entry->evaluate});
         completion
             .then([this, weak, generation, answered](std::string const& reply) {
@@ -1248,6 +1247,7 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
                               classify(error), detail::refusalValue(error));
             });
     } catch (...) {
+        answered();
         std::exception_ptr const error = std::current_exception();
         settleFailure(*entry, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
                       classify(error), detail::refusalValue(error));
@@ -2076,23 +2076,33 @@ void Session::markAndRefetch(detail::Marks const& marks) {
     }
 }
 
+namespace {
+
+// One topic's count, and the queues a change of it from or to zero goes to. @p unwatched holds the topics whose
+// `watch` is not known to have reached the server: a queued `unwatch` does not stand for a watch of one, nor a queued
+// `watch` for its absence there.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the queues are told apart by name.
+void countTopic(int delta, auto const& topic, auto& refs, auto& watches, auto& unwatches, auto const& unwatched) {
+    int& refsOf = refs[topic];
+    refsOf += delta;
+    if (delta > 0 && refsOf == 1) {
+        if (unwatches.erase(topic) == 0 || unwatched.contains(topic)) {
+            watches.insert(topic);
+        }
+    } else if (refsOf <= 0) {
+        refs.erase(topic);
+        if (watches.erase(topic) == 0 || unwatched.contains(topic)) {
+            unwatches.insert(topic);
+        }
+    }
+}
+
+}  // namespace
+
 void Session::countTopics(detail::CacheEntry const& entry, int delta) {
     if (entry.evaluate) {
         return;
     }
-    // One topic: its count, and the queues a change of the count from or to zero goes to.
-    auto const count = [delta](auto& refs, auto const& topic, auto& watches, auto& unwatches) {
-        int& refsOf = refs[topic];
-        refsOf += delta;
-        if (delta > 0 && refsOf == 1 && unwatches.erase(topic) == 0) {
-            watches.insert(topic);
-        } else if (refsOf <= 0) {
-            refs.erase(topic);
-            if (watches.erase(topic) == 0) {
-                unwatches.insert(topic);
-            }
-        }
-    };
     if (!entry.records.empty()) {
         for (ActionRecordInfo const& record : entry.records) {
             countRecord(record.record, delta);
@@ -2101,21 +2111,16 @@ void Session::countTopics(detail::CacheEntry const& entry, int delta) {
     }
     constexpr std::string_view kShared = "shared:";
     if (entry.instanceToken.starts_with(kShared)) {
-        count(_instanceRefs, std::pair{entry.typeId, entry.instanceToken.substr(kShared.size())}, _watchInstances,
-              _unwatchInstances);
+        countTopic(delta, std::pair{entry.typeId, entry.instanceToken.substr(kShared.size())}, _instanceRefs,
+                   _watchInstances, _unwatchInstances, _unwatched.instances);
     }
 }
 
 void Session::countRecord(std::string const& record, int delta) {
-    int& refs = _recordRefs[record];
-    refs += delta;
-    if (delta > 0 && refs == 1 && _unwatchRecords.erase(record) == 0) {
+    countTopic(delta, record, _recordRefs, _watchRecords, _unwatchRecords, _unwatched.records);
+    // An extra watch still needs a record no query holds: one that failed goes on waiting to be asked for again.
+    if (_extraWatch.contains(record) && !_recordRefs.contains(record) && _unwatched.records.contains(record)) {
         _watchRecords.insert(record);
-    } else if (refs <= 0) {
-        _recordRefs.erase(record);
-        if (_watchRecords.erase(record) == 0) {
-            _unwatchRecords.insert(record);
-        }
     }
 }
 
@@ -2215,6 +2220,8 @@ void Session::requeueWatch(wire::WatchBody const& body) {
         if (_recordRefs.contains(record) || _extraWatch.contains(record)) {
             _watchRecords.insert(record);
             _unwatched.records.insert(record);
+        } else if (_unwatchRecords.contains(record)) {
+            _unwatched.records.insert(record);
         }
     }
     for (wire::InstanceTopic const& topic : body.instances) {
@@ -2222,19 +2229,26 @@ void Session::requeueWatch(wire::WatchBody const& body) {
         if (_instanceRefs.contains(key)) {
             _unwatched.instances.insert(key);
             _watchInstances.insert(std::move(key));
+        } else if (_unwatchInstances.contains(key)) {
+            _unwatched.instances.insert(std::move(key));
         }
     }
 }
 
 void Session::watchHeld(wire::WatchBody const& body) {
     wire::ChangesBody missed;
+    // A topic whose watch is queued again stays unwatched until that one is answered: this answer does not say whether
+    // the server still holds it, and with the queued watch dropped it may.
+    auto const held = [](auto& unwatched, auto const& queued, auto const& topic) {
+        return queued.contains(topic) ? unwatched.contains(topic) : unwatched.erase(topic) > 0;
+    };
     for (std::string const& record : body.records) {
-        if (_unwatched.records.erase(record) > 0) {
+        if (held(_unwatched.records, _watchRecords, record)) {
             missed.records.push_back(effects::RecordChange{.record = record, .keys = std::nullopt});
         }
     }
     for (wire::InstanceTopic const& topic : body.instances) {
-        if (_unwatched.instances.erase(std::pair{topic.modelType, topic.primary}) > 0) {
+        if (held(_unwatched.instances, _watchInstances, std::pair{topic.modelType, topic.primary})) {
             missed.instances.push_back(topic);
         }
     }
@@ -2285,6 +2299,8 @@ void Session::addExtraWatch(std::string const& record, std::function<void()> hel
     }
     // What changed between the caller's last read and the server holding the watch reached nobody.
     _unwatched.records.insert(record);
+    // The answer reaches the session through the registry, which a session that has read nothing yet lacks.
+    static_cast<void>(watchRegistry());
     sendWatch(wire::kWatchKind, wire::WatchBody{.records = {record}, .instances = {}, .replace = false});
 }
 
@@ -2295,6 +2311,8 @@ void Session::removeExtraWatch(std::string const& record) {
     }
     // A watch that failed waits to be asked for again; sent now, it would hold the record for nobody.
     _watchRecords.erase(record);
+    // The unwatch goes now: one left in the queue would stand for a watch the next query needs.
+    _unwatchRecords.erase(record);
     sendWatch(wire::kUnwatchKind, wire::WatchBody{.records = {record}, .instances = {}, .replace = false});
 }
 
@@ -2345,6 +2363,7 @@ void Session::watchAnew() {
     if (_options.watcher) {
         wire::WatchBody body = watchSet();
         body.replace = true;
+        static_cast<void>(watchRegistry());
         sendWatch(wire::kWatchKind, body);
     }
 }
@@ -3265,6 +3284,7 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
         Value const key = evalIn(*_scope, &withBody, _decl->serialKey);
         run->serialKey = key.isNull() ? std::string{} : canonicalJson(key);
         if (_busy.contains(run->serialKey)) {
+            run->typeId = _typeId;
             run->action = _decl->action;
             run->queueOffline = _decl->offlineQueue;
             run->clearings = _core->session.clearings();
@@ -3281,6 +3301,7 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
     _latest = run->id;
     _sent.push_back(run);
     run->sessionRun = _core->session.nextRunId();
+    run->typeId = _typeId;
     run->action = _decl->action;
     for (RunObserver* const observer : _core->session.runObservers()) {
         observer->started(RunStarted{.run = run->sessionRun, .action = _decl->action, .body = run->body});
@@ -3531,6 +3552,11 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
 
 void MutationRuntime::settleGone(Session& session, Run const& run, Value const& reply, bool succeeded,
                                  std::exception_ptr const& error) {
+    if (succeeded) {
+        // The session outlives the screen, so what the write changed is marked for every other one. It only marks:
+        // whether a newer run of the mutation was answered first is not known any more.
+        session.actionSucceeded(run.typeId, run.action, reply, ReplyUse::Discarded, run.target.token);
+    }
     std::string const code = succeeded || error == nullptr ? std::string{} : refusalCodeOf(error);
     for (RunObserver* const observer : session.runObservers()) {
         observer->settled(RunSettled{.run = run.sessionRun,

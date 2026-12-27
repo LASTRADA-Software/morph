@@ -134,7 +134,7 @@ std::vector<std::string> choices(std::vector<MenuEntry> const& entries, std::vec
 // change; a hidden column still taking a click; the selection or the focus kept by place rather than by key.
 TEST_CASE("table gestures: a table over a list and one over a model that holds it answer every gesture alike",
           "[ui][table][gestures]") {
-    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U);
+    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 1050U, 1060U);
     CAPTURE(seed);
     Pair pair{morph::ui::testing::mixedRows()};
     // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp,bugprone-random-generator-seed): the same gestures on every run.

@@ -250,7 +250,6 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         report(node.path, "a table over `rows` keeps its rows in its element, and this one has none");
         return ui::text(Text{.text = std::string{"table"}, .role = TextRole::Muted});
     }
-    reactive::Computed<TableView> const* const view = table->view.get();
     std::vector<TableColumn> columns;
     std::vector<DocNode const*> cells;
     std::vector<std::string> fields;
@@ -653,14 +652,18 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
             runEvent(commands, ctx, selected);
         });
     };
-    // The backend holds one page: a `Replace` is the whole new selection, and an `Extend` keeps the selected keys of
-    // the rows on other pages, before the reported ones. A key whose row `rows` no longer has drops on any user
-    // change.
-    options.onSelectionChange = [this, element, view, keyFn, own, commitSelection](std::vector<Key> const& keys,
-                                                                                   SelectionChange change) {
+    // The mount gives the whole new selection: an `Extend` keeps the selected keys of the rows on other pages, and of
+    // those a filter hides, before the reported ones. A key whose row `rows` no longer has drops on any user change.
+    options.onSelectionChange = [this, rows, keyFn, own, commitSelection](std::vector<Key> const& keys,
+                                                                          SelectionChange change) {
         ValueList items;
+        std::unordered_set<Key> existing;
         if (change == SelectionChange::Extend) {
-            items = runtime().untracked([&] { return selectedOffPage(view->get(), tableSelection(*element), keyFn); });
+            runtime().untracked([&] {
+                for (Value const& row : rows()) {
+                    existing.insert(keyFn(row));
+                }
+            });
         }
         // A heading is never selected. A virtualized backend knows the keys of rows it has not realized but not
         // which of them are headings, so its Ctrl+A or range can name one.
@@ -669,7 +672,9 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
                 text != nullptr && text->starts_with("\x1Fgroup:")) {
                 continue;
             }
-            items.push_back(valueOfKey(key));
+            if (change == SelectionChange::Replace || existing.contains(key)) {
+                items.push_back(valueOfKey(key));
+            }
         }
         commitSelection(Value{std::move(items)});
     };

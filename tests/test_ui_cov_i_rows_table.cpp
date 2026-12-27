@@ -176,6 +176,27 @@ TEST_CASE("covi rows table: a click, a range and select all select rows by their
     CHECK(elementValue(*screen, "list", "selection") == R"(["a","b","c"])");
 }
 
+// Mutation: an `Extend` keeping only the rows the filter shows -> a and c are lost.
+TEST_CASE("covi rows table: a Ctrl-click keeps the selected rows the filter hides, a plain click does not",
+          "[covi][ui][table]") {
+    TableHarness h;
+    auto const screen = h.mount(rowsDoc(kThree, R"(,"selectionMode":"multiple")"));
+    int const table = tableOf(h);
+    h.backend.clickRow(table, Key{std::string{"a"}});
+    h.backend.ctrlClickRow(table, Key{std::string{"c"}});
+    h.settle();
+    h.backend.chooseCellMenu(table, Key{std::string{"b"}}, 1, {"Filter by this value"});
+    h.settle();
+    REQUIRE(rowKeys(h, table) == std::vector<std::string>{"b"});
+    REQUIRE(elementValue(*screen, "list", "selection") == R"(["a","c"])");
+    h.backend.ctrlClickRow(table, Key{std::string{"b"}});
+    h.settle();
+    CHECK(elementValue(*screen, "list", "selection") == R"(["a","c","b"])");
+    h.backend.clickRow(table, Key{std::string{"b"}});
+    h.settle();
+    CHECK(elementValue(*screen, "list", "selection") == R"(["b"])");
+}
+
 namespace {
 
 // Forty rows `k00` to `k39`, the first twenty in group `x` and the rest in `y`.

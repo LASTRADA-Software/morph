@@ -211,7 +211,8 @@ canonical body is the body's JSON with record fields in name order.
       a server error such as `rate limited`) leaves the server without its topics, so each one still
       wanted (counted, or an extra watch) goes back into the queue, and the next flush — the next fetch —
       sends it. A topic the server refused in its answer is not asked for again. A failed `unwatch` is
-      not repeated.
+      not repeated. While a topic's `watch` is not known to have reached the server, a queued `unwatch` of it
+      must not cancel its `watch`, nor the end of its last entry cancel one an extra watch still needs.
     - **A topic past the server's bounds is never sent.** The server refuses a whole `watch` body that
       holds one topic past `readWatchBody`'s bounds (a name over `kMaxTopicNameBytes`, inclusive limit, or
       more than `kMaxWatchTopics` of a kind), which would stop every topic's events. Each request leaves
@@ -292,7 +293,9 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   newest run's success folds its layer: an older run's layer is removed when that run settles, or when the newest
   settles, whichever comes first. A mutation destroyed with runs in flight (its dialog closed) drops their replies
   but not their layers: each reply still folds or removes its run's layer, and a `latest` mutation's older runs'
-  layers are removed at once.
+  layers are removed at once. The write happened all the same, so a success after the screen closed still marks, through
+  the session, what the action's effects name for the screens that remain; its reply is written into no entry, and
+  `result` and `onSuccess` are gone with the mutation.
 - **A success** (applied) sets `result`, clears the error, applies the action's effects through the
   session, runs `onSuccess` — all in one batch — and then removes the action's secret fields from `result`.
 - **A failure** (applied) sets the error and its kind and runs `onError`; a `denied` kind calls
@@ -1521,7 +1524,8 @@ a member of a list's element by its index. `reset` of a dialog clears its `submi
 row, its forms, collections and wizards too.
 
 **A mutation's runs after its screen closed.** The runs of a `serial` mutation that wait are sent although the screen
-that asked for them closes; nothing is left to hear their replies. An `offline: "queue"` run is counted once.
+that asked for them closes; what they changed is marked stale for the other screens, and nothing else is left to hear
+their replies. An `offline: "queue"` run is counted once.
 
 **A command list that fails** stops where its rules say, and what it already did stays done; the failed command is
 reported with its path.
