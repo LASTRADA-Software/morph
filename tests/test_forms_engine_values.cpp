@@ -511,6 +511,51 @@ TEST_CASE("values: a numeric array reads its items in the locale and separates t
 
 // The editable range is what the date input can show: years 0000 to 9999 in the display zone. A count outside it is
 // a mismatched wire value and decodes blank, rather than to a date that encodes to another count.
+// Mutation: check no item against the bounds in encodeArray, or read the rounded bound before the exact one.
+TEST_CASE("values: an integer item is held to the bounds its schema states, exact digits first",
+          "[forms-engine][values]") {
+    FieldSpec const narrow =
+        field(R"({"type":"array","items":{"type":"integer","minimum":-2147483648,"maximum":2147483647}})");
+    CHECK(json(morph::forms::encodeScalar(narrow, "-2147483648, 2147483647", 0, plainContext())) ==
+          "[-2147483648,2147483647]");
+    CHECK(error(morph::forms::encodeScalar(narrow, "1, 2147483648", 0, plainContext())) == "above-maximum");
+    CHECK(error(morph::forms::encodeScalar(narrow, "-2147483649, 1", 0, plainContext())) == "below-minimum");
+    // The rounded number is above the greatest item, so only the exact digits refuse the one past it.
+    FieldSpec const wide = field(
+        R"({"type":"array","items":{"type":"integer","maximum":9223372036854775808,"x-exactMaximum":"9223372036854775807"}})");
+    CHECK(json(morph::forms::encodeScalar(wide, "9223372036854775807", 0, plainContext())) == "[9223372036854775807]");
+    CHECK(error(morph::forms::encodeScalar(wide, "9223372036854775808", 0, plainContext())) == "above-maximum");
+    // The server works a computed field out and judges it itself.
+    FieldSpec const computed =
+        field(R"({"type":"array","x-computed":{"inputs":[]},"items":{"type":"integer","maximum":9}})");
+    CHECK(json(morph::forms::encodeScalar(computed, "10", 0, plainContext())) == "[10]");
+}
+
+// Mutation: leave out the options, the bounds of a `number` item or the greatest length in encodeArray.
+TEST_CASE("values: a list is held to its items' options and number bounds and to its greatest length",
+          "[forms-engine][values]") {
+    auto const encode = [](FieldSpec const& spec, std::string_view text) {
+        return morph::forms::encodeScalar(spec, text, 0, plainContext());
+    };
+    FieldSpec const grades = field(R"({"type":"array","items":{"type":"string","enum":["low","high"]}})");
+    CHECK(json(encode(grades, "high, low")) == R"(["high","low"])");
+    CHECK(error(encode(grades, "low, middle")) == "not-an-option");
+    FieldSpec const branches = field(R"({"type":"array","items":{"oneOf":[{"const":"low"},{"const":"high"}]}})");
+    CHECK(json(encode(branches, "high")) == R"(["high"])");
+    CHECK(error(encode(branches, "middle")) == "not-an-option");
+    FieldSpec const ratios = field(R"({"type":"array","items":{"type":"number","minimum":0.5,"maximum":2}})");
+    CHECK(json(encode(ratios, "0.5, 2.0")) == "[0.5,2.0]");
+    CHECK(error(encode(ratios, "0.49")) == "below-minimum");
+    CHECK(error(encode(ratios, "2.01")) == "above-maximum");
+    FieldSpec const pair = field(R"({"type":"array","maxItems":2,"items":{"type":"integer"}})");
+    CHECK(json(encode(pair, "1, 2")) == "[1,2]");
+    CHECK(error(encode(pair, "1, 2, 3")) == "too-long");
+    // The server works a computed field out and judges it itself.
+    FieldSpec const computed =
+        field(R"({"type":"array","maxItems":1,"x-computed":{"inputs":[]},"items":{"type":"string","enum":["low"]}})");
+    CHECK(json(encode(computed, "low, middle")) == R"(["low","middle"])");
+}
+
 TEST_CASE("values: an epoch count outside the editable range decodes blank, and every count inside round-trips",
           "[forms-engine][values][epoch]") {
     FieldSpec const days = field(R"({"type":"integer","x-widget":"epochDays"})");

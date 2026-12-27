@@ -983,6 +983,9 @@ software scene graph:
   sends mouse presses, moves, releases and key events to the window at a widget's place (a menu entry and a file drop
   go through the component's own entry point, which its items and its drop area call). A probe that delivers no
   input, or misreads every text, fails the cases that check them.
+- **The keyboard and scrolling walk** ([`backend_contract.md`](../ui/backend_contract.md#the-keyboard-and-scrolling-walk)):
+  every case of `ui::testing::walkCases()` but the two stated there passes in an 800 by 600 window, with keys sent to
+  the window and wheel events at a widget's place, and every one fails for a probe that delivers no input.
 - **The backend's own cases**, for what the probe cannot reach: read-only fields of every kind, widgets out of reach,
   chords, dates in a zone, table placement and selection modes, overlays dismissed by Escape and by a press outside,
   moves that keep the item, split views, scroll areas, drop zones.

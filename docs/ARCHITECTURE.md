@@ -815,6 +815,7 @@ indexes the spec for every one.
 | `ui/explorer.hpp`, `ui/inspector.hpp` | The app explorer and the development inspector. See `docs/spec/ui/explorer.md`, `inspector.md`. |
 | `ui/testing/recording_backend.hpp` | `testing::RecordingBackend` — the headless reference backend: operation log, golden dump, interaction helpers |
 | `ui/testing/backend_conformance.hpp` | `testing::ConformanceProbe`, `testing::ConformanceCase`, `testing::conformanceCases()` — the scripted cases every backend passes |
+| `ui/testing/keyboard_walk.hpp` | `testing::WalkProbe`, `testing::WalkCase`, `testing::walkCases()` — the keyboard and scrolling walk every front end passes |
 
 #### `testing/` — the installed owner test kit
 

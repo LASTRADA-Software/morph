@@ -324,6 +324,15 @@ public:
     /// @brief What the backend's `copyText` last put on the clipboard, read back from where it wrote it.
     /// @return The text; empty before any, or when the probe reads none.
     [[nodiscard]] virtual std::string clipboardText() { return {}; }
+
+    /// @brief The row a table shows as the one a linked view highlights (`TableWidget::setHighlightedRow`), read from
+    ///        its mark, which is neither the selection's nor the focus's.
+    /// @param table The table.
+    /// @return The row's position; none when no row carries the mark, or when the probe reads none.
+    [[nodiscard]] virtual std::optional<std::size_t> highlightedRow(Widget const& table) {
+        static_cast<void>(table);
+        return std::nullopt;
+    }
 };
 
 /// @brief One scripted case.
@@ -5666,6 +5675,141 @@ struct MinColumnGridSpec {
     return checks.result();
 }
 
+/// @brief Case: a table over the source of `clickPassesOverSummary` with a bound highlight. No row is marked before
+///        one is bound; the bound row is marked; the mark follows to another row and goes with the binding. Nothing is
+///        selected or reported meanwhile.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> highlightMarksItsRow(ConformanceProbe& probe) {
+    reactive::Signal<std::optional<TableHighlight>> highlight{probe.runtime(), std::nullopt};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.highlight = [&highlight] { return highlight.get(); };
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table({TableColumn{.id = "name", .label = "Name"}}, summarySource(probe), std::move(options))};
+    probe.settle();
+    auto const marked = [&probe, &view] {
+        std::optional<std::size_t> const row = probe.highlightedRow(view.root());
+        return row ? std::to_string(*row) : std::string{"none"};
+    };
+    Checks checks;
+    checks.text("the row marked before a highlight is bound", "none", marked());
+    highlight.set(TableHighlight{.key = Key{std::int64_t{3}}, .row = 3});
+    probe.settle();
+    checks.text("the row marked for a highlight on c", "3", marked());
+    highlight.set(TableHighlight{.key = Key{std::int64_t{2}}, .row = 2});
+    probe.settle();
+    checks.text("the row marked once the highlight moved to b", "2", marked());
+    highlight.set(std::nullopt);
+    probe.settle();
+    checks.text("the row marked once the highlight went", "none", marked());
+    checks.text("the rows selected by a highlight", "", rowTexts(probe.selectedRows(view.root())));
+    checks.that(reports.empty(), "a highlight reported a selection");
+    return checks.result();
+}
+
+/// @brief Case: a column with a unit draws it after its label and names it to assistive technology; a column without
+///        one draws and says its label alone.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> headerShowsItsUnit(ConformanceProbe& probe) {
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), {{.id = 1, .label = "a"}}};
+    Mounted const view{probe.runtime(), probe.backend(),
+                       columnsTable(rows,
+                                    {{.label = "Name", .width = Sizing::fixed(12)},
+                                     {.label = "Mass", .width = Sizing::fixed(12), .unit = "kg"}},
+                                    {})};
+    probe.settle();
+    Checks checks;
+    checks.text("the header of a column without a unit", "Name", probe.headerText(view.root(), 0));
+    checks.text("the header of a column in kg", "Mass [kg]", probe.headerText(view.root(), 1));
+    checks.text("the accessible name of a column without a unit", "Name", probe.headerName(view.root(), 0));
+    checks.text("the accessible name of a column in kg", "Mass, kg", probe.headerName(view.root(), 1));
+    return checks.result();
+}
+
+/// @brief Case: in a `Multiple` table where nothing was clicked, Down moves the current row and Shift+Down then
+///        selects from the row it leaves to the next, reported as `Replace`; a second Shift+Down keeps that start.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> rangeWithoutAnchorStartsAtCurrent(ConformanceProbe& probe) {
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), fourEntries()};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), reportingTable(rows, SelectionMode::Multiple, reports)};
+    probe.settle();
+    // A backend may start with the first row current or with none, so the start is fixed by going to the top.
+    for (std::string_view const chord : {"Down", "Down", "Up", "Up", "Up"}) {
+        probe.press(view.root(), chord);
+        probe.settle();
+    }
+    probe.press(view.root(), "Down");
+    probe.settle();
+    Checks checks;
+    checks.text("the rows selected by the arrows alone", "", rowTexts(probe.selectedRows(view.root())));
+    probe.press(view.root(), "Shift+Down");
+    probe.settle();
+    checks.text("the report of Shift+Down from b without an anchor", "2,3/replace", lastReport(reports));
+    probe.press(view.root(), "Shift+Down");
+    probe.settle();
+    checks.text("the report of a second Shift+Down", "2,3,4/replace", lastReport(reports));
+    checks.text("the rows selected at the end", "1,2,3", rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
+/// @brief Case: a read-only check box, slider and segmented select report nothing when driven, and report once
+///        editable again, so the silence is the read-only state's and not the probe's.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> readOnlyControlsTakeNoChange(ConformanceProbe& probe) {
+    reactive::Signal<bool> readonly{probe.runtime(), true};
+    std::string changes;
+    FieldState const field{.readonly = [&readonly] { return readonly.get(); }};
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::column(
+            {.children = {
+                 ui::checkbox(
+                     {.label = "Dry", .onToggle = [&changes](bool) { changes += "checkbox "; }, .field = field}),
+                 ui::slider({.value = std::int64_t{5},
+                             .maximum = 10,
+                             .onChange = [&changes](std::int64_t) { changes += "slider "; },
+                             .field = field}),
+                 ui::select({.options = std::vector<SelectOption>{{.key = Key{std::int64_t{1}}, .label = "A"},
+                                                                  {.key = Key{std::int64_t{2}}, .label = "B"}},
+                             .selected = std::optional<Key>{Key{std::int64_t{1}}},
+                             .onSelect = [&changes](Key const&) { changes += "select "; },
+                             .style = SelectStyle::Segmented,
+                             .field = field}),
+             }})};
+    probe.settle();
+    Widget* const box = childOf(probe, &view.root(), 0);
+    Widget* const slider = childOf(probe, &view.root(), 1);
+    Widget* const select = childOf(probe, &view.root(), 2);
+    if (box == nullptr || slider == nullptr || select == nullptr) {
+        return "a Column does not show its three fields";
+    }
+    auto const drive = [&] {
+        probe.click(*box);
+        probe.settle();
+        probe.press(*slider, "Right");
+        probe.settle();
+        probe.press(*select, "Right");
+        probe.settle();
+    };
+    drive();
+    Checks checks;
+    checks.text("the changes read-only fields reported", "", changes);
+    readonly.set(false);
+    probe.settle();
+    drive();
+    checks.text("the changes the fields reported once editable", "checkbox slider select ", changes);
+    return checks.result();
+}
+
 }  // namespace detail
 
 /// @brief The spotlight's cases, which every backend that runs guided tours passes. They are their own list, so a
@@ -5804,7 +5948,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 82> const cases{{
+    static std::array<ConformanceCase, 86> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5929,6 +6073,12 @@ struct MinColumnGridSpec {
         {.name = "a click and a Ctrl-click on a summary row select nothing", .run = detail::clickPassesOverSummary},
         {.name = "over a source, a range and Ctrl+A go to onSelectRange as view rows",
          .run = detail::rangeOverSourceGoesToHost},
+        {.name = "table: a highlighted row carries a mark of its own", .run = detail::highlightMarksItsRow},
+        {.name = "table: a column's unit is in its header's text and name", .run = detail::headerShowsItsUnit},
+        {.name = "Shift with an arrow and no anchor ranges from the row it leaves",
+         .run = detail::rangeWithoutAnchorStartsAtCurrent},
+        {.name = "a read-only check box, slider and segmented select take no change",
+         .run = detail::readOnlyControlsTakeNoChange},
     }};
     return cases;
 }

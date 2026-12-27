@@ -46,6 +46,14 @@ API surface).
 
 ### Added
 
+- **A front end can be walked as a person walks it.**
+  `morph/ui/testing/keyboard_walk.hpp` holds `walkCases()`, 17 screens gone
+  through with the keys and the wheel alone, for a `WalkProbe`: every control is
+  reached, operated and in view. A front end states what it cannot do yet as
+  `WalkGap`s, and `walkProblems` fails once a gap is closed.
+- **`ConformanceProbe::highlightedRow`** and four more conformance cases: a
+  highlighted row, a unit in a header, a range without an anchor and read-only
+  controls.
 - **Qt Quick follows the platform's high-contrast preference.** While the
   system asks for more contrast (Qt 6.10 and later), every screen is drawn in
   one of two shipped themes, light or dark as the platform is, with text at
@@ -1086,6 +1094,10 @@ API surface).
   or out while a screen still waits for an answer, the runs, uploads and edits
   that had not been sent are dropped instead of going out under the new
   person's name, and the commands after the awaited answer do not run.
+- **A form's list refuses what the server refuses**, instead of sending it: a
+  number its type cannot hold (`above-maximum`, `below-minimum`), a value that
+  is not one of an enumeration (`not-an-option`), and more items than the list
+  may have (`too-long`).
 - **A table's values list whose own filter does not apply** loads its levels and
   its order, as the list without that filter does, instead of staying marked
   incomplete.

@@ -247,7 +247,12 @@ public:
     }
     void click(ui::Widget& widget) override {
         if (_fault != Fault::DeadInput) {
-            _backend.click(_backend.idOf(widget));
+            int const id = _backend.idOf(widget);
+            if (_backend.kindOf(id) == "Checkbox") {
+                _backend.toggle(id);
+            } else {
+                _backend.click(id);
+            }
         }
     }
     void type(ui::Widget& widget, std::string_view text) override {
@@ -355,6 +360,14 @@ public:
     }
     [[nodiscard]] std::string clipboardText() override {
         return _fault == Fault::SilentClipboard ? std::string{} : _backend.clipboardText();
+    }
+    // The table records the mark by view row, which is the row's position while every row is realized.
+    [[nodiscard]] std::optional<std::size_t> highlightedRow(ui::Widget const& table) override {
+        std::string const marked = _backend.prop(_backend.idOf(table), "highlightedRow");
+        std::size_t row = 0;
+        char const* const first = marked.data();
+        auto const [end, error] = std::from_chars(first, std::next(first, std::ssize(marked)), row);
+        return error == std::errc{} && end != first ? std::optional{row} : std::nullopt;
     }
     [[nodiscard]] std::vector<std::size_t> selectedRows(ui::Widget const& table) override {
         int const tableId = _backend.idOf(table);
