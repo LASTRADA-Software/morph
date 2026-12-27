@@ -3,10 +3,12 @@
 
 #include <expected>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "../core/backend.hpp"
 #include "../core/envelope_transport.hpp"
+#include "../core/release.hpp"
 #include "../ui/frontend.hpp"
 
 /// @file
@@ -28,19 +30,22 @@ struct RemoteTransport {
 ///        when it has one (the terminal frontend), a `QtWebSocketBackend` otherwise (Qt Quick).
 /// @param context The running frontend's context.
 /// @param url     `ws://host:port`.
+/// @param release The application release the client states, and the server releases it accepts; none for neither.
 /// @return The transport, connecting; or why there is none: the transport the frontend needs is not built, or the
 ///         URL is refused.
-[[nodiscard]] std::expected<RemoteTransport, std::string> makeTransport(ui::AppContext& context,
-                                                                        std::string const& url);
+[[nodiscard]] std::expected<RemoteTransport, std::string> makeTransport(
+    ui::AppContext& context, std::string const& url, std::optional<release::Agreement> release = std::nullopt);
 
 namespace detail {
 
 /// @brief A `SocketBackend` on @p context's loop; defined only where `morph::net` is built.
 /// @param context The context; its loop must not be null.
 /// @param url     The server.
+/// @param release As `makeTransport` takes it.
 /// @return The transport, or why the URL is refused.
 [[nodiscard]] std::expected<RemoteTransport, std::string> socketTransport(ui::AppContext& context,
-                                                                          std::string const& url);
+                                                                          std::string const& url,
+                                                                          std::optional<release::Agreement> release);
 
 /// @brief A `SocketBackend` on a loop of its own, for a process with no frontend (an MCP server); defined only where
 ///        `morph::net` is built.
@@ -52,9 +57,11 @@ namespace detail {
                                                                           bool retryFirstConnect);
 
 /// @brief A `QtWebSocketBackend`; defined only where `morph::qt` is built.
-/// @param url The server.
+/// @param url     The server.
+/// @param release As `makeTransport` takes it.
 /// @return The transport, or why the URL is refused.
-[[nodiscard]] std::expected<RemoteTransport, std::string> qtTransport(std::string const& url);
+[[nodiscard]] std::expected<RemoteTransport, std::string> qtTransport(std::string const& url,
+                                                                      std::optional<release::Agreement> release);
 
 }  // namespace detail
 

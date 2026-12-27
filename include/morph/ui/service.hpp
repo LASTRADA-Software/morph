@@ -510,6 +510,13 @@ public:
                            ::morph::model::detail::defaultDispatcher(),
                        std::shared_ptr<IFileStore> files = nullptr);
 
+    /// @brief Refuses at `ui-hello` the clients @p policy refuses, judged against the bundle's application and
+    ///        version (`docs/spec/core/release.md`). A client that shows the bundle's screens has them from this
+    ///        server, so the policy is asked with `Peer::serverScreens`. Every client is accepted until this is
+    ///        called. Call it before the service is registered with a server.
+    /// @param policy The policy.
+    void acceptClients(::morph::release::Policy policy) { _accepts = std::move(policy); }
+
     /// @brief Whether @p kind is one of the service's kinds.
     /// @param kind The envelope kind.
     /// @return `true` for `ui-hello`, `ui-catalog`, `ui-fetch`, `ui-evaluate` and `ui-texts`, and for `ui-file` when
@@ -686,6 +693,7 @@ private:
                                      ::morph::session::IAuthorizer const& authorizer) const;
 
     std::shared_ptr<ServedBundle const> _bundle;
+    ::morph::release::Policy _accepts;
     ::morph::model::detail::ActionDispatcher* _dispatcher;
     std::shared_ptr<IFileStore> _files;
     /// The principal each open connection with a session speaks as. Server strand only.

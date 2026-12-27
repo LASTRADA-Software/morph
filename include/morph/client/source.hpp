@@ -285,6 +285,10 @@ protected:
     /// @return The bound.
     [[nodiscard]] virtual std::chrono::milliseconds openTimeout() const { return std::chrono::milliseconds{0}; }
 
+    /// @brief The application release the source's `ui-hello` states, and the server releases it accepts.
+    /// @return It; none by default.
+    [[nodiscard]] virtual std::optional<release::Agreement> const& release() const;
+
     /// @brief Releases what `connect` made beside the backend; called by `close`, after the bridge is gone.
     virtual void disconnect() {}
 
@@ -356,6 +360,9 @@ private:
     // after longer; the answer of a hello sent again calls the connect listeners, whose watches brought no event while
     // the connection had none negotiated.
     void sayHello(std::chrono::milliseconds wait, bool again);
+    // The `ui-hello` this source sends, and the client that opens with it.
+    [[nodiscard]] ui::HelloRequest helloRequest() const;
+    [[nodiscard]] ui::UiClient uiClient() const;
     // Posts the connect listeners.
     void tellConnected();
     // Counts the connects, so an answer or a wait of an earlier connection does nothing.
@@ -414,7 +421,11 @@ public:
     /// @brief A source for @p url.
     /// @param url     `ws://host:port`.
     /// @param timeout How long to wait for the bundle before reporting the server unreachable.
-    explicit RemoteSource(std::string url, std::chrono::milliseconds timeout = std::chrono::seconds{10});
+    /// @param release The application release this client is, and the server releases it accepts, for a client built
+    ///                for one application; none states nothing, as the generic client does. A pair that may not talk
+    ///                ends `open` in `ConnectError::Kind::Refused` with the refusal.
+    explicit RemoteSource(std::string url, std::chrono::milliseconds timeout = std::chrono::seconds{10},
+                          std::optional<release::Agreement> release = std::nullopt);
 
     /// @brief The backend a remote source runs on.
     /// @return `remote`.
@@ -425,8 +436,11 @@ protected:
     [[nodiscard]] std::chrono::milliseconds openTimeout() const override { return _timeout; }
 
 private:
+    [[nodiscard]] std::optional<release::Agreement> const& release() const override { return _release; }
+
     std::string _url;
     std::chrono::milliseconds _timeout;
+    std::optional<release::Agreement> _release;
 };
 
 /// @brief Runs a linked application in-process (`--app`): its models over a `LocalBackend`, its bundle answered by

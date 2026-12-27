@@ -138,6 +138,10 @@ public:
                 std::string message = "the request was not delivered";
                 try {
                     std::rethrow_exception(failure);
+                } catch (::morph::model::ActionRefusal const& refusal) {
+                    // The connection's release was refused: an answer, whichever side gave it.
+                    (*answer)(::morph::wire::makeRefusalErr(refusal, 0));
+                    return;
                 } catch (std::exception const& error) {
                     message = error.what();
                 } catch (...) {  // NOLINT(bugprone-empty-catch): the default message stands for a non-std failure
@@ -181,8 +185,10 @@ Exchange exchangeOver(::morph::backend::IEnvelopeTransport& backend MORPH_LIFETI
     };
 }
 
-UiClient::UiClient(Exchange exchange, HelloRequest client, std::shared_ptr<IBundleStore> store)
-    : _shared{std::make_shared<Shared>(std::move(exchange), std::move(client), VerifiedCache{std::move(store)})} {
+UiClient::UiClient(Exchange exchange, HelloRequest client, std::shared_ptr<IBundleStore> store,
+                   ::morph::release::Policy accepts)
+    : _shared{std::make_shared<Shared>(std::move(exchange), std::move(client), VerifiedCache{std::move(store)},
+                                       std::move(accepts))} {
     if (!_shared->exchange) {
         throw std::invalid_argument("UiClient: the exchange is empty");
     }
@@ -320,8 +326,11 @@ std::expected<std::string, ConnectError> UiClient::bodyOf(ExchangeReply reply) {
         return std::unexpected(ConnectError{.kind = ConnectError::Kind::Unreachable, .message = reply.error()});
     }
     if (reply->kind != "ok") {
-        return std::unexpected(
-            ConnectError{.kind = ConnectError::Kind::Refused, .message = std::move(reply->message)});
+        ConnectError error{.kind = ConnectError::Kind::Refused, .message = std::move(reply->message)};
+        if (reply->refusal) {
+            error.refusal.emplace(std::move(reply->refusal->code), std::move(reply->refusal->args), error.message);
+        }
+        return std::unexpected(std::move(error));
     }
     return std::move(reply->body);
 }
@@ -366,6 +375,17 @@ void UiClient::onHello(std::shared_ptr<Run> const& run, ExchangeReply reply) {
         return;
     }
     HelloRequest const& client = run->shared->client;
+    if (auto refused = run->shared->accepts.check(
+            {.side = ::morph::release::Side::Server,
+             .release = ::morph::release::Release{.application = hello->application, .version = hello->version},
+             .serverScreens = true},
+            client.release.value_or(::morph::release::Release{}))) {
+        std::string message = refused->what();
+        fail(run,
+             ConnectError{
+                 .kind = ConnectError::Kind::Refused, .message = std::move(message), .refusal = std::move(refused)});
+        return;
+    }
     for (std::string const& vocabulary : hello->vocabularies) {
         if (std::ranges::find(client.vocabularies, vocabulary) == client.vocabularies.end()) {
             fail(run, ConnectError::Kind::Unsupported,

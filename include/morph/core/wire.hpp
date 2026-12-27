@@ -24,6 +24,7 @@
 #include "confirmation.hpp"
 #include "detail/utf8_validator.hpp"
 #include "profiler.hpp"
+#include "release.hpp"
 
 namespace morph::wire {
 
@@ -264,6 +265,12 @@ inline constexpr std::string_view kCapabilityBinaryFrames = "binaryFrames";
 struct HelloOffer {
     /// @brief Capabilities the client supports, e.g. `kCapabilityRawBody`.
     std::vector<std::string> capabilities;
+
+    /// @brief The application release the client is; absent when it states none.
+    std::optional<::morph::release::Release> release;
+
+    /// @brief Whether the client shows the screens the server sends (`release::Peer::serverScreens`); absent for no.
+    std::optional<bool> serverScreens;
 };
 
 /// @brief Inclusive protocol-version range a server advertises in reply to
@@ -284,6 +291,9 @@ struct ProtocolRange {
     /// Additive: a reply from a server that predates the list has no such key,
     /// and decodes to an empty list — "nothing optional is supported".
     std::vector<std::string> capabilities;
+
+    /// @brief The application release the server is; absent when it states none (`ServerConfig::release`).
+    std::optional<::morph::release::Release> release;
 };
 
 /// @brief Builds a `register` envelope.
@@ -1029,6 +1039,7 @@ public:
 /// @param message The `err` reply's message.
 /// @return An `UnauthorizedError` when @p message is `kUnauthorizedMessage`, else a `std::runtime_error`; both read
 ///         `"<what> failed: <message>"`.
+/// @see The overload for a whole reply, which keeps a refusal's code.
 [[nodiscard]] inline std::exception_ptr controlFailure(std::string_view what, std::string const& message) {
     std::string const text = std::string{what} + " failed: " + message;
     if (message == kUnauthorizedMessage) {
@@ -1056,17 +1067,40 @@ public:
 /// "Protocol version negotiation" in docs/spec/core/wire.md.
 /// @param protocolVersion Protocol version the sender speaks (default: `kProtocolVersion`).
 /// @param capabilities    Capabilities the sender offers, carried as a
-///        `HelloOffer` in `body`; none leaves `body` empty.
+///        `HelloOffer` in `body`; none, with no release either, leaves `body` empty.
+/// @param release         The release the sender states, or null.
 /// @return The `hello` envelope.
-inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion,
-                          std::vector<std::string> capabilities = {}) {
+inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion, std::vector<std::string> capabilities = {},
+                          const ::morph::release::Agreement* release = nullptr) {
     Envelope env;
     env.kind = "hello";
     env.protocolVersion = protocolVersion;
-    if (!capabilities.empty()) {
-        env.body = ::morph::json::write(HelloOffer{.capabilities = std::move(capabilities)}).value_or(std::string{});
+    if (!capabilities.empty() || release != nullptr) {
+        HelloOffer offer{.capabilities = std::move(capabilities), .release = std::nullopt, .serverScreens = {}};
+        if (release != nullptr) {
+            offer.release = release->own;
+            if (release->serverScreens) {
+                offer.serverScreens = true;
+            }
+        }
+        env.body = ::morph::json::write(offer).value_or(std::string{});
     }
     return env;
+}
+
+/// @brief What a `"hello"` request says of its sender's release.
+/// @param hello Decoded `"hello"` request.
+/// @return The client as a `release::Policy` judges it; one that states no release when @p hello has no body, or one
+///         that does not parse.
+[[nodiscard]] inline ::morph::release::Peer helloClient(const Envelope& hello) {
+    HelloOffer offer;
+    static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
+    if (hello.body.empty() || glz::read<kLenient>(offer, hello.body)) {
+        return {.side = ::morph::release::Side::Client, .release = std::nullopt, .serverScreens = false};
+    }
+    return {.side = ::morph::release::Side::Client,
+            .release = std::move(offer.release),
+            .serverScreens = offer.serverScreens.value_or(false)};
 }
 
 /// @brief Whether a `"hello"` request offers @p capability.
@@ -1524,6 +1558,8 @@ enum class ProtocolNegotiationResult : std::uint8_t {
 ///         `"protocol version unsupported"`), so the caller refuses to
 ///         proceed instead of silently treating an explicit rejection as a
 ///         legacy peer.
+/// @throws ::morph::model::ActionRefusal if the server refused the client's
+///         application release, with the server's code and arguments.
 inline ProtocolNegotiationResult interpretHelloReply(const Envelope& reply) {
     if (reply.kind == "ok") {
         return ProtocolNegotiationResult::Negotiated;
@@ -1535,8 +1571,35 @@ inline ProtocolNegotiationResult interpretHelloReply(const Envelope& reply) {
     if (reply.message == "unknown envelope kind: hello") {
         return ProtocolNegotiationResult::LegacyPeer;
     }
+    if (reply.refusal) {
+        throw ::morph::model::ActionRefusal{reply.refusal->code, reply.refusal->args, reply.message};
+    }
     throw std::runtime_error("protocol negotiation failed: " +
                              (reply.message.empty() ? std::string{"malformed reply"} : reply.message));
+}
+
+/// @brief The application release a reply to `"hello"` states.
+/// @param reply Decoded reply to a `"hello"` envelope.
+/// @return The release; `nullopt` for a reply that states none, a legacy peer's included.
+[[nodiscard]] inline std::optional<::morph::release::Release> helloRelease(const Envelope& reply) {
+    ProtocolRange range;
+    static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
+    if (reply.kind != "ok" || glz::read<kLenient>(range, reply.body)) {
+        return std::nullopt;
+    }
+    return std::move(range.release);
+}
+
+/// @brief Judges the server that answered a client's `"hello"`.
+/// @param client The client's release and what it accepts.
+/// @param reply  The server's reply.
+/// @return Nothing when the client accepts the server, else why it does not.
+[[nodiscard]] inline std::optional<::morph::model::ActionRefusal> judgeServer(
+    const ::morph::release::Agreement& client, const Envelope& reply) {
+    return client.accepts.check({.side = ::morph::release::Side::Server,
+                                 .release = helloRelease(reply),
+                                 .serverScreens = client.serverScreens},
+                                client.own);
 }
 
 /// @brief Whether a reply to `"hello"` advertises @p capability.

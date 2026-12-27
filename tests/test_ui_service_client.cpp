@@ -900,3 +900,61 @@ TEST_CASE("parseThemeIndex reads the icon set and refuses a name that is not an 
     CHECK(morph::ui::iconGlyph("date.pick") == "▦");
     CHECK(morph::ui::iconGlyph("mine").empty());
 }
+
+// Mutations: judge no client at ui-hello; tell the policy the screens are the client's own; drop the refusal's code on
+// the way to the ConnectError; judge no server.
+TEST_CASE("ui-hello refuses a client release the service does not accept, and the client a server's",
+          "[ui-service][client][release]") {
+    using morph::release::Policy;
+    auto const served = [](Policy policy) {
+        auto service = std::make_shared<morph::ui::UiService>(uiservice::bundle());
+        service->acceptClients(std::move(policy));
+        return service;
+    };
+    morph::ui::HelloRequest hello = fullClient();
+    hello.release = morph::release::Release{.application = "lims", .version = "1.3.9"};
+    Harness h{false};
+    auto const serve = [&](Policy policy) {
+        morph::backend::ServerConfig config;
+        config.services.push_back(served(std::move(policy)));
+        h.server = std::make_shared<morph::backend::RemoteServer>(h.pool, uiservice::authorizer(), config,
+                                                                  h.dispatcher, h.registry);
+    };
+    SECTION("the service's rule") {
+        serve(Policy::sameMinor());
+        auto const refused = Harness::open(h.client(hello), as("alice"));
+        REQUIRE_FALSE(refused);
+        CHECK(refused.error().kind == ConnectError::Kind::Refused);
+        REQUIRE(refused.error().refusal);
+        CHECK(refused.error().refusal->code() == morph::release::kClientVersion);
+        CHECK(h.sent == std::vector<std::string>{"ui-hello"});
+        hello.release->version = "1.4.7";
+        CHECK(Harness::open(h.client(hello), as("alice")));
+    }
+    SECTION("a client that states nothing") {
+        serve(Policy::sameMinor());
+        auto const refused = Harness::open(h.client(), as("alice"));
+        REQUIRE_FALSE(refused);
+        REQUIRE(refused.error().refusal);
+        CHECK(refused.error().refusal->code() == morph::release::kUnstated);
+    }
+    SECTION("the application's own rule is told the screens are the server's") {
+        bool told = false;
+        serve(Policy::custom([&told](morph::release::Peer const& peer, morph::release::Release const& own) {
+            told = peer.serverScreens && own.version == "1.4.0";
+            return std::optional<morph::model::ActionRefusal>{};
+        }));
+        CHECK(Harness::open(h.client(hello), as("alice")));
+        CHECK(told);
+    }
+    SECTION("the client's rule") {
+        serve(Policy::any());
+        UiClient const strict{h.exchange(), hello, h.store, Policy::atLeast("1.5")};
+        auto const refused = Harness::open(strict, as("alice"));
+        REQUIRE_FALSE(refused);
+        CHECK(refused.error().kind == ConnectError::Kind::Refused);
+        REQUIRE(refused.error().refusal);
+        CHECK(refused.error().refusal->code() == morph::release::kServerVersion);
+        CHECK(h.sent == std::vector<std::string>{"ui-hello"});
+    }
+}

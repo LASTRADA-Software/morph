@@ -93,7 +93,7 @@ relevant fields. Callers never set `kind` manually.
 | `makeInstances(typeId)` | `"instances"` | Model type id whose live shared primary keys are wanted. |
 | `makeSchemas(typeId)` | `"schemas"` | Model type id whose action descriptions are wanted. See [Serving action schemas](#serving-action-schemas). |
 | `makeDeregister(modelId)` | `"deregister"` | Instance id to destroy. |
-| `makeHello(protocolVersion = kProtocolVersion, capabilities = {})` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
+| `makeHello(protocolVersion = kProtocolVersion, capabilities = {}, release = nullptr)` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers and the application release it is as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
 | `makeCancel(targetCallId)` | `"cancel"` | `callId` of the `execute` to stop, stored in `cancelCallId`. The caller assigns the cancel's own `callId` and `session`. See [Cancelling a call](#cancelling-a-call). |
 | `makeOk(callId = 0, body = {}, modelId = 0)` | `"ok"` | Correlation id, serialized result (stored in the `body` field), optional model id (for register-replies). |
 | `makeErr(message, callId = 0)` | `"err"` | Error message, optional correlation id. |
@@ -460,7 +460,7 @@ A dedicated `kind` negotiates the protocol version once, before any
 
 | `kind` | Direction | Fields used | Reply |
 |---|---|---|---|
-| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities}`) listing what the client offers, or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities}`), or `"err"` |
+| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities, release?, serverScreens?}`) listing what the client offers and which application release it is ([`release.md`](release.md)), or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities, release?}`), or `"err"`, with a `refusal` when the release is refused |
 
 `ServerConfig::minProtocolVersion`/`maxProtocolVersion`, given to the
 `RemoteServer` constructor, set the inclusive range a server advertises; it defaults to `{kProtocolVersion, kProtocolVersion}`
@@ -703,6 +703,8 @@ offer, and once called the hello is re-sent on every reconnect even with
   logged (`logWarn`) and the connection carries on as it would without a
   hello; it is never a failure of the connection. A `negotiateProtocolVersion`
   call still rejects with it.
+- **A refused application release**, an `err` with a `refusal`, ends in every
+  call of the connection failing with it ([`release.md`](release.md)).
 - **Opting out.** `helloOnConnect = false` sends no hello until
   `negotiateProtocolVersion`; `rawBody = false` offers nothing, so the backend
   writes escaped whatever the server lists. Either way the backend reads both

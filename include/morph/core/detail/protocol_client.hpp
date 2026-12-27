@@ -70,6 +70,8 @@ struct ProtocolClientConfig {
     bool helloOnConnect = true;
     bool rawBody = true;
     bool binaryFrames = true;
+    /// The application release the client is and the server releases it accepts; none states and checks nothing.
+    std::optional<::morph::release::Agreement> release;
     /// Prefix of the client's log lines: the backend's name.
     std::string_view logName;
 
@@ -84,6 +86,7 @@ struct ProtocolClientConfig {
                 .helloOnConnect = cfg.helloOnConnect,
                 .rawBody = cfg.rawBody,
                 .binaryFrames = cfg.binaryFrames,
+                .release = cfg.release,
                 .logName = logName};
     }
 };
@@ -121,7 +124,7 @@ public:
     /// @param transport Borrowed: valid for `wake` until `close()` returns, for the rest until the client is closed.
     /// @param cfg       The backend's tuning.
     ProtocolClient(ITransport& transport, ProtocolClientConfig cfg)
-        : _transport{&transport}, _cfg{cfg}, _delay{cfg.initialReconnectDelay} {}
+        : _transport{&transport}, _cfg{std::move(cfg)}, _delay{_cfg.initialReconnectDelay} {}
 
     // ── Driven by the transport ───────────────────────────────────────────
 
@@ -154,8 +157,10 @@ public:
             // First, so the server reads the offer before any call it could answer raw or in binary.
             sendHello(nullptr);
         }
-        for (auto& [env, pending] : std::exchange(_held, {})) {
-            control(std::move(env), std::move(pending), true);
+        // Set after the hello went out. What was held stays held until the reply says which release the server is.
+        _judging = _cfg.release.has_value() && (_cfg.helloOnConnect || _negotiate) && _state == State::Connected;
+        if (!_judging) {
+            sendHeld();
         }
         runHandler(_connectHandler, "connect");
         if (isReconnect && _state == State::Connected && _reconnectHandler && _reconnectExec != nullptr) {
@@ -183,6 +188,8 @@ public:
         _cancel = false;
         _rawBody = false;
         _binaryFrames = false;
+        _judging = false;
+        _refused = nullptr;
         bool const neverReached = !wasConnected && !_everConnected;
         bool const keepHeld = neverReached && _cfg.retryFirstConnect && _cfg.reconnectEnabled;
         bool const retry = keepHeld || (!neverReached && _cfg.reconnectEnabled);
@@ -299,8 +306,8 @@ public:
                  std::shared_ptr<void> (*deserialize)(std::string_view),
                  std::shared_ptr<::core::async::StopSource> const& stop) {
         _transport->noteOwner("ProtocolClient::execute");
-        if (_state != State::Connected) {
-            state->setException(std::make_exception_ptr(DisconnectedError{}));
+        if (_state != State::Connected || _refused != nullptr) {
+            state->setException(_refused != nullptr ? _refused : std::make_exception_ptr(DisconnectedError{}));
             return;
         }
         std::uint64_t const callId = ++_nextCallId;
@@ -374,7 +381,7 @@ public:
                     .reply =
                         [state](const ::morph::wire::Envelope& env) {
                             if (env.kind != "ok") {
-                                state->setException(::morph::wire::controlFailure("instances", env.message));
+                                state->setException(::morph::wire::controlFailure("instances", env));
                                 return;
                             }
                             std::vector<std::string> keys;
@@ -508,7 +515,7 @@ private:
                     if (env.kind == "ok") {
                         state->setValue(echo.value_or(ModelIdT{env.modelId}));
                     } else {
-                        state->setException(::morph::wire::controlFailure(what, env.message));
+                        state->setException(::morph::wire::controlFailure(what, env));
                     }
                 },
             .fail = [state = std::move(state)](const std::exception_ptr& exc) { state->setException(exc); },
@@ -573,6 +580,17 @@ private:
             }
             return;
         }
+        if (env.kind != "hello") {
+            if (_refused != nullptr) {
+                pending.fail(_refused);
+                return;
+            }
+            if (_judging) {
+                // This connection's own, so one that is not held for the next connect waits here too.
+                _held.emplace_back(std::move(env), std::move(pending));
+                return;
+            }
+        }
         std::uint64_t const callId = ++_nextCallId;
         env.callId = callId;
         if (!pending.keepSession) {
@@ -602,33 +620,73 @@ private:
         if (_cfg.binaryFrames) {
             offer.emplace_back(::morph::wire::kCapabilityBinaryFrames);
         }
-        control(::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer)),
-                PendingControl{.reply =
-                                   [this, answer](const ::morph::wire::Envelope& reply) {
-                                       learnCapabilities(reply);
-                                       // A stop requested before the server said it honours "cancel" is sent now.
-                                       drainStops();
-                                       try {
-                                           auto const result = ::morph::wire::interpretHelloReply(reply);
-                                           if (answer) {
-                                               answer->setValue(result);
-                                           }
-                                       } catch (const std::exception& exc) {
-                                           if (answer) {
-                                               answer->setException(std::current_exception());
-                                           } else {
-                                               // The hello a connect sends: the connection carries on without it.
-                                               ::morph::log::logWarn("[{}] {}", _cfg.logName, exc.what());
+        control(
+            ::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer),
+                                     _cfg.release ? &*_cfg.release : nullptr),
+            PendingControl{.reply =
+                               [this, answer](const ::morph::wire::Envelope& reply) {
+                                   learnCapabilities(reply);
+                                   // A stop requested before the server said it honours "cancel" is sent now.
+                                   drainStops();
+                                   try {
+                                       auto const result = ::morph::wire::interpretHelloReply(reply);
+                                       if (_cfg.release) {
+                                           if (auto const refused = ::morph::wire::judgeServer(*_cfg.release, reply)) {
+                                               throw ::morph::model::ActionRefusal{*refused};
                                            }
                                        }
-                                   },
-                               .fail =
-                                   [answer = std::move(answer)](const std::exception_ptr& exc) {
+                                       acceptPeer();
                                        if (answer) {
-                                           answer->setException(exc);
+                                           answer->setValue(result);
                                        }
-                                   }},
-                false);
+                                   } catch (const ::morph::model::ActionRefusal& refusal) {
+                                       auto const error = std::current_exception();
+                                       ::morph::log::logWarn("[{}] {}", _cfg.logName, refusal.what());
+                                       refusePeer(error);
+                                       if (answer) {
+                                           answer->setException(error);
+                                       }
+                                   } catch (const std::exception& exc) {
+                                       acceptPeer();
+                                       if (answer) {
+                                           answer->setException(std::current_exception());
+                                       } else {
+                                           // The hello a connect sends: the connection carries on without it.
+                                           ::morph::log::logWarn("[{}] {}", _cfg.logName, exc.what());
+                                       }
+                                   }
+                               },
+                           .fail =
+                               [answer = std::move(answer)](const std::exception_ptr& exc) {
+                                   if (answer) {
+                                       answer->setException(exc);
+                                   }
+                               }},
+            false);
+    }
+
+    /// The two releases may talk, or nothing was checked: what waited for the answer goes out.
+    void acceptPeer() {
+        _refused = nullptr;
+        if (std::exchange(_judging, false)) {
+            sendHeld();
+        }
+    }
+
+    /// The two releases may not talk: every call made, waiting or still to come on this connection fails with
+    /// @p error. The connection stays up, and its end lets the next one, perhaps to an updated server, be judged anew.
+    void refusePeer(const std::exception_ptr& error) {
+        auto const self = shared_from_this();
+        _judging = false;
+        _refused = error;
+        cancelExecutesOnServer();
+        rejectAll(error, error, true);
+    }
+
+    void sendHeld() {
+        for (auto& [env, pending] : std::exchange(_held, {})) {
+            control(std::move(env), std::move(pending), true);
+        }
     }
 
     /// Asks the server to stop every pending execute, when it advertised `"cancel"`.
@@ -714,6 +772,10 @@ private:
     bool _cancel{false};
     bool _rawBody{false};
     bool _binaryFrames{false};
+    // Whether calls wait for the reply that says which release the server is, and why its release, or this client's,
+    // was refused.
+    bool _judging{false};
+    std::exception_ptr _refused;
     std::chrono::milliseconds _delay;
     // One counter for every request, so an id names one call across both tables; 0 is never issued.
     std::uint64_t _nextCallId{0};

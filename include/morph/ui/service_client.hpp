@@ -203,8 +203,10 @@ public:
     /// @param exchange The transport.
     /// @param client   What the client speaks and carries, sent with `ui-hello`.
     /// @param store    Where verified files are kept.
+    /// @param accepts  The server releases the client accepts, judged against the release @p client states.
     /// @throws std::invalid_argument if @p exchange is empty or @p store is null.
-    UiClient(Exchange exchange, HelloRequest client, std::shared_ptr<IBundleStore> store);
+    UiClient(Exchange exchange, HelloRequest client, std::shared_ptr<IBundleStore> store,
+             ::morph::release::Policy accepts = {});
 
     /// @brief What `open` delivers.
     using Done = std::function<void(std::expected<LoadedBundle, ConnectError>)>;
@@ -237,12 +239,16 @@ public:
 private:
     /// @brief What the client and every run share; a run holds it, so a run outlives the client that started it.
     struct Shared {
-        Shared(Exchange exchangeFn, HelloRequest clientInfo, VerifiedCache verified)
-            : exchange{std::move(exchangeFn)}, client{std::move(clientInfo)}, cache{std::move(verified)} {}
+        Shared(Exchange exchangeFn, HelloRequest clientInfo, VerifiedCache verified, ::morph::release::Policy policy)
+            : exchange{std::move(exchangeFn)},
+              client{std::move(clientInfo)},
+              cache{std::move(verified)},
+              accepts{std::move(policy)} {}
 
         Exchange exchange;
         HelloRequest client;
         VerifiedCache cache;
+        ::morph::release::Policy accepts;
     };
 
     /// @brief One `open`: its replies so far, and the files still in flight.

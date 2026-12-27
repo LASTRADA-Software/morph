@@ -245,6 +245,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_wire_schemas.cpp
     test_protocol_version.cpp
     test_confirmation.cpp
+    test_release.cpp
     test_limit_policy.cpp
     test_action_log.cpp
     test_action_log_phase2.cpp

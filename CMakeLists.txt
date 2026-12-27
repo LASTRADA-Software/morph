@@ -681,6 +681,7 @@ target_sources(morph
         include/morph/core/backend.hpp
         include/morph/core/envelope_transport.hpp
         include/morph/core/connection_writer.hpp
+        include/morph/core/release.hpp
         include/morph/core/remote.hpp
         include/morph/core/bridge.hpp
         include/morph/core/wire.hpp
@@ -824,6 +825,7 @@ target_sources(morph
         include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
+        include/morph/testing/release_pair.hpp
         include/morph/testing/step_executor.hpp
         include/morph/testing/owner_probe_recorder.hpp
         include/morph/forms/app.hpp
