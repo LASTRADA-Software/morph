@@ -434,10 +434,9 @@ public:
 protected:
     [[nodiscard]] std::expected<Transport, ui::ConnectError> connect(ui::AppContext& context) override;
     [[nodiscard]] std::chrono::milliseconds openTimeout() const override { return _timeout; }
-
-private:
     [[nodiscard]] std::optional<release::Agreement> const& release() const override { return _release; }
 
+private:
     std::string _url;
     std::chrono::milliseconds _timeout;
     std::optional<release::Agreement> _release;

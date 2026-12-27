@@ -20,6 +20,7 @@
 #include <morph/core/wire.hpp>
 #include <morph/testing/release_pair.hpp>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -235,7 +236,7 @@ struct Client {
         client->start();
     }
 
-    StateOf<ModelId> bind(std::string primary = {}) const {
+    [[nodiscard]] StateOf<ModelId> bind(std::string primary = {}) const {
         auto state = std::make_shared<morph::async::detail::CompletionState<ModelId>>();
         client->bind(
             {.typeId = "M", .factory = nullptr, .contextKey = {}, .primary = std::move(primary), .current = {}},
@@ -245,10 +246,10 @@ struct Client {
 
     // Answers the last hello as a server of @p version, or as one that states none.
     void answer(std::optional<std::string> const& version) {
-        for (auto env = transport.sent.rbegin(); env != transport.sent.rend(); ++env) {
-            if (env->kind == "hello") {
+        for (wire::Envelope const& env : transport.sent | std::views::reverse) {
+            if (env.kind == "hello") {
                 client->onMessage(wire::encode(wire::makeOk(
-                    env->callId,
+                    env.callId,
                     version ? R"({"min":1,"max":1,"release":{"application":"lims","version":")" + *version + R"("}})"
                             : R"({"min":1,"max":1})")));
                 return;
@@ -297,7 +298,7 @@ TEST_CASE("release: a client sends no call before it knows the server is one it 
         REQUIRE(rig.count("register") == 2);
         CHECK(rig.transport.sent.at(1).primary.empty());
         CHECK(rig.transport.sent.at(2).primary == "key");
-        rig.bind();
+        static_cast<void>(rig.bind());
         CHECK(rig.count("register") == 3);
     }
     SECTION("refused: every call fails with the refusal, and the next connection is judged anew") {

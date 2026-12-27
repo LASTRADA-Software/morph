@@ -438,8 +438,8 @@ bool SplitterImpl::moveHandle(std::size_t index, int wanted) {
     _extents.at(index + 1) = pair - first;
     // A hidden pane keeps the size it was given, for when it is shown again; one that never had any takes what its
     // content asks for.
-    for (std::size_t pane = _sizes.size(); pane < children().size(); ++pane) {
-        auto const asked = requestedSize(*children()[pane]);
+    for (auto* const pane : children() | std::views::drop(_sizes.size())) {
+        auto const asked = requestedSize(*pane);
         _sizes.push_back(std::max(1, _axis == ui::Axis::Horizontal ? asked.width : asked.height));
     }
     _sizes.resize(children().size());

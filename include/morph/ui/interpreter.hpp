@@ -118,7 +118,7 @@ struct CallOptions {
     ::core::async::StopToken stop;
     /// @brief Answers to the questions the action asked on earlier attempts, sent beside the body
     ///        (`docs/spec/core/confirmations.md`); an `evaluate` call ignores them.
-    session::Answers answers = {};
+    session::Answers answers;
 };
 
 /// @brief What a channel can say about the instance it is bound to.

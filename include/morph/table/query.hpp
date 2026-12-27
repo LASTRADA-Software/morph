@@ -587,8 +587,9 @@ template <typename Rows, typename Write>
     for (auto const& row : rows) {
         // The body is a string in the envelope: its quotes and backslashes are escaped once more, and a comma follows.
         std::string const text = write(row);
-        taken += text.size() + 1 +
-                 static_cast<std::size_t>(std::ranges::count_if(text, [](char c) { return c == '"' || c == '\\'; }));
+        taken += text.size() + 1 + static_cast<std::size_t>(std::ranges::count_if(text, [](char each) {
+                     return each == '"' || each == '\\';
+                 }));
         if (taken > limit && count > 0) {
             break;
         }

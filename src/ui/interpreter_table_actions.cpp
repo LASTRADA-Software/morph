@@ -921,12 +921,12 @@ private:
     // row, a failure's sentence) is put on each of them by name rather than reaching every cell of the row.
     // An error naming one of this call's cells is put on that cell by its column, since two calls' cells may
     // answer to one name (`value`).
-    void refuse(std::size_t at, table::FieldError error) {
+    void refuse(std::size_t index, table::FieldError error) {
         if (_calls.size() == 1) {
             _errors.push_back(std::move(error));
             return;
         }
-        RowEditCall const& call = _calls.at(at);
+        RowEditCall const& call = _calls.at(index);
         for (std::size_t cell = 0; cell < call.names.size(); ++cell) {
             if (call.names.at(cell) == error.column) {
                 _errors.push_back(
@@ -939,21 +939,21 @@ private:
         }
     }
 
-    void replied(std::size_t at, std::string const& text) {
-        RowEditCall const& call = _calls.at(at);
+    void replied(std::size_t index, std::string const& text) {
+        RowEditCall const& call = _calls.at(index);
         auto const json = parseJson(text);
         Value const reply = json ? valueFromJson(*json).value_or(Value{}) : Value{};
         std::vector<table::FieldError> errors = editErrorsOf(reply, _session->formatting());
         if (!errors.empty()) {
             for (table::FieldError& error : errors) {
-                refuse(at, std::move(error));
+                refuse(index, std::move(error));
             }
             finishOne();
             return;
         }
         Catalog const& catalog = _session->options().catalog;
         std::optional<ActionInfo> const info = catalog.action ? catalog.action(call.action) : std::nullopt;
-        if (!info || !applyChanged(at, changedRowsOf(reply, *info, _modelType + "." + _table))) {
+        if (!info || !applyChanged(index, changedRowsOf(reply, *info, _modelType + "." + _table))) {
             std::ranges::copy(call.columns, std::back_inserter(_saved));
         }
         // The edit's effects reach the cache and the watched records, as a form's do, though its screen closed.
@@ -962,14 +962,14 @@ private:
     }
 
     // What the reply says of the rows it changed. True when it names this row as failed.
-    bool applyChanged(std::size_t at, ChangedRowsValue const& changed) {
+    bool applyChanged(std::size_t index, ChangedRowsValue const& changed) {
         bool failed = false;
         std::vector<table::FailedRow> others;
         for (table::FailedRow const& other : changed.failed) {
             // The key the call named, too: the row's other call may have given it a new one since.
             if (other.key == _row || other.key == _sentRow) {
                 failed = true;
-                refuse(at, table::FieldError{.column = {}, .message = other.message});
+                refuse(index, table::FieldError{.column = {}, .message = other.message});
             } else {
                 others.push_back(other);
             }
@@ -1006,8 +1006,8 @@ private:
         return failed;
     }
 
-    void failed(std::size_t at, std::exception_ptr const& error) {
-        refuse(at, table::FieldError{.column = {}, .message = shownFailureText(error, _session->formatting())});
+    void failed(std::size_t index, std::exception_ptr const& error) {
+        refuse(index, table::FieldError{.column = {}, .message = shownFailureText(error, _session->formatting())});
         // The permissions the client holds are behind the server's.
         if (_maker.open() && _session->classify(error) == "denied" && _maker.core->host != nullptr) {
             _maker.core->host->permissionsStale();

@@ -20,6 +20,7 @@
 
 #include "../session/session.hpp"
 #include "action_refusal.hpp"
+#include "boxed.hpp"
 #include "change_types.hpp"
 #include "confirmation.hpp"
 #include "detail/utf8_validator.hpp"
@@ -78,7 +79,7 @@ struct RefusalBody {
     std::vector<::morph::model::RefusalArg> args;
     /// @brief The question the refusal asks; absent for one that asks none, and ignored by a peer that does not know
     ///        it, to which the refusal is an ordinary one.
-    std::optional<QuestionBody> question = std::nullopt;
+    Boxed<QuestionBody> question;
 };
 
 /// @brief JSON wire envelope used between any client and `RemoteServer`.
@@ -211,7 +212,7 @@ struct Envelope {
     /// @brief The code and arguments of the `ActionRefusal` an `execute` failed with; absent for any other failure.
     ///
     /// Carried on `err` only. Omitted from the JSON when absent, and ignored by a peer that does not know it.
-    std::optional<RefusalBody> refusal;
+    Boxed<RefusalBody> refusal;
 };
 
 /// @brief The form an envelope's `body` takes on the wire.
@@ -740,8 +741,12 @@ inline Envelope makeRefusalErr(::morph::model::ActionRefusal const& refusal, uin
 
 /// @brief The exception a reply's refusal is: what the action threw, rebuilt.
 /// @param env A decoded `err` reply with a refusal.
-/// @return A `ConfirmationRequired` for one that asks a question with answers, else an `ActionRefusal`.
+/// @return A `ConfirmationRequired` for one that asks a question with answers, else an `ActionRefusal`; a
+///         `std::runtime_error` with the reply's message when it holds no refusal.
 [[nodiscard]] inline std::exception_ptr refusalException(Envelope const& env) {
+    if (!env.refusal) {
+        return std::make_exception_ptr(std::runtime_error{env.message});
+    }
     RefusalBody const& refusal = *env.refusal;
     if (refusal.question && !refusal.question->answers.empty()) {
         return std::make_exception_ptr(
@@ -1320,7 +1325,7 @@ struct WireEnvelope {
     /// @brief See `Envelope::cancelCallId`.
     std::uint64_t cancelCallId = 0;
     /// @brief See `Envelope::refusal`.
-    std::optional<RefusalBody> refusal;
+    Boxed<RefusalBody> refusal;
 };
 
 }  // namespace detail

@@ -729,6 +729,7 @@ bool isInside(WidgetBase const* widget, WidgetBase const& outer) {
 
 /// One area for each of @p children: those of @p moved, a part of them in the same order, taken from @p areas, and
 /// none for the others.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the whole, then the part of it.
 std::vector<::core::tui::Rect> areasAmong(std::span<WidgetBase* const> children, std::span<WidgetBase* const> moved,
                                           std::span<::core::tui::Rect const> areas) {
     std::vector<::core::tui::Rect> all(children.size());
@@ -1350,29 +1351,35 @@ void OverlayCore::paintFrame(::core::tui::Canvas& canvas) {
     _self->placeChildren(childAreas(canvas.size()));
 }
 
-// A pointer event here reached no widget inside: it goes nowhere, and in particular not to the tree behind. A
-// press still ends a press whose release never came, as a press on a widget does.
+// The wheel scrolls the content, and a press on the title's control dismisses. A press also ends a press whose
+// release never came, as a press on a widget does.
+void OverlayCore::mouseEvent(::core::tui::MouseEvent const& mouse) {
+    using enum ::core::tui::MouseEvent::Type;
+    if ((mouse.type == ScrollUp || mouse.type == ScrollDown) && _open && _self->actionable() && scrollsNow()) {
+        static_cast<void>(_scroller.wheel(*_self, mouse.type == ScrollUp ? -1 : 1));
+    }
+    if (mouse.type != Press) {
+        return;
+    }
+    _self->context().endPress();
+    _self->context().ignoredPress = {};
+    // core::tui made the event relative to the box, so this is the cell in it.
+    auto const [first, width] = dismissCells();
+    int const column = mouse.x - 1;
+    bool const onDismiss =
+        (_sheet || hasCloseControl()) && mouse.y - 1 == 0 && column >= first && column < first + width;
+    if (onDismiss && mouse.button == 0 && _open && _self->actionable()) {
+        dismiss();
+    }
+}
+
+// A pointer event here reached no widget inside: it goes nowhere, and in particular not to the tree behind.
 ::core::tui::EventResult OverlayCore::frameEvent(::core::tui::InputEvent const& event) {
     if (escapeEndsDrag(_self->context(), event)) {
         return ::core::tui::EventResult::Handled;
     }
     if (auto const* const mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
-        using enum ::core::tui::MouseEvent::Type;
-        if ((mouse->type == ScrollUp || mouse->type == ScrollDown) && _open && _self->actionable() && scrollsNow()) {
-            static_cast<void>(_scroller.wheel(*_self, mouse->type == ScrollUp ? -1 : 1));
-        }
-        if (mouse->type == Press) {
-            _self->context().endPress();
-            _self->context().ignoredPress = {};
-            // core::tui made the event relative to the box, so this is the cell in it.
-            auto const [first, width] = dismissCells();
-            int const column = mouse->x - 1;
-            bool const onDismiss =
-                (_sheet || hasCloseControl()) && mouse->y - 1 == 0 && column >= first && column < first + width;
-            if (onDismiss && mouse->button == 0 && _open && _self->actionable()) {
-                dismiss();
-            }
-        }
+        mouseEvent(*mouse);
         return ::core::tui::EventResult::Handled;
     }
     auto const* const key = std::get_if<::core::tui::KeyEvent>(&event);

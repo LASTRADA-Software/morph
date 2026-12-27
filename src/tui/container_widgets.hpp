@@ -472,6 +472,9 @@ private:
     [[nodiscard]] int footerNoteRows() const noexcept { return _footerNote.empty() ? 0 : 1; }
     void paintFrame(::core::tui::Canvas& canvas);
     [[nodiscard]] ::core::tui::EventResult frameEvent(::core::tui::InputEvent const& event);
+    /// @brief Scrolls the content by the wheel, and dismisses at a press on the title's control.
+    /// @param mouse The event, relative to the box.
+    void mouseEvent(::core::tui::MouseEvent const& mouse);
     [[nodiscard]] bool holdsFocus() const;
     void raiseNested();
     void returnFocusTo(WidgetBase* widget);

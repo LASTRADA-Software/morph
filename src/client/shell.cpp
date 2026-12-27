@@ -749,6 +749,7 @@ private:
         }
         ui::FormatContext const format = _session->formattingNow();
         std::vector<ui::ShellFrame::Choice> choices;
+        choices.reserve(question.answers.size() + 1);
         for (std::string const& each : question.answers) {
             choices.push_back(
                 {.label = ui::answerText(question, each, format),

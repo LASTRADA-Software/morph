@@ -22,8 +22,10 @@ namespace morph::testing {
 ///               the statement does.
 /// @param server What the server states and accepts; none for a server that states nothing.
 /// @return Nothing when the two may talk, else the refusal the client is given.
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): the client, then the server, as every call names them.
 [[nodiscard]] inline std::optional<::morph::model::ActionRefusal> connectReleases(
     std::optional<::morph::release::Agreement> client, std::optional<::morph::release::Agreement> server) {
+    // NOLINTEND(bugprone-easily-swappable-parameters)
     ::morph::exec::ThreadPoolExecutor worker{1};
     ::morph::model::detail::ModelRegistryFactory registry;
     ::morph::model::detail::ActionDispatcher dispatcher;

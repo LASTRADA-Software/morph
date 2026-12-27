@@ -1243,9 +1243,9 @@ client.
 | `session` | `::morph::session::Context` | default | Every request but `"hello"` — authorization and routing context. |
 | `protocolVersion` | `uint32_t` | `0` | `"hello"` — protocol version the sender speaks. `0` means unspecified/legacy peer; not otherwise inspected. |
 | `cancelCallId` | `uint64_t` | `0` | `"cancel"` — the `callId` of the `execute` to stop. `0` names no call. |
-| `refusal` | `std::optional<RefusalBody>` | absent | `"err"` — the code and arguments of the `ActionRefusal` an `execute` failed with. Omitted when absent. |
+| `refusal` | `Boxed<RefusalBody>` | absent | `"err"` — the code and arguments of the `ActionRefusal` an `execute` failed with. Omitted when absent. |
 
-`RefusalBody` is `struct { std::string code; std::vector<model::RefusalArg> args; }`, with `RefusalArg` `{ std::string name; std::string value; }` (`core/action_refusal.hpp`).
+`RefusalBody` is `struct { std::string code; std::vector<model::RefusalArg> args; Boxed<QuestionBody> question; }`, with `RefusalArg` `{ std::string name; std::string value; }` (`core/action_refusal.hpp`). `Boxed<T>` (`core/boxed.hpp`) is an optional value on the heap: an envelope and its session are queued on every call, and few carry a refusal or an answer, so an absent one takes a pointer of room.
 
 ### Factory functions
 

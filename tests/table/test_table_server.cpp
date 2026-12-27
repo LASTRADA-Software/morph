@@ -328,7 +328,7 @@ TEST_CASE("table: a page of long texts ends where its reply would pass the envel
     CHECK(typed->total == 1000);
     CHECK(fits(*typed));
 
-    ServedTable served{
+    ServedTable const served{
         .description = describe(TableDescription{
             .id = "t",
             .label = "T",

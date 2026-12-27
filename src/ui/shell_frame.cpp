@@ -369,17 +369,17 @@ void ShellFrame::ask(Question question) {
         _confirm->setOnDismiss([this] { answerConfirm(std::nullopt); });
     }
     while (_confirmButtons.size() < question.choices.size()) {
-        std::size_t const at = _confirmButtons.size();
+        std::size_t const index = _confirmButtons.size();
         _confirmButtons.push_back(_backend.createButton(&_confirm->footer()));
-        _confirmButtons.back()->setOnClick([this, at] { answerConfirm(at); });
+        _confirmButtons.back()->setOnClick([this, index] { answerConfirm(index); });
     }
     _confirm->setTitle(question.message);
-    for (std::size_t at = 0; at < _confirmButtons.size(); ++at) {
-        ButtonWidget& button = *_confirmButtons.at(at);
-        bool const used = at < question.choices.size();
+    for (std::size_t index = 0; index < _confirmButtons.size(); ++index) {
+        ButtonWidget& button = *_confirmButtons.at(index);
+        bool const used = index < question.choices.size();
         button.setVisible(used);
         if (used) {
-            Choice const& choice = question.choices.at(at);
+            Choice const& choice = question.choices.at(index);
             button.setTestId(choice.testId);
             button.setEmphasis(choice.emphasis);
             button.setLabel(choice.label);

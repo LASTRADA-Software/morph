@@ -60,7 +60,7 @@ public:
 
 private:
     ConfirmedCall(::morph::exec::IExecutor* owner, Send send, Asker ask, Ended ended,
-                  ::morph::session::Answers answers, typename Completion::Promise promise)
+                  ::morph::session::Answers answers, Completion::Promise promise)
         : _owner{owner},
           _send{std::move(send)},
           _ask{std::move(ask)},
@@ -124,7 +124,7 @@ private:
     Asker _ask;
     Ended _ended;
     ::morph::session::Answers _answers;
-    typename Completion::Promise _promise;
+    Completion::Promise _promise;
     std::size_t _asked = 0;     // questions so far
     std::size_t _answered = 0;  // the last question answered, counted as `_asked`
 };

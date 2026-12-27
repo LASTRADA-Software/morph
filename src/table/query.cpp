@@ -774,7 +774,7 @@ void cutPage(PageRows& page, std::size_t count) {
         return;
     }
     page.rows.resize(count);
-    std::erase_if(page.unmatched, [count](std::int64_t at) { return std::cmp_greater_equal(at, count); });
+    std::erase_if(page.unmatched, [count](std::int64_t row) { return std::cmp_greater_equal(row, count); });
 }
 
 std::expected<PageRows, TableError> viewPage(ComputedView const& view, DataSource const& source,

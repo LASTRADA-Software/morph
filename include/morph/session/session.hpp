@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <morph/core/boxed.hpp>
 #include <morph/export.hpp>
 #include <optional>
 #include <string>
@@ -60,7 +61,7 @@ struct Context {
     ///        answers none. Set on one call, never on a default session. See `docs/spec/core/confirmations.md`.
     ///
     /// The client's word, like the payload: `model::askUser` holds each to what the action allows.
-    std::optional<Answers> answers = std::nullopt;
+    Boxed<Answers> answers;
 };
 
 /// @brief What started an execute, as the server says.

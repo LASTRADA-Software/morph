@@ -244,7 +244,7 @@ private:
         // Sends one envelope on the adapter's connection, carrying its session.
         static void send(std::shared_ptr<Shared> const& self, wire::Envelope env, EnvelopeReply done) {
             env.callId = self->nextCall.fetch_add(1) + 1;
-            std::optional<session::Answers> answers = std::move(env.session.answers);
+            Boxed<session::Answers> answers = std::move(env.session.answers);
             env.session = self->options.session;
             env.session.answers = std::move(answers);
             self->link(self, std::move(env), std::move(done));

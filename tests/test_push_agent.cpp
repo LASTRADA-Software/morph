@@ -77,7 +77,7 @@ struct NotesModel {
     bool execute(TrimNotes const& /*action*/) {
         return morph::model::askUser({.id = "older",
                                       .code = "notes.trimOlder",
-                                      .args = {{"count", "2"}},
+                                      .args = {{.name = "count", .value = "2"}},
                                       .answers = {"yes", "no"},
                                       .suggested = "no",
                                       .message = "delete 2 older notes?"}) == "yes";

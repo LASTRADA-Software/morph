@@ -55,7 +55,7 @@ struct Removed {
 inline morph::model::Question samples(std::string const& batch) {
     return {.id = "samples",
             .code = "stock.samples",
-            .args = {{"batch", batch}},
+            .args = {{.name = "batch", .value = batch}},
             .answers = {"keep", "remove"},
             .suggested = "keep",
             .message = "batch " + batch + " has samples"};
@@ -123,7 +123,7 @@ struct Rig {
                  owner} {}
 
     /// A server that journals every instance.
-    morph::backend::ServerConfig journaled() {
+    morph::backend::ServerConfig journaled() const {
         morph::backend::ServerConfig config;
         config.logProvider = [kept = log](std::string_view, std::string_view) { return kept; };
         return config;
@@ -273,6 +273,21 @@ TEST_CASE("confirmation: an answer after the handler is gone sends nothing", "[c
     kept("keep");
     REQUIRE(morph::testing::pumpOwnerUntil(rig.owner, [&failure] { return failure != nullptr; }));
     CHECK_THROWS_AS(std::rethrow_exception(failure), morph::backend::HandlerDestroyedError);
+}
+
+// Mutation: copy the pointer in Boxed's copy (a copied context answers for the one it was copied from).
+TEST_CASE("confirmation: a copied context has its own answers", "[confirmation]") {
+    morph::session::Context const none;
+    CHECK_FALSE(none.answers.has_value());
+    morph::session::Context first;
+    first.answers = morph::session::Answers{{"samples", "keep"}};
+    morph::session::Context second = first;
+    second.answers->insert_or_assign("samples", "remove");
+    CHECK(first.answers->at("samples") == "keep");
+    CHECK(second.answers->at("samples") == "remove");
+    second = none;
+    CHECK_FALSE(second.answers.has_value());
+    CHECK_THROWS_AS(second.answers.value(), std::bad_optional_access);
 }
 
 TEST_CASE("confirmation: a malformed question is a fault of the action", "[confirmation]") {

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <morph/core/action_refusal.hpp>
 #include <morph/core/logger.hpp>
 #include <optional>
@@ -58,8 +59,9 @@ namespace detail {
 /// @return The number.
 [[nodiscard]] inline std::optional<std::uint64_t> wholeNumber(std::string_view text) {
     std::uint64_t number = 0;
-    auto const [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
-    if (error != std::errc{} || end != text.data() + text.size() || text.empty()) {
+    char const* const last = std::to_address(text.end());
+    auto const [end, error] = std::from_chars(std::to_address(text.begin()), last, number);
+    if (error != std::errc{} || end != last || text.empty()) {
         return std::nullopt;
     }
     return number;
@@ -99,7 +101,7 @@ inline std::string_view cutPart(std::string_view& rest, char mark) {
             return order;
         }
     }
-    return !left.empty() <=> !right.empty();
+    return left.size() <=> right.size();  // One of the two is empty.
 }
 
 }  // namespace detail
@@ -143,7 +145,7 @@ inline std::string_view cutPart(std::string_view& rest, char mark) {
         return order;
     }
     if (left.prerelease.empty() || right.prerelease.empty()) {
-        return left.prerelease.empty() <=> right.prerelease.empty();
+        return static_cast<int>(left.prerelease.empty()) <=> static_cast<int>(right.prerelease.empty());
     }
     return detail::comparePrerelease(left.prerelease, right.prerelease);
 }
@@ -277,7 +279,8 @@ public:
             }
             case Kind::AtLeast: {
                 auto const theirs = parseVersion(peer.release->version);
-                if (!theirs || std::is_lt(compareVersions(*theirs, *parseVersion(_version)))) {
+                auto const least = parseVersion(_version);
+                if (!theirs || !least || std::is_lt(compareVersions(*theirs, *least))) {
                     return refusal(code, peer, own, _version, "minimum");
                 }
                 break;
@@ -328,11 +331,13 @@ private:
         } else if (code == kUnchecked) {
             message += " could not be checked";
         } else {
-            message += " is release " + theirs.version + ", and " +
-                       (rule == "minimum"     ? "the oldest supported is "
-                        : rule == "sameMinor" ? "it must have the major and minor number of "
-                                              : "it must be ") +
-                       required;
+            std::string_view needs = "it must be ";
+            if (rule == "minimum") {
+                needs = "the oldest supported is ";
+            } else if (rule == "sameMinor") {
+                needs = "it must have the major and minor number of ";
+            }
+            message += " is release " + theirs.version + ", and " + std::string{needs} + required;
         }
         if (!required.empty()) {
             args.push_back({.name = "required", .value = std::move(required)});

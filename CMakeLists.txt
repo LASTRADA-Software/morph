@@ -670,6 +670,7 @@ target_sources(morph
         include/morph/core/model.hpp
         include/morph/core/action_guard.hpp
         include/morph/core/action_refusal.hpp
+        include/morph/core/boxed.hpp
         include/morph/core/confirmation.hpp
         include/morph/core/confirmed_call.hpp
         include/morph/core/registry.hpp
