@@ -269,7 +269,7 @@ An `err` reply's `message` from a `RemoteServer` is one of three things, and nev
 framework did not raise itself:
 
 - the server's own text about the request: `unauthorized`, `model not found`, `timeout`, `unknown action: <m>/<a>`,
-  a decoder's reason for a body that does not decode, and the like;
+  a decoder's reason for a body that does not decode, `quantity field out of declared bounds: <path>`, and the like;
 - an `ActionRefusal`'s message, beside its `refusal` member;
 - for any other exception (a model's, an authoriser's, a service's), `internal error (reference <reference>)`, or the
   text the host's `ServerConfig::errorText` gives. `<reference>` is 16 lower-case hex digits; the server logs the

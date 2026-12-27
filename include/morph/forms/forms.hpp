@@ -2536,6 +2536,30 @@ inline void annotateDeclaredBounds(glz::generic_u64& property, const FieldMeta& 
     }
 }
 
+/// @brief @p meta with its `minimum` and `maximum` held within those of @p Member's unit.
+///
+/// A property's bound replaces its definition's, which states the unit's: one wider than the unit's would have the
+/// form take what the dispatch path refuses.
+/// @tparam Member The static type of the member @p meta describes.
+/// @param meta The field's declared metadata.
+/// @return @p meta itself for a member that is no `Quantity` of a bounded unit.
+template <typename Member>
+[[nodiscard]] constexpr FieldMeta withinUnitBounds(FieldMeta meta) {
+    if constexpr (units::isQuantity<Member>) {
+        using Unit = std::remove_const_t<decltype(std::remove_cvref_t<Member>::unit)>;
+        if constexpr (units::HasUnitBounds<Unit>) {
+            auto const bounds = units::UnitTraits<Unit>::bounds(std::remove_cvref_t<Member>::unit);
+            if (meta.minimum.has_value() && std::is_lt(*meta.minimum <=> bounds.min)) {
+                meta.minimum = bounds.min;
+            }
+            if (meta.maximum.has_value() && std::is_gt(*meta.maximum <=> bounds.max)) {
+                meta.maximum = bounds.max;
+            }
+        }
+    }
+    return meta;
+}
+
 /// @brief Whether a member is a `table::MeasureValue`, an amount with its unit's id, or an optional one.
 ///
 /// Compared by type alone, so it needs no table header: a translation unit that never includes
@@ -2716,7 +2740,7 @@ void annotateFieldMeta(glz::generic_u64& property, std::string_view name, FieldM
     if (!meta.i18nKey.empty()) {
         property["x-i18nKey"] = std::string{meta.i18nKey};
     }
-    annotateDeclaredBounds(property, meta);
+    annotateDeclaredBounds(property, withinUnitBounds<Member>(meta));
     annotateDisplayUnit<Member>(property, meta);
     annotateMetaOptions<Owner, Member>(property, name, meta);
     annotateSince<Owner>(property, name, meta);

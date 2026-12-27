@@ -1334,7 +1334,8 @@ struct glz::meta<morph::units::Quantity<U, Dec>> {
 namespace glz::detail {
 
 /// @brief Schema generation for `Quantity<U, Dec>`: the nullable-Rational schema
-///        with the unit stamped on as `ExtUnits`, sourced from `UnitTraits`.
+///        with the unit stamped on as `ExtUnits` and its declared bounds as `minimum` and `maximum`, sourced from
+///        `UnitTraits`, so a form refuses what the dispatch path would.
 /// @tparam U   Unit enumerator.
 /// @tparam Dec Declared decimals.
 template <auto U, std::uint32_t Dec>
@@ -1348,6 +1349,20 @@ struct to_json_schema<morph::units::Quantity<U, Dec>> {
         to_json_schema<std::optional<morph::math::Rational>>::template op<Opts>(outSchema, defs);
         constexpr auto unitMeta = morph::units::UnitTraits<decltype(U)>::meta(U);
         outSchema.ExtUnits = ExtUnits{.unitAscii = unitMeta.id, .unitUnicode = unitMeta.display};
+        if constexpr (morph::units::HasUnitBounds<decltype(U)>) {
+            constexpr auto unitBounds = morph::units::UnitTraits<decltype(U)>::bounds(U);
+            outSchema.minimum = boundNumber(unitBounds.min);
+            outSchema.maximum = boundNumber(unitBounds.max);
+        }
+    }
+
+private:
+    /// A bound as a JSON number: an integral one exactly, any other as its rounded quotient.
+    static schema::schema_number boundNumber(morph::math::Rational const& bound) {
+        if (bound.isInteger()) {
+            return bound.numerator;
+        }
+        return static_cast<double>(bound.numerator) / static_cast<double>(bound.denominator);
     }
 };
 

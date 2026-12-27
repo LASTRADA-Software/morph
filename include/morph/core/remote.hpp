@@ -1382,6 +1382,9 @@ private:
             return ::morph::wire::makeErr(exc.what(), callId);
         } catch (::morph::model::ValidationError const& exc) {
             return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::forms::QuantityDecodeError const& exc) {
+            // The framework's own check of what the client sent; its text names the field alone.
+            return ::morph::wire::makeErr(exc.what(), callId);
         } catch (std::exception const& exc) {
             return ::morph::wire::makeErr(redactedText(exc, fields), callId);
         } catch (...) {
