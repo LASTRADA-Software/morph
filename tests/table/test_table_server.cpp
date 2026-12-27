@@ -18,10 +18,12 @@
 #include <morph/core/bridge.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/records.hpp>
+#include <morph/core/wire.hpp>
 #include <morph/forms/choice.hpp>
 #include <morph/forms/widget_hints.hpp>
 #include <morph/table/description.hpp>
 #include <morph/table/query.hpp>
+#include <morph/util/json_write.hpp>
 #include <morph/util/tagged.hpp>
 #include <optional>
 #include <string>
@@ -301,6 +303,87 @@ TEST_CASE("table: the window fetches the rest of a page a server cut short", "[t
         CHECK(window.row(index)->id == index);
     }
     CHECK_FALSE(window.pending());
+}
+
+// Mutation: leave `cutPage` out of `apply`, or of `answerQuery`, or count a row's bytes without its escapes.
+TEST_CASE("table: a page of long texts ends where its reply would pass the envelope's bound", "[table][server]") {
+    using Row = tserver::ReorderedRow;
+    // Every quote is escaped in the row's JSON and again in the envelope: 1,000 of these rows take 20 MB there.
+    std::vector<Row> rows;
+    rows.reserve(1000);
+    for (std::int64_t at = 0; at < 1000; ++at) {
+        rows.push_back(Row{.name = std::string(5'000, '"'), .qty = at});
+    }
+    RowKey<Row> const key = [](Row const& row) { return RowId{row.qty}; };
+    TableQuery query;
+    query.page.limit = 1000;
+    auto const fits = [](auto const& page) {
+        std::string const body = morph::json::write(page).value_or(std::string{});
+        return morph::wire::encode(morph::wire::makeOk(1, body)).size() <= morph::wire::kMaxEnvelopeBytes;
+    };
+    auto const typed = apply(rows, key, query);
+    REQUIRE(typed.has_value());
+    CHECK(typed->rows.size() > 300U);
+    CHECK(typed->rows.size() < 400U);
+    CHECK(typed->total == 1000);
+    CHECK(fits(*typed));
+
+    ServedTable served{
+        .description = describe(TableDescription{
+            .id = "t",
+            .label = "T",
+            .columns = {TableColumn{.info = tabletest::col("qty", ColumnKind::Integer), .label = "Qty", .group = {}},
+                        TableColumn{.info = tabletest::col("name", ColumnKind::Text), .label = "Name", .group = {}}},
+            .key = "qty"}),
+        .source = std::make_shared<RowsSource<Row>>(std::make_shared<std::vector<Row> const>(rows), key),
+        .levels = {},
+        .mayRead = {},
+        .scope = {},
+        .services = {},
+        .limits = {}};
+    auto const generic = detail::answerQuery(detail::pinned(served), query);
+    REQUIRE(generic.has_value());
+    CHECK(generic->rows.size() > 300U);
+    CHECK(generic->rows.size() < 400U);
+    CHECK(generic->keys.size() == generic->rows.size());
+    CHECK(fits(*generic));
+
+    // One row that passes the bound alone is still a page, so a client never asks for the same rows for good.
+    ApplyOptions options;
+    options.limits.maxPageBytes = 100;
+    auto const least = apply(rows, key, query, options);
+    REQUIRE(least.has_value());
+    CHECK(least->rows.size() == 1U);
+
+    // A client's window goes on from where each reply ended.
+    options.limits.maxPageBytes = 1'000'000;
+    PageWindow<Row> window{100, 8};
+    for (int round = 0; round < 20; ++round) {
+        auto const fetches = window.visible(0, 100);
+        if (fetches.empty()) {
+            break;
+        }
+        for (auto const& fetch : fetches) {
+            query.page = fetch.request;
+            auto page = apply(rows, key, query, options);
+            REQUIRE(page.has_value());
+            CHECK(page->rows.size() < 100U);
+            REQUIRE(window.accept(fetch, std::move(*page)));
+        }
+    }
+    CHECK_FALSE(window.pending());
+    for (std::int64_t at = 0; at < 100; ++at) {
+        REQUIRE(window.row(at) != nullptr);
+        CHECK(window.row(at)->qty == at);
+    }
+
+    // A keyed reply that left a key out would say the row is gone.
+    options.limits.maxPageBytes = 100;
+    TableQuery keyed;
+    keyed.keys = {RowId{std::int64_t{1}}, RowId{std::int64_t{2}}, RowId{std::int64_t{3}}};
+    auto const byKey = apply(rows, key, keyed, options);
+    REQUIRE(byKey.has_value());
+    CHECK(byKey->rows.size() == 3U);
 }
 
 // Mutation: PageWindow::accept assigning `page.total` as it comes (`_total =

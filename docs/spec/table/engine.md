@@ -360,6 +360,12 @@ nothing.
 - `apply(const DataSource&, query, options)` validates, compiles the filter
   against the server's services, runs one `ViewJob` in the calling thread and
   slices the page. `total` is omitted above `QueryLimits::totalCap` (100,000).
+  A page ends before the row that takes its rows past `QueryLimits::maxPageBytes`
+  (7 MiB, counted as the envelope escapes them), never before its first row, so
+  a page of long texts comes back with fewer rows where a reply past
+  `wire::kMaxEnvelopeBytes` would be refused whole; the client asks for the
+  rest. A keyed query's page is not cut, since a key it leaves out has left the
+  view.
   `apply(rows, key, query, options, kinds)` does the same over typed rows and
   returns a `Page<Row>`. Text order is the server's collator; a client in
   server mode does not re-sort a page.
