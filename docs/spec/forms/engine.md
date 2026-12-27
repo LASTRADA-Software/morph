@@ -81,7 +81,7 @@ the text does not matter).
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
 | `Slider` | `x-widget: slider` with `x-min` and `x-max`; the track (`x-step`, default 1) is read as the exact decimals written, and a step that is not positive is 1 | integer (number for a `number` type) |
-| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type; an `integer` item is held to the bounds the items' schema states (`x-exactMinimum`, else `minimum`; likewise the maximum) |
+| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type; an `integer` or `number` item is held to the bounds the items' schema states (`x-exactMinimum`, else `minimum`; likewise the maximum), an item of an enumeration to its options, and the list to `maxItems` |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
 
@@ -589,7 +589,8 @@ edit, so a round never replaces a draft the user typed.
 - **`removeRows(keys)`** removes rows by key in one change and returns them as `RemovedRow{position, row}`, each with
   the position it stood at, ascending; **`restoreRows(rows)`** puts them back, each at its position, in one change, the
   rows whole (their keys, drafts and units), so a grid's "Undo" of a deletion restores what was typed. An array's
-  `minItems` and `maxItems` are `FieldSpec::minItems` and `maxItems`, the bounds a grid's row operations keep.
+  `minItems` and `maxItems` are `FieldSpec::minItems` and `maxItems`, the bounds a grid's row operations keep. A typed
+  list of more items than `maxItems` is `too-long`; one of fewer than `minItems` is sent, and the server judges it.
 
 ## Collections
 

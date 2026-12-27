@@ -211,6 +211,12 @@ struct ListsAction {
     std::vector<std::int32_t> counts;
 };
 
+struct ItemsAction {
+    std::vector<float> ratios;
+    std::vector<Grade> grades;
+    std::array<std::int32_t, 2> pair{};
+};
+
 struct Sample {
     std::string label;
     Share share;
@@ -264,6 +270,7 @@ struct EchoModel {
     static EpochAction execute(EpochAction const& action) { return action; }
     static LevelAction execute(LevelAction const& action) { return action; }
     static ListsAction execute(ListsAction const& action) { return action; }
+    static ItemsAction execute(ItemsAction const& action) { return action; }
     static NestedAction execute(NestedAction const& action) { return action; }
     static RowsAction execute(RowsAction const& action) { return action; }
     static OrderAction execute(OrderAction const& action) { return action; }
@@ -288,6 +295,7 @@ BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::WhenAction, 
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::EpochAction, "Test_FormsAgreement_Epoch")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::LevelAction, "Test_FormsAgreement_Level")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::ListsAction, "Test_FormsAgreement_Lists")
+BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::ItemsAction, "Test_FormsAgreement_Items")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::NestedAction, "Test_FormsAgreement_Nested")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::RowsAction, "Test_FormsAgreement_Rows")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::OrderAction, "Test_FormsAgreement_Order")
@@ -518,7 +526,28 @@ std::vector<Row> compositeRows() {
             {{.path = "sample.label", .text = std::move(label)}, {.path = "sample.share", .text = std::move(share)}},
             wire);
     };
+    auto const items = [](std::string_view name, std::string ratios, std::string grades, std::string pair,
+                          std::string const& wire) {
+        return rowOf<ItemsAction>(name, "Items",
+                                  {{.path = "ratios", .text = std::move(ratios)},
+                                   {.path = "grades", .text = std::move(grades)},
+                                   {.path = "pair", .text = std::move(pair)}},
+                                  wire);
+    };
     return {
+        items("lists of numbers and of grades, and a pair", "0.5, 2", "low, high", "1, 2",
+              R"({"ratios":[0.5,2],"grades":["low","high"],"pair":[1,2]})"),
+        refused(items("an item beyond a float", "1" + std::string(39, '0'), "low", "1, 2",
+                      R"({"ratios":[1)" + std::string(39, '0') + R"(],"grades":["low"],"pair":[1,2]})"),
+                "ratios", "above-maximum"),
+        refused(items("an item that is no grade", "0.5", "low, middle", "1, 2",
+                      R"({"ratios":[0.5],"grades":["low","middle"],"pair":[1,2]})"),
+                "grades", "not-an-option"),
+        refused(
+            items("a pair of three", "0.5", "low", "1, 2, 3", R"({"ratios":[0.5],"grades":["low"],"pair":[1,2,3]})"),
+            "pair", "too-long"),
+        items("a pair of one, whose second value keeps its default", "0.5", "low", "1",
+              R"({"ratios":[0.5],"grades":["low"],"pair":[1]})"),
         rowOf<ListsAction>("lists of texts and of integers", "Lists",
                            {{.path = "tags", .text = "red, green"}, {.path = "counts", .text = "1, 2, 30"}},
                            R"({"tags":["red","green"],"counts":[1,2,30]})"),
@@ -668,8 +697,9 @@ void collectKinds(std::span<morph::forms::FieldSpec const> specs, std::set<Field
 
 }  // namespace
 
-// Mutation: hold an integer to no bounds in encodeInteger, or an item to none in encodeArray (the form submits what
-// the server refuses), or take enforceQuantityBounds out of the dispatch path (a unit's bounds are kept by no side).
+// Mutation: hold an integer to no bounds in encodeInteger, or leave out the bounds, the options or the greatest length
+// in encodeArray (the form submits what the server refuses), or take enforceQuantityBounds out of the dispatch path (a
+// unit's bounds are kept by no side).
 TEST_CASE("forms and server: one input gets one verdict from the form and from both server paths",
           "[forms-engine][agreement]") {
     Servers servers;

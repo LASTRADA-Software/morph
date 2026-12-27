@@ -464,6 +464,10 @@ struct DraftItem {
     }
     render::NumericLocale ungrouped = context.locale;
     ungrouped.groupSeparator = {};
+    if (spec.maxItems && items->size() > *spec.maxItems && !spec.computed && !spec.derived) {
+        return std::unexpected(fieldError("too-long", context));
+    }
+    FieldSpec const bounds{.minimum = spec.itemMinimum, .maximum = spec.itemMaximum};
     std::string json = "[";
     for (DraftItem const& item : *items) {
         std::string literal;
@@ -472,10 +476,6 @@ struct DraftItem {
                 return std::unexpected(fieldError("malformed", context));
             }
             literal = stripLeadingZeros(item.text);
-            FieldSpec const bounds{.minimum = spec.itemMinimum, .maximum = spec.itemMaximum};
-            if (auto const violation = integerBounds(bounds, literal, context)) {
-                return std::unexpected(*violation);
-            }
         } else if (spec.itemType == "number") {
             auto const canonical = render::normalizeLocaleNumber(item.text, ungrouped);
             if (!canonical || !isCanonicalDecimal(*canonical)) {
@@ -489,6 +489,14 @@ struct DraftItem {
             literal = item.text;
         } else {
             literal = quote(item.text);
+        }
+        if (spec.itemType == "integer" || spec.itemType == "number") {
+            if (auto const violation = decimalBounds(bounds, literal, context)) {
+                return std::unexpected(*violation);
+            }
+        }
+        if (!spec.itemOptions.empty() && !std::ranges::contains(spec.itemOptions, literal, &ChoiceOption::valueJson)) {
+            return std::unexpected(fieldError("not-an-option", context));
         }
         json += (json.size() == 1 ? "" : ",") + literal;
     }

@@ -245,12 +245,14 @@ struct FieldSpec {
     std::size_t maxValueBytes = 0;
     /// @brief An Array's item JSON type (`"string"` when undeclared).
     std::string itemType;
-    /// @brief The least an `integer` item of an Array may be, as exact digits: the items' `x-exactMinimum`, else their
-    ///        `minimum`.
+    /// @brief The least an `integer` or `number` item of an Array may be, as canonical decimal text: the items'
+    ///        `x-exactMinimum`, else their `minimum`.
     std::optional<std::string> itemMinimum;
-    /// @brief The most an `integer` item of an Array may be, as exact digits: the items' `x-exactMaximum`, else their
-    ///        `maximum`.
+    /// @brief The most an `integer` or `number` item of an Array may be, as canonical decimal text: the items'
+    ///        `x-exactMaximum`, else their `maximum`.
     std::optional<std::string> itemMaximum;
+    /// @brief The values an item of an Array may have, when the items are an enumeration; empty for any value.
+    std::vector<ChoiceOption> itemOptions;
     /// @brief An Array's or ObjectArray's `minItems`: the fewest rows it holds, which a grid's row deletion keeps.
     std::optional<std::size_t> minItems;
     /// @brief An Array's or ObjectArray's `maxItems`: the most rows it holds, which a grid's row insertion keeps.
@@ -334,7 +336,7 @@ public:
     /// @param root The whole schema document. Borrowed: it must outlive the reader.
     explicit SchemaReader(Json const& root) : _defs{member(root, "$defs")} {}
 
-    /// @brief The keys that state one bound of an integer.
+    /// @brief The keys that state one bound of an integer or a number.
     struct BoundKeys {
         /// @brief The key of its exact digits.
         std::string_view exact;
@@ -342,11 +344,12 @@ public:
         std::string_view rounded;
     };
 
-    /// @brief One bound of an integer: its exact digits where the schema states them, else the rounded number.
-    /// @param prop The integer's schema.
+    /// @brief One bound of an integer or a number: its exact digits where the schema states them, else the rounded
+    /// number.
+    /// @param prop The value's schema.
     /// @param keys The bound's keys.
     /// @return The bound as canonical decimal text, or `std::nullopt` when the schema states neither.
-    [[nodiscard]] static std::optional<std::string> integerBoundOf(Json const& prop, BoundKeys keys) {
+    [[nodiscard]] static std::optional<std::string> boundOf(Json const& prop, BoundKeys keys) {
         if (auto const* const digits = stringAt(prop, keys.exact); digits != nullptr && isCanonicalInteger(*digits)) {
             return *digits;
         }
@@ -775,9 +778,13 @@ private:
                 spec.kind = FieldKind::Array;
                 spec.itemType = itemTypes.empty() ? std::string{"string"} : itemTypes.front();
                 // As for a scalar, the person could not bring a value the server works out within a bound.
-                if (spec.itemType == "integer" && !spec.computed && !spec.derived) {
-                    spec.itemMinimum = integerBoundOf(items, {.exact = "x-exactMinimum", .rounded = "minimum"});
-                    spec.itemMaximum = integerBoundOf(items, {.exact = "x-exactMaximum", .rounded = "maximum"});
+                bool const judged = !spec.computed && !spec.derived;
+                if (judged && rawItems != nullptr) {
+                    spec.itemOptions = enumChoices(*rawItems);
+                }
+                if (judged && (spec.itemType == "integer" || spec.itemType == "number")) {
+                    spec.itemMinimum = boundOf(items, {.exact = "x-exactMinimum", .rounded = "minimum"});
+                    spec.itemMaximum = boundOf(items, {.exact = "x-exactMaximum", .rounded = "maximum"});
                 }
             }
         } else if (!enumRows.empty()) {
