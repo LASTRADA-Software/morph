@@ -630,10 +630,11 @@ TEST_CASE("Client shell: a runtime tour added while the client was away is offer
 
 // Mutation: drop `_tourSync->deliverEvent` from the source's event listener (a tour added while the window is open
 // never reaches the menu, and one removed never leaves it).
-TEST_CASE("Client shell: a tour added then removed on the server follows in the Tours menu",
+TEST_CASE("Client shell: a tour removed then added on the server follows in the Tours menu",
           "[client][shell][tours]") {
     tours::Models const models = tours::ownModels();
     std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry(models);
+    REQUIRE(registry->add(tours::runtimeTour("whats-new")).has_value());
     FakeAppContext context;
     ui::testing::RecordingBackend backend;
     DroppingSource source{&tours::toursBundle, models};
@@ -649,15 +650,15 @@ TEST_CASE("Client shell: a tour added then removed on the server follows in the 
             std::optional<int> const menu = backend.find("Menu", "testId", "shell_tours");
             return menu ? backend.prop(*menu, "items") : std::string{};
         };
-        REQUIRE(pumpUntil(context.owner(), [&] { return items().contains("Getting started"); }));
-        CHECK_FALSE(items().contains("What's new"));
-        REQUIRE(registry->add(tours::runtimeTour("whats-new")).has_value());
-        (*source.emitHook)(changesOf(ui::kTourRecord));
+        // The first list was answered: from here on an event lists again.
         REQUIRE(pumpUntil(context.owner(), [&] { return items().contains("What's new"); }));
         REQUIRE(registry->remove("whats-new").has_value());
         (*source.emitHook)(changesOf(ui::kTourRecord));
         REQUIRE(pumpUntil(context.owner(), [&] { return !items().contains("What's new"); }));
         CHECK(items().contains("Getting started"));
+        REQUIRE(registry->add(tours::runtimeTour("whats-new")).has_value());
+        (*source.emitHook)(changesOf(ui::kTourRecord));
+        REQUIRE(pumpUntil(context.owner(), [&] { return items().contains("What's new"); }));
     }
     source.close();
 }

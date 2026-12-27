@@ -62,7 +62,7 @@ constexpr std::string_view kScreen = R"({
   "mutations": { "remove": { "model": "batches", "action": "Confirm_Remove" } },
   "view": { "kind": "column", "children": [
     { "kind": "button", "testId": "remove", "label": "Remove", "onClick": [ { "run": "remove" } ] },
-    { "kind": "text", "testId": "how", "text": { "fn": "format", "args": [ "{0}", { "result": "remove" } ] } },
+    { "kind": "text", "testId": "how", "text": { "fn": "format", "args": [ "{0}", { "get": { "result": "remove" }, "path": "how" } ] } },
     { "kind": "text", "testId": "refused",
       "text": { "fn": "format", "args": [ "{0}", { "fn": "engaged", "args": [ { "refusal": "remove" } ] } ] } } ] } })";
 
