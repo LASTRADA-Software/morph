@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <morph/core/bridge.hpp>
+#include <morph/core/confirmation.hpp>
 #include <morph/core/effects.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/records.hpp>
@@ -43,6 +44,8 @@ struct AddNote {
     std::string text;
 };
 struct WipeNotes {};
+/// Asks whether the notes before the last go too.
+struct TrimNotes {};
 struct Tally {
     std::string label;
 };
@@ -71,6 +74,14 @@ struct NotesModel {
         store().notes.clear();
         return true;
     }
+    bool execute(TrimNotes const& /*action*/) {
+        return morph::model::askUser({.id = "older",
+                                      .code = "notes.trimOlder",
+                                      .args = {{"count", "2"}},
+                                      .answers = {"yes", "no"},
+                                      .suggested = "no",
+                                      .message = "delete 2 older notes?"}) == "yes";
+    }
 };
 
 // Keyed: each key is an instance of its own, which counts the tallies made on it.
@@ -87,6 +98,7 @@ BRIDGE_REGISTER_MODEL(agent_test::NotesModel, "Ag_Notes")
 BRIDGE_REGISTER_ACTION(agent_test::NotesModel, agent_test::ListNotes, "Ag_List")
 BRIDGE_REGISTER_ACTION(agent_test::NotesModel, agent_test::AddNote, "Ag_Add")
 BRIDGE_REGISTER_ACTION(agent_test::NotesModel, agent_test::WipeNotes, "Ag_Wipe")
+BRIDGE_REGISTER_ACTION(agent_test::NotesModel, agent_test::TrimNotes, "Ag_Trim")
 BRIDGE_REGISTER_MODEL(agent_test::ShelfModel, "Ag_Shelf")
 BRIDGE_REGISTER_ACTION(agent_test::ShelfModel, agent_test::Tally, "Ag_Tally")
 BRIDGE_REGISTER_RECORD(agent_test::Note, "Ag_Note")
@@ -103,7 +115,8 @@ constexpr std::string_view kNotes = R"({
   "vocab": "ui/1", "id": "notes",
   "models": { "notes": { "type": "Ag_Notes" } },
   "queries": { "list": { "model": "notes", "action": "Ag_List" } },
-  "mutations": { "add": { "model": "notes", "action": "Ag_Add" }, "wipe": { "model": "notes", "action": "Ag_Wipe" } },
+  "mutations": { "add": { "model": "notes", "action": "Ag_Add" }, "wipe": { "model": "notes", "action": "Ag_Wipe" },
+                 "trim": { "model": "notes", "action": "Ag_Trim" } },
   "view": { "kind": "text", "text": "Notes" } })";
 
 // A screen over one shelf, a keyed instance.
@@ -155,6 +168,7 @@ struct Rig {
         facts.action<agent_test::NotesModel, agent_test::ListNotes>();
         facts.action<agent_test::NotesModel, agent_test::AddNote>();
         facts.action<agent_test::NotesModel, agent_test::WipeNotes>();
+        facts.action<agent_test::NotesModel, agent_test::TrimNotes>();
         facts.action<agent_test::ShelfModel, agent_test::Tally>();
         ui::UiRegistry registry{ui::ApplicationInfo{.id = "notes", .version = "1"}, facts.catalog()};
         ui::CatalogEntry entry;
@@ -291,7 +305,7 @@ TEST_CASE("tools_list_is_permitted_plus_evaluate", "[push][agent]") {
     auto const reply = json(ask(rig, *adapter, R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})"));
     std::vector<std::string> names = toolNames(reply);
     std::ranges::sort(names);
-    CHECK(names == std::vector<std::string>{"Ag_Add", "Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(names == std::vector<std::string>{"Ag_Add", "Ag_List", "Ag_Tally", "Ag_Trim", "evaluate"});
     for (auto const& tool : std::get<ui::Json::array_t>(reply["result"]["tools"].data)) {
         if (std::get<std::string>(tool["name"].data) == "Ag_Add") {
             CHECK(tool["inputSchema"]["properties"].contains("text"));
@@ -315,6 +329,29 @@ TEST_CASE("tools_call_runs_and_returns_result_text", "[push][agent]") {
         json(ask(rig, *adapter, R"({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"Ag_List"}})"));
     REQUIRE(bare.contains("result"));
     CHECK(std::get<std::string>(bare["result"]["content"][0]["text"].data) == R"([{"id":1,"text":"hello"}])");
+}
+
+// Mutation: leave the answers out of the execute's session (the second call asks again).
+TEST_CASE("a tool that asks answers with the question, and runs with the answer", "[push][agent][confirmation]") {
+    Rig rig;
+    auto adapter = rig.adapter();
+    auto const call = [&](std::string const& arguments) {
+        return json(ask(rig, *adapter,
+                        R"({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"Ag_Trim","arguments":)" +
+                            arguments + "}}"));
+    };
+    auto const asked = call("{}");
+    CHECK(std::get<bool>(asked["result"]["isError"].data));
+    std::string const text = std::get<std::string>(asked["result"]["content"][0]["text"].data);
+    CHECK(text.contains(R"("older")"));
+    CHECK(text.contains("delete 2 older notes?"));
+    CHECK(text.contains(R"(["yes","no"])"));
+
+    auto const answered = call(R"({"confirmationAnswers":{"older":"yes"}})");
+    CHECK_FALSE(std::get<bool>(answered["result"]["isError"].data));
+    CHECK(std::get<std::string>(answered["result"]["content"][0]["text"].data) == "true");
+
+    CHECK(call(R"({"confirmationAnswers":["yes"]})").contains("error"));
 }
 
 // Mutation: run the call without the session (the server refuses an unsigned execute) — or with it, through a path
@@ -572,7 +609,7 @@ TEST_CASE("a tool filter hides an action from tools/list, tools/call and evaluat
         return action != "Ag_Add";
     });
     auto const hidden = throughEveryPath(rig, *adapter, "Ag_Add");
-    CHECK(hidden.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(hidden.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "Ag_Trim", "evaluate"});
     CHECK(dump(hidden.called["error"]["code"]) == "-32602");
     CHECK(dump(hidden.evaluated["error"]["code"]) == "-32602");
     CHECK(noteCount() == 0);
@@ -602,7 +639,7 @@ TEST_CASE("a tool filter that accepts everything offers no action the catalog do
     auto adapter = rig.adapter("agent", [](std::string_view /*action*/) { return true; });
     auto names = toolNames(json(ask(rig, *adapter, R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})")));
     std::ranges::sort(names);
-    CHECK(names == std::vector<std::string>{"Ag_Add", "Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(names == std::vector<std::string>{"Ag_Add", "Ag_List", "Ag_Tally", "Ag_Trim", "evaluate"});
     // A call to the unpermitted action still reaches the server, which refuses it: the authorizer stays the boundary.
     auto const wipe = json(ask(rig, *adapter,
                                R"({"jsonrpc":"2.0","id":2,"method":"tools/call",)"
@@ -623,7 +660,7 @@ TEST_CASE("a tool filter that throws hides the action it was asked about", "[pus
         return true;
     });
     auto const seen = throughEveryPath(rig, *adapter, "Ag_Add");
-    CHECK(seen.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(seen.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "Ag_Trim", "evaluate"});
     CHECK(errorMessage(seen.called) == "no tool named Ag_Add");
     CHECK(dump(seen.evaluated["error"]["code"]) == "-32602");
     CHECK(noteCount() == 0);

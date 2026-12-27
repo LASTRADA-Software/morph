@@ -19,6 +19,7 @@
 #include "../reactive/scheduler.hpp"
 #include "../session/session.hpp"
 #include "../ui/catalogue.hpp"
+#include "../ui/confirming_dispatcher.hpp"
 #include "../ui/document.hpp"
 #include "../ui/frontend.hpp"
 #include "../ui/interpreter.hpp"
@@ -95,6 +96,11 @@ public:
     /// @return The dispatcher over the source's bridge.
     /// @throws std::logic_error before a bundle was delivered.
     [[nodiscard]] ui::Dispatcher& dispatcher();
+
+    /// @brief Sets who answers the questions actions ask (`docs/spec/core/confirmations.md`). Without one a question
+    ///        fails its call. Kept when the source is opened again.
+    /// @param ask Asks a question, on the owner; empty for none.
+    void setAsker(model::Asker ask);
 
     /// @brief The catalog facts the screens load with.
     /// @return The facts of the catalog reply; empty before a bundle was delivered.
@@ -326,7 +332,10 @@ private:
     std::shared_ptr<bool> _alive;
     std::unique_ptr<bridge::Bridge> _bridge;
     std::unique_ptr<ui::BridgeDispatcher> _dispatcher;
-    // The offline queue in front of the dispatcher: what a screen's calls go through.
+    // What asks an action's questions, around the dispatcher; and the asker, for the next `open`.
+    std::unique_ptr<ui::ConfirmingDispatcher> _confirming;
+    model::Asker _ask;
+    // The offline queue in front of both: what a screen's calls go through.
     std::unique_ptr<ui::QueueingDispatcher> _queue;
     // Retries the queue while it holds anything: the transports reconnect on their own and tell no one.
     std::optional<reactive::TimerHandle> _replay;

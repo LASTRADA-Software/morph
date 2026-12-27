@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/confirmation.hpp"
 #include "../reactive/signal.hpp"
 #include "interpreter.hpp"
 #include "shell_parts.hpp"
@@ -33,6 +34,23 @@ namespace morph::ui {
 /// @param format The session's formatting facts.
 /// @return The text.
 [[nodiscard]] MORPH_API std::string shellText(std::string_view key, FormatContext const& format);
+
+/// @brief The words of a question an action asks: the catalogue's message for its code, with its arguments, or a
+///        general sentence, logged, for a code the catalogue lacks.
+/// @param question The question.
+/// @param format   The user's locale and catalogue.
+/// @return The text.
+[[nodiscard]] MORPH_API std::string questionText(model::Question const& question, FormatContext const& format);
+
+/// @brief The caption of one answer: the catalogue's message for the code, `.answer.` and the answer, else a built-in
+/// word for
+///        `yes` and `no`, else the answer itself, logged.
+/// @param question The question.
+/// @param answer   One of its answers.
+/// @param format   The user's locale and catalogue.
+/// @return The caption.
+[[nodiscard]] MORPH_API std::string answerText(model::Question const& question, std::string_view answer,
+                                               FormatContext const& format);
 
 /// @brief A `morph.shell.*` text with arguments: `shellText`'s pattern read as a ui/1 message and formatted with
 ///        @p args, as a screen's message is; a pattern outside the subset is shown as written.

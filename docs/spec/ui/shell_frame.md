@@ -158,7 +158,11 @@ typing and keys; `setSearchText` of the model receives each edit. `ShellPartsHan
 parts installed has none of these widgets visible.
 
 `confirm(message, yes, no, done)` asks a yes-or-no question in a dialog over the frame (`shell_confirm`, with
-`shell_confirm_yes` and `shell_confirm_no`) and answers once; Escape answers no.
+`shell_confirm_yes` and `shell_confirm_no`) and answers once; Escape answers no. `choose(message, choices, done)` asks
+one with any number of answers in the same dialog and the same queue: a button for each `Choice{label, testId,
+emphasis}`, and `done` gets the place of the one pressed, or nothing for Escape. `dismissQuestions()` answers the
+question shown and every one waiting as Escape does; the client calls it when the person who is asked changes. The
+client's shell asks what an action asks this way ([`../core/confirmations.md`](../core/confirmations.md)).
 
 The widgets, by test id: `shell_brand` (the sidebar's top, where `shell_application` stood: `shell_brand_mark`, a round
 badge holding the declared icon or, without one, the title's first letter, then `shell_brand_title`) and `shell_context`

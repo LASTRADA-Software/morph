@@ -84,6 +84,7 @@ follow-on entry that names its `causalParentId`.
 | `causalParentId` | `std::string` | Identity of the "trigger" entry that caused this entry to be recorded, or empty (the sentinel) if none. Set by application code that journals a cascaded mutation (e.g. an automation rule reacting to one recorded action by executing a further one). See [Causal links and replay-mode signaling](#causal-links-and-replay-mode-signaling). |
 | `originKind` | `std::string` | What started this execution, as the server said, from `morph::session::currentOrigin()`, such as `assistant`. Empty for an ordinary execute, and for an older line with no such key. A client cannot set it: see [The run's origin](#the-runs-origin). |
 | `originText` | `std::string` | The words that led to this execution when `originKind` is set; empty otherwise. |
+| `answers` | `std::vector<LogAnswer>` | The answers (`{question, answer}`) the call carried to questions the action asked, which `replay()` gives back to it. Empty for a call that asked nothing, and for an older line with no such key. See [`../core/confirmations.md`](../core/confirmations.md#the-journal). |
 
 `LogEntry` is a plain aggregate — Glaze reflects it without a `glz::meta`
 specialisation of its own, the same automatic reflection `BRIDGE_REGISTER_ACTION`
@@ -1593,7 +1594,7 @@ All symbols live in `namespace morph::journal`.
 
 | Symbol | Kind | Signature / Notes |
 |---|---|---|
-| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `inProcess` (executed from the caller's own object, `false` by default), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
+| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `inProcess` (executed from the caller's own object, `false` by default), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default), `answers` (the answers to the action's questions, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
 | `Outcome` | `enum class : std::uint8_t` | `Succeeded` (default) or `Failed`. Has a `glz::meta` specialisation so it (de)serialises as the string, not the underlying int. |
 | `kLogFormatVersion` | `inline constexpr std::uint32_t` | Current line-format version (`1`). Bumped only on a breaking change to `LogEntry`'s shape. See [Line-format version (`v`)](#line-format-version-v). |
 | `toJson` | free function | `std::string toJson(const LogEntry&)` — encodes as JSON with `detail::EscapingWriteOpts` (control-byte escaping). Throws `SerializationError`. |

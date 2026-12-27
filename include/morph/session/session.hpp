@@ -3,6 +3,8 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <morph/export.hpp>
 #include <optional>
@@ -12,6 +14,9 @@
 #include <vector>
 
 namespace morph::session {
+
+/// @brief Answers to the questions of an action, by question id.
+using Answers = std::map<std::string, std::string, std::less<>>;
 
 /// @brief Per-call session context carried through the bridge to the model.
 ///
@@ -50,6 +55,12 @@ struct Context {
 
     /// @brief Free-form bag of string→string metadata (feature flags, A/B buckets, …).
     std::unordered_map<std::string, std::string> metadata;
+
+    /// @brief The answers this call gives to the questions its earlier attempts asked; absent for a call that
+    ///        answers none. Set on one call, never on a default session. See `docs/spec/core/confirmations.md`.
+    ///
+    /// The client's word, like the payload: `model::askUser` holds each to what the action allows.
+    std::optional<Answers> answers = std::nullopt;
 };
 
 /// @brief What started an execute, as the server says.

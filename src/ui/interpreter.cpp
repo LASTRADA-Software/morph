@@ -888,10 +888,7 @@ async::Completion<std::string> BridgeDispatcher::Channel::execute(std::string co
         promise.reject(std::make_exception_ptr(std::runtime_error{"evaluate needs the UI service"}));
         return std::move(refused);
     }
-    if (options.stop.stop_possible()) {
-        return _handler.execute(actionId, bodyJson, std::move(options.stop));
-    }
-    return _handler.execute(actionId, bodyJson);
+    return _handler.executeWithAnswers(actionId, bodyJson, std::move(options.answers), std::move(options.stop));
 }
 
 ChannelFacts BridgeDispatcher::Channel::facts() const {

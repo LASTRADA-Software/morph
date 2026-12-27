@@ -263,6 +263,11 @@ failure is any other exception, so those replies are unchanged, and a peer that 
 `std::runtime_error` with the message. A refusal's `code` and arguments are not transcribed as `message` is: they are written by the application, not echoed
 from a request, and the client words them from a catalogue. See [`../ui/refusals.md`](../ui/refusals.md).
 
+When the refusal asks the person something (`model::ConfirmationRequired`), `refusal` also carries `question`,
+`{"id": "...", "answers": ["..."], "suggested": "..."}`, with `suggested` left out for none, and `executeFailure` returns
+a `ConfirmationRequired`. The answers come back as the `answers` of the next call's `session`. See
+[`confirmations.md`](confirmations.md).
+
 ### What an error text holds
 
 An `err` reply's `message` from a `RemoteServer` is one of three things, and never the text of an exception the

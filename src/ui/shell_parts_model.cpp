@@ -35,7 +35,7 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
         std::string_view en;
         std::string_view de;
     };
-    static constexpr std::array<Entry, 32> kRows = {{
+    static constexpr std::array<Entry, 35> kRows = {{
         // NOLINTBEGIN(modernize-use-designated-initializers): the columns are key, English, German.
         {"morph.shell.context", "Scope", "Bereich"},
         {"morph.shell.search", "Search", "Suche"},
@@ -56,6 +56,9 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
          "Der Wechsel des Bereichs verwirft ungespeicherte Änderungen in {$n} Tabs"},
         {"morph.shell.contextDiscard", "Discard and switch", "Verwerfen und wechseln"},
         {"morph.shell.contextCancel", "Cancel", "Abbrechen"},
+        {"morph.shell.question", "How do you want to go on?", "Wie möchten Sie fortfahren?"},
+        {"morph.shell.answer.yes", "Yes", "Ja"},
+        {"morph.shell.answer.no", "No", "Nein"},
         {"morph.shell.locale.en", "English", "Englisch"},
         {"morph.shell.locale.de", "German", "Deutsch"},
         {"morph.shell.navigation", "Navigation", "Navigation"},
@@ -95,6 +98,32 @@ std::string shellText(std::string_view key, FormatContext const& format) {
         }
     }
     return builtinShellText(key, format.locale);
+}
+
+std::string questionText(model::Question const& question, FormatContext const& format) {
+    if (!format.translations || !format.translations(question.code, format.locale)) {
+        ::morph::log::logWarn("the catalogue has no message for the question code `{}`", question.code);
+        return shellText("morph.shell.question", format);
+    }
+    ValueRecord args;
+    for (model::RefusalArg const& arg : question.args) {
+        args.insert_or_assign(arg.name, Value{arg.value});
+    }
+    return shellMessage(question.code, format, args);
+}
+
+std::string answerText(model::Question const& question, std::string_view answer, FormatContext const& format) {
+    std::string const key = question.code + ".answer." + std::string{answer};
+    if (format.translations) {
+        if (auto worded = format.translations(key, format.locale)) {
+            return *std::move(worded);
+        }
+    }
+    if (answer == "yes" || answer == "no") {
+        return shellText("morph.shell.answer." + std::string{answer}, format);
+    }
+    ::morph::log::logWarn("the catalogue has no message for the answer `{}`", key);
+    return std::string{answer};
 }
 
 std::string shellMessage(std::string_view key, FormatContext const& format, ValueRecord const& args) {

@@ -255,6 +255,29 @@ public:
     void confirm(std::string_view message, std::string_view yes, std::string_view noLabel,
                  std::function<void(bool)> done);
 
+    /// @brief One answer of a `choose` question.
+    struct Choice {
+        /// @brief The button's caption.
+        std::string label;
+        /// @brief The button's test id.
+        std::string testId;
+        /// @brief How it stands out.
+        ButtonEmphasis emphasis = ButtonEmphasis::Normal;
+    };
+
+    /// @brief Asks a question with any number of answers in the dialog `confirm` asks in, after the questions already
+    ///        waiting, and calls @p done with the place of the choice, once; with nothing for Escape and for
+    ///        `dismissQuestions`.
+    /// @param message The question.
+    /// @param choices The answers, one button each, in order.
+    /// @param done    Called with the answer.
+    void choose(std::string_view message, std::vector<Choice> choices,
+                std::function<void(std::optional<std::size_t>)> done);
+
+    /// @brief Closes the question shown and every one waiting, each answered as Escape answers it: for a change of
+    ///        the person who is asked. One asked by an answer's own callback is shown.
+    void dismissQuestions();
+
     /// @brief Shows a passive, transient message over the frame's main content area. Made the first time it is
     ///        asked for; a later call replaces its text and tone and restarts its dismiss interval, whether or not
     ///        it is still showing.
@@ -409,13 +432,12 @@ private:
     // The person's menu as a submenu of the navigation menu.
     [[nodiscard]] MenuEntry principalMenuEntry();
 
-    void answerConfirm(bool yes);
+    void answerConfirm(std::optional<std::size_t> choice);
     // The questions asked while another waits for its answer, first asked first.
     struct Question {
         std::string message;
-        std::string yes;
-        std::string noLabel;
-        std::function<void(bool)> done;
+        std::vector<Choice> choices;
+        std::function<void(std::optional<std::size_t>)> done;
     };
 
     void openSearchOverlay(bool open);
@@ -541,9 +563,9 @@ private:
     std::unique_ptr<TextInputWidget> _overlayInput;
     std::unique_ptr<StackWidget> _overlayBody;
     std::unique_ptr<DialogWidget> _confirm;
-    std::unique_ptr<ButtonWidget> _confirmYes;
-    std::unique_ptr<ButtonWidget> _confirmNo;
-    std::function<void(bool)> _confirmDone;
+    // One button for each answer of the question with the most so far; those the shown one does not need are hidden.
+    std::vector<std::unique_ptr<ButtonWidget>> _confirmButtons;
+    std::function<void(std::optional<std::size_t>)> _confirmDone;
     std::deque<Question> _questions;
     ResultsColumn _panelResults;
     ResultsColumn _overlayResults;

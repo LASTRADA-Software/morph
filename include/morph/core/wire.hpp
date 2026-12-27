@@ -21,6 +21,7 @@
 #include "../session/session.hpp"
 #include "action_refusal.hpp"
 #include "change_types.hpp"
+#include "confirmation.hpp"
 #include "detail/utf8_validator.hpp"
 #include "profiler.hpp"
 
@@ -58,12 +59,25 @@ inline constexpr std::size_t kMaxRawBodyDepth = 256;
 /// the envelope or on an action/result struct) does not bump this constant.
 inline constexpr std::uint32_t kProtocolVersion = 1;
 
+/// @brief What a `model::ConfirmationRequired` adds to a refusal, as an `err` reply carries it.
+struct QuestionBody {
+    /// @brief The question's id, which its answer is sent under in `Envelope::session`'s `answers`.
+    std::string id;
+    /// @brief The allowed answers.
+    std::vector<std::string> answers;
+    /// @brief The suggested answer; absent for none.
+    std::optional<std::string> suggested = std::nullopt;
+};
+
 /// @brief The code and named arguments of an `ActionRefusal`, as an `err` reply carries them.
 struct RefusalBody {
     /// @brief The refusal's code.
     std::string code;
     /// @brief The refusal's named arguments.
     std::vector<::morph::model::RefusalArg> args;
+    /// @brief The question the refusal asks; absent for one that asks none, and ignored by a peer that does not know
+    ///        it, to which the refusal is an ordinary one.
+    std::optional<QuestionBody> question = std::nullopt;
 };
 
 /// @brief JSON wire envelope used between any client and `RemoteServer`.
@@ -542,11 +556,11 @@ inline constexpr std::array<std::string_view, 13> kOmittableEnvelopeKeys{
     // outside this header. The assertion is what stops the two drifting: a new
     // member would otherwise be dropped from every envelope whose other session
     // fields happen to be empty, silently and only on the wire.
-    static_assert(glz::reflect<::morph::session::Context>::size == 5,
+    static_assert(glz::reflect<::morph::session::Context>::size == 6,
                   "session::Context gained or lost a member: update isDefaultSession, or the new "
                   "member is silently dropped from every envelope with an otherwise-empty session.");
     return ctx.principal.empty() && ctx.token.empty() && ctx.requestId.empty() && ctx.locale.empty() &&
-           ctx.metadata.empty();
+           ctx.metadata.empty() && !ctx.answers;
 }
 
 /// @brief Collects the keys `encode` should leave out of @p env.
@@ -704,7 +718,31 @@ inline Envelope makeErr(std::string message, uint64_t callId = 0) {
 inline Envelope makeRefusalErr(::morph::model::ActionRefusal const& refusal, uint64_t callId = 0) {
     Envelope env = makeErr(refusal.what(), callId);
     env.refusal = RefusalBody{.code = refusal.code(), .args = refusal.args()};
+    if (auto const* const asked = dynamic_cast<::morph::model::ConfirmationRequired const*>(&refusal)) {
+        ::morph::model::Question const& question = asked->question();
+        env.refusal->question =
+            QuestionBody{.id = question.id,
+                         .answers = question.answers,
+                         .suggested = question.suggested.empty() ? std::nullopt : std::optional{question.suggested}};
+    }
     return env;
+}
+
+/// @brief The exception a reply's refusal is: what the action threw, rebuilt.
+/// @param env A decoded `err` reply with a refusal.
+/// @return A `ConfirmationRequired` for one that asks a question with answers, else an `ActionRefusal`.
+[[nodiscard]] inline std::exception_ptr refusalException(Envelope const& env) {
+    RefusalBody const& refusal = *env.refusal;
+    if (refusal.question && !refusal.question->answers.empty()) {
+        return std::make_exception_ptr(
+            ::morph::model::ConfirmationRequired{{.id = refusal.question->id,
+                                                  .code = refusal.code,
+                                                  .args = refusal.args,
+                                                  .answers = refusal.question->answers,
+                                                  .suggested = refusal.question->suggested.value_or(std::string{}),
+                                                  .message = env.message}});
+    }
+    return std::make_exception_ptr(::morph::model::ActionRefusal{refusal.code, refusal.args, env.message});
 }
 
 /// @brief An `execute` the server refused before it ran, because of its own condition: too many calls in flight, a
@@ -725,13 +763,12 @@ public:
 ///
 /// @param env     A decoded `err` reply.
 /// @param ifEmpty The text for a failure that is not a refusal and has an empty message.
-/// @return An `ActionRefusal` carrying `env.refusal` and `env.message` when the reply has a refusal, a `NotRunError`
+/// @return What `refusalException` gives when the reply has a refusal, a `NotRunError`
 ///         when the server's condition kept the call from running (`saysNotRun`), else a `std::runtime_error` with the
 ///         message.
 [[nodiscard]] inline std::exception_ptr executeFailure(Envelope const& env, std::string ifEmpty = {}) {
     if (env.refusal) {
-        return std::make_exception_ptr(
-            ::morph::model::ActionRefusal{env.refusal->code, env.refusal->args, env.message});
+        return refusalException(env);
     }
     if (saysNotRun(env.message)) {
         return std::make_exception_ptr(NotRunError{env.message});
@@ -998,6 +1035,18 @@ public:
         return std::make_exception_ptr(UnauthorizedError{text});
     }
     return std::make_exception_ptr(std::runtime_error{text});
+}
+
+/// @brief The exception a failed control request settles with, read from its whole reply.
+/// @param what  The request: `"register"`, `"attach"`, `"instances"`.
+/// @param reply The `err` reply.
+/// @return An `ActionRefusal` with the reply's code and arguments when it carries them, as every request on a
+///         connection whose release was refused does; else what the overload for a message gives.
+[[nodiscard]] inline std::exception_ptr controlFailure(std::string_view what, const Envelope& reply) {
+    if (reply.refusal) {
+        return refusalException(reply);
+    }
+    return controlFailure(what, reply.message);
 }
 
 /// @brief Builds a `hello` envelope announcing the sender's protocol version

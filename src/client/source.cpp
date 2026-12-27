@@ -95,6 +95,13 @@ ui::Dispatcher& Source::dispatcher() {
     return *_queue;
 }
 
+void Source::setAsker(model::Asker ask) {
+    _ask = std::move(ask);
+    if (_confirming) {
+        _confirming->setAsker(_ask);
+    }
+}
+
 ui::Catalog Source::catalog() const {
     if (!_loaded) {
         return ui::Catalog{};
@@ -356,7 +363,9 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
     _dispatcher = std::make_unique<ui::BridgeDispatcher>(*_bridge, &owner, std::move(evaluate));
     // A mutation the screen marks for the offline queue waits while the server cannot be reached, and is retried every
     // few seconds until the replay reaches it.
-    _queue = std::make_unique<ui::QueueingDispatcher>(*_dispatcher, &owner);
+    _confirming = std::make_unique<ui::ConfirmingDispatcher>(*_dispatcher, &owner);
+    _confirming->setAsker(_ask);
+    _queue = std::make_unique<ui::QueueingDispatcher>(*_confirming, &owner);
     _queue->setOnHeld([this, &scheduler = context.scheduler()](std::size_t held) {
         if (held == 0) {
             _replay.reset();
@@ -534,6 +543,7 @@ void Source::signIn(std::string principal, std::string token, std::function<void
     // Before the new session is installed: what was held offline was made by, and is refused for, the old principal.
     if (_queue && principal != _session.principal) {
         _queue->principalChanged();
+        _confirming->principalChanged();
     }
     _session.principal = std::move(principal);
     _session.token = std::move(token);
@@ -714,6 +724,7 @@ void Source::close() {
     // The dispatcher and the bridge before what the concrete source made: the bridge's backend may run on it.
     _replay.reset();
     _queue.reset();
+    _confirming.reset();
     _dispatcher.reset();
     _bridge.reset();
     _loaded.reset();

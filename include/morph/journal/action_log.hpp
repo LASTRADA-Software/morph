@@ -38,6 +38,14 @@ inline constexpr std::uint32_t kLogFormatVersion = 1;
 /// audit trail stays human-readable without cross-referencing the enum.
 enum class Outcome : std::uint8_t { Succeeded, Failed };
 
+/// @brief One answer a journaled call carried (`LogEntry::answers`).
+struct LogAnswer {
+    /// @brief The question's id.
+    std::string question;
+    /// @brief The answer.
+    std::string answer;
+};
+
 /// @brief One recorded execution of an action against a model instance.
 ///
 /// Normally produced automatically by
@@ -157,6 +165,11 @@ struct LogEntry {
     ///
     /// An older line has no such key and reads as empty. See `docs/spec/core/procedures.md`, "Journal".
     std::vector<std::string> touched;
+
+    /// @brief The answers the call carried to questions its earlier attempts asked, as part of the request: `replay()`
+    ///        gives them to the action again. Empty for a call that answered none, and in an older line, which has no
+    ///        such key. See `docs/spec/core/confirmations.md`.
+    std::vector<LogAnswer> answers;
 
     /// @brief Where a procedure that threw stood relative to its commit point: `"unknown"` for a throw while it
     ///        committed, `"committed"` for a throw after. Empty for an ordinary action and for a procedure that

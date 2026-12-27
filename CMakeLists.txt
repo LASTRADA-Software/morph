@@ -670,6 +670,8 @@ target_sources(morph
         include/morph/core/model.hpp
         include/morph/core/action_guard.hpp
         include/morph/core/action_refusal.hpp
+        include/morph/core/confirmation.hpp
+        include/morph/core/confirmed_call.hpp
         include/morph/core/registry.hpp
         include/morph/core/record_info.hpp
         include/morph/core/records.hpp
@@ -732,6 +734,7 @@ target_sources(morph
         include/morph/ui/expression.hpp
         include/morph/ui/document.hpp
         include/morph/ui/interpreter.hpp
+        include/morph/ui/confirming_dispatcher.hpp
         include/morph/ui/queueing_dispatcher.hpp
         include/morph/ui/author.hpp
         include/morph/ui/author_forms.hpp

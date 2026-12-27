@@ -21,6 +21,7 @@
 #include <morph/reactive/scheduler.hpp>
 #include <morph/reactive/scope.hpp>
 #include <morph/reactive/signal.hpp>
+#include <morph/session/session.hpp>
 #include <morph/ui/backend.hpp>
 #include <morph/ui/base64.hpp>
 #include <morph/ui/dev_tools.hpp>
@@ -115,6 +116,9 @@ struct CallOptions {
     ///        An `evaluate` call ignores it, and so does a call a `QueueingDispatcher` replays. Holding a stop token,
     ///        `CallOptions` is not a literal type, and a channel built against it before it had one must recompile.
     ::core::async::StopToken stop;
+    /// @brief Answers to the questions the action asked on earlier attempts, sent beside the body
+    ///        (`docs/spec/core/confirmations.md`); an `evaluate` call ignores them.
+    session::Answers answers = {};
 };
 
 /// @brief What a channel can say about the instance it is bound to.

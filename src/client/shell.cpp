@@ -299,6 +299,9 @@ public:
     // NOLINTNEXTLINE(bugprone-exception-escape): the tour card's refresh compares host values, which never hold a valueless variant; a failure in teardown has no recovery.
     ~Shell() override {
         *_alive = false;
+        if (_source != nullptr) {
+            _source->setAsker({});
+        }
         _backend->setOnWidthClass({});
         _chatPanel.reset();
         resetTours();
@@ -442,6 +445,8 @@ public:
             },
             [this] { signOut(); }, [this](std::string const& text) { problem(text); });
         _application->setBrowserFiles(_options.browserFiles);
+        source.setAsker(
+            [this](model::Question const& question, model::Answer const& answer) { ask(question, answer); });
         _application->setBrowserSaver(_options.browserSaver);
         _application->setPermissionsSink([this, alive = std::weak_ptr<bool>{_alive}] {
             _source->refreshPermitted([this, alive] {
@@ -736,6 +741,29 @@ private:
         });
     }
 
+    // Asks the person what an action asks, in the frame's dialog: a button for each answer, and one that gives none.
+    void ask(model::Question const& question, model::Answer const& answer) {
+        if (_frame == nullptr || _session == nullptr) {
+            answer(std::nullopt);
+            return;
+        }
+        ui::FormatContext const format = _session->formattingNow();
+        std::vector<ui::ShellFrame::Choice> choices;
+        for (std::string const& each : question.answers) {
+            choices.push_back(
+                {.label = ui::answerText(question, each, format),
+                 .testId = "shell_confirm_" + each,
+                 .emphasis = each == question.suggested ? ui::ButtonEmphasis::Primary : ui::ButtonEmphasis::Normal});
+        }
+        choices.push_back(
+            {.label = ui::shellText("morph.shell.contextCancel", format), .testId = "shell_confirm_cancel"});
+        _frame->choose(
+            ui::questionText(question, format), std::move(choices),
+            [answer, answers = question.answers](std::optional<std::size_t> choice) {
+                answer(choice && *choice < answers.size() ? std::optional{answers.at(*choice)} : std::nullopt);
+            });
+    }
+
     // The frame and its workspace for the catalog the source holds now: the navigator lists its entries, so a new
     // session's catalog gets a new frame. Every tab of the old one is closed.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one step per part of the frame the shell builds.
@@ -755,6 +783,10 @@ private:
         resetTours();
         _workspace.reset();
         _appRoot.reset();
+        if (_frame != nullptr) {
+            // A question of the old session's call has no one left to answer it.
+            _frame->dismissQuestions();
+        }
         _frame.reset();
         // No frame, no panel in view: a recording stops before the new frame is built.
         if (_chatBinding) {

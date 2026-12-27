@@ -32,6 +32,7 @@
 #include "../session/session.hpp"
 #include "callback_scope.hpp"
 #include "completion.hpp"
+#include "confirmed_call.hpp"
 #include "detail/client_only_mismatch.hpp"
 #include "detail/owner_affinity.hpp"
 #include "detail/subscription_registry.hpp"
@@ -1900,6 +1901,41 @@ private:
     friend class BridgeHandler;
     friend class RawHandler;
 
+    /// @brief Makes a call under the default session with @p answers added, for that call alone.
+    ///
+    /// Every dispatch takes the session as it is made, so the default is the call's while @p call runs and is put
+    /// back before this returns.
+    /// @param answers The answers; empty for the default session as it is.
+    /// @param call    Makes the call, on the owner.
+    /// @return What @p call returned.
+    template <std::invocable Call>
+    std::invoke_result_t<Call> withAnswers(::morph::session::Answers answers, Call&& call) {
+        note("Bridge::withAnswers");
+        if (answers.empty()) {
+            return std::invoke(std::forward<Call>(call));
+        }
+        auto session = std::make_shared<::morph::session::Context>(*_defaultSession);
+        session->answers = std::move(answers);
+        struct Restore {
+            Bridge& bridge;
+            ::morph::backend::detail::SharedSession kept;
+            ::morph::backend::detail::SharedSession lent;
+            Restore(Bridge& owner, ::morph::backend::detail::SharedSession own)
+                : bridge{owner}, kept{std::exchange(owner._defaultSession, own)}, lent{std::move(own)} {}
+            Restore(const Restore&) = delete;
+            Restore& operator=(const Restore&) = delete;
+            Restore(Restore&&) = delete;
+            Restore& operator=(Restore&&) = delete;
+            ~Restore() {
+                // A default installed while the call was made stays.
+                if (bridge._defaultSession == lent) {
+                    bridge._defaultSession = std::move(kept);
+                }
+            }
+        } const restore{*this, std::move(session)};
+        return std::invoke(std::forward<Call>(call));
+    }
+
     using Resume = std::function<void(std::exception_ptr)>;
 
     /// @brief Checks, in a debug build, that the caller is on the owner.
@@ -3043,6 +3079,52 @@ public:
         return completion;
     }
 
+    /// @brief Dispatches @p action as `execute(action)` does, with answers to the questions it may ask
+    ///        (`model::askUser`), for a caller that knows them before it calls.
+    /// @tparam Action Concrete action type registered with `BRIDGE_REGISTER_ACTION`.
+    /// @param action  Action to execute.
+    /// @param answers The answers, by question id. One the action does not ask for is ignored.
+    /// @return As `execute(action)`; rejected with `model::ConfirmationRequired` for a question not answered.
+    template <typename Action>
+    ::morph::async::Completion<typename ::morph::model::ActionTraits<Action>::Result> executeWithAnswers(
+        Action action, ::morph::session::Answers answers) {
+        if (!_liveness.active()) {
+            return execute(std::move(action));
+        }
+        return _bridge.withAnswers(std::move(answers), [&] { return execute(std::move(action)); });
+    }
+
+    /// @brief Dispatches @p action, asks @p ask each question it refuses with, and dispatches it again with the
+    ///        answers so far, until it finishes. See `docs/spec/core/confirmations.md`.
+    ///
+    /// @tparam Action Concrete action type registered with `BRIDGE_REGISTER_ACTION`; copied for each attempt.
+    /// @param action  Action to execute.
+    /// @param ask     Asks a question, on the GUI executor.
+    /// @param answers Answers known already.
+    /// @return Completion that resolves on the GUI executor with the last attempt's result, or rejects with its
+    ///         failure; with the question (`model::ConfirmationRequired`) when it was asked and not answered, or was
+    ///         one past `model::kMaxQuestions`; and with `HandlerDestroyedError` when an answer comes after this
+    ///         handler was destroyed.
+    template <typename Action>
+    ::morph::async::Completion<typename ::morph::model::ActionTraits<Action>::Result> executeConfirmed(
+        Action action, ::morph::model::Asker ask, ::morph::session::Answers answers = {}) {
+        using R = ::morph::model::ActionTraits<Action>::Result;
+        if (_confirming == nullptr) {
+            _confirming = std::make_shared<BridgeHandler*>(this);
+        }
+        std::weak_ptr<BridgeHandler*> const self = _confirming;
+        return ::morph::model::detail::ConfirmedCall<R>::start(
+            _guiExec,
+            [self, action = std::move(action)](::morph::session::Answers const& given) {
+                return (*self.lock())->executeWithAnswers(Action{action}, given);
+            },
+            std::move(ask),
+            [self] {
+                return self.expired() ? std::make_exception_ptr(::morph::backend::HandlerDestroyedError{}) : nullptr;
+            },
+            std::move(answers));
+    }
+
     /// @brief Attaches (or re-points) this handler to the instance for @p key.
     ///
     /// Creates the instance if no live instance holds @p key, otherwise joins the
@@ -3259,6 +3341,8 @@ private:
     // The owner, kept by value so the destructor can check it without the bridge.
     ::morph::exec::detail::OwnerAffinity _affinity;
     ::morph::exec::IExecutor* _guiExec;
+    // Points at this handler for the answers to its questions, which may come after it; null until one is asked.
+    std::shared_ptr<BridgeHandler*> _confirming;
     std::shared_ptr<detail::HandlerBinding> _binding;
 };
 
@@ -3339,6 +3423,27 @@ public:
             return bridgeDestroyed();
         }
         return _bridge.executeRaw(_binding, std::move(actionId), std::move(bodyJson), _cbExec, std::move(stop));
+    }
+
+    /// @brief `execute` with answers to the questions the action may ask, cancellable through @p stop.
+    /// @param actionId The action's registered type id.
+    /// @param bodyJson The action's JSON body.
+    /// @param answers  The answers, by question id (`session::Context::answers`).
+    /// @param stop     The caller's cancel; a token that can never be stopped for none.
+    /// @return As `execute`; rejected with `model::ConfirmationRequired` for a question not answered.
+    [[nodiscard]] ::morph::async::Completion<std::string> executeWithAnswers(std::string actionId,
+                                                                             std::string bodyJson,
+                                                                             ::morph::session::Answers answers,
+                                                                             ::core::async::StopToken stop) {
+        if (!_liveness.active()) {
+            return bridgeDestroyed();
+        }
+        return _bridge.withAnswers(std::move(answers), [&] {
+            return stop.stop_possible()
+                       ? _bridge.executeRaw(_binding, std::move(actionId), std::move(bodyJson), _cbExec,
+                                            std::move(stop))
+                       : _bridge.executeRaw(_binding, std::move(actionId), std::move(bodyJson), _cbExec);
+        });
     }
 
     /// @brief `execute` on the instance for @p instanceKey, attaching this
