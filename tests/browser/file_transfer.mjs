@@ -241,8 +241,27 @@ async function main() {
         tab.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
         await openScreen(tab, `http://127.0.0.1:${http.address().port}/`);
 
-        // Pick: the browser's chooser opens from the button's press, and the test answers it.
+        // A file that cannot be read by the time it is wanted: the client is told so, and the chooser's input is gone
+        // from the page, so the request has ended and the pick after it starts afresh.
         const browse = await accessibleButton(tab, 'Browse…');
+        await tab.evaluate(() => {
+            const read = File.prototype.arrayBuffer;
+            File.prototype.arrayBuffer = function () {
+                File.prototype.arrayBuffer = read;
+                return Promise.reject(new DOMException('the file changed', 'NotReadableError'));
+            };
+        });
+        const [gone] = await Promise.all([tab.waitForEvent('filechooser', { timeout }), browse.click({ force: true })]);
+        const told = tab.waitForEvent('console', {
+            timeout,
+            predicate: (message) => message.text().includes('client: the picked file "gone.bin" cannot be read'),
+        });
+        await gone.setFiles({ name: 'gone.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('gone') });
+        await told;
+        check(await tab.evaluate(() => document.querySelector('body > input[type=file]') === null),
+              'the unreadable pick leaves its input in the page');
+
+        // Pick: the browser's chooser opens from the button's press, and the test answers it.
         const [chooser] = await Promise.all([tab.waitForEvent('filechooser', { timeout }), browse.click({ force: true })]);
         await chooser.setFiles({ name: kFileName, mimeType: 'application/octet-stream', buffer: bytes });
         // The client reads the file after the chooser is answered: an upload pressed before it has the file sends none.

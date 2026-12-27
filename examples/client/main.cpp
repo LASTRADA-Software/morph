@@ -351,6 +351,10 @@ struct ShellFactory {
                         std::vector<std::string> tokens;
                         tokens.reserve(picked.size());
                         for (morph::qt_quick::PickedFile& file : picked) {
+                            if (file.failure) {
+                                std::cerr << "client: the picked file \"" << file.name << "\" cannot be read\n";
+                                continue;
+                            }
                             tokens.push_back(files->add(morph::client::BrowserFile{
                                 .name = std::move(file.name),
                                 .mediaType = std::move(file.mediaType),
