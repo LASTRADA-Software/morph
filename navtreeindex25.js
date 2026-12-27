@@ -1,5 +1,7 @@
 var NAVTREEINDEX25 =
 {
+"d5/d98/classmorph_1_1net_1_1SocketBackend.html#a444e8d5b5dca8065d41709ea065f3973":[3,0,0,16,0,21],
+"d5/d98/classmorph_1_1net_1_1SocketBackend.html#a4e742423f4c6180184a8522e59fb56b6":[3,0,0,16,0,22],
 "d5/d98/classmorph_1_1net_1_1SocketBackend.html#a4e873f2e34acf90020418052004dc563":[3,0,0,16,0,7],
 "d5/d98/classmorph_1_1net_1_1SocketBackend.html#a5702aa3a4c63c5ed991124a15579822a":[3,0,0,16,0,5],
 "d5/d98/classmorph_1_1net_1_1SocketBackend.html#a755c2c6460ac094c256a5910c2776c7e":[3,0,0,16,0,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX25 =
 "d5/dda/structmorph_1_1units_1_1Quantity.html#a13518e1c2e0b9437066fb8670ee88832":[3,0,0,31,5,2],
 "d5/dda/structmorph_1_1units_1_1Quantity.html#a161651d7fca578b928901cdac557051a":[3,0,0,31,5,12],
 "d5/dda/structmorph_1_1units_1_1Quantity.html#a30ae1b871898af3e6ff7c204c9cd2834":[3,0,0,31,5,7],
-"d5/dda/structmorph_1_1units_1_1Quantity.html#a5252c3cebbc4708d242bcee514b55869":[3,0,0,31,5,14],
-"d5/dda/structmorph_1_1units_1_1Quantity.html#a5acf452c24051557d3b28eabbc6bfd5b":[3,0,0,31,5,0],
-"d5/dda/structmorph_1_1units_1_1Quantity.html#a64cf21ec870fa8929edf4942421666f4":[3,0,0,31,5,5]
+"d5/dda/structmorph_1_1units_1_1Quantity.html#a5252c3cebbc4708d242bcee514b55869":[3,0,0,31,5,14]
 };

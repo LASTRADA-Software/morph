@@ -1,5 +1,7 @@
 var NAVTREEINDEX33 =
 {
+"d7/d54/structmorph_1_1util_1_1detail_1_1IsTagged.html":[3,0,0,32,0,0],
+"d7/d59/structmorph_1_1ui_1_1TextSpan.html":[1,0,0,1,478],
 "d7/d59/structmorph_1_1ui_1_1TextSpan.html":[3,0,0,30,479],
 "d7/d59/structmorph_1_1ui_1_1TextSpan.html#a45cb3f76067d63eba98db25a9484dbe7":[1,0,0,1,478,5],
 "d7/d59/structmorph_1_1ui_1_1TextSpan.html#a45cb3f76067d63eba98db25a9484dbe7":[3,0,0,30,479,5],
@@ -51,6 +53,8 @@ var NAVTREEINDEX33 =
 "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html#a32a33bce478be420445dcac036b285d9":[3,0,0,30,2,61,1],
 "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html#aeb265ab5b7b42fcb1c5fe87bb431efdf":[1,0,0,1,0,58,0],
 "d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html#aeb265ab5b7b42fcb1c5fe87bb431efdf":[3,0,0,30,2,61,0],
+"d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html#af9bbb4b1c3c150d5494b99ba12048764":[1,0,0,1,0,58,2],
+"d7/d60/structmorph_1_1ui_1_1detail_1_1RunTarget.html#af9bbb4b1c3c150d5494b99ba12048764":[3,0,0,30,2,61,2],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html":[1,0,0,1,76],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html":[3,0,0,30,77],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#a2446344e7b9032070b405bd5956ebfb9":[1,0,0,1,76,3],
@@ -245,9 +249,5 @@ var NAVTREEINDEX33 =
 "d7/d71/structmorph_1_1ui_1_1ChartBox.html":[3,0,0,30,52],
 "d7/d71/structmorph_1_1ui_1_1ChartBox.html#a3b922bd9c47ac20da03fbed737125c5a":[1,0,0,1,51,2],
 "d7/d71/structmorph_1_1ui_1_1ChartBox.html#a3b922bd9c47ac20da03fbed737125c5a":[3,0,0,30,52,2],
-"d7/d71/structmorph_1_1ui_1_1ChartBox.html#a4cf11e56bb67d5481731b3f56260415e":[1,0,0,1,51,1],
-"d7/d71/structmorph_1_1ui_1_1ChartBox.html#a4cf11e56bb67d5481731b3f56260415e":[3,0,0,30,52,1],
-"d7/d71/structmorph_1_1ui_1_1ChartBox.html#aa7287dbdb5b6650b287a883a10359b4c":[1,0,0,1,51,4],
-"d7/d71/structmorph_1_1ui_1_1ChartBox.html#aa7287dbdb5b6650b287a883a10359b4c":[3,0,0,30,52,4],
-"d7/d71/structmorph_1_1ui_1_1ChartBox.html#ac5cc143b7ca3ba451a1616942c145445":[1,0,0,1,51,3]
+"d7/d71/structmorph_1_1ui_1_1ChartBox.html#a4cf11e56bb67d5481731b3f56260415e":[1,0,0,1,51,1]
 };

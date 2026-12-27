@@ -1,5 +1,9 @@
 var NAVTREEINDEX42 =
 {
+"d9/d2a/classmorph_1_1ui_1_1IPreferencesStore.html#a6c4b3425aba56e6b094811b68c408ba7":[3,0,0,30,235,2],
+"d9/d2a/classmorph_1_1ui_1_1IPreferencesStore.html#ab78f09d9e3d49f15e504e74a92e32c33":[1,0,0,1,234,0],
+"d9/d2a/classmorph_1_1ui_1_1IPreferencesStore.html#ab78f09d9e3d49f15e504e74a92e32c33":[3,0,0,30,235,0],
+"d9/d2e/classmorph_1_1ui_1_1chat_1_1SpeechResampler.html":[3,0,0,30,1,30],
 "d9/d2e/classmorph_1_1ui_1_1chat_1_1SpeechResampler.html#a60093358cf4a2cc00981874293e39ec5":[3,0,0,30,1,30,1],
 "d9/d2e/classmorph_1_1ui_1_1chat_1_1SpeechResampler.html#acf713a39c5861bc1150126721aaa1ef0":[3,0,0,30,1,30,0],
 "d9/d2e/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1Refused.html":[3,0,0,30,1,3,2],
@@ -245,9 +249,5 @@ var NAVTREEINDEX42 =
 "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#aa4f2dfc347046bc44cf96ef998242c18":[3,0,0,11,8,2],
 "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#ae687340d723cfe17f30f8443ce5b2570":[3,0,0,11,8,3],
 "d9/d6d/control__shape_8hpp.html":[4,0,0,15,19],
-"d9/d6d/control__shape_8hpp.html#a089a8995877925916f7383f8b51199db":[1,0,0,1,1049],
-"d9/d6d/control__shape_8hpp.html#a1ab05ac223439db56fb691d1e198cf3f":[1,0,0,1,1050],
-"d9/d6d/control__shape_8hpp.html#a2d01876965c239acf2cfcf37fe4c7319":[1,0,0,1,735],
-"d9/d6d/control__shape_8hpp.html#a323c075dd1c9ca22b2e7b22ec40e288c":[1,0,0,1,736],
-"d9/d6d/control__shape_8hpp.html#a9f63926cb9563f34634e2e1055d1a3a6":[1,0,0,1,1051]
+"d9/d6d/control__shape_8hpp.html#a089a8995877925916f7383f8b51199db":[1,0,0,1,1049]
 };

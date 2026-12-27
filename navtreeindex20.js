@@ -1,5 +1,7 @@
 var NAVTREEINDEX20 =
 {
+"d4/dc4/quantity__equation_8hpp_source.html":[4,0,0,2,1],
+"d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html":[3,0,0,11,5],
 "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html#a39f31b62756c4daacd3f2e77a76222d2":[3,0,0,11,5,6],
 "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html#a7513e6ef686d68eaf955f7a468c53a06":[3,0,0,11,5,2],
 "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html#a756682651761cdd8c39b81a3ee871cf0":[3,0,0,11,5,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX20 =
 "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#aa6207e8e5cdc3bbb3ae3c25293f449ca":[3,0,0,30,2,54,10],
 "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab3d7f37afac0ffe20cf23a72018044d5":[1,0,0,1,0,51,15],
 "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab3d7f37afac0ffe20cf23a72018044d5":[3,0,0,30,2,54,15],
-"d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab9db0ae784c1f0fdf045884dd6205c68":[1,0,0,1,0,51,6],
-"d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab9db0ae784c1f0fdf045884dd6205c68":[3,0,0,30,2,54,6],
-"d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#abcd463b12f6eabf7c1509d1080d6eb64":[1,0,0,1,0,51,1]
+"d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab9db0ae784c1f0fdf045884dd6205c68":[1,0,0,1,0,51,6]
 };
