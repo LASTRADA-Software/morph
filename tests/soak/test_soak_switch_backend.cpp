@@ -132,8 +132,9 @@ TEST_CASE("soak: switchBackend churn between LocalBackend and SimulatedRemoteBac
         }
 
         if (cycle % 2 == 0) {
-            currentServer.reset();  // drop the previous remote server, if any
             bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(poolLocal));
+            // After the switch, which still gives the model back to the server it leaves.
+            currentServer.reset();
         } else {
             // A fresh RemoteServer per remote cycle: this deliberately avoids
             // accumulating orphaned registrations on one long-lived server,
