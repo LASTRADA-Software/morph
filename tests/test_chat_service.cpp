@@ -2037,16 +2037,17 @@ namespace {
 // Streams its answer in pieces of one letter before it returns.
 class LetterProvider final : public chat::IProvider {
 public:
-    static constexpr std::size_t kLetters = 20'000;
+    // Fewer where each costs that many times more; the readers copy the whole answer at every read.
+    std::size_t const letters = 20'000 / static_cast<std::size_t>(morph::testing::timeoutScale());
     struct Call final : chat::IProviderCall {
         void cancel() override {}
     };
     [[nodiscard]] std::shared_ptr<chat::IProviderCall> stream(chat::Request /*request*/,
                                                               chat::ProviderSink sink) override {
-        for (std::size_t sent = 0; sent < kLetters; ++sent) {
+        for (std::size_t sent = 0; sent < letters; ++sent) {
             sink.text("a");
         }
-        sink.done(chat::Response{.text = std::string(kLetters, 'a'), .calls = {}, .opaque = {}});
+        sink.done(chat::Response{.text = std::string(letters, 'a'), .calls = {}, .opaque = {}});
         return std::make_shared<Call>();
     }
 };
@@ -2059,7 +2060,7 @@ TEST_CASE("chat: a state read while an answer streams holds exactly the pieces i
     Rig rig{{}, true, std::make_shared<LetterProvider>()};
     auto const cid = rig.gui();
     std::uint64_t const turn = rig.start(Rig::turnOn(rig.instance(cid), "Spell it"), cid);
-    // The moment between a piece and its number is short. Several readers that ask the service without a pause are
+    // The moment between a piece and its number is short. Several readers that keep asking the service are
     // waiting for its lock at nearly every one, so a read lands there.
     std::atomic<std::size_t> apart{0};
     std::atomic<std::size_t> streaming{0};
@@ -2087,6 +2088,8 @@ TEST_CASE("chat: a state read while an answer streams holds exactly the pieces i
                     }
                     ++streaming;
                     apart += state->text.size() == state->seq ? 0U : 1U;
+                    // Readers that never let go starve the answer where one thread runs at a time (memcheck).
+                    std::this_thread::yield();
                 }
             });
         }

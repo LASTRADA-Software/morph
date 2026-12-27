@@ -136,6 +136,11 @@ jobs:
         # case that hung is the one after the last duration line, in the order
         # `<binary> --list-tests --order rand --rng-seed <seed>` prints for the
         # seed at the top of that suite's output.
+        #
+        # A third field splits a suite into that many shards, which run side by
+        # side, each with the whole budget. They share one seed: a shard is a slice
+        # of the shuffled order, so with a seed each, some cases would run twice and
+        # others never. Each line of a shard's output starts with its number.
         run: |
           status=0
           for entry in \
@@ -144,44 +149,57 @@ jobs:
             tests/morph_forms_tests:10 \
             tests/morph_ui_document_tests:80 \
             tests/morph_ui_shell_tests:20 \
-            tests/morph_ui_table_tests:40 \
+            tests/morph_ui_table_tests:40:4 \
             tests/net/morph_net_tests:60 \
             tests/offline_sqlite/morph_offline_sqlite_tests:10; do
-            suite="${entry%%:*}"
-            budget="${entry##*:}"
+            IFS=: read -r suite budget shards <<<"$entry"
+            shards="${shards:-1}"
             binary="build/gcc-debug/$suite"
             if [ ! -x "$binary" ]; then
               echo "::error::expected Valgrind suite $binary was not built"
               exit 1
             fi
-            echo "── memcheck: $suite (budget ${budget} min) ──"
+            echo "── memcheck: $suite (budget ${budget} min, shards: $shards) ──"
             EXTRA_ARGS=()
             if [ "$suite" = "tests/morph_core_tests" ]; then
               # [registration-phase] forks a child that exits holding the parent's
               # heap; under memcheck the child reports it as leaked and exits 1.
               EXTRA_ARGS=("~[oom-injector]" "~[issue108]" "~[registration-phase]")
             fi
+            seed=$(( (RANDOM << 15) + RANDOM + 1 ))
             started=$SECONDS
-            rc=0
-            timeout --kill-after=60s "${budget}m" \
-              stdbuf -oL -eL \
-              valgrind \
-                --tool=memcheck \
-                --leak-check=full \
-                --show-leak-kinds=definite,indirect \
-                --errors-for-leak-kinds=definite,indirect \
-                --error-exitcode=1 \
-                --suppressions=cmake/valgrind.supp \
-                "$binary" --durations yes "${EXTRA_ARGS[@]}" || rc=$?
-            elapsed=$(( (SECONDS - started) / 60 ))
-            if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-              echo "::error::$suite exceeded its ${budget} min memcheck budget; the case after its last duration line did not finish"
-              status=1
-            elif [ "$rc" -ne 0 ]; then
-              echo "::error::$suite failed under memcheck (exit $rc)"
-              status=1
-            fi
-            echo "── memcheck: $suite took ${elapsed} min (budget ${budget} min, exit $rc) ──"
+            pids=()
+            for ((shard = 0; shard < shards; ++shard)); do
+              (
+                set -o pipefail
+                timeout --kill-after=60s "${budget}m" \
+                  stdbuf -oL -eL \
+                  valgrind \
+                    --tool=memcheck \
+                    --leak-check=full \
+                    --show-leak-kinds=definite,indirect \
+                    --errors-for-leak-kinds=definite,indirect \
+                    --error-exitcode=1 \
+                    --suppressions=cmake/valgrind.supp \
+                    "$binary" --durations yes --order rand --rng-seed "$seed" \
+                      --shard-count "$shards" --shard-index "$shard" "${EXTRA_ARGS[@]}" 2>&1 \
+                  | sed -u "s/^/[$shard] /"
+              ) &
+              pids+=("$!")
+            done
+            for shard in "${!pids[@]}"; do
+              rc=0
+              wait "${pids[$shard]}" || rc=$?
+              elapsed=$(( (SECONDS - started) / 60 ))
+              if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+                echo "::error::$suite shard $shard exceeded its ${budget} min memcheck budget; the case after its last duration line did not finish"
+                status=1
+              elif [ "$rc" -ne 0 ]; then
+                echo "::error::$suite shard $shard failed under memcheck (exit $rc)"
+                status=1
+              fi
+              echo "── memcheck: $suite shard $shard took up to ${elapsed} min (budget ${budget} min, exit $rc) ──"
+            done
           done
           exit "$status"
 

@@ -163,7 +163,8 @@ bool matchesChord(std::string_view chord, ::core::tui::KeyEvent const& key) noex
         {KeyCode::KpInsert, KeyCode::Insert},
         {KeyCode::KpDelete, KeyCode::Delete},
     }};
-    auto const* const found = std::ranges::find(kKeypad, key.key, &std::pair<KeyCode, KeyCode>::first);
+    // NOLINTNEXTLINE(readability-qualified-auto): an array iterator is a pointer on some standard libraries only.
+    auto const found = std::ranges::find(kKeypad, key.key, &std::pair<KeyCode, KeyCode>::first);
     if (found != kKeypad.end()) {
         key.key = found->second;
     }
