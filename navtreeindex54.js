@@ -1,5 +1,11 @@
 var NAVTREEINDEX54 =
 {
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html":[1,0,0,1,511],
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html":[3,0,0,30,512],
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#a09b650b25657a5697f28c242d718c255":[1,0,0,1,511,2],
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#a09b650b25657a5697f28c242d718c255":[3,0,0,30,512,2],
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#abee07f739db75df68ce3c948fe55e57b":[1,0,0,1,511,1],
+"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#abee07f739db75df68ce3c948fe55e57b":[3,0,0,30,512,1],
 "dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#ac210ebf0c8220780fcb40cf497dc0c42":[1,0,0,1,511,0],
 "dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#ac210ebf0c8220780fcb40cf497dc0c42":[3,0,0,30,512,0],
 "dc/d53/structmorph_1_1forms_1_1CollectionViewOptions.html":[3,0,0,10,15],
@@ -243,11 +249,5 @@ var NAVTREEINDEX54 =
 "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a2868844e83d88fb26e56b39334ffde10":[1,0,0,1,0,35,1],
 "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a2868844e83d88fb26e56b39334ffde10":[3,0,0,30,2,38,1],
 "dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a2b16ba19a9be976292c34f9b69e63506":[1,0,0,1,0,35,0],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a2b16ba19a9be976292c34f9b69e63506":[3,0,0,30,2,38,0],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a9530566f0c695f667be59ec06fea3132":[1,0,0,1,0,35,2],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a9530566f0c695f667be59ec06fea3132":[3,0,0,30,2,38,2],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#ac4b8beaa57089e75cda8f0d47b444acb":[1,0,0,1,0,35,3],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#ac4b8beaa57089e75cda8f0d47b444acb":[3,0,0,30,2,38,3],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#ace077d1fb282fe9f40e7de62cdb4ebc5":[1,0,0,1,0,35,4],
-"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#ace077d1fb282fe9f40e7de62cdb4ebc5":[3,0,0,30,2,38,4]
+"dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html#a2b16ba19a9be976292c34f9b69e63506":[3,0,0,30,2,38,0]
 };

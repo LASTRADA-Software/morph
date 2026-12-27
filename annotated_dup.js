@@ -947,6 +947,9 @@ var annotated_dup =
           [ "ConformanceProbe", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe" ],
           [ "MemoryHistory", "d8/de9/classmorph_1_1ui_1_1testing_1_1MemoryHistory.html", "d8/de9/classmorph_1_1ui_1_1testing_1_1MemoryHistory" ],
           [ "RecordingBackend", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend" ],
+          [ "WalkCase", "de/d40/structmorph_1_1ui_1_1testing_1_1WalkCase.html", "de/d40/structmorph_1_1ui_1_1testing_1_1WalkCase" ],
+          [ "WalkGap", "dc/db4/structmorph_1_1ui_1_1testing_1_1WalkGap.html", "dc/db4/structmorph_1_1ui_1_1testing_1_1WalkGap" ],
+          [ "WalkProbe", "df/d78/classmorph_1_1ui_1_1testing_1_1WalkProbe.html", "df/d78/classmorph_1_1ui_1_1testing_1_1WalkProbe" ],
           [ "WidgetBounds", "d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html", "d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds" ]
         ] ],
         [ "AccentedCell", "db/de4/structmorph_1_1ui_1_1AccentedCell.html", "db/de4/structmorph_1_1ui_1_1AccentedCell" ],

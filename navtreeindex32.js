@@ -1,5 +1,9 @@
 var NAVTREEINDEX32 =
 {
+"d7/d25/structmorph_1_1ui_1_1TableOptions.html#adb2e113e3eafbfd991f2e43a48588c06":[3,0,0,30,449,16],
+"d7/d25/structmorph_1_1ui_1_1TableOptions.html#adcd6f6dd1b98f575376ee5b6cabb8dc6":[1,0,0,1,448,3],
+"d7/d25/structmorph_1_1ui_1_1TableOptions.html#adcd6f6dd1b98f575376ee5b6cabb8dc6":[3,0,0,30,449,3],
+"d7/d25/structmorph_1_1ui_1_1TableOptions.html#adff212bb27017abb46102bdbf8eb26f2":[1,0,0,1,448,19],
 "d7/d25/structmorph_1_1ui_1_1TableOptions.html#adff212bb27017abb46102bdbf8eb26f2":[3,0,0,30,449,19],
 "d7/d25/structmorph_1_1ui_1_1TableOptions.html#ae12897ec258c84773c9574143762a991":[1,0,0,1,448,21],
 "d7/d25/structmorph_1_1ui_1_1TableOptions.html#ae12897ec258c84773c9574143762a991":[3,0,0,30,449,21],
@@ -245,9 +249,5 @@ var NAVTREEINDEX32 =
 "d7/d4a/datetime_8hpp.html":[4,0,0,16,0],
 "d7/d4a/datetime_8hpp_source.html":[4,0,0,16,0],
 "d7/d4a/handler__submitter_8hpp.html":[4,0,0,3,1,8],
-"d7/d4a/handler__submitter_8hpp_source.html":[4,0,0,3,1,8],
-"d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html":[3,0,0,34,12],
-"d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html#a67bb15ea346eadbfc39539741c2ed8c5":[3,0,0,34,12,0],
-"d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html":[3,0,0,30,1,0,0],
-"d7/d53/structmorph_1_1ui_1_1chat_1_1detail_1_1ConfigOpts.html#acf6d99de1b5d60af4d37ad417d5ccdf3":[3,0,0,30,1,0,0,0]
+"d7/d4a/handler__submitter_8hpp_source.html":[4,0,0,3,1,8]
 };

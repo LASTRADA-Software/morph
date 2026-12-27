@@ -125,6 +125,15 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/d46/classmo
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>&gt;</code></p>
+<div class="dynheader">
+Inheritance diagram for morph::ui::testing::ConformanceProbe:</div>
+<div class="dyncontent">
+ <div class="center">
+  <img src="../../d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.png" usemap="#morph_3A_3Aui_3A_3Atesting_3A_3AConformanceProbe_map" alt=""/>
+  <map id="morph_3A_3Aui_3A_3Atesting_3A_3AConformanceProbe_map" name="morph_3A_3Aui_3A_3Atesting_3A_3AConformanceProbe_map">
+<area href="../../df/d78/classmorph_1_1ui_1_1testing_1_1WalkProbe.html" title="A ConformanceProbe of a front end that draws and takes keys, with the input a walk uses." alt="morph::ui::testing::WalkProbe" shape="rect" coords="0,56,221,80"/>
+  </map>
+</div></div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
@@ -213,6 +222,8 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 <tr class="memdesc:accd5c0d288356894981995a3336bf7e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Presses a column group's filter button in the group row, as a user would.  <br /></td></tr>
 <tr class="memitem:a2cc313b2e8fc271e60e0dab0085b4bc0" id="r_a2cc313b2e8fc271e60e0dab0085b4bc0"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2cc313b2e8fc271e60e0dab0085b4bc0">clipboardText</a> ()</td></tr>
 <tr class="memdesc:a2cc313b2e8fc271e60e0dab0085b4bc0"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the backend's <span class="tt"><a class="el" href="../../d7/de8/table__config_8hpp.html#a5b817204c4def7a81026d8d9ec4b7c60" title="Writes rows as clipboard text.">copyText</a></span> last put on the clipboard, read back from where it wrote it.  <br /></td></tr>
+<tr class="memitem:a145dafdbdf1946d4f2cd8f7a0128708f" id="r_a145dafdbdf1946d4f2cd8f7a0128708f"><td class="memItemLeft">virtual std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a145dafdbdf1946d4f2cd8f7a0128708f">highlightedRow</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;table)</td></tr>
+<tr class="memdesc:a145dafdbdf1946d4f2cd8f7a0128708f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row a table shows as the one a linked view highlights (<span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#abaeb8e6c0a70924bc3ac12505ca5be46" title="Marks one row as the one a linked view highlights, or none; neither selection nor focus.">TableWidget::setHighlightedRow</a></span>), read from its mark, which is neither the selection's nor the focus's.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How the conformance cases read and drive one backend under test. </p>
@@ -1605,6 +1616,42 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The text; empty before any, or when the probe reads none. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00326">326</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a145dafdbdf1946d4f2cd8f7a0128708f" name="a145dafdbdf1946d4f2cd8f7a0128708f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a145dafdbdf1946d4f2cd8f7a0128708f">&#9670;&#160;</a></span>highlightedRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::optional&lt; std::size_t &gt; morph::ui::testing::ConformanceProbe::highlightedRow </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The row a table shows as the one a linked view highlights (<span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#abaeb8e6c0a70924bc3ac12505ca5be46" title="Marks one row as the one a linked view highlights, or none; neither selection nor focus.">TableWidget::setHighlightedRow</a></span>), read from its mark, which is neither the selection's nor the focus's. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The row's position; none when no row carries the mark, or when the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00332">332</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>

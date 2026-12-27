@@ -1364,7 +1364,9 @@ var hierarchy =
     [ "morph::ui::TableViews", "d4/d5e/classmorph_1_1ui_1_1TableViews.html", null ],
     [ "morph::ui::Tabs", "d0/d49/structmorph_1_1ui_1_1Tabs.html", null ],
     [ "morph::ui::testing::ConformanceCase", "db/dbc/structmorph_1_1ui_1_1testing_1_1ConformanceCase.html", null ],
-    [ "morph::ui::testing::ConformanceProbe", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html", null ],
+    [ "morph::ui::testing::ConformanceProbe", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html", [
+      [ "morph::ui::testing::WalkProbe", "df/d78/classmorph_1_1ui_1_1testing_1_1WalkProbe.html", null ]
+    ] ],
     [ "morph::ui::testing::detail::Callbacks", "dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html", null ],
     [ "morph::ui::testing::detail::Checks", "d0/d7d/classmorph_1_1ui_1_1testing_1_1detail_1_1Checks.html", null ],
     [ "morph::ui::testing::detail::Entry", "db/d76/structmorph_1_1ui_1_1testing_1_1detail_1_1Entry.html", null ],
@@ -1384,6 +1386,8 @@ var hierarchy =
     [ "morph::ui::testing::detail::RecordStore", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html", null ],
     [ "morph::ui::testing::detail::SelectionReport", "d9/d21/structmorph_1_1ui_1_1testing_1_1detail_1_1SelectionReport.html", null ],
     [ "morph::ui::testing::detail::WrappingRow", "d9/d86/structmorph_1_1ui_1_1testing_1_1detail_1_1WrappingRow.html", null ],
+    [ "morph::ui::testing::WalkCase", "de/d40/structmorph_1_1ui_1_1testing_1_1WalkCase.html", null ],
+    [ "morph::ui::testing::WalkGap", "dc/db4/structmorph_1_1ui_1_1testing_1_1WalkGap.html", null ],
     [ "morph::ui::testing::WidgetBounds", "d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html", null ],
     [ "morph::ui::Text", "dd/dfe/structmorph_1_1ui_1_1Text.html", null ],
     [ "morph::ui::TextInput", "d3/dbc/structmorph_1_1ui_1_1TextInput.html", null ],

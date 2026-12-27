@@ -37,5 +37,6 @@ var classmorph_1_1ui_1_1testing_1_1ConformanceProbe =
     [ "headerDescription", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#abbfa5986bb6823f46702436d978e473c", null ],
     [ "pressFilter", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a394ab815bc824bde5240568c0a9c6d5f", null ],
     [ "pressGroupFilter", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#accd5c0d288356894981995a3336bf7e9", null ],
-    [ "clipboardText", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a2cc313b2e8fc271e60e0dab0085b4bc0", null ]
+    [ "clipboardText", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a2cc313b2e8fc271e60e0dab0085b4bc0", null ],
+    [ "highlightedRow", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a145dafdbdf1946d4f2cd8f7a0128708f", null ]
 ];

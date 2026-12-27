@@ -205,6 +205,10 @@ var backend__conformance_8hpp =
     [ "morph::ui::testing::detail::groupFilterButtonReportsGroup", "d8/d3e/backend__conformance_8hpp.html#a37c5a539a71bbf616eabdaec2c983984", null ],
     [ "morph::ui::testing::detail::ctrlCReportsCopy", "d8/d3e/backend__conformance_8hpp.html#a8ca707afcd1d63fdfcb778e2f21ef1a8", null ],
     [ "morph::ui::testing::detail::copyTextReachesClipboard", "d8/d3e/backend__conformance_8hpp.html#aba408751f8188017d84b0675f5ee7c3c", null ],
+    [ "morph::ui::testing::detail::highlightMarksItsRow", "d8/d3e/backend__conformance_8hpp.html#a169e59ad9c2040ea8f0b4176c856105b", null ],
+    [ "morph::ui::testing::detail::headerShowsItsUnit", "d8/d3e/backend__conformance_8hpp.html#a6ae325eb5c42122757a2ab937e85bde0", null ],
+    [ "morph::ui::testing::detail::rangeWithoutAnchorStartsAtCurrent", "d8/d3e/backend__conformance_8hpp.html#a5c78c5cc7a3510a696d0fe4dc7a1563f", null ],
+    [ "morph::ui::testing::detail::readOnlyControlsTakeNoChange", "d8/d3e/backend__conformance_8hpp.html#adec5cdc12c756361e868e5600b999e47", null ],
     [ "morph::ui::testing::spotlightConformanceCases", "d8/d3e/backend__conformance_8hpp.html#a9af71d53ec8ba762ed204ded1ffdc171", null ],
     [ "morph::ui::testing::layoutConformanceCases", "d8/d3e/backend__conformance_8hpp.html#aecf398a21dce6aeb7feecf89f6d25313", null ],
     [ "morph::ui::testing::conformanceCases", "d8/d3e/backend__conformance_8hpp.html#a40f3611811880916195ad1becfbe3d46", null ]

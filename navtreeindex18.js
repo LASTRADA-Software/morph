@@ -1,5 +1,6 @@
 var NAVTREEINDEX18 =
 {
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html":[1,0,0,1,265],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html":[3,0,0,30,266],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[1,0,0,1,265,4],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[3,0,0,30,266,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX18 =
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a27c2e5d6de62e8097a5b58f0feaf657d":[1,0,0,1,193,13],
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a27c2e5d6de62e8097a5b58f0feaf657d":[3,0,0,30,194,13],
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a2e1ea7667ed599e47d0557feca435281":[1,0,0,1,193,24],
-"d4/da4/classmorph_1_1ui_1_1GridController.html#a2e1ea7667ed599e47d0557feca435281":[3,0,0,30,194,24],
-"d4/da4/classmorph_1_1ui_1_1GridController.html#a30e934ac76c46629c885362461bd3e05":[1,0,0,1,193,21]
+"d4/da4/classmorph_1_1ui_1_1GridController.html#a2e1ea7667ed599e47d0557feca435281":[3,0,0,30,194,24]
 };

@@ -1,16 +1,10 @@
 var searchData=
 [
-  ['rational_2ehpp_0',['rational.hpp',['../d1/de8/rational_8hpp.html',1,'']]],
-  ['record_5finfo_2ehpp_1',['record_info.hpp',['../d9/d3d/record__info_8hpp.html',1,'']]],
-  ['record_5fname_2ehpp_2',['record_name.hpp',['../de/d6f/record__name_8hpp.html',1,'']]],
-  ['recording_5fbackend_2ehpp_3',['recording_backend.hpp',['../de/dd9/recording__backend_8hpp.html',1,'']]],
-  ['records_2ehpp_4',['records.hpp',['../da/d6a/records_8hpp.html',1,'']]],
-  ['reflected_5fmember_2ehpp_5',['reflected_member.hpp',['../df/d31/reflected__member_8hpp.html',1,'']]],
-  ['reply_5frouter_2ehpp_6',['reply_router.hpp',['../d6/d41/reply__router_8hpp.html',1,'']]],
-  ['result_5fwalker_2ehpp_7',['result_walker.hpp',['../dc/d7e/result__walker_8hpp.html',1,'']]],
-  ['route_2ehpp_8',['route.hpp',['../d4/d2f/route_8hpp.html',1,'']]],
-  ['route_5fhistory_2ehpp_9',['route_history.hpp',['../de/df5/route__history_8hpp.html',1,'']]],
-  ['row_5fselection_2ehpp_10',['row_selection.hpp',['../da/dcb/row__selection_8hpp.html',1,'']]],
-  ['rules_2ehpp_11',['rules.hpp',['../d8/d26/rules_8hpp.html',1,'']]],
-  ['runtime_2ehpp_12',['runtime.hpp',['../dc/d29/reactive_2runtime_8hpp.html',1,'(Global Namespace)'],['../d3/dab/table_2runtime_8hpp.html',1,'(Global Namespace)']]]
+  ['qt_5fchat_5fprovider_2ehpp_0',['qt_chat_provider.hpp',['../db/d99/qt__chat__provider_8hpp.html',1,'']]],
+  ['qt_5fdictation_5frecorder_2ehpp_1',['qt_dictation_recorder.hpp',['../d8/db0/qt__dictation__recorder_8hpp.html',1,'']]],
+  ['qt_5ftranscriber_2ehpp_2',['qt_transcriber.hpp',['../de/d01/qt__transcriber_8hpp.html',1,'']]],
+  ['quantity_2ehpp_3',['quantity.hpp',['../d9/db8/quantity_8hpp.html',1,'']]],
+  ['quantity_5fequation_2ehpp_4',['quantity_equation.hpp',['../d4/dc4/quantity__equation_8hpp.html',1,'']]],
+  ['query_2ehpp_5',['query.hpp',['../dd/def/query_8hpp.html',1,'']]],
+  ['queueing_5fdispatcher_2ehpp_6',['queueing_dispatcher.hpp',['../d2/de0/queueing__dispatcher_8hpp.html',1,'']]]
 ];

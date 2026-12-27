@@ -1,5 +1,6 @@
 var NAVTREEINDEX11 =
 {
+"d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae6635d93f25642243172619b28b2f639":[1,0,0,1,133,1],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae6635d93f25642243172619b28b2f639":[3,0,0,30,134,1],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae697662e9219ceaff1c9c9eddb09cd58":[1,0,0,1,133,2],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html#ae697662e9219ceaff1c9c9eddb09cd58":[3,0,0,30,134,2],
@@ -248,6 +249,5 @@ var NAVTREEINDEX11 =
 "d2/dfa/structmorph_1_1ui_1_1author_1_1StepperStep.html#afd629f6cba6d8d7e5e251329dbac08a2":[3,0,0,30,0,72,1],
 "d2/dfd/observability_8hpp_source.html":[4,0,0,1,22],
 "d2/dfe/client_8hpp.html":[4,0,0,15,0,0],
-"d2/dfe/client_8hpp_source.html":[4,0,0,15,0,0],
-"d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html":[1,0,0,1,0,15]
+"d2/dfe/client_8hpp_source.html":[4,0,0,15,0,0]
 };

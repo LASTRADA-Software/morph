@@ -1,5 +1,9 @@
 var NAVTREEINDEX53 =
 {
+"dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#ac26667f3f6975cceae3c78e95650e968":[1,0,0,1,462,2],
+"dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#ac26667f3f6975cceae3c78e95650e968":[3,0,0,30,463,2],
+"dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#af526bc2873851785e9b99f625c3ec4bd":[1,0,0,1,462,0],
+"dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#af526bc2873851785e9b99f625c3ec4bd":[3,0,0,30,463,0],
 "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html":[1,0,0,1,0,9],
 "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html":[3,0,0,30,2,12],
 "dc/d02/structmorph_1_1ui_1_1detail_1_1ChartRawLine.html#a489a45c21ec72eda9a726abe82e792cc":[1,0,0,1,0,9,1],
@@ -123,6 +127,8 @@ var NAVTREEINDEX53 =
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aadc4722805412142568e5c58390e31b2":[3,0,0,30,3,0,43,7],
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aaef03046ca60d2c1eadcb6b6b4561463":[3,0,0,30,3,0,43,1],
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#adabcf82ab7b594434424d5904850c1ab":[3,0,0,30,3,0,43,0],
+"dc/d35/keyboard__walk_8hpp.html":[4,0,0,15,2,4],
+"dc/d35/keyboard__walk_8hpp_source.html":[4,0,0,15,2,4],
 "dc/d36/structmorph_1_1ui_1_1ShellChoiceView.html":[1,0,0,1,388],
 "dc/d36/structmorph_1_1ui_1_1ShellChoiceView.html":[3,0,0,30,389],
 "dc/d36/structmorph_1_1ui_1_1ShellChoiceView.html#a78a68d05c8da83211a15d9228f98c140":[1,0,0,1,388,2],
@@ -243,11 +249,5 @@ var NAVTREEINDEX53 =
 "dc/d50/classmorph_1_1table_1_1DateParser.html#a84855789e330092677329832b204b724":[3,0,0,26,26,2],
 "dc/d50/classmorph_1_1table_1_1DateParser.html#ade255fc468403c1312981cc9d7eec574":[3,0,0,26,26,0],
 "dc/d50/payload__schema_8hpp.html":[4,0,0,1,24],
-"dc/d50/payload__schema_8hpp_source.html":[4,0,0,1,24],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html":[1,0,0,1,511],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html":[3,0,0,30,512],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#a09b650b25657a5697f28c242d718c255":[1,0,0,1,511,2],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#a09b650b25657a5697f28c242d718c255":[3,0,0,30,512,2],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#abee07f739db75df68ce3c948fe55e57b":[1,0,0,1,511,1],
-"dc/d50/structmorph_1_1ui_1_1TypedMeasure.html#abee07f739db75df68ce3c948fe55e57b":[3,0,0,30,512,1]
+"dc/d50/payload__schema_8hpp_source.html":[4,0,0,1,24]
 };

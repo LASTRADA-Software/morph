@@ -1,5 +1,6 @@
 var NAVTREEINDEX12 =
 {
+"d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html":[1,0,0,1,0,15],
 "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html":[3,0,0,30,2,18],
 "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html#a127af8566b6e308f3dcf5ddc922a37df":[1,0,0,1,0,15,5],
 "d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html#a127af8566b6e308f3dcf5ddc922a37df":[3,0,0,30,2,18,5],
@@ -248,6 +249,5 @@ var NAVTREEINDEX12 =
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9c6a7ecff7d824913c6085ac05ac661c":[3,0,0,30,265,6],
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9e16b291ee3d1321fb13874483c95d91":[1,0,0,1,264,5],
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9e16b291ee3d1321fb13874483c95d91":[3,0,0,30,265,5],
-"d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255":[1,0,0,1,264,7],
-"d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255":[3,0,0,30,265,7]
+"d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255":[1,0,0,1,264,7]
 };
