@@ -166,8 +166,11 @@ std::vector<ui::TextSpan> elidedRunLines(std::vector<ui::TextSpan> runs, int wid
 }  // namespace
 
 void TextImpl::setSpans(std::vector<ui::TextSpan> const& spans) {
-    _text = ui::spansText(spans);
     _runs = spans;
+    for (ui::TextSpan& run : _runs) {
+        run.text = printable(run.text);
+    }
+    _text = ui::spansText(_runs);
     refresh();
 }
 

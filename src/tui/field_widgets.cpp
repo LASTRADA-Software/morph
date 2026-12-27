@@ -554,7 +554,9 @@ void TextInputImpl::paintLines(::core::tui::Canvas& canvas, int width) {
     int const height = canvas.height();
     if (width <= 0 || height <= 0 || whole <= width || _field->lineCount() <= 1) {
         _firstColumn = 0;
-        paintElidedField(*_field, *this, actionable(), canvas, _prominent, false, 0);
+        // One line is scrolled by the editor itself, within the cells the marks leave.
+        auto line = canvas.subcanvas({.x = 0, .y = 0, .width = std::max(0, width), .height = height});
+        paintElidedField(*_field, *this, actionable(), line, _prominent, false, 0);
         return;
     }
     ::core::tui::Buffer scratch{height, whole};
