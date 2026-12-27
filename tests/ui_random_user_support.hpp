@@ -89,7 +89,7 @@ public:
         mass.tooltip = "massTip";
         add("count", ColumnKind::Integer).edit = table::EditInfo{.action = "Lims_EditSpecimenCount"};
         add("label", ColumnKind::Text).edit =
-            table::EditInfo{.action = "Lims_EditSpecimenRow", .member = "label", .readonly = "lockedBy"};
+            table::EditInfo{.action = "Lims_EditSpecimenRow", .member = "label", .readonly = "frozen"};
         add("remark", ColumnKind::Text).edit =
             table::EditInfo{.action = "Lims_EditSpecimenRow", .member = "remarkText"};
         add("on", ColumnKind::Date);
@@ -98,6 +98,7 @@ public:
         add("massTone", ColumnKind::Text).shown = false;
         add("massTip", ColumnKind::Text).shown = false;
         add("lockedBy", ColumnKind::Text).shown = false;
+        add("frozen", ColumnKind::Bool).shown = false;
         d.rowLock = "lockedBy";
         d.units = {
             table::UnitInfo{
@@ -110,7 +111,7 @@ public:
         }
         d.capabilities.keys = !dice.once(8);
         d.capabilities.distinct = !dice.once(8);
-        d.capabilities.maxSortKeys = dice.once(6) ? 1 : 8;
+        _served.limits.maxSortKeys = dice.once(6) ? 1 : 8;
         auto const cap = [&dice](std::uint32_t bound) -> std::optional<std::uint32_t> {
             return dice.once(6) ? std::optional{bound} : std::nullopt;
         };
@@ -120,8 +121,9 @@ public:
         d.capabilities.maxRetained = cap(2);
         d.columns[5].filterable = !dice.once(4);
         d.columns[6].sortable = !dice.once(4);
-        _served.description = table::describe(std::move(d));
-        auto const gram = table::registryOf(_served.description).value()->find("g");
+        _served.description = std::move(d);
+        _served.services.units = table::registryOf(_served.description).value();
+        auto const gram = _served.services.units->find("g");
         REQUIRE(gram.has_value());
         for (std::int64_t row = 0; row < kRows; ++row) {
             _keys.emplace_back(row);
@@ -132,15 +134,21 @@ public:
                  table::Cell{19000 + (row * 9)}, table::Cell{row % 2 == 0},
                  table::Cell{table::Measure{.amount = math::Rational{row, math::DecimalPlaces{0}}, .unit = *gram}},
                  table::Cell{std::string{row % 4 == 0 ? "warn" : ""}},
-                 table::Cell{std::string{row % 4 == 0 ? "High" : ""}},
-                 table::Cell{std::string{row == 3 ? "ann" : ""}}});
+                 table::Cell{std::string{row % 4 == 0 ? "High" : ""}}, table::Cell{std::string{row == 3 ? "ann" : ""}},
+                 table::Cell{row == 5}});
         }
         serve();
+        // A description the engine refuses answers no query, and every use would see an empty table.
+        auto const first = page(R"({"query":{}})");
+        INFO((first ? std::string{} : first.error()));
+        REQUIRE(first.has_value());
     }
 
     /// @brief The reply to a describe request.
     /// @return The description's JSON.
-    [[nodiscard]] std::string describe() const { return glz::write_json(_served.description).value_or(""); }
+    [[nodiscard]] std::string describe() const {
+        return glz::write_json(table::servedDescription(_served).value()).value_or("");
+    }
 
     /// @brief The reply to a query.
     /// @param body The call's body, `{"query": …}`.
@@ -208,6 +216,31 @@ private:
     std::vector<std::vector<table::Cell>> _cells;
 };
 
+/// @brief Adds the actions that take or edit rows of `samples` to a harness's catalog; before the mount.
+/// @param h The harness.
+inline void addTableActions(TableHarness& h) {
+    ActionInfo info;
+    info.modelType = "Lims_SampleModel";
+    info.effects = std::vector<ActionEffect>{{.kind = "updates", .record = "Lims_SampleModel.samples"}};
+    info.records = {ActionRecordInfo{.record = "Lims_SampleModel.samples", .keyField = "key", .paths = {"rows.rows"}}};
+    addAction(h, "Lims_TagRows",
+              R"({"type":"object","properties":{)"
+              R"("rows":{"type":"object","x-selectionOf":"Lims_SampleModel.samples"}}})",
+              info);
+    addAction(h, "Lims_TagRow", R"({"type":"object","properties":{"row":{"x-rowOf":"Lims_SampleModel.samples"}}})",
+              info);
+    addAction(h, "Lims_EditSpecimenCount",
+              R"({"type":"object","x-cellEditOf":"Lims_SampleModel.samples","properties":)"
+              R"({"key":{"type":"integer"},"value":{"type":"integer","maximum":10}},"required":["key","value"]})",
+              info);
+    addAction(h, "Lims_EditSpecimenRow",
+              R"({"type":"object","x-rowEditOf":"Lims_SampleModel.samples","properties":)"
+              R"({"key":{"type":"integer"},"values":{"type":"object","properties":)"
+              R"({"label":{"type":["string","null"]},"remarkText":{"type":["string","null"]}}}},)"
+              R"("required":["key"]})",
+              info);
+}
+
 /// @brief One use of one document.
 class RandomUse {
 public:
@@ -219,27 +252,7 @@ public:
         _host.commands = {"ping"};
         _harness.backend.loadsComponents({"lims/plate", "gauge"});
         _harness.session.setPermitted(allPermitted());
-        ActionInfo info;
-        info.modelType = "Lims_SampleModel";
-        info.effects = std::vector<ActionEffect>{{.kind = "updates", .record = "Lims_SampleModel.samples"}};
-        info.records = {
-            ActionRecordInfo{.record = "Lims_SampleModel.samples", .keyField = "key", .paths = {"rows.rows"}}};
-        addAction(_harness, "Lims_TagRows",
-                  R"({"type":"object","properties":{)"
-                  R"("rows":{"type":"object","x-selectionOf":"Lims_SampleModel.samples"}}})",
-                  info);
-        addAction(_harness, "Lims_TagRow",
-                  R"({"type":"object","properties":{"row":{"x-rowOf":"Lims_SampleModel.samples"}}})", info);
-        addAction(_harness, "Lims_EditSpecimenCount",
-                  R"({"type":"object","x-cellEditOf":"Lims_SampleModel.samples","properties":)"
-                  R"({"key":{"type":"integer"},"value":{"type":"integer","maximum":10}},"required":["key","value"]})",
-                  info);
-        addAction(_harness, "Lims_EditSpecimenRow",
-                  R"({"type":"object","x-rowEditOf":"Lims_SampleModel.samples","properties":)"
-                  R"({"key":{"type":"integer"},"values":{"type":"object","properties":)"
-                  R"({"label":{"type":["string","null"]},"remarkText":{"type":["string","null"]}}}},)"
-                  R"("required":["key"]})",
-                  info);
+        addTableActions(_harness);
     }
 
     /// @brief Mounts a document and uses it.

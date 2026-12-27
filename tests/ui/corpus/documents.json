@@ -786,6 +786,7 @@
     { "name": "a head tool id used twice", "doc": { "tools": [ { "id": "q", "kind": "search", "label": "Q" }, { "id": "q", "kind": "search", "label": "R" } ] }, "at": "/tools/1/id", "reason": "is used twice" },
     { "name": "head tools on the app document", "doc": { "id": "app", "tools": [] }, "at": "/tools", "reason": "is a screen's; the app document has none" },
     { "name": "a sheet on a drawer", "doc": { "view": { "kind": "drawer", "id": "d", "sheet": true, "children": [] } }, "at": "/view/sheet", "reason": "is a dialog's; a drawer already fills the height" },
+    { "name": "a side on a dialog", "doc": { "view": { "kind": "dialog", "id": "d", "side": "end", "children": [] } }, "at": "/view/side", "reason": "`side` is a drawer's" },
     { "name": "a dismiss label without a sheet", "doc": { "view": { "kind": "dialog", "id": "d", "dismissLabel": "Cancel", "children": [] } }, "at": "/view/dismissLabel", "reason": "labels a sheet's dismiss control" },
     { "name": "a dismiss label on a drawer without a close button", "doc": { "view": { "kind": "drawer", "id": "d", "dismissLabel": "Hide", "children": [] } }, "at": "/view/dismissLabel", "reason": "labels a sheet's dismiss control or a `closeButton`" }
   ,

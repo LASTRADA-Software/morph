@@ -4563,9 +4563,13 @@ private:
         }
     }
 
-    // A dialog's `sheet`: a drawer already fills the height on a phone and takes none. A `dismissLabel` labels the
-    // dismiss control of a sheet or of a `closeButton`, so it needs one of them (a drawer has no sheet).
+    // A drawer's `side`, which a dialog has none of, and a dialog's `sheet`: a drawer already fills the height on a
+    // phone and takes none. A `dismissLabel` labels the dismiss control of a sheet or of a `closeButton`, so it needs
+    // one of them (a drawer has no sheet).
     static void checkSheet(DocNode const& node) {
+        if (node.kind == "dialog" && node.prop("side")) {
+            refuse(pointerAppend(node.path, "side"), "`side` is a drawer's; a dialog opens at no edge");
+        }
         if (node.kind == "drawer") {
             static constexpr std::array<std::string_view, 2> kSides = {"start", "end"};
             checkLiteralChoice(node, "side", kSides);
@@ -7367,6 +7371,10 @@ KindSpec const* findKind(std::string_view kind, bool part) {
     }
     return nullptr;
 }
+
+std::span<KeySpec const> commonKeys() noexcept { return kCommonKeys; }
+
+std::span<KeySpec const> fieldKeys() noexcept { return kFieldKeys; }
 
 }  // namespace detail
 

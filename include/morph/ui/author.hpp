@@ -6166,7 +6166,8 @@ struct FormOptions {
     AnyHandle key;
     /// @brief How it submits, such as `explicit`.
     std::string submit;
-    /// @brief When its errors show.
+    /// @brief When its errors show. A client does not follow it yet: it reports the key and shows a field's error as
+    ///        soon as its draft does not encode.
     std::optional<ShowErrors> showErrors;
     /// @brief The `fields` overlay.
     std::vector<FieldOverlay<Action>> fields;

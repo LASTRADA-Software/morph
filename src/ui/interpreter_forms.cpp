@@ -208,6 +208,10 @@ void ScreenCore::wireForm(ElementState& element) {
     DocNode const& node = *element.node;
     RtScope& scope = *element.scope;
     std::string const action{node.name("action")};
+    if (!node.name("showErrors").empty()) {
+        report(pointerAppend(node.path, "showErrors"),
+               "a form does not follow `showErrors`; a field shows its error as soon as its draft does not encode");
+    }
     // A form with a `schema` builds from the definition record it reads now, and keeps it while it is mounted.
     std::optional<RuntimeDefinition> definition;
     std::optional<std::string> schema;

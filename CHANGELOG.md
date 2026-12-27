@@ -11,6 +11,9 @@ API surface).
 
 ### Changed
 
+- **A `ui/1` dialog refuses `side`.** It is a drawer's key; on a dialog it was
+  accepted and changed nothing. A form's `showErrors`, which a client does not
+  follow yet, is now reported at its path.
 - **morph requires core-cpp 0.22** (was 0.21). An installed core-cpp must be
   0.22, because the package bound is minor-exact while core-cpp is 0.x.
 - **morph requires core-cpp 0.21** (was 0.7). The package bound is minor-exact
