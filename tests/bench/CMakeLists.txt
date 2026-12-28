@@ -8,7 +8,7 @@
 # labelled `bench`. They run in ci.yml's benchmark-gate job on every pull
 # request and in nightly-slow-checks.yml's benchmarks job, as `ctest -L bench`
 # on the bench preset, and in the nightly all-features job's full ctest run.
-# The relative gate, a pull request's counts against the newest nightly result,
+# The relative gate, a pull request's counts against its base commit's,
 # is scripts/bench/pr_gate.py in benchmark-gate. See docs/spec/benchmarks.md
 # ("In CI") and docs/spec/testing_strategy.md.
 
