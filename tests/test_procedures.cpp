@@ -2013,13 +2013,12 @@ TEST_CASE("an attempt that goes without ending gives back the gates and referenc
     CHECK(referencedNew->poisoned());
     CHECK_FALSE(releasedNew->poisoned());
     CHECK(host->released == std::vector<std::uint64_t>{1, 2});
-    auto const deadline = std::chrono::steady_clock::now() + 5s;
-    bool entered = false;
-    while (!entered && std::chrono::steady_clock::now() < deadline) {
-        entered = holder->actionGate().tryEnter();
-        std::this_thread::sleep_for(1ms);
-    }
-    CHECK(entered);
+    // Asked on the instance's strand, as every use of a gate is, so after the release that is queued there.
+    std::promise<bool> entered;
+    auto answer = entered.get_future();
+    host->strandsOfPool->runOnStrand({1}, [&] { entered.set_value(holder->actionGate().tryEnter()); });
+    REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+    CHECK(answer.get());
 }
 
 TEST_CASE("an account a procedure creates on a server gets the log the server provides, within its instance limit",
