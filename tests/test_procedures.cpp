@@ -593,34 +593,6 @@ inline core::async::Task<int> unpackTemporaries(ProcedureContext& context) {
 }
 // NOLINTEND(cppcoreguidelines-avoid-reference-coroutine-parameters)
 
-/// The `Index`th of a list of different model types.
-template <std::size_t Index>
-struct PtNth {};
-
-template <std::size_t>
-using PtCalcAt = PtCalc;
-
-/// Whether `acquire` takes this many models.
-template <std::size_t... Index>
-consteval bool acquiresCalcs(std::index_sequence<Index...> /*models*/) {
-    return requires(ProcedureContext& context) {
-        context.template acquire<PtCalcAt<Index>...>((static_cast<void>(Index), morph::procedure::temporary)...);
-    };
-}
-
-template <typename Handles>
-concept TupleLike = requires { std::tuple_size<Handles>::value; };
-
-/// Whether the handles of this many models are the struct's members, in order, with nothing beside them, and the
-/// struct is not one that is unpacked through `std::tuple_size`.
-template <std::size_t... Index>
-consteval bool holdsHandlesInOrder(std::index_sequence<Index...> /*models*/) {
-    using Handles = morph::procedure::AcquiredHandles<PtNth<Index>...>;
-    return std::is_aggregate_v<Handles> && !TupleLike<Handles> &&
-           sizeof(Handles) == sizeof...(Index) * sizeof(Acquired<PtCalc>) &&
-           requires { Handles{std::declval<Acquired<PtNth<Index>>>()...}; };
-}
-
 }  // namespace proc_test
 
 // NOLINTBEGIN(misc-use-internal-linkage)
@@ -1864,16 +1836,33 @@ TEST_CASE("an acquire that throws reaches the caller when its handles are unpack
     CHECK(state.use_count() == owners);
 }
 
-TEST_CASE("acquire returns a plain struct of its handles, in order, for each number of models it takes",
-          "[procedure]") {
-    // One more than the limit, and none, are refused; every number between has its struct.
-    STATIC_REQUIRE_FALSE(proc_test::acquiresCalcs(std::make_index_sequence<0>{}));
-    STATIC_REQUIRE_FALSE(proc_test::acquiresCalcs(std::make_index_sequence<morph::procedure::kMaxAcquired + 1>{}));
-    STATIC_REQUIRE([]<std::size_t... Less>(std::index_sequence<Less...>) {
-        return ((proc_test::acquiresCalcs(std::make_index_sequence<Less + 1>{}) &&
-                 proc_test::holdsHandlesInOrder(std::make_index_sequence<Less + 1>{})) &&
-                ...);
-    }(std::make_index_sequence<morph::procedure::kMaxAcquired>{}));
+TEST_CASE("acquire returns references to handles the context keeps", "[procedure]") {
+    auto const state = std::make_shared<morph::procedure::detail::State>();
+    std::weak_ptr<morph::procedure::detail::State> const watched = state;
+    using Calc = morph::procedure::Acquired<proc_test::PtCalc>;
+    std::optional<Calc> copy;
+    {
+        morph::procedure::ProcedureContext context{state};
+        auto const temporary = morph::procedure::temporary;
+        auto [first, second] =
+            core::async::syncRun(context.acquire<proc_test::PtCalc, proc_test::PtCalc>(temporary, temporary));
+        // Nothing to destroy, so a compiler that destroys a result that was never made does no harm.
+        STATIC_REQUIRE(std::is_same_v<decltype(first), Calc&>);
+        STATIC_REQUIRE(std::is_trivially_destructible_v<std::tuple<Calc&, Calc&>>);
+        // A later acquire leaves the earlier handles where they are.
+        auto const* const before = &first;
+        for (int round = 0; round < 4; ++round) {
+            static_cast<void>(core::async::syncRun(context.acquire<proc_test::PtCalc>(temporary)));
+        }
+        CHECK(before == &first);
+        auto const factor = [](proc_test::PtCalc& calc) { return calc.factor; };
+        CHECK(core::async::syncRun(first.call(factor)) + core::async::syncRun(second.call(factor)) == 4);
+        copy = first;
+    }
+    // The context's handles went with it; the test's owner and the copy are left.
+    CHECK(state.use_count() == 2);
+    copy.reset();
+    CHECK(watched.use_count() == 1);
 }
 
 TEST_CASE("an instance that arrives after the stop is given back", "[procedure]") {

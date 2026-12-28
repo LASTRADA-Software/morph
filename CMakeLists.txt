@@ -822,7 +822,6 @@ target_sources(morph
         include/morph/core/file_io_ops.hpp
         include/morph/core/model_key.hpp
         include/morph/core/model_facts.hpp
-        include/morph/core/acquired_handles.hpp
         include/morph/core/procedure.hpp
         include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp

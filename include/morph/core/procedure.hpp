@@ -20,13 +20,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "../journal/action_log.hpp"
 #include "../session/session.hpp"
-#include "acquired_handles.hpp"
 #include "coroutine.hpp"
 #include "detail/action_guard_core.hpp"
 #include "detail/procedure_host.hpp"
@@ -888,24 +888,27 @@ public:
     /// New gates are taken one at a time in ascending gate-key order. One above every gate held is waited for, up to
     /// the acquire timeout; one below a held gate is taken only if it is free now. An instance already held is
     /// returned again and takes nothing.
-    /// @tparam Models The model types, one per key: from one to `kMaxAcquired`.
+    ///
+    /// The context keeps the handles and returns references to them, so `auto [first, second] = co_await
+    /// context.acquire<A, B>(...)` names the context's own handles, which are valid as long as it is. A copy of a
+    /// handle may outlive it.
+    /// @tparam Models The model types, one per key.
     /// @param keys The keys: `temporary` for a stateless model, the primary key for a keyed one.
-    /// @return One handle per key, in order: `auto [first, second] = co_await context.acquire<A, B>(...)`.
+    /// @return A reference to one handle per key, in order.
     /// @throws ProcedureLimitError if the attempt would hold more than `kMaxAcquired` instances; nothing is taken.
     /// @throws ProcedureBusyError if a gate was not granted within the acquire timeout.
     /// @throws ProcedureConflictError if a gate below a held one was not free.
     /// @throws core::async::OperationCancelled on a stop.
     /// @throws std::logic_error after the commit point or after the procedure ended.
     template <typename... Models>
-        requires(sizeof...(Models) > 0 &&
-                 sizeof...(Models) <= kMaxAcquired)::core::async::Task<AcquiredHandles<Models...>>
-    acquire(AcquireKey<Models>... keys) {
+    ::core::async::Task<std::tuple<Acquired<Models>&...>> acquire(AcquireKey<Models>... keys) {
+        static_assert(sizeof...(Models) > 0, "acquire names at least one model");
         auto state = _state;
         std::vector<detail::Request> requests;
         requests.reserve(sizeof...(Models));
         (requests.push_back(detail::requestFor<Models>(keys)), ...);
         auto leases = co_await detail::acquireAll(state, std::move(requests));
-        co_return handles<Models...>(state, leases, std::index_sequence_for<Models...>{});
+        co_return keep<Models...>(state, leases, std::index_sequence_for<Models...>{});
     }
 
     /// @brief Marks the commit point: runs @p commit, during which the phase is `Committing`, and sets `Committed`
@@ -933,14 +936,21 @@ public:
     [[nodiscard]] std::string_view id() const noexcept { return _state->id; }
 
 private:
+    // References, not the handles themselves: when the `co_await` of `auto [first, second] = co_await acquire(...)`
+    // throws, the code gcc 15 makes destroys the tuple although it was never made. Destroying a tuple of references
+    // does nothing.
     template <typename... Models, std::size_t... Index>
-    static AcquiredHandles<Models...> handles(std::shared_ptr<detail::State> const& state,
-                                              std::vector<detail::Lease*> const& leases,
-                                              std::index_sequence<Index...> /*indices*/) {
-        return AcquiredHandles<Models...>{Acquired<Models>{state, leases[Index]}...};
+    std::tuple<Acquired<Models>&...> keep(std::shared_ptr<detail::State> const& state,
+                                          std::vector<detail::Lease*> const& leases,
+                                          std::index_sequence<Index...> /*indices*/) {
+        auto handles = std::make_shared<std::tuple<Acquired<Models>...>>(Acquired<Models>{state, leases[Index]}...);
+        _handles.push_back(handles);
+        return std::tie(std::get<Index>(*handles)...);
     }
 
     std::shared_ptr<detail::State> _state;
+    // What each `acquire` returned references to. Kept here and not in the state, which every handle owns.
+    std::vector<std::shared_ptr<void>> _handles;
 };
 
 namespace detail {
