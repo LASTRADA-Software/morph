@@ -318,6 +318,22 @@ struct IAuthorizer {
                                             [[maybe_unused]] std::string_view actionType) const {
         return false;
     }
+
+    /// @brief Whether the caller is an operator of an action's jobs: may see everyone's, and pause, resume, cancel,
+    ///        retry and dismiss them, and may act on the action's schedules.
+    ///
+    /// Asked on the server strand, for one action at a time, so a role may operate one module's jobs only. The
+    /// **default refuses**, for `AllowAllAuthorizer` too: who may run every action must not thereby see everyone's
+    /// jobs. Specified in `docs/spec/core/jobs.md`, "Who may do what".
+    /// @param ctx        The caller's session; its `principal` is the verified one.
+    /// @param modelType  The jobs' model type id.
+    /// @param actionType The jobs' action id.
+    /// @return `true` when the caller operates them.
+    [[nodiscard]] virtual bool operatesJobs([[maybe_unused]] const Context& ctx,
+                                            [[maybe_unused]] std::string_view modelType,
+                                            [[maybe_unused]] std::string_view actionType) const {
+        return false;
+    }
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 

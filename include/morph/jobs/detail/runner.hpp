@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <expected>
 #include <functional>
 #include <map>
 #include <memory>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "../../core/changes.hpp"
+#include "../../core/confirmation.hpp"
 #include "../../core/detail/procedure_host.hpp"
 #include "../../core/owner_strand.hpp"
 #include "../../core/registry.hpp"
@@ -24,6 +26,7 @@
 #include "../jobs_config.hpp"
 #include "../jobs_control.hpp"
 #include "../schedule.hpp"
+#include "desk.hpp"
 
 /// @file
 /// @brief The runner of a backend's jobs, and what it needs of that backend. Specified in `docs/spec/core/jobs.md`.
@@ -98,6 +101,10 @@ public:
     /// @param principal The job's principal.
     virtual void announce(::morph::effects::Changes changes, std::string const& principal) = 0;
 
+    /// @brief Tells those who may see a job or a schedule that it changed; nothing once the backend is gone.
+    /// @param notice What changed.
+    virtual void tell(Notice notice) = 0;
+
     /// @brief The text a client may see of an error the framework did not raise itself. Logs the error in full.
     /// @param error The error.
     /// @param call  The step it ended.
@@ -117,6 +124,16 @@ public:
     [[nodiscard]] virtual ::morph::table::TableRuntime const* tables() = 0;
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
+
+/// @brief What a notice changes: the row of its record, and whole the records derived from it.
+/// @param notice The notice.
+/// @return The changes; none when this process has no such record.
+[[nodiscard]] MORPH_API ::morph::effects::Changes changesOf(Notice const& notice);
+
+/// @brief What a person is asked before a job goes on whose last step may have run: `repeat` or `cancel`.
+/// @param job The job.
+/// @return The question, which is another one for another job.
+[[nodiscard]] MORPH_API ::morph::model::Question repeatQuestion(JobRecord const& job);
 
 /// @brief Runs one step on its instance's strand, behind the actions queued there.
 /// @param host The backend, which the caller holds until @p done was called.
@@ -160,6 +177,22 @@ public:
     /// @param jobId  The job.
     /// @param answer Called once, on the runner's strand.
     MORPH_API void act(Verb verb, std::string jobId, JobsControl::Answer answer);
+    /// @brief Queues a failed job again, unless its last step may have run and nobody confirmed that it be repeated.
+    /// @param jobId     The job.
+    /// @param confirmed Whether somebody did.
+    /// @param answer    Called once, on the runner's strand; with a `ConfirmationRequired` when somebody must be
+    /// asked.
+    MORPH_API void retry(std::string jobId, bool confirmed, JobsControl::Answer answer);
+    /// @brief Stores a job a client starts, created now, unless its principal has too many unfinished ones.
+    /// @param job    Its row.
+    /// @param answer Called once, on the runner's strand.
+    MORPH_API void start(JobRecord job, JobsControl::Answer answer);
+    /// @brief The jobs a query finds.
+    using Rows = std::function<void(std::expected<std::vector<JobRecord>, std::exception_ptr>)>;
+    /// @brief Reads jobs from the store.
+    /// @param query  Which.
+    /// @param answer Called once, on the runner's strand.
+    MORPH_API void list(JobQuery query, Rows answer);
 
     /// @brief `JobsControl::schedules`.
     /// @param answer Called once, on the runner's strand.
@@ -214,6 +247,11 @@ private:
     std::optional<::morph::time::DateTime> nextOf(Schedule const& schedule);
     Schedule const& declared(std::string const& scheduleId) const;
     ScheduleStatus statusOf(Schedule const& schedule);
+    void saveAndTell(JobRecord const& row, bool atOnce);
+    void tellOf(JobRecord const& row, bool atOnce);
+    void tellOf(Schedule const& schedule);
+    void quietOver(std::string const& jobId);
+    void remove(JobRecord const& row);
     void removeExpired();
     void removeSurplus(std::string const& principal);
     void sleep();
@@ -234,6 +272,8 @@ private:
     ActiveMap _active;
     // What the store holds of the schedules, read once; empty until then.
     std::optional<std::map<std::string, ScheduleState, std::less<>>> _scheduleStates;
+    // The jobs told of less than `kTellEvery` ago, and what is still to be told of them.
+    std::map<std::string, std::optional<Notice>, std::less<>> _quiet;
     bool _closing = false;
     ::morph::async::detail::TimeoutScheduler::Handle _wakeTimer{0};
     // How long to leave the store alone after it threw; 0 when it did not.

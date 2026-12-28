@@ -86,6 +86,17 @@ Registry& registry() {
     return instance;
 }
 
+ActionIds judgedAs(std::string_view modelType, std::string_view actionType) {
+    if (isStart(modelType, actionType)) {
+        for (auto const& entry : registry().all()) {
+            if (entry.options.startable && entry.actionType == actionType.substr(kStartPrefix.size())) {
+                return {.modelType = entry.modelType, .actionType = entry.actionType};
+            }
+        }
+    }
+    return {.modelType = modelType, .actionType = actionType};
+}
+
 JobRecord prepareRow(PreparedAction action, PrepareOptions options) {
     if (options.principal.empty() && !options.anonymous) {
         throw std::invalid_argument{"morph::jobs::prepare: the principal is empty and `anonymous` is not set"};

@@ -367,11 +367,24 @@ decisions. The full mechanism and the `handleInline` synchronous path are in
                                         std::string_view actionType) const { return false; }   // DEFAULT: refuse
 ```
 
-`RemoteServer` consults it before every step of a job, in place of `authorize`. `ctx.principal` is the job's, vouched
+`RemoteServer` consults it before every step of a job, in place of `authorize`, and once more when a client starts one.
+`ctx.principal` is the job's, vouched
 for by the server, and `ctx.token` is empty: a job runs with nobody connected and stores no token. The other hooks
 default to allow; this one refuses, because an authorizer that decides from a token's claims has none here and must not
 be read as having agreed. `AllowAllAuthorizer` answers `true`. See
 [jobs.md](../core/jobs.md#whose-work-it-is).
+
+## The `operatesJobs` hook — who runs everyone's jobs
+
+```cpp
+[[nodiscard]] virtual bool operatesJobs(const Context& ctx, std::string_view modelType,
+                                        std::string_view actionType) const { return false; }   // DEFAULT: nobody
+```
+
+`RemoteServer` consults it, on its strand and with the verified principal, to know whose jobs a caller of `morph.Jobs`
+may see and act on beside their own, and whom a job's change is told to. The pair names the action the job runs, so a
+role may operate one module's jobs. `AllowAllAuthorizer` keeps the default: to admit everyone to every action is not to
+hand them everyone's jobs. See [jobs.md](../core/jobs.md#who-may-do-what).
 
 ## AllowAllAuthorizer and `allowAllAuthorizer()`
 

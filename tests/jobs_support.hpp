@@ -21,6 +21,7 @@
 #include <morph/jobs/jobs_config.hpp>
 #include <morph/jobs/jobs_control.hpp>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -115,11 +116,21 @@ struct Remote {
     static constexpr bool remote = true;
 };
 
-/// Refuses the actions named in `refused`.
+/// Refuses the calls named in `refused`, and vouches for whoever a token names.
 struct RightsAuthorizer final : morph::session::IAuthorizer {
-    [[nodiscard]] bool authorize(morph::session::Context const& /*ctx*/, std::string_view /*modelType*/,
-                                 std::string_view /*actionType*/) const override {
-        return true;
+    [[nodiscard]] std::optional<std::string> authenticate(morph::session::Context const& ctx) const override {
+        return ctx.token.empty() ? std::nullopt : std::optional{ctx.token.substr(kTokenPrefix.size())};
+    }
+    [[nodiscard]] bool authorize(morph::session::Context const& /*ctx*/, std::string_view modelType,
+                                 std::string_view actionType) const override {
+        return !refused.contains(std::string{modelType} + "/" + std::string{actionType});
+    }
+    [[nodiscard]] bool operatesJobs(morph::session::Context const& ctx, std::string_view modelType,
+                                    std::string_view actionType) const override {
+        if (operatesThrows) {
+            throw std::runtime_error{"the rights are unavailable"};
+        }
+        return operators.contains(ctx.principal + ":" + std::string{modelType} + "/" + std::string{actionType});
     }
     [[nodiscard]] bool authorizeJob(morph::session::Context const& ctx, std::string_view modelType,
                                     std::string_view actionType) const override {
@@ -132,10 +143,16 @@ struct RightsAuthorizer final : morph::session::IAuthorizer {
                                          std::string_view /*ownerPrincipal*/) const override {
         return allowInstance;
     }
+    /// What a caller's token begins with; the principal follows.
+    static constexpr std::string_view kTokenPrefix = "secret-";
+    std::set<std::string> refused;
+    /// `<principal>:<model>/<action>`.
+    std::set<std::string> operators;
     mutable std::vector<morph::session::Context> asked;
     mutable std::string lastPair;
     bool allow = true;
     bool allowInstance = true;
+    bool operatesThrows = false;
 };
 
 /// The rows and the clock, which every process of a test shares.

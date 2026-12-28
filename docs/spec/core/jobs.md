@@ -9,10 +9,11 @@ declaration, so that using it does not compile:
 
 | Built | Not built |
 |---|---|
-| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change |
-| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | `File` |
-| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | The jobs list |
+| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | `File` |
+| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | The jobs list |
+| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | |
 | Schedules | |
+| `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change | |
 
 | Header | Holds |
 |---|---|
@@ -22,6 +23,7 @@ declaration, so that using it does not compile:
 | `include/morph/jobs/jobs_control.hpp` | `JobsControl` and `stepKey` |
 | `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
 | `include/morph/jobs/schedule.hpp` | `Schedule`, its triggers, and `IZoneRules` |
+| `include/morph/jobs/jobs.hpp` | `Jobs`, the model `morph.Jobs`: `Start` and its other actions, with their results |
 
 ## Contents
 
@@ -352,6 +354,11 @@ A start is refused, and stores nothing, at the first of these that fails:
 6. The principal has fewer than `maxUnfinishedPerPrincipal` unfinished jobs; otherwise `morph.jobs.tooMany` with the
    argument `limit`.
 
+A UI service that decides which actions a screen or a file upload may use judges a `Start` the same way.
+
+The start is defined in `jobs/jobs.hpp`, which a program that registers a `startable` job includes. The ids of the
+startable actions share one namespace, so a second one with an id already taken is refused at registration.
+
 An action not registered as `startable` has no `Start` action, and naming one is an unknown action. The action
 itself stays callable as before. An action that must run only as a job checks `currentOrigin()->kind == "job"` in
 its guard.
@@ -579,24 +586,29 @@ job is removed. The journal is the permanent record; the store is not.
 
 ## Following jobs
 
-`morph.Jobs` has these actions beside the `Start` ones:
+`morph.Jobs` has these actions beside the `Start` ones. The id of each is `Morph_` and its name, such as
+`Morph_ListJobs`: action ids are one namespace for a whole program, and an application may well have a `CancelJob`.
 
 | Action | Result |
 |---|---|
-| `ListJobs{state?, all, before?, limit}` | Newest first: the caller's own, or everyone's with `all`; `limit` 1 to 100 |
-| `GetJob{id}`, `GetJobResult{id}` | One `JobView`; its result |
+| `ListJobs{state?, all, before?, limit}` | Newest first: the caller's own, or those of every action the caller operates with `all`; `limit` 1 to 100, 50 by default. `next` is the `before` of the next page, absent on the last |
+| `GetJob{id}`, `GetJobResult{id}` | One `JobView`; its result, refused with `morph.jobs.unfinished` before the job ends and `morph.jobs.noResult` when it did not succeed |
 | `CancelJob`, `PauseJob`, `ResumeJob`, `RetryJob` `{id}` | The `JobView` after it |
 | `DismissJob{id}` | Removes a finished job; an unfinished one is refused with `morph.jobs.unfinished` |
 | `ListSchedules`, `RunScheduleNow`, `PauseSchedule`, `ResumeSchedule` | `ScheduleView`s with the next occurrence; the job queued; the `ScheduleView` |
 
 - **`JobView` is a record**, `Morph_Job`, keyed by `id`: the action, principal, `startedBy`, schedule, state, what was
-  requested of it, progress, attempt, when it is retried, `mayHaveRun`, its times, its error and its file.
+  requested of it, progress, attempt, when it is retried, `mayHaveRun`, whether the caller operates it, its times, its
+  error and its file. States are names, `queued` to `cancelled`, so a client that does not know one can still show it.
   `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client
   that reconnects lists its jobs and finds both the running and the finished ones.
 - **A change of a job goes only to connections that may see that job**: its principal's and those of its operators. The
   server narrows it where it re-authorises every recipient. The general `privateKeys` rule would instead make every
   other user's screen fetch again at each step of anyone's job.
-- Between two steps, a job's progress is announced at most every 500 ms. A change of state is announced at once.
+- A job's progress is announced at most every 500 ms, and the last of what was held back when that time is over. A
+  change of state is announced at once.
+- **The actions name no record they change**: the runner tells of the change, to those who may see the job, and an
+  action's own effects would tell everyone. The reads are not journaled.
 
 ## Who may do what
 
@@ -605,8 +617,8 @@ job is removed. The journal is the permanent record; the store is not.
 | See it, its result; be told of changes | Yes | Yes | `morph.jobs.notFound` |
 | Download its file | Yes | No: a file reference is for one principal | No |
 | Cancel, retry, dismiss | Yes | Yes | `morph.jobs.notFound` |
-| Pause, resume | No | Yes | No |
-| List everyone's; every schedule action | No | Yes | `morph.jobs.operatorOnly` |
+| Pause, resume | `morph.jobs.operatorOnly` | Yes | `morph.jobs.notFound` |
+| List everyone's; every schedule action | `morph.jobs.operatorOnly` | Yes | `morph.jobs.operatorOnly` |
 
 - **An operator** is whom the authorizer says, per action, so that a role may operate one module's jobs only:
 
@@ -617,7 +629,10 @@ job is removed. The journal is the permanent record; the store is not.
 
   Its default refuses, for `AllowAllAuthorizer` too. A policy that admits every signed-in user to every action must not
   thereby hand them everyone's jobs.
-- **Another principal's job answers as one that does not exist**, so an id cannot be probed.
+- **Another principal's job answers as one that does not exist**, so an id cannot be probed. So does a schedule whose
+  action an operator does not operate.
+- **When `operatesJobs` throws**, the action fails as any action does whose check threw, and a change is told only to
+  the job's principal.
 - An authorizer that decides by model type must admit `morph.Jobs` for these actions.
 - **Unauthenticated callers are one principal**, `""`, and share its jobs, as they share its files.
 - The application's own server code acts through `RemoteServer::jobs()`, which checks nothing. Its `JobsControl` has
@@ -747,7 +762,7 @@ to size a batch.
 | Limit | Value | At the edge | One past |
 |---|---|---|---|
 | `maxRunning` | 2; 1 to 64, inclusive | That many steps run | The next waits |
-| `maxUnfinishedPerPrincipal` | 20; at least 1 | The 20th start is stored | `morph.jobs.tooMany`. Counts and refuses starts only, not schedules or `prepare`d rows |
+| `maxUnfinishedPerPrincipal` | 20; at least 1 | The 20th start is stored | `morph.jobs.tooMany`. Every unfinished job of the principal counts; only a start is refused, never a schedule or a `prepare`d row |
 | `maxKeptPerPrincipal` | 200; at least 1 | 200 are kept | The oldest finished one is removed |
 | A cursor's JSON | 64 KiB, inclusive | Saved | `Failed`, `morph.jobs.cursorTooLarge` |
 | A result's JSON | 1 MiB, inclusive | Saved | `Failed`, `morph.jobs.resultTooLarge`: return a file |

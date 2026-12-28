@@ -23,6 +23,10 @@
 ///
 /// Specified in `docs/spec/core/procedures.md`, "Local and remote".
 
+namespace morph::jobs::detail {
+struct Desk;
+}  // namespace morph::jobs::detail
+
 namespace morph::procedure::detail {
 
 /// @brief One shared instance a procedure took a directory reference to.
@@ -74,6 +78,10 @@ public:
     /// @brief How long `acquire` waits for one gate.
     /// @return The backend's acquire timeout.
     [[nodiscard]] virtual std::chrono::milliseconds acquireTimeout() const = 0;
+
+    /// @brief The backend's jobs, for the actions of `morph.Jobs`.
+    /// @return The jobs, or null for a backend that runs none.
+    [[nodiscard]] virtual std::shared_ptr<::morph::jobs::detail::Desk const> jobs() const { return nullptr; }
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 

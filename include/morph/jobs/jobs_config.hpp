@@ -30,6 +30,9 @@ struct JobsConfig {
     std::shared_ptr<::morph::exec::IExecutor> storeWork;
     /// @brief The most steps that run at once, over all jobs: 1 to 64. Keep it below the number of worker threads.
     std::size_t maxRunning = 2;
+    /// @brief The most unfinished jobs a principal may have when it starts one more, at least 1. Only starts are
+    /// refused.
+    std::size_t maxUnfinishedPerPrincipal = 20;
     /// @brief The most ended jobs kept for one principal, at least 1; past it the oldest is removed.
     std::size_t maxKeptPerPrincipal = 200;
     /// @brief How often the store is asked for work nobody announced: 10 ms to 60 s.

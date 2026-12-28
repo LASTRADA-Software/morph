@@ -718,6 +718,19 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
     }
 }
 
+/// @brief The object whose fields an action's payload is: the action, unless this is specialised for one that wraps
+///        another. The codecs, the validator and the fingerprint of such an action are the traits' own.
+/// @tparam Action The action type.
+template <typename Action>
+struct ActionFields {
+    /// @brief The type whose fields they are.
+    using type = Action;
+    /// @brief The object itself.
+    /// @param action The action.
+    /// @return @p action.
+    [[nodiscard]] static constexpr Action& of(Action& action MORPH_LIFETIMEBOUND) noexcept { return action; }
+};
+
 /// @brief Whether @p action passes its validator as an execution judges it: with its derived members cleared and its
 ///        computed fields worked out from the other members (`prepareAction`).
 /// @tparam Action The action type.
@@ -726,8 +739,8 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
 /// @throws whatever a computed field's function or the validator throws.
 template <typename Action>
 [[nodiscard]] bool readyWhenPrepared(Action action) {
-    ::morph::forms::clearDerived(action);
-    ::morph::forms::recomputeAll(action);
+    ::morph::forms::clearDerived(ActionFields<Action>::of(action));
+    ::morph::forms::recomputeAll(ActionFields<Action>::of(action));
     return ActionValidator<Action>::ready(action);
 }
 
@@ -745,16 +758,17 @@ template <typename Model, typename Action>
 void prepareAction(Action& action) {
     // Runtime field values are checked only by a guard and only at an action's top level, so a carrier anywhere else,
     // or one without a guard, would reach the handler unchecked.
-    static_assert(!::morph::forms::detail::nestsDefinitionValues<Action>(),
+    using Fields = ActionFields<Action>::type;
+    static_assert(!::morph::forms::detail::nestsDefinitionValues<Fields>(),
                   "a DefinitionValues is checked only as a top-level member of an action; this action holds one "
                   "inside an optional, a container or a nested struct");
-    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() <= 1,
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Fields>() <= 1,
                   "an action carries at most one DefinitionValues member");
-    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() == 0 || DeclaresGuard<Action>,
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Fields>() == 0 || DeclaresGuard<Fields>,
                   "an action carrying DefinitionValues declares a guard that checks them: "
                   "`using guard = morph::forms::DefinitionValuesGuard;`, or a guard calling requireDefinitionValues");
-    ::morph::forms::clearDerived(action);
-    ::morph::forms::recomputeAll(action);
+    ::morph::forms::clearDerived(ActionFields<Action>::of(action));
+    ::morph::forms::recomputeAll(ActionFields<Action>::of(action));
     if (!ActionValidator<Action>::ready(action)) {
         throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
     }
@@ -823,8 +837,8 @@ Action decodeAction(std::string_view payloadJson, WireGates gates = WireGates::A
     MORPH_ZONE("decodeAction");
     auto action = ActionTraits<Action>::fromJson(payloadJson);
     if (gates == WireGates::Apply) {
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        ::morph::forms::enforceQuantityBounds(action);
+        ::morph::forms::reconcileDeclaredPrecision(ActionFields<Action>::of(action));
+        ::morph::forms::enforceQuantityBounds(ActionFields<Action>::of(action));
     }
     prepareAction<Model>(action);
     return action;
@@ -1073,7 +1087,7 @@ template <typename A>
 template <typename A>
 [[nodiscard]] inline const ActionDescription& actionDescription() {
     // Named so no name of the including translation unit's global scope hides it (MSVC C4459).
-    static const ActionDescription cachedActionDescription = buildActionDescription<A>();
+    static const ActionDescription cachedActionDescription = buildActionDescription<typename ActionFields<A>::type>();
     return cachedActionDescription;
 }
 
@@ -1206,13 +1220,14 @@ private:
     static Evaluation evaluateAction(std::string_view payloadJson) {
         MORPH_ZONE("ActionDispatcher::evaluateAction");
         auto action = ActionTraits<Action>::fromJson(payloadJson);
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        ::morph::forms::clearDerived(action);
-        ::morph::forms::recomputeAll(action);
+        auto& fields = detail::ActionFields<Action>::of(action);
+        ::morph::forms::reconcileDeclaredPrecision(fields);
+        ::morph::forms::clearDerived(fields);
+        ::morph::forms::recomputeAll(fields);
         Evaluation evaluation;
-        evaluation.errors = ::morph::forms::fieldErrors(action);
+        evaluation.errors = ::morph::forms::fieldErrors(fields);
         evaluation.ready =
-            !::morph::forms::checkQuantityBounds(action).has_value() && ActionValidator<Action>::ready(action);
+            !::morph::forms::checkQuantityBounds(fields).has_value() && ActionValidator<Action>::ready(action);
         evaluation.body = ActionTraits<Action>::toJson(action);
         return evaluation;
     }

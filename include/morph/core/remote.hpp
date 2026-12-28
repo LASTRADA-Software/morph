@@ -969,18 +969,7 @@ public:
     void fanOut(::morph::effects::Changes changes, ConnectionId caller, std::string_view callerPrincipal) {
         assert(_strand.runningHere() && "RemoteServer::fanOut runs on the server strand");
         noteOwner("RemoteServer::fanOut");
-        // Before any event is queued: a client that refetches because of the event reads what the observers left.
-        for (auto const& observer : _observers) {
-            try {
-                observer->changed(changes);
-            } catch (std::exception const& exc) {
-                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
-                                       "[fanOut] an observer failed: {}", exc.what());
-            } catch (...) {
-                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
-                                       "[fanOut] an observer failed: unknown exception");
-            }
-        }
+        tellObservers(changes);
         fanOutEvents(std::move(changes), caller, callerPrincipal);
     }
 
@@ -1035,11 +1024,53 @@ public:
     [[nodiscard]] ::morph::table::ViewCacheStats viewStats() const { return ::morph::table::viewCacheStats(*_views); }
 
 private:
+    /// @brief Tells the change observers. On the server strand.
+    /// @param changes What changed.
+    void tellObservers(::morph::effects::Changes const& changes) {
+        // Before any event is queued: a client that refetches because of the event reads what the observers left.
+        for (auto const& observer : _observers) {
+            try {
+                observer->changed(changes);
+            } catch (std::exception const& exc) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] an observer failed: {}", exc.what());
+            } catch (...) {
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] an observer failed: unknown exception");
+            }
+        }
+    }
+
+    /// @brief Which sessions a change is told to; empty: every one that may watch it.
+    using Audience = std::function<bool(::morph::session::Context const&)>;
+
+    /// @brief Tells the job's principal and its operators, and nobody else, that a job or a schedule changed. On the
+    ///        server strand.
+    /// @param notice What changed.
+    void tellOfJob(::morph::jobs::detail::Notice const& notice) {
+        try {
+            auto changes = ::morph::jobs::detail::changesOf(notice);
+            if (changes.empty()) {
+                return;
+            }
+            tellObservers(changes);
+            fanOutEvents(std::move(changes), 0, {}, [&](::morph::session::Context const& watcher) {
+                return watcher.principal == notice.principal ||
+                       _authorizer->operatesJobs(watcher, notice.kind.modelType, notice.kind.actionType);
+            });
+        } catch (std::exception const& error) {
+            ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                   "[jobs] the change of {} was not told: {}", notice.id, error.what());
+        }
+    }
+
     /// @brief `fanOut` without the observers: the events of @p changes. On the server strand.
     /// @param changes         What changed.
     /// @param caller          Connection the execute arrived on; `0` for none.
     /// @param callerPrincipal The execute's verified principal; empty when none.
-    void fanOutEvents(::morph::effects::Changes changes, ConnectionId caller, std::string_view callerPrincipal) {
+    /// @param audience        Whom the records are told to.
+    void fanOutEvents(::morph::effects::Changes changes, ConnectionId caller, std::string_view callerPrincipal,
+                      Audience const& audience = {}) {
         askTimeFactsNamedIn(changes);
         std::map<ConnectionId, FanOutShare> shares;
         for (std::size_t idx = 0; idx < changes.records.size(); ++idx) {
@@ -1062,7 +1093,7 @@ private:
         std::size_t recipients = 0;
         for (auto& [cid, share] : shares) {
             bool const dropped =
-                reauthorise(cid, share, changes.records, topics, caller, callerPrincipal, authentications);
+                reauthorise(cid, share, changes.records, topics, caller, callerPrincipal, authentications, audience);
             if (!share.records.empty() || !share.instances.empty()) {
                 auto [body, fresh] = bodies.try_emplace(std::move(share));
                 if (fresh) {
@@ -1901,12 +1932,14 @@ private:
     /// @param caller          Connection the execute arrived on; `0` for unscoped.
     /// @param callerPrincipal The execute's verified principal; empty when none was.
     /// @param asked           This fan-out's `authenticate` answers; extended in place.
+    /// @param audience        Whom the records are told to; the watch of one left out stays.
     /// @return True when any of @p cid's watches was dropped.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per kind of attachment a new principal may lose
     [[nodiscard]] bool reauthorise(ConnectionId cid, FanOutShare& share,
                                    std::vector<::morph::effects::RecordChange> const& records,
                                    std::vector<::morph::wire::InstanceTopic> const& topics, ConnectionId caller,
-                                   std::string_view callerPrincipal, Authentications& asked) {
+                                   std::string_view callerPrincipal, Authentications& asked,
+                                   Audience const& audience) {
         bool dropped = false;
         // The authorizer is host code and may throw, for a token it cannot check: that is a failed check for this
         // watch alone, so the connections after this one still get the change.
@@ -1915,10 +1948,10 @@ private:
                 return static_cast<bool>(check());
             } catch (std::exception const& exc) {
                 ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
-                                       "[fanOut] a watch's check threw; the watch is dropped: {}", exc.what());
+                                       "[fanOut] a watch's check threw and counts as failed: {}", exc.what());
             } catch (...) {
                 ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
-                                       "[fanOut] a watch's check threw; the watch is dropped: unknown exception");
+                                       "[fanOut] a watch's check threw and counts as failed: unknown exception");
             }
             return false;
         };
@@ -1943,6 +1976,9 @@ private:
             if (!passes([&] { return mayWatchRecord(watch->context, change.record); })) {
                 _watches.remove(cid, ::morph::wire::WatchBody{.records = {change.record}, .instances = {}});
                 dropped = true;
+                continue;
+            }
+            if (audience && !passes([&] { return audience(watch->context); })) {
                 continue;
             }
             // A connection may have signed in as someone else since the call was admitted, so it stands for the
@@ -2371,7 +2407,7 @@ private:
         return cachedAdmission(session, detail::AdmissionTopic::record, record, [&] {
             for (auto const& actionId : ::morph::effects::actionsHolding(record)) {
                 for (auto const& modelType : _dispatcher.modelsOf(actionId)) {
-                    if (_authorizer->authorize(session, modelType, actionId)) {
+                    if (authorizes(session, modelType, actionId)) {
                         return true;
                     }
                 }
@@ -2398,7 +2434,7 @@ private:
         }
         bool const mayRun = cachedAdmission(session, detail::AdmissionTopic::modelType, modelType, [&] {
             return std::ranges::any_of(_dispatcher.actionsOf(modelType), [&](std::string const& actionId) {
-                return _authorizer->authorize(session, modelType, actionId);
+                return authorizes(session, modelType, actionId);
             });
         });
         return mayRun && _authorizer->authorizeInstance(session, modelType, {}, 0, {});
@@ -2569,7 +2605,7 @@ private:
         }
         CancelTarget const& target = found->second;
         if (env.session.principal != target.principal ||
-            !_authorizer->authorize(env.session, target.modelType, target.actionType) ||
+            !authorizes(env.session, target.modelType, target.actionType) ||
             !_authorizer->authorizeInstance(env.session, target.modelType, target.actionType, target.modelId,
                                             target.owner)) {
             return;
@@ -2655,13 +2691,20 @@ private:
         /// @param strands Its model strands.
         /// @param timeout Its acquire timeout.
         /// @param timers  The timers its procedures wait on, which `stopTimers()` ends.
+        /// @param jobs    Its jobs; null when it runs none.
         ProcedureHost(std::weak_ptr<RemoteServer> server, std::shared_ptr<::morph::exec::detail::ModelStrands> strands,
                       std::chrono::milliseconds timeout,
-                      std::shared_ptr<::morph::procedure::detail::LazyTimeouts> timers)
+                      std::shared_ptr<::morph::procedure::detail::LazyTimeouts> timers,
+                      std::shared_ptr<::morph::jobs::detail::Runner> const& jobs)
             : _server{std::move(server)},
               _strands{std::move(strands)},
               _timeout{timeout},
-              _timeouts{std::move(timers)} {}
+              _timeouts{std::move(timers)} {
+            if (jobs) {
+                _desk = std::make_shared<::morph::jobs::detail::Desk>(
+                    ::morph::jobs::detail::Desk{.runner = jobs, .operated = operatedOn(_server)});
+            }
+        }
 
         void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
             static_cast<void>(factory);
@@ -2699,19 +2742,46 @@ private:
 
         [[nodiscard]] std::chrono::milliseconds acquireTimeout() const override { return _timeout; }
 
+        [[nodiscard]] std::shared_ptr<::morph::jobs::detail::Desk const> jobs() const override { return _desk; }
+
     private:
+        /// What asks the server's authorizer, on the server strand, which kinds of job a caller operates.
+        static decltype(::morph::jobs::detail::Desk::operated) operatedOn(std::weak_ptr<RemoteServer> const& server) {
+            return [server](::morph::session::Context caller, std::vector<::morph::jobs::JobKind> kinds,
+                            ::morph::jobs::detail::Desk::Kinds answer) {
+                auto const self = server.lock();
+                if (!self) {
+                    answer(std::unexpected(std::make_exception_ptr(::core::async::OperationCancelled{})));
+                    return;
+                }
+                self->_strand.postTask([self, caller = std::move(caller), kinds = std::move(kinds),
+                                        answer = std::move(answer)]() mutable {
+                    try {
+                        std::erase_if(kinds, [&](::morph::jobs::JobKind const& kind) {
+                            return !self->_authorizer->operatesJobs(caller, kind.modelType, kind.actionType);
+                        });
+                    } catch (...) {
+                        answer(std::unexpected(std::current_exception()));
+                        return;
+                    }
+                    answer(std::move(kinds));
+                });
+            };
+        }
+
         std::weak_ptr<RemoteServer> _server;
         std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
         std::chrono::milliseconds _timeout;
         std::shared_ptr<::morph::procedure::detail::LazyTimeouts> _timeouts;
+        std::shared_ptr<::morph::jobs::detail::Desk const> _desk;
     };
 
     /// @brief The procedures' host, made by the first Task handler that starts. On a model strand.
     /// @return The host.
     [[nodiscard]] std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedureHost() {
         std::call_once(_procedureHostOnce, [this] {
-            _procedureHost = std::make_shared<ProcedureHost>(weak_from_this(), _strands,
-                                                             _config.procedures.acquireTimeout, _procedureTimeouts);
+            _procedureHost = std::make_shared<ProcedureHost>(
+                weak_from_this(), _strands, _config.procedures.acquireTimeout, _procedureTimeouts, _jobs);
         });
         return _procedureHost;
     }
@@ -2786,6 +2856,19 @@ private:
             strand.postTask([self = std::move(self), changes = std::move(changes), principal]() mutable {
                 self->fanOut(std::move(changes), 0, principal);
             });
+        }
+
+        void tell(::morph::jobs::detail::Notice notice) override {
+            std::shared_ptr<RemoteServer> self;
+            {
+                std::scoped_lock const lock{_mtx};
+                self = _server.lock();
+            }
+            if (!self) {
+                return;
+            }
+            auto& strand = self->_strand;
+            strand.postTask([self = std::move(self), notice = std::move(notice)] { self->tellOfJob(notice); });
         }
 
         [[nodiscard]] std::string errorText(std::exception const& error,
@@ -3757,6 +3840,30 @@ private:
         }
     }
 
+    /// @brief Whether a job of @p action could run for the caller who starts it, asked as before each of its steps:
+    ///        with neither token nor answers. On the server strand.
+    /// @param caller The start's session, its principal the verified one.
+    /// @param action The action it starts.
+    /// @return Whether `authorizeJob` admits it.
+    [[nodiscard]] bool mayBeJob(::morph::session::Context const& caller, ::morph::jobs::detail::ActionIds action) {
+        ::morph::session::Context asJob;
+        asJob.principal = caller.principal;
+        asJob.locale = caller.locale;
+        asJob.metadata = caller.metadata;
+        return _authorizer->authorizeJob(asJob, action.modelType, action.actionType);
+    }
+
+    /// @brief Whether @p session may run an action; a `Start` is judged as the action it starts.
+    /// @param session    The session, its principal the verified one.
+    /// @param modelType  The model type id.
+    /// @param actionType The action id.
+    /// @return `IAuthorizer::authorize`'s answer.
+    [[nodiscard]] bool authorizes(::morph::session::Context const& session, std::string_view modelType,
+                                  std::string_view actionType) const {
+        auto const judged = ::morph::jobs::detail::judgedAs(modelType, actionType);
+        return _authorizer->authorize(session, judged.modelType, judged.actionType);
+    }
+
     // Admission: one ordered gate sequence — limits, authorize, authenticate,
     // lookup, per-instance authorize, payload completeness, in-flight
     // reservation — whose *order* is the security contract itself (see
@@ -3790,7 +3897,8 @@ private:
         // baseline before any check below can refuse the call: an execute under
         // another principal, or under none, drops the connection's watches even
         // when it is refused, and before its own fan-out when it is not.
-        auto admission = _authorizer->admit(env.session, env.modelType, env.actionType);
+        auto const judged = ::morph::jobs::detail::judgedAs(env.modelType, env.actionType);
+        auto admission = _authorizer->admit(env.session, judged.modelType, judged.actionType);
         std::string verified = admission.principal ? std::move(*admission.principal) : std::string{};
         compareWithBaseline(verified, cid);
         LimitPolicy const& limits = _config.limits;
@@ -3812,6 +3920,10 @@ private:
         // never presents an unverified principal to the model. See
         // docs/spec/security.md.
         env.session.principal = std::move(verified);
+        if (::morph::jobs::detail::isStart(env.modelType, env.actionType) && !mayBeJob(env.session, judged)) {
+            reject(::morph::observe::RefusalReason::unauthorized, ::morph::wire::kUnauthorizedMessage);
+            return;
+        }
         ::morph::exec::detail::ModelId const mid{env.modelId};
         // One lookup for the holder, its recorded owner and its hydration state
         // together: they are fields of one record.

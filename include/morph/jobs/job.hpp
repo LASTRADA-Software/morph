@@ -89,6 +89,8 @@ struct Repeat {
 
 /// @brief How the jobs of an action behave; the third argument of `BRIDGE_REGISTER_JOB`.
 struct JobOptions {
+    /// @brief Whether a client may start a job of the action, with `Start<Action>`. Needs `morph/jobs/jobs.hpp`.
+    bool startable = false;
     /// @brief Which jobs of the action never overlap.
     Lane lane = Lane::Free;
     /// @brief Absent: no step is ever run again by itself, and an interrupted one fails the job.
@@ -393,6 +395,8 @@ public:
     MORPH_API void add(Registration entry);
     /// The registration of @p actionType on @p modelType, or null.
     [[nodiscard]] MORPH_API Registration const* find(std::string_view modelType, std::string_view actionType) const;
+    /// Every registration.
+    [[nodiscard]] std::vector<Registration> const& all() const noexcept MORPH_LIFETIMEBOUND { return _entries; }
 
 private:
     std::vector<Registration> _entries;
@@ -400,6 +404,41 @@ private:
 
 /// The process-wide registry.
 MORPH_API Registry& registry();
+
+/// The type id of the model `Jobs`.
+inline constexpr std::string_view kJobsTypeId = "morph.Jobs";
+/// What the id of a `Start` action begins with; the id of the action it starts follows.
+inline constexpr std::string_view kStartPrefix = "Start.";
+
+/// A model and an action, by id.
+struct ActionIds {
+    std::string_view modelType;
+    std::string_view actionType;
+};
+
+/// Whether (@p modelType, @p actionType) is a `Start` action.
+[[nodiscard]] constexpr bool isStart(std::string_view modelType, std::string_view actionType) noexcept {
+    return modelType == kJobsTypeId && actionType.starts_with(kStartPrefix);
+}
+
+/// The action an authorizer is asked about for (@p modelType, @p actionType): the action a `Start` starts, else the
+/// same one. The views point into the arguments or the registry.
+[[nodiscard]] MORPH_API ActionIds judgedAs(std::string_view modelType MORPH_LIFETIMEBOUND,
+                                           std::string_view actionType MORPH_LIFETIMEBOUND);
+
+/// Registers `Start<Action>`. Defined in `morph/jobs/jobs.hpp`.
+template <typename Action>
+bool registerStartOnce();
+
+/// Registers `Start<Action>` when @p Startable.
+template <typename Action, bool Startable>
+bool registerStartIf() {
+    if constexpr (Startable) {
+        return registerStartOnce<Action>();
+    } else {
+        return false;
+    }
+}
 
 template <typename Model, typename Action>
 bool registerJobOnce(JobOptions options) {
@@ -480,7 +519,11 @@ template <typename Model, typename Action>
 /// @param A   The action type.
 /// @param ... A constant expression of type `morph::jobs::JobOptions`.
 #ifdef MORPH_CLIENT_ONLY
-#define BRIDGE_REGISTER_JOB(M, A, ...)
+#define BRIDGE_REGISTER_JOB(M, A, ...)                                                               \
+    namespace {                                                                                      \
+    [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_job_start_reg_, __COUNTER__) =              \
+        morph::jobs::detail::registerStartIf<A, ::morph::jobs::JobOptions{__VA_ARGS__}.startable>(); \
+    }
 #else
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
 // NOLINTBEGIN(bugprone-throwing-static-initialization,cert-err58-cpp,misc-anonymous-namespace-in-header,cert-dcl59-cpp)
@@ -506,6 +549,8 @@ template <typename Model, typename Action>
     /* The options are written out again: read from JobTraits, those of another translation unit could be used. */    \
     [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_job_reg_, __COUNTER__) =                                     \
         morph::jobs::detail::registerJobOnce<M, A>(::morph::jobs::JobOptions{__VA_ARGS__});                           \
+    [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_job_start_reg_, __COUNTER__) =                               \
+        morph::jobs::detail::registerStartIf<A, ::morph::jobs::JobOptions{__VA_ARGS__}.startable>();                  \
     }
 // NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp,misc-anonymous-namespace-in-header,cert-dcl59-cpp)
 // clang-format on

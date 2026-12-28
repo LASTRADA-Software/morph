@@ -18,9 +18,13 @@
 #include <vector>
 
 #include "morph/core/action_refusal.hpp"
+#include "morph/core/changes.hpp"
+#include "morph/core/confirmation.hpp"
+#include "morph/core/effects.hpp"
 #include "morph/core/logger.hpp"
 #include "morph/forms/forms.hpp"
 #include "morph/journal/journal.hpp"
+#include "morph/util/json_write.hpp"
 
 namespace morph::jobs {
 
@@ -36,6 +40,7 @@ void JobsConfig::validate() const {
     };
     require(store != nullptr, "store must not be null");
     require(maxRunning >= 1 && maxRunning <= 64, "maxRunning must be 1 to 64");
+    require(maxUnfinishedPerPrincipal >= 1, "maxUnfinishedPerPrincipal must be at least 1");
     require(maxKeptPerPrincipal >= 1, "maxKeptPerPrincipal must be at least 1");
     require(pollInterval >= 10ms && pollInterval <= 60s, "pollInterval must be 10 ms to 60 s");
     require(shutdownGrace >= 0ms && shutdownGrace <= 60s, "shutdownGrace must be 0 to 60 s");
@@ -128,6 +133,8 @@ constexpr std::chrono::milliseconds kUnreachedWait{10'000};
 /// @brief The first and the longest wait after the store threw.
 constexpr std::chrono::milliseconds kStoreWaitFirst{1'000};
 constexpr std::chrono::milliseconds kStoreWaitMost{60'000};
+/// @brief The shortest time between two tellings of a job that did not change its state.
+constexpr std::chrono::milliseconds kTellEvery{500};
 /// @brief The most expired rows removed at a time.
 constexpr std::size_t kSweep = 100;
 
@@ -175,7 +182,32 @@ std::string textOf(std::exception_ptr const& error) {
     throw ActionRefusal{std::move(code), {}, message};
 }
 
+std::vector<JobState> unfinishedStates() { return {JobState::Queued, JobState::Running, JobState::Paused}; }
+
 }  // namespace
+
+::morph::effects::Changes changesOf(Notice const& notice) {
+    ::morph::effects::Changes changes;
+    auto const& resolved = ::morph::effects::detail::resolved();
+    if (resolved.recordNamed(notice.record) == nullptr) {
+        return changes;
+    }
+    std::string const record{notice.record};
+    std::vector<glz::raw_json> keys;
+    keys.emplace_back(::morph::json::write(notice.id).value());
+    ::morph::effects::detail::addRecordChange(changes, record, std::move(keys));
+    ::morph::effects::detail::addDerivedChanges(resolved, record, changes);
+    return changes;
+}
+
+::morph::model::Question repeatQuestion(JobRecord const& job) {
+    return {.id = "repeat." + job.id,
+            .code = "morph.jobs.mayRepeat",
+            .args = {{.name = "action", .value = job.actionType}},
+            .answers = {"repeat", "cancel"},
+            .suggested = "cancel",
+            .message = "the last step of the job may have taken effect; run it again?"};
+}
 
 Runner::Runner(JobsConfig config, std::shared_ptr<IJobHost> host, ::morph::exec::IExecutor& fallback)
     : _config{std::move(config)},
@@ -333,7 +365,7 @@ bool Runner::takeDue() {
 bool Runner::take(JobRecord row) {
     auto const* const action = registry().find(row.modelType, row.actionType);
     if (settleBeforeStep(row, action)) {
-        _config.store->save(row);
+        saveAndTell(row, true);
         if (hasEnded(row.state)) {
             removeSurplus(row.principal);
         }
@@ -390,6 +422,7 @@ bool Runner::settleBeforeStep(JobRecord& row, Registration const* action) {
 }
 
 void Runner::claim(JobRecord row, Registration const& action, std::shared_ptr<void> held) {
+    bool const begins = row.state != JobState::Running;
     row.state = JobState::Running;
     row.begun = true;
     row.attempt += 1;
@@ -397,7 +430,7 @@ void Runner::claim(JobRecord row, Registration const& action, std::shared_ptr<vo
         row.startedAt = _host->now();
     }
     // Before the step: a claim that is not stored leaves no trace of an attempt the action may have made.
-    _config.store->save(row);
+    saveAndTell(row, begins);
 
     std::string const jobId = row.id;
     std::string const key = keyOf(row);
@@ -470,7 +503,7 @@ void Runner::stepEnded(std::string const& jobId, StepOutcome const& outcome) {
 void Runner::saveEnded(std::string const& jobId) {
     auto const found = _active.find(jobId);
     JobRecord const row = found->second.row;
-    _config.store->save(row);
+    saveAndTell(row, row.state != JobState::Running);
     _active.erase(found);
     if (hasEnded(row.state)) {
         removeSurplus(row.principal);
@@ -599,11 +632,64 @@ void Runner::end(JobRecord& row, JobState state) {
     row.expiresAt = later(now, action != nullptr ? action->options.keepFor : JobOptions{}.keepFor);
 }
 
+void Runner::saveAndTell(JobRecord const& row, bool atOnce) {
+    _config.store->save(row);
+    tellOf(row, atOnce);
+}
+
+void Runner::remove(JobRecord const& row) {
+    _config.store->remove(row.id);
+    tellOf(row, true);
+}
+
+/// Tells of a job, unless it was just told of and may wait: then once more when that is `kTellEvery` ago.
+void Runner::tellOf(JobRecord const& row, bool atOnce) {
+    Notice notice{.record = kJobRecord,
+                  .id = row.id,
+                  .principal = row.principal,
+                  .kind = {.modelType = row.modelType, .actionType = row.actionType}};
+    auto const [quiet, fresh] = _quiet.try_emplace(row.id);
+    if (!fresh && !atOnce) {
+        quiet->second = std::move(notice);
+        return;
+    }
+    quiet->second.reset();
+    _host->tell(std::move(notice));
+    if (fresh) {
+        quietOver(row.id);
+    }
+}
+
+/// Starts the wait after a job was told of.
+void Runner::quietOver(std::string const& jobId) {
+    _timeouts.get()->schedule(kTellEvery, [this, jobId] {
+        postFromTimer([jobId](Runner& runner) {
+            auto const quiet = runner._quiet.find(jobId);
+            if (quiet == runner._quiet.end()) {
+                return;
+            }
+            if (!quiet->second) {
+                runner._quiet.erase(quiet);
+                return;
+            }
+            runner._host->tell(*std::exchange(quiet->second, std::nullopt));
+            runner.quietOver(jobId);
+        });
+    });
+}
+
+void Runner::tellOf(Schedule const& schedule) {
+    _host->tell({.record = kScheduleRecord,
+                 .id = schedule.id,
+                 .principal = std::nullopt,
+                 .kind = {.modelType = schedule.modelType, .actionType = schedule.actionType}});
+}
+
 void Runner::removeExpired() {
     std::vector const ended{JobState::Succeeded, JobState::Failed, JobState::Cancelled};
     for (auto const& row :
          _config.store->list({.states = ended, .expiredAt = _host->now(), .oldestFirst = true, .limit = kSweep})) {
-        _config.store->remove(row.id);
+        remove(row);
     }
 }
 
@@ -617,7 +703,7 @@ void Runner::removeSurplus(std::string const& principal) {
     }
     query.limit = kept - _config.maxKeptPerPrincipal;
     for (auto const& row : _config.store->list(query)) {
-        _config.store->remove(row.id);
+        remove(row);
     }
 }
 
@@ -688,6 +774,7 @@ void Runner::queueOccurrencesOf(Schedule const& schedule, DateTime now) {
         auto state = stateOf(schedule);
         state.last = occurrence;
         saveState(std::move(state));
+        tellOf(schedule);
     };
     if (skipped) {
         spend(*skipped);
@@ -710,11 +797,11 @@ void Runner::queueOccurrence(Schedule const& schedule, DateTime occurrence) {
     auto job = scheduledRow(schedule, _host->now());
     job.dedupKey = occurrenceKey(schedule.id, occurrence);
     static_cast<void>(_config.store->insert(job));
+    tellOf(job, true);
 }
 
 std::vector<JobRecord> Runner::unfinishedOf(Schedule const& schedule) {
-    return _config.store->list(
-        {.states = {{JobState::Queued, JobState::Running, JobState::Paused}}, .schedule = schedule.id});
+    return _config.store->list({.states = unfinishedStates(), .schedule = schedule.id});
 }
 
 /// When a schedule occurs next; empty while it is paused, or when its zone rules fail.
@@ -774,6 +861,7 @@ void Runner::setSchedulePaused(std::string scheduleId, bool paused, JobsControl:
                         state.last = std::max(state.last, self->_host->now());
                     }
                     self->saveState(std::move(state));
+                    self->tellOf(schedule);
                 }
                 return std::vector{self->statusOf(schedule)};
             }));
@@ -792,6 +880,7 @@ void Runner::runSchedule(std::string scheduleId, std::string startedBy, JobsCont
             auto job = scheduledRow(schedule, self->_host->now());
             job.startedBy = startedBy;
             static_cast<void>(self->_config.store->insert(job));
+            self->tellOf(job, true);
             return job;
         }));
         self->wake();
@@ -802,6 +891,45 @@ void Runner::act(Verb verb, std::string jobId, JobsControl::Answer answer) {
     _strand.postTask([self = shared_from_this(), verb, jobId = std::move(jobId), answer = std::move(answer)] {
         answer(attempt([&] { return self->change(verb, jobId); }));
         self->wake();
+    });
+}
+
+void Runner::retry(std::string jobId, bool confirmed, JobsControl::Answer answer) {
+    _strand.postTask([self = shared_from_this(), jobId = std::move(jobId), confirmed, answer = std::move(answer)] {
+        answer(attempt([&] {
+            if (!confirmed) {
+                if (auto const row = self->change(Verb::Find, jobId); row.mayHaveRun) {
+                    throw ::morph::model::ConfirmationRequired{repeatQuestion(row)};
+                }
+            }
+            return self->change(Verb::Retry, jobId);
+        }));
+        self->wake();
+    });
+}
+
+void Runner::start(JobRecord job, JobsControl::Answer answer) {
+    _strand.postTask([self = shared_from_this(), job = std::move(job), answer = std::move(answer)]() mutable {
+        answer(attempt([&] {
+            auto const limit = self->_config.maxUnfinishedPerPrincipal;
+            if (self->_config.store->count({.principal = job.principal, .states = unfinishedStates()}) >= limit) {
+                throw ActionRefusal{"morph.jobs.tooMany",
+                                    {{.name = "limit", .value = std::to_string(limit)}},
+                                    "the principal has too many unfinished jobs"};
+            }
+            job.createdAt = self->_host->now();
+            job.readyAt = job.createdAt;
+            static_cast<void>(self->_config.store->insert(job));
+            self->tellOf(job, true);
+            return job;
+        }));
+        self->wake();
+    });
+}
+
+void Runner::list(JobQuery query, Rows answer) {
+    _strand.postTask([self = shared_from_this(), query = std::move(query), answer = std::move(answer)] {
+        answer(attempt([&] { return self->_config.store->list(query); }));
     });
 }
 
@@ -822,13 +950,13 @@ JobRecord Runner::change(Verb verb, std::string const& jobId) {
         if (inFlight || !hasEnded(row.state)) {
             refuse("morph.jobs.unfinished", "the job has not ended");
         }
-        _config.store->remove(jobId);
+        remove(row);
         return row;
     }
     if (!changeRow(verb, row, inFlight)) {
         return row;
     }
-    _config.store->save(row);
+    saveAndTell(row, true);
     if (inFlight) {
         active->second.row = row;
         if (verb == Verb::Cancel) {

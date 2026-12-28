@@ -539,6 +539,7 @@ add_library(morph ${_morph_library_type}
     src/forms/schema_compare.cpp
     src/jobs/job.cpp
     src/jobs/job_store.cpp
+    src/jobs/jobs.cpp
     src/jobs/runner.cpp
     src/jobs/schedule.cpp
     src/jobs/step.cpp
@@ -843,6 +844,7 @@ target_sources(morph
         include/morph/forms/widget_hints.hpp
         include/morph/jobs/job.hpp
         include/morph/jobs/job_store.hpp
+        include/morph/jobs/jobs.hpp
         include/morph/jobs/jobs_config.hpp
         include/morph/jobs/jobs_control.hpp
         include/morph/jobs/schedule.hpp
@@ -920,6 +922,7 @@ target_sources(morph
         include/morph/detail/fixed_string.hpp
         include/morph/detail/quantity_equation.hpp
         include/morph/detail/reflected_member.hpp
+        include/morph/jobs/detail/desk.hpp
         include/morph/jobs/detail/runner.hpp
         include/morph/core/detail/completion_awaiter.hpp
         include/morph/core/detail/task_handler.hpp

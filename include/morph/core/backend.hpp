@@ -1271,6 +1271,13 @@ public:
         _options = options;
     }
 
+    /// @brief Names the backend's jobs.
+    /// @param desk The jobs.
+    void setJobs(std::shared_ptr<::morph::jobs::detail::Desk const> desk) {
+        std::scoped_lock const lock{_mtx};
+        _desk = std::move(desk);
+    }
+
     void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
         std::unique_lock lock{_mtx};
         if (_owner == nullptr) {
@@ -1333,6 +1340,11 @@ public:
         return _options.acquireTimeout;
     }
 
+    [[nodiscard]] std::shared_ptr<::morph::jobs::detail::Desk const> jobs() const override {
+        std::scoped_lock const lock{_mtx};
+        return _desk;
+    }
+
 private:
     std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
     ::morph::procedure::detail::LazyTimeouts _timeouts;
@@ -1344,6 +1356,7 @@ private:
     Attach _attach;
     Release _release;
     ::morph::procedure::ProcedureOptions _options;
+    std::shared_ptr<::morph::jobs::detail::Desk const> _desk;
 };
 
 /// @brief `LocalBackend`'s event handler and the executor it is posted to, shared with the runs that announce a
@@ -1462,6 +1475,14 @@ public:
 
     void announce(::morph::effects::Changes changes, std::string const& /*principal*/) override {
         _events->deliverChanges(std::move(changes));
+    }
+
+    void tell(::morph::jobs::detail::Notice notice) override {
+        try {
+            _events->deliverChanges(::morph::jobs::detail::changesOf(notice));
+        } catch (std::exception const& error) {
+            ::morph::log::logError("[jobs] the change of {} was not told: {}", notice.id, error.what());
+        }
     }
 
     [[nodiscard]] std::string errorText(std::exception const& error,
@@ -1733,6 +1754,9 @@ public:
         }
         _jobHost = std::make_shared<detail::LocalJobHost>(_procedures, _events, std::move(clock));
         _jobs = std::make_shared<::morph::jobs::detail::Runner>(std::move(config), _jobHost, _workerPool);
+        // Nobody operates jobs here: there is no authorizer to say who does.
+        _procedures->setJobs(std::make_shared<::morph::jobs::detail::Desk>(
+            ::morph::jobs::detail::Desk{.runner = _jobs, .operated = {}}));
         if (_affinity) {
             _jobs->wake();
         }

@@ -1387,7 +1387,9 @@ TEMPLATE_TEST_CASE("jobs runner: what a step changes is announced", "[jobs][runn
             void bind(morph::effects::AnnounceSink /*sink*/) override {}
             void changed(morph::effects::Changes const& changes) override {
                 for (auto const& change : changes.records) {
-                    records->push_back(change.record);
+                    if (change.record == "Runner_Entry") {
+                        records->push_back(change.record);
+                    }
                 }
             }
             std::vector<std::string>* records;
@@ -1396,7 +1398,9 @@ TEMPLATE_TEST_CASE("jobs runner: what a step changes is announced", "[jobs][runn
     } else {
         process.local->setEventHandler(
             [&](morph::wire::EventBody const& event) {
-                changed.emplace_back(event.payload.str.contains("Runner_Entry") ? "Runner_Entry" : event.payload.str);
+                if (event.payload.str.contains("Runner_Entry")) {
+                    changed.emplace_back("Runner_Entry");
+                }
             },
             &process.pool);
     }
