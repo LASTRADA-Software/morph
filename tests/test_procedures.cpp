@@ -14,6 +14,7 @@
 #include <core/async/Task.hpp>
 #include <core/async/ThreadPoolExecutor.hpp>
 #include <core/async/WhenAll.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <future>
@@ -41,6 +42,8 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -342,13 +345,10 @@ inline std::int64_t add(PtAccount& account, std::int64_t amount) {
 
 // A procedure's signature is fixed: the action and the context by reference, both owned by the runner for as long as
 // the coroutine runs.
-// The handles are unpacked from a variable: when `acquire` throws, gcc 15 destroys the tuple of
-// `auto [h] = co_await context.acquire<M>(...)` that was never made.
 // NOLINTBEGIN(cppcoreguidelines-avoid-reference-coroutine-parameters)
 inline core::async::Task<PtBalances> transfer(const PtTransfer& action, ProcedureContext& context) {
     probe().attempts.fetch_add(1);
-    auto acquired = co_await context.acquire<PtAccount, PtAccount>(action.from, action.to);
-    auto& [from, to] = acquired;
+    auto [from, to] = co_await context.acquire<PtAccount, PtAccount>(action.from, action.to);
     std::int64_t const fromBalance = co_await from.call(add, -action.amount);
     std::int64_t const toBalance = co_await to.call(add, action.amount);
     co_return PtBalances{.from = fromBalance, .to = toBalance};
@@ -356,18 +356,15 @@ inline core::async::Task<PtBalances> transfer(const PtTransfer& action, Procedur
 
 inline core::async::Task<int> ordered(const PtOrdered& action, ProcedureContext& context) {
     probe().attempts.fetch_add(1);
-    auto acquired = co_await context.acquire<PtAccount>(action.first);
-    auto& [first] = acquired;
-    auto thenAcquired = co_await context.acquire<PtAccount>(action.second);
-    auto& [second] = thenAcquired;
+    auto [first] = co_await context.acquire<PtAccount>(action.first);
+    auto [second] = co_await context.acquire<PtAccount>(action.second);
     co_await first.call(add, 1);
     co_await second.call(add, 1);
     co_return 1;
 }
 
 inline core::async::Task<PtFlags> afterCommit(const PtAfterCommit& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     context.commit([] {});
     PtFlags flags;
     try {
@@ -386,6 +383,7 @@ inline core::async::Task<PtFlags> afterCommit(const PtAfterCommit& action, Proce
 
 inline core::async::Task<PtFlags> many(const PtMany& action, ProcedureContext& context) {
     // One key twice is one lease: 1 + 15 = 16 instances.
+    // The handles can also stay in a variable and be unpacked from it.
     auto acquired = co_await context.acquire<PtAccount, PtAccount>(action.base, action.base);
     auto& [same, again] = acquired;
     // One await per statement: the operands of one expression may both start before either is awaited, and the two
@@ -410,8 +408,7 @@ inline core::async::Task<PtFlags> many(const PtMany& action, ProcedureContext& c
 }
 
 inline core::async::Task<int> fail(const PtFail& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     co_await account.call(add, 5);
     if (action.where == 0) {
         throw std::runtime_error{"prepare broke"};
@@ -442,16 +439,15 @@ inline core::async::Task<int> flaky(const PtFlaky& action, ProcedureContext& con
 }
 
 inline core::async::Task<int> temps(const PtTemps& /*action*/, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtCalc, PtCalc>(morph::procedure::temporary, morph::procedure::temporary);
-    auto& [first, second] = acquired;
+    auto [first, second] =
+        co_await context.acquire<PtCalc, PtCalc>(morph::procedure::temporary, morph::procedure::temporary);
     auto const* one = co_await first.call([](PtCalc& calc) { return &calc; });
     auto const* two = co_await second.call([](PtCalc& calc) { return &calc; });
     co_return one != two && !first.primary().has_value() ? 1 : 0;
 }
 
 inline core::async::Task<int> together(const PtTogether& /*action*/, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtCalc>(morph::procedure::temporary);
-    auto& [calc] = acquired;
+    auto [calc] = co_await context.acquire<PtCalc>(morph::procedure::temporary);
     co_return co_await calc.call([](PtCalc& /*model*/) {
         probe().inCalc.fetch_add(1);
         auto const deadline = std::chrono::steady_clock::now() + 10s;
@@ -463,15 +459,13 @@ inline core::async::Task<int> together(const PtTogether& /*action*/, ProcedureCo
 }
 
 inline core::async::Task<int> keep(const PtKeep& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     probe().kept.emplace(account);
     co_return 1;
 }
 
 inline core::async::Task<int> overlap(const PtOverlap& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     auto first = account.call([](PtAccount& /*model*/) {
         while (!probe().go.load()) {
             std::this_thread::yield();
@@ -490,8 +484,7 @@ inline core::async::Task<int> overlap(const PtOverlap& action, ProcedureContext&
 }
 
 inline core::async::Task<std::int64_t> between(const PtBetween& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     co_await account.call(add, 5);
     probe().paused = true;
     auto pending = std::move(*probe().pause);
@@ -510,8 +503,7 @@ inline core::async::Task<int> slow(const PtSlow& action, ProcedureContext& /*con
 }
 
 inline core::async::Task<std::int64_t> commitPause(const PtCommitPause& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     co_await account.call(add, 5);
     context.commit([] {});
     // The stop arrives while this call runs; the calls after the commit point run all the same.
@@ -527,11 +519,9 @@ inline core::async::Task<std::int64_t> commitPause(const PtCommitPause& action, 
 }
 
 inline core::async::Task<int> mixed(const PtMixed& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtCalc, PtAccount, PtVault, PtAccount>(morph::procedure::temporary,
-                                                                                    action.id, action.id, action.id);
-    auto& [calc, account, vault, again] = acquired;
-    auto thenAcquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [held] = thenAcquired;
+    auto [calc, account, vault, again] = co_await context.acquire<PtCalc, PtAccount, PtVault, PtAccount>(
+        morph::procedure::temporary, action.id, action.id, action.id);
+    auto [held] = co_await context.acquire<PtAccount>(action.id);
     probe().note("key " + account.primary().value_or("none") + " " + vault.primary().value_or("none"));
     co_await account.call(add, 5);
     co_await vault.call([](PtVault& model) { model.coins = 1; });
@@ -565,8 +555,7 @@ inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureCont
 
 inline core::async::Task<void> takeOne(ProcedureContext& context, std::int64_t id, std::optional<bool>& refused) {
     try {
-        auto acquired = co_await context.acquire<PtAccount>(id);
-        auto& [account] = acquired;
+        auto [account] = co_await context.acquire<PtAccount>(id);
         co_await account.call(add, 1);
         refused = false;
     } catch (const std::logic_error&) {
@@ -586,8 +575,7 @@ inline core::async::Task<PtFlags> sideBySide(const PtSideBySide& action, Procedu
 }
 
 inline core::async::Task<int> throwingResult(const PtThrowingResult& action, ProcedureContext& context) {
-    auto acquired = co_await context.acquire<PtAccount>(action.id);
-    auto& [account] = acquired;
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
     co_await account.call([](PtAccount& /*model*/) { return PtUnmovable{}; });
     co_return 1;
 }
@@ -595,6 +583,13 @@ inline core::async::Task<int> throwingResult(const PtThrowingResult& action, Pro
 inline core::async::Task<int> freeKey(const PtFree& action, ProcedureContext& context) {
     static_cast<void>(co_await context.acquire<PtRoom>(action.key));
     co_return 1;
+}
+
+inline core::async::Task<int> unpackTemporaries(ProcedureContext& context) {
+    auto [first, second] =
+        co_await context.acquire<PtCalc, PtCalc>(morph::procedure::temporary, morph::procedure::temporary);
+    int const one = co_await first.call([](PtCalc& calc) { return calc.factor; });
+    co_return one + co_await second.call([](PtCalc& calc) { return calc.factor; });
 }
 // NOLINTEND(cppcoreguidelines-avoid-reference-coroutine-parameters)
 
@@ -1784,7 +1779,8 @@ TEST_CASE("a context refuses a stopped, an ended and a committing procedure", "[
         return state;
     };
     auto const acquire = [](morph::procedure::ProcedureContext& context) {
-        return std::get<0>(core::async::syncRun(context.acquire<proc_test::PtCalc>(morph::procedure::temporary)));
+        auto [calc] = core::async::syncRun(context.acquire<proc_test::PtCalc>(morph::procedure::temporary));
+        return calc;
     };
     auto const factor = [](proc_test::PtCalc& calc) { return calc.factor; };
 
@@ -1819,6 +1815,54 @@ TEST_CASE("a context refuses a stopped, an ended and a committing procedure", "[
         CHECK(context.phase() == Phase::Committing);
         CHECK_THROWS_AS(calc.call(factor), std::logic_error);
     }
+}
+
+TEST_CASE("an acquire that throws reaches the caller when its handles are unpacked in the same statement",
+          "[procedure]") {
+    auto const state = std::make_shared<morph::procedure::detail::State>();
+    morph::procedure::ProcedureContext context{state};
+    CHECK(core::async::syncRun(proc_test::unpackTemporaries(context)) == 4);
+    state->ended = true;
+    // The coroutine's frame lands in memory that holds no zeros, so a handle destroyed without having been made is one
+    // that points nowhere.
+    {
+        std::vector<std::vector<unsigned char>> used;
+        for (std::size_t size = 64; size <= 4096; size += 16) {
+            used.emplace_back(size, static_cast<unsigned char>(0xAB));
+        }
+    }
+    auto const owners = state.use_count();
+    CHECK_THROWS_AS(core::async::syncRun(proc_test::unpackTemporaries(context)), std::logic_error);
+    CHECK(state.use_count() == owners);
+}
+
+TEST_CASE("acquire returns references to handles the context keeps", "[procedure]") {
+    auto const state = std::make_shared<morph::procedure::detail::State>();
+    std::weak_ptr<morph::procedure::detail::State> const watched = state;
+    using Calc = morph::procedure::Acquired<proc_test::PtCalc>;
+    std::optional<Calc> copy;
+    {
+        morph::procedure::ProcedureContext context{state};
+        auto const temporary = morph::procedure::temporary;
+        auto [first, second] =
+            core::async::syncRun(context.acquire<proc_test::PtCalc, proc_test::PtCalc>(temporary, temporary));
+        // Nothing to destroy, so a compiler that destroys a result that was never made does no harm.
+        STATIC_REQUIRE(std::is_same_v<decltype(first), Calc&>);
+        STATIC_REQUIRE(std::is_trivially_destructible_v<std::tuple<Calc&, Calc&>>);
+        // A later acquire leaves the earlier handles where they are.
+        auto const* const before = &first;
+        for (int round = 0; round < 4; ++round) {
+            static_cast<void>(core::async::syncRun(context.acquire<proc_test::PtCalc>(temporary)));
+        }
+        CHECK(before == &first);
+        auto const factor = [](proc_test::PtCalc& calc) { return calc.factor; };
+        CHECK(core::async::syncRun(first.call(factor)) + core::async::syncRun(second.call(factor)) == 4);
+        copy = first;
+    }
+    // The context's handles went with it; the test's owner and the copy are left.
+    CHECK(state.use_count() == 2);
+    copy.reset();
+    CHECK(watched.use_count() == 1);
 }
 
 TEST_CASE("an instance that arrives after the stop is given back", "[procedure]") {
