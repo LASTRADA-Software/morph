@@ -11,6 +11,10 @@ API surface).
 
 ### Changed
 
+- **`ProcedureContext::acquire` returns `AcquiredHandles`**, a plain struct,
+  instead of a `std::tuple`. Unpacking it with `auto [a, b] = ...` is unchanged;
+  code that used `std::get` or `std::apply` on it unpacks it instead. One
+  `acquire` names at most 16 models, checked when the code is compiled.
 - **A form checks the bounds of a unit.** The schema of a `Quantity` states
   `UnitTraits::bounds`, so a form marks a value outside them instead of
   sending one the server refuses; a field's own bounds can only narrow them.
@@ -1114,10 +1118,8 @@ API surface).
 
 ### Fixed
 
-- **The documented way to acquire instances in a procedure works with gcc.** The
-  handles go into a variable first, then `auto& [a, b] = acquired;`. The one
-  statement the documentation showed crashes under gcc 15 when `acquire` throws,
-  because of a fault in that compiler.
+- **`auto [a, b] = co_await context.acquire<A, B>(...)` no longer crashes with gcc
+  15** when `acquire` throws; the caller gets the error.
 - **Work one person started is not finished as another.** When someone signs in
   or out while a screen still waits for an answer, the runs, uploads and edits
   that had not been sent are dropped instead of going out under the new

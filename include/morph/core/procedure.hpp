@@ -20,13 +20,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "../journal/action_log.hpp"
 #include "../session/session.hpp"
+#include "acquired_handles.hpp"
 #include "coroutine.hpp"
 #include "detail/action_guard_core.hpp"
 #include "detail/procedure_host.hpp"
@@ -888,21 +888,18 @@ public:
     /// New gates are taken one at a time in ascending gate-key order. One above every gate held is waited for, up to
     /// the acquire timeout; one below a held gate is taken only if it is free now. An instance already held is
     /// returned again and takes nothing.
-    ///
-    /// Keep the tuple in a variable and unpack that: `auto acquired = co_await context.acquire<M>(key);` and then
-    /// `auto& [model] = acquired;`. gcc 15 destroys the tuple of a one-statement `auto [model] = co_await ...` that a
-    /// throw kept from being made.
-    /// @tparam Models The model types, one per key.
+    /// @tparam Models The model types, one per key: from one to `kMaxAcquired`.
     /// @param keys The keys: `temporary` for a stateless model, the primary key for a keyed one.
-    /// @return One handle per key.
+    /// @return One handle per key, in order: `auto [first, second] = co_await context.acquire<A, B>(...)`.
     /// @throws ProcedureLimitError if the attempt would hold more than `kMaxAcquired` instances; nothing is taken.
     /// @throws ProcedureBusyError if a gate was not granted within the acquire timeout.
     /// @throws ProcedureConflictError if a gate below a held one was not free.
     /// @throws core::async::OperationCancelled on a stop.
     /// @throws std::logic_error after the commit point or after the procedure ended.
     template <typename... Models>
-    ::core::async::Task<std::tuple<Acquired<Models>...>> acquire(AcquireKey<Models>... keys) {
-        static_assert(sizeof...(Models) > 0, "acquire names at least one model");
+        requires(sizeof...(Models) > 0 &&
+                 sizeof...(Models) <= kMaxAcquired)::core::async::Task<AcquiredHandles<Models...>>
+    acquire(AcquireKey<Models>... keys) {
         auto state = _state;
         std::vector<detail::Request> requests;
         requests.reserve(sizeof...(Models));
@@ -937,10 +934,10 @@ public:
 
 private:
     template <typename... Models, std::size_t... Index>
-    static std::tuple<Acquired<Models>...> handles(std::shared_ptr<detail::State> const& state,
-                                                   std::vector<detail::Lease*> const& leases,
-                                                   std::index_sequence<Index...> /*indices*/) {
-        return std::tuple<Acquired<Models>...>{Acquired<Models>{state, leases[Index]}...};
+    static AcquiredHandles<Models...> handles(std::shared_ptr<detail::State> const& state,
+                                              std::vector<detail::Lease*> const& leases,
+                                              std::index_sequence<Index...> /*indices*/) {
+        return AcquiredHandles<Models...>{Acquired<Models>{state, leases[Index]}...};
     }
 
     std::shared_ptr<detail::State> _state;

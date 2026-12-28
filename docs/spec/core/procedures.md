@@ -107,8 +107,8 @@ template <typename M> using AcquireKey = /* … */;
 /// The live model instances a procedure works on, and its commit point.
 class ProcedureContext {
 public:
-    template <typename... Models>
-    core::async::Task<std::tuple<Acquired<Models>...>> acquire(AcquireKey<Models>... keys);
+    template <typename... Models>  // from one to kMaxAcquired
+    core::async::Task<AcquiredHandles<Models...>> acquire(AcquireKey<Models>... keys);
 
     template <std::invocable Commit>
     void commit(Commit&& commit);
@@ -126,6 +126,11 @@ public:
 
     [[nodiscard]] std::optional<std::string> primary() const;  // empty for a temporary
 };
+
+/// What `acquire` returns: a plain struct with one public member per model, in order.
+/// Specialised for each number of models up to kMaxAcquired; for two:
+template <typename M0, typename M1>
+struct AcquiredHandles<M0, M1> { Acquired<M0> h0; Acquired<M1> h1; };
 
 /// What `onProcedureIncomplete` is told.
 struct Incomplete {
@@ -153,8 +158,7 @@ A procedure, sketched for `lims` (the model functions it calls are illustrative)
 
 ```cpp
 core::async::Task<InvoiceView> postInvoice(PostInvoice const& action, ProcedureContext& ctx) {
-    auto acquired = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
-    auto& [invoices, ledger] = acquired;
+    auto [invoices, ledger] = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
 
     Lightweight::DataMapper mapper;                         // the application's transaction
     auto request = co_await invoices.call(&InvoiceModel::postingRequestIn, std::ref(mapper), action);
@@ -171,11 +175,16 @@ Rules:
 
 - **A procedure is a coroutine.** `fn` must return `core::async::Task<R>`; a
   synchronous function is refused at compile time, because acquiring waits.
-- **The handles go into a variable before they are unpacked**, as above. The one
-  statement `auto [a, b] = co_await ctx.acquire<A, B>(…)` must not be used where
-  gcc builds the code: when `acquire` throws, gcc 15's code destroys the tuple
-  that was never made, and the process crashes instead of the caller getting the
-  error. clang builds both forms correctly.
+- **`AcquiredHandles` must be a plain struct, never tuple-like**: not a
+  `std::tuple`, and with no `std::tuple_size` of its own. In
+  `auto [a, b] = co_await ctx.acquire<A, B>(…)`, when `acquire` throws, the code
+  gcc 15 makes for a tuple-like type destroys a value that was never made, and
+  the process crashes instead of the caller getting the error. A plain struct is
+  unpacked by its members, which gcc 15 compiles correctly, as other compilers
+  do for both. So `std::get` and `std::apply` do not take it.
+- **One `acquire` names from one to `kMaxAcquired` models**, and any other number
+  is refused at compile time, also when keys repeat. The limit on instances is
+  checked when it runs ([Limits](#limits)).
 - **`Action` and `R` are ordinary action types.** They meet every requirement
   `BRIDGE_REGISTER_ACTION` places on an action and a result: a validator, a
   guard, records in the result, effects, a schema.
@@ -222,8 +231,8 @@ instance that runs it, and "the procedure's strand" is the host's strand.
 
 ## What `acquire` gives
 
-`acquire<M...>(keys...)` returns one `Acquired<M>` per argument. What it holds
-depends on the model, and the set is closed:
+`acquire<M...>(keys...)` returns one `Acquired<M>` per argument, in the order of
+the arguments. What it holds depends on the model, and the set is closed:
 
 | The model | `acquire` gives | Gate held |
 |---|---|---|
@@ -867,6 +876,7 @@ Each names the rule it holds and the mutation it must be seen failing on.
 | Ordered, else try | A later `acquire` above every held gate waits; one below a held gate takes a free gate, and fails `ProcedureConflictError` on a held one without waiting; `acquire` after `commit` throws `std::logic_error` | A below-order acquire that waits; an acquire after commit that runs |
 | A conflict is retried 3 times with backoff | A persistent conflict runs `fn` exactly 3 times and reaches the caller; one that clears runs `fn` again and succeeds | No retry; retrying after the commit point |
 | The same key twice is one lease | `acquire<A, A>(k, k)` and two `acquire` calls naming `k` give handles to one instance, and the gate is entered once | A second entry, which deadlocks on itself |
+| The handles are unpacked where they are acquired | `auto [a, b] = co_await ctx.acquire<A, B>(…)` on an ended context throws `std::logic_error` to the caller, built with gcc 15 in Debug; for each number of models from 1 to 16 the result is an aggregate of the handles in order and not tuple-like; 0 and 17 models do not compile | Returning a `std::tuple`; a specialisation with members out of order |
 | `kMaxAcquired` | 16 instances succeed; the 17th throws `ProcedureLimitError` and holds nothing of its call | The bound checked after taking gates |
 | Acquire timeout range | 0 and 60001 ms are refused with `std::invalid_argument`; 1 ms and 60 s are accepted | Accepting 0 |
 | An unkeyed stateful model is refused | A compile check | Admitting it |
