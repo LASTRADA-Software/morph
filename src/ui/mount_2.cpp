@@ -742,7 +742,7 @@ Mounter::SourceTable::Cell Mounter::makeCell(SourceTable& table, SourceTable::Re
         made = table.source.cellView(column, *cell.row);
     }
     Node const& node = scope.make<Node>(std::move(made));
-    auto* const stack = dynamic_cast<ContainerWidget*>(row.widget);
+    ContainerWidget* const stack = row.widget;
     // A marked cell's content is the cell, which may be accented; an accented cell mounts its content as the
     // cell. The marks and the accent are bound in the cell's scope and told once the cell is attached to a row
     // (`realizeCell`), so a cell built for a pool tells nothing yet.
@@ -938,7 +938,7 @@ void Mounter::assignRow(SourceTable& table, SourceTable::Realized& slot, std::in
     slot.heading = look.heading != nullptr;
     if (slot.heading) {
         Node const& heading = lookScope.make<Node>(look.heading);
-        if (Widget* const made = mount(lookScope, heading, dynamic_cast<ContainerWidget*>(slot.widget))) {
+        if (Widget* const made = mount(lookScope, heading, slot.widget)) {
             slot.children.push_back(made);
             slot.headingWidget = made;
         }
@@ -1031,8 +1031,7 @@ void Mounter::syncEditor(SourceTable& table) {
             Restore& operator=(Restore&&) = delete;
             ~Restore() { *slot = before; }
         } const restore{&_editorTable, outer};
-        Widget* const made =
-            mountPass([&] { return mount(*scope, node, dynamic_cast<ContainerWidget*>(slot.widget)); });
+        Widget* const made = mountPass([&] { return mount(*scope, node, slot.widget); });
         if (made == nullptr) {
             continue;
         }
@@ -1519,7 +1518,7 @@ void Mounter::orderCells(SourceTable const& table, SourceTable::Realized& slot) 
     std::ranges::copy_if(slot.children, std::back_inserter(target),
                          [&target](Widget const* child) { return !std::ranges::contains(target, child); });
     if (target != slot.children) {
-        reorderChildren(*dynamic_cast<ContainerWidget*>(slot.widget), slot.children, target);
+        reorderChildren(*slot.widget, slot.children, target);
     }
 }
 

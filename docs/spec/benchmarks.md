@@ -248,6 +248,12 @@ of the figure over 20 runs of the hardware counter and 10 runs of the callgrind 
 | `fanout` | per change, per event delivered (two pool threads) | up to 2.4% | up to 2.5% | 6% / 6% |
 | `exec` | per task posted to the owner's queue and run | 0% | 0% | 2% / 0.5% |
 
+These spreads are of one build run again. Another build can count differently for the same work, because where the linker
+places a constant matters: the C library compares two strings more slowly when one of them crosses a page boundary, and
+`dynamic_cast` compares type names. The mount of the 200-row document moves by 0.05% when the constants are shifted
+through a page in steps of 32 bytes. One cast per cell is enough to make that 0.63%, more than its tolerance, so a
+table's mount keeps the row's widget typed as the container its cells go into and makes no such cast.
+
 The wide wire-encode band lets a regression of a few percent in a small encode through; the large payloads' encodes
 share the band, and a change that size is caught by the decode, read and write series beside them.
 
