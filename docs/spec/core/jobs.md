@@ -9,9 +9,10 @@ declaration, so that using it does not compile:
 
 | Built | Not built |
 |---|---|
-| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | Schedules, and the members of `JobsConfig` for them |
-| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change |
-| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | `File`, and the jobs list |
+| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change |
+| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | `File` |
+| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | The jobs list |
+| Schedules | |
 
 | Header | Holds |
 |---|---|
@@ -20,7 +21,7 @@ declaration, so that using it does not compile:
 | `include/morph/jobs/jobs_config.hpp` | `JobsConfig` |
 | `include/morph/jobs/jobs_control.hpp` | `JobsControl` and `stepKey` |
 | `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
-| `schedule.hpp` | Schedules, when they are built |
+| `include/morph/jobs/schedule.hpp` | `Schedule`, its triggers, and `IZoneRules` |
 
 ## Contents
 
@@ -622,6 +623,8 @@ job is removed. The journal is the permanent record; the store is not.
 - The application's own server code acts through `RemoteServer::jobs()`, which checks nothing. Its `JobsControl` has
   `cancel`, `pause`, `resume`, `retry`, `dismiss` and `find`; each answers a callback on the runner's strand with the
   job after it, or with the refusal. Its `retry` asks nothing, `mayHaveRun` or not: the code that calls it has decided.
+  For schedules it has `schedules`, `pauseSchedule`, `resumeSchedule` and `runSchedule`; an id that is not declared is
+  refused with `morph.jobs.notFound`.
 
 ## Sharing the server with users' calls
 

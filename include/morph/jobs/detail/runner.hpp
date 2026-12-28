@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "../../table/runtime.hpp"
 #include "../jobs_config.hpp"
 #include "../jobs_control.hpp"
+#include "../schedule.hpp"
 
 /// @file
 /// @brief The runner of a backend's jobs, and what it needs of that backend. Specified in `docs/spec/core/jobs.md`.
@@ -159,6 +161,20 @@ public:
     /// @param answer Called once, on the runner's strand.
     MORPH_API void act(Verb verb, std::string jobId, JobsControl::Answer answer);
 
+    /// @brief `JobsControl::schedules`.
+    /// @param answer Called once, on the runner's strand.
+    MORPH_API void schedules(JobsControl::ScheduleAnswer answer);
+    /// @brief `JobsControl::pauseSchedule` and `resumeSchedule`.
+    /// @param scheduleId The schedule.
+    /// @param paused     Whether it is to be paused.
+    /// @param answer     Called once, on the runner's strand.
+    MORPH_API void setSchedulePaused(std::string scheduleId, bool paused, JobsControl::ScheduleAnswer answer);
+    /// @brief `JobsControl::runSchedule`.
+    /// @param scheduleId The schedule.
+    /// @param startedBy  Who asked.
+    /// @param answer     Called once, on the runner's strand.
+    MORPH_API void runSchedule(std::string scheduleId, std::string startedBy, JobsControl::Answer answer);
+
 private:
     /// A job whose step runs, or whose outcome is not saved yet.
     struct Active {
@@ -189,6 +205,15 @@ private:
     void fail(JobRecord& row, JobError error);
     void end(JobRecord& row, JobState state);
     void saveEnded(std::string const& jobId);
+    ScheduleState& stateOf(Schedule const& schedule);
+    void saveState(ScheduleState state);
+    void queueOccurrences();
+    void queueOccurrencesOf(Schedule const& schedule, ::morph::time::DateTime now);
+    void queueOccurrence(Schedule const& schedule, ::morph::time::DateTime occurrence);
+    std::vector<JobRecord> unfinishedOf(Schedule const& schedule);
+    std::optional<::morph::time::DateTime> nextOf(Schedule const& schedule);
+    Schedule const& declared(std::string const& scheduleId) const;
+    ScheduleStatus statusOf(Schedule const& schedule);
     void removeExpired();
     void removeSurplus(std::string const& principal);
     void sleep();
@@ -199,6 +224,7 @@ private:
     void requestStops(bool unrepeatableToo);
 
     JobsConfig const _config;
+    std::shared_ptr<IZoneRules const> const _zones;
     std::shared_ptr<IJobHost> const _host;
     ::morph::procedure::detail::LazyTimeouts _timeouts;
     std::atomic<bool> _timersStopped{false};
@@ -206,6 +232,8 @@ private:
 
     // Strand state.
     ActiveMap _active;
+    // What the store holds of the schedules, read once; empty until then.
+    std::optional<std::map<std::string, ScheduleState, std::less<>>> _scheduleStates;
     bool _closing = false;
     std::uint64_t _wakeNumber = 0;
     ::morph::async::detail::TimeoutScheduler::Handle _wakeTimer{0};

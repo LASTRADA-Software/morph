@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "morph/jobs/schedule.hpp"
 #include "morph/util/json_write.hpp"
 
 namespace morph::jobs::detail {
@@ -108,6 +109,18 @@ JobRecord prepareRow(PreparedAction action, PrepareOptions options) {
     job.payload = std::move(action.payload);
     job.schema = std::move(action.schema);
     job.locale = std::move(options.locale);
+    return job;
+}
+
+JobRecord scheduledRow(Schedule const& schedule, ::morph::time::DateTime now) {
+    JobRecord job = prepareRow({.modelType = schedule.modelType,
+                                .actionType = schedule.actionType,
+                                .payload = schedule.payload,
+                                .schema = schedule.schema},
+                               {.principal = schedule.principal, .readyAt = now});
+    job.createdAt = now;
+    job.schedule = schedule.id;
+    job.lane = laneName<1>("schedule:", {schedule.id});
     return job;
 }
 

@@ -8,9 +8,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "job.hpp"
 #include "morph/export.hpp"
+#include "schedule.hpp"
 
 /// @file
 /// @brief `morph::jobs::JobsControl`: a backend's jobs, for the application's own server code.
@@ -36,6 +38,8 @@ class JobsControl {
 public:
     /// @brief The job after the verb, or why it was refused.
     using Answer = std::function<void(std::expected<JobRecord, std::exception_ptr>)>;
+    /// @brief The schedules asked for as they stand, or why there are none.
+    using ScheduleAnswer = std::function<void(std::expected<std::vector<ScheduleStatus>, std::exception_ptr>)>;
 
     /// @brief Made by a backend.
     /// @param runner The backend's runner; null when it runs no jobs.
@@ -65,6 +69,24 @@ public:
     /// @param jobId The job.
     /// @param answer Called once.
     MORPH_API void find(std::string jobId, Answer answer) const;
+
+    /// @brief Every declared schedule, in the order of the configuration.
+    /// @param answer Called once.
+    MORPH_API void schedules(ScheduleAnswer answer) const;
+    /// @brief Stops a schedule from occurring. A job it has queued goes on.
+    /// @param scheduleId The schedule.
+    /// @param answer     Called once, with this one.
+    MORPH_API void pauseSchedule(std::string scheduleId, ScheduleAnswer answer) const;
+    /// @brief Lets a paused schedule occur again, from now on: what fell in the pause is not missed.
+    /// @param scheduleId The schedule.
+    /// @param answer     Called once, with this one.
+    MORPH_API void resumeSchedule(std::string scheduleId, ScheduleAnswer answer) const;
+    /// @brief Queues a job of a schedule now, paused or not, as the schedule's principal. Refused while a job of it is
+    ///        unfinished.
+    /// @param scheduleId The schedule.
+    /// @param startedBy  Who asked, for the job's row.
+    /// @param answer     Called once, with the job.
+    MORPH_API void runSchedule(std::string scheduleId, std::string startedBy, Answer answer) const;
 
 private:
     std::weak_ptr<detail::Runner> _runner;

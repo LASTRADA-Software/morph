@@ -4,10 +4,12 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 #include "../core/executor.hpp"
 #include "job_store.hpp"
 #include "morph/export.hpp"
+#include "schedule.hpp"
 
 /// @file
 /// @brief `morph::jobs::JobsConfig`: what makes a backend run jobs.
@@ -20,6 +22,10 @@ namespace morph::jobs {
 struct JobsConfig {
     /// @brief Where the jobs are kept. Required.
     std::shared_ptr<IJobStore> store;
+    /// @brief The jobs the clock starts; no two with one id.
+    std::vector<Schedule> schedules;
+    /// @brief The rules of the zones the schedules name; null: `systemZones()`.
+    std::shared_ptr<IZoneRules const> zones;
     /// @brief Where the store's calls run, one at a time; null: the backend's worker pool.
     std::shared_ptr<::morph::exec::IExecutor> storeWork;
     /// @brief The most steps that run at once, over all jobs: 1 to 64. Keep it below the number of worker threads.
@@ -32,7 +38,8 @@ struct JobsConfig {
     std::chrono::milliseconds shutdownGrace{5'000};
 
     /// @brief Refuses a configuration a backend must not run with.
-    /// @throws std::invalid_argument naming the member that is null or out of its range.
+    /// @throws std::invalid_argument naming the member that is null or out of its range, or the schedule and what is
+    ///         wrong with it.
     MORPH_API void validate() const;
 };
 

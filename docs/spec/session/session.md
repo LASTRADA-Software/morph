@@ -360,6 +360,19 @@ that same register call then drives per-instance `execute`/`deregister`
 decisions. The full mechanism and the `handleInline` synchronous path are in
 [security.md](../security.md) ("The register-authorization hook").
 
+## The `authorizeJob` hook — steps with nobody connected
+
+```cpp
+[[nodiscard]] virtual bool authorizeJob(const Context& ctx, std::string_view modelType,
+                                        std::string_view actionType) const { return false; }   // DEFAULT: refuse
+```
+
+`RemoteServer` consults it before every step of a job, in place of `authorize`. `ctx.principal` is the job's, vouched
+for by the server, and `ctx.token` is empty: a job runs with nobody connected and stores no token. The other hooks
+default to allow; this one refuses, because an authorizer that decides from a token's claims has none here and must not
+be read as having agreed. `AllowAllAuthorizer` answers `true`. See
+[jobs.md](../core/jobs.md#whose-work-it-is).
+
 ## AllowAllAuthorizer and `allowAllAuthorizer()`
 
 The framework ships a default authorizer that permits every call and performs no

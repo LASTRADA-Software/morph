@@ -161,6 +161,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_procedures.cpp
     test_jobs.cpp
     test_jobs_runner.cpp
+    test_jobs_schedules.cpp
     test_strong_id_keys.cpp
     test_session_auth.cpp
     test_policy_hardening.cpp

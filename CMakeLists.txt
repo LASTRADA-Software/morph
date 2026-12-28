@@ -540,6 +540,7 @@ add_library(morph ${_morph_library_type}
     src/jobs/job.cpp
     src/jobs/job_store.cpp
     src/jobs/runner.cpp
+    src/jobs/schedule.cpp
     src/jobs/step.cpp
     src/table/description.cpp
     src/table/edits.cpp
@@ -844,6 +845,7 @@ target_sources(morph
         include/morph/jobs/job_store.hpp
         include/morph/jobs/jobs_config.hpp
         include/morph/jobs/jobs_control.hpp
+        include/morph/jobs/schedule.hpp
         include/morph/journal/event_router.hpp
         include/morph/journal/outbox.hpp
         include/morph/offline/reconnect_coordinator.hpp

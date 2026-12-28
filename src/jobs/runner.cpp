@@ -9,6 +9,8 @@
 #include <exception>
 #include <expected>
 #include <memory>
+#include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -37,6 +39,14 @@ void JobsConfig::validate() const {
     require(maxKeptPerPrincipal >= 1, "maxKeptPerPrincipal must be at least 1");
     require(pollInterval >= 10ms && pollInterval <= 60s, "pollInterval must be 10 ms to 60 s");
     require(shutdownGrace >= 0ms && shutdownGrace <= 60s, "shutdownGrace must be 0 to 60 s");
+    auto const rules = zones ? zones : systemZones();
+    std::set<std::string_view> seen;
+    for (auto const& schedule : schedules) {
+        detail::validateSchedule(schedule, *rules);
+        if (!seen.insert(schedule.id).second) {
+            throw std::invalid_argument{"JobsConfig: the schedule `" + schedule.id + "` is declared twice"};
+        }
+    }
 }
 
 std::string_view stepKey() noexcept {
@@ -46,14 +56,20 @@ std::string_view stepKey() noexcept {
 
 namespace {
 
-void hand(std::weak_ptr<detail::Runner> const& runner, detail::Runner::Verb verb, std::string jobId,
-          JobsControl::Answer answer) {
+/// @brief Calls @p ask with the runner, or answers that there is none.
+template <typename Answer, typename Ask>
+void withRunner(std::weak_ptr<detail::Runner> const& runner, Answer const& answer, Ask const& ask) {
     if (auto const held = runner.lock()) {
-        held->act(verb, std::move(jobId), std::move(answer));
+        ask(*held);
     } else {
         answer(std::unexpected(
             std::make_exception_ptr(std::runtime_error{"morph::jobs: this backend runs no jobs, or is gone"})));
     }
+}
+
+void hand(std::weak_ptr<detail::Runner> const& runner, detail::Runner::Verb verb, std::string const& jobId,
+          JobsControl::Answer const& answer) {
+    withRunner(runner, answer, [&](detail::Runner& held) { held.act(verb, jobId, answer); });
 }
 
 }  // namespace
@@ -76,10 +92,36 @@ void JobsControl::dismiss(std::string jobId, Answer answer) const {
 void JobsControl::find(std::string jobId, Answer answer) const {
     hand(_runner, detail::Runner::Verb::Find, std::move(jobId), std::move(answer));
 }
+void JobsControl::schedules(ScheduleAnswer answer) const {
+    withRunner(_runner, answer, [&](detail::Runner& held) { held.schedules(std::move(answer)); });
+}
+void JobsControl::pauseSchedule(std::string scheduleId, ScheduleAnswer answer) const {
+    withRunner(_runner, answer,
+               [&](detail::Runner& held) { held.setSchedulePaused(std::move(scheduleId), true, std::move(answer)); });
+}
+void JobsControl::resumeSchedule(std::string scheduleId, ScheduleAnswer answer) const {
+    withRunner(_runner, answer,
+               [&](detail::Runner& held) { held.setSchedulePaused(std::move(scheduleId), false, std::move(answer)); });
+}
+void JobsControl::runSchedule(std::string scheduleId, std::string startedBy, Answer answer) const {
+    withRunner(_runner, answer, [&](detail::Runner& held) {
+        held.runSchedule(std::move(scheduleId), std::move(startedBy), std::move(answer));
+    });
+}
 
 namespace detail {
 
 namespace {
+
+/// @brief What @p make returns, or what it threw.
+template <typename Make>
+auto attempt(Make const& make) -> std::expected<decltype(make()), std::exception_ptr> {
+    try {
+        return make();
+    } catch (...) {
+        return std::unexpected(std::current_exception());
+    }
+}
 
 /// @brief How long a step waits after its action could not be reached.
 constexpr std::chrono::milliseconds kUnreachedWait{10'000};
@@ -136,7 +178,10 @@ std::string textOf(std::exception_ptr const& error) {
 }  // namespace
 
 Runner::Runner(JobsConfig config, std::shared_ptr<IJobHost> host, ::morph::exec::IExecutor& fallback)
-    : _config{std::move(config)}, _host{std::move(host)}, _strand{_config.storeWork ? *_config.storeWork : fallback} {}
+    : _config{std::move(config)},
+      _zones{_config.zones ? _config.zones : systemZones()},
+      _host{std::move(host)},
+      _strand{_config.storeWork ? *_config.storeWork : fallback} {}
 
 Runner::~Runner() { _timeouts.stop(); }
 
@@ -218,6 +263,9 @@ void Runner::tick() {
             saveEnded(jobId);
         }
         removeExpired();
+        if (!_closing) {
+            queueOccurrences();
+        }
         while (!_closing && takeDue()) {
         }
         _storeWait = 0ms;
@@ -244,7 +292,13 @@ void Runner::sleep() {
     } else if (!_closing) {
         try {
             auto const now = _host->now();
-            if (auto const next = _config.store->nextReady(now)) {
+            auto next = _config.store->nextReady(now);
+            for (auto const& schedule : _config.schedules) {
+                if (auto const occurs = nextOf(schedule); occurs && (!next || *occurs < *next)) {
+                    next = occurs;
+                }
+            }
+            if (next) {
                 wait = std::min({wait, _host->clockRecheck(), std::max(next->value - now.value, 1ms)});
             }
         } catch (std::exception const& error) {
@@ -567,15 +621,186 @@ void Runner::removeSurplus(std::string const& principal) {
     }
 }
 
+/// The schedule's state, a new one's from now on.
+ScheduleState& Runner::stateOf(Schedule const& schedule) {
+    if (!_scheduleStates) {
+        std::map<std::string, ScheduleState, std::less<>> states;
+        for (auto& state : _config.store->schedules()) {
+            auto stateId = state.id;
+            states.insert_or_assign(std::move(stateId), std::move(state));
+        }
+        _scheduleStates = std::move(states);
+    }
+    if (auto const known = _scheduleStates->find(schedule.id); known != _scheduleStates->end()) {
+        return known->second;
+    }
+    ScheduleState const fresh{.id = schedule.id, .last = _host->now()};
+    _config.store->saveSchedule(fresh);
+    return _scheduleStates->emplace(schedule.id, fresh).first->second;
+}
+
+/// Stores a schedule's state, then takes it over, so that a store that throws changes nothing.
+void Runner::saveState(ScheduleState state) {
+    _config.store->saveSchedule(state);
+    if (_scheduleStates) {
+        auto stateId = state.id;
+        _scheduleStates->insert_or_assign(std::move(stateId), std::move(state));
+    }
+}
+
+void Runner::queueOccurrences() {
+    auto const now = _host->now();
+    for (auto const& schedule : _config.schedules) {
+        if (!stateOf(schedule).paused) {
+            queueOccurrencesOf(schedule, now);
+        }
+    }
+}
+
+/// Queues what a schedule owes: one job for all its missed occurrences, when it wants one, then one for each that is
+/// not late.
+void Runner::queueOccurrencesOf(Schedule const& schedule, DateTime now) {
+    auto from = stateOf(schedule).last;
+    std::vector<DateTime> owed;
+    std::optional<DateTime> skipped;
+    try {
+        // Exactly `kMissedAfter` late is not missed.
+        DateTime const missedUntil{now.value - kMissedAfter - 1ms};
+        if (auto const missed = lastOccurrence(schedule.trigger, from, missedUntil, *_zones)) {
+            if (schedule.missed == Missed::RunOnce) {
+                owed.push_back(*missed);
+            } else {
+                skipped = missed;
+            }
+            from = *missed;
+        }
+        for (auto next = nextOccurrence(schedule.trigger, from, *_zones); next <= now;
+             next = nextOccurrence(schedule.trigger, next, *_zones)) {
+            owed.push_back(next);
+        }
+    } catch (std::exception const& error) {
+        // The zone rules are the application's; a schedule they fail for must not hold the jobs up.
+        ::morph::log::logError("[jobs] the occurrences of the schedule {} are not known: {}", schedule.id,
+                               error.what());
+        return;
+    }
+    auto const spend = [&](DateTime occurrence) {
+        auto state = stateOf(schedule);
+        state.last = occurrence;
+        saveState(std::move(state));
+    };
+    if (skipped) {
+        spend(*skipped);
+    }
+    for (auto const occurrence : owed) {
+        queueOccurrence(schedule, occurrence);
+        // After the job, so that a process that ends between the two queues it again, which stores nothing.
+        spend(occurrence);
+    }
+}
+
+void Runner::queueOccurrence(Schedule const& schedule, DateTime occurrence) {
+    auto const unfinished = unfinishedOf(schedule);
+    bool const spent = schedule.overlap == Overlap::Skip
+                           ? !unfinished.empty()
+                           : std::ranges::any_of(unfinished, [](JobRecord const& job) { return !job.begun; });
+    if (spent) {
+        return;
+    }
+    auto job = scheduledRow(schedule, _host->now());
+    job.dedupKey = occurrenceKey(schedule.id, occurrence);
+    static_cast<void>(_config.store->insert(job));
+}
+
+std::vector<JobRecord> Runner::unfinishedOf(Schedule const& schedule) {
+    return _config.store->list(
+        {.states = {{JobState::Queued, JobState::Running, JobState::Paused}}, .schedule = schedule.id});
+}
+
+/// When a schedule occurs next; empty while it is paused, or when its zone rules fail.
+std::optional<DateTime> Runner::nextOf(Schedule const& schedule) {
+    auto const state = stateOf(schedule);
+    if (state.paused) {
+        return std::nullopt;
+    }
+    try {
+        return nextOccurrence(schedule.trigger, state.last, *_zones);
+    } catch (std::exception const&) {
+        return std::nullopt;
+    }
+}
+
+Schedule const& Runner::declared(std::string const& scheduleId) const {
+    auto const found = std::ranges::find(_config.schedules, scheduleId, &Schedule::id);
+    if (found == _config.schedules.end()) {
+        refuse("morph.jobs.notFound", "there is no such schedule");
+    }
+    return *found;
+}
+
+ScheduleStatus Runner::statusOf(Schedule const& schedule) {
+    auto const next = nextOf(schedule);
+    return {.id = schedule.id,
+            .modelType = schedule.modelType,
+            .actionType = schedule.actionType,
+            .principal = schedule.principal,
+            .paused = stateOf(schedule).paused,
+            .next = next ? ::morph::time::Timestamp{*next} : ::morph::time::Timestamp{}};
+}
+
+void Runner::schedules(JobsControl::ScheduleAnswer answer) {
+    _strand.postTask([self = shared_from_this(), answer = std::move(answer)] {
+        answer(attempt([&] {
+            std::vector<ScheduleStatus> all;
+            all.reserve(self->_config.schedules.size());
+            for (auto const& schedule : self->_config.schedules) {
+                all.push_back(self->statusOf(schedule));
+            }
+            return all;
+        }));
+    });
+}
+
+void Runner::setSchedulePaused(std::string scheduleId, bool paused, JobsControl::ScheduleAnswer answer) {
+    _strand.postTask(
+        [self = shared_from_this(), scheduleId = std::move(scheduleId), paused, answer = std::move(answer)] {
+            answer(attempt([&] {
+                auto const& schedule = self->declared(scheduleId);
+                auto state = self->stateOf(schedule);
+                if (state.paused != paused) {
+                    state.paused = paused;
+                    if (!paused) {
+                        // What fell in the pause was not wanted, so it is not missed.
+                        state.last = std::max(state.last, self->_host->now());
+                    }
+                    self->saveState(std::move(state));
+                }
+                return std::vector{self->statusOf(schedule)};
+            }));
+            self->wake();
+        });
+}
+
+void Runner::runSchedule(std::string scheduleId, std::string startedBy, JobsControl::Answer answer) {
+    _strand.postTask([self = shared_from_this(), scheduleId = std::move(scheduleId), startedBy = std::move(startedBy),
+                      answer = std::move(answer)] {
+        answer(attempt([&] {
+            auto const& schedule = self->declared(scheduleId);
+            if (!self->unfinishedOf(schedule).empty()) {
+                refuse("morph.jobs.alreadyRunning", "a job of the schedule has not ended");
+            }
+            auto job = scheduledRow(schedule, self->_host->now());
+            job.startedBy = startedBy;
+            static_cast<void>(self->_config.store->insert(job));
+            return job;
+        }));
+        self->wake();
+    });
+}
+
 void Runner::act(Verb verb, std::string jobId, JobsControl::Answer answer) {
     _strand.postTask([self = shared_from_this(), verb, jobId = std::move(jobId), answer = std::move(answer)] {
-        std::expected<JobRecord, std::exception_ptr> job;
-        try {
-            job = self->change(verb, jobId);
-        } catch (...) {
-            job = std::unexpected(std::current_exception());
-        }
-        answer(std::move(job));
+        answer(attempt([&] { return self->change(verb, jobId); }));
         self->wake();
     });
 }
