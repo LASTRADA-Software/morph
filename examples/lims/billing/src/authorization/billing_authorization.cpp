@@ -21,7 +21,7 @@ Scope Authorization<SetPrice>::scopeOf(SetPrice const& action) {
     return rows.empty() ? Scope{CompanyId{}} : Scope{CompanyId{rows.front().companyId.Value()}};
 }
 
-Scope Authorization<AdvanceBillingRun>::scopeOf(AdvanceBillingRun const& action) {
+Scope Authorization<DraftBillingRun>::scopeOf(DraftBillingRun const& action) {
     if (!action.runId.hasValue()) {
         return Scope{CompanyId{}};
     }

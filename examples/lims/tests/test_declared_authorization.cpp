@@ -486,8 +486,7 @@ TEST_CASE("declared authorization: the edge's table lists every declared role, a
     CHECK(lims::app::requiredRole("PostInvoice") == lims::LimsRole::BillingClerk);
     CHECK(lims::app::requiredRole("RecordPosting") == lims::LimsRole::Service);
     CHECK(lims::app::requiredRole("StartBillingRun") == lims::LimsRole::BillingClerk);
-    CHECK(lims::app::requiredRole("AdvanceBillingRun") == lims::LimsRole::BillingClerk);
-    CHECK(lims::app::requiredRole("RunBillingSchedule") == lims::LimsRole::Service);
+    CHECK(lims::app::requiredRole("StartDueBillingRuns") == lims::LimsRole::Service);
     CHECK(lims::app::requiredRole("SetInventorySettings") == lims::LimsRole::Supervisor);
     CHECK(lims::app::requiredRole("CreateItem") == lims::LimsRole::StockKeeper);
     CHECK(lims::app::requiredRole("CreateLocation") == lims::LimsRole::StockKeeper);

@@ -101,4 +101,30 @@ LIGHTWEIGHT_SQL_MIGRATION(20261223000001, "Create org_signing_credentials and or
         .RequiredColumn("signed_at", Bigint());
     plan.CreateIndex("idx_org_signatures_record", "org_signatures", {"record"});
 }
+LIGHTWEIGHT_SQL_MIGRATION(20261228000001, "Create jobs and job_schedules") {
+    // The columns the job store is asked by, and the whole row as JSON in `record`.
+    plan.CreateTableIfNotExists("jobs")
+        .PrimaryKey("id", Varchar(64))
+        .RequiredColumn("principal", Varchar(255))
+        .Column("dedup_key", Varchar(256))
+        .RequiredColumn("lane", Varchar(1024))
+        .RequiredColumn("state", Integer())
+        .RequiredColumn("begun", Integer())
+        .RequiredColumn("created_at", Bigint())
+        .RequiredColumn("ready_at", Bigint())
+        .Column("expires_at", Bigint())
+        .RequiredColumn("schedule", Varchar(255))
+        .RequiredColumn("model", Varchar(255))
+        .RequiredColumn("action", Varchar(255))
+        .RequiredColumn("record", Text());
+    // A key queues one job of a principal: `dedup_key` is NULL for a job without one, which the index does not
+    // compare.
+    plan.CreateUniqueIndex("idx_jobs_principal_dedup", "jobs", {"principal", "dedup_key"});
+    plan.CreateIndex("idx_jobs_state_ready", "jobs", {"state", "ready_at"});
+    plan.CreateIndex("idx_jobs_lane", "jobs", {"lane"});
+    plan.CreateTableIfNotExists("job_schedules")
+        .PrimaryKey("id", Varchar(128))
+        .RequiredColumn("last_at", Bigint())
+        .RequiredColumn("paused", Integer());
+}
 // NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp,misc-use-internal-linkage,misc-use-anonymous-namespace,cppcoreguidelines-avoid-non-const-global-variables)
