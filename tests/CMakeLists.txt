@@ -159,6 +159,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_coverage_extra.cpp
     test_shared_instances.cpp
     test_procedures.cpp
+    test_jobs.cpp
     test_strong_id_keys.cpp
     test_session_auth.cpp
     test_policy_hardening.cpp
@@ -1032,6 +1033,38 @@ foreach(_defval_probe IN ITEMS "unguarded;declares a guard that checks them;UNGU
 endforeach()
 unset(_defval_outcome)
 
+# ── A job registration that cannot run does not compile ─────────────────────
+# One file breaks each rule of BRIDGE_REGISTER_JOB once. What the compiler said is recorded, not enforced here, and
+# test_jobs.cpp asserts it: `compiled`, or the names of the rules whose message was given. MSVC reports only the first
+# failed assertion of a unit, so the test asks less of it. The control is test_jobs.cpp itself, which registers jobs
+# that must compile.
+unset(MORPH_JOB_REGISTRATION_COMPILES CACHE)
+try_compile(MORPH_JOB_REGISTRATION_COMPILES
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/job_registration_refused.cpp"
+    CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+    CXX_STANDARD 23
+    OUTPUT_VARIABLE _job_output
+)
+set(_job_outcome "")
+if(MORPH_JOB_REGISTRATION_COMPILES)
+    set(_job_outcome "compiled")
+else()
+    foreach(_job_rule IN ITEMS "shape:only one of the two" "instance:must know its instance"
+                               "repeat:attempts is 2 to 100" "times:keepFor is 1 minute" "lane:lane is not a Lane")
+        string(REPLACE ":" ";" _job_rule "${_job_rule}")
+        list(GET _job_rule 0 _job_name)
+        list(GET _job_rule 1 _job_message)
+        string(FIND "${_job_output}" "${_job_message}" _job_found)
+        if(NOT _job_found EQUAL -1)
+            string(APPEND _job_outcome "${_job_name} ")
+        endif()
+    endforeach()
+endif()
+message(STATUS "morph: job registration probe: ${_job_outcome}")
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/test_jobs.cpp" APPEND PROPERTY
+    COMPILE_DEFINITIONS "MORPH_JOB_REGISTRATION_PROBE=\"${_job_outcome}\"")
+unset(_job_outcome)
+
 # ── Payload shape refuses platform-width scalars ─────────────────────────────
 # A payload holding `long`, `unsigned long`, `wchar_t` or `long double`, nested inside an optional, a vector, a map,
 # a member struct or as an enumeration's underlying type, must not compile -- see docs/spec/journal/journal.md,
@@ -1250,6 +1283,17 @@ add_test(NAME morph_duplicate_model_id
                  "-DPASS=the model id `Dup_StaticModel` is registered for two types" "-DFAIL=REACHED MAIN"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/expect_message.cmake)
 set_tests_properties(morph_duplicate_model_id PROPERTIES TIMEOUT 60)
+
+# One action registered as a job with two different JobOptions, in two translation units: judged as above.
+add_executable(morph_duplicate_job_options compile_checks/duplicate_job_options_first.cpp
+                                           compile_checks/duplicate_job_options_second.cpp)
+target_link_libraries(morph_duplicate_job_options PRIVATE morph_guard_probe_deps)
+morph_suppress_test_dialogs(morph_duplicate_job_options)
+add_test(NAME morph_duplicate_job_options
+         COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:morph_duplicate_job_options>
+                 "-DPASS=is registered as a job with two different JobOptions" "-DFAIL=REACHED MAIN"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/expect_message.cmake)
+set_tests_properties(morph_duplicate_job_options PROPERTIES TIMEOUT 60)
 
 # An action's effects registered in one translation unit and not seen by another that registers the same action:
 # BRIDGE_REGISTER_EFFECTS defines no specialisation, so the program links, and both halves read the same effects.

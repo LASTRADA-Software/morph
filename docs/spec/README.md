@@ -96,7 +96,7 @@ behavioural differences between the two, collected in one table, are in
 [`core/release.md`](core/release.md) — which releases of an application's client and server may talk ·
 [`core/locality.md`](core/locality.md) ·
 [`core/procedures.md`](core/procedures.md) — one operation over several models ·
-[`core/jobs.md`](core/jobs.md) — scheduled and user-started work that outlives its call (specified, not built)
+[`core/jobs.md`](core/jobs.md) — scheduled and user-started work that outlives its call (partly built)
 
 **Threading and lifetime**
 [`core/executor.md`](core/executor.md) ·

@@ -537,6 +537,8 @@ add_library(morph ${_morph_library_type}
     src/forms/field_control.cpp
     src/forms/form_session.cpp
     src/forms/schema_compare.cpp
+    src/jobs/job.cpp
+    src/jobs/job_store.cpp
     src/table/description.cpp
     src/table/edits.cpp
     src/table/level_cache.cpp
@@ -826,6 +828,7 @@ target_sources(morph
         include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
+        include/morph/testing/job_store_conformance.hpp
         include/morph/testing/release_pair.hpp
         include/morph/testing/step_executor.hpp
         include/morph/testing/owner_probe_recorder.hpp
@@ -835,6 +838,8 @@ target_sources(morph
         include/morph/forms/sections.hpp
         include/morph/forms/views.hpp
         include/morph/forms/widget_hints.hpp
+        include/morph/jobs/job.hpp
+        include/morph/jobs/job_store.hpp
         include/morph/journal/event_router.hpp
         include/morph/journal/outbox.hpp
         include/morph/offline/reconnect_coordinator.hpp

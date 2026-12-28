@@ -4,11 +4,20 @@ A **job** is one piece of work the server keeps in a store and runs until it end
 user, or by an action that queued it with its own write. It runs a registered action in steps, saves its progress
 after each, goes on after a restart, and keeps its result until someone fetches it or it expires.
 
-**Status: specified, not built.** No header declares any of this yet and `ServerConfig` has no `jobs` field, so
-nothing can be configured that would be ignored. This notice goes when the last part is built; until then it names the
-parts that are.
+**Status: partly built.** This notice goes when the last part is built. Until then a part that is not built has no
+declaration, so that using it does not compile:
 
-Headers: `include/morph/jobs/job.hpp` (types and registration), `job_store.hpp` (the store), `schedule.hpp`.
+| Built | Not built |
+|---|---|
+| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | The runner: no server or backend takes a `JobsConfig`, so a stored job does not run yet |
+| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | Schedules, `stepKey`, `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `File`, and the jobs list |
+
+| Header | Holds |
+|---|---|
+| `include/morph/jobs/job.hpp` | The types, the registration and `prepare` |
+| `include/morph/jobs/job_store.hpp` | `IJobStore` and `MemoryJobStore` |
+| `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
+| `schedule.hpp` | Schedules, when they are built |
 
 ## Contents
 
@@ -132,7 +141,7 @@ struct JobRecord {
     std::map<std::string, std::string> metadata;
     Requested requested = Requested::Nothing;   // Nothing, Pause, Cancel
     std::int64_t step = 1;                   // the number in the step's key
-    int attempt = 0;                         // how often this step was started
+    std::int32_t attempt = 0;                // how often this step was started
     bool mayHaveRun = false;                 // `Failed`, and what its last step wrote is not known
     Progress progress;
     std::optional<JobError> error;           // code, args, message
@@ -194,7 +203,8 @@ struct Jobs;
 
 }  // namespace morph::jobs
 
-// Beside the action's BRIDGE_REGISTER_ACTION. OPTIONS is a constant expression of type JobOptions.
+// After the action's BRIDGE_REGISTER_ACTION. OPTIONS is a constant expression of type JobOptions; left out, they are
+// the defaults.
 BRIDGE_REGISTER_JOB(Model, Action, OPTIONS)
 ```
 
@@ -218,7 +228,8 @@ BRIDGE_REGISTER_JOB(lims::SampleExportModel, lims::ExportSamples,
 
 An action is **stepped** when it returns `Step<R, C>` and has a member `std::optional<C> resume`. Any other
 registered action, a procedure included, is a job of **one step** whose result is the action's.
-`BRIDGE_REGISTER_JOB` refuses at compile time an action with one of the two and not the other.
+`BRIDGE_REGISTER_JOB` refuses at compile time an action with one of the two and not the other, and one whose two
+cursor types differ. A member `resume` that is no `std::optional` is the action's own and means nothing here.
 
 - **The runner carries the cursor.** The first step runs the payload as it was queued. After a step that returns
   `next`, the runner stores it with the progress, and the next step runs the same payload with `resume` set to it.
@@ -436,6 +447,8 @@ during a retry wait, while it is paused, and across a restart.
 | `Lane::PerAction` | One per action |
 | `Lane::Free` | None |
 
+- A lane's name is made of the ids and the principal so that different ones never give the same name, whatever
+  characters they hold.
 - A job that finds its lane taken waits, `Queued`, in the order of creation. A job paused before it began does not
   hold the others up.
 - **For a schedule**, `Overlap::Skip` queues nothing when an occurrence finds an unfinished job of the schedule, and
@@ -566,8 +579,8 @@ job is removed. The journal is the permanent record; the store is not.
 
 - **`JobView` is a record**, `Morph_Job`, keyed by `id`: the action, principal, `startedBy`, schedule, state, what was
   requested of it, progress, attempt, when it is retried, `mayHaveRun`, its times, its error and its file.
-  `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client that reconnects lists
-  its jobs and finds both the running and the finished ones.
+  `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client
+  that reconnects lists its jobs and finds both the running and the finished ones.
 - **A change of a job goes only to connections that may see that job**: its principal's and those of its operators. The
   server narrows it where it re-authorises every recipient. The general `privateKeys` rule would instead make every
   other user's screen fetch again at each step of anyone's job.
@@ -616,14 +629,14 @@ class IJobStore {
 public:
     virtual ~IJobStore() = default;
     /// Stores `job`, or nothing when a row with its principal and non-empty dedupKey exists.
-    /// @return The id of the row that is there now.
+    /// @return The id of the row that is there now. Throws when another row has the id of `job`.
     virtual std::string insert(JobRecord const& job) = 0;
     virtual std::optional<JobRecord> find(std::string_view id) = 0;
     /// Replaces the row with `job`'s id; nothing when there is none.
     virtual void save(JobRecord const& job) = 0;
     /// At most `limit` rows that may take a step at `now`, the earliest `readyAt` first, none of them in `running`.
     virtual std::vector<JobRecord> due(time::DateTime now, std::span<std::string const> running, std::size_t limit) = 0;
-    /// The earliest `readyAt` after `now` of an unfinished row.
+    /// The earliest `readyAt` after `now` of a `Queued` or `Running` row.
     virtual std::optional<time::DateTime> nextReady(time::DateTime now) = 0;
     virtual std::vector<JobRecord> list(JobQuery const& query) = 0;
     virtual std::size_t count(JobQuery const& query) = 0;
@@ -631,6 +644,23 @@ public:
     virtual std::vector<ScheduleState> schedules() = 0;
     virtual void saveSchedule(ScheduleState const& state) = 0;
 };
+
+struct JobPosition { time::DateTime createdAt; std::string id; };
+struct JobKind     { std::string modelType; std::string actionType; };
+
+/// The rows that match every member that is engaged.
+struct JobQuery {
+    std::optional<std::string> principal;            // engaged and empty: the unauthenticated one's
+    std::optional<std::vector<JobState>> states;     // one of these; engaged and empty: no row
+    std::optional<std::vector<JobKind>> kinds;       // one of these; engaged and empty: no row
+    std::optional<std::string> schedule;
+    std::optional<time::DateTime> expiredAt;         // `expiresAt` is set and not after this
+    std::optional<JobPosition> before;               // older than this
+    bool oldestFirst = false;
+    std::size_t limit = 100;                         // `count` does not read it
+};
+
+struct ScheduleState { std::string id; time::DateTime last; bool paused = false; };
 ```
 
 - **A row may take a step** at `now` when it is `Queued` or `Running`, its `readyAt` is not after `now`, and its lane is
@@ -641,13 +671,18 @@ public:
 - **After the insert only the runner writes a row.** The actions of `morph.Jobs` hand their change to it. A store
   therefore needs no versions and no locks against itself, but `insert` must be safe beside it, since other
   transactions insert.
+- **`list`** orders by creation, that is by `createdAt` and then `id`, the newest first unless `oldestFirst` is set.
+  A `JobPosition` is a place in that order, so that paging on needs no row to be there still.
 - **Each call is atomic, and durable when it returns.** It may block. All of the runner's calls come from one strand.
 - **A store that throws** changes no job. Before a step, the step is not dispatched. After a step, the runner keeps the
   outcome and saves it again, waiting 1 s, then twice as long each time up to 60 s; until then the job keeps its slot
   and its lane, and no other step of it starts. If the process ends first, the step was interrupted. A throw
   from `insert` reaches the caller of the start.
-- **`MemoryJobStore`** ships for tests and for applications that need no restart.
-  **`morph::testing::jobStoreConformance`** is the suite every store must pass; the rules of this section are its cases.
+- **`MemoryJobStore`** ships for tests and for applications that need no restart. Each of its calls reads all rows.
+- **`morph::testing::jobStoreConformance(make)`** is the suite every store must pass; the rules of this section are its
+  cases. `make` gives a new, empty store. It returns one line for each check that failed, so any test framework can
+  assert that the list is empty. It cannot see whether a call is durable: that takes a new process over the same
+  database.
 
 ## Journal
 
@@ -726,7 +761,8 @@ write is committed by then, and stays.
 ## Closed sets
 
 - States, `Missed`, `Overlap`, `Lane` and the four triggers: a `switch` lists every one. A stored state this build does
-  not know leaves the row alone, unrun, and is logged; it is never read as the nearest known one.
+  not know leaves the row alone, unrun, and is logged; it is never read as the nearest known one. `JobState` and
+  `Requested` are stored as their numbers, which never change their meaning.
 - What a step may run on: the table in [Steps](#steps). How a step may end: the table in
   [Failure and retry](#failure-and-retry).
 - **Refusal codes**: every code beginning `morph.jobs.` in this document, each worded in the framework's catalogue.
