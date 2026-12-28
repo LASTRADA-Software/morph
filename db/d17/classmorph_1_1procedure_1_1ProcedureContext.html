@@ -129,9 +129,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db/d17/classmo
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a84ea70799a9706729e2afaba574d6ecb" id="r_a84ea70799a9706729e2afaba574d6ecb"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a84ea70799a9706729e2afaba574d6ecb">ProcedureContext</a> (std::shared_ptr&lt; <a class="el" href="../../d1/d16/structmorph_1_1procedure_1_1detail_1_1State.html">detail::State</a> &gt; state) noexcept</td></tr>
-<tr class="memitem:a0e278300e65444e16b5fa3471909273d" id="r_a0e278300e65444e16b5fa3471909273d"><td class="memTemplParams" colspan="2">template&lt;typename... Models&gt; </td></tr>
-<tr class="memitem:a0e278300e65444e16b5fa3471909273d template"><td class="memItemLeft">::core::async::Task&lt; std::tuple&lt; <a class="el" href="../../d9/d72/classmorph_1_1procedure_1_1Acquired.html">Acquired</a>&lt; Models &gt;... &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0e278300e65444e16b5fa3471909273d">acquire</a> (<a class="el" href="../../d0/d7c/procedure_8hpp.html#a85e41baf11caf4a012c3b7512b2af1a1">AcquireKey</a>&lt; Models &gt;... keys)</td></tr>
-<tr class="memdesc:a0e278300e65444e16b5fa3471909273d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Acquires <code class="param">keys'</code> instances: a shared instance's gate as a lease held until the procedure ends, a stateless model's temporary instance with no gate.  <br /></td></tr>
+<tr class="memitem:afd67ae713738a523bffa7f5d5fa2a3b3" id="r_afd67ae713738a523bffa7f5d5fa2a3b3"><td class="memTemplParams" colspan="2">template&lt;typename... Models&gt; </td></tr>
+<tr class="memitem:afd67ae713738a523bffa7f5d5fa2a3b3 template"><td class="memItemLeft">::core::async::Task&lt; std::tuple&lt; <a class="el" href="../../d9/d72/classmorph_1_1procedure_1_1Acquired.html">Acquired</a>&lt; Models &gt; &amp;... &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afd67ae713738a523bffa7f5d5fa2a3b3">acquire</a> (<a class="el" href="../../d0/d7c/procedure_8hpp.html#a85e41baf11caf4a012c3b7512b2af1a1">AcquireKey</a>&lt; Models &gt;... keys)</td></tr>
+<tr class="memdesc:afd67ae713738a523bffa7f5d5fa2a3b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Acquires <code class="param">keys'</code> instances: a shared instance's gate as a lease held until the procedure ends, a stateless model's temporary instance with no gate.  <br /></td></tr>
 <tr class="memitem:a364ae81e01841015c3a51c871a5e0186" id="r_a364ae81e01841015c3a51c871a5e0186"><td class="memTemplParams" colspan="2">template&lt;std::invocable Commit&gt; </td></tr>
 <tr class="memitem:a364ae81e01841015c3a51c871a5e0186 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a364ae81e01841015c3a51c871a5e0186">commit</a> (Commit &amp;&amp;commit)</td></tr>
 <tr class="memdesc:a364ae81e01841015c3a51c871a5e0186"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks the commit point: runs <code class="param">commit</code>, during which the phase is <span class="tt">Committing</span>, and sets <span class="tt">Committed</span> once it returns. A throw from <code class="param">commit</code> leaves the phase <span class="tt">Committing</span> and propagates.  <br /></td></tr>
@@ -178,8 +178,8 @@ Public Member Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="a0e278300e65444e16b5fa3471909273d" name="a0e278300e65444e16b5fa3471909273d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0e278300e65444e16b5fa3471909273d">&#9670;&#160;</a></span>acquire()</h2>
+<a id="afd67ae713738a523bffa7f5d5fa2a3b3" name="afd67ae713738a523bffa7f5d5fa2a3b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afd67ae713738a523bffa7f5d5fa2a3b3">&#9670;&#160;</a></span>acquire()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -190,7 +190,7 @@ template&lt;typename... Models&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">::core::async::Task&lt; std::tuple&lt; <a class="el" href="../../d9/d72/classmorph_1_1procedure_1_1Acquired.html">Acquired</a>&lt; Models &gt;... &gt; &gt; morph::procedure::ProcedureContext::acquire </td>
+          <td class="memname">::core::async::Task&lt; std::tuple&lt; <a class="el" href="../../d9/d72/classmorph_1_1procedure_1_1Acquired.html">Acquired</a>&lt; Models &gt; &amp;... &gt; &gt; morph::procedure::ProcedureContext::acquire </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="../../d0/d7c/procedure_8hpp.html#a85e41baf11caf4a012c3b7512b2af1a1">AcquireKey</a>&lt; Models &gt;...</td>          <td class="paramname"><span class="paramname"><em>keys</em></span></td><td>)</td>
           <td></td>
@@ -205,7 +205,8 @@ template&lt;typename... Models&gt; </div>
 
 <p>Acquires <code class="param">keys'</code> instances: a shared instance's gate as a lease held until the procedure ends, a stateless model's temporary instance with no gate. </p>
 <p>New gates are taken one at a time in ascending gate-key order. One above every gate held is waited for, up to the acquire timeout; one below a held gate is taken only if it is free now. An instance already held is returned again and takes nothing.</p>
-<p>Keep the tuple in a variable and unpack that: <span class="tt">auto acquired = co_await context.acquire&lt;M&gt;(key);</span> and then <span class="tt">auto&amp; [model] = acquired;</span>. gcc 15 destroys the tuple of a one-statement <span class="tt">auto [model] = co_await ...</span> that a throw kept from being made. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>The context keeps the handles and returns references to them, so <span class="tt">auto [first, second] = co_await
+context.acquire&lt;A, B&gt;(...)</span> names the context's own handles, which are valid as long as it is. A copy of a handle may outlive it. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Models</td><td>The model types, one per key. </td></tr>
   </table>
@@ -217,7 +218,7 @@ template&lt;typename... Models&gt; </div>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>One handle per key. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>A reference to one handle per key, in order. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">ProcedureLimitError</td><td>if the attempt would hold more than <span class="tt"><a class="el" href="../../d5/d15/procedure__types_8hpp.html#a645db12812e982ccecb2c536b860c5d6" title="How many instances one attempt of a procedure may hold, shared and temporary together,...">kMaxAcquired</a></span> instances; nothing is taken. </td></tr>
