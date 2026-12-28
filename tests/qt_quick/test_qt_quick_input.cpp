@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -126,6 +127,55 @@ TEST_CASE("qt_quick input: Enter on a text that is no date does not reach the co
     scene.type(QStringLiteral("99"));
     scene.key(Qt::Key_Return);
     CHECK(runs == 0);
+}
+
+// Mutations: say nothing of the refused text (a tab closed by the chord drops it without a question), or not before
+// the chord runs; say nothing when the value held comes back.
+TEST_CASE("qt_quick input: text a field cannot read is told before a chord of its container runs", "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    std::vector<std::string> events;
+    column->setKeys({"Ctrl+W"}, [&events](std::string const&) { events.emplace_back("close"); });
+    auto const told = [&events](bool unreadable) { events.emplace_back(unreadable ? "unreadable" : "read"); };
+    std::unique_ptr<ui::FieldWidget> field;
+    bool const date = GENERATE(true, false);
+    CAPTURE(date);
+    if (date) {
+        auto made = scene.backend().createDateTimeInput(column.get(), ui::DateMode::Date, 0);
+        made->setOnUnreadable(told);
+        field = std::move(made);
+    } else {
+        auto made = scene.backend().createColorInput(column.get());
+        made->setOnUnreadable(told);
+        field = std::move(made);
+    }
+    scene.settle();
+    field->focus();
+    scene.type(QStringLiteral("99"));
+    CHECK(events.empty());
+    scene.key(Qt::Key_W, Qt::ControlModifier);
+    CHECK(events == std::vector<std::string>{"unreadable", "close"});
+    if (date) {
+        scene.type(QStringLiteral("2026-10-04"));
+        scene.key(Qt::Key_Return);
+        CHECK(events.size() == 2);  // `onChange` says it
+        scene.key(Qt::Key_Backspace);
+        scene.type(QStringLiteral("4"));
+        scene.key(Qt::Key_Return);
+        CHECK(events.back() == "read");
+    }
+}
+
+// Mutation: `setFocusRow` left out (the focus ring stays where the row was).
+TEST_CASE("qt_quick input: a table's focus told by its row moves the mark alone", "[qt_quick]") {
+    Scene scene;
+    auto table = scene.backend().createTable(nullptr);
+    table->setColumns({{.label = "Name", .width = ui::Sizing::fixed(12)}, {.label = "Mass"}});
+    table->setFocusCell(2, 1);
+    table->setFocusRow(7);
+    QQuickItem const& item = Scene::itemOf(*table);
+    CHECK(item.property("focusedRowIndex").toInt() == 7);
+    CHECK(item.property("focusedColumnIndex").toInt() == 1);
 }
 
 // Mutation: a segment pressed without taking the focus (Right goes to whatever held it).

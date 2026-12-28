@@ -1111,6 +1111,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(entered);
+                element->unreadable.set(false);
                 noteEdited(*element);
                 if (element->bound == nullptr) {
                     element->committed.set(entered);
@@ -1119,6 +1120,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             runEvent(onChange, ctx, entered);
             runEvent(onCommit, ctx, entered);
         };
+        spec.onUnreadable = [element](bool unreadable) { element->unreadable.set(unreadable); };
         spec.mode = mode;
         spec.offsetMinutes = offsetMinutes;
         // Tracked: a locale switch changes the pattern the screen's dates are written in, and the input follows.
@@ -1174,6 +1176,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             session.asUser([&] {
                 session.noteWrite();
                 element->draft.set(Value{colour});
+                element->unreadable.set(false);
                 noteEdited(*element);
                 if (element->bound == nullptr) {
                     element->committed.set(Value{colour});
@@ -1181,6 +1184,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             });
             runEvent(onChange, ctx, Value{colour});
         };
+        spec.onUnreadable = [element](bool unreadable) { element->unreadable.set(unreadable); };
         spec.onCommit = [this, ctx, element, onCommit = node.event("onCommit")](std::string colour) {
             element->touched.set(true);
             runEvent(onCommit, ctx, Value{std::move(colour)});

@@ -370,6 +370,33 @@ TEST_CASE("tui fields: an unparsable date-time is not committed and is marked", 
     CHECK(changes == 0);
 }
 
+// Mutations: tell of the text as it is typed (half a date is no refusal yet); tell nothing when the value held comes
+// back (the screen stays unsaved for good).
+TEST_CASE("tui fields: a date that cannot be read is told, and so is the return of the value held", "[tui][fields]") {
+    Harness harness{20, 1};
+    auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::Date, 0);
+    std::vector<bool> told;
+    field->setOnUnreadable([&](bool unreadable) { told.push_back(unreadable); });
+    field->setValue(Timestamp{at(2026, 10, 4, 0, 0)});
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.type("x"));
+    CHECK(told.empty());
+    field->settleEdit(true);
+    CHECK(told == std::vector{true});
+    static_cast<void>(harness.key(KeyCode::Backspace));
+    field->settleEdit(true);
+    CHECK(told == std::vector{true, false});
+    static_cast<void>(harness.type("x"));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    field->settleEdit(false);
+    CHECK(told == std::vector{true, false, true, false});
+    static_cast<void>(harness.type("x"));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    field->setValue(Timestamp{at(2026, 10, 5, 0, 0)});
+    CHECK(told == std::vector{true, false, true, false, true});
+}
+
 TEST_CASE("tui fields: a file picker is a path field that reports on Enter", "[tui][fields]") {
     Harness harness{30, 1};
     auto const picker = harness.make<FilePickerImpl>(nullptr, ui::FilePickerMode::Open);
@@ -1333,6 +1360,29 @@ TEST_CASE("tui fields: a colour field marks text that is not a colour and report
     CHECK(events == 0);
     CHECK(field->accessibleDescription().empty());
     CHECK(harness.draw().front().back() != '!');
+}
+
+// Mutation: tell nothing when the colour held comes back.
+TEST_CASE("tui fields: text that is no colour is told, and so is the return of the colour held",
+          "[tui][fields][color]") {
+    Harness harness{30, 2};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const field = harness.make<ColorInputImpl>(column.get());
+    auto const other = harness.make<ColorInputImpl>(column.get());
+    std::vector<bool> told;
+    field->setOnUnreadable([&](bool unreadable) { told.push_back(unreadable); });
+    field->setValue("#102030");
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.type("x"));
+    CHECK(told.empty());
+    harness.focus(*other);
+    CHECK(told == std::vector{true});
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.key(KeyCode::Backspace));
+    harness.focus(*other);
+    CHECK(told == std::vector{true, false});
 }
 
 TEST_CASE("tui fields: Up and Down step through the swatches and name the one the colour matches",

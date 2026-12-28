@@ -695,6 +695,10 @@ void ScreenCore::wireElement(ElementState& element) {
                 Value const bound = element.bound->get();
                 runtime().untracked([&] {
                     if (!element.edited.peek()) {
+                        // The field shows a value that changed in place of what was typed.
+                        if (element.draft.peek() != bound) {
+                            element.unreadable.set(false);
+                        }
                         element.draft.set(bound);
                     } else if (sameShown(kind, element.draft.peek(), bound, session.formatting())) {
                         element.edited.set(false);
@@ -1223,7 +1227,8 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
         return element.draft.get();
     }
     if (name == "dirty") {
-        return element.edited.get();
+        bool const unreadable = element.unreadable.get();
+        return element.edited.get() || unreadable;
     }
     if (name == "focused") {
         return element.focused.get();
@@ -1834,6 +1839,7 @@ void ScreenCore::runSet(Command const& command, CommandCtx const& ctx, Done cons
         element.draft.set(value);
         // What the application put there is not the user's: a bound input follows its value from here on.
         element.edited.set(false);
+        element.unreadable.set(false);
         if (element.bound == nullptr) {
             element.committed.set(std::move(value));
         }
@@ -1855,6 +1861,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
                                                          : uncontrolledDraft(element->node->kind));
             element->committed.set(Value{});
             element->edited.set(false);
+            element->unreadable.set(false);
             element->touched.set(false);
             element->submitted.set(false);
             element->activeKey.set(Value{});

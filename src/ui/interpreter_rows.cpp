@@ -54,6 +54,7 @@ ElementState::ElementState(reactive::Runtime& runtime)
     : draft{runtime},
       committed{runtime},
       edited{runtime, false},
+      unreadable{runtime, false},
       touched{runtime, false},
       focused{runtime, false},
       open{runtime, false},

@@ -716,6 +716,13 @@ void DateTimeInputImpl::settleEdit(bool keep) {
     _invalid = false;
     _field->setText(_committed ? shownOf(*_committed) : std::string{});
     refresh();
+    tellUnreadable(false);
+}
+
+void DateTimeInputImpl::tellUnreadable(bool unreadable) const {
+    if (auto const told = _onUnreadable) {
+        told(unreadable);
+    }
 }
 
 void DateTimeInputImpl::startEdit(std::string_view text) {
@@ -746,6 +753,7 @@ void DateTimeInputImpl::left() {
         _field->setText(shown);
         refresh();
     }
+    tellUnreadable(false);
 }
 
 void DateTimeInputImpl::commitTyped() {
@@ -759,6 +767,7 @@ void DateTimeInputImpl::commitTyped() {
         if (parsed == _committed) {
             _invalid = false;
             refresh();
+            tellUnreadable(false);
             return;
         }
         commit(parsed);
@@ -766,6 +775,7 @@ void DateTimeInputImpl::commitTyped() {
     }
     _invalid = true;
     refresh();
+    tellUnreadable(true);
 }
 
 std::optional<EventResult> DateTimeInputImpl::intercept(::core::tui::KeyEvent const& key) {
@@ -927,6 +937,8 @@ void ColorInputImpl::edited() {
 void ColorInputImpl::left() {
     if (_refused || _field->text() != _committed) {
         commitTyped();
+    } else {
+        tellUnreadable(false);
     }
 }
 
@@ -938,6 +950,13 @@ void ColorInputImpl::commitTyped() {
     }
     _refused = text;
     refresh();
+    tellUnreadable(true);
+}
+
+void ColorInputImpl::tellUnreadable(bool unreadable) const {
+    if (auto const told = _onUnreadable) {
+        told(unreadable);
+    }
 }
 
 // The change handler may destroy this widget or re-apply its swatches, so the handlers and the colour are copies:

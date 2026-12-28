@@ -1956,6 +1956,11 @@ struct DateTimeInput {
     /// @brief The pattern the value is shown and read in (`checkDatePattern`), ISO being always read too; empty
     ///        means ISO.
     Prop<std::string> pattern;
+    /// @brief Called with `true` when an edit ended in text that names no instant, which `onChange` does not report,
+    /// and
+    ///        with `false` when a later edit ended with the value held before; after another value, only `onChange`
+    ///        is.
+    std::function<void(bool)> onUnreadable;
 };
 
 /// @brief An integer chosen on a range.
@@ -2030,6 +2035,11 @@ struct ColorInput {
     FieldState field{};
     /// @brief Visibility, enablement, layout, drag-and-drop.
     Common common{};
+    /// @brief Called with `true` when an edit ended in text that names no colour, which `onChange` does not report,
+    /// and
+    ///        with `false` when a later edit ended with the value held before; after another value, only `onChange`
+    ///        is.
+    std::function<void(bool)> onUnreadable;
 };
 
 /// @brief How an `Image` is fitted to the room it is given.

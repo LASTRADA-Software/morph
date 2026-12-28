@@ -362,6 +362,10 @@ after that run.
   colour. A computed `value` that is not `#rrggbb` is reported once at its path and shown as none; a computed
   `swatches` entry that is not a `#rrggbb` text or a `{color, label}` record is reported once at the `swatches` path
   and left out. The loader refuses a literal one. The input follows its bound value as a text input does.
+- **Text an input cannot read.** An edit of a `dateTimeInput` or a `colorInput` can end in text that names no value,
+  such as half a date. No command runs for it and `value` and `draft` keep what they were, but the input's `dirty` is
+  `true`, so a screen whose `dirty` reads it asks before it closes. It is `false` again once an edit ends in a value
+  the bound value takes, and when a `set`, a `reset` or a new bound value replaces the text.
 - **`commitOn`** (`change` by default, `blur`, `enter`) decides when an edit commits: the committed
   value is written and `onChange` runs. A text input is given a submit handler only when it has `onSubmit` or
   commits on `enter`; any other one lets Enter go on to its ancestors' chords once it has committed. `onCommit` (Enter or focus leaving after an edit) also marks the

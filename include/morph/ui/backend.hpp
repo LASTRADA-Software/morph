@@ -1358,6 +1358,15 @@ public:
     /// @param onChange The handler; empty does nothing.
     virtual void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) = 0;
 
+    /// @brief Sets what the backend calls when an edit ends in text that names no instant, with `true`, and when a
+    /// later
+    ///        edit ends with the value the field held before, with `false`. An edit that ends with another value calls
+    ///        `onChange` alone, which says that the text is gone, as `setValue` does. The default drops the handler,
+    ///        so such text is not known to be unsaved.
+    /// @param onUnreadable The handler; empty does nothing.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides take the handler by value to move it into their widget, and an override must match this signature; the default only discards it
+    virtual void setOnUnreadable(std::function<void(bool)> onUnreadable) { static_cast<void>(onUnreadable); }
+
     /// @brief Sets the pattern the field shows its value in and reads typed text in (`formatDate`, `parseDate`), ISO
     ///        being always read too. The mount calls it before the value when the pattern is not empty, and again
     ///        each time the session's pattern changes, an empty one included; the field then shows the value it holds
@@ -1430,6 +1439,15 @@ public:
     /// @brief Sets what a user edit calls, with the colour entered or chosen.
     /// @param onChange The handler; empty does nothing.
     virtual void setOnChange(std::function<void(std::string)> onChange) = 0;
+
+    /// @brief Sets what the backend calls when an edit ends in text that names no colour, with `true`, and when a
+    /// later
+    ///        edit ends with the value the field held before, with `false`. An edit that ends with another value calls
+    ///        `onChange` alone, which says that the text is gone, as `setValue` does. The default drops the handler,
+    ///        so such text is not known to be unsaved.
+    /// @param onUnreadable The handler; empty does nothing.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides take the handler by value to move it into their widget, and an override must match this signature; the default only discards it
+    virtual void setOnUnreadable(std::function<void(bool)> onUnreadable) { static_cast<void>(onUnreadable); }
 
     /// @brief Sets what a commit calls, with the colour: Enter or leaving the hex field after an edit, or a swatch's
     ///        press. It runs after `onChange` for the same colour.

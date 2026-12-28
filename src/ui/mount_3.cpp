@@ -1551,6 +1551,9 @@ Widget& Mounter::mountKind(reactive::Scope& scope, DateTimeInput const& spec, Co
         spec.onChange, controlled(scope, spec.value, [&widget](std::optional<morph::time::Timestamp> const& value) {
             widget.setValue(value);
         })));
+    if (spec.onUnreadable) {
+        widget.setOnUnreadable(event(spec.onUnreadable));
+    }
     applyCaption(scope, widget, spec.label, spec.showLabel);
     return widget;
 }
@@ -1593,6 +1596,9 @@ Widget& Mounter::mountKind(reactive::Scope& scope, ColorInput const& spec, Conta
                                       widget.setValue(value);
                                   })));
     widget.setOnCommit(event(spec.onCommit));
+    if (spec.onUnreadable) {
+        widget.setOnUnreadable(event(spec.onUnreadable));
+    }
     applyCaption(scope, widget, spec.label, spec.showLabel);
     return widget;
 }
