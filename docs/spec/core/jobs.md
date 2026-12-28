@@ -9,11 +9,12 @@ declaration, so that using it does not compile:
 
 | Built | Not built |
 |---|---|
-| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | `File` |
-| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | The jobs list |
+| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | The jobs list |
+| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | |
 | The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | |
 | Schedules | |
 | `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change | |
+| `File`: files as results | |
 
 | Header | Holds |
 |---|---|
@@ -108,7 +109,10 @@ struct Step {
 };
 
 /// A file as a job's result. Its bytes never enter JSON.
-struct File { std::string name; std::string type; std::string bytes; };
+struct File {
+    std::string name, type, bytes;
+    std::int64_t size = 0;                   // set by the framework, for whoever reads the JSON
+};
 
 enum class Lane : std::uint8_t { Free, PerPrincipal, PerAction };
 
@@ -558,9 +562,10 @@ It is refused rather than guessed because a renamed field would decode as its de
 - **A file** is a job whose result type is `jobs::File`. The runner takes the bytes from the result before it is
   serialised, so the reply, the journal and the row hold only its name, type and size. It gives them to
   `JobsConfig::files` for the job's principal, and the `JobView` carries the reference, which the client downloads
-  with `FileTransfer` as any file ([service.md](../ui/service.md#files)).
+  with `FileTransfer` as any file ([service.md](../ui/service.md#files)) when the server's `UiService` has the same
+  store. A caller who is not the job's principal sees the file without its reference.
 - An action with a `File` result that runs outside a job is refused with `morph.jobs.onlyAsJob`: its caller would get a
-  name and no bytes.
+  name and no bytes. `replay()` runs it all the same, and drops the bytes.
 
 **A job's file outlives its principal's session**, unlike other files, so `IFileStore` gains:
 
@@ -572,15 +577,20 @@ It is refused rather than guessed because a renamed field would decode as its de
 virtual void discardKept(std::string const& principal, std::string const& key);
 ```
 
-- `releasePrincipal` must leave a kept file alone. A kept file counts for its principal's quota.
+These run where the job store runs (`storeWork`), so a store may block in them.
+
+- `releasePrincipal` and `discard` must leave a kept file alone. A kept file counts for its principal's quota.
 - The key is the job's id. A step that ran twice therefore leaves one file, not two.
 - When a registered job has a `File` result, a `JobsConfig` whose `files` is null or whose `keepsFiles()` is false is
   refused as an invalid one is, at the start, not when the first export ends.
-- A file the store refuses ends the job `Failed` with `morph.jobs.file` and the store's reason. It is not retried.
+- A file the store refuses ends the job `Failed` with `morph.jobs.file` and the store's reason as the
+  argument `reason`: a `fileErrorText`, or `unavailable` when the store threw. It is not retried. The step's own writes
+  stay, so for an action that is not repeatable `mayHaveRun` is set.
 - **A file its store lost**, as `MemoryFileStore` does with the process, makes a download `not found`. An application
   whose jobs survive a restart needs a file store that does too.
 
-**Keeping and expiring.** A finished job is kept for `keepFor` and then removed, its file first. Fetching does not
+**Keeping and expiring.** A finished job is kept for `keepFor` and then removed, its file first. A job whose file the
+store cannot drop stays until a later sweep can, and holds up no other. Fetching does not
 remove it. Its owner removes it earlier with `DismissJob`. Past `maxKeptPerPrincipal`, the principal's oldest finished
 job is removed. The journal is the permanent record; the store is not.
 

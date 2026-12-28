@@ -30,6 +30,7 @@
 #include "../forms/derive.hpp"
 #include "../forms/field_errors.hpp"
 #include "../forms/forms.hpp"
+#include "action_refusal.hpp"
 #include "detail/action_guard_core.hpp"
 #include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
@@ -682,6 +683,46 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
     }
 }
 
+/// @brief How a result carries a file whose bytes its JSON does not hold; `kCarries` is false for one that carries
+///        none. Specialised for `jobs::File` and a step that ends with one.
+///
+/// A specialisation has `static std::optional<std::string> takeBytes(Result&)`, which moves the bytes out and leaves
+/// the file's size in the result.
+/// @tparam Result The result type.
+template <typename Result>
+struct ResultFile {
+    /// @brief Whether it carries one.
+    static constexpr bool kCarries = false;
+};
+
+/// @brief Refuses an action whose result is a file when no job runs it: its caller would get a name and no bytes.
+/// @tparam Action The action type.
+/// @param holder The holder executing the action; replay's is not refused.
+/// @throws ::morph::model::ActionRefusal `morph.jobs.onlyAsJob`.
+template <typename Action>
+void requireJobForFile([[maybe_unused]] IModelHolder const& holder) {
+    if constexpr (ResultFile<typename ActionTraits<Action>::Result>::kCarries) {
+        auto const* const origin = ::morph::session::currentOrigin();
+        if (!holder.isReconstructing() && (origin == nullptr || origin->kind != "job")) {
+            throw ::morph::model::ActionRefusal{
+                "morph.jobs.onlyAsJob", {}, "the action returns a file, so it runs only as a job"};
+        }
+    }
+}
+
+/// @brief Moves the bytes of a result's file to @p holder, for the job that runs the action.
+/// @tparam Result The result type.
+/// @param holder The holder the action ran on.
+/// @param result The committed result, not yet serialised.
+template <typename Result>
+void putResultFile([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] Result& result) {
+    if constexpr (ResultFile<Result>::kCarries) {
+        if (auto bytes = ResultFile<Result>::takeBytes(result); bytes && !holder.isReconstructing()) {
+            holder.putFile(std::move(*bytes));
+        }
+    }
+}
+
 /// @brief The execution sites' guard step: runs @p Action's guard on @p model, and on a refusal journals it as
 ///        `Outcome::Failed` exactly as a throw from `Model::execute` is, tells the model, and rethrows.
 ///
@@ -697,6 +738,7 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
 /// @param payloadOf Produces the payload the `Failed` entry records.
 template <typename Model, typename Action, typename PayloadOf>
 void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action, PayloadOf const& payloadOf) {
+    requireJobForFile<Action>(holder);
     if constexpr (DeclaresGuard<Action>) {
         if (holder.isReconstructing()) {
             return;
@@ -1248,6 +1290,7 @@ private:
             holder, [&] { return detail::decodeAction<Model, Action>(payloadJson, detail::wireGatesFor(holder)); });
         auto const payloadOf = [&] { return std::string{payloadJson}; };
         auto result = detail::executeJournaled(holder, holder.template into<Model>(), action, payloadOf);
+        detail::putResultFile(holder, result);
         return detail::journalSuccess<Model, Action, true>(holder, result, payloadOf);
     }
 
@@ -1297,7 +1340,15 @@ private:
         detail::startTaskHandler<R>(executor, std::move(task), std::move(token),
                                     [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
                                         const R* result, const std::exception_ptr& error) mutable {
-                                        // Serialised where the handler left it: the result is never moved.
+                                        // Serialised where the handler left it: the result is never moved, but
+                                        // for one with a file, whose bytes are taken out of a copy.
+                                        std::optional<R> withoutBytes;
+                                        if constexpr (detail::ResultFile<R>::kCarries) {
+                                            if (result != nullptr) {
+                                                result = &withoutBytes.emplace(*result);
+                                                detail::putResultFile(holder, *withoutBytes);
+                                            }
+                                        }
                                         std::string resultJson;
                                         auto const failure = detail::journalTaskOutcome<Model, Action, true>(
                                             holder, error, result, [&] { return payload; }, resultJson);

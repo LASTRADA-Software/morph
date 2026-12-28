@@ -163,9 +163,12 @@ Task<Seen> seen(Caller caller, std::string jobId) {
     co_return found;
 }
 
-JobView viewOf(JobRecord job, bool operated) {
+JobView viewOf(JobRecord job, Caller const& caller, bool operated) {
     constexpr std::array<std::string_view, 3> kRequests{"", "pause", "cancel"};
     auto const request = static_cast<std::size_t>(job.requested);
+    if (job.file && job.principal != caller.session.principal) {
+        job.file->ref.clear();
+    }
     bool const waits = job.error.has_value() && !hasEnded(job.state);
     return {.id = std::move(job.id),
             .model = std::move(job.modelType),
@@ -184,7 +187,8 @@ JobView viewOf(JobRecord job, bool operated) {
             .startedAt = job.startedAt,
             .finishedAt = job.finishedAt,
             .expiresAt = job.expiresAt,
-            .error = std::move(job.error)};
+            .error = std::move(job.error),
+            .file = std::move(job.file)};
 }
 
 /// @brief Runs @p verb on a job the caller may see and, when @p operatorsOnly, operates.
@@ -194,7 +198,7 @@ Task<JobView> change(Caller caller, Runner::Verb verb, std::string jobId, bool o
         refuseStranger();
     }
     auto job = co_await acted(caller, verb, jobId);
-    co_return viewOf(std::move(job), found.operated);
+    co_return viewOf(std::move(job), caller, found.operated);
 }
 
 ScheduleView viewOf(ScheduleStatus status) {
@@ -240,7 +244,7 @@ Task<JobView> startedJob(Caller caller, JobRecord job) {
     auto const stored =
         co_await Asked<JobRecord>{[&](JobsControl::Answer answer) { caller.runner->start(job, std::move(answer)); }};
     auto const operated = co_await operatedOf(caller, stored);
-    co_return viewOf(stored, !operated.empty());
+    co_return viewOf(stored, caller, !operated.empty());
 }
 
 }  // namespace
@@ -293,7 +297,7 @@ Task<JobList> Jobs::execute(ListJobs query) {
     }
     for (auto& row : rows) {
         bool const operated = includes(kinds, row.modelType, row.actionType);
-        page.jobs.push_back(viewOf(std::move(row), operated));
+        page.jobs.push_back(viewOf(std::move(row), caller, operated));
     }
     co_return page;
 }
@@ -301,7 +305,7 @@ Task<JobList> Jobs::execute(ListJobs query) {
 Task<JobView> Jobs::execute(GetJob query) {
     auto const caller = currentCaller();
     auto found = co_await seen(caller, query.id);
-    co_return viewOf(std::move(found.job), found.operated);
+    co_return viewOf(std::move(found.job), caller, found.operated);
 }
 
 Task<JobResult> Jobs::execute(GetJobResult query) {
@@ -334,13 +338,13 @@ Task<JobView> Jobs::execute(RetryJob action) {
     bool confirmed = false;
     if (found.job.mayHaveRun) {
         if (::morph::model::askUser(detail::repeatQuestion(found.job)) != "repeat") {
-            co_return viewOf(found.job, found.operated);
+            co_return viewOf(found.job, caller, found.operated);
         }
         confirmed = true;
     }
     auto job = co_await Asked<JobRecord>{
         [&](JobsControl::Answer answer) { caller.runner->retry(action.id, confirmed, std::move(answer)); }};
-    co_return viewOf(std::move(job), found.operated);
+    co_return viewOf(std::move(job), caller, found.operated);
 }
 
 Task<JobView> Jobs::execute(DismissJob action) {
@@ -363,7 +367,7 @@ Task<JobView> Jobs::execute(RunScheduleNow action) {
     auto job = co_await Asked<JobRecord>{[&](JobsControl::Answer answer) {
         caller.runner->runSchedule(action.id, caller.session.principal, std::move(answer));
     }};
-    co_return viewOf(std::move(job), true);
+    co_return viewOf(std::move(job), caller, true);
 }
 
 Task<ScheduleView> Jobs::execute(PauseSchedule action) {

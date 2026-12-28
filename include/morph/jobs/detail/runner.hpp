@@ -69,6 +69,8 @@ struct StepOutcome {
     bool reached = false;
     /// @brief The action's result as JSON, when `error` is null.
     std::string result;
+    /// @brief The bytes of the file it returned; null when it returned none.
+    std::shared_ptr<std::string> file;
     /// @brief What the action threw, or why it was not reached.
     std::exception_ptr error;
 };
@@ -233,7 +235,8 @@ private:
     void claim(JobRecord row, Registration const& action, std::shared_ptr<void> held);
     void stepEnded(std::string const& jobId, StepOutcome const& outcome);
     void applyOutcome(Active& active, StepOutcome const& outcome);
-    void applyResult(Active& active, std::string const& result);
+    void applyResult(Active& active, StepOutcome const& outcome);
+    bool keepFile(Active& active, std::string const& result, std::shared_ptr<std::string> const& bytes);
     void applyFailure(Active& active, std::exception_ptr const& error);
     void fail(JobRecord& row, JobError error);
     void end(JobRecord& row, JobState state);
@@ -251,7 +254,9 @@ private:
     void tellOf(JobRecord const& row, bool atOnce);
     void tellOf(Schedule const& schedule);
     void quietOver(std::string const& jobId);
-    void remove(JobRecord const& row);
+    void discardFile(JobRecord const& row);
+    void sweep(JobRecord const& row);
+    void removeRow(JobRecord const& row);
     void removeExpired();
     void removeSurplus(std::string const& principal);
     void sleep();

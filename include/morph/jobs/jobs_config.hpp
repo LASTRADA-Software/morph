@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../core/executor.hpp"
+#include "../ui/file_store.hpp"
 #include "job_store.hpp"
 #include "morph/export.hpp"
 #include "schedule.hpp"
@@ -24,6 +25,9 @@ struct JobsConfig {
     std::shared_ptr<IJobStore> store;
     /// @brief The jobs the clock starts; no two with one id.
     std::vector<Schedule> schedules;
+    /// @brief Where the files that jobs return are kept; it must keep them (`IFileStore::keepsFiles`). Required when a
+    ///        registered job returns a `File`. The server's UI service serves them when it has the same store.
+    std::shared_ptr<::morph::ui::IFileStore> files;
     /// @brief The rules of the zones the schedules name; null: `systemZones()`.
     std::shared_ptr<IZoneRules const> zones;
     /// @brief Where the store's calls run, one at a time; null: the backend's worker pool.

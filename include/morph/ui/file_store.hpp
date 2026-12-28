@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -117,6 +118,38 @@ public:
     [[nodiscard]] virtual std::expected<std::string, FileError> issue(std::string const& principal, FileInfo info,
                                                                       std::string bytes) = 0;
 
+    /// @brief Whether the store implements `keep`, which a backend whose jobs return files needs.
+    /// @return `false` unless overridden.
+    [[nodiscard]] virtual bool keepsFiles() const noexcept { return false; }
+
+    /// @brief Files bytes the server made for a principal, and keeps them until `discardKept`: past the end of the
+    ///        principal's sessions (`releasePrincipal`), and whatever `discard` names.
+    ///
+    /// Called on the thread the jobs' store runs on, so it may block. The default refuses.
+    /// @param principal The principal the reference is for, whose quota it counts for.
+    /// @param key       Names the file for this principal. The same key again replaces the file, and the reference it
+    ///                  had is not found any more.
+    /// @param info      The file's name and type; `size` is taken from @p bytes.
+    /// @param bytes     The file.
+    /// @return The file's reference, or why it was refused; what the key named before is then still there.
+    [[nodiscard]] virtual std::expected<std::string, FileError> keep(std::string const& principal,
+                                                                     std::string const& key, FileInfo info,
+                                                                     std::string bytes) {
+        static_cast<void>(principal);
+        static_cast<void>(key);
+        static_cast<void>(info);
+        static_cast<void>(bytes);
+        return std::unexpected(FileError::NotFound);
+    }
+
+    /// @brief Drops a file `keep` filed. Nothing when there is none.
+    /// @param principal The principal it was kept for.
+    /// @param key       The key it was kept under.
+    virtual void discardKept(std::string const& principal, std::string const& key) {
+        static_cast<void>(principal);
+        static_cast<void>(key);
+    }
+
     /// @brief Reads a slice of a file.
     /// @param principal The reader.
     /// @param ref       The file's reference.
@@ -140,7 +173,7 @@ public:
     }
 
     /// @brief Told that @p principal's last session closed: a store that frees files with their principal frees
-    ///        @p principal's now, and keeps every other principal's.
+    ///        @p principal's now, but for those `keep` filed, and keeps every other principal's.
     ///
     /// `UiService` calls it on the server strand, so it must not block. It is called once each time the principal's
     /// count of open sessions falls to zero; a later session of the same principal starts a new count. A throw is
@@ -290,6 +323,49 @@ public:
         return ref;
     }
 
+    /// @brief That it keeps files, for as long as the process lives.
+    /// @return `true`.
+    [[nodiscard]] bool keepsFiles() const noexcept override { return true; }
+
+    /// @brief Files bytes for a principal until `discardKept`.
+    /// @param principal The principal.
+    /// @param key       Names the file for this principal; the file it named before is replaced.
+    /// @param info      The name and type.
+    /// @param bytes     The file.
+    /// @return The reference, or `TooLarge` or `OverQuota` as from `issue`, what @p key named before not counted.
+    [[nodiscard]] std::expected<std::string, FileError> keep(std::string const& principal, std::string const& key,
+                                                             FileInfo info, std::string bytes) override {
+        std::scoped_lock const lock{_mutex};
+        expire();
+        if (bytes.size() > _options.maxFileBytes || !describable(info)) {
+            return std::unexpected(FileError::TooLarge);
+        }
+        auto const before = std::ranges::find_if(
+            _files, [&](auto const& entry) { return entry.second.principal == principal && entry.second.key == key; });
+        std::size_t const freed = before == _files.end() ? 0 : before->second.bytes.size();
+        if (usage(principal) - freed + bytes.size() > _options.maxBytesPerPrincipal ||
+            (before == _files.end() && full(principal))) {
+            return std::unexpected(FileError::OverQuota);
+        }
+        if (before != _files.end()) {
+            _files.erase(before);
+        }
+        info.size = bytes.size();
+        std::string ref = newFileRef();
+        _files.emplace(ref,
+                       Stored{.principal = principal, .info = std::move(info), .bytes = std::move(bytes), .key = key});
+        return ref;
+    }
+
+    /// @brief Drops the file @p key names for @p principal.
+    /// @param principal The principal.
+    /// @param key       The key it was kept under.
+    void discardKept(std::string const& principal, std::string const& key) override {
+        std::scoped_lock const lock{_mutex};
+        std::erase_if(
+            _files, [&](auto const& entry) { return entry.second.principal == principal && entry.second.key == key; });
+    }
+
     /// @brief Reads a slice.
     /// @param principal The reader.
     /// @param ref       The reference.
@@ -308,7 +384,8 @@ public:
         return FileSlice{.bytes = file.bytes.substr(start, length), .info = file.info};
     }
 
-    /// @brief Drops one upload in progress or one file of @p principal, and with it what it counts for the quota.
+    /// @brief Drops one upload in progress or one file of @p principal, and with it what it counts for the quota. A
+    ///        file `keep` filed stays.
     /// @param principal The principal.
     /// @param held      The upload id or the reference; another principal's is left alone.
     void discard(std::string const& principal, std::string const& held) override {
@@ -317,12 +394,14 @@ public:
             upload != _uploads.end() && upload->second.principal == principal) {
             _uploads.erase(upload);
         }
-        if (auto const file = _files.find(held); file != _files.end() && file->second.principal == principal) {
+        if (auto const file = _files.find(held);
+            file != _files.end() && file->second.principal == principal && !file->second.key) {
             _files.erase(file);
         }
     }
 
-    /// @brief Frees @p principal's files and uploads in progress; a later read of one of its references, or a chunk
+    /// @brief Frees @p principal's uploads in progress and its files, but for those `keep` filed; a later read of one
+    /// of its references, or a chunk
     ///        of one of its uploads, is `NotFound`. Every other principal's are kept.
     ///
     /// Under the store's lock, so a file issued for @p principal from another thread is freed when it was filed
@@ -331,7 +410,7 @@ public:
     void releasePrincipal(std::string const& principal) override {
         std::scoped_lock const lock{_mutex};
         auto const owned = [&principal](auto const& entry) { return entry.second.principal == principal; };
-        std::erase_if(_files, owned);
+        std::erase_if(_files, [&](auto const& entry) { return owned(entry) && !entry.second.key; });
         std::erase_if(_uploads, owned);
     }
 
@@ -347,6 +426,8 @@ private:
         std::string principal;
         FileInfo info;
         std::string bytes;
+        /// What `keep` filed it under; absent for any other file.
+        std::optional<std::string> key;
     };
 
     [[nodiscard]] std::chrono::steady_clock::time_point now() const {

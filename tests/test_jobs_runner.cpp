@@ -1235,8 +1235,9 @@ TEST_CASE("jobs runner: LocalBackend takes its jobs once, and answers a verb wit
     backend->jobs().find("job:x", [&](auto const& job) { refused = !job.has_value(); });
     CHECK(refused);
     backend->wakeJobs();
-    backend->setJobs({.store = rig.rows});
-    CHECK_THROWS_AS(backend->setJobs({.store = rig.rows}), std::logic_error);
+    JobsConfig const jobs{.store = rig.rows, .files = std::make_shared<morph::ui::MemoryFileStore>()};
+    backend->setJobs(jobs);
+    CHECK_THROWS_AS(backend->setJobs(jobs), std::logic_error);
     pool.runAll();
     backend.reset();
     pool.runAll();
@@ -1425,7 +1426,10 @@ TEST_CASE("jobs runner: on several threads each step runs once, over a drain and
     StepExecutor replies;
     auto const start = [&] {
         morph::backend::ServerConfig config;
-        config.jobs = JobsConfig{.store = rows, .maxRunning = 3, .pollInterval = 10ms};
+        config.jobs = JobsConfig{.store = rows,
+                                 .files = std::make_shared<morph::ui::MemoryFileStore>(),
+                                 .maxRunning = 3,
+                                 .pollInterval = 10ms};
         auto server = std::make_shared<morph::backend::RemoteServer>(pool, nullptr, config);
         server->wakeJobs();
         return server;

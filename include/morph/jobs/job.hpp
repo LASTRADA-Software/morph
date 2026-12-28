@@ -60,6 +60,21 @@ struct Step {
     Progress progress;
 };
 
+/// @brief A file as a job's result: what an action returns, or the `result` of its last `Step`.
+///
+/// Its bytes are in no JSON: the runner gives them to `JobsConfig::files` for the job's principal, and `JobView::file`
+/// has the reference. An action that returns one runs only as a job (`morph.jobs.onlyAsJob`).
+struct File {
+    /// @brief The file's name.
+    std::string name;
+    /// @brief Its media type.
+    std::string type;
+    /// @brief Its content.
+    std::string bytes;
+    /// @brief Its size in bytes, as its JSON has it. The framework sets it.
+    std::int64_t size = 0;
+};
+
 /// @brief Which jobs never overlap. Of the jobs in one lane, at most one has begun and not ended.
 enum class Lane : std::uint8_t {
     /// @brief The job is in no lane.
@@ -250,6 +265,38 @@ struct PrepareOptions {
     std::string locale;
 };
 
+}  // namespace morph::jobs
+
+/// @cond detail
+template <>
+struct glz::meta<morph::jobs::File> {
+    using T = morph::jobs::File;
+    static constexpr auto value = object("name", &T::name, "type", &T::type, "size", &T::size);
+};
+
+namespace morph::model::detail {
+
+template <>
+struct ResultFile<::morph::jobs::File> {
+    static constexpr bool kCarries = true;
+    static std::optional<std::string> takeBytes(::morph::jobs::File& file) {
+        file.size = static_cast<std::int64_t>(file.bytes.size());
+        return std::move(file.bytes);
+    }
+};
+template <typename Cursor>
+struct ResultFile<::morph::jobs::Step<::morph::jobs::File, Cursor>> {
+    static constexpr bool kCarries = true;
+    static std::optional<std::string> takeBytes(::morph::jobs::Step<::morph::jobs::File, Cursor>& step) {
+        return step.result ? ResultFile<::morph::jobs::File>::takeBytes(*step.result) : std::nullopt;
+    }
+};
+
+}  // namespace morph::model::detail
+/// @endcond
+
+namespace morph::jobs {
+
 /// @cond detail
 namespace detail {
 
@@ -379,6 +426,8 @@ struct Registration {
     std::string modelType;
     std::string actionType;
     JobOptions options;
+    /// Whether its result is a `File`.
+    bool file = false;
     /// Reads a step's result; null for an action that is not stepped.
     StepEnd (*endStep)(std::string_view payload, std::string_view resultJson) = nullptr;
     /// The key of the instance a payload names; null when the step runs on a temporary one.
@@ -459,6 +508,7 @@ bool registerJobOnce(JobOptions options) {
     if constexpr (ShapeOf<Action, Result>::value == Shape::Stepped) {
         entry.endStep = &endStep<Action>;
     }
+    entry.file = ::morph::model::detail::ResultFile<Result>::kCarries;
     if constexpr (!std::same_as<Model, ::morph::procedure::Procedures> &&
                   !::morph::model::ModelFacts<Model>::stateless) {
         entry.instanceKey = [](std::string_view payload) {

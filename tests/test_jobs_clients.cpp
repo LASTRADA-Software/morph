@@ -26,6 +26,7 @@
 #include <morph/jobs/schedule.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/session/session.hpp>
+#include <morph/ui/file_store.hpp>
 #include <optional>
 #include <stdexcept>
 #include <stop_token>
@@ -153,114 +154,6 @@ struct Rig : Rows {
         rows->save(row);
         return row.id;
     }
-};
-
-/// Does @p work while another thread runs @p pool: a simulated backend waits for the server when it makes and drops a
-/// model.
-void pumped(morph::testing::StepExecutor& pool, std::function<void()> const& work) {
-    std::jthread const pump{[&pool](std::stop_token const& stop) {
-        while (!stop.stop_requested()) {
-            if (!pool.runOne()) {
-                std::this_thread::yield();
-            }
-        }
-    }};
-    work();
-}
-
-/// Someone who calls `morph.Jobs`, over their own connection where the backend is a server.
-template <typename Backend>
-class Client {
-public:
-    Client(Process<Backend>& process, std::string principal) : _process{process}, _principal{std::move(principal)} {
-        if constexpr (Backend::remote) {
-            auto remote = std::make_unique<morph::backend::SimulatedRemoteBackend>(*process.server);
-            _own = std::make_unique<morph::bridge::Bridge>(std::move(remote), process.pool);
-        }
-        auto& bridge = Backend::remote ? *_own : *process.bridge;
-        signIn(bridge);
-        pumped(process.pool,
-               [&] { _jobs = std::make_unique<morph::bridge::BridgeHandler<Jobs>>(bridge, &process.pool); });
-    }
-    // NOLINTNEXTLINE(bugprone-exception-escape): a throw while a test's client ends is a failure of the test program.
-    ~Client() {
-        pumped(_process.pool, [&] {
-            _jobs.reset();
-            _own.reset();
-        });
-        _process.pool.runAll();
-    }
-    Client(Client const&) = delete;
-    Client& operator=(Client const&) = delete;
-    Client(Client&&) = delete;
-    Client& operator=(Client&&) = delete;
-
-    /// Calls @p action and runs until its reply. `code` is then empty, or what refused it.
-    template <typename Action>
-    std::optional<typename ActionTraits<Action>::Result> call(Action action, morph::session::Answers answers = {}) {
-        // The clients of a local backend share its bridge.
-        signIn(Backend::remote ? *_own : *_process.bridge);
-        std::optional<typename ActionTraits<Action>::Result> result;
-        bool done = false;
-        code.clear();
-        args.clear();
-        question.reset();
-        _jobs->executeWithAnswers(std::move(action), std::move(answers))
-            .then([&](ActionTraits<Action>::Result const& value) {
-                result = value;
-                done = true;
-            })
-            .onError([&](std::exception_ptr const& error) {
-                refused(error);
-                done = true;
-            });
-        // NOLINTNEXTLINE(bugprone-infinite-loop): the reply ends it.
-        while (!done) {
-            REQUIRE(_process.pool.runOne());
-        }
-        return result;
-    }
-    /// Calls @p action, and says what refused it.
-    template <typename Action>
-    std::string codeOf(Action action) {
-        static_cast<void>(call(std::move(action)));
-        return code;
-    }
-
-    // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the tests read them.
-    std::string code;
-    std::vector<morph::model::RefusalArg> args;
-    std::optional<morph::model::Question> question;
-    // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
-
-private:
-    void signIn(morph::bridge::Bridge& bridge) const {
-        morph::session::Context session;
-        session.principal = _principal;
-        session.token = _principal.empty() ? "" : std::string{RightsAuthorizer::kTokenPrefix} + _principal;
-        session.locale = "de";
-        session.metadata["tenant"] = "north";
-        bridge.setDefaultSession(session);
-    }
-    void refused(std::exception_ptr const& error) {
-        try {
-            std::rethrow_exception(error);
-        } catch (morph::model::ConfirmationRequired const& asked) {
-            code = asked.code();
-            args = asked.args();
-            question = asked.question();
-        } catch (morph::model::ActionRefusal const& refusal) {
-            code = refusal.code();
-            args = refusal.args();
-        } catch (std::exception const& other) {
-            code = other.what();
-        }
-    }
-
-    Process<Backend>& _process;
-    std::string _principal;
-    std::unique_ptr<morph::bridge::Bridge> _own;
-    std::unique_ptr<morph::bridge::BridgeHandler<Jobs>> _jobs;
 };
 
 std::vector<std::string> idsOf(std::vector<JobView> const& jobs) {
@@ -1036,9 +929,10 @@ TEST_CASE("jobs clients: a local backend tells its bridge", "[jobs][clients]") {
 }
 
 TEST_CASE("jobs clients: a limit of no unfinished job is refused", "[jobs][clients]") {
-    CHECK_THROWS_AS(
-        (JobsConfig{.store = std::make_shared<MemoryJobStore>(), .maxUnfinishedPerPrincipal = 0}.validate()),
-        std::invalid_argument);
-    CHECK_NOTHROW(
-        (JobsConfig{.store = std::make_shared<MemoryJobStore>(), .maxUnfinishedPerPrincipal = 1}.validate()));
+    JobsConfig config{.store = std::make_shared<MemoryJobStore>(),
+                      .files = std::make_shared<morph::ui::MemoryFileStore>(),
+                      .maxUnfinishedPerPrincipal = 1};
+    CHECK_NOTHROW(config.validate());
+    config.maxUnfinishedPerPrincipal = 0;
+    CHECK_THROWS_AS(config.validate(), std::invalid_argument);
 }

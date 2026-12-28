@@ -15,17 +15,23 @@
 #include <memory>
 #include <morph/core/action_refusal.hpp>
 #include <morph/core/bridge.hpp>
+#include <morph/core/confirmation.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/jobs/job.hpp>
 #include <morph/jobs/job_store.hpp>
+#include <morph/jobs/jobs.hpp>
 #include <morph/jobs/jobs_config.hpp>
 #include <morph/jobs/jobs_control.hpp>
+#include <morph/session/session.hpp>
+#include <morph/ui/file_store.hpp>
 #include <optional>
 #include <set>
 #include <span>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -188,7 +194,7 @@ struct Process {
     explicit Process(Rows& rig, std::function<void(JobsConfig&, morph::backend::ServerConfig&)> const& change = {})
         : store{std::make_shared<ProcessStore>(rig.rows)} {
         morph::backend::ServerConfig config;
-        JobsConfig jobs{.store = store, .pollInterval = 60s, .shutdownGrace = 0ms};
+        JobsConfig jobs{.store = store, .files = files, .pollInterval = 60s, .shutdownGrace = 0ms};
         if (change) {
             change(jobs, config);
         }
@@ -290,10 +296,121 @@ struct Process {
 
     StepExecutor pool;
     std::shared_ptr<ProcessStore> store;
+    std::shared_ptr<morph::ui::IFileStore> files = std::make_shared<morph::ui::MemoryFileStore>();
     std::shared_ptr<RightsAuthorizer> authorizer = std::make_shared<RightsAuthorizer>();
     std::shared_ptr<morph::backend::RemoteServer> server;
     std::unique_ptr<morph::bridge::Bridge> bridge;
     morph::backend::LocalBackend* local = nullptr;
+};
+
+/// Does @p work while another thread runs @p pool: a simulated backend waits for the server when it makes and drops a
+/// model.
+inline void pumped(morph::testing::StepExecutor& pool, std::function<void()> const& work) {
+    std::jthread const pump{[&pool](std::stop_token const& stop) {
+        while (!stop.stop_requested()) {
+            if (!pool.runOne()) {
+                std::this_thread::yield();
+            }
+        }
+    }};
+    work();
+}
+
+/// Someone who calls `morph.Jobs`, over their own connection where the backend is a server.
+template <typename Backend>
+class Client {
+public:
+    Client(Process<Backend>& process, std::string principal) : _process{process}, _principal{std::move(principal)} {
+        if constexpr (Backend::remote) {
+            auto remote = std::make_unique<morph::backend::SimulatedRemoteBackend>(*process.server);
+            _own = std::make_unique<morph::bridge::Bridge>(std::move(remote), process.pool);
+        }
+        auto& bridge = Backend::remote ? *_own : *process.bridge;
+        signIn(bridge);
+        pumped(process.pool, [&] {
+            _jobs = std::make_unique<morph::bridge::BridgeHandler<morph::jobs::Jobs>>(bridge, &process.pool);
+        });
+    }
+    // NOLINTNEXTLINE(bugprone-exception-escape): a throw while a test's client ends is a failure of the test program.
+    ~Client() {
+        pumped(_process.pool, [&] {
+            _jobs.reset();
+            _own.reset();
+        });
+        _process.pool.runAll();
+    }
+    Client(Client const&) = delete;
+    Client& operator=(Client const&) = delete;
+    Client(Client&&) = delete;
+    Client& operator=(Client&&) = delete;
+
+    /// Calls @p action and runs until its reply. `code` is then empty, or what refused it.
+    template <typename Action>
+    std::optional<typename morph::model::ActionTraits<Action>::Result> call(Action action,
+                                                                            morph::session::Answers answers = {}) {
+        // The clients of a local backend share its bridge.
+        signIn(Backend::remote ? *_own : *_process.bridge);
+        std::optional<typename morph::model::ActionTraits<Action>::Result> result;
+        bool done = false;
+        code.clear();
+        args.clear();
+        question.reset();
+        _jobs->executeWithAnswers(std::move(action), std::move(answers))
+            .then([&](morph::model::ActionTraits<Action>::Result const& value) {
+                result = value;
+                done = true;
+            })
+            .onError([&](std::exception_ptr const& error) {
+                refused(error);
+                done = true;
+            });
+        // NOLINTNEXTLINE(bugprone-infinite-loop): the reply ends it.
+        while (!done) {
+            REQUIRE(_process.pool.runOne());
+        }
+        return result;
+    }
+    /// Calls @p action, and says what refused it.
+    template <typename Action>
+    std::string codeOf(Action action) {
+        static_cast<void>(call(std::move(action)));
+        return code;
+    }
+
+    // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the tests read them.
+    std::string code;
+    std::vector<morph::model::RefusalArg> args;
+    std::optional<morph::model::Question> question;
+    // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
+
+private:
+    void signIn(morph::bridge::Bridge& bridge) const {
+        morph::session::Context session;
+        session.principal = _principal;
+        session.token = _principal.empty() ? "" : std::string{RightsAuthorizer::kTokenPrefix} + _principal;
+        session.locale = "de";
+        session.metadata["tenant"] = "north";
+        bridge.setDefaultSession(session);
+    }
+    void refused(std::exception_ptr const& error) {
+        try {
+            std::rethrow_exception(error);
+        } catch (morph::model::ConfirmationRequired const& asked) {
+            code = asked.code();
+            args = asked.args();
+            question = asked.question();
+        } catch (morph::model::ActionRefusal const& refusal) {
+            code = refusal.code();
+            args = refusal.args();
+        } catch (std::exception const& other) {
+            code = other.what();
+        }
+    }
+
+    Process<Backend>& _process;
+    std::string _principal;
+    std::unique_ptr<morph::bridge::Bridge> _own;
+    std::unique_ptr<morph::bridge::BridgeHandler<morph::jobs::Jobs>> _jobs;
 };
 
 using Control = morph::jobs::JobsControl;

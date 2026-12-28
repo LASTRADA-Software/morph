@@ -44,6 +44,9 @@ void JobsConfig::validate() const {
     require(maxKeptPerPrincipal >= 1, "maxKeptPerPrincipal must be at least 1");
     require(pollInterval >= 10ms && pollInterval <= 60s, "pollInterval must be 10 ms to 60 s");
     require(shutdownGrace >= 0ms && shutdownGrace <= 60s, "shutdownGrace must be 0 to 60 s");
+    if (std::ranges::any_of(detail::registry().all(), &detail::Registration::file)) {
+        require(files != nullptr && files->keepsFiles(), "files must be a store that keeps files: a job returns one");
+    }
     auto const rules = zones ? zones : systemZones();
     std::set<std::string_view> seen;
     for (auto const& schedule : schedules) {
@@ -530,17 +533,17 @@ void Runner::applyOutcome(Active& active, StepOutcome const& outcome) {
     if (outcome.error) {
         applyFailure(active, outcome.error);
     } else {
-        applyResult(active, outcome.result);
+        applyResult(active, outcome);
     }
 }
 
-void Runner::applyResult(Active& active, std::string const& result) {
+void Runner::applyResult(Active& active, StepOutcome const& outcome) {
     JobRecord& row = active.row;
     StepEnd ended;
     if (active.action->endStep != nullptr) {
-        ended = active.action->endStep(row.payload, result);
+        ended = active.action->endStep(row.payload, outcome.result);
     } else {
-        ended.result = result;
+        ended.result = outcome.result;
     }
     if (ended.progress) {
         row.progress = std::move(*ended.progress);
@@ -551,6 +554,9 @@ void Runner::applyResult(Active& active, std::string const& result) {
     if (!ended.refusal.empty()) {
         row.mayHaveRun = !active.action->options.repeat;
         fail(row, {.code = std::string{ended.refusal}, .args = {}, .message = "the step's result cannot be used"});
+        return;
+    }
+    if (ended.result && active.action->file && !keepFile(active, *ended.result, outcome.file)) {
         return;
     }
     row.attempt = 0;
@@ -565,6 +571,37 @@ void Runner::applyResult(Active& active, std::string const& result) {
         row.step += 1;
         row.readyAt = _host->now();
     }
+}
+
+/// Gives the file of a finished job to the file store. A job whose file is refused fails, and this answers `false`.
+bool Runner::keepFile(Active& active, std::string const& result, std::shared_ptr<std::string> const& bytes) {
+    JobRecord& row = active.row;
+    std::string reason{"unavailable"};
+    try {
+        File file;
+        if (auto const error = glz::read_json(file, result)) {
+            throw std::runtime_error{glz::format_error(error, result)};
+        }
+        auto const size = bytes->size();
+        // The job's id is the key, so a step that ran twice leaves one file.
+        auto const ref = _config.files->keep(row.principal, row.id,
+                                             {.name = file.name, .type = file.type, .size = size}, std::move(*bytes));
+        if (ref) {
+            row.file = JobFile{.ref = *ref,
+                               .name = std::move(file.name),
+                               .type = std::move(file.type),
+                               .size = static_cast<std::int64_t>(size)};
+            return true;
+        }
+        reason = ::morph::ui::fileErrorText(ref.error());
+    } catch (...) {
+        ::morph::log::logError("[jobs] the file of {} was not kept: {}", keyOf(row), textOf(std::current_exception()));
+    }
+    row.mayHaveRun = !active.action->options.repeat;
+    fail(row, {.code = "morph.jobs.file",
+               .args = {{.name = "reason", .value = std::move(reason)}},
+               .message = "the job's file could not be kept"});
+    return false;
 }
 
 void Runner::applyFailure(Active& active, std::exception_ptr const& error) {
@@ -637,7 +674,26 @@ void Runner::saveAndTell(JobRecord const& row, bool atOnce) {
     tellOf(row, atOnce);
 }
 
-void Runner::remove(JobRecord const& row) {
+/// Drops the file of a job that is about to be removed. A step may have left one that the row does not know of.
+void Runner::discardFile(JobRecord const& row) {
+    auto const* const action = registry().find(row.modelType, row.actionType);
+    if (_config.files && (row.file || (action != nullptr && action->file))) {
+        _config.files->discardKept(row.principal, row.id);
+    }
+}
+
+/// Removes a job nobody asked to remove. One whose file cannot be dropped stays until a later sweep.
+void Runner::sweep(JobRecord const& row) {
+    try {
+        discardFile(row);
+    } catch (...) {
+        ::morph::log::logError("[jobs] the file of {} was not dropped: {}", row.id, textOf(std::current_exception()));
+        return;
+    }
+    removeRow(row);
+}
+
+void Runner::removeRow(JobRecord const& row) {
     _config.store->remove(row.id);
     tellOf(row, true);
 }
@@ -689,7 +745,7 @@ void Runner::removeExpired() {
     std::vector const ended{JobState::Succeeded, JobState::Failed, JobState::Cancelled};
     for (auto const& row :
          _config.store->list({.states = ended, .expiredAt = _host->now(), .oldestFirst = true, .limit = kSweep})) {
-        remove(row);
+        sweep(row);
     }
 }
 
@@ -703,7 +759,7 @@ void Runner::removeSurplus(std::string const& principal) {
     }
     query.limit = kept - _config.maxKeptPerPrincipal;
     for (auto const& row : _config.store->list(query)) {
-        remove(row);
+        sweep(row);
     }
 }
 
@@ -950,7 +1006,9 @@ JobRecord Runner::change(Verb verb, std::string const& jobId) {
         if (inFlight || !hasEnded(row.state)) {
             refuse("morph.jobs.unfinished", "the job has not ended");
         }
-        remove(row);
+        // The file first: without its job nothing would ever drop it.
+        discardFile(row);
+        removeRow(row);
         return row;
     }
     if (!changeRow(verb, row, inFlight)) {

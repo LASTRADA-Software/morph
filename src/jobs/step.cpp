@@ -86,11 +86,15 @@ void finish(StepRun& run, std::string result, std::exception_ptr const& error) {
     } else if (procedure && !procedure->commit.empty()) {
         announceChanges(run, {}, procedure);
     }
+    std::shared_ptr<std::string> file;
+    if (auto bytes = holder.takeFile()) {
+        file = std::make_shared<std::string>(std::move(*bytes));
+    }
     holder.actionGate().leave();
     if (run.opened.shared) {
         run.procedures->releaseShared(run.opened.ref.mid);
     }
-    run.done(StepOutcome{.reached = true, .result = std::move(result), .error = error});
+    run.done(StepOutcome{.reached = true, .result = std::move(result), .file = std::move(file), .error = error});
 }
 
 /// @brief Runs an ordinary handler. On the strand, holding the gate.

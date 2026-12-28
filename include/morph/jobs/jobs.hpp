@@ -93,6 +93,9 @@ struct JobView {
     ::morph::time::Timestamp expiresAt;
     /// @brief Why it failed, or why its last attempt did.
     std::optional<JobError> error;
+    /// @brief The file it left. Its `ref` is empty for a caller who is not the job's principal: a reference works for
+    ///        one principal.
+    std::optional<JobFile> file;
 };
 
 /// @brief A schedule as an operator sees it: the record `Morph_Schedule`.
