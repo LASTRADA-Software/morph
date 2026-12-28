@@ -16,7 +16,7 @@ Headers: `include/morph/jobs/job.hpp` (types and registration), `job_store.hpp` 
 - [The shape of it](#the-shape-of-it)
 - [API surface](#api-surface)
 - [Steps](#steps)
-- [Delivery is at least once](#delivery-is-at-least-once)
+- [Repeating a step](#repeating-a-step)
 - [Whose work it is](#whose-work-it-is)
 - [Starting a job](#starting-a-job)
 - [Queueing with a data change](#queueing-with-a-data-change)
@@ -97,7 +97,8 @@ struct File { std::string name; std::string type; std::string bytes; };
 
 enum class Lane : std::uint8_t { Free, PerPrincipal, PerAction };
 
-struct Retry {
+/// The action may be run again for the same step. How often, and how soon.
+struct Repeat {
     int attempts = 5;                                  // per step, the first included
     std::chrono::milliseconds first{10'000};           // doubled after each failure
     std::chrono::milliseconds most{3'600'000};
@@ -106,7 +107,7 @@ struct Retry {
 struct JobOptions {
     bool startable = false;                            // a client may start it
     Lane lane = Lane::Free;
-    Retry retry{};
+    std::optional<Repeat> repeat;                      // absent: no step is ever run again by itself
     std::chrono::milliseconds stepTimeout{600'000};
     std::chrono::seconds keepFor{604'800};             // after it ended
 };
@@ -132,6 +133,7 @@ struct JobRecord {
     Requested requested = Requested::Nothing;   // Nothing, Pause, Cancel
     std::int64_t step = 1;                   // the number in the step's key
     int attempt = 0;                         // how often this step was started
+    bool mayHaveRun = false;                 // `Failed`, and what its last step wrote is not known
     Progress progress;
     std::optional<JobError> error;           // code, args, message
     std::string result;                      // JSON
@@ -208,7 +210,8 @@ morph::jobs::Step<ExportSummary, ExportCursor> SampleExportModel::execute(Export
 
 BRIDGE_REGISTER_ACTION(lims::SampleExportModel, lims::ExportSamples, "ExportSamples")
 BRIDGE_REGISTER_JOB(lims::SampleExportModel, lims::ExportSamples,
-                    (morph::jobs::JobOptions{.startable = true, .lane = morph::jobs::Lane::PerPrincipal}))
+                    (morph::jobs::JobOptions{.startable = true, .lane = morph::jobs::Lane::PerPrincipal,
+                                            .repeat = morph::jobs::Repeat{}}))
 ```
 
 ## Steps
@@ -238,12 +241,25 @@ registered action, a procedure included, is a job of **one step** whose result i
 
 A step on a shared instance goes through its action gate, behind the actions already queued there.
 
-## Delivery is at least once
+## Repeating a step
 
-A step commits in the application's store, and the runner then saves the job's row. They are two writes. A process
-that ends between them runs the step again, with the same `resume`.
+A step commits in the application's store, and the runner then saves the job's row. They are two writes. When the
+process ends between them, or while the step runs, nobody can tell from the row whether the step took effect. What
+happens then is the action's choice, made where it is registered as a job:
 
-**The rule for authors: a step must have the same effect run twice as run once.** Two ways fit:
+| | `repeat` set: **repeatable** | `repeat` absent, the default: **not repeatable** |
+|---|---|---|
+| Promise | A step runs at least once | A step runs at most once, unless a person says otherwise |
+| The process ends during a step | The step runs again, with the same `resume` | The job is `Failed` with `morph.jobs.interrupted`, and waits for a person |
+| The step throws, other than to refuse | It is tried again, up to `attempts` times | The job is `Failed` with that error |
+| The process ends between two steps | The next step runs | The same: no step was interrupted |
+
+**The default is not to repeat.** An author who forgets the option gets a job that stops and says so, not a payment
+made twice. A job of an action that is not repeatable still survives a restart while it waits and between its steps;
+only the interrupted step is not guessed about.
+
+**The rule for authors of a repeatable action: a step must have the same effect run twice as run once.** The framework
+cannot check it. Two ways fit:
 
 - *Claim what the step works on*, by a conditional update in the step's transaction that requires it still to be
   undone, as the billing run claims an item.
@@ -254,8 +270,18 @@ that ends between them runs the step again, with the same `resume`.
 `stepKey()` reads the run's `RunOrigin`, which no client can set. It is empty in an ordinary execute, and a write
 guarded by an empty key is not guarded.
 
-`Retry{.attempts = 1}` is the one way to have a step started at most once: it is never started again, not after a
-failure and not after a crash, which ends the job as [Failure and retry](#failure-and-retry) says.
+**After an interrupted step that is not repeatable**, a person looks at what was done and chooses:
+
+- **Run it again.** `RetryJob` asks first, with the question `morph.jobs.mayRepeat` and the answers `repeat` and
+  `cancel` ([confirmations.md](confirmations.md)), `cancel` being suggested. Only `repeat` queues the job.
+- **Leave it.** The job stays `Failed`, or is dismissed. If the step did take effect and the job had more to do, its
+  cursor is lost with the step, so the rest is started as a new job.
+
+The question is asked whenever the row has `mayHaveRun` set. The runner sets it when a step of an action that is not
+repeatable ended in any way but a success, a refusal or a payload error, or before its action was reached. A `JobView`
+carries it, so a list can say "may have taken effect" beside the failure.
+
+The runner goes by the options of the build that is running, not of the one that queued the job.
 
 ## Whose work it is
 
@@ -319,7 +345,7 @@ its guard.
 job ends `Failed` with the question's code. Ask before starting.
 
 **A start whose reply is lost** may have stored its job. The client lists its jobs after a reconnect rather than
-starting again; a job whose second run would do harm uses `Lane::PerPrincipal` and an idempotent action.
+starting again. `repeat` does not help here: a second start is a second job.
 
 ## Queueing with a data change
 
@@ -426,23 +452,27 @@ What a step's exception means depends on its kind, and the set is closed:
 | A validation, decode or bounds error the framework raised about the payload | `Failed` at once |
 | A refusal by an authorizer | `Failed` at once, `morph.jobs.unauthorized` |
 | `OperationCancelled`, after a cancel, a pause or a shutdown | As those sections say; not a failure |
-| Any other exception, a timeout included | The step is retried, then `Failed` |
+| "too many models", or a store that failed before the dispatch | The action was not reached: the attempt is given back and the step waits 10 s, repeatable or not |
+| Any other exception, a timeout included | Repeatable: the step is tried again, then `Failed`. Not repeatable: `Failed` at once |
 
 - **Attempts count per step.** The count is stored **before** the step is dispatched and set to 0 when it succeeds.
-  So a step that brings the process down uses its attempts too, instead of bringing it down for ever.
+  So a row that is due with an attempt counted and no step in flight was interrupted.
+- **An interrupted step** of a repeatable action uses up its attempt, so that a step that brings the process down does
+  not do so for ever. With its attempts used, or of an action that is not repeatable, the job becomes `Failed` with
+  `morph.jobs.interrupted` and is not dispatched.
 - **The wait** before attempt *n* + 1 is `first` · 2^(*n* − 1), at most `most`. A waiting job holds no slot.
-- **After the last attempt** the job is `Failed`, with the last error, its cursor and its progress. A job that is due
-  with its attempts already used, which only a crash leaves, becomes `Failed` with `morph.jobs.interrupted` and is
-  not dispatched.
-- **A step whose write is committed but not reported** (`ActionRecordingError`, `ProcedureApplyError`) is retried like
-  any other: its result, and with it the cursor, is lost, and the step is idempotent by the rule for authors.
+- **After the last attempt** the job is `Failed`, with the last error, its cursor and its progress.
+- **A step whose write is committed but not reported** (`ActionRecordingError`, `ProcedureApplyError`) is treated as any
+  other exception: its result, and with it the cursor, is lost.
 - **What the job keeps of an error**: an `ActionRefusal`'s code and arguments; otherwise the text a client would be
   sent, redacted with a reference, while the server's log has the exception under that reference
   ([security.md](../security.md#what-an-error-reply-reveals)).
 - **`stepTimeout`** asks a Task handler to stop, and its `OperationCancelled` counts as a failed attempt. An ordinary
   handler cannot be interrupted: its slot stays taken until it returns, and what it returns then counts.
 - **Trying again by hand** (`RetryJob`) takes a `Failed` job back to `Queued` with its attempts at 0. It goes on from
-  the step that failed, once its lane is free; finished steps are not repeated.
+  the step that failed, once its lane is free; finished steps are not repeated. When `mayHaveRun` is set, it
+  [asks first](#repeating-a-step).
+- **A failed job holds nothing up.** Its lane is free, so the next occurrence of its schedule runs.
 
 ## Cancel and pause
 
@@ -462,8 +492,8 @@ What a step's exception means depends on its kind, and the set is closed:
 ## Restart, upgrade and shutdown
 
 **Restart.** The rows are all the runner needs, and it makes no recovery pass: a row left `Running` is due like any
-other and goes on at the step that was interrupted. A cancel or pause stored before the crash is applied before
-anything is dispatched.
+other. It goes on at its next step, or, when a step was interrupted, as [Repeating a step](#repeating-a-step) says. A
+cancel stored before the crash comes first, then an interruption that fails the job, then a stored pause.
 
 **Upgrade.** A row stores its payload with the payload's fingerprint, as a journal entry does
 ([journal.md](../journal/journal.md#payload-schema-fingerprint)). Before each step the runner compares it with this
@@ -481,8 +511,10 @@ It is refused rather than guessed because a renamed field would decode as its de
 **Shutdown.** After `RemoteServer::beginShutdown()`:
 
 - No step starts and no occurrence is queued.
-- A running step may finish. `shutdownGrace` later a Task handler still running is asked to stop. It then unwinds, and
-  the attempt it used is given back: a deployment is not a failure.
+- A running step may finish. `shutdownGrace` later a Task handler of a **repeatable** action still running is asked to
+  stop. It then unwinds, and the attempt it used is given back: a deployment is not a failure.
+- A step that is not repeatable is never asked to stop by a shutdown, since stopping it halfway is what would leave its
+  effect unknown. The drain waits for it up to its deadline.
 - `drainedWithin` counts a running step as an execute until its row is saved. So `true` means that every job is in the
   store as it stands.
 - If the process ends first, the restart rule applies.
@@ -533,8 +565,8 @@ job is removed. The journal is the permanent record; the store is not.
 | `ListSchedules`, `RunScheduleNow`, `PauseSchedule`, `ResumeSchedule` | `ScheduleView`s with the next occurrence; the job queued; the `ScheduleView` |
 
 - **`JobView` is a record**, `Morph_Job`, keyed by `id`: the action, principal, `startedBy`, schedule, state, what was
-  requested of it, progress, attempt, when it is retried, its times, its error and its file. `ScheduleView` is the
-  record `Morph_Schedule`. A screen that shows either stays current with no code, and a client that reconnects lists
+  requested of it, progress, attempt, when it is retried, `mayHaveRun`, its times, its error and its file.
+  `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client that reconnects lists
   its jobs and finds both the running and the finished ones.
 - **A change of a job goes only to connections that may see that job**: its principal's and those of its operators. The
   server narrows it where it re-authorises every recipient. The general `privateKeys` rule would instead make every
@@ -573,7 +605,7 @@ job is removed. The journal is the permanent record; the store is not.
   of a thousand steps delays another by one step, not by a thousand.
 - **Steps are not users' calls.** `LimitPolicy::executeTimeout` and `maxInFlightExecutes` do not apply to them:
   `stepTimeout` and `maxRunning` do. A server busy with users' calls does not fail a job, and jobs take no user's slot.
-  `maxLiveModels` does count a shared instance a step creates, and "too many models" is retried like a failure.
+  `maxLiveModels` does count a shared instance a step creates; a step it refuses waits and is tried again.
 - **An ordinary step holds its thread until it returns.** Keep one well under a second where users wait on the same
   pool. The store's calls run on `storeWork`, never on the server's strand.
 
@@ -612,8 +644,8 @@ public:
 - **Each call is atomic, and durable when it returns.** It may block. All of the runner's calls come from one strand.
 - **A store that throws** changes no job. Before a step, the step is not dispatched. After a step, the runner keeps the
   outcome and saves it again, waiting 1 s, then twice as long each time up to 60 s; until then the job keeps its slot
-  and its lane, and no other step of it starts. If the process ends first, the step runs again. A throw from `insert`
-  reaches the caller of the start.
+  and its lane, and no other step of it starts. If the process ends first, the step was interrupted. A throw
+  from `insert` reaches the caller of the start.
 - **`MemoryJobStore`** ships for tests and for applications that need no restart.
   **`morph::testing::jobStoreConformance`** is the suite every store must pass; the rules of this section are its cases.
 
@@ -637,12 +669,12 @@ to size a batch.
 | `CancelJob` | `Cancelled` | `Cancelled` | Requested | `Cancelled` | `morph.jobs.finished` |
 | `PauseJob` | `Paused` | `Paused` | Requested | Same | `morph.jobs.finished` |
 | `ResumeJob` | Same | Same | Withdraws a pause | Back, due now | `morph.jobs.finished` |
-| `RetryJob` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `Failed`: `Queued`. Others: `morph.jobs.notFailed` |
+| `RetryJob` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `Failed`: `Queued`, after a question when `mayHaveRun`. Others: `morph.jobs.notFailed` |
 | `DismissJob` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | `morph.jobs.unfinished` | Removed |
 | Its principal loses the right | `Failed` at its turn | `Failed` at its turn | The step finishes, then as before it | `Failed` once resumed | Kept; it stays theirs |
 | Its owner's connections close | Goes on | Goes on | Goes on | — | Kept |
 | `beginShutdown` | Kept | Kept | Finishes or is stopped, saved | Kept | Kept |
-| The process ends | Kept | Kept | The step runs again, or `Failed` with its attempts used | Kept | Kept |
+| The process ends | Kept | Kept | Repeatable: the step runs again, or `Failed` with its attempts used. Not repeatable: `Failed` | Kept | Kept |
 | An occurrence of its schedule | `Overlap` | `Overlap` | `Overlap` | `Overlap` | Queued |
 | `RunScheduleNow` | `morph.jobs.alreadyRunning` | `morph.jobs.alreadyRunning` | `morph.jobs.alreadyRunning` | `morph.jobs.alreadyRunning` | Queued |
 
@@ -668,8 +700,8 @@ to size a batch.
 | A cursor's JSON | 64 KiB, inclusive | Saved | `Failed`, `morph.jobs.cursorTooLarge` |
 | A result's JSON | 1 MiB, inclusive | Saved | `Failed`, `morph.jobs.resultTooLarge`: return a file |
 | A file | The file store's bound | Kept | `Failed`, `morph.jobs.file` |
-| `Retry::attempts` | 5; 1 to 100 | The last one runs | `Failed` |
-| `Retry::first`, `most` | 10 s, 1 h; 1 ms to 24 h, `first` not above `most` | — | — |
+| `Repeat::attempts` | 5; 2 to 100 | The last one runs | `Failed` |
+| `Repeat::first`, `most` | 10 s, 1 h; 1 ms to 24 h, `first` not above `most` | — | — |
 | `stepTimeout` | 10 min; 1 ms to 24 h | An outcome in time is taken | The stop |
 | `keepFor` | 7 days; 1 min to 3650 days | Removed at exactly `keepFor` after its end | — |
 | `pollInterval`, `shutdownGrace` | 1 s, 5 s; 10 ms to 60 s, and 0 to 60 s | — | — |
@@ -710,7 +742,7 @@ The rules hold on both, and one test body drives both. An application needs no s
 | A job's principal | The session's at the start | The verified one |
 | Operator | Nobody; the application calls `LocalBackend::jobs()` | `operatesJobs` |
 | Changes | Delivered to the bridge's cache as a `changes` event | Fanned out |
-| Ends with | `~Bridge` and `switchBackend`: a step's Task handler is stopped and its attempt given back | [Shutdown](#restart-upgrade-and-shutdown) |
+| Ends with | `~Bridge` and `switchBackend`: a step's Task handler is stopped. Repeatable: its attempt is given back. Not repeatable: `Failed`, interrupted | [Shutdown](#restart-upgrade-and-shutdown) |
 
 With `SimulatedRemoteBackend` the server's column applies. A `MORPH_CLIENT_ONLY` build registers the `Start` action's
 id and schema and no runner.
@@ -770,6 +802,8 @@ schedules.push_back(morph::jobs::schedule<BillingRunModel>(
 2. **`DraftBillingRun{run, resume}`** drafts the invoices of the next items after `resume`, each in its own transaction
    with the claim it has today. It returns the last item's id as `next` with `done` of `total`, or the finished run.
 
+Both actions are registered with `repeat`: the unique month and the claims are what makes repeating them safe.
+
 | Today's guarantee | Where it comes from now |
 |---|---|
 | A run goes on after a restart | The row. The item claim makes the repeated step harmless |
@@ -794,13 +828,14 @@ relay pass is not an action.
 | J4 | A queued job whose payload type changed | The journal's fingerprint and migrations; without a migration `Failed`, never guessed |
 | J5 | How many run, and users' calls | 2 steps at once by default, a slot per step, outside the users' limits |
 | J6 | How long history is kept, and who deletes it | 7 days per job by default; the runner removes it, or its owner does sooner |
-| J7 | Graceful shutdown | The step finishes, or is stopped after 5 s with its attempt given back; the drain waits for the save |
+| J7 | Graceful shutdown | The step finishes, or, when repeatable, is stopped after 5 s with its attempt given back; the drain waits for the save |
 | J8 | Who may start, cancel, pause | Start: who may run the action. Cancel: its owner and operators. Pause and schedules: operators |
 | J9 | Long work | Steps with a cursor in the payload; nothing held between them |
 | J10 | Whose rights a user's job has | The user's, asked again before each step by `authorizeJob`, with no stored token |
 | J11 | Events between modules | Stay with the outbox and `EventRouter`; a job row is a request for work |
 | J12 | Where a file result lives | In the application's `IFileStore`, kept past the session |
 | J13 | Overlap | Never, for a schedule. Lanes for the rest |
+| J14 | Whether a step may run twice | The action says so with `repeat`. Without it an interrupted step fails the job, and only a person repeats it |
 
 ## Alternatives considered
 
@@ -811,6 +846,8 @@ relay pass is not an action.
 | Storing the user's token | It expires before a queued job runs, and a database of live tokens is a worse leak than one of names |
 | Asking `authorize` for a step, with the principal filled in | A verifying authorizer refuses for want of a token; one that does not verify would accept a principal it never checked. A new question cannot be answered by accident |
 | A user's rights fixed at the start | A right taken away would go on working for as long as the job does |
+| Every action repeatable, by rule | Some cannot be: an e-mail sent, a call to another system. The rule would be broken in silence |
+| Repeatable by default, with a way out | Forgetting the option would then do the harm |
 | Exactly once | It needs the step's write and the job's row in one transaction, and morph has no part in the application's |
 | Delivering events as jobs | Two ways to do one thing, and a writer that has to know its consumers |
 | A separate thread pool for jobs | A step on a shared instance runs on that instance's strand, which is on the server's pool |
@@ -824,6 +861,9 @@ that needs no second connection runs on `LocalBackend` and `RemoteServer` from o
 |---|---|---|
 | A restart goes on at the interrupted step | End the server after a step's commit and before its save; a new server over the same store finishes; every item is applied once in effect, the finished steps are not run again | Starting again from the first step |
 | Nothing is held between steps | An action on the job's shared instance, sent during step 1, runs before step 2 | Keeping the gate |
+| A step that is not repeatable runs once | End the server during a step, and between its commit and its save: after the restart the job is `Failed` with `morph.jobs.interrupted` and the action was not called again; ended between two steps, the job goes on; a step that throws is called once; the default options behave so | Treating an absent `repeat` as `Repeat{}` |
+| Repeating by hand asks | `RetryJob` with `mayHaveRun` set changes nothing until answered `repeat`; after a refusal or a payload error it does not ask | Queueing without the question |
+| A step that was not reached is not a run | A store that throws at the claim, and "too many models": the step runs later, once, `mayHaveRun` not set | Counting them as attempts |
 | The step's key | The same on a retry and after a restart, different on the next step, empty in an ordinary execute | Counting attempts into it |
 | A step must move | Both, neither, and an equal cursor each end the job with their code | Dispatching again |
 | Missed occurrences | Down for three: `RunOnce` queues one, `Skip` none; 60 s late is queued under both, 60.001 s is missed | One job per occurrence |
@@ -842,7 +882,7 @@ that needs no second connection runs on `LocalBackend` and `RemoteServer` from o
 | A start checks as the action does | One case for each of the six checks; the store stays empty | Checking at the first step only |
 | Cancel and pause | Each cell of the states table; a cancel that arrives as the last step commits is `Succeeded` | Overwriting the outcome with the request |
 | Payload changes | Renamed field without a migration: `Failed`, not dispatched; with one: runs, cursor kept | Decoding leniently |
-| Shutdown | A running ordinary step is saved before `drainedWithin` is `true`; a Task handler is stopped after the grace and its attempt given back | Counting the step as drained at its reply |
+| Shutdown | A running ordinary step is saved before `drainedWithin` is `true`; a repeatable Task handler is stopped after the grace and its attempt given back; one that is not repeatable is not stopped | Counting the step as drained at its reply |
 | A store that throws | At each call, before and after a step: no step runs twice in one process, none is lost, and the runner goes on | Dropping the outcome |
 | Slots | With `maxRunning` 1, two jobs of three steps alternate; users' executes at `maxInFlightExecutes` do not fail a step | A slot per job |
 | A job is its principal's | Another principal gets `morph.jobs.notFound` from every action, and no event when it changes; an operator gets both | Fanning out to every watcher |
