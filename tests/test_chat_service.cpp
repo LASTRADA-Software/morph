@@ -802,8 +802,9 @@ TEST_CASE("a_closed_tab_fails_the_tool_and_ends_the_turn", "[chat][service]") {
 
 namespace {
 
-// A turn on @p gone, an instance its screen has let go, by a client that says which one it holds now.
-std::uint64_t startOnGone(Rig& rig, ConnectionId cid, std::uint64_t gone) {
+// A turn on an instance its screen has let go, by a client that says which one it holds now.
+std::uint64_t startOnGone(Rig& rig, ConnectionId cid) {
+    auto const gone = rig.instance(cid);
     wire::Envelope letGo;
     letGo.kind = "deregister";
     letGo.modelId = gone;
@@ -837,7 +838,7 @@ wire::Envelope tellModels(Rig& rig, ConnectionId cid, chat::TurnModels const& mo
 TEST_CASE("a_call_on_an_instance_the_screen_let_go_runs_on_the_one_it_holds_now", "[chat][service][models]") {
     Rig rig;
     auto const cid = rig.gui();
-    auto const turnId = startOnGone(rig, cid, rig.instance(cid));
+    auto const turnId = startOnGone(rig, cid);
     REQUIRE(waitFor([&] { return modelsAsked(rig) == 1; }));
     CHECK(noteCount() == 0);
     auto const now = rig.instance(cid);
@@ -865,15 +866,14 @@ TEST_CASE("a_call_fails_when_the_screen_holds_no_such_instance_any_more", "[chat
     }
     Rig rig{limits};
     auto const cid = rig.gui();
-    auto const gone = rig.instance(cid);
-    auto const turnId = startOnGone(rig, cid, gone);
+    auto const turnId = startOnGone(rig, cid);
     REQUIRE(waitFor([&] { return modelsAsked(rig) == 1; }));
     chat::TurnModels models{.turnId = turnId, .models = {}};
     if (answer == 1) {
         models.models = Rig::turnOn(rig.instance(cid), "").models;
         models.models.at(0).primary = "7";
     } else if (answer == 2) {
-        models.models = Rig::turnOn(gone + 1000, "").models;
+        models.models = Rig::turnOn(999'999, "").models;
     }
     if (answer != 3) {
         CHECK(tellModels(rig, cid, models).kind == "ok");
@@ -901,7 +901,8 @@ TEST_CASE("a_models_answer_is_read_and_bounded", "[chat][service][models]") {
     wire::Envelope malformed;
     malformed.kind = std::string{chat::kModelsKind};
     malformed.body = "[1]";
-    CHECK(rig.call(std::move(malformed), cid).kind == "err");
+    auto const unread = rig.call(std::move(malformed), cid);
+    CHECK(unread.kind == "err");
 }
 
 TEST_CASE("text_over_the_limit_is_refused_and_odd_text_survives", "[chat][service]") {
