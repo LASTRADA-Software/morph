@@ -235,7 +235,6 @@ private:
     // What the store holds of the schedules, read once; empty until then.
     std::optional<std::map<std::string, ScheduleState, std::less<>>> _scheduleStates;
     bool _closing = false;
-    std::uint64_t _wakeNumber = 0;
     ::morph::async::detail::TimeoutScheduler::Handle _wakeTimer{0};
     // How long to leave the store alone after it threw; 0 when it did not.
     std::chrono::milliseconds _storeWait{0};

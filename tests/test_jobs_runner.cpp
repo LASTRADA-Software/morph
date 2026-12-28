@@ -800,7 +800,7 @@ TEMPLATE_TEST_CASE("jobs runner: a slot is held for one step, not for a job", "[
 
 TEMPLATE_TEST_CASE("jobs runner: at most maxRunning steps run at once", "[jobs][runner]", Local, Remote) {
     Rig rig;
-    std::size_t const slots = GENERATE(1, 2, 3);
+    std::size_t const slots = GENERATE(std::size_t{1}, std::size_t{2}, std::size_t{3});
     // Each job's step queues nothing else; how many have claimed their step is read at the first call.
     for (auto const* name : {"a", "b", "c", "d"}) {
         rig.queue(RunnerSafe{.name = name});
