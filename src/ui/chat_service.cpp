@@ -120,6 +120,8 @@ struct ChatService::Turn {
     // Shared::mutex; `deadlineSeq` tells a timer that fired late from the call it was set for.
     std::function<void()> deadline;
     std::uint64_t deadlineSeq = 0;
+    // Takes the client's answer to a `models` event while a call waits for one. Guarded by Shared::mutex.
+    std::function<void(std::vector<ModelRef>)> awaitingModels;
     ::morph::async::detail::TimeoutScheduler::Handle deadlineHandle = 0;
     // Guarded by Shared::mutex.
     TurnState state;
@@ -359,14 +361,44 @@ struct ChatService::Shared {
 
     // What a turn says about where the person is, as `ChatLimits::maxContextBytes` counts it.
     [[nodiscard]] static std::size_t contextBytes(TurnRequest const& request) {
+        return request.screenId.size() + request.identity.size() + request.title.size() + request.paramsJson.size() +
+               modelBytes(request.models);
+    }
+
+    [[nodiscard]] static std::size_t modelBytes(std::vector<ModelRef> const& models) {
         constexpr std::size_t kInstanceIdBytes = 8;
-        std::size_t bytes =
-            request.screenId.size() + request.identity.size() + request.title.size() + request.paramsJson.size();
-        for (ModelRef const& model : request.models) {
+        std::size_t bytes = 0;
+        for (ModelRef const& model : models) {
             bytes += model.path.size() + model.alias.size() + model.modelType.size() + model.primary.size() +
                      kInstanceIdBytes;
         }
         return bytes;
+    }
+
+    // The client's answer to a `models` event. With no call waiting for it, such as after the call's time was up, it
+    // changes nothing.
+    [[nodiscard]] static std::string takeModels(std::shared_ptr<Shared> const& self, wire::Envelope const& request,
+                                                backend::ConnectionId cid) {
+        auto given = readTurnModels(request.body);
+        if (!given) {
+            return err(request, given.error());
+        }
+        if (std::size_t const limit = self->options.limits.maxContextBytes; modelBytes(given->models) > limit) {
+            return err(request, "the screen's models are longer than " + std::to_string(limit) + " bytes");
+        }
+        std::function<void(std::vector<ModelRef>)> waiting;
+        {
+            std::scoped_lock const lock{self->mutex};
+            auto const found = self->turns.find(given->turnId);
+            if (found != self->turns.end() && found->second->cid == cid &&
+                found->second->owner == ownerOf(request.session, cid)) {
+                waiting = std::exchange(found->second->awaitingModels, nullptr);
+            }
+        }
+        if (waiting) {
+            waiting(std::move(given->models));
+        }
+        return wire::encode(wire::makeOk(request.callId));
     }
 
     [[nodiscard]] static std::string startTurn(std::shared_ptr<Shared> const& self, wire::Envelope const& request,
@@ -1414,7 +1446,7 @@ struct ChatService::Shared {
             runExtra(self, turn, call, **extra, std::move(*arguments));
             return;
         }
-        run(self, turn, call, *tool);
+        run(self, turn, call, *tool, turn->request.answersModels.value_or(false) ? IfGone::AskClient : IfGone::Fail);
     }
 
     // Runs an extra tool's handler. Whatever it does, the call ends as a result the model reads: a handler that
@@ -1477,8 +1509,56 @@ struct ChatService::Shared {
         report(self, turn, call, !outcome.isError, outcome.text, std::move(outcome.stop));
     }
 
+    // Asks the client for the instances its screen holds now, and runs @p call again on the one that took the place of
+    // @p gone. A screen the person mounts again during the turn, such as by a preview, holds new instances. The call
+    // that found no instance ran nothing, so running it again repeats nothing; an action that failed in the same words
+    // ran on an instance the screen still holds, and is not run again. It fails with @p reason when the
+    // client answers with no such instance, or not in time.
+    static void runOnNewInstance(std::shared_ptr<Shared> const& self, TurnPtr const& turn, ToolCall const& call,
+                                 std::uint64_t gone, std::string const& reason) {
+        using Models = std::vector<ModelRef>;
+        auto taken = onWorker<Models>(
+            self, turn,
+            [call, gone, reason](std::shared_ptr<Shared> const& stillSelf, TurnPtr const& stillTurn, Models models) {
+                for (BoundTool& tool : stillTurn->tools) {
+                    // The record must be the same one: the person asked about that one.
+                    auto const now = std::ranges::find_if(models, [&](ModelRef const& model) {
+                        return model.path == tool.model.path && model.alias == tool.model.alias &&
+                               model.modelType == tool.model.modelType && model.primary == tool.model.primary;
+                    });
+                    if (now != models.end()) {
+                        tool.model.instanceId = now->instanceId;
+                    }
+                }
+                auto const tool = std::ranges::find_if(
+                    stillTurn->tools, [&](BoundTool const& candidate) { return candidate.spec.name == call.name; });
+                if (tool == stillTurn->tools.end() || tool->model.instanceId == gone) {
+                    report(stillSelf, stillTurn, call, false, reason);
+                    return;
+                }
+                run(stillSelf, stillTurn, call, *tool, IfGone::Fail);
+            },
+            Models{});
+        std::uint64_t seq = 0;
+        {
+            std::scoped_lock const lock{self->mutex};
+            if (turn->state.status != TurnStatus::Running) {
+                return;
+            }
+            turn->awaitingModels = std::move(taken);
+            seq = ++turn->seq;
+        }
+        announce(*self, *turn, seq, kModelsEventKind, {});
+    }
+
+    // How the server answers a call on an instance it does not hold.
+    static constexpr std::string_view kModelGone = "model not found";
+
+    // What a call does when its model instance is gone.
+    enum class IfGone : std::uint8_t { Fail, AskClient };
+
     static void run(std::shared_ptr<Shared> const& self, TurnPtr const& turn, ToolCall const& call,
-                    BoundTool const& tool) {
+                    BoundTool const& tool, IfGone ifGone) {
         auto const server = serverOf(*self);
         if (server == nullptr) {
             throw Shown{"the server is gone"};
@@ -1494,12 +1574,14 @@ struct ChatService::Shared {
             changesData(tool.action) && !self->options.dispatcher->isLoggable(tool.model.modelType, tool.action);
         server->executeWithOrigin(
             std::move(env), session::RunOrigin{.kind = "assistant", .text = turn->request.text},
-            [self, turn, call, unrecorded](std::string const& text) {
-                step(self, turn, [self, turn, call, unrecorded, text] {
+            [self, turn, call, unrecorded, ifGone, instance = tool.model.instanceId](std::string const& text) {
+                step(self, turn, [self, turn, call, unrecorded, ifGone, instance, text] {
                     auto const reply = wire::decode(text);
                     if (reply.kind == "ok") {
                         report(self, turn, call, true,
                                unrecorded ? reply.body + "\nThis action is not journaled." : reply.body);
+                    } else if (ifGone == IfGone::AskClient && reply.message == kModelGone) {
+                        runOnNewInstance(self, turn, call, instance, reply.message);
                     } else {
                         report(self, turn, call, false, reply.message);
                     }
@@ -1638,7 +1720,7 @@ bool ChatService::serves(std::string_view kind) const {
     if (kind == kTranscribeKind || kind == kTranscriptionKind) {
         return _shared->options.transcriber != nullptr;
     }
-    return kind == kTurnKind || kind == kStateKind || kind == kCancelKind || kind == kEndKind;
+    return kind == kTurnKind || kind == kStateKind || kind == kCancelKind || kind == kModelsKind || kind == kEndKind;
 }
 
 std::string ChatService::handle(wire::Envelope const& request, session::IAuthorizer const& authorizer) {
@@ -1662,6 +1744,9 @@ std::string ChatService::handle(wire::Envelope const& request, session::IAuthori
     }
     if (request.kind == kTranscriptionKind) {
         return _shared->readTranscription(request, facts.cid);
+    }
+    if (request.kind == kModelsKind) {
+        return Shared::takeModels(_shared, request, facts.cid);
     }
     if (request.kind == kCancelKind) {
         std::string const owner = ownerOf(request.session, facts.cid);

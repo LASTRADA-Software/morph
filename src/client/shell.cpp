@@ -997,6 +997,7 @@ private:
             _chat->onConnection([this] { return _source->connections(); });
             _chat->onDraft(
                 [this](ui::chat::ChatClient::DraftProposal const& proposal) { mountProposedDraft(proposal); });
+            _chat->onModels([this](std::uint64_t origin) { return contextOfOrigin(origin); });
             if (_options.dictation) {
                 _recorder = _options.dictation();
             }
@@ -1047,21 +1048,31 @@ private:
         return draft;
     }
 
+    // The tab a `chatOrigin` names, whose workspace is the caller's to check.
+    [[nodiscard]] static ui::WorkspaceTabId tabOfOrigin(std::uint64_t origin) {
+        return ui::WorkspaceTabId{origin & 0xFFFFFFFFU};
+    }
+
+    // Where the tab a turn was started in is now; nothing once it is closed, or for a tab of an earlier workspace.
+    [[nodiscard]] std::optional<ui::chat::TurnRequest> contextOfOrigin(std::uint64_t origin) const {
+        if (!_workspace || origin == 0 || (origin >> 32U) != _workspaceNumber) {
+            return std::nullopt;
+        }
+        ui::ScreenHandle* const handle = _workspace->model().handleOf(tabOfOrigin(origin));
+        return handle == nullptr ? std::nullopt : ui::DocumentScreenHost::chatContext(*handle);
+    }
+
     // A draft the assistant proposed goes to the chrome, which mounts it as the draft of the tab the turn started in,
     // and only while that tab is still open and shows the screen the turn was about. A turn started before the
     // workspace was rebuilt (a sign-in) names a tab that no longer exists, whatever its number.
     void mountProposedDraft(ui::chat::ChatClient::DraftProposal const& proposal) {
-        if (!_customChrome || !_workspace || proposal.origin == 0 || (proposal.origin >> 32U) != _workspaceNumber) {
+        std::optional<ui::chat::TurnRequest> const context = contextOfOrigin(proposal.origin);
+        if (!_customChrome || !context || context->screenId != proposal.screenId ||
+            context->identity != proposal.identity) {
             return;
         }
-        ui::WorkspaceTabId const tab{proposal.origin & 0xFFFFFFFFU};
-        ui::ScreenHandle* const handle = _workspace->model().handleOf(tab);
-        std::optional<ui::chat::TurnRequest> const context =
-            handle == nullptr ? std::nullopt : ui::DocumentScreenHost::chatContext(*handle);
-        if (!context || context->screenId != proposal.screenId || context->identity != proposal.identity) {
-            return;
-        }
-        static_cast<void>(_customChrome->proposeDraft(tab, proposal.screenId, proposal.document));
+        static_cast<void>(
+            _customChrome->proposeDraft(tabOfOrigin(proposal.origin), proposal.screenId, proposal.document));
     }
 
     // The panel shows the active tab's conversation.

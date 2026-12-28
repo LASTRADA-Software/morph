@@ -24,6 +24,7 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/session/session.hpp>
+#include <morph/ui/author.hpp>
 #include <morph/ui/chat/propose_screen.hpp>
 #include <morph/ui/chat/service.hpp>
 #include <morph/ui/custom_screens.hpp>
@@ -44,6 +45,32 @@
 #include <utility>
 #include <vector>
 
+// NOLINTBEGIN(misc-use-internal-linkage): the registry macros name these types from another namespace
+namespace customs_test {
+
+struct Tally {
+    int count = 0;
+};
+struct ReadTally {};
+struct Bump {};
+
+/// A model a screen holds one instance of, so a screen mounted again counts from nothing.
+struct TallyModel {
+    Tally tally;
+    [[nodiscard]] Tally execute(ReadTally const& /*action*/) const { return tally; }
+    Tally execute(Bump const& /*action*/) {
+        ++tally.count;
+        return tally;
+    }
+};
+
+}  // namespace customs_test
+// NOLINTEND(misc-use-internal-linkage)
+
+BRIDGE_REGISTER_MODEL(customs_test::TallyModel, "Customs_Tally")
+BRIDGE_REGISTER_ACTION(customs_test::TallyModel, customs_test::ReadTally, "Customs_Read")
+BRIDGE_REGISTER_ACTION(customs_test::TallyModel, customs_test::Bump, "Customs_Bump")
+
 namespace client = morph::client;
 namespace ui = morph::ui;
 using morph::examples::testing::FakeAppContext;
@@ -60,6 +87,28 @@ std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> customsBundl
     entry.id = "customs.home";
     entry.title = "Home";
     if (auto added = served.addScreen(std::move(entry), std::string{kHome}); !added) {
+        return std::unexpected(std::move(added.error()));
+    }
+    return served.build();
+}
+
+/// The home screen over a model of its own.
+constexpr std::string_view kTallyHome = R"({"vocab":"ui/1","id":"customs.home","title":"Home",
+    "models":{"tally":{"type":"Customs_Tally"}},
+    "queries":{"read":{"model":"tally","action":"Customs_Read"}},
+    "mutations":{"bump":{"model":"tally","action":"Customs_Bump"}},
+    "view":{"kind":"column","children":[{"kind":"text","testId":"home","text":"Home"},
+        {"kind":"text","testId":"read","text":{"fn":"format","args":["count {0}",{"get":{"query":"read"},"path":"count"}]}}]}})";
+
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> tallyBundle() {
+    ui::author::CatalogFacts facts;
+    facts.action<customs_test::TallyModel, customs_test::ReadTally>();
+    facts.action<customs_test::TallyModel, customs_test::Bump>();
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "customs", .version = "1"}, facts.catalog()};
+    ui::CatalogEntry entry;
+    entry.id = "customs.home";
+    entry.title = "Home";
+    if (auto added = served.addScreen(std::move(entry), std::string{kTallyHome}); !added) {
         return std::unexpected(std::move(added.error()));
     }
     return served.build();
@@ -584,18 +633,17 @@ public:
 
 protected:
     [[nodiscard]] std::expected<Transport, ui::ConnectError> connect(ui::AppContext& context) override {
-        auto served = customsBundle();
-        REQUIRE(served.has_value());
+        std::shared_ptr<ui::ServedBundle const> const& served = _offered->bundle;
         _pool = std::make_unique<morph::exec::ThreadPoolExecutor>(2);
         _worker = std::make_unique<morph::exec::ThreadPoolExecutor>(2);
         chat::ChatOptions options;
         options.provider = _provider;
         options.worker = _worker.get();
-        options.bundle = *served;
+        options.bundle = served;
         options.transcriber = _transcriber;
         chat::enableCustomScreensChat(options, _offered->screens, "customs", *_worker);
         morph::backend::ServerConfig config;
-        config.services.push_back(std::make_shared<ui::UiService>(*served));
+        config.services.push_back(std::make_shared<ui::UiService>(served));
         config.services.push_back(std::make_shared<chat::ChatService>(std::move(options)));
         _server = std::make_shared<morph::backend::RemoteServer>(*_pool, std::make_shared<TokenAuthorizer>(), config);
         morph::backend::ConnectionId const cid = _server->openConnection();
@@ -742,6 +790,45 @@ TEST_CASE("Client shell: a draft the assistant proposed is mounted as the tab's 
     REQUIRE_FALSE(tabs.empty());
     CHECK(window.backend.press(tabs.front(), "Ctrl+W"));
     CHECK(window.wait([&window] { return window.find("Dialog", "shell_confirm").has_value(); }));
+}
+
+// Mutations: the shell answering for no tab, or for the active one; the client offering no answer (the call then
+// fails: "model not found").
+TEST_CASE("Client shell: the assistant acts on the screen after the person discarded its draft during the turn",
+          "[client][custom-screens][assistant]") {
+    Offered const offered{&tallyBundle};
+    ChatWindow window{offered};
+    auto const reads = [&window] {
+        auto const text = window.find("Text", "read");
+        return text && window.backend.prop(*text, "text") == "count 0";
+    };
+    REQUIRE(window.wait(reads));
+    window.provider->script(proposing(replaced(std::string{kTallyHome}, R"("text":"Home")", R"("text":"Proposed")")));
+    window.provider->script(saying("Changed."));
+    window.say("change it");
+    REQUIRE(window.wait([&window] { return window.backend.find("Text", "text", "Proposed").has_value(); }));
+    REQUIRE(window.wait(reads));
+
+    window.provider->hold(true);
+    window.provider->script(chat::Response{
+        .text = {}, .calls = {chat::ToolCall{.id = "b1", .name = "tally__Customs_Bump", .argumentsJson = "{}"}}});
+    window.provider->script(saying("Counted."));
+    window.say("count one");
+    auto const discard = window.find("Button", "draft_discard_customs.home");
+    REQUIRE(discard.has_value());
+    window.backend.click(*discard);
+    REQUIRE(window.wait([&window] { return window.backend.find("Text", "text", "Home").has_value(); }));
+    REQUIRE(window.wait(reads));
+    window.openMine();
+    window.provider->release();
+    REQUIRE(window.wait([&window] { return window.provider->calls() == 4; }));
+    auto const asked = window.provider->requests();
+    REQUIRE_FALSE(asked.back().messages.empty());
+    REQUIRE(asked.back().messages.back().results.size() == 1);
+    chat::ToolResult const& result = asked.back().messages.back().results.front();
+    CAPTURE(result.text);
+    CHECK_FALSE(result.isError);
+    CHECK(result.text.contains(R"("count":1)"));
 }
 
 // Mutations: leave the draft out of the next request (the system text lacks it); send the draft before it exists

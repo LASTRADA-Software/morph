@@ -11,6 +11,7 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_tostring.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -799,6 +800,110 @@ TEST_CASE("a_closed_tab_fails_the_tool_and_ends_the_turn", "[chat][service]") {
     CHECK(state.status == chat::TurnStatus::Done);
 }
 
+namespace {
+
+// A turn on @p gone, an instance its screen has let go, by a client that says which one it holds now.
+std::uint64_t startOnGone(Rig& rig, ConnectionId cid, std::uint64_t gone) {
+    wire::Envelope letGo;
+    letGo.kind = "deregister";
+    letGo.modelId = gone;
+    auto const released = rig.call(std::move(letGo), cid);
+    REQUIRE(released.kind == "ok");
+    rig.scriptAdd("hi");
+    auto request = Rig::turnOn(gone, "add");
+    request.answersModels = true;
+    return rig.start(request, cid);
+}
+
+std::size_t modelsAsked(Rig& rig) {
+    return static_cast<std::size_t>(std::ranges::count_if(rig.eventWire.events(), [](wire::EventBody const& event) {
+        auto const read =
+            event.topic == chat::kChatTopic ? chat::readTurnEvent(event.payload.str) : std::unexpected(std::string{});
+        return read.has_value() && read->kind == chat::kModelsEventKind;
+    }));
+}
+
+wire::Envelope tellModels(Rig& rig, ConnectionId cid, chat::TurnModels const& models,
+                          std::string const& token = "alice") {
+    wire::Envelope env;
+    env.kind = std::string{chat::kModelsKind};
+    env.body = chat::writeMessage(models);
+    return rig.call(std::move(env), cid, token);
+}
+
+}  // namespace
+
+// Mutations: report the failure instead of asking; run the call again on the old instance; ask at every call.
+TEST_CASE("a_call_on_an_instance_the_screen_let_go_runs_on_the_one_it_holds_now", "[chat][service][models]") {
+    Rig rig;
+    auto const cid = rig.gui();
+    auto const turnId = startOnGone(rig, cid, rig.instance(cid));
+    REQUIRE(waitFor([&] { return modelsAsked(rig) == 1; }));
+    CHECK(noteCount() == 0);
+    auto const now = rig.instance(cid);
+    // Another connection's answer, and one for another turn, are not this turn's.
+    auto const other = rig.gui("bob");
+    CHECK(tellModels(rig, other, {.turnId = turnId, .models = {}}, "bob").kind == "ok");
+    CHECK(tellModels(rig, cid, {.turnId = turnId + 1, .models = {}}).kind == "ok");
+    CHECK(tellModels(rig, cid, {.turnId = turnId, .models = Rig::turnOn(now, "").models}).kind == "ok");
+    auto const state = rig.finished(turnId, cid);
+    REQUIRE(state.steps.size() == 1);
+    CHECK(state.steps.at(0).ok);
+    CHECK(state.status == chat::TurnStatus::Done);
+    CHECK(noteCount() == 1);
+    CHECK(modelsAsked(rig) == 1);
+}
+
+// Mutations: match the alias without its record (the action runs on a record nobody asked about); wait without a
+// limit; ask again after the second failure.
+TEST_CASE("a_call_fails_when_the_screen_holds_no_such_instance_any_more", "[chat][service][models]") {
+    int const answer = GENERATE(0, 1, 2, 3);
+    CAPTURE(answer);
+    chat::ChatLimits limits;
+    if (answer == 3) {
+        limits.toolCallTimeout = 50ms;
+    }
+    Rig rig{limits};
+    auto const cid = rig.gui();
+    auto const gone = rig.instance(cid);
+    auto const turnId = startOnGone(rig, cid, gone);
+    REQUIRE(waitFor([&] { return modelsAsked(rig) == 1; }));
+    chat::TurnModels models{.turnId = turnId, .models = {}};
+    if (answer == 1) {
+        models.models = Rig::turnOn(rig.instance(cid), "").models;
+        models.models.at(0).primary = "7";
+    } else if (answer == 2) {
+        models.models = Rig::turnOn(gone + 1000, "").models;
+    }
+    if (answer != 3) {
+        CHECK(tellModels(rig, cid, models).kind == "ok");
+    }
+    auto const state = rig.finished(turnId, cid);
+    REQUIRE(state.steps.size() == 1);
+    CHECK_FALSE(state.steps.at(0).ok);
+    CHECK(state.steps.at(0).message.contains("model not found"));
+    CHECK(state.status == chat::TurnStatus::Done);
+    CHECK(noteCount() == 0);
+    CHECK(modelsAsked(rig) == 1);
+}
+
+// Mutation: take the models without reading their size.
+TEST_CASE("a_models_answer_is_read_and_bounded", "[chat][service][models]") {
+    chat::ChatLimits limits;
+    limits.maxContextBytes = 100;
+    Rig rig{limits};
+    auto const cid = rig.gui();
+    chat::TurnModels models{.turnId = 1, .models = Rig::turnOn(1, "").models};
+    models.models.at(0).primary = std::string(100, 'p');
+    auto const refused = tellModels(rig, cid, models);
+    CHECK(refused.kind == "err");
+    CHECK(refused.message.contains("100 bytes"));
+    wire::Envelope malformed;
+    malformed.kind = std::string{chat::kModelsKind};
+    malformed.body = "[1]";
+    CHECK(rig.call(std::move(malformed), cid).kind == "err");
+}
+
 TEST_CASE("text_over_the_limit_is_refused_and_odd_text_survives", "[chat][service]") {
     chat::ChatLimits limits;
     limits.maxTextBytes = 64;
@@ -1207,6 +1312,7 @@ TEST_CASE("a_provider_needs_a_worker_and_a_bundle", "[chat][service]") {
 TEST_CASE("the_service_answers_only_the_chat_kinds", "[chat][service]") {
     Rig const rig;
     CHECK(rig.chatService->serves(chat::kEndKind));
+    CHECK(rig.chatService->serves(chat::kModelsKind));
     CHECK_FALSE(rig.chatService->serves("ui-chat-unknown"));
 }
 

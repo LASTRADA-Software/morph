@@ -22,6 +22,10 @@ inline constexpr std::string_view kTurnKind = "ui-chat-turn";
 inline constexpr std::string_view kStateKind = "ui-chat-state";
 /// @brief The envelope kind that cancels the connection's running turn.
 inline constexpr std::string_view kCancelKind = "ui-chat-cancel";
+/// @brief The envelope kind that answers a `models` event with the instances the turn's screen holds now.
+inline constexpr std::string_view kModelsKind = "ui-chat-models";
+/// @brief The `TurnEvent::kind` that asks the client for a `TurnModels`.
+inline constexpr std::string_view kModelsEventKind = "models";
 /// @brief The envelope kind that ends the principal's chat: it stops their turns and drops their conversations.
 inline constexpr std::string_view kEndKind = "ui-chat-end";
 /// @brief The event topic a turn's progress goes out on. Its payload is a `TurnEvent`.
@@ -73,6 +77,19 @@ struct TurnRequest {
     ///        accepted draft. The server refuses a turn whose draft is over `ChatLimits::maxDraftBytes` or is not a
     ///        JSON object, and treats the text as data: it grants nothing.
     std::optional<std::string> draft;
+    /// @brief Whether the client answers a `models` event. Without it the server asks for nothing, and a call on an
+    ///        instance that is gone fails.
+    std::optional<bool> answersModels;
+};
+
+/// @brief The instances a running turn's screen holds now: the client's answer to a `models` event.
+///
+/// A hint like the models of a `TurnRequest`: each call on them is checked under the session of the turn.
+struct TurnModels {
+    /// @brief The turn that asked.
+    std::uint64_t turnId = 0;
+    /// @brief The aliases the screen holds; empty when the screen is closed or shows another record.
+    std::vector<ModelRef> models;
 };
 
 /// @brief The reply to a `TurnRequest`: the turn has been taken and runs on.
@@ -160,7 +177,8 @@ struct TurnEvent {
     std::uint64_t turnId = 0;
     /// @brief Increases by one per event of a turn.
     std::uint64_t seq = 0;
-    /// @brief `text`, `tool`, `draft`, `done` or `error`.
+    /// @brief `text`, `tool`, `draft`, `models`, `done` or `error`. `models` goes only to a client whose request set
+    ///        `TurnRequest::answersModels`: a call found its model instance gone, and waits for a `TurnModels`.
     std::string kind;
     /// @brief The text piece, the tool's name, the reason, or a `draft` event's accepted document.
     std::string text;
@@ -236,6 +254,13 @@ template <typename T>
 /// @return The request, or why it was refused.
 [[nodiscard]] inline std::expected<TurnRequest, std::string> readTurnRequest(std::string_view text) {
     return ui::detail::readMessage<TurnRequest>(text, "the chat turn", {"models"}, {});
+}
+
+/// @brief Reads a `TurnModels`.
+/// @param text The body.
+/// @return The models, or why they were refused.
+[[nodiscard]] inline std::expected<TurnModels, std::string> readTurnModels(std::string_view text) {
+    return ui::detail::readMessage<TurnModels>(text, "the chat turn's models", {"models"}, {});
 }
 
 /// @brief Reads a `TurnAccepted`.

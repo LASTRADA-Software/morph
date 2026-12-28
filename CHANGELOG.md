@@ -22,6 +22,18 @@ API surface).
   a scroll that holds only text is a Tab stop the keys move.
 - **A waiting table edit is sent to the record it was made on** when the table
   goes to another record or its screen closes, instead of being dropped.
+- **A table's focus mark stays on its row.** When a filter, an insert or a
+  removal moves the focused row, a table over a list now marks the row at its
+  new place, as a table over a server does; in a table left with no rows the
+  focus is at the start in both.
+- **Text a date or colour field cannot read is unsaved work.** The input's
+  `dirty` is true while it holds such text, so closing its tab asks first. A
+  view hears of it through `DateTimeInput::onUnreadable` and
+  `ColorInput::onUnreadable`.
+- **The assistant's tools outlive a preview.** A draft previewed or discarded
+  while a chat turn runs mounts the screen on new model instances; the server
+  now asks the client for them (`ui-chat-models`) and the turn goes on, where
+  its calls failed as "model not found".
 - **`pickBrowserFiles` always answers.** A file the browser cannot read or hold
   comes back with a `PickFailure` instead of ending the request without a word.
 - **A `ui/1` dialog refuses `side`.** It is a drawer's key; on a dialog it was

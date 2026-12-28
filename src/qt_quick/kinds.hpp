@@ -906,6 +906,7 @@ public:
     /// twelve units, and a column's padding is `table.cellPaddingX` a side, as the unwindowed table sizes them.
     [[nodiscard]] ui::TableMeasure tableMeasure() const override;
     void setFocusCell(std::size_t viewRow, std::size_t column) override;
+    void setFocusRow(std::size_t viewRow) override;
     void setOnFocusMove(std::function<void(ui::FocusMove)> handler) override;
     /// MorphTable reports printable text typed on its focused cell, while no editor is open, as its `text` event.
     void setOnText(std::function<void(std::string)> onText) override;
@@ -924,7 +925,6 @@ public:
     /// MorphTable draws the rectangle (`cellRect`, `[firstRow, rowCount, firstPosition, positionCount]`, empty for
     /// none) over the rows it spans and the visible columns at those positions.
     void setCellSelection(std::optional<std::array<std::size_t, 4>> rect) override;
-    void setFocusRow(std::size_t viewRow) override;
     /// MorphTable selects cells (`selectsCells`): a drag from cell to cell, a Shift-click, a click on a row's leading
     /// edge and a Ctrl-click on a column's header report its `cellSelect` event, and no row is selected.
     void setOnCellSelect(std::function<void(std::size_t anchorRow, std::size_t anchorPosition, std::size_t focusRow,
