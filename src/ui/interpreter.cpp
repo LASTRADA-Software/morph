@@ -6,6 +6,7 @@
 #include <morph/ui/table_state.hpp>
 #include <morph/util/json_write.hpp>
 
+#include "edit_lanes.hpp"
 #include "interpreter_detail.hpp"
 #include "shown_failure.hpp"
 
@@ -887,10 +888,7 @@ async::Completion<std::string> BridgeDispatcher::Channel::execute(std::string co
         promise.reject(std::make_exception_ptr(std::runtime_error{"evaluate needs the UI service"}));
         return std::move(refused);
     }
-    if (options.stop.stop_possible()) {
-        return _handler.execute(actionId, bodyJson, std::move(options.stop));
-    }
-    return _handler.execute(actionId, bodyJson);
+    return _handler.executeWithAnswers(actionId, bodyJson, std::move(options.answers), std::move(options.stop));
 }
 
 ChannelFacts BridgeDispatcher::Channel::facts() const {
@@ -1300,6 +1298,8 @@ void Session::markStale(detail::CacheEntry& entry) {
         entry.refetchAfter = true;
     }
 }
+
+std::shared_ptr<detail::EditLanes> Session::makeEditLanes() { return std::make_shared<detail::EditLanes>(); }
 
 SessionOptions Session::checkedOptions(SessionOptions options) {
     if (options.maxInlineFileBytes == 0 || options.maxInlineFileBytes > kMaxInlineFileBytes) {

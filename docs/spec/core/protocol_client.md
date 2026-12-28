@@ -223,6 +223,7 @@ and the drain that runs once the reply has set the capabilities sends it.
 | held calls (private binds and `request`s made while down) | client: one FIFO of `(Envelope, PendingControl)` in the order made | owner |
 | `"hello"`: the offer, `helloOnConnect`, the `negotiate` flag | client | owner |
 | per-connection capabilities: `cancel`, `rawBody` (the body form), `binaryFrames` (the frame kind) | client, cleared on every `onClosed`, learned from each `"hello"` reply | owner |
+| the release exchange: whether calls wait for the `"hello"` reply, and why a release was refused | client, cleared on every `onClosed` | owner |
 | reconnect decision and backoff delay | client | owner |
 | the reconnect **timer** | transport | owner |
 | session stamped on control envelopes | client | owner |
@@ -294,9 +295,13 @@ Transitions:
 1. Set connected and reset the delay to `initialReconnectDelay`.
 2. File `"hello"` if `helloOnConnect || negotiate`. It goes first, so the
    server reads the offer before any call it could answer raw or in binary.
-3. Send the held calls in FIFO order.
+3. Send the held calls in FIFO order. With a `release` configured they stay held, and calls made meanwhile join
+   them, until the `"hello"` reply; an accepted server gets them then.
 4. Run the connect handler.
 5. If this is a reconnect, post the reconnect handler.
+
+**On a refused release** ([`release.md`](release.md)), whichever side refused: every pending and held call rejects with
+the `ActionRefusal`, and so does every call made until `onClosed`. The state stays `Connected`.
 
 **On `onClosed`, in this order:**
 
@@ -324,7 +329,7 @@ reasonably take. Where `backend.md` promises a behaviour, the rule keeps it.
 |---|---|---|
 | 1 | A keyed `bind`, `promote` or `instances` made while the connection is down must reject with `DisconnectedError`. | A caller catches one type for every transport-down failure, as it does for `execute`. |
 | 2 | `negotiate` made while the connection is down must reject with `DisconnectedError`. | As row 1. |
-| 3 | A control call's `err` reply must reject with `wire::controlFailure(what, message)`, `"<what> failed: <message>"`, for every control verb. | One prefix rule: the message always names the verb that failed. |
+| 3 | A control call's `err` reply must reject with `wire::controlFailure(what, reply)`, `"<what> failed: <message>"` or the `ActionRefusal` a refused reply carries, for every control verb. | One prefix rule: the message always names the verb that failed. |
 | 4 | A control envelope that fails to encode must reject with the encoder's exception itself, and file nothing. | The exception keeps its type, and the call never reached the wire, so there is no server failure to word. |
 | 5 | On connect the order is always: `"hello"`, the held calls, the connect handler, then the posted reconnect handler. | The server reads the offer before any call it could answer raw or in binary, and a call the connect handler issues queues behind the calls held before it. |
 | 6 | The disconnect handler runs once per drop of an *established* connection, and never on an attempt that failed to connect. | It reports a connection the host saw go up (backend.md, "Connect/disconnect notifications"). |

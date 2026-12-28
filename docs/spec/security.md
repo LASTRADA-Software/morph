@@ -710,7 +710,7 @@ quotes a statement, a file error names a path, an internal error names an id. Th
 - **An exception's text never crosses to the client unless the framework raised it about the request.** A
   `RemoteServer` sends the text of an `ActionRefusal` (the application's answer, worded for the client) and of its own
   errors about the request — an unregistered model type or action, a body that does not decode, an action its
-  validator refused, a request the framework's own preferences, table-state or custom-screens model refuses — and
+  validator refused, a quantity outside its unit's bounds, a request the framework's own preferences, table-state or custom-screens model refuses — and
   nothing else as it is.
 - **Every other exception is redacted, and logged in full under a reference the reply carries.** The model's, an
   authoriser's, a model constructor's or an envelope service's exception is answered `internal error (reference

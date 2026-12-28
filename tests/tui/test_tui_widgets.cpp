@@ -883,6 +883,17 @@ TEST_CASE("tui widgets: a text's runs draw in order, a strong run bold and its n
     CHECK(harness.draw() == Rows{"plain"});
 }
 
+// Mutation: take the runs as they are in setSpans.
+TEST_CASE("tui widgets: a run's control characters are cleaned as a plain text's are", "[tui][widgets]") {
+    Harness harness{30, 1};
+    auto const text = harness.make<TextImpl>(nullptr);
+    text->setText("a\tb\x1b[31mc\x07");
+    Rows const plain = harness.draw();
+    text->setSpans({{.text = "a\tb\x1b[3", .strong = true}, {.text = "1mc\x07"}});
+    CHECK(harness.draw() == plain);
+    CHECK_FALSE(text->probeText().contains('\x1b'));
+}
+
 // Mutation: draw a mono text with no ellipsis (it is cut like any text), or elide every role (the normal text ends
 // in one too).
 TEST_CASE("tui widgets: a mono text wider than its row ends in an ellipsis, and a normal text is cut",

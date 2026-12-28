@@ -44,6 +44,7 @@ verbatim from caller to model.
 | `requestId` | `std::string` | Stable id for distributed tracing / log correlation. Empty when unused. |
 | `locale` | `std::string` | BCP-47 locale tag (`en-US`, `fr-FR`) for i18n. Empty for app default. |
 | `metadata` | `std::unordered_map<std::string, std::string>` | Free-form bag for feature flags, A/B buckets, app-specific metadata. |
+| `answers` | `Boxed<Answers>` | The answers this one call gives to questions its action asked, by question id ([`../core/confirmations.md`](../core/confirmations.md)). Absent on any other call, and never part of a default session. |
 
 On remote backends the entire `Context` — including `token` — is serialised into
 the wire envelope's `session` field (see [wire.md](../core/wire.md)) so `RemoteServer`
@@ -481,6 +482,7 @@ its own entries reads `currentOrigin()` to carry it onto them.
 | `requestId` | `std::string` | Trace id; empty when unused. |
 | `locale` | `std::string` | BCP-47 locale; empty for default. |
 | `metadata` | `std::unordered_map<std::string, std::string>` | Free-form metadata bag. |
+| `answers` | `Boxed<Answers>` | Answers to the action's questions, by id; absent when there are none. |
 
 ### `Principal`
 

@@ -769,6 +769,14 @@ void markUnmatched(PageRows& page, std::span<std::int64_t const> unmatched) {
     }
 }
 
+void cutPage(PageRows& page, std::size_t count) {
+    if (count >= page.rows.size()) {
+        return;
+    }
+    page.rows.resize(count);
+    std::erase_if(page.unmatched, [count](std::int64_t row) { return std::cmp_greater_equal(row, count); });
+}
+
 std::expected<PageRows, TableError> viewPage(ComputedView const& view, DataSource const& source,
                                              RowSnapshot const& snapshot, TableQuery const& validated,
                                              ApplyOptions const& options, std::span<std::uint32_t const> viewRowOf,

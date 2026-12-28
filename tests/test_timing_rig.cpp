@@ -303,8 +303,10 @@ constexpr std::string_view kStepReads =
     "a command that waits for an answer starts after it, and its body and instance are those of its own start";
 constexpr std::string_view kDraftStays =
     "a draft is kept until the bound value equals it, and another record's does not";
-constexpr std::string_view kEditLost =
-    "a defect: a cell edit waiting behind another of its row is dropped with the rows, and nothing says so";
+constexpr std::string_view kRefusalLeavesRow =
+    "a refusal moves the focus of a table still shown back to its row, which commits the row being typed in; the "
+    "draft "
+    "of a table that was left goes";
 
 constexpr std::array kKnown{
     Known{.operation = "then run", .change = Meanwhile::OtherRecord, .why = kStepReads},
@@ -312,14 +314,10 @@ constexpr std::array kKnown{
     Known{.operation = "switchBackend, then run", .change = Meanwhile::OtherRecord, .why = kStepReads},
     Known{.operation = "download, then run", .change = Meanwhile::OtherRecord, .why = kStepReads},
     Known{.operation = "text input over the record", .change = Meanwhile::OtherRecord, .why = kDraftStays},
-    Known{.operation = "table cell, twice", .change = Meanwhile::OtherRecord, .why = kEditLost},
-    Known{.operation = "table cell, twice", .change = Meanwhile::ThereAndBack, .why = kEditLost},
-    Known{.operation = "table cell, twice", .change = Meanwhile::PageClosed, .why = kEditLost},
-    Known{.operation = "table cell, twice", .change = Meanwhile::PageReopened, .why = kEditLost},
-    Known{.operation = "table row", .change = Meanwhile::OtherRecord, .why = kEditLost},
-    Known{.operation = "table row", .change = Meanwhile::ThereAndBack, .why = kEditLost},
-    Known{.operation = "table row", .change = Meanwhile::PageClosed, .why = kEditLost},
-    Known{.operation = "table row", .change = Meanwhile::PageReopened, .why = kEditLost},
+    Known{.operation = "table row", .change = Meanwhile::OtherRecord, .why = kRefusalLeavesRow},
+    Known{.operation = "table row", .change = Meanwhile::ThereAndBack, .why = kRefusalLeavesRow},
+    Known{.operation = "table row", .change = Meanwhile::PageClosed, .why = kRefusalLeavesRow},
+    Known{.operation = "table row", .change = Meanwhile::PageReopened, .why = kRefusalLeavesRow},
 };
 
 // The name a failure and `kKnown` go by.

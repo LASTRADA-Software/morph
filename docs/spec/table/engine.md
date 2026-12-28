@@ -360,6 +360,12 @@ nothing.
 - `apply(const DataSource&, query, options)` validates, compiles the filter
   against the server's services, runs one `ViewJob` in the calling thread and
   slices the page. `total` is omitted above `QueryLimits::totalCap` (100,000).
+  A page ends before the row that takes its rows past `QueryLimits::maxPageBytes`
+  (7 MiB, counted as the envelope escapes them), never before its first row, so
+  a page of long texts comes back with fewer rows where a reply past
+  `wire::kMaxEnvelopeBytes` would be refused whole; the client asks for the
+  rest. A keyed query's page is not cut, since a key it leaves out has left the
+  view.
   `apply(rows, key, query, options, kinds)` does the same over typed rows and
   returns a `Page<Row>`. Text order is the server's collator; a client in
   server mode does not re-sort a page.
@@ -435,7 +441,11 @@ Drafts and their errors are held by row key and column (`setDraft`, `draft`,
 `clearDraft`), not by the window: a row that scrolls out and back finds them.
 `moveRow` moves a row's drafts, errors, marks and queued requests to its new
 key; `rowAbsent` drops them, and the requests not yet sent, for a row a keyed
-refetch found gone, while the one out settles unheard; `keepColumns` drops
+refetch found gone, while the one out settles unheard; `leaveRows` drops
+them for every row, for a table that goes to other records or away while the
+records it showed still exist: it returns the requests not yet sent, a row's in
+order, for the caller to send where they were made, and a commit of a key from
+then on waits for none made before; `keepColumns` drops
 every column a new description lacks, and a commit in flight that settles
 afterwards leaves no error or modified mark on a dropped column, since no
 cell of it is shown or edited to clear one. `errorCount` and `modifiedCount` count

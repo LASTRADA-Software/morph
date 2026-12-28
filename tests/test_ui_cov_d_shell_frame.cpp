@@ -324,3 +324,25 @@ TEST_CASE("covd shell frame: a confirmation answers once, and a second answer fi
     r.backend.click(r.id("Button", "shell_confirm_no"));
     CHECK(answers == std::vector<bool>{true});
 }
+
+TEST_CASE("covd shell frame: a question takes any number of answers, and Escape gives none", "[ui][shell][covd]") {
+    Rig r{true, true, false};
+    std::vector<std::optional<std::size_t>> answers;
+    auto const record = [&answers](std::optional<std::size_t> choice) { answers.push_back(choice); };
+    r.frame->choose("Which?",
+                    {{.label = "One", .testId = "q_one"},
+                     {.label = "Two", .testId = "q_two", .emphasis = morph::ui::ButtonEmphasis::Primary},
+                     {.label = "Three", .testId = "q_three"}},
+                    record);
+    // Waits for the first; it has fewer answers, so the third button is hidden while it shows.
+    r.frame->choose("Sure?", {{.label = "Yes", .testId = "q_yes"}, {.label = "No", .testId = "q_no"}}, record);
+    int const third = r.id("Button", "q_three");
+    r.backend.click(third);
+    CHECK(answers == std::vector<std::optional<std::size_t>>{2});
+    CHECK(r.backend.prop(r.id("Button", "q_yes"), "label") == "Yes");
+    CHECK(r.backend.prop(third, "visible") == "false");
+    r.frame->choose("Later?", {{.label = "Yes", .testId = "q_later"}}, record);
+    r.frame->dismissQuestions();
+    CHECK(answers == std::vector<std::optional<std::size_t>>{2, std::nullopt, std::nullopt});
+    CHECK(r.backend.prop(r.id("Dialog", "shell_confirm"), "open") == "false");
+}

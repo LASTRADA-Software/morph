@@ -19,6 +19,7 @@
 #include "../reactive/scheduler.hpp"
 #include "../session/session.hpp"
 #include "../ui/catalogue.hpp"
+#include "../ui/confirming_dispatcher.hpp"
 #include "../ui/document.hpp"
 #include "../ui/frontend.hpp"
 #include "../ui/interpreter.hpp"
@@ -95,6 +96,11 @@ public:
     /// @return The dispatcher over the source's bridge.
     /// @throws std::logic_error before a bundle was delivered.
     [[nodiscard]] ui::Dispatcher& dispatcher();
+
+    /// @brief Sets who answers the questions actions ask (`docs/spec/core/confirmations.md`). Without one a question
+    ///        fails its call. Kept when the source is opened again.
+    /// @param ask Asks a question, on the owner; empty for none.
+    void setAsker(model::Asker ask);
 
     /// @brief The catalog facts the screens load with.
     /// @return The facts of the catalog reply; empty before a bundle was delivered.
@@ -279,6 +285,10 @@ protected:
     /// @return The bound.
     [[nodiscard]] virtual std::chrono::milliseconds openTimeout() const { return std::chrono::milliseconds{0}; }
 
+    /// @brief The application release the source's `ui-hello` states, and the server releases it accepts.
+    /// @return It; none by default.
+    [[nodiscard]] virtual std::optional<release::Agreement> const& release() const;
+
     /// @brief Releases what `connect` made beside the backend; called by `close`, after the bridge is gone.
     virtual void disconnect() {}
 
@@ -326,7 +336,10 @@ private:
     std::shared_ptr<bool> _alive;
     std::unique_ptr<bridge::Bridge> _bridge;
     std::unique_ptr<ui::BridgeDispatcher> _dispatcher;
-    // The offline queue in front of the dispatcher: what a screen's calls go through.
+    // What asks an action's questions, around the dispatcher; and the asker, for the next `open`.
+    std::unique_ptr<ui::ConfirmingDispatcher> _confirming;
+    model::Asker _ask;
+    // The offline queue in front of both: what a screen's calls go through.
     std::unique_ptr<ui::QueueingDispatcher> _queue;
     // Retries the queue while it holds anything: the transports reconnect on their own and tell no one.
     std::optional<reactive::TimerHandle> _replay;
@@ -347,6 +360,9 @@ private:
     // after longer; the answer of a hello sent again calls the connect listeners, whose watches brought no event while
     // the connection had none negotiated.
     void sayHello(std::chrono::milliseconds wait, bool again);
+    // The `ui-hello` this source sends, and the client that opens with it.
+    [[nodiscard]] ui::HelloRequest helloRequest() const;
+    [[nodiscard]] ui::UiClient uiClient() const;
     // Posts the connect listeners.
     void tellConnected();
     // Counts the connects, so an answer or a wait of an earlier connection does nothing.
@@ -405,7 +421,11 @@ public:
     /// @brief A source for @p url.
     /// @param url     `ws://host:port`.
     /// @param timeout How long to wait for the bundle before reporting the server unreachable.
-    explicit RemoteSource(std::string url, std::chrono::milliseconds timeout = std::chrono::seconds{10});
+    /// @param release The application release this client is, and the server releases it accepts, for a client built
+    ///                for one application; none states nothing, as the generic client does. A pair that may not talk
+    ///                ends `open` in `ConnectError::Kind::Refused` with the refusal.
+    explicit RemoteSource(std::string url, std::chrono::milliseconds timeout = std::chrono::seconds{10},
+                          std::optional<release::Agreement> release = std::nullopt);
 
     /// @brief The backend a remote source runs on.
     /// @return `remote`.
@@ -414,10 +434,12 @@ public:
 protected:
     [[nodiscard]] std::expected<Transport, ui::ConnectError> connect(ui::AppContext& context) override;
     [[nodiscard]] std::chrono::milliseconds openTimeout() const override { return _timeout; }
+    [[nodiscard]] std::optional<release::Agreement> const& release() const override { return _release; }
 
 private:
     std::string _url;
     std::chrono::milliseconds _timeout;
+    std::optional<release::Agreement> _release;
 };
 
 /// @brief Runs a linked application in-process (`--app`): its models over a `LocalBackend`, its bundle answered by

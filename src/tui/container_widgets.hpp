@@ -235,6 +235,9 @@ public:
     [[nodiscard]] static bool wantsFocus(ContainerBase const& owner);
     /// Lays @p owner's children out for the frame @p canvas is, following the focus.
     void paint(ContainerBase const& owner, ::core::tui::Canvas& canvas);
+    /// Follows the focus in a view of @p viewport and keeps the view within the content, for `childAreas` to say where
+    /// the children go.
+    void settle(ContainerBase const& owner, ::core::tui::Size viewport);
     /// Moves the view on a scrolling key; whether it moved.
     [[nodiscard]] ::core::tui::EventResult key(ContainerBase const& owner, ::core::tui::KeyEvent const& key);
     /// Moves the view a cell per notch; whether it moved.
@@ -245,6 +248,8 @@ public:
     std::optional<int> revealRow(ContainerBase const& owner, WidgetBase const& inner, int row);
 
 private:
+    /// The size the content of @p owner asks for, without the owner's padding.
+    [[nodiscard]] ::core::tui::Size contentSize(ContainerBase const& owner) const;
     /// Where the children go at scroll position 0, for a viewport of @p viewport.
     [[nodiscard]] std::vector<::core::tui::Rect> contentAreas(ContainerBase const& owner,
                                                               ::core::tui::Size viewport) const;
@@ -286,6 +291,7 @@ private:
 class ScrollImpl final : public TuiContainer<ui::ScrollWidget> {
 public:
     ScrollImpl(Context& context, ui::Axis axis) : TuiContainer{context}, _scroller{axis} { adopt(makeView(*this)); }
+    [[nodiscard]] ui::Axis axis() const noexcept { return _scroller.axis(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     [[nodiscard]] bool wantsFocus() const override;
     void paint(::core::tui::Canvas& canvas) override;
@@ -315,6 +321,7 @@ public:
     void setScrollable(bool scrollable) override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     [[nodiscard]] bool wantsFocus() const override;
+    [[nodiscard]] bool fillsScroll() const override { return true; }
     /// A tab page pads its own content by its tabs node's page inset; any other slot by nothing.
     [[nodiscard]] ::core::tui::Size contentInsets() const override;
     [[nodiscard]] int bleedColumns() const override { return contentInsets().width; }
@@ -384,6 +391,10 @@ private:
 /// The head note is drawn muted on the title's row against its right end, after which comes `[dismissLabel]` while
 /// the close control is on and the box is not a sheet; a press on the control dismisses as Esc does. The footer note
 /// is drawn muted on a row of its own at the bottom of the box, under the content and the footer.
+///
+/// Content taller than the rows the box has for it scrolls in them as a scrollable slot's does (`ScrollViewport`): the
+/// view follows the focus, and the wheel and the scrolling keys move it, also while nothing inside takes the focus and
+/// the box holds it. The title, the description, the footer and the footer note stand still.
 class OverlayCore {
 public:
     /// @param self The dialog or drawer this is the overlay of.
@@ -423,14 +434,30 @@ public:
     [[nodiscard]] std::string const& title() const noexcept { return _title; }
     [[nodiscard]] std::string const& description() const noexcept { return _description; }
     [[nodiscard]] ::core::tui::Component& frame() const noexcept { return *_frame; }
+    /// What holds @p child's view: the box for the footer, and for the content the part of the box that clips it.
+    [[nodiscard]] ::core::tui::Component& hostOf(WidgetBase const& child) const noexcept;
+    /// The children but the footer.
+    [[nodiscard]] std::vector<WidgetBase*> contentChildren() const;
     [[nodiscard]] bool isOpen() const noexcept { return _open; }
+    /// Where the children go in a box of @p size, each in what holds it (`hostOf`).
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const;
+    /// As `ContainerBase::revealRow`, while the content scrolls.
+    std::optional<int> revealRow(WidgetBase const& inner, int row);
     /// Where the box shows, in screen cells.
     [[nodiscard]] ::core::tui::Point framePosition() const;
     static void followFrames(Context& context);
 
 private:
     class Frame;
+    class Body;
+    /// The rows and columns of a box of @p size that its content has.
+    [[nodiscard]] ::core::tui::Rect bodyArea(::core::tui::Size size) const;
+    /// The rows the footer takes at the bottom of a box with @p rows for it and the content.
+    [[nodiscard]] int footerHeight(int rows) const;
+    /// Whether the content needs more rows than the @p height the box has for it.
+    [[nodiscard]] bool scrolls(int height) const;
+    /// Whether it scrolls as last drawn.
+    [[nodiscard]] bool scrollsNow() const { return scrolls(_body->area().height); }
     [[nodiscard]] bool showsFrame() const;
     [[nodiscard]] ::core::tui::Size frameSize() const;
     /// The cells of a sheet's dismiss control in the box's top row: its first column and its width.
@@ -445,6 +472,9 @@ private:
     [[nodiscard]] int footerNoteRows() const noexcept { return _footerNote.empty() ? 0 : 1; }
     void paintFrame(::core::tui::Canvas& canvas);
     [[nodiscard]] ::core::tui::EventResult frameEvent(::core::tui::InputEvent const& event);
+    /// @brief Scrolls the content by the wheel, and dismisses at a press on the title's control.
+    /// @param mouse The event, relative to the box.
+    void mouseEvent(::core::tui::MouseEvent const& mouse);
     [[nodiscard]] bool holdsFocus() const;
     void raiseNested();
     void returnFocusTo(WidgetBase* widget);
@@ -458,6 +488,8 @@ private:
     ContainerBase* _self;
     std::optional<ui::Side> _side;
     std::unique_ptr<::core::tui::Component> _frame;  ///< A Frame.
+    std::unique_ptr<::core::tui::Component> _body;   ///< A Body, in the frame.
+    ScrollViewport _scroller{ui::Axis::Vertical};
     std::string _title;
     std::string _description;
     std::vector<ui::TextSpan> _descriptionRuns;  ///< The description's runs; empty for a plain description.
@@ -493,7 +525,7 @@ protected:
 /// content mounted again when the overlay reopens comes after it among the children, so each ask moves it last.
 class OverlayFooter {
 public:
-    [[nodiscard]] ui::ContainerWidget& of(ContainerBase& overlay);
+    [[nodiscard]] ui::ContainerWidget& of(ContainerBase& overlay, OverlayCore& core);
 
 private:
     std::unique_ptr<FooterImpl> _footer;
@@ -521,13 +553,13 @@ public:
     void setHeadNote(std::string_view note) override { _overlay.setHeadNote(note); }
     void setFooterNote(std::string_view note) override { _overlay.setFooterNote(note); }
     void setCloseButton(bool shown) override { _overlay.setCloseButton(shown); }
-    [[nodiscard]] ui::ContainerWidget& footer() override {
-        ui::ContainerWidget& footer = _footer.of(*this);
-        _overlay.setFooter(dynamic_cast<WidgetBase const*>(&footer));
-        return footer;
-    }
+    [[nodiscard]] ui::ContainerWidget& footer() override { return _footer.of(*this, _overlay); }
     [[nodiscard]] std::string probeText() const override { return _overlay.title(); }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
+    [[nodiscard]] ::core::tui::Component& hostOf(WidgetBase const& child) override { return _overlay.hostOf(child); }
+    [[nodiscard]] std::vector<WidgetBase*> scrolledChildren() const override { return _overlay.contentChildren(); }
+    [[nodiscard]] bool fillsScroll() const override { return true; }
+    std::optional<int> revealRow(WidgetBase const& inner, int row) override { return _overlay.revealRow(inner, row); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override {
         return _overlay.childAreas(size);
@@ -565,13 +597,13 @@ public:
     void setHeadNote(std::string_view note) override { _overlay.setHeadNote(note); }
     void setFooterNote(std::string_view note) override { _overlay.setFooterNote(note); }
     void setCloseButton(bool shown) override { _overlay.setCloseButton(shown); }
-    [[nodiscard]] ui::ContainerWidget& footer() override {
-        ui::ContainerWidget& footer = _footer.of(*this);
-        _overlay.setFooter(dynamic_cast<WidgetBase const*>(&footer));
-        return footer;
-    }
+    [[nodiscard]] ui::ContainerWidget& footer() override { return _footer.of(*this, _overlay); }
     [[nodiscard]] std::string probeText() const override { return _overlay.title(); }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
+    [[nodiscard]] ::core::tui::Component& hostOf(WidgetBase const& child) override { return _overlay.hostOf(child); }
+    [[nodiscard]] std::vector<WidgetBase*> scrolledChildren() const override { return _overlay.contentChildren(); }
+    [[nodiscard]] bool fillsScroll() const override { return true; }
+    std::optional<int> revealRow(WidgetBase const& inner, int row) override { return _overlay.revealRow(inner, row); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override {
         return _overlay.childAreas(size);
@@ -613,6 +645,10 @@ public:
     /// The widget it rings now, or null.
     [[nodiscard]] WidgetBase const* ringed() const noexcept { return _ringed; }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
+    [[nodiscard]] ::core::tui::Component& hostOf(WidgetBase const& child) override { return _overlay.hostOf(child); }
+    [[nodiscard]] std::vector<WidgetBase*> scrolledChildren() const override { return _overlay.contentChildren(); }
+    [[nodiscard]] bool fillsScroll() const override { return true; }
+    std::optional<int> revealRow(WidgetBase const& inner, int row) override { return _overlay.revealRow(inner, row); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override {
         return _overlay.childAreas(size);

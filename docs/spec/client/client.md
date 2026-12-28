@@ -288,7 +288,9 @@ path. In the WebAssembly build the client therefore moves a file's bytes, not it
   press of its button: `qt_quick::Backend::setBrowserFilePicker(picker)` gives the function the client sets. The
   function opens `<input type="file">` (`qt_quick::pickBrowserFiles`, which the browser allows only inside the click),
   reads the files into the table and answers one token for each, queued to the Qt event loop and not from the page's
-  script; the picker reports the first as its path. With no
+  script; the picker reports the first as its path. A file the browser cannot read, changed or removed since it was
+  picked, or one too large for the page, is answered with a `failure` and no bytes, beside those that were read; the
+  client names it in its log and gives it no token. The completion is called once however the reading ends. With no
   function set, and for a picker that saves, the toolkit's dialog opens.
 - **Shell wiring.** `ShellOptions::browserFiles` and `browserSaver` are what the shell passes to its host; the
   generic client sets them in the WebAssembly build, with the page's chooser and save.

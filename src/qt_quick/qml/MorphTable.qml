@@ -495,6 +495,14 @@ MorphWidget {
     property int realizedCount: 0
     property int totalRows: -1
     readonly property bool virtualized: root.totalRows >= 0
+    // The height the table was given for its rows, and whether it scrolls them there: always while virtualized, else only
+    // while they need more than that, by at least a pixel; less is layout rounding.
+    readonly property real rowsRoom: hflick.height - headerArea.height - root.barHeight
+    readonly property bool scrollsRows: root.virtualized || (root.rowsRoom > 0 && body.implicitHeight - root.rowsRoom >= 1)
+    onScrollsRowsChanged: {
+        if (!root.scrollsRows)
+            flick.contentY = 0
+    }
     // A fixed estimate for scroll-position math -- how tall a row the Flickable hasn't measured yet is assumed to
     // be -- corrected once real, realized rows give an actual average (see averageRealizedRowHeight below). This
     // is the row-height-estimation spike the design left open: a uniform-row-height assumption would be simpler
@@ -633,7 +641,7 @@ MorphWidget {
             hflick.contentX = Math.max(0, Math.min(Theme.revealedAt(hflick.contentX, room, left - cover, focused.width),
                                                    hflick.contentWidth - hflick.width))
         }
-        if (inRows && root.virtualized) {
+        if (inRows && root.scrollsRows) {
             const top = focused.mapToItem(flick.contentItem, 0, 0).y
             flick.contentY = Math.max(0, Theme.revealedAt(flick.contentY, flick.height, top, focused.height))
         }
@@ -1165,13 +1173,18 @@ MorphWidget {
         return -1
     }
 
-    // A virtualized table over rows scrolls its own viewport to show the focused row whole. The scroll realizes the
+    // A table that scrolls its rows moves its own viewport to show the focused row whole. A virtualized one's scroll realizes the
     // rows beyond it, so the next arrow has a row to move to. What the scroll realizes can still move the row or
     // resize the viewport -- rows measured for the first time, the viewport's height settling -- so the row stays
     // the reveal's target, and is revealed again after each such change, until one pass finds it whole.
     function revealRow(row: Item) {
-        if (!root.virtualized || root.sourceRows)
+        if (!root.scrollsRows || root.sourceRows)
             return
+        if (!root.virtualized) {
+            const at = row.mapToItem(flick.contentItem, 0, 0).y
+            flick.contentY = Math.max(0, Theme.revealedAt(flick.contentY, flick.height, at, row.height))
+            return
+        }
         const index = root.realizedIndexOf(row)
         if (index < 0) {
             root.revealTarget = null
@@ -1245,7 +1258,8 @@ MorphWidget {
                 rows[at].fire("tap", {"ctrl": true})
             return true
         }
-        const page = Math.max(1, Math.floor((root.Window.height > 0 ? root.Window.height : 0) /
+        const shown = root.scrollsRows ? Math.min(flick.height, root.Window.height) : root.Window.height
+        const page = Math.max(1, Math.floor((shown > 0 ? shown : 0) /
                                             Math.max(1, root.estimatedRowHeight)) - 1)
         let next = -1
         if (event.key === Qt.Key_Up)
@@ -1735,10 +1749,11 @@ MorphWidget {
             }
         }
 
-        // Unvirtualized, flick is a transparent pass-through: its height is body's own, nothing clips, and it never
-        // scrolls on its own, so an ancestor (a panel, a dialog's ScrollView, the page) does. Virtualized, it is the
-        // table's own bounded viewport: it takes the height the document gave the table, less the header, and clips
-        // to it, with topSpace and bottomSpace standing in for the rows not realized right now.
+        // While the table is as tall as its rows, flick is a transparent pass-through: its height is body's own, nothing
+        // clips, and it never scrolls on its own, so an ancestor (a panel, a dialog's ScrollView, the page) does. Given
+        // less height than its rows need, or virtualized, it is the table's own bounded viewport: it takes the height
+        // the document gave the table, less the header, and clips to it. topSpace and bottomSpace stand in for the rows
+        // a virtualized table has not realized right now.
         Flickable {
             id: flick
             objectName: "flick"
@@ -1750,10 +1765,9 @@ MorphWidget {
             }
             y: headerArea.height
             width: hflick.contentWidth
-            height: root.virtualized ? Math.max(0, hflick.height - headerArea.height - root.barHeight)
-                                     : body.implicitHeight
-            clip: root.virtualized
-            interactive: root.virtualized
+            height: root.scrollsRows ? Math.max(0, root.rowsRoom) : body.implicitHeight
+            clip: root.scrollsRows
+            interactive: root.scrollsRows
             flickableDirection: Flickable.VerticalFlick
             contentWidth: width
             contentHeight: root.sourceRows ? root.sourceContentHeight
@@ -2475,14 +2489,14 @@ MorphWidget {
                 scheme: Qt.binding(() => root.scheme)
             }) as ScrollBar
             root.barItem.policy = Qt.binding(() => hflick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded)
-            // The rows' own vertical bar: a virtualized table scrolls inside `flick`, which has no other way to be
+            // The rows' own vertical bar: a table that scrolls its rows does so inside `flick`, which has no other way to be
             // dragged. The minimum size keeps the handle grabbable however many rows there are.
             // It is the table's child, at the edge of the view, because `flick` is as wide as the columns and its own
             // edge may be scrolled out of sight.
             const vertical = root.bar.createObject(root, {
                 orientation: Qt.Vertical,
                 minimumSize: 0.08,
-                visible: Qt.binding(() => root.virtualized && flick.contentHeight > flick.height),
+                visible: Qt.binding(() => root.scrollsRows && flick.contentHeight > flick.height),
                 scheme: Qt.binding(() => root.scheme)
             }) as ScrollBar
             vertical.x = Qt.binding(() => vertical.mirrored ? 0 : hflick.width - vertical.width)

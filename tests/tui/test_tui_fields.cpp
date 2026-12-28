@@ -211,6 +211,21 @@ TEST_CASE("tui fields: a multiline input accepts no-wrap and draws as before", "
     CHECK(harness.draw() == before);
 }
 
+// Mutation: paint a multiline field's one line over the whole canvas in paintLines.
+TEST_CASE("tui fields: one long line of a multiline input ends before the state mark", "[tui][fields]") {
+    Harness harness{10, 1};
+    auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::Multiline);
+    input->setRequired(true);
+    input->setText("abcdefghijkl");
+    harness.focus(*input);
+    static_cast<void>(harness.key(KeyCode::End));
+    Rows const rows = harness.draw();
+    REQUIRE(rows.size() == 1);
+    // The last letter is in view beside the mark, not under it.
+    CHECK(rows.front().contains('l'));
+    CHECK(rows.front().ends_with('*'));
+}
+
 // Mutation: ignore `shown` in setCaption (no caption row is drawn).
 TEST_CASE("tui fields: a shown caption is drawn on its own row above the control", "[tui][fields]") {
     Harness harness{20, 3};

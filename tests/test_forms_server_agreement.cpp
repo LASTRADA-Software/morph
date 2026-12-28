@@ -104,6 +104,16 @@ namespace forms_agreement {
 using Share = morph::units::Quantity<Unit::percent>;
 using Mass = morph::units::Quantity<Unit::kilogram>;
 
+/// A quantity whose field states a range that starts inside its unit's and ends past it.
+struct NarrowShareAction {
+    Share share;
+
+    static constexpr std::array fieldMetadata{FieldMeta{
+        .field = "share", .minimum = Rational{20, DecimalPlaces{0}}, .maximum = Rational{500, DecimalPlaces{0}}}};
+
+    [[nodiscard]] bool validate() const { return morph::forms::allFieldBoundsSatisfied(*this); }
+};
+
 struct TextAction {
     std::string name;
     std::optional<std::string> note;
@@ -262,6 +272,7 @@ struct EchoModel {
     static RatioAction execute(RatioAction const& action) { return action; }
     static RateAction execute(RateAction const& action) { return action; }
     static ShareAction execute(ShareAction const& action) { return action; }
+    static NarrowShareAction execute(NarrowShareAction const& action) { return action; }
     static MassAction execute(MassAction const& action) { return action; }
     static FlagAction execute(FlagAction const& action) { return action; }
     static GradeAction execute(GradeAction const& action) { return action; }
@@ -287,6 +298,8 @@ BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::WidthsAction
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::RatioAction, "Test_FormsAgreement_Ratio")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::RateAction, "Test_FormsAgreement_Rate")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::ShareAction, "Test_FormsAgreement_Share")
+BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::NarrowShareAction,
+                       "Test_FormsAgreement_NarrowShare")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::MassAction, "Test_FormsAgreement_Mass")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::FlagAction, "Test_FormsAgreement_Flag")
 BRIDGE_REGISTER_ACTION(forms_agreement::EchoModel, forms_agreement::GradeAction, "Test_FormsAgreement_Grade")
@@ -310,7 +323,6 @@ enum class Verdict : std::uint8_t {
     BothAccept,      ///< The form submits, and the server takes both bodies as the same action.
     BothRefuse,      ///< The form is not ready, and the server refuses the hand-written body.
     FormIsStricter,  ///< The form is not ready although the server takes the body; the row says why.
-    FormIsLaxer,     ///< The form submits what the server refuses: a gap, and the row says what is missing.
 };
 
 /// One thing a person does to the form.
@@ -360,17 +372,8 @@ Row stricter(Row row, std::string field, std::string code, std::string_view why)
     return row;
 }
 
-Row laxer(Row row, std::string field, std::string_view why) {
-    row = refused(std::move(row), std::move(field), {});
-    row.verdict = Verdict::FormIsLaxer;
-    row.why = why;
-    return row;
-}
-
 constexpr std::string_view kRounds = "the dispatch path rounds a finer Quantity to the declared places";
 constexpr std::string_view kEntryPlaces = "a bare Rational's declared places limit entry and are not a wire rule";
-constexpr std::string_view kUnitBounds =
-    "the schema states no bounds of a unit, so the form cannot know them (UnitTraits::bounds)";
 constexpr std::string_view kNoEmptyState = "a missing member keeps its default, and this one has no empty state";
 
 std::vector<Row> textRows() {
@@ -444,13 +447,22 @@ std::vector<Row> quantityRows() {
         return rowOf<ShareAction>(name, "Share", {{.path = "share", .text = std::move(text)}},
                                   R"({"share":)" + wire + "}");
     };
+    auto const narrow = [](std::string_view name, std::string text, std::string wire) {
+        return rowOf<NarrowShareAction>(name, "NarrowShare", {{.path = "share", .text = std::move(text)}},
+                                        R"({"share":)" + std::move(wire) + "}");
+    };
     return {
         share("a quantity", "12.5", R"({"num":125,"den":10,"dp":1})"),
         share("a quantity at its unit's maximum", "100", R"({"num":100,"den":1,"dp":1})"),
-        laxer(share("a quantity above its unit's maximum", "100.1", R"({"num":1001,"den":10,"dp":1})"), "share",
-              kUnitBounds),
-        laxer(share("a quantity below its unit's minimum", "-0.1", R"({"num":-1,"den":10,"dp":1})"), "share",
-              kUnitBounds),
+        refused(share("a quantity above its unit's maximum", "100.1", R"({"num":1001,"den":10,"dp":1})"), "share",
+                "above-maximum"),
+        refused(share("a quantity below its unit's minimum", "-0.1", R"({"num":-1,"den":10,"dp":1})"), "share",
+                "below-minimum"),
+        narrow("a quantity within its field's narrower range", "20", R"({"num":20,"den":1,"dp":1})"),
+        refused(narrow("a quantity below its field's minimum", "15", R"({"num":15,"den":1,"dp":1})"), "share",
+                "below-minimum"),
+        refused(narrow("a quantity its field allows and its unit does not", "101", R"({"num":101,"den":1,"dp":1})"),
+                "share", "above-maximum"),
         refused(share("letters in a quantity", "much", R"("much")"), "share", "malformed"),
         refused(share("a required quantity left blank", "", "null"), "share", ""),
         stricter(share("a quantity with too many places", "12.55", R"({"num":1255,"den":100,"dp":2})"), "share",
@@ -564,9 +576,9 @@ std::vector<Row> compositeRows() {
                                    R"({"tags":["red"],"counts":[1,-2147483649]})"),
                 "counts", "below-minimum"),
         nested("a nested object", "a", "5", R"({"sample":{"label":"a","share":{"num":5,"den":1,"dp":1}}})"),
-        laxer(nested("a nested quantity above its unit's maximum", "a", "101",
-                     R"({"sample":{"label":"a","share":{"num":101,"den":1,"dp":1}}})"),
-              "sample.share", kUnitBounds),
+        refused(nested("a nested quantity above its unit's maximum", "a", "101",
+                       R"({"sample":{"label":"a","share":{"num":101,"den":1,"dp":1}}})"),
+                "sample.share", "above-maximum"),
         refused(nested("a nested object with a required member blank", "a", "", R"({"sample":{"label":"a"}})"),
                 "sample.share", ""),
         stricter(nested("a nested quantity with too many places", "a", "5.55",
@@ -574,9 +586,9 @@ std::vector<Row> compositeRows() {
                  "sample.share", "too-precise", kRounds),
         rowOf<RowsAction>("a collection without rows", "Rows", {}, R"({"rows":[]})"),
         rows("a collection row", "a", "5", R"({"rows":[{"label":"a","share":{"num":5,"den":1,"dp":1}}]})"),
-        laxer(rows("a row's quantity above its unit's maximum", "a", "101",
-                   R"({"rows":[{"label":"a","share":{"num":101,"den":1,"dp":1}}]})"),
-              "rows[0].share", kUnitBounds),
+        refused(rows("a row's quantity above its unit's maximum", "a", "101",
+                     R"({"rows":[{"label":"a","share":{"num":101,"den":1,"dp":1}}]})"),
+                "rows[0].share", "above-maximum"),
         refused(rows("a row with a required cell blank", "", "5",
                      R"({"rows":[{"label":"","share":{"num":5,"den":1,"dp":1}}]})"),
                 "rows[0].label", ""),
@@ -708,7 +720,7 @@ TEST_CASE("forms and server: one input gets one verdict from the form and from b
         FilledForm const filled{row};
         auto& form = filled.session();
         auto const body = form.body();
-        bool const accepted = row.verdict == Verdict::BothAccept || row.verdict == Verdict::FormIsLaxer;
+        bool const accepted = row.verdict == Verdict::BothAccept;
         bool const served = row.verdict == Verdict::BothAccept || row.verdict == Verdict::FormIsStricter;
         CHECK(form.ready() == accepted);
         CHECK(body.has_value() == accepted);
@@ -733,6 +745,15 @@ TEST_CASE("forms and server: one input gets one verdict from the form and from b
     }
 }
 
+// Mutation: let the remote server word a QuantityDecodeError as an internal error.
+TEST_CASE("forms and server: a refusal of a quantity past its unit's bounds names the field on both paths",
+          "[forms-engine][agreement]") {
+    Servers servers;
+    std::string const body = R"({"rows":[{"label":"a","share":{"num":101,"den":1,"dp":1}}]})";
+    CHECK(servers.overBridge("Test_FormsAgreement_Rows", body).refusal.contains("rows[0].share"));
+    CHECK(servers.overRemote("Test_FormsAgreement_Rows", body).refusal.contains("rows[0].share"));
+}
+
 TEST_CASE("forms and server: the rows cover every kind of field, accepted and refused", "[forms-engine][agreement]") {
     std::set<FieldKind> seen;
     std::set<FieldKind> refusedKinds;
@@ -740,7 +761,7 @@ TEST_CASE("forms and server: the rows cover every kind of field, accepted and re
     for (Row const& row : allRows()) {
         INFO(row.name);
         CHECK(names.insert(row.name).second);
-        CHECK((row.verdict == Verdict::FormIsStricter || row.verdict == Verdict::FormIsLaxer) == !row.why.empty());
+        CHECK((row.verdict == Verdict::FormIsStricter) == !row.why.empty());
         FilledForm const filled{row};
         collectKinds(filled.session().model().fields(), seen);
         if (row.verdict == Verdict::BothRefuse || row.verdict == Verdict::FormIsStricter) {

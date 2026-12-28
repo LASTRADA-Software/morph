@@ -670,6 +670,9 @@ target_sources(morph
         include/morph/core/model.hpp
         include/morph/core/action_guard.hpp
         include/morph/core/action_refusal.hpp
+        include/morph/core/boxed.hpp
+        include/morph/core/confirmation.hpp
+        include/morph/core/confirmed_call.hpp
         include/morph/core/registry.hpp
         include/morph/core/record_info.hpp
         include/morph/core/records.hpp
@@ -679,6 +682,7 @@ target_sources(morph
         include/morph/core/backend.hpp
         include/morph/core/envelope_transport.hpp
         include/morph/core/connection_writer.hpp
+        include/morph/core/release.hpp
         include/morph/core/remote.hpp
         include/morph/core/bridge.hpp
         include/morph/core/wire.hpp
@@ -732,6 +736,7 @@ target_sources(morph
         include/morph/ui/expression.hpp
         include/morph/ui/document.hpp
         include/morph/ui/interpreter.hpp
+        include/morph/ui/confirming_dispatcher.hpp
         include/morph/ui/queueing_dispatcher.hpp
         include/morph/ui/author.hpp
         include/morph/ui/author_forms.hpp
@@ -821,6 +826,7 @@ target_sources(morph
         include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
+        include/morph/testing/release_pair.hpp
         include/morph/testing/step_executor.hpp
         include/morph/testing/owner_probe_recorder.hpp
         include/morph/forms/app.hpp

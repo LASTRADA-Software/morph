@@ -20,9 +20,12 @@
 
 #include "../session/session.hpp"
 #include "action_refusal.hpp"
+#include "boxed.hpp"
 #include "change_types.hpp"
+#include "confirmation.hpp"
 #include "detail/utf8_validator.hpp"
 #include "profiler.hpp"
+#include "release.hpp"
 
 namespace morph::wire {
 
@@ -58,12 +61,25 @@ inline constexpr std::size_t kMaxRawBodyDepth = 256;
 /// the envelope or on an action/result struct) does not bump this constant.
 inline constexpr std::uint32_t kProtocolVersion = 1;
 
+/// @brief What a `model::ConfirmationRequired` adds to a refusal, as an `err` reply carries it.
+struct QuestionBody {
+    /// @brief The question's id, which its answer is sent under in `Envelope::session`'s `answers`.
+    std::string id;
+    /// @brief The allowed answers.
+    std::vector<std::string> answers;
+    /// @brief The suggested answer; absent for none.
+    std::optional<std::string> suggested = std::nullopt;
+};
+
 /// @brief The code and named arguments of an `ActionRefusal`, as an `err` reply carries them.
 struct RefusalBody {
     /// @brief The refusal's code.
     std::string code;
     /// @brief The refusal's named arguments.
     std::vector<::morph::model::RefusalArg> args;
+    /// @brief The question the refusal asks; absent for one that asks none, and ignored by a peer that does not know
+    ///        it, to which the refusal is an ordinary one.
+    Boxed<QuestionBody> question;
 };
 
 /// @brief JSON wire envelope used between any client and `RemoteServer`.
@@ -196,7 +212,7 @@ struct Envelope {
     /// @brief The code and arguments of the `ActionRefusal` an `execute` failed with; absent for any other failure.
     ///
     /// Carried on `err` only. Omitted from the JSON when absent, and ignored by a peer that does not know it.
-    std::optional<RefusalBody> refusal;
+    Boxed<RefusalBody> refusal;
 };
 
 /// @brief The form an envelope's `body` takes on the wire.
@@ -250,6 +266,12 @@ inline constexpr std::string_view kCapabilityBinaryFrames = "binaryFrames";
 struct HelloOffer {
     /// @brief Capabilities the client supports, e.g. `kCapabilityRawBody`.
     std::vector<std::string> capabilities;
+
+    /// @brief The application release the client is; absent when it states none.
+    std::optional<::morph::release::Release> release;
+
+    /// @brief Whether the client shows the screens the server sends (`release::Peer::serverScreens`); absent for no.
+    std::optional<bool> serverScreens;
 };
 
 /// @brief Inclusive protocol-version range a server advertises in reply to
@@ -270,6 +292,9 @@ struct ProtocolRange {
     /// Additive: a reply from a server that predates the list has no such key,
     /// and decodes to an empty list — "nothing optional is supported".
     std::vector<std::string> capabilities;
+
+    /// @brief The application release the server is; absent when it states none (`ServerConfig::release`).
+    std::optional<::morph::release::Release> release;
 };
 
 /// @brief Builds a `register` envelope.
@@ -542,11 +567,11 @@ inline constexpr std::array<std::string_view, 13> kOmittableEnvelopeKeys{
     // outside this header. The assertion is what stops the two drifting: a new
     // member would otherwise be dropped from every envelope whose other session
     // fields happen to be empty, silently and only on the wire.
-    static_assert(glz::reflect<::morph::session::Context>::size == 5,
+    static_assert(glz::reflect<::morph::session::Context>::size == 6,
                   "session::Context gained or lost a member: update isDefaultSession, or the new "
                   "member is silently dropped from every envelope with an otherwise-empty session.");
     return ctx.principal.empty() && ctx.token.empty() && ctx.requestId.empty() && ctx.locale.empty() &&
-           ctx.metadata.empty();
+           ctx.metadata.empty() && !ctx.answers;
 }
 
 /// @brief Collects the keys `encode` should leave out of @p env.
@@ -704,7 +729,35 @@ inline Envelope makeErr(std::string message, uint64_t callId = 0) {
 inline Envelope makeRefusalErr(::morph::model::ActionRefusal const& refusal, uint64_t callId = 0) {
     Envelope env = makeErr(refusal.what(), callId);
     env.refusal = RefusalBody{.code = refusal.code(), .args = refusal.args()};
+    if (auto const* const asked = dynamic_cast<::morph::model::ConfirmationRequired const*>(&refusal)) {
+        ::morph::model::Question const& question = asked->question();
+        env.refusal->question =
+            QuestionBody{.id = question.id,
+                         .answers = question.answers,
+                         .suggested = question.suggested.empty() ? std::nullopt : std::optional{question.suggested}};
+    }
     return env;
+}
+
+/// @brief The exception a reply's refusal is: what the action threw, rebuilt.
+/// @param env A decoded `err` reply with a refusal.
+/// @return A `ConfirmationRequired` for one that asks a question with answers, else an `ActionRefusal`; a
+///         `std::runtime_error` with the reply's message when it holds no refusal.
+[[nodiscard]] inline std::exception_ptr refusalException(Envelope const& env) {
+    if (!env.refusal) {
+        return std::make_exception_ptr(std::runtime_error{env.message});
+    }
+    RefusalBody const& refusal = *env.refusal;
+    if (refusal.question && !refusal.question->answers.empty()) {
+        return std::make_exception_ptr(
+            ::morph::model::ConfirmationRequired{{.id = refusal.question->id,
+                                                  .code = refusal.code,
+                                                  .args = refusal.args,
+                                                  .answers = refusal.question->answers,
+                                                  .suggested = refusal.question->suggested.value_or(std::string{}),
+                                                  .message = env.message}});
+    }
+    return std::make_exception_ptr(::morph::model::ActionRefusal{refusal.code, refusal.args, env.message});
 }
 
 /// @brief An `execute` the server refused before it ran, because of its own condition: too many calls in flight, a
@@ -725,13 +778,12 @@ public:
 ///
 /// @param env     A decoded `err` reply.
 /// @param ifEmpty The text for a failure that is not a refusal and has an empty message.
-/// @return An `ActionRefusal` carrying `env.refusal` and `env.message` when the reply has a refusal, a `NotRunError`
+/// @return What `refusalException` gives when the reply has a refusal, a `NotRunError`
 ///         when the server's condition kept the call from running (`saysNotRun`), else a `std::runtime_error` with the
 ///         message.
 [[nodiscard]] inline std::exception_ptr executeFailure(Envelope const& env, std::string ifEmpty = {}) {
     if (env.refusal) {
-        return std::make_exception_ptr(
-            ::morph::model::ActionRefusal{env.refusal->code, env.refusal->args, env.message});
+        return refusalException(env);
     }
     if (saysNotRun(env.message)) {
         return std::make_exception_ptr(NotRunError{env.message});
@@ -992,12 +1044,25 @@ public:
 /// @param message The `err` reply's message.
 /// @return An `UnauthorizedError` when @p message is `kUnauthorizedMessage`, else a `std::runtime_error`; both read
 ///         `"<what> failed: <message>"`.
+/// @see The overload for a whole reply, which keeps a refusal's code.
 [[nodiscard]] inline std::exception_ptr controlFailure(std::string_view what, std::string const& message) {
     std::string const text = std::string{what} + " failed: " + message;
     if (message == kUnauthorizedMessage) {
         return std::make_exception_ptr(UnauthorizedError{text});
     }
     return std::make_exception_ptr(std::runtime_error{text});
+}
+
+/// @brief The exception a failed control request settles with, read from its whole reply.
+/// @param what  The request: `"register"`, `"attach"`, `"instances"`.
+/// @param reply The `err` reply.
+/// @return An `ActionRefusal` with the reply's code and arguments when it carries them, as every request on a
+///         connection whose release was refused does; else what the overload for a message gives.
+[[nodiscard]] inline std::exception_ptr controlFailure(std::string_view what, const Envelope& reply) {
+    if (reply.refusal) {
+        return refusalException(reply);
+    }
+    return controlFailure(what, reply.message);
 }
 
 /// @brief Builds a `hello` envelope announcing the sender's protocol version
@@ -1007,17 +1072,40 @@ public:
 /// "Protocol version negotiation" in docs/spec/core/wire.md.
 /// @param protocolVersion Protocol version the sender speaks (default: `kProtocolVersion`).
 /// @param capabilities    Capabilities the sender offers, carried as a
-///        `HelloOffer` in `body`; none leaves `body` empty.
+///        `HelloOffer` in `body`; none, with no release either, leaves `body` empty.
+/// @param release         The release the sender states, or null.
 /// @return The `hello` envelope.
-inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion,
-                          std::vector<std::string> capabilities = {}) {
+inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion, std::vector<std::string> capabilities = {},
+                          const ::morph::release::Agreement* release = nullptr) {
     Envelope env;
     env.kind = "hello";
     env.protocolVersion = protocolVersion;
-    if (!capabilities.empty()) {
-        env.body = ::morph::json::write(HelloOffer{.capabilities = std::move(capabilities)}).value_or(std::string{});
+    if (!capabilities.empty() || release != nullptr) {
+        HelloOffer offer{.capabilities = std::move(capabilities), .release = std::nullopt, .serverScreens = {}};
+        if (release != nullptr) {
+            offer.release = release->own;
+            if (release->serverScreens) {
+                offer.serverScreens = true;
+            }
+        }
+        env.body = ::morph::json::write(offer).value_or(std::string{});
     }
     return env;
+}
+
+/// @brief What a `"hello"` request says of its sender's release.
+/// @param hello Decoded `"hello"` request.
+/// @return The client as a `release::Policy` judges it; one that states no release when @p hello has no body, or one
+///         that does not parse.
+[[nodiscard]] inline ::morph::release::Peer helloClient(const Envelope& hello) {
+    HelloOffer offer;
+    static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
+    if (hello.body.empty() || glz::read<kLenient>(offer, hello.body)) {
+        return {.side = ::morph::release::Side::Client, .release = std::nullopt, .serverScreens = false};
+    }
+    return {.side = ::morph::release::Side::Client,
+            .release = std::move(offer.release),
+            .serverScreens = offer.serverScreens.value_or(false)};
 }
 
 /// @brief Whether a `"hello"` request offers @p capability.
@@ -1237,7 +1325,7 @@ struct WireEnvelope {
     /// @brief See `Envelope::cancelCallId`.
     std::uint64_t cancelCallId = 0;
     /// @brief See `Envelope::refusal`.
-    std::optional<RefusalBody> refusal;
+    Boxed<RefusalBody> refusal;
 };
 
 }  // namespace detail
@@ -1475,6 +1563,8 @@ enum class ProtocolNegotiationResult : std::uint8_t {
 ///         `"protocol version unsupported"`), so the caller refuses to
 ///         proceed instead of silently treating an explicit rejection as a
 ///         legacy peer.
+/// @throws ::morph::model::ActionRefusal if the server refused the client's
+///         application release, with the server's code and arguments.
 inline ProtocolNegotiationResult interpretHelloReply(const Envelope& reply) {
     if (reply.kind == "ok") {
         return ProtocolNegotiationResult::Negotiated;
@@ -1486,8 +1576,35 @@ inline ProtocolNegotiationResult interpretHelloReply(const Envelope& reply) {
     if (reply.message == "unknown envelope kind: hello") {
         return ProtocolNegotiationResult::LegacyPeer;
     }
+    if (reply.refusal) {
+        throw ::morph::model::ActionRefusal{reply.refusal->code, reply.refusal->args, reply.message};
+    }
     throw std::runtime_error("protocol negotiation failed: " +
                              (reply.message.empty() ? std::string{"malformed reply"} : reply.message));
+}
+
+/// @brief The application release a reply to `"hello"` states.
+/// @param reply Decoded reply to a `"hello"` envelope.
+/// @return The release; `nullopt` for a reply that states none, a legacy peer's included.
+[[nodiscard]] inline std::optional<::morph::release::Release> helloRelease(const Envelope& reply) {
+    ProtocolRange range;
+    static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
+    if (reply.kind != "ok" || glz::read<kLenient>(range, reply.body)) {
+        return std::nullopt;
+    }
+    return std::move(range.release);
+}
+
+/// @brief Judges the server that answered a client's `"hello"`.
+/// @param client The client's release and what it accepts.
+/// @param reply  The server's reply.
+/// @return Nothing when the client accepts the server, else why it does not.
+[[nodiscard]] inline std::optional<::morph::model::ActionRefusal> judgeServer(
+    const ::morph::release::Agreement& client, const Envelope& reply) {
+    return client.accepts.check({.side = ::morph::release::Side::Server,
+                                 .release = helloRelease(reply),
+                                 .serverScreens = client.serverScreens},
+                                client.own);
 }
 
 /// @brief Whether a reply to `"hello"` advertises @p capability.

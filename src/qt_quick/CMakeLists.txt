@@ -64,6 +64,7 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphPopupBackground.qml
         qml/MorphPopupPlacement.qml
         qml/MorphReveal.js
+        qml/MorphScrollStop.qml
         qml/MorphShares.js
         qml/MorphShareColumn.qml
         qml/MorphStack.qml

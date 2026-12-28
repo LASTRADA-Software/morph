@@ -303,6 +303,22 @@ void CellEdits::forgetRows() {
     }
 }
 
+std::vector<RowEditRequest> CellEdits::leaveRows() {
+    std::vector<RowEditRequest> waiting;
+    for (auto& [row, flights] : _rowQueues) {
+        for (RowFlight& flight : flights) {
+            // A discarded one is a row's that is gone, and out already.
+            if (!flight.sent) {
+                waiting.push_back(std::move(flight.request));
+            }
+        }
+    }
+    // Not only marked, as a gone row's is: a key means another record from now on, whose commits owe these nothing.
+    _rowQueues.clear();
+    forgetRows();
+    return waiting;
+}
+
 void CellEdits::moveRow(RowId const& from, RowId const& destination) {
     if (from == destination) {
         return;

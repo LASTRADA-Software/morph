@@ -13,7 +13,9 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "../src/ui/edit_lanes.hpp"
 #include "grid_test_support.hpp"
 
 namespace {
@@ -131,6 +133,27 @@ TEST_CASE("model grid: what is not sent is handed over at a remount, without the
         f.source->forgetRows();
         CHECK(f.source->text(key(1), "label") == "L1");
         CHECK(f.source->takeUnsent().resend.empty());
+    }
+    SECTION("another instance's rows, with an edit that waits its turn") {
+        ModelGridFixture f{{1}};
+        f.source->write(key(1), "label", "a");
+        f.source->committed();
+        f.source->write(key(1), "label", "b");
+        f.source->committed();
+        f.source->write(key(1), "remark", "typed");
+        REQUIRE(f.commits.sent.size() == 1);
+        std::vector<morph::table::RowEditRequest> const left = f.source->leaveRows();
+        REQUIRE(left.size() == 1);
+        CHECK(left.front().row == row(1));
+        REQUIRE(left.front().cells.size() == 1);
+        CHECK(left.front().cells.front().json == R"("b")");
+        CHECK(f.source->text(key(1), "label") == "L1");
+        CHECK(f.source->text(key(1), "remark") != "typed");
+        CHECK(f.source->leaveRows().empty());
+        // The key is another record's now: its commit does not wait for the one before.
+        f.source->write(key(1), "label", "c");
+        f.source->committed();
+        CHECK(f.commits.sent.size() == 2);
     }
 }
 
@@ -250,4 +273,45 @@ TEST_CASE("model grid: a refused row's cells go along with its next commit", "[u
     f.source->commitHeld();
     REQUIRE(f.commits.sent.size() == 2);
     CHECK(f.commits.sent.at(1).cells.size() == 2);
+}
+
+// Mutations: send what waits under the key it was made with; send it at once in the new key's lane, though that one is
+// busy; keep one order for every instance.
+TEST_CASE("edit lanes: what waits follows its row to a new key, behind the edits made there", "[ui][grid]") {
+    using morph::ui::detail::EditLanes;
+    auto const lanes = std::make_shared<EditLanes>();
+    std::vector<std::string> sent;
+    std::vector<EditLanes::Settled> out;
+    auto const edit = [&](std::string name) {
+        return [&, name = std::move(name)](morph::table::RowId const& now, EditLanes::Settled settled) {
+            sent.push_back(name + std::to_string(std::get<std::int64_t>(now)));
+            out.push_back(std::move(settled));
+        };
+    };
+    using Sent = std::vector<std::string>;
+    lanes->add({"m.t", "shared:a", row(1)}, edit("first@"));
+    lanes->add({"m.t", "shared:a", row(1)}, edit("second@"));
+    lanes->add({"m.t", "shared:a", row(9)}, edit("there@"));
+    lanes->add({"m.t", "shared:b", row(1)}, edit("other@"));
+    REQUIRE(sent == Sent{"first@1", "there@9", "other@1"});
+    SECTION("the same key") {
+        out.at(0)(row(1));
+        CHECK(sent.back() == "second@1");
+        // Settled once: a completion called again sends nothing.
+        lanes->add({"m.t", "shared:a", row(1)}, edit("third@"));
+        CHECK(sent.back() == "second@1");
+        out.at(3)(row(1));
+        CHECK(sent.back() == "third@1");
+        out.at(4)(row(1));
+        CHECK_FALSE(lanes->empty());
+        out.at(1)(row(9));
+        out.at(2)(row(1));
+        CHECK(lanes->empty());
+    }
+    SECTION("a new key") {
+        out.at(0)(row(9));
+        CHECK(sent.size() == 3);
+        out.at(1)(row(9));
+        CHECK(sent.back() == "second@9");
+    }
 }

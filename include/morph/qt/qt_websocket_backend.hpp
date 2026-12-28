@@ -63,8 +63,9 @@ struct QtWebSocketBackendConfig {
     /// The reply says whether the server honours `"cancel"` and takes the raw
     /// body form. Calls made before it arrives go out as they would without it.
     /// A server that does not know `"hello"` answers with an error the
-    /// backend reads as a legacy peer; any other refusal is logged and the
-    /// connection carries on. Off: no `"hello"` until `negotiateProtocolVersion`.
+    /// backend reads as a legacy peer; a refusal of the release ends in every call
+    /// (`release`), and any other is logged and the connection carries on. Off: no `"hello"` until
+    /// `negotiateProtocolVersion`.
     bool helloOnConnect = true;
 
     /// @brief Whether the `"hello"` offers `wire::kCapabilityRawBody`, so that
@@ -82,6 +83,13 @@ struct QtWebSocketBackendConfig {
     /// held to the UTF-8 check a text one gets. See "Binary frames" in
     /// docs/spec/core/wire.md.
     bool binaryFrames = true;
+
+    /// @brief The application release this client is, and the server releases it accepts.
+    ///
+    /// Stated in the `"hello"`, and calls wait for its reply. When the server refuses this client, or `accepts`
+    /// refuses the server, every call on the connection fails with the `model::ActionRefusal`, until a reconnect
+    /// finds a server that is accepted. Absent: nothing is stated or checked. See docs/spec/core/release.md.
+    std::optional<::morph::release::Agreement> release;
 };
 
 /// @brief `IBackend` implementation that communicates with a `RemoteServer` over WebSocket.

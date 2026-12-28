@@ -191,6 +191,8 @@ struct HelloRequest {
     std::map<std::string, std::int64_t, std::less<>> hostValues;
     /// @brief Whether the client offers to take server-sent `event` envelopes on this connection.
     bool events = false;
+    /// @brief The application release the client is; absent when it states none, as the generic client does.
+    std::optional<::morph::release::Release> release = std::nullopt;
 };
 
 /// @brief The body of a `ui-hello` reply.
@@ -640,6 +642,14 @@ template <typename T>
     }
     if (auto reason = detail::checkHostNames(request->hostValues, "the host values", "a host value")) {
         return std::unexpected(std::move(*reason));
+    }
+    if (request->release) {
+        if (auto reason = detail::checkName(request->release->application, "the client's application id")) {
+            return std::unexpected(std::move(*reason));
+        }
+        if (auto reason = detail::checkName(request->release->version, "the client's version")) {
+            return std::unexpected(std::move(*reason));
+        }
     }
     return request;
 }

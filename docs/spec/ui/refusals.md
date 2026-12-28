@@ -48,6 +48,10 @@ The wire carries a failure as one `message` string. A screen cannot word that te
 action names and ids in it, and the server cannot word it in the client's locale because it does not know it. The
 mechanism therefore sends the *facts* (the code and the arguments) and leaves the *words* to the client.
 
+An action that needs an answer from the person refuses with a question, `model::ConfirmationRequired`, which derives
+from `ActionRefusal`: a client that asks sends the call again with the answer, and any other words it as a refusal
+([`../core/confirmations.md`](../core/confirmations.md)).
+
 ## How it travels
 
 **Server.** `RemoteServer` settles an execute from the exception the dispatcher hands it. When that exception is an

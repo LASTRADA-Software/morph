@@ -262,6 +262,11 @@ struct Page {
 struct QueryLimits {
     /// @brief `page.limit` above this is clamped to it.
     std::int64_t maxLimit = 1000;
+    /// @brief Bytes the rows of a page may take in a reply's envelope: a page ends before the row that passes it, and
+    ///        holds one row at least. A client asks for the rest of a page cut short, so long texts cost it more
+    ///        replies, where a reply over `wire::kMaxEnvelopeBytes` would be refused whole. A keyed query is not cut:
+    ///        a key it leaves out has left the view.
+    std::size_t maxPageBytes = std::size_t{7} << 20U;
     /// @brief `page.offset` above this is refused.
     std::int64_t maxOffset = 10'000'000;
     /// @brief Sort keys.
@@ -569,6 +574,34 @@ struct ComputedView {
     /// @brief The keys of `rows`, as a set: the view's membership.
     MembershipDigest digest;
 };
+
+/// @brief How many of a page's rows its reply has room for (`QueryLimits::maxPageBytes`).
+/// @param rows  The page's rows.
+/// @param limit The bytes they may take together.
+/// @param write Gives a row's JSON.
+/// @return The rows from the first on that fit; one when even the first does not.
+template <typename Rows, typename Write>
+[[nodiscard]] std::size_t rowsWithin(Rows const& rows, std::size_t limit, Write const& write) {
+    std::size_t taken = 0;
+    std::size_t count = 0;
+    for (auto const& row : rows) {
+        // The body is a string in the envelope: its quotes and backslashes are escaped once more, and a comma follows.
+        std::string const text = write(row);
+        taken += text.size() + 1 + static_cast<std::size_t>(std::ranges::count_if(text, [](char each) {
+                     return each == '"' || each == '\\';
+                 }));
+        if (taken > limit && count > 0) {
+            break;
+        }
+        ++count;
+    }
+    return count;
+}
+
+/// @brief Cuts @p page to its first @p count rows, before what describes its rows one by one is written.
+/// @param page  The page of an offset query.
+/// @param count At most the rows it has.
+MORPH_API void cutPage(PageRows& page, std::size_t count);
 
 /// @brief Computes the view of a validated query over @p source in the calling thread.
 /// @param source    The rows; read through one snapshot.
@@ -1551,6 +1584,11 @@ template <typename Row>
         return std::unexpected(std::move(viewed.error()));
     }
     auto page = std::move(*viewed);
+    if (!checked->keys) {
+        detail::cutPage(page, detail::rowsWithin(page.rows, options.limits.maxPageBytes, [&rows](std::size_t row) {
+                            return ::morph::json::write(rows[row]).value_or(std::string{});
+                        }));
+    }
     Page<Row> out;
     out.total = page.total;
     out.offset = page.offset;

@@ -934,6 +934,14 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
         std::string const reason = std::move(client.error());
         return Answer{.reply = err(request, reason), .subject = application, .outcome = "refused: " + reason};
     }
+    auto const refused = _accepts.check(
+        {.side = ::morph::release::Side::Client, .release = std::move(client->release), .serverScreens = true},
+        {.application = _bundle->application.id, .version = _bundle->application.version});
+    if (refused) {
+        ::morph::wire::Envelope reply = ::morph::wire::makeRefusalErr(*refused, request.callId);
+        return Answer{
+            .reply = std::move(reply), .subject = application, .outcome = "refused: " + std::string{refused->what()}};
+    }
     std::string missing;
     for (std::string const& vocabulary : _bundle->vocabularies) {
         if (std::ranges::find(client->vocabularies, vocabulary) == client->vocabularies.end()) {

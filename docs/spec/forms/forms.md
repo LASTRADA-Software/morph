@@ -537,11 +537,19 @@ one entry.
 **unit**, not by field ([`checkQuantityBounds`](#pre-decode-wire-validation--checkquantitybounds)),
 so a floor declared for a create action's `burnAfterReads` would equally
 constrain a view's `readCount` — the same `Quantity` type over the same unit,
-which legitimately starts at 0. It also has no integrality vocabulary, and never
-touches `schemaJson<A>()`.
+which legitimately starts at 0. It also has no integrality vocabulary.
+
+**The unit's bounds in the schema.** A `Quantity` whose unit declares
+`UnitTraits::bounds` states them as `minimum` and `maximum` on its **`$def`**,
+because they hold for every member of the unit: the form refuses such a value
+with `below-minimum` or `above-maximum` as the dispatch path does, at the top
+level, in a nested object and in a collection's row. A field's own `minimum` or
+`maximum` lies on the property node and so replaces the unit's there; one wider
+than the unit's is emitted as the unit's, so a field can narrow the range and
+never widen it.
 
 **Where the keys land, and why it matters.** On the **property node**, beside
-the `$ref` — never in the `$def` the `$ref` points at. Two members of the same
+the `$ref` — never in the `$def` the `$ref` points at, which holds the unit's alone. Two members of the same
 `Quantity` type share one `$def`, so a bound written there would leak onto both
 and reintroduce exactly the per-unit behaviour above. The forms engine merges
 the property node **over** the resolved definition, so it reads a per-field bound with no special case (see
@@ -3242,9 +3250,13 @@ name for a top-level member, `nested.share` for a member of a nested struct and
 `rows[1].share` for a member of a vector's element, the form a grid keys a
 cell's field error by (`specimens[3].mass`, [editing.md](../table/editing.md)).
 The check is a no-op for actions with no `Quantity` members, or whose units
-declare no bounds.
+declare no bounds. A form built from the schema makes the same check before it
+submits ([the unit's bounds in the schema](#per-field-scalar-bounds--minimum--maximum--multipleof)); this one
+holds for every other client.
 `morph::forms::enforceQuantityBounds<A>(action)` is the throwing counterpart,
-raising `morph::forms::QuantityDecodeError` naming that path.
+raising `morph::forms::QuantityDecodeError` naming that path. A `RemoteServer`
+sends its text as it is: the framework raised it about the request, and it holds
+nothing but the path.
 
 Both wire-decoding dispatch runners — `ActionDispatcher::registerAction`'s
 server-side runner and `ActionExecuteRegistry::registerAction`'s client

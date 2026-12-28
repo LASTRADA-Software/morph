@@ -105,6 +105,10 @@ public:
 
     // Answers what is out until nothing is, and compares what the edits hold then.
     void finish() {
+        for (table::RowEditDone const& done : std::exchange(_left, {})) {
+            done(std::unexpected(refusal()));
+            check();
+        }
         for (std::int64_t row = 0; row < kRows; ++row) {
             for (std::size_t left = _waiting[row].size(); left > 0; --left) {
                 answer(row);
@@ -121,7 +125,10 @@ private:
     std::int64_t pick(std::int64_t end) { return static_cast<std::int64_t>(below(static_cast<std::size_t>(end))); }
 
     void rarer(std::int64_t row, std::string const& column) {
-        switch (below(4)) {
+        switch (below(5)) {
+            case 4:
+                leave();
+                break;
             case 0:
                 for (std::int64_t each = 0; each < kRows; ++each) {
                     forget(each);
@@ -229,6 +236,29 @@ private:
         }
     }
 
+    // The table goes to other records: what was not sent is handed over once, in a row's order, and what is out
+    // neither is heard nor holds back a commit made of the key from now on.
+    void leave() {
+        std::map<std::int64_t, std::vector<std::string>> unsent;
+        for (auto& [row, waiting] : _waiting) {
+            for (Waiting& each : waiting) {
+                if (each.sent) {
+                    _left.push_back(std::move(each.done));
+                } else {
+                    unsent[row].push_back(each.id);
+                }
+            }
+            waiting.clear();
+        }
+        std::map<std::int64_t, std::vector<std::string>> handed;
+        for (table::RowEditRequest const& request : _edits.leaveRows()) {
+            handed[std::get<std::int64_t>(request.row)].push_back(request.cells.at(0).json);
+        }
+        CHECK(handed == unsent);
+        CHECK(_edits.errorCount() == 0);
+        CHECK(_edits.modifiedCount() == 0);
+    }
+
     void absent(std::int64_t row) {
         forget(row);
         _edits.rowAbsent(rowAt(row));
@@ -277,6 +307,7 @@ private:
 
     std::mt19937 _random;
     std::map<std::int64_t, std::vector<Waiting>> _waiting;
+    std::vector<table::RowEditDone> _left;  // of the commits out when the table left its rows
     std::uint64_t _ids = 0;
     int _settled = 0;
     int _heard = 0;

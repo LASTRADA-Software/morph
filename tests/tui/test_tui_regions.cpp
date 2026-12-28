@@ -456,6 +456,26 @@ TEST_CASE("tui splitter: a focused handle moves with the arrow keys and reports 
     CHECK(harness.key(core::tui::KeyCode::Up) == core::tui::EventResult::Ignored);
 }
 
+// Mutation: give a pane that never had a size one cell in moveHandle.
+TEST_CASE("tui splitter: a pane hidden from the start shows its content once a handle was moved", "[tui][regions]") {
+    Harness harness{30, 3};
+    auto const splitter = harness.make<SplitterImpl>(nullptr, ui::Axis::Horizontal);
+    auto const left = harness.make<TextImpl>(splitter.get());
+    auto const middle = harness.make<TextImpl>(splitter.get());
+    auto const right = harness.make<TextImpl>(splitter.get());
+    left->setText("L");
+    middle->setText("details");
+    middle->setVisible(false);
+    right->setText("R");
+    static_cast<void>(harness.draw());
+    harness.focus(*splitter);
+    CHECK(harness.key(core::tui::KeyCode::Right) == core::tui::EventResult::Handled);
+    middle->setVisible(true);
+    static_cast<void>(harness.draw());
+    REQUIRE(splitter->extents().size() == 3);
+    CHECK(splitter->extents().at(1) == 7);
+}
+
 // Mutation: take the press anywhere on a pane as one on the handle beside it.
 TEST_CASE("tui splitter: a press on a pane's text takes no handle", "[tui][regions]") {
     Harness harness{21, 3};

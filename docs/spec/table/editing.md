@@ -257,6 +257,12 @@ struct TableColumn {
   error where they were, and a key change by `from` moves them ([`table.md`](table.md#rows-an-action-changed)).
   `errorCount` counts them wherever the row is. A keyed refetch that names a row and returns none means the row
   was deleted or left the filter: its drafts, errors and marks go, and so do its edits not yet sent.
+- **A committed edit is saved though its table is left.** When the screen closes, or the table's model alias names
+  another record, an edit still waiting for an earlier one of its row is sent once that one has settled, to the record
+  it was made on and never to the one the table shows by then. Its reply reaches the query cache as any edit's does; a
+  refusal has no cell left to show it and is logged. An edit made of the same row meanwhile, by the table that came
+  back to the record, is sent after it. A draft not committed goes with the table. When another person signs in, what
+  waits goes unsent.
 - **A row at once.** A column whose `EditInfo` names a `RowEdit` collects the row's edits while focus stays in the
   row and commits them together when focus leaves it, or on `Ctrl+Enter`. A refusal puts each `FieldError` on
   its cell and, while the table has focus, moves focus back to the first refused cell: focus has left the row

@@ -50,6 +50,10 @@ adapter's life.
   instance with that key, registered (`register` with `shared`) at its first use and kept by model type and key.
 - **Any other model's tool** runs on one private instance per model type, registered on the adapter's connection at
   its first call.
+- **Every action's tool** also takes `confirmationAnswers`, answers to what the action asked on an earlier call, by
+  question id. A call that asks returns the question as JSON text with `isError`
+  ([`../core/confirmations.md`](../core/confirmations.md)). An argument that is not an object of strings is refused
+  with `-32602`.
 - **`evaluate`** takes `{action, body}` and is a dry run through `ui-evaluate`: nothing runs and nothing changes.
 - **The tool filter** (`McpOptions::toolFilter`) narrows the tools to the permitted actions it accepts, by action
   id. A hidden action is absent from `tools/list` and refused by `tools/call` and `evaluate` exactly as an unknown

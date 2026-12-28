@@ -88,6 +88,9 @@ inline constexpr std::int64_t kMcpInvalidRequest = -32600;
 /// @brief The JSON-RPC error code of a call whose arguments the adapter cannot use.
 inline constexpr std::int64_t kMcpInvalidParams = -32602;
 
+/// @brief The argument of a tool call that answers what the action asked on an earlier one.
+inline constexpr std::string_view kMcpAnswers = "confirmationAnswers";
+
 /// @brief Serves MCP's tools over one server connection (spec 8 §11).
 ///
 /// It answers `initialize`, `tools/list`, `tools/call` and `ping`, and refuses every other request with JSON-RPC error
@@ -99,6 +102,10 @@ inline constexpr std::int64_t kMcpInvalidParams = -32602;
 ///   instance per model type, registered on the adapter's connection at its first call. A tool `evaluate`, taking
 ///   `{action, body}`, is a dry run through `ui-evaluate`.
 /// - **A call's result** is the action's result JSON as text content, or the server's `err` message with `isError`.
+/// - **A question** an action asks (`model::askUser`) is an `isError` result whose text is JSON: `{"question":
+///   {"id", "code", "args", "answers", "suggested"?}, "message"}`. The caller calls the tool again with the answer in
+///   the argument `confirmationAnswers`, `{<question id>: <answer>}`, which every tool takes and may be given up
+///   front. Nothing waits for an answer.
 /// - **The connection** of an adapter made over a server is opened when the adapter is made and closed when it is
 ///   destroyed, which releases its private instances. The server treats it like any other connection, so its changes
 ///   reach every watching GUI. Over a transport, the connection is the transport's.
@@ -237,7 +244,9 @@ private:
         // Sends one envelope on the adapter's connection, carrying its session.
         static void send(std::shared_ptr<Shared> const& self, wire::Envelope env, EnvelopeReply done) {
             env.callId = self->nextCall.fetch_add(1) + 1;
+            Boxed<session::Answers> answers = std::move(env.session.answers);
             env.session = self->options.session;
+            env.session.answers = std::move(answers);
             self->link(self, std::move(env), std::move(done));
         }
 
@@ -501,6 +510,13 @@ private:
             }
             auto& object = std::get<Json::object_t>(schema.data);
             object.insert_or_assign("type", "object");
+            objectMember(object, "properties")
+                .insert_or_assign(std::string{kMcpAnswers},
+                                  Json::object_t{{"type", "object"},
+                                                 {"additionalProperties", Json::object_t{{"type", "string"}}},
+                                                 {"description",
+                                                  "Answers to questions an earlier call of this tool returned, by "
+                                                  "question id. Omit at first."}});
             if (keyedModel) {
                 objectMember(object, "properties")
                     .insert_or_assign(
@@ -663,6 +679,50 @@ private:
             return write(*value);
         }
 
+        // The answers a call carries; empty for none, nothing for an argument that is not an object of strings.
+        [[nodiscard]] static std::optional<session::Answers> answersOf(Json const* value) {
+            session::Answers answers;
+            if (value == nullptr || std::holds_alternative<std::nullptr_t>(value->data)) {
+                return answers;
+            }
+            auto const* const given = std::get_if<Json::object_t>(&value->data);
+            if (given == nullptr) {
+                return std::nullopt;
+            }
+            for (auto const& [question, answer] : *given) {
+                auto const* const text = std::get_if<std::string>(&answer.data);
+                if (text == nullptr) {
+                    return std::nullopt;
+                }
+                answers.insert_or_assign(question, *text);
+            }
+            return answers;
+        }
+
+        // A failed call's text: the message, or for a question what it takes to answer it.
+        [[nodiscard]] static std::string failureText(wire::Envelope const& reply) {
+            if (!reply.refusal || !reply.refusal->question) {
+                return reply.message;
+            }
+            wire::QuestionBody const& asked = *reply.refusal->question;
+            Json::array_t answers;
+            for (std::string const& answer : asked.answers) {
+                answers.emplace_back(answer);
+            }
+            Json::object_t args;
+            for (model::RefusalArg const& arg : reply.refusal->args) {
+                args.insert_or_assign(arg.name, arg.value);
+            }
+            Json::object_t question{{"id", asked.id},
+                                    {"code", reply.refusal->code},
+                                    {"args", std::move(args)},
+                                    {"answers", std::move(answers)}};
+            if (asked.suggested) {
+                question.insert_or_assign("suggested", *asked.suggested);
+            }
+            return write(Json::object_t{{"question", std::move(question)}, {"message", reply.message}});
+        }
+
         static void callTool(std::shared_ptr<Shared> const& self, Json const& params,
                              std::function<void(std::expected<Json, std::string>)> done) {
             std::string const* const name = textMember(params, "name");
@@ -697,10 +757,16 @@ private:
                     }
                     std::get<Json::object_t>(arguments.data).erase("instance");
                 }
+                auto answers = answersOf(member(arguments, kMcpAnswers));
+                if (!answers) {
+                    done(std::unexpected(std::string{kMcpAnswers} + " is an object of strings, by question id"));
+                    return;
+                }
+                std::get<Json::object_t>(arguments.data).erase(std::string{kMcpAnswers});
                 std::string body = write(arguments);
                 withInstance(
                     self, type, key,
-                    [self, type, tool, body = std::move(body),
+                    [self, type, tool, body = std::move(body), answers = std::move(*answers),
                      done = std::move(done)](std::expected<std::uint64_t, std::string> const& modelId) mutable {
                         if (!modelId) {
                             done(toolResult(modelId.error(), true));
@@ -712,8 +778,12 @@ private:
                         request.modelType = type;
                         request.actionType = tool;
                         request.body = std::move(body);
+                        if (!answers.empty()) {
+                            request.session.answers = std::move(answers);
+                        }
                         send(self, std::move(request), [done = std::move(done)](wire::Envelope const& reply) {
-                            done(reply.kind == "ok" ? toolResult(reply.body, false) : toolResult(reply.message, true));
+                            done(reply.kind == "ok" ? toolResult(reply.body, false)
+                                                    : toolResult(failureText(reply), true));
                         });
                     });
             });

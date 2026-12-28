@@ -1311,6 +1311,128 @@ TEST_CASE("qt_quick containers: a scroll area brings the focused child into view
     CHECK(shown.y() + last.height() <= area.height() + 1);
 }
 
+// Mutation (QML): let MorphScrollStop keep the focus whatever is inside (the first Tab stops on the scroll), or drop
+// its `moves` from `activeFocusOnTab` (a short text is a stop).
+TEST_CASE("qt_quick containers: a scroll is a Tab stop only while it has more text than room and no control in it",
+          "[qt_quick]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto before = scene.backend().createButton(column.get());
+    auto scroll = scene.backend().createScroll(column.get(), ui::Axis::Vertical);
+    scroll->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::fixed(5)});
+    std::vector<std::unique_ptr<ui::TextWidget>> lines;
+    auto const addLine = [&] {
+        lines.push_back(scene.backend().createText(scroll.get()));
+        lines.back()->setText("line");
+    };
+    addLine();
+    auto after = scene.backend().createButton(column.get());
+    auto const focusIsIn = [&scene](ui::Widget const& widget) {
+        QQuickItem const* const focused = scene.window().activeFocusItem();
+        QQuickItem const& item = Scene::itemOf(widget);
+        return focused != nullptr && (focused == &item || item.isAncestorOf(focused));
+    };
+    auto const tabFromBefore = [&] {
+        before->focus();
+        scene.settle();
+        scene.key(Qt::Key_Tab);
+        scene.settle();
+    };
+    auto* const flick = Scene::itemOf(*scroll).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+
+    // One line fits: nothing to scroll.
+    tabFromBefore();
+    CHECK(focusIsIn(*after));
+
+    for (int line = 0; line < 40; ++line) {
+        addLine();
+    }
+    tabFromBefore();
+    REQUIRE(focusIsIn(*scroll));
+    scene.key(Qt::Key_End);
+    scene.settle();
+    CHECK(flick->property("contentY").toReal() ==
+          Catch::Approx(flick->property("contentHeight").toReal() - flick->height()));
+    scene.key(Qt::Key_Home);
+    scene.settle();
+    CHECK(flick->property("contentY").toReal() == Catch::Approx(0));
+
+    // With a control in it, Tab goes to the control and on, forwards and back, and never rests on the scroll.
+    auto inside = scene.backend().createButton(scroll.get());
+    tabFromBefore();
+    CHECK(focusIsIn(*inside));
+    scene.key(Qt::Key_Tab);
+    scene.settle();
+    CHECK(focusIsIn(*after));
+    scene.key(Qt::Key_Backtab, Qt::ShiftModifier);
+    scene.settle();
+    CHECK(focusIsIn(*inside));
+    scene.key(Qt::Key_Backtab, Qt::ShiftModifier);
+    scene.settle();
+    CHECK(focusIsIn(*before));
+}
+
+// Mutation (QML): drop the MorphScrollStop of MorphSlot.
+TEST_CASE("qt_quick containers: a page of text alone is moved with the keys", "[qt_quick]") {
+    Scene scene;
+    scene.window().resize(400, 300);
+    auto tabs = scene.backend().createTabs(nullptr);
+    tabs->setTabs({"One"});
+    tabs->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+    auto slot = scene.backend().createSlot(tabs.get());
+    slot->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+    slot->setScrollable(true);
+    auto column = scene.backend().createStack(slot.get(), ui::Axis::Vertical);
+    std::vector<std::unique_ptr<ui::TextWidget>> lines;
+    for (int line = 0; line < 60; ++line) {
+        lines.push_back(scene.backend().createText(column.get()));
+        lines.back()->setText("line");
+    }
+    scene.settle();
+    auto* const flick = Scene::itemOf(*slot).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    // Past the tab bar.
+    scene.key(Qt::Key_Tab);
+    scene.key(Qt::Key_Tab);
+    scene.key(Qt::Key_PageDown);
+    scene.settle();
+    CHECK(flick->property("contentY").toReal() > 0);
+}
+
+// Mutation (QML): keep `clip` and `interactive` of MorphTable's `flick` to a virtualized table.
+TEST_CASE(
+    "qt_quick containers: a table given less height than its rows keeps them inside it, and one that fits does not "
+    "scroll",
+    "[qt_quick]") {
+    Scene scene;
+    auto table = scene.backend().createTable(nullptr);
+    table->setColumns({{.label = "Cell"}});
+    std::vector<std::unique_ptr<ui::StackWidget>> rows;
+    std::vector<std::unique_ptr<ui::TextWidget>> cells;
+    for (std::int64_t key = 0; key < 30; ++key) {
+        rows.push_back(scene.backend().createStack(table.get(), ui::Axis::Horizontal));
+        table->setRowKey(*rows.back(), ui::Key{key});
+        cells.push_back(scene.backend().createText(rows.back().get()));
+        cells.back()->setText("cell");
+    }
+    table->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::fixed(10)});
+    scene.settle();
+    auto* const flick = Scene::itemOf(*table).findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    CHECK(flick->clip());
+    CHECK(flick->property("interactive").toBool());
+    CHECK(flick->mapToItem(&Scene::itemOf(*table), QPointF{0, flick->height()}).y() <=
+          Scene::itemOf(*table).height() + 1);
+    flick->setProperty("contentY", 40.0);
+
+    table->setLayout({.width = ui::Sizing::stretch()});
+    scene.settle();
+    CHECK_FALSE(flick->clip());
+    CHECK(flick->property("contentY").toReal() == 0);
+    CHECK(flick->height() == Catch::Approx(flick->property("contentHeight").toReal()));
+}
+
 // Mutation (QML): drop MorphTree's `revealFocusedRow` (the scroll follows the tree as one item, so one of the ends the
 // keys go to stays out of view).
 TEST_CASE("qt_quick containers: a tree taller than its scroll brings the focused row into view", "[qt_quick]") {

@@ -722,21 +722,11 @@ TEST_CASE("qt_quick conformance: the suite flags a probe that drops input or mis
     }
 }
 
-// What Qt Quick cannot do yet. A case listed here must fail with this message: one that passes fails the test.
-constexpr std::array<ui::testing::WalkGap, 2> kWalkGaps{{
-    {.name = "a table of fixed height keeps its current row in view",
-     .failure = "lies outside the area",
-     .reason = "a table that realizes every row draws them past its fixed height instead of scrolling them"},
-    {.name = "an area of plain text is a stop that the keys scroll",
-     .failure = "Tab passes over a scroll that has text to show",
-     .reason = "a scroll takes no focus, so without a control in it only the wheel and the bar move it"},
-}};
-
 // Mutation: let `follow` in MorphReveal.js return at once.
 TEST_CASE("qt_quick conformance: the Qt Quick backend passes every step of the keyboard and scrolling walk",
           "[qt_quick][conformance][walk]") {
     std::vector<std::string> const problems =
-        ui::testing::walkProblems([] { return std::make_unique<QtProbe>(); }, kWalkGaps);
+        ui::testing::walkProblems([] { return std::make_unique<QtProbe>(); }, {});
     for (std::string const& problem : problems) {
         UNSCOPED_INFO(problem);
     }

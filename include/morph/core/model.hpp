@@ -400,6 +400,11 @@ struct IModelHolder {
         entry.entityKey = _contextKey;
         if (const auto* ctx = ::morph::session::current()) {
             entry.principal = ctx->principal;
+            if (ctx->answers) {
+                for (auto const& [question, answer] : *ctx->answers) {
+                    entry.answers.push_back({.question = question, .answer = answer});
+                }
+            }
         }
         if (const auto* origin = ::morph::session::currentOrigin()) {
             entry.originKind = origin->kind;

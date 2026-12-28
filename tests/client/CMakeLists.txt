@@ -9,6 +9,7 @@ add_executable(morph_client_tests
     tours_app.cpp
     test_browser_files.cpp
     test_client_args.cpp
+    test_confirmations.cpp
     test_custom_screens.cpp
     test_mcp.cpp
     test_shell.cpp

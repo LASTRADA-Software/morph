@@ -5,7 +5,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "MorphReveal.js" as Reveal
 
-// A scrolled viewport on one axis that keeps the focused child visible.
+// A scrolled viewport on one axis that keeps the focused child visible. One that holds nothing the keyboard can be on is
+// a Tab stop itself while its content does not fit, and the keys move it (`MorphScrollStop`).
 MorphWidget {
     id: root
 
@@ -58,6 +59,12 @@ MorphWidget {
     implicitWidth: root.axis === 0 ? column.implicitWidth : Math.min(row.implicitWidth, 40 * Theme.unitWidth)
     implicitHeight: root.axis === 0 ? Math.min(column.naturalHeight, 20 * Theme.unitHeight) : row.implicitHeight
     clip: true
+
+    MorphScrollStop {
+        anchors.fill: parent
+        view: flick
+        owner: root
+    }
 
     Flickable {
         id: flick

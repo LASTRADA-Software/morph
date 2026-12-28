@@ -32,6 +32,7 @@ using morph::tui::detail::DropdownSelectImpl;
 using morph::tui::detail::FilePickerImpl;
 using morph::tui::detail::moveFocus;
 using morph::tui::detail::PanelImpl;
+using morph::tui::detail::ScrollImpl;
 using morph::tui::detail::SliderImpl;
 using morph::tui::detail::StackImpl;
 using morph::tui::detail::TextImpl;
@@ -569,6 +570,83 @@ TEST_CASE("tui dialog: a child squeezed out of the dialog keeps no drawn bounds"
     static_cast<void>(harness.click(old));
     CHECK(clicks == 0);
     buttons.clear();
+}
+
+// Mutation: leave the wheel or the keys out of `OverlayCore::frameEvent`, hold the content's views in the frame
+// instead of the body, or let `OverlayCore::scrolls` answer false.
+TEST_CASE("tui dialog: content taller than the box scrolls between the description and the footer",
+          "[tui][dialog][scroll]") {
+    Harness harness{30, 9};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const dialog = harness.make<DialogImpl>(column.get());
+    dialog->setTitle("Terms");
+    dialog->setDescription("Read this");
+    auto const ok = harness.make<ButtonImpl>(&dialog->footer());
+    ok->setLabel("OK");
+    ok->setEnabled(false);
+    auto const text = harness.make<TextImpl>(dialog.get());
+    text->setText("one\ntwo\nthree\nfour\nfive\nsix");
+    int dismissed = 0;
+    dialog->setOnDismiss([&] { ++dismissed; });
+    dialog->setOpen(true);
+    Rows const top{"        ┌─Terms─────┐", "        │ Read this │", "        │───────────│",
+                   "        │ one       │", "        │ two       │", "        │ three     │",
+                   "        │ four      │", "        │    [ OK ] │", "        └───────────┘"};
+    CHECK(harness.draw() == top);
+
+    // Nothing inside takes the focus, so the box holds it and the keys move the text.
+    static_cast<void>(harness.key(KeyCode::Down));
+    Rows moved = top;
+    moved.at(3) = "        │ two       │";
+    moved.at(4) = "        │ three     │";
+    moved.at(5) = "        │ four      │";
+    moved.at(6) = "        │ five      │";
+    CHECK(harness.draw() == moved);
+    static_cast<void>(harness.key(KeyCode::Home));
+    CHECK(harness.draw() == top);
+
+    // So does the wheel, over the text and over the title, and no further than the end.
+    auto const wheel = [&](int row) {
+        static_cast<void>(harness.send(
+            core::tui::MouseEvent{.type = core::tui::MouseEvent::Type::ScrollDown, .button = 0, .x = 14, .y = row}));
+    };
+    wheel(5);
+    CHECK(harness.draw() == moved);
+    wheel(1);
+    wheel(1);
+    Rows end = top;
+    end.at(3) = "        │ three     │";
+    end.at(4) = "        │ four      │";
+    end.at(5) = "        │ five      │";
+    end.at(6) = "        │ six       │";
+    CHECK(harness.draw() == end);
+
+    // A press on the content's first row is not one on the title's.
+    dialog->setCloseButton(true);
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.click({.x = 19, .y = 3}));
+    CHECK(dismissed == 0);
+    static_cast<void>(harness.key(KeyCode::Escape));
+    CHECK(dismissed == 1);
+}
+
+// Mutation: drop the scroll's share from `OverlayCore::scrolls`.
+TEST_CASE("tui dialog: a scroll that ends the content gives up rows itself, and what stands over it stays",
+          "[tui][dialog][scroll]") {
+    Harness harness{30, 7};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const dialog = harness.make<DialogImpl>(column.get());
+    auto const head = harness.make<TextImpl>(dialog.get());
+    head->setText("Pick one");
+    auto const scroll = harness.make<ScrollImpl>(dialog.get(), ui::Axis::Vertical);
+    auto const text = harness.make<TextImpl>(scroll.get());
+    text->setText("a\nb\nc\nd\ne\nf");
+    dialog->setOpen(true);
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::End));
+    CHECK(harness.draw() == Rows{"         ┌──────────┐", "         │ Pick one │", "         │ c        │",
+                                 "         │ d        │", "         │ e        │", "         │ f        │",
+                                 "         └──────────┘"});
 }
 
 TEST_CASE("tui dialog: a root hidden for a frame takes no click at its old places until it is drawn again",

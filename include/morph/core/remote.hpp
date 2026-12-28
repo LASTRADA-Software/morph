@@ -430,6 +430,14 @@ struct ServerConfig {
     /// transport that reads text frames only. See "Binary frames" in
     /// docs/spec/core/wire.md.
     bool binaryFrames = true;
+
+    /// @brief The application release this server is, and the client releases it accepts.
+    ///
+    /// Stated in the `"hello"` reply. A client the policy refuses is answered with the refusal, and so is everything
+    /// it sends on that connection afterwards, until a `"hello"` it sends is accepted. A connection that sends no
+    /// `"hello"` is served unchecked: the check tells an honest client to update, and is no access control. Absent:
+    /// nothing is stated or checked. See docs/spec/core/release.md.
+    std::optional<::morph::release::Agreement> release;
 };
 
 /// @brief Server-side message handler that owns model instances and dispatches actions.
@@ -1382,6 +1390,9 @@ private:
             return ::morph::wire::makeErr(exc.what(), callId);
         } catch (::morph::model::ValidationError const& exc) {
             return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::forms::QuantityDecodeError const& exc) {
+            // The framework's own check of what the client sent; its text names the field alone.
+            return ::morph::wire::makeErr(exc.what(), callId);
         } catch (std::exception const& exc) {
             return ::morph::wire::makeErr(redactedText(exc, fields), callId);
         } catch (...) {
@@ -1626,6 +1637,7 @@ private:
         _writers.erase(cid);
         _facts.erase(cid);
         _rawBodies.erase(cid);
+        _refusedReleases.erase(cid);
         _watches.dropConnection(cid);
         _principalBaselines.erase(cid);
         auto scopeIter = _connectionScopes.find(cid);
@@ -1642,6 +1654,26 @@ private:
         }
         _connectionScopes.erase(scopeIter);
         notifyServicesClosed(cid);
+    }
+
+    /// @brief Judges the release a `"hello"` states, and remembers a refused one for its connection. On the server
+    ///        strand.
+    /// @param hello The `"hello"` request.
+    /// @param cid   Connection it arrived on.
+    /// @return Nothing when the client is accepted, else the refusal.
+    std::optional<::morph::model::ActionRefusal> judgeRelease(const ::morph::wire::Envelope& hello, ConnectionId cid) {
+        if (!_config.release) {
+            return std::nullopt;
+        }
+        auto refused = _config.release->accepts.check(::morph::wire::helloClient(hello), _config.release->own);
+        _refusedReleases.erase(cid);
+        if (refused) {
+            ::morph::log::logInfo("[RemoteServer] connection {}: {}", cid, refused->what());
+            if (cid != 0 && _connectionScopes.contains(cid)) {
+                _refusedReleases.emplace(cid, *refused);
+            }
+        }
+        return refused;
     }
 
     /// @brief Settles the body form connection @p cid takes once its `"hello"`
@@ -3161,6 +3193,12 @@ private:
             reply(::morph::wire::encode(::morph::wire::makeErr("server shutting down", env.callId)));
             return;
         }
+        // A client whose release was refused gets that refusal for whatever it sends until a `hello` is accepted.
+        if (auto const refused = _refusedReleases.find(cid);
+            refused != _refusedReleases.end() && env.kind != "hello") {
+            reply(::morph::wire::encode(::morph::wire::makeRefusalErr(refused->second, env.callId)));
+            return;
+        }
         startTimeFacts();
         try {
             if (env.kind == "register") {
@@ -3414,9 +3452,14 @@ private:
                 const std::uint32_t maxV = _config.maxProtocolVersion;
                 if (env.protocolVersion < minV || env.protocolVersion > maxV) {
                     reply(::morph::wire::encode(::morph::wire::makeErr("protocol version unsupported", env.callId)));
+                } else if (auto const refused = judgeRelease(env, cid)) {
+                    reply(::morph::wire::encode(::morph::wire::makeRefusalErr(*refused, env.callId)));
                 } else {
                     ::morph::wire::ProtocolRange range{
-                        .min = minV, .max = maxV, .capabilities = {std::string{::morph::wire::kCapabilityCancel}}};
+                        .min = minV,
+                        .max = maxV,
+                        .capabilities = {std::string{::morph::wire::kCapabilityCancel}},
+                        .release = _config.release ? std::optional{_config.release->own} : std::nullopt};
                     if (_config.rawBody) {
                         range.capabilities.emplace_back(::morph::wire::kCapabilityRawBody);
                     }
@@ -4014,6 +4057,9 @@ private:
     // The open connections whose `"hello"` exchange settled the raw body form
     // (`settleBodyForm`), dropped with the connection's scope.
     std::unordered_set<ConnectionId> _rawBodies;
+    // Why the release of each open connection's client was refused (`judgeRelease`), dropped with the connection's
+    // scope.
+    std::unordered_map<ConnectionId, ::morph::model::ActionRefusal> _refusedReleases;
     // Handed to a service for a message with no open connection behind it;
     // reset before each such message.
     ConnectionFacts _throwawayFacts;
@@ -4221,7 +4267,7 @@ public:
         if (reply.kind == "ok") {
             return ::morph::exec::detail::ModelId{reply.modelId};
         }
-        std::rethrow_exception(::morph::wire::controlFailure("register", reply.message));
+        std::rethrow_exception(::morph::wire::controlFailure("register", reply));
     }
 
     /// @brief Acquires an instance on the server for @p request and settles
@@ -4275,7 +4321,7 @@ public:
         // nothing, so the caller must not take the key as held.
         auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
         if (reply.kind != "ok") {
-            std::rethrow_exception(::morph::wire::controlFailure("assign", reply.message));
+            std::rethrow_exception(::morph::wire::controlFailure("assign", reply));
         }
     }
 
@@ -4289,7 +4335,7 @@ public:
         env.session = _session;
         auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(env), _cid));
         if (reply.kind != "ok") {
-            std::rethrow_exception(::morph::wire::controlFailure("instances", reply.message));
+            std::rethrow_exception(::morph::wire::controlFailure("instances", reply));
         }
         std::vector<std::string> keys;
         // Not covered by this file's own test suite: `_server` here is always
@@ -4339,11 +4385,22 @@ public:
     /// @return `Negotiated` if the server accepted `kProtocolVersion`;
     ///         `LegacyPeer` if the server does not understand `"hello"` (an
     ///         un-upgraded `RemoteServer`).
+    /// @param release What the client states of its release and accepts of the server's; null for nothing.
     /// @throws std::runtime_error if the server explicitly rejects the version
     ///         (e.g. `"protocol version unsupported"`).
-    ::morph::wire::ProtocolNegotiationResult negotiateProtocolVersion() {
-        auto reply = ::morph::wire::decode(_server.handleInline(::morph::wire::encode(::morph::wire::makeHello())));
-        return ::morph::wire::interpretHelloReply(reply);
+    /// @throws ::morph::model::ActionRefusal if the server refuses the client's release, which it then does for every
+    ///         later call too, or @p release refuses the server's.
+    ::morph::wire::ProtocolNegotiationResult negotiateProtocolVersion(
+        const ::morph::release::Agreement* release = nullptr) {
+        auto reply = ::morph::wire::decode(_server.handleInline(
+            ::morph::wire::encode(::morph::wire::makeHello(::morph::wire::kProtocolVersion, {}, release)), _cid));
+        auto const result = ::morph::wire::interpretHelloReply(reply);
+        if (release != nullptr) {
+            if (auto refused = ::morph::wire::judgeServer(*release, reply)) {
+                throw ::morph::model::ActionRefusal{*refused};
+            }
+        }
+        return result;
     }
 
     /// @brief Fetches the server's `{actionType: schema}` document for @p typeId.
@@ -4562,8 +4619,7 @@ private:
         if (reply.kind == "ok") {
             return ::morph::exec::detail::ModelId{reply.modelId};
         }
-        std::rethrow_exception(
-            ::morph::wire::controlFailure(request.current.v == 0U ? "register" : "attach", reply.message));
+        std::rethrow_exception(::morph::wire::controlFailure(request.current.v == 0U ? "register" : "attach", reply));
     }
 
     void trackPending(const std::shared_ptr<::morph::async::detail::CompletionState<std::shared_ptr<void>>>& state) {

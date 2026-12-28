@@ -341,10 +341,19 @@ void ShellFrame::setSearchText(std::string_view text) {
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-identifier-length): the message, yes, then no.
 void ShellFrame::confirm(std::string_view message, std::string_view yes, std::string_view noLabel,
                          std::function<void(bool)> done) {
-    Question question{.message = std::string{message},
-                      .yes = std::string{yes},
-                      .noLabel = std::string{noLabel},
-                      .done = std::move(done)};
+    choose(message,
+           {Choice{.label = std::string{yes}, .testId = "shell_confirm_yes", .emphasis = ButtonEmphasis::Danger},
+            Choice{.label = std::string{noLabel}, .testId = "shell_confirm_no"}},
+           [done = std::move(done)](std::optional<std::size_t> choice) {
+               if (done) {
+                   done(choice == std::size_t{0});
+               }
+           });
+}
+
+void ShellFrame::choose(std::string_view message, std::vector<Choice> choices,
+                        std::function<void(std::optional<std::size_t>)> done) {
+    Question question{.message = std::string{message}, .choices = std::move(choices), .done = std::move(done)};
     // One question at a time: replacing the one shown would leave its asker without an answer.
     if (_confirmDone) {
         _questions.push_back(std::move(question));
@@ -357,20 +366,41 @@ void ShellFrame::ask(Question question) {
     if (_confirm == nullptr) {
         _confirm = _backend.createDialog(_main.get());
         _confirm->setTestId("shell_confirm");
-        _confirm->setOnDismiss([this] { answerConfirm(false); });
-        _confirmYes = _backend.createButton(&_confirm->footer());
-        _confirmYes->setTestId("shell_confirm_yes");
-        _confirmYes->setEmphasis(ButtonEmphasis::Danger);
-        _confirmYes->setOnClick([this] { answerConfirm(true); });
-        _confirmNo = _backend.createButton(&_confirm->footer());
-        _confirmNo->setTestId("shell_confirm_no");
-        _confirmNo->setOnClick([this] { answerConfirm(false); });
+        _confirm->setOnDismiss([this] { answerConfirm(std::nullopt); });
+    }
+    while (_confirmButtons.size() < question.choices.size()) {
+        std::size_t const index = _confirmButtons.size();
+        _confirmButtons.push_back(_backend.createButton(&_confirm->footer()));
+        _confirmButtons.back()->setOnClick([this, index] { answerConfirm(index); });
     }
     _confirm->setTitle(question.message);
-    _confirmYes->setLabel(question.yes);
-    _confirmNo->setLabel(question.noLabel);
-    _confirmDone = question.done ? std::move(question.done) : [](bool) {};
+    for (std::size_t index = 0; index < _confirmButtons.size(); ++index) {
+        ButtonWidget& button = *_confirmButtons.at(index);
+        bool const used = index < question.choices.size();
+        button.setVisible(used);
+        if (used) {
+            Choice const& choice = question.choices.at(index);
+            button.setTestId(choice.testId);
+            button.setEmphasis(choice.emphasis);
+            button.setLabel(choice.label);
+        } else {
+            button.setTestId({});
+        }
+    }
+    _confirmDone = question.done ? std::move(question.done) : [](std::optional<std::size_t>) {};
     _confirm->setOpen(true);
+}
+
+void ShellFrame::dismissQuestions() {
+    std::deque<Question> const waiting = std::exchange(_questions, {});
+    if (_confirmDone) {
+        answerConfirm(std::nullopt);
+    }
+    for (Question const& question : waiting) {
+        if (question.done) {
+            question.done(std::nullopt);
+        }
+    }
 }
 
 void ShellFrame::showToast(std::string_view text, Tone tone) {
@@ -994,10 +1024,10 @@ MenuEntry ShellFrame::principalMenuEntry() {
     return submenu;
 }
 
-void ShellFrame::answerConfirm(bool yes) {
+void ShellFrame::answerConfirm(std::optional<std::size_t> choice) {
     _confirm->setOpen(false);
     if (auto const done = std::exchange(_confirmDone, {})) {
-        done(yes);
+        done(choice);
     }
     // The answer may have asked a question of its own, which is then the one shown.
     if (!_confirmDone && !_questions.empty()) {

@@ -858,7 +858,7 @@ ContainerBase const& ContainerBase::of(ui::ContainerWidget const& container) {
 void ContainerBase::attach(WidgetBase& child) {
     _children.push_back(&child);
     child.setContainer(this);
-    host().addChild(child.view(), ::core::tui::LayoutParams{.area = {}, .visible = child.shown()});
+    hostOf(child).addChild(child.view(), ::core::tui::LayoutParams{.area = {}, .visible = child.shown()});
     childAttached(child);
     refresh();
 }

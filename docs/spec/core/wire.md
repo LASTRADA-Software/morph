@@ -93,7 +93,7 @@ relevant fields. Callers never set `kind` manually.
 | `makeInstances(typeId)` | `"instances"` | Model type id whose live shared primary keys are wanted. |
 | `makeSchemas(typeId)` | `"schemas"` | Model type id whose action descriptions are wanted. See [Serving action schemas](#serving-action-schemas). |
 | `makeDeregister(modelId)` | `"deregister"` | Instance id to destroy. |
-| `makeHello(protocolVersion = kProtocolVersion, capabilities = {})` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
+| `makeHello(protocolVersion = kProtocolVersion, capabilities = {}, release = nullptr)` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers and the application release it is as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
 | `makeCancel(targetCallId)` | `"cancel"` | `callId` of the `execute` to stop, stored in `cancelCallId`. The caller assigns the cancel's own `callId` and `session`. See [Cancelling a call](#cancelling-a-call). |
 | `makeOk(callId = 0, body = {}, modelId = 0)` | `"ok"` | Correlation id, serialized result (stored in the `body` field), optional model id (for register-replies). |
 | `makeErr(message, callId = 0)` | `"err"` | Error message, optional correlation id. |
@@ -263,13 +263,18 @@ failure is any other exception, so those replies are unchanged, and a peer that 
 `std::runtime_error` with the message. A refusal's `code` and arguments are not transcribed as `message` is: they are written by the application, not echoed
 from a request, and the client words them from a catalogue. See [`../ui/refusals.md`](../ui/refusals.md).
 
+When the refusal asks the person something (`model::ConfirmationRequired`), `refusal` also carries `question`,
+`{"id": "...", "answers": ["..."], "suggested": "..."}`, with `suggested` left out for none, and `executeFailure` returns
+a `ConfirmationRequired`. The answers come back as the `answers` of the next call's `session`. See
+[`confirmations.md`](confirmations.md).
+
 ### What an error text holds
 
 An `err` reply's `message` from a `RemoteServer` is one of three things, and never the text of an exception the
 framework did not raise itself:
 
 - the server's own text about the request: `unauthorized`, `model not found`, `timeout`, `unknown action: <m>/<a>`,
-  a decoder's reason for a body that does not decode, and the like;
+  a decoder's reason for a body that does not decode, `quantity field out of declared bounds: <path>`, and the like;
 - an `ActionRefusal`'s message, beside its `refusal` member;
 - for any other exception (a model's, an authoriser's, a service's), `internal error (reference <reference>)`, or the
   text the host's `ServerConfig::errorText` gives. `<reference>` is 16 lower-case hex digits; the server logs the
@@ -455,7 +460,7 @@ A dedicated `kind` negotiates the protocol version once, before any
 
 | `kind` | Direction | Fields used | Reply |
 |---|---|---|---|
-| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities}`) listing what the client offers, or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities}`), or `"err"` |
+| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities, release?, serverScreens?}`) listing what the client offers and which application release it is ([`release.md`](release.md)), or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities, release?}`), or `"err"`, with a `refusal` when the release is refused |
 
 `ServerConfig::minProtocolVersion`/`maxProtocolVersion`, given to the
 `RemoteServer` constructor, set the inclusive range a server advertises; it defaults to `{kProtocolVersion, kProtocolVersion}`
@@ -698,6 +703,8 @@ offer, and once called the hello is re-sent on every reconnect even with
   logged (`logWarn`) and the connection carries on as it would without a
   hello; it is never a failure of the connection. A `negotiateProtocolVersion`
   call still rejects with it.
+- **A refused application release**, an `err` with a `refusal`, ends in every
+  call of the connection failing with it ([`release.md`](release.md)).
 - **Opting out.** `helloOnConnect = false` sends no hello until
   `negotiateProtocolVersion`; `rawBody = false` offers nothing, so the backend
   writes escaped whatever the server lists. Either way the backend reads both
@@ -1236,9 +1243,9 @@ client.
 | `session` | `::morph::session::Context` | default | Every request but `"hello"` — authorization and routing context. |
 | `protocolVersion` | `uint32_t` | `0` | `"hello"` — protocol version the sender speaks. `0` means unspecified/legacy peer; not otherwise inspected. |
 | `cancelCallId` | `uint64_t` | `0` | `"cancel"` — the `callId` of the `execute` to stop. `0` names no call. |
-| `refusal` | `std::optional<RefusalBody>` | absent | `"err"` — the code and arguments of the `ActionRefusal` an `execute` failed with. Omitted when absent. |
+| `refusal` | `Boxed<RefusalBody>` | absent | `"err"` — the code and arguments of the `ActionRefusal` an `execute` failed with. Omitted when absent. |
 
-`RefusalBody` is `struct { std::string code; std::vector<model::RefusalArg> args; }`, with `RefusalArg` `{ std::string name; std::string value; }` (`core/action_refusal.hpp`).
+`RefusalBody` is `struct { std::string code; std::vector<model::RefusalArg> args; Boxed<QuestionBody> question; }`, with `RefusalArg` `{ std::string name; std::string value; }` (`core/action_refusal.hpp`). `Boxed<T>` (`core/boxed.hpp`) is an optional value on the heap: an envelope and its session are queued on every call, and few carry a refusal or an answer, so an absent one takes a pointer of room.
 
 ### Factory functions
 

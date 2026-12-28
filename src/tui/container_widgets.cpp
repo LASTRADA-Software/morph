@@ -715,47 +715,34 @@ void PanelImpl::click(::core::tui::Point cell) {
     }
 }
 
-std::vector<::core::tui::Rect> ScrollViewport::contentAreas(ContainerBase const& owner,
-                                                            ::core::tui::Size viewport) const {
-    auto natural = stackNaturalSize(owner.children(), _axis, 0);
-    bool const stretches = dynamic_cast<SlotImpl const*>(&owner) != nullptr &&
-                           std::ranges::any_of(owner.children(), [](WidgetBase const* child) {
-                               return child->shown() && child->layout().height.kind == ui::Sizing::Kind::Stretch;
-                           });
-    // A slot's child that stretches is as tall as the slot leaves it, not as its content would have it.
-    if (_axis == ui::Axis::Vertical && stretches) {
-        natural.height = leastColumnHeight(owner.children(), 0);
-    }
-    // The owner's padding lies inside the scroll, around the content.
-    auto const inset = owner.contentInsets();
-    auto content = ::core::tui::Rect{.x = inset.width,
-                                     .y = inset.height,
-                                     .width = std::max(0, viewport.width - (2 * inset.width)),
-                                     .height = std::max(0, viewport.height - (2 * inset.height))};
-    if (_axis == ui::Axis::Vertical) {
-        content.height = std::max(content.height, natural.height);
-    } else {
-        content.width = std::max(content.width, natural.width);
-    }
-    auto areas = stackAreas(owner.children(), content, StackSpec{.axis = _axis});
-    if (_axis == ui::Axis::Vertical) {
-        bleedAreas(owner.children(), areas, {.x = 0, .y = 0, .width = viewport.width, .height = 0});
-    }
-    return areas;
-}
+namespace {
 
-std::vector<::core::tui::Rect> ScrollViewport::childAreas(ContainerBase const& owner, ::core::tui::Size size) const {
-    auto areas = contentAreas(owner, size);
-    bool const vertical = _axis == ui::Axis::Vertical;
-    for (auto& area : areas) {
-        if (!area.empty()) {
-            area = area.offset(vertical ? 0 : -_offset, vertical ? -_offset : 0);
+/// Whether @p widget is @p outer or lies inside it.
+bool isInside(WidgetBase const* widget, WidgetBase const& outer) {
+    for (; widget != nullptr; widget = widget->container()) {
+        if (widget == &outer) {
+            return true;
         }
     }
-    return areas;
+    return false;
 }
 
-namespace {
+/// One area for each of @p children: those of @p moved, a part of them in the same order, taken from @p areas, and
+/// none for the others.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the whole, then the part of it.
+std::vector<::core::tui::Rect> areasAmong(std::span<WidgetBase* const> children, std::span<WidgetBase* const> moved,
+                                          std::span<::core::tui::Rect const> areas) {
+    std::vector<::core::tui::Rect> all(children.size());
+    auto next = moved.begin();
+    auto area = areas.begin();
+    for (auto const [child, place] : std::views::zip(children, all)) {
+        if (next != moved.end() && area != areas.end() && *next == child) {
+            place = *area++;
+            ++next;
+        }
+    }
+    return all;
+}
 
 /// Where @p child lies among @p areas, the areas of @p container's children; empty when the container does not say.
 ::core::tui::Rect areaOf(ContainerBase const& container, std::span<::core::tui::Rect const> areas,
@@ -772,6 +759,52 @@ namespace {
 }
 
 }  // namespace
+
+::core::tui::Size ScrollViewport::contentSize(ContainerBase const& owner) const {
+    auto const children = owner.scrolledChildren();
+    auto natural = stackNaturalSize(children, _axis, 0);
+    // A child that stretches is as tall as the view leaves it, not as its content would have it.
+    if (_axis == ui::Axis::Vertical && owner.fillsScroll() &&
+        std::ranges::any_of(children, [](WidgetBase const* child) {
+            return child->shown() && child->layout().height.kind == ui::Sizing::Kind::Stretch;
+        })) {
+        natural.height = leastColumnHeight(children, 0);
+    }
+    return natural;
+}
+
+std::vector<::core::tui::Rect> ScrollViewport::contentAreas(ContainerBase const& owner,
+                                                            ::core::tui::Size viewport) const {
+    auto const children = owner.scrolledChildren();
+    auto const natural = contentSize(owner);
+    // The owner's padding lies inside the scroll, around the content.
+    auto const inset = owner.contentInsets();
+    auto content = ::core::tui::Rect{.x = inset.width,
+                                     .y = inset.height,
+                                     .width = std::max(0, viewport.width - (2 * inset.width)),
+                                     .height = std::max(0, viewport.height - (2 * inset.height))};
+    if (_axis == ui::Axis::Vertical) {
+        content.height = std::max(content.height, natural.height);
+    } else {
+        content.width = std::max(content.width, natural.width);
+    }
+    auto areas = stackAreas(children, content, StackSpec{.axis = _axis});
+    if (_axis == ui::Axis::Vertical) {
+        bleedAreas(children, areas, {.x = 0, .y = 0, .width = viewport.width, .height = 0});
+    }
+    return areasAmong(owner.children(), children, areas);
+}
+
+std::vector<::core::tui::Rect> ScrollViewport::childAreas(ContainerBase const& owner, ::core::tui::Size size) const {
+    auto areas = contentAreas(owner, size);
+    bool const vertical = _axis == ui::Axis::Vertical;
+    for (auto& area : areas) {
+        if (!area.empty()) {
+            area = area.offset(vertical ? 0 : -_offset, vertical ? -_offset : 0);
+        }
+    }
+    return areas;
+}
 
 // Walks down from this scroll's child to the focused widget, each container saying where the next one lies inside
 // it. Where one does not say, or puts the next out of its own area, the last area known is the answer.
@@ -816,8 +849,9 @@ std::optional<::core::tui::Rect> ScrollViewport::areaInside(ContainerBase const&
 // the view's size are what is compared.
 void ScrollViewport::followFocus(ContainerBase const& owner, ::core::tui::Size viewport) {
     auto const* const focused = owner.context().screen->focusedComponent();
-    bool const inside = focused != nullptr && focused != &owner.view() && isWithin(focused, owner.view());
-    if (!inside) {
+    // By the widgets and not by the views: a dialog's content is not under the dialog's own view.
+    WidgetBase const* const holder = owner.context().ownerOf(focused);
+    if (holder == nullptr || holder == &owner || !isInside(holder, owner)) {
         _followed = {};
         return;
     }
@@ -854,16 +888,19 @@ ScrollViewport::Followed ScrollViewport::followed(ContainerBase const& owner, ::
 }
 
 void ScrollViewport::paint(ContainerBase const& owner, ::core::tui::Canvas& canvas) {
-    auto const viewport = canvas.size();
+    settle(owner, canvas.size());
+    owner.placeChildren(childAreas(owner, canvas.size()));
+}
+
+void ScrollViewport::settle(ContainerBase const& owner, ::core::tui::Size viewport) {
     _viewportSize = viewport;
     bool const vertical = _axis == ui::Axis::Vertical;
-    auto const natural = stackNaturalSize(owner.children(), _axis, 0);
+    auto const natural = contentSize(owner);
     _viewport = vertical ? viewport.height : viewport.width;
     auto const inset = owner.contentInsets();
     _extent = std::max(_viewport, vertical ? natural.height + (2 * inset.height) : natural.width + (2 * inset.width));
     followFocus(owner, viewport);
     _offset = std::clamp(_offset, 0, _extent - _viewport);
-    owner.placeChildren(childAreas(owner, viewport));
 }
 
 // A move the user asked for counts as having followed the focus as it is now, so the next frame does not undo it
@@ -971,16 +1008,6 @@ WidgetBase* focusOwner(Context const& context, ::core::tui::Component const* com
     return found == context.openDialogs.end() ? nullptr : *found;
 }
 
-/// Whether @p widget is @p outer or lies inside it.
-bool isInside(WidgetBase const* widget, WidgetBase const& outer) {
-    for (; widget != nullptr; widget = widget->container()) {
-        if (widget == &outer) {
-            return true;
-        }
-    }
-    return false;
-}
-
 /// Hands the focus to @p target when it is still there and can take it, and is not behind the open dialog on top;
 /// else to the first focusable widget of that dialog, or of the roots when none is open — nowhere only when nothing
 /// can take it. A dialog as @p target, which stands for its box, never takes the focus itself: the focus goes into
@@ -1026,8 +1053,33 @@ private:
     OverlayCore* _owner;
 };
 
+/// The rows of the box that its content has: it holds the content's views, so that what is scrolled out of them is not
+/// drawn over the title or the footer.
+class OverlayCore::Body final : public ::core::tui::Component {
+public:
+    explicit Body(OverlayCore& owner) : _owner{&owner} {}
+    void render(::core::tui::Canvas& /*canvas*/) override {}
+    /// A pointer event is the box's, in the box's cells; core::tui made it relative to these rows. Any other event
+    /// goes on to the box by itself.
+    [[nodiscard]] ::core::tui::EventResult onEvent(::core::tui::InputEvent const& event) override {
+        auto const* const mouse = std::get_if<::core::tui::MouseEvent>(&event);
+        if (mouse == nullptr) {
+            return ::core::tui::EventResult::Ignored;
+        }
+        auto inBox = *mouse;
+        inBox.x += area().x;
+        inBox.y += area().y;
+        return _owner->frameEvent(inBox);
+    }
+
+private:
+    OverlayCore* _owner;
+};
+
 OverlayCore::OverlayCore(ContainerBase& self, std::optional<ui::Side> side)
-    : _self{&self}, _side{side}, _frame{std::make_unique<Frame>(*this)} {}
+    : _self{&self}, _side{side}, _frame{std::make_unique<Frame>(*this)}, _body{std::make_unique<Body>(*this)} {
+    _frame->addChild(*_body);
+}
 
 OverlayCore::~OverlayCore() { closeFrame(); }
 
@@ -1108,40 +1160,82 @@ std::vector<::core::tui::Rect> FooterImpl::childAreas(::core::tui::Size size) co
 
 void FooterImpl::paint(::core::tui::Canvas& canvas) { placeChildren(childAreas(canvas.size())); }
 
-ui::ContainerWidget& OverlayFooter::of(ContainerBase& overlay) {
+// The overlay knows its footer before the footer is attached: that decides which part of the box holds its view.
+ui::ContainerWidget& OverlayFooter::of(ContainerBase& overlay, OverlayCore& core) {
     if (_footer == nullptr) {
         _footer = std::make_unique<FooterImpl>(overlay.context());
+        core.setFooter(_footer.get());
         overlay.attach(*_footer);
     }
     overlay.move(*_footer, overlay.children().size());
     return *_footer;
 }
 
-// A description takes the first row inside the frame and a rule the second, so the content starts two rows lower.
-std::vector<::core::tui::Rect> OverlayCore::childAreas(::core::tui::Size size) const {
+::core::tui::Component& OverlayCore::hostOf(WidgetBase const& child) const noexcept {
+    return &child == _footer ? *_frame : *_body;
+}
+
+std::vector<WidgetBase*> OverlayCore::contentChildren() const {
+    std::vector<WidgetBase*> content{_self->children().begin(), _self->children().end()};
+    std::erase(content, _footer);
+    return content;
+}
+
+int OverlayCore::footerHeight(int rows) const {
+    return _footer != nullptr && _footer->shown() ? std::min(rows, requestedSize(*_footer).height) : 0;
+}
+
+// A description takes the first row inside the frame and a rule the second, so the content starts two rows lower. The
+// footer stands at the bottom of the box, under content that has the rest of its height: content taller than the box
+// would otherwise leave the footer, and its actions, no row at all.
+::core::tui::Rect OverlayCore::bodyArea(::core::tui::Size size) const {
     int const head = _description.empty() ? 0 : 2;
-    ::core::tui::Rect const inner{
-        .x = 2,
-        .y = 1 + head,
-        .width = std::max(0, size.width - 4),
-        .height = std::max(0, size.height - 2 - head - footerNoteRows()),
-    };
-    std::span<WidgetBase* const> const children = _self->children();
-    // The footer stands at the bottom of the box, under content that takes the rest of its height: in a plain stack
-    // the last child gives up rows first, so content taller than the box would leave the footer, and its actions,
-    // no row at all.
-    bool const footerLast = !children.empty() && children.back() == _footer && _footer->shown();
-    if (!footerLast) {
-        return stackAreas(children, inner, StackSpec{.axis = ui::Axis::Vertical});
+    int const rows = std::max(0, size.height - 2 - head - footerNoteRows());
+    return {.x = 2, .y = 1 + head, .width = std::max(0, size.width - 4), .height = rows - footerHeight(rows)};
+}
+
+// The rows a scroll at the end of the content keeps before the box scrolls around it: enough to see what it moves.
+constexpr int kLeastScrollRows = 3;
+
+// A scroll that ends the content is what the application chose to have moved: it gives up rows first, and what stands
+// over it stays in view.
+bool OverlayCore::scrolls(int height) const {
+    auto const content = contentChildren();
+    int need = leastColumnHeight(content, 0);
+    auto const last =
+        std::ranges::find_if(content | std::views::reverse, [](WidgetBase const* child) { return child->shown(); });
+    if (last != content.rend()) {
+        auto const* const scroll = dynamic_cast<ScrollImpl const*>(*last);
+        if (scroll != nullptr && scroll->axis() == ui::Axis::Vertical &&
+            scroll->layout().height.kind == ui::Sizing::Kind::Content) {
+            need -= std::max(0, leastColumnHeight(std::span{&*last, 1}, 0) - kLeastScrollRows);
+        }
     }
-    int const footerHeight = std::min(inner.height, requestedSize(*_footer).height);
-    std::vector<::core::tui::Rect> areas =
-        stackAreas(children.first(children.size() - 1),
-                   {.x = inner.x, .y = inner.y, .width = inner.width, .height = inner.height - footerHeight},
-                   StackSpec{.axis = ui::Axis::Vertical});
-    areas.push_back(
-        {.x = inner.x, .y = inner.y + inner.height - footerHeight, .width = inner.width, .height = footerHeight});
+    return need > height;
+}
+
+std::vector<::core::tui::Rect> OverlayCore::childAreas(::core::tui::Size size) const {
+    auto const body = bodyArea(size);
+    auto const content = contentChildren();
+    auto areas = scrolls(body.height)
+                     ? _scroller.childAreas(*_self, body.size())
+                     : areasAmong(_self->children(), content,
+                                  stackAreas(content, {.x = 0, .y = 0, .width = body.width, .height = body.height},
+                                             StackSpec{.axis = ui::Axis::Vertical}));
+    int const below = body.y + body.height;
+    for (auto const [child, area] : std::views::zip(_self->children(), areas)) {
+        if (child == _footer) {
+            area = {.x = body.x,
+                    .y = below,
+                    .width = body.width,
+                    .height = std::max(0, size.height - 1 - footerNoteRows() - below)};
+        }
+    }
     return areas;
+}
+
+std::optional<int> OverlayCore::revealRow(WidgetBase const& inner, int row) {
+    return scrollsNow() ? _scroller.revealRow(*_self, inner, row) : std::nullopt;
 }
 
 bool OverlayCore::showsFrame() const {
@@ -1249,28 +1343,43 @@ void OverlayCore::paintFrame(::core::tui::Canvas& canvas) {
             canvas.putString(2, column, "─", theme.dialogBorder);
         }
     }
+    auto const body = bodyArea(canvas.size());
+    _body->setArea(body);
+    if (scrolls(body.height)) {
+        _scroller.settle(*_self, body.size());
+    }
     _self->placeChildren(childAreas(canvas.size()));
 }
 
-// A pointer event here reached no widget inside: it goes nowhere, and in particular not to the tree behind. A
-// press still ends a press whose release never came, as a press on a widget does.
+// The wheel scrolls the content, and a press on the title's control dismisses. A press also ends a press whose
+// release never came, as a press on a widget does.
+void OverlayCore::mouseEvent(::core::tui::MouseEvent const& mouse) {
+    using enum ::core::tui::MouseEvent::Type;
+    if ((mouse.type == ScrollUp || mouse.type == ScrollDown) && _open && _self->actionable() && scrollsNow()) {
+        static_cast<void>(_scroller.wheel(*_self, mouse.type == ScrollUp ? -1 : 1));
+    }
+    if (mouse.type != Press) {
+        return;
+    }
+    _self->context().endPress();
+    _self->context().ignoredPress = {};
+    // core::tui made the event relative to the box, so this is the cell in it.
+    auto const [first, width] = dismissCells();
+    int const column = mouse.x - 1;
+    bool const onDismiss =
+        (_sheet || hasCloseControl()) && mouse.y - 1 == 0 && column >= first && column < first + width;
+    if (onDismiss && mouse.button == 0 && _open && _self->actionable()) {
+        dismiss();
+    }
+}
+
+// A pointer event here reached no widget inside: it goes nowhere, and in particular not to the tree behind.
 ::core::tui::EventResult OverlayCore::frameEvent(::core::tui::InputEvent const& event) {
     if (escapeEndsDrag(_self->context(), event)) {
         return ::core::tui::EventResult::Handled;
     }
     if (auto const* const mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
-        if (mouse->type == ::core::tui::MouseEvent::Type::Press) {
-            _self->context().endPress();
-            _self->context().ignoredPress = {};
-            // core::tui made the event relative to the box, so this is the cell in it.
-            auto const [first, width] = dismissCells();
-            int const column = mouse->x - 1;
-            bool const onDismiss =
-                (_sheet || hasCloseControl()) && mouse->y - 1 == 0 && column >= first && column < first + width;
-            if (onDismiss && mouse->button == 0 && _open && _self->actionable()) {
-                dismiss();
-            }
-        }
+        mouseEvent(*mouse);
         return ::core::tui::EventResult::Handled;
     }
     auto const* const key = std::get_if<::core::tui::KeyEvent>(&event);
@@ -1278,6 +1387,9 @@ void OverlayCore::paintFrame(::core::tui::Canvas& canvas) {
     if (key != nullptr && _open && _self->actionable()) {
         if (auto const result = _self->chord(*key); result != ::core::tui::EventResult::Ignored) {
             return result;
+        }
+        if (scrollsNow() && _scroller.key(*_self, *key) == ::core::tui::EventResult::Handled) {
+            return ::core::tui::EventResult::Handled;
         }
     }
     if (key == nullptr || key->key != ::core::tui::KeyCode::Escape || !_open || !_dismissible ||

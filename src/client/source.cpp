@@ -88,11 +88,35 @@ ui::HelloRequest clientHello() {
 
 // ── Source ────────────────────────────────────────────────────────────
 
+std::optional<release::Agreement> const& Source::release() const {
+    static std::optional<release::Agreement> const none;
+    return none;
+}
+
+ui::HelloRequest Source::helloRequest() const {
+    ui::HelloRequest hello = clientHello();
+    if (release()) {
+        hello.release = release()->own;
+    }
+    return hello;
+}
+
+ui::UiClient Source::uiClient() const {
+    return {_exchange, helloRequest(), _store, release() ? release()->accepts : release::Policy::any()};
+}
+
 ui::Dispatcher& Source::dispatcher() {
     if (!_queue || !_loaded) {
         throw std::logic_error{"Source::dispatcher: the source has delivered no bundle"};
     }
     return *_queue;
+}
+
+void Source::setAsker(model::Asker ask) {
+    _ask = std::move(ask);
+    if (_confirming) {
+        _confirming->setAsker(_ask);
+    }
 }
 
 ui::Catalog Source::catalog() const {
@@ -356,7 +380,9 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
     _dispatcher = std::make_unique<ui::BridgeDispatcher>(*_bridge, &owner, std::move(evaluate));
     // A mutation the screen marks for the offline queue waits while the server cannot be reached, and is retried every
     // few seconds until the replay reaches it.
-    _queue = std::make_unique<ui::QueueingDispatcher>(*_dispatcher, &owner);
+    _confirming = std::make_unique<ui::ConfirmingDispatcher>(*_dispatcher, &owner);
+    _confirming->setAsker(_ask);
+    _queue = std::make_unique<ui::QueueingDispatcher>(*_confirming, &owner);
     _queue->setOnHeld([this, &scheduler = context.scheduler()](std::size_t held) {
         if (held == 0) {
             _replay.reset();
@@ -394,7 +420,7 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
 
 void Source::reload(std::shared_ptr<bool> const& alive,
                     std::function<void(std::expected<void, ui::ConnectError>)> done) {
-    ui::UiClient const client{_exchange, clientHello(), _store};
+    ui::UiClient const client = uiClient();
     client.open(_session, [this, alive, generation = _generation,
                            done = std::move(done)](std::expected<ui::LoadedBundle, ui::ConnectError> opened) mutable {
         // One of a session replaced meanwhile is dropped: that session's own reload answers for it.
@@ -498,7 +524,7 @@ void Source::poll(std::function<void(std::vector<std::string> changed)> changed)
         return;
     }
     _polling = true;
-    ui::UiClient const client{_exchange, clientHello(), _store};
+    ui::UiClient const client = uiClient();
     client.poll(
         _session, _loaded->hello.digest,
         [this, alive = _alive, generation = _generation, changed = std::move(changed)](
@@ -534,6 +560,7 @@ void Source::signIn(std::string principal, std::string token, std::function<void
     // Before the new session is installed: what was held offline was made by, and is refused for, the old principal.
     if (_queue && principal != _session.principal) {
         _queue->principalChanged();
+        _confirming->principalChanged();
     }
     _session.principal = std::move(principal);
     _session.token = std::move(token);
@@ -621,7 +648,7 @@ void Source::sayHello(std::chrono::milliseconds wait, bool again) {
     wire::Envelope hello;
     hello.kind = std::string{ui::kHelloKind};
     hello.session = _session;
-    hello.body = ui::detail::writeMessage(clientHello());
+    hello.body = ui::detail::writeMessage(helloRequest());
     _exchange(std::move(hello), [this, alive = std::weak_ptr<bool>{_alive}, connect = _connects, wait,
                                  again](ui::ExchangeReply const& reply) {
         if (auto const live = alive.lock(); !live || !*live || connect != _connects) {
@@ -714,6 +741,7 @@ void Source::close() {
     // The dispatcher and the bridge before what the concrete source made: the bridge's backend may run on it.
     _replay.reset();
     _queue.reset();
+    _confirming.reset();
     _dispatcher.reset();
     _bridge.reset();
     _loaded.reset();
@@ -732,11 +760,16 @@ std::optional<ui::FileTransfer> Source::files() const {
 
 // ── RemoteSource ─────────────────────────────────────────────────────────
 
-RemoteSource::RemoteSource(std::string url, std::chrono::milliseconds timeout)
-    : _url{std::move(url)}, _timeout{timeout} {}
+RemoteSource::RemoteSource(std::string url, std::chrono::milliseconds timeout,
+                           std::optional<release::Agreement> release)
+    : _url{std::move(url)}, _timeout{timeout}, _release{std::move(release)} {
+    if (_release) {
+        _release->serverScreens = true;
+    }
+}
 
 std::expected<Source::Transport, ui::ConnectError> RemoteSource::connect(ui::AppContext& context) {
-    auto made = makeTransport(context, _url);
+    auto made = makeTransport(context, _url, _release);
     if (!made) {
         return std::unexpected(ui::ConnectError{.kind = ui::ConnectError::Kind::Unreachable,
                                                 .message = "cannot connect to " + _url + ": " + made.error()});

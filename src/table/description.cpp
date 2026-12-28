@@ -1299,6 +1299,17 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
     rows.awaiting = entry->awaiting;
     rows.failed = entry->failed;
     auto page = writeGenericPage(rows, leveled, columns, served.services.units.get());
+    if (!checked->keys) {
+        std::size_t const fits = detail::rowsWithin(page.rows, served.limits.maxPageBytes, [](GenericRow const& row) {
+            return ::morph::json::write(row).value_or(std::string{});
+        });
+        if (fits < rows.rows.size()) {
+            detail::cutPage(rows, fits);
+            page.rows.resize(fits);
+            page.keys.resize(fits);
+            page.unmatched = rows.unmatched;
+        }
+    }
     page.unloadedRows.clear();
     for (std::size_t at = 0; at < rows.rows.size(); ++at) {
         UnloadedRow row{.index = static_cast<std::int64_t>(at), .levels = {}, .failed = {}};

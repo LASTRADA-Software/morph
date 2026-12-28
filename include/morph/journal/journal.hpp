@@ -8,6 +8,7 @@
 #include <iterator>
 #include <memory>
 #include <morph/export.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@
 #include "../core/model.hpp"
 #include "../core/procedure_types.hpp"
 #include "../core/registry.hpp"
+#include "../session/session.hpp"
 #include "action_log.hpp"
 
 namespace morph::journal {
@@ -390,6 +392,18 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
             payload = migrated;
         }
         holder->markPayloadInProcess(entry.inProcess);
+        // An action that asked reads its answers from the session, and nothing else of a replayed call has one.
+        std::optional<::morph::session::Context> answered;
+        std::optional<::morph::session::detail::ScopedContext> scope;
+        if (!entry.answers.empty()) {
+            answered.emplace();
+            answered->principal = entry.principal;
+            answered->answers.emplace();
+            for (LogAnswer const& answer : entry.answers) {
+                answered->answers->insert_or_assign(answer.question, answer.answer);
+            }
+            scope.emplace(*answered);
+        }
         dispatcher.dispatch(entry.modelType, entry.actionType, *holder, payload);
     }
     holder->markPayloadInProcess(false);

@@ -33,10 +33,12 @@ int nextRequest = 1;
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void morph_browser_pick_file(int request, char const* name, char const* type, char const* bytes,
                                                   int size);
+EMSCRIPTEN_KEEPALIVE void morph_browser_pick_failed(int request, char const* name, char const* type, int tooLarge);
 EMSCRIPTEN_KEEPALIVE void morph_browser_pick_done(int request);
 }
 
-// Called by the page's script once for each file it read, then `morph_browser_pick_done`.
+// Called by the page's script once for each file it read, and `morph_browser_pick_failed` for each it could not, then
+// `morph_browser_pick_done`.
 extern "C" EMSCRIPTEN_KEEPALIVE void morph_browser_pick_file(int request, char const* name, char const* type,
                                                              char const* bytes, int size) {
     auto const found = picks().find(request);
@@ -44,7 +46,21 @@ extern "C" EMSCRIPTEN_KEEPALIVE void morph_browser_pick_file(int request, char c
         return;
     }
     found->second.files.push_back(morph::qt_quick::PickedFile{
-        .name = name, .mediaType = type, .bytes = std::string{bytes, static_cast<std::size_t>(size)}});
+        .name = name, .mediaType = type, .bytes = std::string{bytes, static_cast<std::size_t>(size)}, .failure = {}});
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void morph_browser_pick_failed(int request, char const* name, char const* type,
+                                                               int tooLarge) {
+    using morph::qt_quick::PickFailure;
+    auto const found = picks().find(request);
+    if (found == picks().end()) {
+        return;
+    }
+    found->second.files.push_back(
+        morph::qt_quick::PickedFile{.name = name,
+                                    .mediaType = type,
+                                    .bytes = {},
+                                    .failure = tooLarge != 0 ? PickFailure::TooLarge : PickFailure::Unreadable});
 }
 
 // The script calls this from a promise continuation, so the completion is queued to the Qt event loop and runs there,
@@ -67,7 +83,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE void morph_browser_pick_done(int request) {
 }
 
 // The input is made, and clicked, inside the user's click: a browser opens a chooser only then. Each file is read in
-// full, then handed over one at a time, so the heap holds one copy at a time. `cancel` ends a request with no files.
+// full, then handed over one at a time, so the heap holds one copy at a time. A file that cannot be read is handed
+// over as such, and the request ends whatever becomes of its files. `cancel` ends a request with no files.
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 // EM_JS and EM_JS_DEPS define the `__em_js__*` and `__em_lib_deps_*` marker variables the linker reads, and no header
 // can declare them first.
@@ -84,29 +101,43 @@ EM_JS(void, morph_browser_pick, (int request, char const* accept, int multiple),
     input.accept = UTF8ToString(accept);
     input.multiple = multiple !== 0;
     input.style.display = "none";
-    input.addEventListener("change", async () => {
-        for (const file of input.files) {
-            // Skipped before it is read: no heap holds it beside the copy the program keeps.
-            if (file.size > 0x7fffffff) {
-                console.warn("morph: " + file.name + " is too large to open");
-                continue;
-            }
-            const data = new Uint8Array(await file.arrayBuffer());
-            const copy = _malloc(data.length > 0 ? data.length : 1);
-            if (copy === 0) {
-                console.warn("morph: there is no memory to open " + file.name);
-                continue;
-            }
+    const hand = (file, data, tooLarge) => {
+        const name = stringToNewUTF8(file.name);
+        const type = stringToNewUTF8(file.type);
+        // An empty file still needs an address, which malloc(0) need not give.
+        const copy = data === null ? 0 : _malloc(data.length > 0 ? data.length : 1);
+        if (copy === 0) {
+            _morph_browser_pick_failed(request, name, type, tooLarge);
+        } else {
             HEAPU8.set(data, copy);
-            const name = stringToNewUTF8(file.name);
-            const type = stringToNewUTF8(file.type);
             _morph_browser_pick_file(request, name, type, copy, data.length);
             _free(copy);
-            _free(name);
-            _free(type);
         }
-        _morph_browser_pick_done(request);
-        input.remove();
+        _free(name);
+        _free(type);
+    };
+    input.addEventListener("change", async () => {
+        try {
+            for (const file of input.files) {
+                // Refused before it is read: no heap holds it beside the copy the program keeps.
+                if (file.size > 0x7fffffff) {
+                    hand(file, null, 1);
+                    continue;
+                }
+                let data = null;
+                try {
+                    data = new Uint8Array(await file.arrayBuffer());
+                } catch (error) {
+                    console.warn("morph: cannot read " + file.name + ": " + error);
+                    hand(file, null, 0);
+                    continue;
+                }
+                hand(file, data, 1);
+            }
+        } finally {
+            _morph_browser_pick_done(request);
+            input.remove();
+        }
     });
     input.addEventListener("cancel", () => {
         _morph_browser_pick_done(request);

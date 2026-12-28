@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/action_refusal.hpp"
 #include "../core/executor.hpp"
 #include "../reactive/runtime.hpp"
 #include "../reactive/scheduler.hpp"
@@ -118,6 +119,10 @@ struct ConnectError {
     Kind kind = Kind::Unreachable;
     /// @brief What to tell the user, UTF-8.
     std::string message;
+    /// @brief The code and arguments of a refusal that carries them, such as a release the other side does not accept
+    ///        (`docs/spec/core/release.md`), for a frontend to word in the user's language; absent otherwise. There
+    ///        is no bundle yet, so the words are the client's own.
+    std::optional<::morph::model::ActionRefusal> refusal = std::nullopt;
 };
 
 /// @brief The application's opaque handle for one of its backends. Its name is what `{"env": "backend"}` reads.
