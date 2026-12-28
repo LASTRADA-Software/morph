@@ -352,6 +352,8 @@ struct morph::model::ModelFacts<morph::jobs::Jobs> {
 };
 
 BRIDGE_REGISTER_MODEL(morph::jobs::Jobs, "morph.Jobs")
+// Doxygen reads a macro call without a semicolon as part of the declaration after it.
+/// @cond registrations
 BRIDGE_REGISTER_RECORD(morph::jobs::JobView, "Morph_Job")
 BRIDGE_REGISTER_RECORD(morph::jobs::ScheduleView, "Morph_Schedule")
 BRIDGE_REGISTER_ACTION(morph::jobs::Jobs, morph::jobs::ListJobs, "Morph_ListJobs", morph::model::Loggable::No)
@@ -376,6 +378,7 @@ BRIDGE_REGISTER_EFFECTS(morph::jobs::DismissJob, morph::effects::none)
 BRIDGE_REGISTER_EFFECTS(morph::jobs::RunScheduleNow, morph::effects::none)
 BRIDGE_REGISTER_EFFECTS(morph::jobs::PauseSchedule, morph::effects::none)
 BRIDGE_REGISTER_EFFECTS(morph::jobs::ResumeSchedule, morph::effects::none)
+/// @endcond
 
 /// @brief The traits of a start: those of the action it starts, with its own id and result.
 /// @tparam Action The action the job runs.

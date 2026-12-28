@@ -127,7 +127,8 @@ public:
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 
-/// @brief What a notice changes: the row of its record, and whole the records derived from it.
+/// @brief What a notice changes: the row of its record, or the whole record when the row appeared, and whole the
+///        records derived from it.
 /// @param notice The notice.
 /// @return The changes; none when this process has no such record.
 [[nodiscard]] MORPH_API ::morph::effects::Changes changesOf(Notice const& notice);
@@ -251,7 +252,8 @@ private:
     Schedule const& declared(std::string const& scheduleId) const;
     ScheduleStatus statusOf(Schedule const& schedule);
     void saveAndTell(JobRecord const& row, bool atOnce);
-    void tellOf(JobRecord const& row, bool atOnce);
+    void insertAndTell(JobRecord const& row);
+    void tellOf(JobRecord const& row, bool atOnce, bool appeared = false);
     void tellOf(Schedule const& schedule);
     void quietOver(std::string const& jobId);
     void discardFile(JobRecord const& row);

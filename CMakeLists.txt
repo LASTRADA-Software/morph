@@ -574,6 +574,7 @@ add_library(morph ${_morph_library_type}
     src/ui/service_client.cpp
     src/ui/theme.cpp
     src/ui/shell_frame.cpp
+    src/ui/framework_messages.cpp
     src/ui/shell_parts_model.cpp
     src/ui/tours.cpp
     src/ui/workspace.cpp
@@ -746,6 +747,7 @@ target_sources(morph
         include/morph/ui/queueing_dispatcher.hpp
         include/morph/ui/author.hpp
         include/morph/ui/author_forms.hpp
+        include/morph/ui/author_jobs.hpp
         include/morph/ui/bundle.hpp
         include/morph/ui/base64.hpp
         include/morph/ui/alignment.hpp
@@ -786,6 +788,7 @@ target_sources(morph
         include/morph/ui/shell_frame.hpp
         include/morph/ui/shell_parts.hpp
         include/morph/ui/shell_parts_binding.hpp
+        include/morph/ui/framework_messages.hpp
         include/morph/ui/shell_parts_model.hpp
         include/morph/ui/shell_parts_view.hpp
         include/morph/ui/tours.hpp

@@ -19,6 +19,7 @@
 #include <morph/table/data_source.hpp>
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/expression.hpp>
+#include <morph/ui/framework_messages.hpp>
 #include <morph/ui/locale_table.hpp>
 #include <morph/ui/message.hpp>
 #include <morph/ui/value.hpp>
@@ -1883,15 +1884,13 @@ private:
                            ValueRecord const& named, bool reportMissing) {
         FormatContext const& context = _env->formatting();
         std::optional<MessagePattern> message;
-        if (context.translations) {
-            if (auto const pattern = context.translations(key, context.locale)) {
-                auto parsed = parseMessage(*pattern);
-                if (parsed) {
-                    message = std::move(*parsed);
-                } else {
-                    _env->report(expr.path, "the catalogue's message `" + key +
-                                                "` is outside the ui/1 subset: " + parsed.error());
-                }
+        if (auto const pattern = messagePattern(key, context)) {
+            auto parsed = parseMessage(*pattern);
+            if (parsed) {
+                message = std::move(*parsed);
+            } else {
+                _env->report(expr.path,
+                             "the catalogue's message `" + key + "` is outside the ui/1 subset: " + parsed.error());
             }
         }
         if (!message && reportMissing) {
@@ -1955,8 +1954,7 @@ private:
         }
         FormatContext const& context = _env->formatting();
         std::string const& codeText = *code->asString();
-        bool const hasCode = context.translations && context.translations(codeText, context.locale).has_value();
-        if (hasCode) {
+        if (messagePattern(codeText, context)) {
             return catalogued(expr, codeText, std::string{kBuiltInRefusal}, named, false);
         }
         _env->report(expr.path, "the catalogue has no message for the refusal code `" + codeText + "`");
@@ -1964,7 +1962,7 @@ private:
         for (std::string prefix = codeText; prefix.rfind('.') != std::string::npos;) {
             prefix.erase(prefix.rfind('.'));
             std::string const classKey = prefix + ".generic";
-            if (context.translations && context.translations(classKey, context.locale)) {
+            if (messagePattern(classKey, context)) {
                 return catalogued(expr, classKey, std::string{kBuiltInRefusal}, named, false);
             }
         }

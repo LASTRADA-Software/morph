@@ -196,8 +196,11 @@ std::vector<JobState> unfinishedStates() { return {JobState::Queued, JobState::R
         return changes;
     }
     std::string const record{notice.record};
-    std::vector<glz::raw_json> keys;
-    keys.emplace_back(::morph::json::write(notice.id).value());
+    std::optional<std::vector<glz::raw_json>> keys;
+    // A list that does not hold the row has nothing a key could name, so a new row changes every list.
+    if (!notice.appeared) {
+        keys.emplace().emplace_back(::morph::json::write(notice.id).value());
+    }
     ::morph::effects::detail::addRecordChange(changes, record, std::move(keys));
     ::morph::effects::detail::addDerivedChanges(resolved, record, changes);
     return changes;
@@ -367,8 +370,11 @@ bool Runner::takeDue() {
 /// Settles or starts one due row. Returns whether it was settled without a step.
 bool Runner::take(JobRecord row) {
     auto const* const action = registry().find(row.modelType, row.actionType);
+    // What inserted a job in its own transaction told nobody of it, so the first word of one is that it appeared.
+    bool const unheard = !row.startedAt.hasValue();
     if (settleBeforeStep(row, action)) {
-        saveAndTell(row, true);
+        _config.store->save(row);
+        tellOf(row, true, unheard);
         if (hasEnded(row.state)) {
             removeSurplus(row.principal);
         }
@@ -429,11 +435,13 @@ void Runner::claim(JobRecord row, Registration const& action, std::shared_ptr<vo
     row.state = JobState::Running;
     row.begun = true;
     row.attempt += 1;
-    if (!row.startedAt.hasValue()) {
+    bool const unheard = !row.startedAt.hasValue();
+    if (unheard) {
         row.startedAt = _host->now();
     }
     // Before the step: a claim that is not stored leaves no trace of an attempt the action may have made.
-    saveAndTell(row, begins);
+    _config.store->save(row);
+    tellOf(row, begins, unheard);
 
     std::string const jobId = row.id;
     std::string const key = keyOf(row);
@@ -674,6 +682,11 @@ void Runner::saveAndTell(JobRecord const& row, bool atOnce) {
     tellOf(row, atOnce);
 }
 
+void Runner::insertAndTell(JobRecord const& row) {
+    static_cast<void>(_config.store->insert(row));
+    tellOf(row, true, true);
+}
+
 /// Drops the file of a job that is about to be removed. A step may have left one that the row does not know of.
 void Runner::discardFile(JobRecord const& row) {
     auto const* const action = registry().find(row.modelType, row.actionType);
@@ -699,11 +712,12 @@ void Runner::removeRow(JobRecord const& row) {
 }
 
 /// Tells of a job, unless it was just told of and may wait: then once more when that is `kTellEvery` ago.
-void Runner::tellOf(JobRecord const& row, bool atOnce) {
+void Runner::tellOf(JobRecord const& row, bool atOnce, bool appeared) {
     Notice notice{.record = kJobRecord,
                   .id = row.id,
                   .principal = row.principal,
-                  .kind = {.modelType = row.modelType, .actionType = row.actionType}};
+                  .kind = {.modelType = row.modelType, .actionType = row.actionType},
+                  .appeared = appeared};
     auto const [quiet, fresh] = _quiet.try_emplace(row.id);
     if (!fresh && !atOnce) {
         quiet->second = std::move(notice);
@@ -852,8 +866,7 @@ void Runner::queueOccurrence(Schedule const& schedule, DateTime occurrence) {
     }
     auto job = scheduledRow(schedule, _host->now());
     job.dedupKey = occurrenceKey(schedule.id, occurrence);
-    static_cast<void>(_config.store->insert(job));
-    tellOf(job, true);
+    insertAndTell(job);
 }
 
 std::vector<JobRecord> Runner::unfinishedOf(Schedule const& schedule) {
@@ -935,8 +948,7 @@ void Runner::runSchedule(std::string scheduleId, std::string startedBy, JobsCont
             }
             auto job = scheduledRow(schedule, self->_host->now());
             job.startedBy = startedBy;
-            static_cast<void>(self->_config.store->insert(job));
-            self->tellOf(job, true);
+            self->insertAndTell(job);
             return job;
         }));
         self->wake();
@@ -975,8 +987,7 @@ void Runner::start(JobRecord job, JobsControl::Answer answer) {
             }
             job.createdAt = self->_host->now();
             job.readyAt = job.createdAt;
-            static_cast<void>(self->_config.store->insert(job));
-            self->tellOf(job, true);
+            self->insertAndTell(job);
             return job;
         }));
         self->wake();

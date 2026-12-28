@@ -4,18 +4,6 @@ A **job** is one piece of work the server keeps in a store and runs until it end
 user, or by an action that queued it with its own write. It runs a registered action in steps, saves its progress
 after each, goes on after a restart, and keeps its result until someone fetches it or it expires.
 
-**Status: partly built.** This notice goes when the last part is built. Until then a part that is not built has no
-declaration, so that using it does not compile:
-
-| Built | Not built |
-|---|---|
-| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | The jobs list |
-| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | |
-| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | |
-| Schedules | |
-| `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change | |
-| `File`: files as results | |
-
 | Header | Holds |
 |---|---|
 | `include/morph/jobs/job.hpp` | The types, the registration and `prepare` |
@@ -25,6 +13,7 @@ declaration, so that using it does not compile:
 | `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
 | `include/morph/jobs/schedule.hpp` | `Schedule`, its triggers, and `IZoneRules` |
 | `include/morph/jobs/jobs.hpp` | `Jobs`, the model `morph.Jobs`: `Start` and its other actions, with their results |
+| `include/morph/ui/author_jobs.hpp` | `jobsList`, the jobs list of a screen |
 
 ## Contents
 
@@ -617,6 +606,9 @@ job is removed. The journal is the permanent record; the store is not.
   other user's screen fetch again at each step of anyone's job.
 - A job's progress is announced at most every 500 ms, and the last of what was held back when that time is over. A
   change of state is announced at once.
+- **A job that is new is announced without its key**, and every later change of it with the key: a list that does not
+  hold the job yet has no row a key could name, so it would stay without it. A job that an action's transaction queued is
+  new when its first step begins.
 - **The actions name no record they change**: the runner tells of the change, to those who may see the job, and an
   action's own effects would tell everyone. The reads are not journaled.
 
@@ -850,51 +842,64 @@ id and schema and no runner.
 
 ## On screen and accessibility
 
-`ui::author` offers a **jobs list**: one row per job with its name, state, progress and time, and the actions its state
-allows. It is composed of the existing `table`, `progress`, `badge` and `button` kinds, so the Qt Quick and terminal
-front ends draw it alike and an application restyles it as any of them.
+`ui::author::jobsList(screen, options)` puts a **jobs list** on a screen: one row per job, the newest first, with its
+name, state, progress and time, and the actions its state allows. It is composed of the existing `table`, `badge`,
+`progress`, `button` and `emptyState` kinds, so the Qt Quick and terminal front ends draw it alike and an application
+restyles it as any of them. It declares the query and the mutations it needs, and follows the jobs without the screen's
+help.
 
-- **Its words** come from the catalogue: a job's name is `jobs.<action id>`, its progress `Progress::code`, its error
-  the refusal's code. No text of the server's is shown as it is.
-- **Keyboard**: rows are walked as a table's. Cancel, retry, download and dismiss are buttons in the row's tab order;
-  dismissing moves the focus to the next row, or to the previous one after the last.
-- **Announced**: a job of the user that ends, politely, with its name and outcome, once and without moving the focus.
-  Progress is not announced as it moves; it is the accessible value of its row's progress bar, which says
-  "indeterminate" when `total` is 0.
+| `JobsListOptions` | Default | Meaning |
+|---|---|---|
+| `name` | `jobs` | What the names it declares on the screen begin with; two lists on one screen need two |
+| `everyones` | `false` | Everyone's jobs, for an operator, with a column for the person |
+| `pageSize` | 50 | 1 to `kMaxListed`; another is an `AuthoringError`. Older jobs are a page away |
+
+- **Its words** come from the catalogue: a job's name is `jobs.<action id>`, with the id as the fallback, its progress
+  `Progress::code`, its error the refusal's code. No text of the server's is shown as it is: a failure without a code
+  reads `morph.failure.generic`. Every `morph.jobs.*` key has the framework's words in English and German
+  ([catalogue.md](../ui/catalogue.md#the-frameworks-messages)).
+- **What a row allows**: cancel while the job has not ended; dismiss once it has; retry when it failed; download when it
+  left a file the reader may fetch; pause and resume for whoever operates it. A cancel or pause that waits for the
+  running step is shown beside the state, and a waiting retry with its time.
+- **Keyboard**: rows are walked as a table's, and the buttons are in the row's tab order, each named with its job.
+  Dismissing moves the focus to the next row, or to the previous one after the last.
+- **Announced**: a job of the person's own that ends while the list shows it, politely, with its name and outcome,
+  once and without moving the focus. Several that end together are announced as a number. Progress is not announced as it
+  moves; it is the accessible value of its row's progress bar, which says "indeterminate" when `total` is 0.
 - **Colour never carries a state alone**: the badge has its word.
 
 ## The lims billing run against this design
 
-What `lims` has is a `QTimer`, `BillingScheduler`, an internal client, and `RunBillingSchedule`, which both starts what
-is due and advances every open run by a batch. It becomes:
+`lims` bills each company once a month. Its server declares one schedule, and billing has two job actions:
 
 ```cpp
-schedules.push_back(morph::jobs::schedule<BillingRunModel>(
-    "lims.billing", morph::jobs::Daily{.at = {0, 5}, .zone = "UTC"}, std::string{kSchedulePrincipal},
-    StartDueBillingRuns{}));
+config.schedules.push_back(morph::jobs::schedule<BillingRunModel>(
+    "lims.billing", morph::jobs::Daily{.at = {.hour = 0, .minute = 5}, .zone = "UTC"},
+    std::string{kSchedulePrincipal}, StartDueBillingRuns{}));
 ```
 
 1. **`StartDueBillingRuns`**, a job of one step, finds the companies that are due and, for each, writes the run, its
    items and a `DraftBillingRun` row in one transaction. The unique company and month refuses a second run, so running
-   it twice starts nothing twice.
-2. **`DraftBillingRun{run, resume}`** drafts the invoices of the next items after `resume`, each in its own transaction
-   with the claim it has today. It returns the last item's id as `next` with `done` of `total`, or the finished run.
+   it twice starts nothing twice. It also queues a job for a run it started earlier whose job is gone.
+2. **`DraftBillingRun{run, resume}`** drafts the invoice of the run's next pending item, in a transaction with the claim
+   of the item and of its lines. It returns the item's id as `next` with `done` of `total`, or the finished run. A
+   clerk's `StartBillingRun` queues it too, as the clerk.
 
 Both actions are registered with `repeat`: the unique month and the claims are what makes repeating them safe.
 
-| Today's guarantee | Where it comes from now |
+| Guarantee | Where it comes from |
 |---|---|
 | A run goes on after a restart | The row. The item claim makes the repeated step harmless |
-| One invoice per client in effect | Unchanged: the claims of the item and of its lines |
+| One invoice per client in effect | The claims of the item and of its lines |
 | Progress moves while it runs | Each step is an action with `changes<BillingRunView>`, and the job shows it too |
-| A poison item does not stop the run | Unchanged: the refusal is caught and recorded on the item |
+| A poison item does not stop the run | The refusal is caught and recorded on the item |
 | A database failure resumes | The step is retried, with a growing wait |
-| It acts only where its principal has the role | The guard of each action, and `authorizeJob` |
+| It acts only where its principal has the role | The guard of each action, the handler, and `authorizeJob` |
 | A day the server was down | `Missed::RunOnce`: one run of `StartDueBillingRuns`, which finds every company due |
 
-`lims` loses the timer, `BillingScheduler`, that internal client, `AdvanceBillingRun` and `RunBillingSchedule`. It keeps
-its run and item tables, which are billing's record of what was billed, not a cursor. The event relay's timer stays: a
-relay pass is not an action.
+The run and item tables are billing's record of what was billed, not a cursor. `SqlJobStore` keeps the rows in the
+application's database, and `insertJob` is what a start queues with. The event relay keeps a timer: a relay pass is not
+an action.
 
 ## Decisions
 
@@ -970,7 +975,7 @@ that needs no second connection runs on `LocalBackend` and `RemoteServer` from o
 | The store | `jobStoreConformance` on `MemoryJobStore` and on the store of `lims` | One broken copy per rule |
 | `Start` is the action's shape | Its JSON, schema and validator equal the action's, for an action with computed fields and quantities | Nesting the action under a member |
 | The jobs list | Walked by keyboard in both front ends; an end is announced once, progress never | — |
-| `lims` | Its restart, poison item and watching clerk tests pass with the timer and the scheduler class gone | — |
+| `lims` | Its billing run starts on its day and once, goes on after a restart, passes a poison item, and a watching clerk sees each step | A mutation per case, named above it |
 
 ## Out of scope
 

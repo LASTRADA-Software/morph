@@ -47,6 +47,8 @@ struct Notice {
     std::optional<std::string> principal;
     /// @brief Its action, whose operators are told.
     JobKind kind;
+    /// @brief Whether it is new, so that a list which does not hold it is out of date too.
+    bool appeared = false;
 };
 
 }  // namespace morph::jobs::detail

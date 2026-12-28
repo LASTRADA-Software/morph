@@ -416,6 +416,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_author.cpp
     test_ui_author_options.cpp
     test_ui_author_forms.cpp
+    test_ui_author_jobs.cpp
     test_ui_width_class.cpp
     test_ui_theme.cpp
     test_ui_evaluate.cpp

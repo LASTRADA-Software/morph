@@ -915,6 +915,51 @@ TEST_CASE("jobs clients: progress is told at most every half second, and a new s
     CHECK(counter->told["Morph_Job"] == 5);
 }
 
+// Mutations: name the key of a new job (a list that does not hold it is never fetched again); name no key of a job
+// that is known (every list is fetched again at each step).
+TEST_CASE("jobs clients: a new job changes every list, and a known one the lists that hold it", "[jobs][clients]") {
+    struct Keys final : morph::effects::IChangeObserver {
+        void changed(morph::effects::Changes const& changes) override {
+            for (auto const& change : changes.records) {
+                if (change.record == "Morph_Job") {
+                    named.push_back(change.keys.has_value());
+                }
+            }
+        }
+        void bind(morph::effects::AnnounceSink /*sink*/) override {}
+        std::vector<bool> named;
+    };
+    Rig rig;
+    Process<Remote> process{rig, [](JobsConfig& jobs, morph::backend::ServerConfig&) {
+                                jobs.schedules = {morph::jobs::schedule<ClientNightModel>(
+                                    "night", Every{1h}, "system:clock", ClientNightly{})};
+                            }};
+    auto const keys = std::make_shared<Keys>();
+    process.server->attach(keys);
+    auto const told = [&] {
+        process.run();
+        process.pool.runAll();
+        return std::exchange(keys->named, {});
+    };
+    SECTION("a person starts it: queued and begun, then ended") {
+        Client<Remote> ada{process, "ada"};
+        REQUIRE(ada.call(Start{ClientSend{.name = "x"}}));
+        CHECK(told() == std::vector<bool>{false, false, true});
+    }
+    SECTION("an action's transaction queued it, so it is first told of when it begins") {
+        rig.queue<ClientModel>(ClientSend{.name = "x"});
+        CHECK(told() == std::vector<bool>{false, true});
+    }
+    SECTION("a schedule queued it") {
+        static_cast<void>(told());
+        rig.pass(1h);
+        auto const all = told();
+        REQUIRE_FALSE(all.empty());
+        CHECK_FALSE(all.front());
+        CHECK(all.back());
+    }
+}
+
 TEST_CASE("jobs clients: a local backend tells its bridge", "[jobs][clients]") {
     Rig rig;
     Process<Local> process{rig};
