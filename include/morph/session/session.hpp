@@ -302,6 +302,22 @@ struct IAuthorizer {
                                                  [[maybe_unused]] std::string_view modelType) const {
         return true;
     }
+
+    /// @brief Whether a job's principal may run the job's action, asked before every step.
+    ///
+    /// Nobody is signed in while a job runs, so @p ctx carries no token: the server vouches for its `principal`, the
+    /// one the job was started for. The **default refuses**, because an authorizer that decides from the token's
+    /// claims has none to decide from. One that reads its rights from the application's own tables answers as its
+    /// `authorize` does. Specified in `docs/spec/core/jobs.md`, "Whose work it is".
+    /// @param ctx        The step's session; its `principal` is the job's and its `token` is empty.
+    /// @param modelType  The job's model type id.
+    /// @param actionType The job's action id.
+    /// @return `true` to run the step; `false` ends the job as failed.
+    [[nodiscard]] virtual bool authorizeJob([[maybe_unused]] const Context& ctx,
+                                            [[maybe_unused]] std::string_view modelType,
+                                            [[maybe_unused]] std::string_view actionType) const {
+        return false;
+    }
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 
@@ -319,6 +335,16 @@ struct AllowAllAuthorizer : IAuthorizer {
                                  // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                                  [[maybe_unused]] std::string_view modelType,
                                  [[maybe_unused]] std::string_view actionType) const override {
+        return true;
+    }
+
+    /// @brief Permits every job's step.
+    /// @param ctx        Ignored.
+    /// @param modelType  Ignored.
+    /// @param actionType Ignored.
+    /// @return Always `true`.
+    [[nodiscard]] bool authorizeJob([[maybe_unused]] const Context& ctx, [[maybe_unused]] std::string_view modelType,
+                                    [[maybe_unused]] std::string_view actionType) const override {
         return true;
     }
 };

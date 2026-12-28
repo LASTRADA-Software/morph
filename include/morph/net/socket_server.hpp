@@ -166,6 +166,9 @@ public:
         }
         bool listening = false;
         _loop->runAndWait([core = _core, port = _requestedPort, &listening] { listening = core->listen(port); });
+        if (listening) {
+            _server->wakeJobs();
+        }
         return listening;
     }
 

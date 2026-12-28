@@ -33,6 +33,7 @@
 
 #include "../attributes.hpp"
 #include "../core/backend.hpp"
+#include "../jobs/detail/runner.hpp"
 #include "../journal/action_log.hpp"
 #include "../session/session.hpp"
 #include "../table/runtime.hpp"
@@ -390,6 +391,10 @@ struct ServerConfig {
     /// A pool, so that a sort of many rows holds neither the model's strand nor the server's.
     std::shared_ptr<::morph::exec::IExecutor> tableWork;
 
+    /// @brief What makes the server run jobs; absent, it runs none. Validated by the constructor. See
+    ///        `RemoteServer::wakeJobs` for when the first step may start.
+    std::optional<::morph::jobs::JobsConfig> jobs;
+
     /// @brief The server's one view cache: its bound, across every table, and the hook called where a view is
     ///        computed.
     ///
@@ -615,6 +620,10 @@ public:
         if (_config.healthHandler) {
             _config.healthHandler(HealthStatus{.ready = true, .liveModels = 0, .inFlight = 0});
         }
+        if (_config.jobs) {
+            _jobHost = std::make_shared<JobHost>(_config, dispatcher);
+            _jobs = std::make_shared<::morph::jobs::detail::Runner>(*_config.jobs, _jobHost, workerPool);
+        }
     }
 
     RemoteServer(const RemoteServer&) = delete;
@@ -631,6 +640,9 @@ public:
     /// Closing waits for a task still running on another thread and returns at once from inside the server's own last
     /// task.
     ~RemoteServer() {
+        if (_jobs) {
+            _jobs->stopTimers();
+        }
         _executeTimeouts.reset();
         _strandTimer.reset();
         _strand.seal();
@@ -652,6 +664,7 @@ public:
     /// @param msg   JSON-encoded `morph::wire::Envelope` (via `wire::encode`).
     /// @param reply Callback invoked with the JSON-encoded reply envelope.
     void handle(std::string msg, std::function<void(std::string)> reply) {
+        startJobs();
         handleImpl(std::move(msg), std::move(reply), 0);
     }
 
@@ -670,6 +683,7 @@ public:
     /// @param cid   Connection scope to attribute a `register` in @p msg to;
     ///              `0` means unscoped.
     void handle(std::string msg, std::function<void(std::string)> reply, ConnectionId cid) {
+        startJobs();
         handleImpl(std::move(msg), std::move(reply), cid);
     }
 
@@ -1115,7 +1129,14 @@ public:
     /// `ServerConfig::healthHandler`, if set, with the post-shutdown status, on
     /// the server strand — what lets an orchestrator stop routing to this
     /// server while `drainedWithin()`'s drain runs.
+    ///
+    /// No step of a job starts once this returns. The steps that run may finish; one of a repeatable action is asked
+    /// to stop after `JobsConfig::shutdownGrace`.
     void beginShutdown() {
+        if (_jobs) {
+            _jobHost->close();
+            _jobs->beginShutdown();
+        }
         _strand.postTask([self = shared_from_this()] {
             self->noteOwner("RemoteServer::beginShutdown");
             bool const wasReady = self->_ready;
@@ -1136,7 +1157,8 @@ public:
     /// `LimitPolicy::executeTimeout` firing first). The same count
     /// `LimitPolicy::maxInFlightExecutes` gates and `health()`'s `inFlight`
     /// reads. Independent of `beginShutdown()`: it observes, it does not stop
-    /// new work from arriving. Callable from any thread; nothing blocks. The
+    /// new work from arriving. A step of a job counts too, until its outcome is
+    /// stored. Callable from any thread; nothing blocks. The
     /// caller attaches to the answer on @p replyExec, the owner it names.
     /// @param deadline Longest time to wait; `0` answers from the count as it
     ///        stands.
@@ -1158,6 +1180,23 @@ public:
         return std::move(settleable.first);
     }
 
+    /// @brief Looks for jobs to run now, instead of at the next poll: for a host that has just committed a job's row.
+    ///
+    /// The first call also starts the server's jobs, since no step may run before the server is held by a
+    /// `std::shared_ptr`. morph's transports make it when they begin to listen, and so does the first envelope given
+    /// to `handle()`; a host with a transport of its own calls it once the server is ready. Callable from any thread.
+    /// Does nothing without `ServerConfig::jobs`.
+    void wakeJobs() {
+        if (_jobs) {
+            _jobHost->bind(weak_from_this());
+            _jobs->wake();
+        }
+    }
+
+    /// @brief The server's jobs, for the host's own code.
+    /// @return A handle that checks no rights; it holds the server weakly.
+    [[nodiscard]] ::morph::jobs::JobsControl jobs() const { return ::morph::jobs::JobsControl{_jobs}; }
+
     /// @brief Ends the server's timer threads: what a host calls before it drops the server and destroys the pool.
     ///
     /// Waits for a timer callback still running, drops every timer still pending, and arms none afterwards, so once
@@ -1167,9 +1206,14 @@ public:
     ///
     /// From then on no timer fires: an execute still running gets no `timeout` reply, a `drainedWithin()` deadline
     /// does not elapse, a coalescing window does not close, a reported instant is not rechecked, and a procedure's
-    /// wait for a gate or between two attempts ends only by its gate or its stop. Everything else
+    /// wait for a gate or between two attempts ends only by its gate or its stop. No step of a job starts either.
+    /// Everything else
     /// the server does is unchanged. Idempotent; callable from any thread.
     void stopTimers() {
+        if (_jobs) {
+            _jobHost->close();
+            _jobs->stopTimers();
+        }
         ::morph::async::detail::TimeoutScheduler* held = nullptr;
         {
             std::scoped_lock const lock{_timerMutex};
@@ -1247,6 +1291,9 @@ private:
             throw std::invalid_argument("ServerConfig: services must not hold a null entry");
         }
         config.procedures.validate();
+        if (config.jobs) {
+            config.jobs->validate();
+        }
         return config;
     }
 
@@ -2361,7 +2408,7 @@ private:
     /// @param deadline Longest time to wait for the in-flight count to reach zero.
     /// @param promise  Settled `true` at zero, `false` at the deadline.
     void addDrainWaiter(std::chrono::milliseconds deadline, const DrainPromise& promise) {
-        if (_inFlight == 0) {
+        if (_inFlight == 0 && !jobStepsRun()) {
             promise->resolve(true);
             return;
         }
@@ -2405,7 +2452,16 @@ private:
         _inFlight -= 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(_inFlight));
-        if (_inFlight != 0 || _drainWaiters.empty()) {
+        answerDrained();
+    }
+
+    /// @brief Whether a step of a job runs, or its outcome is not stored yet.
+    /// @return True while one is held.
+    [[nodiscard]] bool jobStepsRun() const { return _jobHost != nullptr && _jobHost->stepsRun(); }
+
+    /// @brief Answers every drain waiter once no execute and no step is left. On the server strand.
+    void answerDrained() {
+        if (_inFlight != 0 || jobStepsRun() || _drainWaiters.empty()) {
             return;
         }
         auto waiters = std::move(_drainWaiters);
@@ -2658,6 +2714,185 @@ private:
                                                              _config.procedures.acquireTimeout, _procedureTimeouts);
         });
         return _procedureHost;
+    }
+
+    /// @brief The server's side of the jobs that run on it. `now` is the only member that works without the server.
+    class JobHost final : public ::morph::jobs::detail::IJobHost {
+    public:
+        /// @param config     The server's.
+        /// @param dispatcher The server's; borrowed.
+        JobHost(ServerConfig const& config, ::morph::model::detail::ActionDispatcher& dispatcher)
+            : _clock{config.clock}, _clockRecheck{config.clockRecheck}, _dispatcher{dispatcher} {}
+
+        /// @brief Names the server, once it can be held.
+        /// @param server The server.
+        void bind(std::weak_ptr<RemoteServer> server) {
+            std::scoped_lock const lock{_mtx};
+            if (!_bound) {
+                _server = std::move(server);
+                _bound = true;
+            }
+        }
+
+        /// @brief Lets no further step start.
+        void close() {
+            std::scoped_lock const lock{_mtx};
+            _closed = true;
+        }
+
+        /// @brief Whether a step holds the server.
+        /// @return True while one does.
+        [[nodiscard]] bool stepsRun() const {
+            std::scoped_lock const lock{_mtx};
+            return _steps != 0;
+        }
+
+        [[nodiscard]] std::shared_ptr<void> hold() override {
+            std::scoped_lock const lock{_mtx};
+            auto server = _closed ? nullptr : _server.lock();
+            if (!server) {
+                return nullptr;
+            }
+            auto held = std::make_shared<Held>(std::move(server));
+            _steps += 1;
+            return held;
+        }
+
+        [[nodiscard]] ::morph::time::DateTime now() const override {
+            return _clock ? _clock() : ::morph::time::DateTime::now();
+        }
+
+        [[nodiscard]] std::chrono::milliseconds clockRecheck() const override { return _clockRecheck; }
+
+        void open(::morph::jobs::detail::StepCall const& call,
+                  std::function<void(::morph::jobs::detail::OpenedStep)> done) override {
+            auto self = server();
+            auto& strand = self->_strand;
+            strand.postTask([self = std::move(self), &call, done = std::move(done)] {
+                ::morph::jobs::detail::OpenedStep opened;
+                try {
+                    opened = self->openStep(call);
+                } catch (...) {
+                    opened = {};
+                    opened.error = std::current_exception();
+                }
+                done(std::move(opened));
+            });
+        }
+
+        void announce(::morph::effects::Changes changes, std::string const& principal) override {
+            auto self = server();
+            auto& strand = self->_strand;
+            strand.postTask([self = std::move(self), changes = std::move(changes), principal]() mutable {
+                self->fanOut(std::move(changes), 0, principal);
+            });
+        }
+
+        [[nodiscard]] std::string errorText(std::exception const& error,
+                                            ::morph::jobs::detail::StepCall const& call) override {
+            return server()->redactedText(error, {.category = kLogError,
+                                                  .requestId = call.session.requestId,
+                                                  .modelType = call.action->modelType,
+                                                  .actionType = call.action->actionType});
+        }
+
+        [[nodiscard]] ::morph::model::detail::ActionDispatcher& dispatcher() override { return _dispatcher; }
+
+        [[nodiscard]] std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedures() override {
+            return server()->procedureHost();
+        }
+
+        [[nodiscard]] ::morph::table::TableRuntime const* tables() override { return &server()->_tableRuntime; }
+
+    private:
+        /// One step's reference to the server, which counts for its drain.
+        struct Held {
+            explicit Held(std::shared_ptr<RemoteServer> server) : self{std::move(server)} {}
+            Held(Held const&) = delete;
+            Held& operator=(Held const&) = delete;
+            Held(Held&&) = delete;
+            Held& operator=(Held&&) = delete;
+            // NOLINTNEXTLINE(bugprone-exception-escape): what may throw is the post; it has no recovery in a destructor.
+            ~Held() {
+                self->_jobHost->stepEnded();
+                auto& strand = self->_strand;
+                strand.postTask([server = std::move(self)] { server->answerDrained(); });
+            }
+            std::shared_ptr<RemoteServer> self;
+        };
+
+        void stepEnded() {
+            std::scoped_lock const lock{_mtx};
+            _steps -= 1;
+        }
+
+        /// The server, which a step holds.
+        [[nodiscard]] std::shared_ptr<RemoteServer> server() const {
+            std::scoped_lock const lock{_mtx};
+            return std::shared_ptr<RemoteServer>{_server};
+        }
+
+        std::function<::morph::time::DateTime()> const _clock;
+        std::chrono::milliseconds const _clockRecheck;
+        ::morph::model::detail::ActionDispatcher& _dispatcher;
+        mutable std::mutex _mtx;
+        std::weak_ptr<RemoteServer> _server;
+        bool _bound = false;
+        bool _closed = false;
+        std::size_t _steps = 0;
+    };
+
+    /// @brief Starts the jobs with the first envelope, for a transport that did not call `wakeJobs()`.
+    void startJobs() {
+        if (_jobs && !_jobsStarted.exchange(true, std::memory_order_relaxed)) {
+            wakeJobs();
+        }
+    }
+
+    /// @brief Authorizes a job's step and finds or makes its instance. On the server strand.
+    /// @param call The step.
+    /// @return The instance, or that the principal was refused.
+    /// @throws morph::procedure::ProcedureLimitError if a shared instance would exceed `LimitPolicy::maxLiveModels`.
+    ::morph::jobs::detail::OpenedStep openStep(::morph::jobs::detail::StepCall const& call) {
+        noteOwner("RemoteServer::openStep");
+        auto const& action = *call.action;
+        ::morph::jobs::detail::OpenedStep refused;
+        refused.unauthorized = true;
+        if (!_authorizer->authorizeJob(call.session, action.modelType, action.actionType)) {
+            return refused;
+        }
+        ::morph::jobs::detail::OpenedStep opened;
+        std::string owner;
+        if (action.instanceKey != nullptr) {
+            opened.ref = attachForProcedure(action.modelType, action.instanceKey(call.payload));
+            opened.shared = true;
+            owner = _instances.find(opened.ref.mid)->owner;
+        } else {
+            opened.ref.holder = _registry.create(action.modelType);
+            opened.ref.mid = ::morph::exec::detail::ModelId{nextOpaqueId()};
+            if (_config.logProvider) {
+                if (auto log = _config.logProvider(action.modelType, call.jobId)) {
+                    opened.ref.holder->attachActionLog(std::move(log), call.jobId);
+                }
+            }
+        }
+        bool allowed = false;
+        try {
+            allowed = _authorizer->authorizeInstance(call.session, action.modelType, action.actionType,
+                                                     opened.ref.mid.v, owner);
+        } catch (...) {
+            if (opened.shared) {
+                releaseInstance(opened.ref.mid);
+            }
+            throw;
+        }
+        if (!allowed) {
+            if (opened.shared) {
+                releaseInstance(opened.ref.mid);
+            }
+            return refused;
+        }
+        return opened;
     }
 
     /// @brief A procedure's acquire of one shared instance: attaches to the live instance filed under
@@ -4024,6 +4259,11 @@ private:
     // cannot take.
     std::once_flag _procedureHostOnce;
     std::shared_ptr<ProcedureHost> _procedureHost;
+    // The jobs' runner and its view of the server; null without `ServerConfig::jobs`. The runner's steps hold the
+    // server, and the server holds the runner, so a step's end is what breaks the cycle.
+    std::shared_ptr<JobHost> _jobHost;
+    std::shared_ptr<::morph::jobs::detail::Runner> _jobs;
+    std::atomic<bool> _jobsStarted{false};
     // Turns a count into the reference a redacted error reply carries: unique per server, and not guessable from
     // another reference. Fixed at construction; `permute` reads it from any thread.
     detail::OpaqueIdGenerator const _errorReferences;

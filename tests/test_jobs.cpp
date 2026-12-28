@@ -117,14 +117,14 @@ TEST_CASE("jobs: a registered action is known with its options and whether it is
     auto const& registry = morph::jobs::detail::registry();
     auto const* stepped = registry.find("Jobs_ExportModel", "Jobs_Export");
     REQUIRE(stepped != nullptr);
-    CHECK(stepped->stepped);
+    CHECK(stepped->endStep != nullptr);
     CHECK(stepped->options == JobOptions{.lane = Lane::PerPrincipal});
     // Not repeatable unless the action says so.
     CHECK_FALSE(stepped->options.repeat);
 
     auto const* mail = registry.find("Jobs_ExportModel", "Jobs_Mail");
     REQUIRE(mail != nullptr);
-    CHECK_FALSE(mail->stepped);
+    CHECK(mail->endStep == nullptr);
     CHECK(mail->options == kMailOptions);
 
     REQUIRE(registry.find("Jobs_ExportModel", "Jobs_Count") != nullptr);

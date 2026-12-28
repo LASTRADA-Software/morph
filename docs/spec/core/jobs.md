@@ -9,13 +9,16 @@ declaration, so that using it does not compile:
 
 | Built | Not built |
 |---|---|
-| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | The runner: no server or backend takes a `JobsConfig`, so a stored job does not run yet |
-| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | Schedules, `stepKey`, `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `File`, and the jobs list |
+| The types of a job, `BRIDGE_REGISTER_JOB` and `prepare` | Schedules, and the members of `JobsConfig` for them |
+| `IJobStore`, `MemoryJobStore` and `jobStoreConformance` | `JobOptions::startable`, `Start`, the actions of `morph.Jobs`, `operatesJobs`, and who is told of a job's change |
+| The runner on both backends, `authorizeJob`, `stepKey` and `JobsControl` | `File`, and the jobs list |
 
 | Header | Holds |
 |---|---|
 | `include/morph/jobs/job.hpp` | The types, the registration and `prepare` |
 | `include/morph/jobs/job_store.hpp` | `IJobStore` and `MemoryJobStore` |
+| `include/morph/jobs/jobs_config.hpp` | `JobsConfig` |
+| `include/morph/jobs/jobs_control.hpp` | `JobsControl` and `stepKey` |
 | `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
 | `schedule.hpp` | Schedules, when they are built |
 
@@ -466,7 +469,7 @@ What a step's exception means depends on its kind, and the set is closed:
 | A refusal by an authorizer | `Failed` at once, `morph.jobs.unauthorized` |
 | `OperationCancelled`, after a cancel, a pause or a shutdown | As those sections say; not a failure |
 | "too many models", or a store that failed before the dispatch | The action was not reached: the attempt is given back and the step waits 10 s, repeatable or not |
-| Any other exception, a timeout included | Repeatable: the step is tried again, then `Failed`. Not repeatable: `Failed` at once |
+| Any other exception, or a stop by the timeout | Repeatable: the step is tried again, then `Failed`. Not repeatable: `Failed` at once |
 
 - **Attempts count per step.** The count is stored **before** the step is dispatched and set to 0 when it succeeds.
   So a row that is due with an attempt counted and no step in flight was interrupted.
@@ -480,7 +483,8 @@ What a step's exception means depends on its kind, and the set is closed:
 - **What the job keeps of an error**: an `ActionRefusal`'s code and arguments; otherwise the text a client would be
   sent, redacted with a reference, while the server's log has the exception under that reference
   ([security.md](../security.md#what-an-error-reply-reveals)).
-- **`stepTimeout`** asks a Task handler to stop, and its `OperationCancelled` counts as a failed attempt. An ordinary
+- **`stepTimeout`** asks a Task handler to stop, and its `OperationCancelled` counts as an attempt that failed with
+  `morph.jobs.timeout`. An ordinary
   handler cannot be interrupted: its slot stays taken until it returns, and what it returns then counts.
 - **Trying again by hand** (`RetryJob`) takes a `Failed` job back to `Queued` with its attempts at 0. It goes on from
   the step that failed, once its lane is free; finished steps are not repeated. When `mayHaveRun` is set, it
@@ -503,6 +507,11 @@ What a step's exception means depends on its kind, and the set is closed:
 - Each verb is idempotent while the job is unfinished. On a finished job each is refused with `morph.jobs.finished`.
 
 ## Restart, upgrade and shutdown
+
+**Start.** The runner takes no step before the first `RemoteServer::wakeJobs()`, since a step holds the server and a
+server cannot be held inside its own constructor. morph's transports call it when they begin to listen, and so does the
+first envelope the server is given, so only a host with a transport of its own, which must work with nobody connected,
+calls it itself. A `LocalBackend` starts when it has both its jobs and its `Bridge`.
 
 **Restart.** The rows are all the runner needs, and it makes no recovery pass: a row left `Running` is due like any
 other. It goes on at its next step, or, when a step was interrupted, as [Repeating a step](#repeating-a-step) says. A
@@ -531,6 +540,8 @@ It is refused rather than guessed because a renamed field would decode as its de
 - `drainedWithin` counts a running step as an execute until its row is saved. So `true` means that every job is in the
   store as it stands.
 - If the process ends first, the restart rule applies.
+- `RemoteServer::stopTimers()` also lets no further step start: without timers a step has no timeout. A step holds the
+  server, so a host that drops one without either call keeps it for as long as jobs are due.
 
 ## Results and files
 
@@ -608,12 +619,14 @@ job is removed. The journal is the permanent record; the store is not.
 - **Another principal's job answers as one that does not exist**, so an id cannot be probed.
 - An authorizer that decides by model type must admit `morph.Jobs` for these actions.
 - **Unauthenticated callers are one principal**, `""`, and share its jobs, as they share its files.
-- The application's own server code acts through `RemoteServer::jobs()`, which checks nothing.
+- The application's own server code acts through `RemoteServer::jobs()`, which checks nothing. Its `JobsControl` has
+  `cancel`, `pause`, `resume`, `retry`, `dismiss` and `find`; each answers a callback on the runner's strand with the
+  job after it, or with the refusal. Its `retry` asks nothing, `mayHaveRun` or not: the code that calls it has decided.
 
 ## Sharing the server with users' calls
 
 - **At most `maxRunning` steps run at once**, over all jobs. The default is 2. It should be below the number of worker
-  threads; at or above it, long steps can hold every thread, and the server logs a warning at start when it can tell.
+  threads; at or above it, long steps can hold every thread.
 - **A slot is held for one step, not for one job.** After a step the job goes behind every job already due, so a job
   of a thousand steps delays another by one step, not by a thousand.
 - **Steps are not users' calls.** `LimitPolicy::executeTimeout` and `maxInFlightExecutes` do not apply to them:
@@ -721,7 +734,8 @@ to size a batch.
   sweep repeats the discard, which does nothing for a file that is gone. A job that ends without a result discards what
   an earlier run of its last step had kept.
 - **A temporary instance and a shared reference** end with the step that took them, on every exit.
-- **The runner** belongs to its backend, starts when the backend is constructed, and ends with it. A running step holds
+- **The runner** belongs to its backend, starts as [Restart, upgrade and shutdown](#restart-upgrade-and-shutdown) says,
+  and ends with it. A running step holds
   the server alive as any execute does.
 - **A schedule's state** is never removed by the framework.
 

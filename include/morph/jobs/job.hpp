@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <concepts>
@@ -19,6 +20,7 @@
 #include "../core/model_key.hpp"
 #include "../core/registry.hpp"
 #include "../util/datetime.hpp"
+#include "../util/json_write.hpp"
 #include "morph/export.hpp"
 
 /// @file
@@ -317,12 +319,70 @@ struct JobTraits;
 template <typename Model, typename Action>
 concept RegisteredJob = requires { JobTraits<Model, Action>::options; };
 
+/// The longest cursor, as JSON.
+inline constexpr std::size_t kMaxCursorBytes = std::size_t{64} * 1024;
+/// The longest result, as JSON.
+inline constexpr std::size_t kMaxResultBytes = std::size_t{1024} * 1024;
+
+/// What a step's result means for its job: one of `result`, `payload` and `refusal`.
+struct StepEnd {
+    /// The job's result as JSON: the job is finished.
+    std::optional<std::string> result;
+    /// The payload of the next step.
+    std::optional<std::string> payload;
+    /// The code the job fails with.
+    std::string_view refusal;
+    /// Absent for an action that is not stepped.
+    std::optional<Progress> progress;
+};
+
+/// @p progress with each number moved to the nearest valid one.
+[[nodiscard]] constexpr Progress clamped(Progress progress) {
+    progress.total = std::max<std::int64_t>(progress.total, 0);
+    progress.done = std::max<std::int64_t>(progress.done, 0);
+    if (progress.total > 0) {
+        progress.done = std::min(progress.done, progress.total);
+    }
+    return progress;
+}
+
+/// Reads what the stepped action @p Action returned, and writes the next step's payload.
+template <typename Action>
+[[nodiscard]] StepEnd endStep(std::string_view payload, std::string_view resultJson) {
+    using Traits = ::morph::model::ActionTraits<Action>;
+    auto step = Traits::resultFromJson(resultJson);
+    StepEnd end;
+    end.progress = clamped(std::move(step.progress));
+    if (step.result.has_value() == step.next.has_value()) {
+        end.refusal = "morph.jobs.badStep";
+    } else if (step.result) {
+        end.result = ::morph::json::write(*step.result).value();
+    } else {
+        auto const next = ::morph::json::write(*step.next).value();
+        Action action = Traits::fromJson(payload);
+        if (next.size() > kMaxCursorBytes) {
+            end.refusal = "morph.jobs.cursorTooLarge";
+        } else if (action.resume && ::morph::json::write(*action.resume).value() == next) {
+            end.refusal = "morph.jobs.noProgress";
+        } else {
+            action.resume = std::move(step.next);
+            end.payload = Traits::toJson(action);
+        }
+    }
+    return end;
+}
+
 /// One registered job action.
 struct Registration {
     std::string modelType;
     std::string actionType;
     JobOptions options;
-    bool stepped = false;
+    /// Reads a step's result; null for an action that is not stepped.
+    StepEnd (*endStep)(std::string_view payload, std::string_view resultJson) = nullptr;
+    /// The key of the instance a payload names; null when the step runs on a temporary one.
+    std::string (*instanceKey)(std::string_view payload) = nullptr;
+    /// The fingerprint of the payload's shape in this build.
+    std::string schema;
 };
 
 /// The job actions of a process, by model and action id. Written during static initialisation only.
@@ -353,10 +413,21 @@ bool registerJobOnce(JobOptions options) {
     assert(!::morph::model::registrationPhaseClosed() &&
            "registerJobOnce: registration after the registration phase closed. Load and register plugin modules "
            "before the first dispatch.");
-    registry().add(Registration{.modelType = std::string{::morph::model::ModelTraits<Model>::typeId()},
-                                .actionType = std::string{::morph::model::ActionTraits<Action>::typeId()},
-                                .options = options,
-                                .stepped = ShapeOf<Action, Result>::value == Shape::Stepped});
+    Registration entry{.modelType = std::string{::morph::model::ModelTraits<Model>::typeId()},
+                       .actionType = std::string{::morph::model::ActionTraits<Action>::typeId()},
+                       .options = options,
+                       .schema = ::morph::model::ActionTraits<Action>::payloadSchema()};
+    if constexpr (ShapeOf<Action, Result>::value == Shape::Stepped) {
+        entry.endStep = &endStep<Action>;
+    }
+    if constexpr (!std::same_as<Model, ::morph::procedure::Procedures> &&
+                  !::morph::model::ModelFacts<Model>::stateless) {
+        entry.instanceKey = [](std::string_view payload) {
+            return ::morph::model::ActionKeyTraits<Action>::key(
+                ::morph::model::ActionTraits<Action>::fromJson(payload));
+        };
+    }
+    registry().add(std::move(entry));
     return true;
 }
 
