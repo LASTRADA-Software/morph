@@ -138,13 +138,15 @@ Inheritance diagram for morph::client::RemoteSource:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:af8fbbb1a35723f5800d017fa656ad102" id="r_af8fbbb1a35723f5800d017fa656ad102"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#af8fbbb1a35723f5800d017fa656ad102">RemoteSource</a> (std::string url, std::chrono::milliseconds timeout=std::chrono::seconds{10})</td></tr>
-<tr class="memdesc:af8fbbb1a35723f5800d017fa656ad102"><td class="mdescLeft">&#160;</td><td class="mdescRight">A source for <code class="param">url</code>.  <br /></td></tr>
+<tr class="memitem:aa67dfbdd8f34f167b9fb3f3c9c02c720" id="r_aa67dfbdd8f34f167b9fb3f3c9c02c720"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aa67dfbdd8f34f167b9fb3f3c9c02c720">RemoteSource</a> (std::string url, std::chrono::milliseconds timeout=std::chrono::seconds{10}, std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; release=std::nullopt)</td></tr>
+<tr class="memdesc:aa67dfbdd8f34f167b9fb3f3c9c02c720"><td class="mdescLeft">&#160;</td><td class="mdescRight">A source for <code class="param">url</code>.  <br /></td></tr>
 <tr class="memitem:a0a9a81c60c8d4e6f4d3afa276860a56d" id="r_a0a9a81c60c8d4e6f4d3afa276860a56d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a0a9a81c60c8d4e6f4d3afa276860a56d">backendName</a> () const override</td></tr>
 <tr class="memdesc:a0a9a81c60c8d4e6f4d3afa276860a56d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The backend a remote source runs on.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1client_1_1Source"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html">morph::client::Source</a></td></tr>
 <tr class="memitem:aeaad7b8aa88ec5a86900439317634ec1 pub_methods_classmorph_1_1client_1_1Source" id="r_aeaad7b8aa88ec5a86900439317634ec1"><td class="memItemLeft"><a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html">ui::Dispatcher</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aeaad7b8aa88ec5a86900439317634ec1">dispatcher</a> ()</td></tr>
 <tr class="memdesc:aeaad7b8aa88ec5a86900439317634ec1 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the screens' model calls go.  <br /></td></tr>
+<tr class="memitem:a855996806d7a404113966dd0326a2466 pub_methods_classmorph_1_1client_1_1Source" id="r_a855996806d7a404113966dd0326a2466"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a855996806d7a404113966dd0326a2466">setAsker</a> (<a class="el" href="../../dd/d22/confirmed__call_8hpp.html#a182ffb61e5a367182d2b54a09fe56d6c">model::Asker</a> ask)</td></tr>
+<tr class="memdesc:a855996806d7a404113966dd0326a2466 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets who answers the questions actions ask (<span class="tt">docs/spec/core/confirmations.md</span>). Without one a question fails its call. Kept when the source is opened again.  <br /></td></tr>
 <tr class="memitem:a17c87909fe618d9da58a62a0d876e194 pub_methods_classmorph_1_1client_1_1Source" id="r_a17c87909fe618d9da58a62a0d876e194"><td class="memItemLeft"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">ui::Catalog</a>&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a17c87909fe618d9da58a62a0d876e194">catalog</a> () const</td></tr>
 <tr class="memdesc:a17c87909fe618d9da58a62a0d876e194 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The catalog facts the screens load with.  <br /></td></tr>
 <tr class="memitem:a64e644faf02bfc4007ca5af0e4f581c0 pub_methods_classmorph_1_1client_1_1Source" id="r_a64e644faf02bfc4007ca5af0e4f581c0"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a64e644faf02bfc4007ca5af0e4f581c0">screens</a> () const</td></tr>
@@ -221,6 +223,8 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:a21221954c4f3223f2653b0383b50f575"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the transport on <code class="param">context</code>.  <br /></td></tr>
 <tr class="memitem:aaf58b97837f7d5217dda96ae7d16e7dc" id="r_aaf58b97837f7d5217dda96ae7d16e7dc"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#aaf58b97837f7d5217dda96ae7d16e7dc">openTimeout</a> () const override</td></tr>
 <tr class="memdesc:aaf58b97837f7d5217dda96ae7d16e7dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> waits for the bundle before it reports the source unreachable; zero waits forever.  <br /></td></tr>
+<tr class="memitem:aa8103f5a3ca1f41f6f1b347c3ca77ba4" id="r_aa8103f5a3ca1f41f6f1b347c3ca77ba4"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aa8103f5a3ca1f41f6f1b347c3ca77ba4">release</a> () const override</td></tr>
+<tr class="memdesc:aa8103f5a3ca1f41f6f1b347c3ca77ba4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release the source's <span class="tt">ui-hello</span> states, and the server releases it accepts.  <br /></td></tr>
 <tr class="inherit_header pro_methods_classmorph_1_1client_1_1Source"><td colspan="2">Protected Member Functions inherited from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html">morph::client::Source</a></td></tr>
 <tr class="memitem:a6b99b2252ecadba9625d839e597810a2 pro_methods_classmorph_1_1client_1_1Source" id="r_a6b99b2252ecadba9625d839e597810a2"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a6b99b2252ecadba9625d839e597810a2">disconnect</a> ()</td></tr>
 <tr class="memdesc:a6b99b2252ecadba9625d839e597810a2 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases what <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a76915c4423587ca6cd84cf21a4942132" title="Makes the transport on context.">connect</a></span> made beside the backend; called by <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aafe1e52304476a80028d428748b3344a" title="Drops a ready not yet delivered and releases the bridge, the transport and the bundle.">close</a></span>, after the bridge is gone.  <br /></td></tr>
@@ -234,10 +238,10 @@ Protected Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Fetches the screens from a server (<span class="tt">--server</span>), over the transport the frontend calls for. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00419">419</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="af8fbbb1a35723f5800d017fa656ad102" name="af8fbbb1a35723f5800d017fa656ad102"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af8fbbb1a35723f5800d017fa656ad102">&#9670;&#160;</a></span>RemoteSource()</h2>
+<a id="aa67dfbdd8f34f167b9fb3f3c9c02c720" name="aa67dfbdd8f34f167b9fb3f3c9c02c720"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa67dfbdd8f34f167b9fb3f3c9c02c720">&#9670;&#160;</a></span>RemoteSource()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -253,7 +257,12 @@ Protected Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::chrono::milliseconds</td>          <td class="paramname"><span class="paramname"><em>timeout</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::chrono::seconds{10}</span>&#160;)</td>
+          <td class="paramtype">std::chrono::milliseconds</td>          <td class="paramname"><span class="paramname"><em>timeout</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::chrono::seconds{10}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>release</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::nullopt</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -268,6 +277,7 @@ Protected Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">url</td><td><span class="tt">ws://host:port</span>. </td></tr>
     <tr><td class="paramname">timeout</td><td>How long to wait for the bundle before reporting the server unreachable. </td></tr>
+    <tr><td class="paramname">release</td><td>The application release this client is, and the server releases it accepts, for a client built for one application; none states nothing, as the generic client does. A pair that may not talk ends <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> in <span class="tt">ConnectError::Kind::Refused</span> with the refusal. </td></tr>
   </table>
   </dd>
 </dl>
@@ -303,7 +313,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a5ad2a981175d1953d0e1f85981fe6a3b">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00412">412</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00432">432</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -371,7 +381,39 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00416">416</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00436">436</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa8103f5a3ca1f41f6f1b347c3ca77ba4" name="aa8103f5a3ca1f41f6f1b347c3ca77ba4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa8103f5a3ca1f41f6f1b347c3ca77ba4">&#9670;&#160;</a></span>release()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; const  &amp; morph::client::RemoteSource::release </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The application release the source's <span class="tt">ui-hello</span> states, and the server releases it accepts. </p>
+<dl class="section return"><dt>Returns</dt><dd>It; none by default. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a86a609736434a50b9e0a4a7e9fd328b3">morph::client::Source</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

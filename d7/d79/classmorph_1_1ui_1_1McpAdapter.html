@@ -153,11 +153,13 @@ Public Member Functions</h2></td></tr>
 <ul>
 <li><b>Tools.</b> One per action the catalog lists as permitted for the session, named by the action id, whose <span class="tt">inputSchema</span> is the action's schema from <span class="tt">schemas</span>. A keyed model's tool also takes the instance key as the argument <span class="tt">instance</span>, and runs on the shared instance with that key. Any other model's tool runs on one private instance per model type, registered on the adapter's connection at its first call. A tool <span class="tt"><a class="el" href="../../d8/d0e/expression_8hpp.html#a44b6b7bce3881e4c19594de28faba604" title="Evaluates an expression.">evaluate</a></span>, taking <span class="tt">{action, body}</span>, is a dry run through <span class="tt">ui-evaluate</span>.</li>
 <li><b>A call's result</b> is the action's result JSON as text content, or the server's <span class="tt">err</span> message with <span class="tt">isError</span>.</li>
+<li><b>A question</b> an action asks (<span class="tt"><a class="el" href="../../df/d7c/confirmation_8hpp.html#ad44cc0e10d026a67847b4719925ddc82" title="The answer the caller gave to question, for an action to call where it needs one.">model::askUser</a></span>) is an <span class="tt">isError</span> result whose text is JSON: <span class="tt">{"question":
+  {"id", "code", "args", "answers", "suggested"?}, "message"}</span>. The caller calls the tool again with the answer in the argument <span class="tt">confirmationAnswers</span>, <span class="tt">{&lt;question id&gt;: &lt;answer&gt;}</span>, which every tool takes and may be given up front. Nothing waits for an answer.</li>
 <li><b>The connection</b> of an adapter made over a server is opened when the adapter is made and closed when it is destroyed, which releases its private instances. The server treats it like any other connection, so its changes reach every watching GUI. Over a transport, the connection is the transport's.</li>
 </ul>
 <p><span class="tt"><a class="el" href="#a0ab8a05cff6e0932efcfee2d27761211" title="Handles one JSON-RPC message.">handle</a></span> is called on the owner, <span class="tt"><a class="el" href="../../d5/de3/structmorph_1_1ui_1_1McpOptions.html#a488b2bff2f46ad0ac8931ea1933a8108" title="The owner handle&#39;s completions are delivered on: a serial executor that outlives the adapter and ever...">McpOptions::callbacks</a></span>, and its completion is delivered there. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a567945cf0d534f8d9c2698717c091035" name="a567945cf0d534f8d9c2698717c091035"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a567945cf0d534f8d9c2698717c091035">&#9670;&#160;</a></span>McpAdapter() <span class="overload">[1/2]</span></h2>
@@ -201,7 +203,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -247,7 +249,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -276,7 +278,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Closes the adapter's connection, if it opened one, and drops the timeouts still pending. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00151">151</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -307,7 +309,7 @@ Public Member Functions</h2></td></tr>
 <p>A callable that forgets the cached catalog and every cached model id, so the next call fetches the catalog and registers its instance again: what a transport's disconnect handler runs. </p>
 <p>It holds the adapter's state weakly, so calling it after the adapter is gone does nothing; a transport's handler outlives the adapter that borrows the transport. Callable from any thread. A reply to a request sent before the reset is not cached. </p><dl class="section return"><dt>Returns</dt><dd>The callable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00180">180</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -343,7 +345,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completes with the reply's JSON text, or with nothing for a notification. It never fails: a fault is answered as a JSON-RPC error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>

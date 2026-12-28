@@ -173,7 +173,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a9faca0d815b0a0a97ee953369dad2407"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes over what the source mounted before held; <span class="tt"><a class="el" href="#ab259067e035782ff5e5e965d77083d57" title="The description the rows follow: its key names a record&#39;s key, its columns are shown and edited,...">setDescription</a></span> drops what it no longer shows.  <br /></td></tr>
 <tr class="memitem:a5a17eb19b348151882a662672128842a" id="r_a5a17eb19b348151882a662672128842a"><td class="memItemLeft"><a id="a5a17eb19b348151882a662672128842a" name="a5a17eb19b348151882a662672128842a"></a>
 void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
-<tr class="memdesc:a5a17eb19b348151882a662672128842a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows are another instance's: every draft, mark, held cell and open editor goes, unsent. <br /></td></tr>
+<tr class="memdesc:a5a17eb19b348151882a662672128842a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows are another person's to read: every draft, mark, held cell and open editor goes, unsent. <br /></td></tr>
+<tr class="memitem:a0e5aa986a99b1fef2f9f4f17b3d0eb30" id="r_a0e5aa986a99b1fef2f9f4f17b3d0eb30"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">table::RowEditRequest</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0e5aa986a99b1fef2f9f4f17b3d0eb30">leaveRows</a> ()</td></tr>
+<tr class="memdesc:a0e5aa986a99b1fef2f9f4f17b3d0eb30"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows are another instance's, read by the same person: all goes as <span class="tt"><a class="el" href="#a5a17eb19b348151882a662672128842a" title="The rows are another person&#39;s to read: every draft, mark, held cell and open editor goes,...">forgetRows</a></span> lets it go, but the committed edits that wait behind an earlier one of their row are handed over.  <br /></td></tr>
 <tr class="memitem:af36ff7b78ce50e04785da7ca4333135a" id="r_af36ff7b78ce50e04785da7ca4333135a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af36ff7b78ce50e04785da7ca4333135a">moveKey</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;from, <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;destination)</td></tr>
 <tr class="memdesc:af36ff7b78ce50e04785da7ca4333135a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key changed: the rows, the drafts, the cells held for the row's request and the focus move what they hold by it.  <br /></td></tr>
 <tr class="memitem:a763254d93fa15c695be61a6569a5bdc3" id="r_a763254d93fa15c695be61a6569a5bdc3"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a763254d93fa15c695be61a6569a5bdc3">heldDraft</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const</td></tr>
@@ -570,6 +572,34 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a0e5aa986a99b1fef2f9f4f17b3d0eb30" name="a0e5aa986a99b1fef2f9f4f17b3d0eb30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0e5aa986a99b1fef2f9f4f17b3d0eb30">&#9670;&#160;</a></span>leaveRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">table::RowEditRequest</a> &gt; morph::ui::ModelGridSource::leaveRows </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The rows are another instance's, read by the same person: all goes as <span class="tt"><a class="el" href="#a5a17eb19b348151882a662672128842a" title="The rows are another person&#39;s to read: every draft, mark, held cell and open editor goes,...">forgetRows</a></span> lets it go, but the committed edits that wait behind an earlier one of their row are handed over. </p>
+<dl class="section return"><dt>Returns</dt><dd>The commits to send to the instance they were made on, one row's in order. </dd></dl>
+
+</div>
+</div>
 <a id="af36ff7b78ce50e04785da7ca4333135a" name="af36ff7b78ce50e04785da7ca4333135a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af36ff7b78ce50e04785da7ca4333135a">&#9670;&#160;</a></span>moveKey()</h2>
 
@@ -808,7 +838,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#aba74d748cea6a88b04027ac761caa1a6">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01261">1261</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01266">1266</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -974,7 +1004,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a967738abf9ecdef75f265fb983bc2448">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01287">1287</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01292">1292</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1525,7 +1555,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7080400d60aa9a5328e3bb45eaf6b34d">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01372">1372</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01377">1377</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1662,7 +1692,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a71867c6d424ee88f3fff4b8854e50a3b">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01390">1390</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01395">1395</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1699,7 +1729,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a0b3287541c7142f0f0f3c937e416b1ee">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01394">1394</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01399">1399</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1736,7 +1766,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a68712d154f813118b5867daf4c3c543a">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01398">1398</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01403">1403</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1804,7 +1834,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>A held cell's refusal when its row became read-only for no reason the cell can name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01407">1407</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01412">1412</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1830,7 +1860,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>The status line's refusal of typing on a cell not loaded yet. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01409">1409</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01414">1414</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1856,7 +1886,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>The status line's refusal of typing on a measure in a unit its field cannot hold. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01411">1411</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01416">1416</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1882,7 +1912,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>The status line's refusal of typing in a row another run is saving. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01413">1413</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01418">1418</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

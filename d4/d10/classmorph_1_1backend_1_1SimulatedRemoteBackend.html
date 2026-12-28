@@ -165,8 +165,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ac4b30b19f91a79a0b6cf640b6cc01165"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks the server for the live shared primary keys of <code class="param">typeId</code>.  <br /></td></tr>
 <tr class="memitem:ae05332b7c26d6617e468f1c750431404" id="r_ae05332b7c26d6617e468f1c750431404"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae05332b7c26d6617e468f1c750431404">deregisterModel</a> (::morph::exec::detail::ModelId mid) override</td></tr>
 <tr class="memdesc:ae05332b7c26d6617e468f1c750431404"><td class="mdescLeft">&#160;</td><td class="mdescRight">Deregisters the model on the server. Processed inline.  <br /></td></tr>
-<tr class="memitem:adcfb2aa99aecc7f5a0972f4794fd4ecd" id="r_adcfb2aa99aecc7f5a0972f4794fd4ecd"><td class="memItemLeft">::morph::wire::ProtocolNegotiationResult&#160;</td><td class="memItemRight"><a class="el" href="#adcfb2aa99aecc7f5a0972f4794fd4ecd">negotiateProtocolVersion</a> ()</td></tr>
-<tr class="memdesc:adcfb2aa99aecc7f5a0972f4794fd4ecd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sends a <span class="tt">"hello"</span> envelope to the server and classifies its reply.  <br /></td></tr>
+<tr class="memitem:ac6c2c59103917d754251e514dbbf62d1" id="r_ac6c2c59103917d754251e514dbbf62d1"><td class="memItemLeft">::morph::wire::ProtocolNegotiationResult&#160;</td><td class="memItemRight"><a class="el" href="#ac6c2c59103917d754251e514dbbf62d1">negotiateProtocolVersion</a> (const <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a> *release=nullptr)</td></tr>
+<tr class="memdesc:ac6c2c59103917d754251e514dbbf62d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sends a <span class="tt">"hello"</span> envelope to the server and classifies its reply.  <br /></td></tr>
 <tr class="memitem:a2910ac9542018e16c88c25e91ff1080a" id="r_a2910ac9542018e16c88c25e91ff1080a"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2910ac9542018e16c88c25e91ff1080a">fetchActionSchemas</a> (std::string typeId)</td></tr>
 <tr class="memdesc:a2910ac9542018e16c88c25e91ff1080a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches the server's <span class="tt">{actionType: schema}</span> document for <code class="param">typeId</code>.  <br /></td></tr>
 <tr class="memitem:af575c96f8350bdf7745cf45662314bc4" id="r_af575c96f8350bdf7745cf45662314bc4"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::shared_ptr&lt; void &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af575c96f8350bdf7745cf45662314bc4">execute</a> (::morph::exec::detail::ModelId mid, detail::ActionCall call, <a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> *cbExec) override</td></tr>
@@ -197,7 +197,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 <p>Its pending list and session belong to the caller's owner (<span class="tt"><a class="el" href="#a01b49f58989cb01a7093618dc9e7d577" title="Records the owner every verb is called from.">setOwner</a></span>) and are touched only there, without a lock; the server's reply callback touches only the completion it settles.</p>
 <p>A backend scoped to a connection also receives the server's events for it (<span class="tt"><a class="el" href="#afc930b32ca7c97e14a41bd9d78f39454" title="Installs the handler each server-initiated event is posted to. See IBackend::setEventHandler.">setEventHandler</a></span>): it registers a <span class="tt"><a class="el" href="../../dc/d5d/structmorph_1_1backend_1_1ConnectionWriter.html" title="A transport&#39;s outbound side of one connection, for what the server sends unasked: events.">ConnectionWriter</a></span> whose <span class="tt">write</span> hands each envelope to the handler, in the order the server posted them, with a <span class="tt">backlog</span> that always reads <span class="tt">0</span> &ndash; an in-process hand-off holds nothing back, so the server never withholds an event or owes a <span class="tt">resync</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04122">4122</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04168">4168</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a978cad0db6efd8ccd3f33c1bf15be188" name="a978cad0db6efd8ccd3f33c1bf15be188"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a978cad0db6efd8ccd3f33c1bf15be188">&#9670;&#160;</a></span>SimulatedRemoteBackend() <span class="overload">[1/2]</span></h2>
@@ -231,7 +231,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04139">4139</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04185">4185</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -278,7 +278,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04166">4166</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04212">4212</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -307,7 +307,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 
 <p>Stops delivering events: the server may still post to the connection, and those envelopes are dropped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04178">4178</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04224">4224</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -355,7 +355,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04198">4198</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04244">4244</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -407,7 +407,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04214">4214</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04260">4260</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +448,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A settled <span class="tt">Completion</span>: the bound id, or the server's refusal as a <span class="tt">std::runtime_error</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04242">4242</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04288">4288</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -483,7 +483,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04257">4257</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04303">4303</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -535,7 +535,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04266">4266</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04312">4312</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -577,7 +577,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04286">4286</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04332">4332</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -612,12 +612,12 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04325">4325</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04371">4371</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
-<a id="adcfb2aa99aecc7f5a0972f4794fd4ecd" name="adcfb2aa99aecc7f5a0972f4794fd4ecd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adcfb2aa99aecc7f5a0972f4794fd4ecd">&#9670;&#160;</a></span>negotiateProtocolVersion()</h2>
+<a id="ac6c2c59103917d754251e514dbbf62d1" name="ac6c2c59103917d754251e514dbbf62d1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac6c2c59103917d754251e514dbbf62d1">&#9670;&#160;</a></span>negotiateProtocolVersion()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -628,7 +628,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
         <tr>
           <td class="memname">::morph::wire::ProtocolNegotiationResult morph::backend::SimulatedRemoteBackend::negotiateProtocolVersion </td>
           <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramtype">const <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a> *</td>          <td class="paramname"><span class="paramname"><em>release</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -642,14 +642,21 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 <p>Sends a <span class="tt">"hello"</span> envelope to the server and classifies its reply. </p>
 <p>Processed inline on the calling thread via <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#abcdee5e1504ebcbef2415b029eec8818" title="Processes a control Envelope on the server strand and returns its reply, blocking the caller until it...">RemoteServer::handleInline</a></span>, same as <span class="tt"><a class="el" href="#ae2e0de3d0e1107efca7f5c86a8c4e295" title="Registers the model type on the server and returns its assigned id.">registerModel</a></span>/<span class="tt"><a class="el" href="#ae05332b7c26d6617e468f1c750431404" title="Deregisters the model on the server. Processed inline.">deregisterModel</a></span>. Intended to be called once, typically right after construction and before any <span class="tt"><a class="el" href="#ae2e0de3d0e1107efca7f5c86a8c4e295" title="Registers the model type on the server and returns its assigned id.">registerModel</a></span>/<span class="tt"><a class="el" href="#af575c96f8350bdf7745cf45662314bc4" title="Serialises the action, sends it to the server, and returns a Completion.">execute</a></span> call — nothing enforces that ordering.</p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Negotiated</span> if the server accepted <span class="tt">kProtocolVersion</span>; <span class="tt">LegacyPeer</span> if the server does not understand <span class="tt">"hello"</span> (an un-upgraded <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span>). </dd></dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">release</td><td>What the client states of its release and accepts of the server's; null for nothing. </td></tr>
+  </table>
+  </dd>
+</dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::runtime_error</td><td>if the server explicitly rejects the version (e.g. <span class="tt">"protocol version unsupported"</span>). </td></tr>
+    <tr><td class="paramname">morph::model::ActionRefusal</td><td>if the server refuses the client's release, which it then does for every later call too, or <code class="param">release</code> refuses the server's. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04344">4344</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04393">4393</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -677,7 +684,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 </div><div class="memdoc">
 
 <p>Fetches the server's <span class="tt">{actionType: schema}</span> document for <code class="param">typeId</code>. </p>
-<p>Sends a <span class="tt">"schemas"</span> envelope over the same synchronous control path as <span class="tt"><a class="el" href="#ae2e0de3d0e1107efca7f5c86a8c4e295" title="Registers the model type on the server and returns its assigned id.">registerModel</a></span>/<span class="tt"><a class="el" href="#adcfb2aa99aecc7f5a0972f4794fd4ecd" title="Sends a &quot;hello&quot; envelope to the server and classifies its reply.">negotiateProtocolVersion</a></span> (<span class="tt">handleInline</span>), carrying the current session so an authorizing server can refuse. Opt-in in the same sense <span class="tt"><a class="el" href="#adcfb2aa99aecc7f5a0972f4794fd4ecd" title="Sends a &quot;hello&quot; envelope to the server and classifies its reply.">negotiateProtocolVersion()</a></span> is: nothing calls it for you.</p>
+<p>Sends a <span class="tt">"schemas"</span> envelope over the same synchronous control path as <span class="tt"><a class="el" href="#ae2e0de3d0e1107efca7f5c86a8c4e295" title="Registers the model type on the server and returns its assigned id.">registerModel</a></span>/<span class="tt"><a class="el" href="#ac6c2c59103917d754251e514dbbf62d1" title="Sends a &quot;hello&quot; envelope to the server and classifies its reply.">negotiateProtocolVersion</a></span> (<span class="tt">handleInline</span>), carrying the current session so an authorizing server can refuse. Opt-in in the same sense <span class="tt"><a class="el" href="#ac6c2c59103917d754251e514dbbf62d1" title="Sends a &quot;hello&quot; envelope to the server and classifies its reply.">negotiateProtocolVersion()</a></span> is: nothing calls it for you.</p>
 <p>The document is what a client that is <b>not</b> linked against the model's C++ needs — each action's properties, <span class="tt">required</span> array, form metadata, and its <span class="tt">x-payloadFingerprint</span>/<span class="tt">x-payloadShape</span>. A client that <em>is</em> linked against it can compare that fingerprint against its own <span class="tt"><a class="el" href="../../dc/d50/payload__schema_8hpp.html#ac52e95bf399047c5d1266ca9a843250a" title="Returns A&#39;s payload fingerprint: &quot;&lt;scheme&gt;:&lt;16 hex digits&gt;&quot;.">morph::model::payloadFingerprint</a>&lt;A&gt;()</span> to detect a build skew.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -693,7 +700,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04367">4367</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04424">4424</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -741,7 +748,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completion that resolves with the deserialized result or an error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04389">4389</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04446">4446</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -784,7 +791,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 
 <p>Implements <a class="el" href="../../d8/df0/classmorph_1_1backend_1_1IEnvelopeTransport.html#a8673dbca04999ea369b2276f1bbda1d5">morph::backend::IEnvelopeTransport</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04431">4431</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04488">4488</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -813,7 +820,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
 
 <p>No-op — models live in <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span>, not locally. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04453">4453</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04510">4510</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -848,7 +855,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04457">4457</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04514">4514</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -888,7 +895,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04484">4484</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04541">4541</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -923,7 +930,7 @@ connection is gone" moment to hook here (the caller may want to keep the scope o
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04495">4495</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l04552">4552</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>

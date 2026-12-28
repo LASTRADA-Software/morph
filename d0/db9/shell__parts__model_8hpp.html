@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/db9/shell__
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
+<code>#include &quot;<a class="el" href="../../df/d7c/confirmation_8hpp_source.html">../core/confirmation.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../dd/d5f/signal_8hpp_source.html">../reactive/signal.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d6/da7/shell__parts_8hpp_source.html">shell_parts.hpp</a>&quot;</code><br />
@@ -158,6 +159,10 @@ Classes</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ad18b4f22945082014de9fcdc823d1cad" id="r_ad18b4f22945082014de9fcdc823d1cad"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad18b4f22945082014de9fcdc823d1cad">morph::ui::shellText</a> (std::string_view key, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
 <tr class="memdesc:ad18b4f22945082014de9fcdc823d1cad"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">morph.shell.*</span> text: the bundle's catalogue wins, then the built-in English or German.  <br /></td></tr>
+<tr class="memitem:aecb7dbbe47149b128e6d612cbcd5456b" id="r_aecb7dbbe47149b128e6d612cbcd5456b"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#aecb7dbbe47149b128e6d612cbcd5456b">morph::ui::questionText</a> (<a class="el" href="../../d0/d07/structmorph_1_1model_1_1Question.html">model::Question</a> const &amp;question, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
+<tr class="memdesc:aecb7dbbe47149b128e6d612cbcd5456b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The words of a question an action asks: the catalogue's message for its code, with its arguments, or a general sentence, logged, for a code the catalogue lacks.  <br /></td></tr>
+<tr class="memitem:aa5ad2eeb4441cf13aa764b22c740a246" id="r_aa5ad2eeb4441cf13aa764b22c740a246"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#aa5ad2eeb4441cf13aa764b22c740a246">morph::ui::answerText</a> (<a class="el" href="../../d0/d07/structmorph_1_1model_1_1Question.html">model::Question</a> const &amp;question, std::string_view answer, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
+<tr class="memdesc:aa5ad2eeb4441cf13aa764b22c740a246"><td class="mdescLeft">&#160;</td><td class="mdescRight">The caption of one answer: the catalogue's message for the code, <span class="tt">.answer.</span> and the answer, else a built-in word for <span class="tt">yes</span> and <span class="tt">no</span>, else the answer itself, logged.  <br /></td></tr>
 <tr class="memitem:af32cd0bf4ff49af39f0bb51a78a00410" id="r_af32cd0bf4ff49af39f0bb51a78a00410"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#af32cd0bf4ff49af39f0bb51a78a00410">morph::ui::shellMessage</a> (std::string_view key, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format, <a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;args)</td></tr>
 <tr class="memdesc:af32cd0bf4ff49af39f0bb51a78a00410"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">morph.shell.*</span> text with arguments: <span class="tt"><a class="el" href="#ad18b4f22945082014de9fcdc823d1cad" title="A morph.shell.* text: the bundle&#39;s catalogue wins, then the built-in English or German.">shellText</a></span>'s pattern read as a ui/1 message and formatted with <code class="param">args</code>, as a screen's message is; a pattern outside the subset is shown as written.  <br /></td></tr>
 <tr class="memitem:a056eb0ab534ab88f36f3846048988310" id="r_a056eb0ab534ab88f36f3846048988310"><td class="memItemLeft">MORPH_API <a class="el" href="../../d9/d1c/structmorph_1_1ui_1_1ShellLabels.html">ShellLabels</a>&#160;</td><td class="memItemRight"><a class="el" href="#a056eb0ab534ab88f36f3846048988310">morph::ui::shellLabels</a> (<a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
@@ -205,6 +210,90 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+</div>
+</div>
+<a id="aecb7dbbe47149b128e6d612cbcd5456b" name="aecb7dbbe47149b128e6d612cbcd5456b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aecb7dbbe47149b128e6d612cbcd5456b">&#9670;&#160;</a></span>questionText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::questionText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d07/structmorph_1_1model_1_1Question.html">model::Question</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>question</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>format</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The words of a question an action asks: the catalogue's message for its code, with its arguments, or a general sentence, logged, for a code the catalogue lacks. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">question</td><td>The question. </td></tr>
+    <tr><td class="paramname">format</td><td>The user's locale and catalogue. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+</div>
+</div>
+<a id="aa5ad2eeb4441cf13aa764b22c740a246" name="aa5ad2eeb4441cf13aa764b22c740a246"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5ad2eeb4441cf13aa764b22c740a246">&#9670;&#160;</a></span>answerText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::answerText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d07/structmorph_1_1model_1_1Question.html">model::Question</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>question</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>answer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>format</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The caption of one answer: the catalogue's message for the code, <span class="tt">.answer.</span> and the answer, else a built-in word for <span class="tt">yes</span> and <span class="tt">no</span>, else the answer itself, logged. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">question</td><td>The question. </td></tr>
+    <tr><td class="paramname">answer</td><td>One of its answers. </td></tr>
+    <tr><td class="paramname">format</td><td>The user's locale and catalogue. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The caption. </dd></dl>
 
 </div>
 </div>

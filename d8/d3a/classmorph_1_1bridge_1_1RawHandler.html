@@ -146,6 +146,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae60ed3c06a564c61f04503959f66cf07"><td class="mdescLeft">&#160;</td><td class="mdescRight">The instance's id on the active backend.  <br /></td></tr>
 <tr class="memitem:a0f82f000b47a5cadcba37871defef907" id="r_a0f82f000b47a5cadcba37871defef907"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0f82f000b47a5cadcba37871defef907">execute</a> (std::string actionId, std::string bodyJson, ::core::async::StopToken stop)</td></tr>
 <tr class="memdesc:a0f82f000b47a5cadcba37871defef907"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a0acdaa306e23053a99bcd08b7366cede" title="Dispatches the action registered as actionId with bodyJson.">execute</a></span>, cancellable through <code class="param">stop</code>.  <br /></td></tr>
+<tr class="memitem:a22cfbcf5721fe9e9dc18976a1f0cbe43" id="r_a22cfbcf5721fe9e9dc18976a1f0cbe43"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a22cfbcf5721fe9e9dc18976a1f0cbe43">executeWithAnswers</a> (std::string actionId, std::string bodyJson, ::morph::session::Answers answers, ::core::async::StopToken stop)</td></tr>
+<tr class="memdesc:a22cfbcf5721fe9e9dc18976a1f0cbe43"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a0acdaa306e23053a99bcd08b7366cede" title="Dispatches the action registered as actionId with bodyJson.">execute</a></span> with answers to the questions the action may ask, cancellable through <code class="param">stop</code>.  <br /></td></tr>
 <tr class="memitem:a4c0ea0533a042f2dbbdde8ce062f2386" id="r_a4c0ea0533a042f2dbbdde8ce062f2386"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4c0ea0533a042f2dbbdde8ce062f2386">executeOn</a> (std::string instanceKey, std::string actionId, std::string bodyJson)</td></tr>
 <tr class="memdesc:a4c0ea0533a042f2dbbdde8ce062f2386"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a0acdaa306e23053a99bcd08b7366cede" title="Dispatches the action registered as actionId with bodyJson.">execute</a></span> on the instance for <code class="param">instanceKey</code>, attaching this shared handler to it first; see <span class="tt"><a class="el" href="../../d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a7316cf1ab945cb2ecf680d06964126f3" title="executeRaw on the instance for instanceKey: attaches the shared binding to it first when it holds ano...">Bridge::executeRawOn</a></span>.  <br /></td></tr>
 <tr class="memitem:af55f2cc230ced738b90d0f9eace1f3d0" id="r_af55f2cc230ced738b90d0f9eace1f3d0"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af55f2cc230ced738b90d0f9eace1f3d0">attach</a> (std::string instanceKey)</td></tr>
@@ -161,7 +163,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>A handler for a model known only by its registered type id. </p>
 <p>What a client compiled without the model's C++ type holds: binds through <span class="tt"><a class="el" href="../../d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a25e9a30690f6d5cbbbe78c216355c3e5" title="Binds the model registered as typeId, for a caller compiled without the model&#39;s type.">Bridge::bindByType</a></span> on construction, dispatches through <span class="tt"><a class="el" href="../../d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a98b8ef145e90f38adfa9a72ff30df0a5" title="Dispatches the action registered as actionId with a JSON body through binding, and resolves with the ...">Bridge::executeRaw</a></span>, and deregisters on destruction — on the owner, with every guarantee a <span class="tt"><a class="el" href="../../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html" title="RAII wrapper that binds a single model type to a Bridge.">BridgeHandler</a></span> has. Non-copyable and non-movable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03271">3271</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03355">3355</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="afa6709b1a4dc979f1191219a5929e2d5" name="afa6709b1a4dc979f1191219a5929e2d5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afa6709b1a4dc979f1191219a5929e2d5">&#9670;&#160;</a></span>RawHandler()</h2>
@@ -224,7 +226,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03287">3287</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03371">3371</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +256,7 @@ Public Member Functions</h2></td></tr>
 <p>Deregisters the binding, on the owner. </p>
 <p>Every call still held for a bind in flight is rejected with <span class="tt">HandlerDestroyedError</span>. Destroyed after its bridge — still on the owner — it finds the bridge's token expired and deregisters nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03300">3300</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03384">3384</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -296,7 +298,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completion resolving with the reply's JSON text; rejected with <span class="tt">BridgeDestroyedError</span>, without touching the bridge, when the bridge has been destroyed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03318">3318</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03402">3402</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -326,7 +328,7 @@ Public Member Functions</h2></td></tr>
 <p>The instance's id on the active backend. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; <span class="tt">0</span> while the bind has not settled. A point-in-time read, safe from any thread. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03327">3327</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03411">3411</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +375,60 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completion resolving with the reply's JSON text, or rejected with <span class="tt">core::async::OperationCancelled</span>, or with <span class="tt">BridgeDestroyedError</span> when the bridge has been destroyed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03336">3336</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03420">3420</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a22cfbcf5721fe9e9dc18976a1f0cbe43" name="a22cfbcf5721fe9e9dc18976a1f0cbe43"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a22cfbcf5721fe9e9dc18976a1f0cbe43">&#9670;&#160;</a></span>executeWithAnswers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::string &gt; morph::bridge::RawHandler::executeWithAnswers </td>
+          <td>(</td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>actionId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>bodyJson</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">::morph::session::Answers</td>          <td class="paramname"><span class="paramname"><em>answers</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">::core::async::StopToken</td>          <td class="paramname"><span class="paramname"><em>stop</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p><span class="tt"><a class="el" href="#a0acdaa306e23053a99bcd08b7366cede" title="Dispatches the action registered as actionId with bodyJson.">execute</a></span> with answers to the questions the action may ask, cancellable through <code class="param">stop</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">actionId</td><td>The action's registered type id. </td></tr>
+    <tr><td class="paramname">bodyJson</td><td>The action's JSON body. </td></tr>
+    <tr><td class="paramname">answers</td><td>The answers, by question id (<span class="tt"><a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html#adb5f65456f3d06517cccd79afbe2e99c" title="The answers this call gives to the questions its earlier attempts asked; absent for a call that answe...">session::Context::answers</a></span>). </td></tr>
+    <tr><td class="paramname">stop</td><td>The caller's cancel; a token that can never be stopped for none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>As <span class="tt"><a class="el" href="#a0acdaa306e23053a99bcd08b7366cede" title="Dispatches the action registered as actionId with bodyJson.">execute</a></span>; rejected with <span class="tt"><a class="el" href="../../db/d80/classmorph_1_1model_1_1ConfirmationRequired.html" title="The refusal an unanswered Question is: a client that does not know confirmations shows it as any othe...">model::ConfirmationRequired</a></span> for a question not answered. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03434">3434</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -427,7 +482,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03357">3357</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03462">3462</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -469,7 +524,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03374">3374</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03479">3479</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -499,7 +554,7 @@ Public Member Functions</h2></td></tr>
 <p>This handler's current instance key. </p>
 <dl class="section return"><dt>Returns</dt><dd>The attached key, or empty before the first attach settles. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03378">3378</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03483">3483</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -529,7 +584,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the handler holds a live instance now. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when bound. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03382">3382</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03487">3487</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>
@@ -559,7 +614,7 @@ Public Member Functions</h2></td></tr>
 <p>The model's registered type id. </p>
 <dl class="section return"><dt>Returns</dt><dd>The id given at construction. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03386">3386</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/d1e/bridge_8hpp_source.html#l03491">3491</a> of file <a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a>.</p>
 
 </div>
 </div>

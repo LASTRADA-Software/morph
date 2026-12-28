@@ -35,6 +35,7 @@ var hierarchy =
     [ "morph::backend::LimitPolicy", "de/dc7/structmorph_1_1backend_1_1LimitPolicy.html", null ],
     [ "morph::backend::RemoteServer", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html", null ],
     [ "morph::backend::ServerConfig", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html", null ],
+    [ "morph::Boxed&lt; T &gt;", "d7/dec/classmorph_1_1Boxed.html", null ],
     [ "morph::bridge::ActionExecuteRegistry", "db/dd1/classmorph_1_1bridge_1_1ActionExecuteRegistry.html", null ],
     [ "morph::bridge::AllowShared", "dd/dfb/structmorph_1_1bridge_1_1AllowShared.html", null ],
     [ "morph::bridge::Bridge", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html", null ],
@@ -185,6 +186,7 @@ var hierarchy =
       [ "morph::journal::InMemoryActionLog", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html", null ],
       [ "morph::journal::SessionLog", "da/d23/classmorph_1_1journal_1_1SessionLog.html", null ]
     ] ],
+    [ "morph::journal::LogAnswer", "d7/d8c/structmorph_1_1journal_1_1LogAnswer.html", null ],
     [ "morph::journal::LogEntry", "de/d2a/structmorph_1_1journal_1_1LogEntry.html", null ],
     [ "morph::journal::OutboxRelay", "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html", null ],
     [ "morph::journal::OutboxRelayResult", "d8/da5/structmorph_1_1journal_1_1OutboxRelayResult.html", null ],
@@ -216,6 +218,7 @@ var hierarchy =
     [ "morph::model::PayloadShapeTag&lt; morph::time::Timestamp &gt;", "db/d1e/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1Timestamp_01_4.html", null ],
     [ "morph::model::PayloadShapeTag&lt; morph::units::Quantity&lt; U, Dec &gt; &gt;", "d8/dba/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1units_1_1Quantity_3_01U_00_01Dec_01_4_01_4.html", null ],
     [ "morph::model::PayloadShapeTag&lt; morph::util::Tagged&lt; T, Tag &gt; &gt;", "d2/d0d/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1util_1_1Tagged_3_01T_00_01Tag_01_4_01_4.html", null ],
+    [ "morph::model::Question", "d0/d07/structmorph_1_1model_1_1Question.html", null ],
     [ "morph::model::RefusalArg", "d0/d20/structmorph_1_1model_1_1RefusalArg.html", null ],
     [ "morph::net::SocketBackendConfig", "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html", null ],
     [ "morph::net::SocketServer", "dc/d9a/classmorph_1_1net_1_1SocketServer.html", null ],
@@ -389,6 +392,11 @@ var hierarchy =
     [ "morph::record::keyless", "d8/dd2/structmorph_1_1record_1_1keyless.html", null ],
     [ "morph::record::privateKeys", "d5/dd1/structmorph_1_1record_1_1privateKeys.html", null ],
     [ "morph::record::RecordInfo", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html", null ],
+    [ "morph::release::Agreement", "da/d92/structmorph_1_1release_1_1Agreement.html", null ],
+    [ "morph::release::Peer", "da/da7/structmorph_1_1release_1_1Peer.html", null ],
+    [ "morph::release::Policy", "df/dfb/classmorph_1_1release_1_1Policy.html", null ],
+    [ "morph::release::Release", "d1/d67/structmorph_1_1release_1_1Release.html", null ],
+    [ "morph::release::Version", "db/db2/structmorph_1_1release_1_1Version.html", null ],
     [ "morph::render::detail::CodePoint", "db/dc5/structmorph_1_1render_1_1detail_1_1CodePoint.html", null ],
     [ "morph::render::detail::DigitMatch", "d7/d80/structmorph_1_1render_1_1detail_1_1DigitMatch.html", null ],
     [ "morph::render::detail::SignMatch", "d0/d95/structmorph_1_1render_1_1detail_1_1SignMatch.html", null ],
@@ -1020,6 +1028,7 @@ var hierarchy =
     [ "morph::ui::Dialog", "d2/dc0/structmorph_1_1ui_1_1Dialog.html", null ],
     [ "morph::ui::Dispatcher", "d5/d80/classmorph_1_1ui_1_1Dispatcher.html", [
       [ "morph::ui::BridgeDispatcher", "db/d70/classmorph_1_1ui_1_1BridgeDispatcher.html", null ],
+      [ "morph::ui::ConfirmingDispatcher", "d9/d7d/classmorph_1_1ui_1_1ConfirmingDispatcher.html", null ],
       [ "morph::ui::QueueingDispatcher", "de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html", null ]
     ] ],
     [ "morph::ui::DisplayUnits", "de/dfd/structmorph_1_1ui_1_1DisplayUnits.html", null ],
@@ -1283,6 +1292,7 @@ var hierarchy =
     [ "morph::ui::ShellChoiceView", "dc/d36/structmorph_1_1ui_1_1ShellChoiceView.html", null ],
     [ "morph::ui::ShellContextView", "dc/df6/structmorph_1_1ui_1_1ShellContextView.html", null ],
     [ "morph::ui::ShellFrame", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html", null ],
+    [ "morph::ui::ShellFrame::Choice", "d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html", null ],
     [ "morph::ui::ShellFrameOptions", "da/d44/structmorph_1_1ui_1_1ShellFrameOptions.html", null ],
     [ "morph::ui::ShellHelpView", "dd/dc3/structmorph_1_1ui_1_1ShellHelpView.html", null ],
     [ "morph::ui::ShellHitView", "d6/dc7/structmorph_1_1ui_1_1ShellHitView.html", null ],
@@ -1728,6 +1738,7 @@ var hierarchy =
     [ "morph::wire::HelloOffer", "d7/d9d/structmorph_1_1wire_1_1HelloOffer.html", null ],
     [ "morph::wire::InstanceTopic", "d7/d27/structmorph_1_1wire_1_1InstanceTopic.html", null ],
     [ "morph::wire::ProtocolRange", "da/d37/structmorph_1_1wire_1_1ProtocolRange.html", null ],
+    [ "morph::wire::QuestionBody", "d8/d3b/structmorph_1_1wire_1_1QuestionBody.html", null ],
     [ "morph::wire::RefusalBody", "d0/d50/structmorph_1_1wire_1_1RefusalBody.html", null ],
     [ "morph::wire::WatchBody", "d6/d4f/structmorph_1_1wire_1_1WatchBody.html", null ],
     [ "morph::wire::WatchReply", "dd/da3/structmorph_1_1wire_1_1WatchReply.html", null ],
@@ -1760,7 +1771,8 @@ var hierarchy =
         [ "morph::journal::UnroutedEventError", "d4/d37/structmorph_1_1journal_1_1UnroutedEventError.html", null ],
         [ "morph::model::ActionRecordingError", "d5/db1/classmorph_1_1model_1_1ActionRecordingError.html", null ],
         [ "morph::model::ActionRefusal", "d1/d95/classmorph_1_1model_1_1ActionRefusal.html", [
-          [ "morph::forms::DefinitionValuesRefusal", "d2/d4a/classmorph_1_1forms_1_1DefinitionValuesRefusal.html", null ]
+          [ "morph::forms::DefinitionValuesRefusal", "d2/d4a/classmorph_1_1forms_1_1DefinitionValuesRefusal.html", null ],
+          [ "morph::model::ConfirmationRequired", "db/d80/classmorph_1_1model_1_1ConfirmationRequired.html", null ]
         ] ],
         [ "morph::model::ValidationError", "d7/d1a/structmorph_1_1model_1_1ValidationError.html", null ],
         [ "morph::offline::FileOfflineQueueError", "d6/d90/structmorph_1_1offline_1_1FileOfflineQueueError.html", null ],

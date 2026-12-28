@@ -13,8 +13,9 @@ var searchData=
   ['rowlocation_10',['RowLocation',['../df/dca/table__rows_8hpp.html#a52be99d61317248cd324f2649b5f021d',1,'morph::ui']]],
   ['rowsbykey_11',['RowsByKey',['../db/d42/interpreter_8hpp.html#afcb4d5d0f21900606ab6bd8ee90a3bc7',1,'morph::ui::detail']]],
   ['rowscope_12',['RowScope',['../d1/dc0/author_8hpp.html#a73dab3b298ac24cc4d941e424f32a13e',1,'morph::ui::author']]],
-  ['rulelookup_13',['RuleLookup',['../d8/d26/rules_8hpp.html#a00a263797fc94376eef488ad7cd8e07d',1,'morph::forms']]],
-  ['run_14',['Run',['../d3/d3a/classmorph_1_1reactive_1_1Mutation.html#a6b690a952ea65c66084945ebdc44d678',1,'morph::reactive::Mutation']]],
-  ['rundone_15',['RunDone',['../db/d42/interpreter_8hpp.html#adb1bad3b6835a38393f5c80badce05e4',1,'morph::ui::detail']]],
-  ['runs_16',['Runs',['../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a1f75f5acff1a1b60da9ece1143d7f3dc',1,'morph::ui::SummaryRows']]]
+  ['rule_13',['Rule',['../df/dfb/classmorph_1_1release_1_1Policy.html#a07ffda1d89f8cb45081c09cd57dc1abd',1,'morph::release::Policy']]],
+  ['rulelookup_14',['RuleLookup',['../d8/d26/rules_8hpp.html#a00a263797fc94376eef488ad7cd8e07d',1,'morph::forms']]],
+  ['run_15',['Run',['../d3/d3a/classmorph_1_1reactive_1_1Mutation.html#a6b690a952ea65c66084945ebdc44d678',1,'morph::reactive::Mutation']]],
+  ['rundone_16',['RunDone',['../db/d42/interpreter_8hpp.html#adb1bad3b6835a38393f5c80badce05e4',1,'morph::ui::detail']]],
+  ['runs_17',['Runs',['../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a1f75f5acff1a1b60da9ece1143d7f3dc',1,'morph::ui::SummaryRows']]]
 ];

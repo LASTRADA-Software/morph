@@ -155,6 +155,8 @@ Public Member Functions</h2></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1client_1_1Source"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html">morph::client::Source</a></td></tr>
 <tr class="memitem:aeaad7b8aa88ec5a86900439317634ec1 pub_methods_classmorph_1_1client_1_1Source" id="r_aeaad7b8aa88ec5a86900439317634ec1"><td class="memItemLeft"><a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html">ui::Dispatcher</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aeaad7b8aa88ec5a86900439317634ec1">dispatcher</a> ()</td></tr>
 <tr class="memdesc:aeaad7b8aa88ec5a86900439317634ec1 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the screens' model calls go.  <br /></td></tr>
+<tr class="memitem:a855996806d7a404113966dd0326a2466 pub_methods_classmorph_1_1client_1_1Source" id="r_a855996806d7a404113966dd0326a2466"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a855996806d7a404113966dd0326a2466">setAsker</a> (<a class="el" href="../../dd/d22/confirmed__call_8hpp.html#a182ffb61e5a367182d2b54a09fe56d6c">model::Asker</a> ask)</td></tr>
+<tr class="memdesc:a855996806d7a404113966dd0326a2466 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets who answers the questions actions ask (<span class="tt">docs/spec/core/confirmations.md</span>). Without one a question fails its call. Kept when the source is opened again.  <br /></td></tr>
 <tr class="memitem:a17c87909fe618d9da58a62a0d876e194 pub_methods_classmorph_1_1client_1_1Source" id="r_a17c87909fe618d9da58a62a0d876e194"><td class="memItemLeft"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">ui::Catalog</a>&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a17c87909fe618d9da58a62a0d876e194">catalog</a> () const</td></tr>
 <tr class="memdesc:a17c87909fe618d9da58a62a0d876e194 pub_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The catalog facts the screens load with.  <br /></td></tr>
 <tr class="memitem:a64e644faf02bfc4007ca5af0e4f581c0 pub_methods_classmorph_1_1client_1_1Source" id="r_a64e644faf02bfc4007ca5af0e4f581c0"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a64e644faf02bfc4007ca5af0e4f581c0">screens</a> () const</td></tr>
@@ -236,13 +238,15 @@ Protected Member Functions</h2></td></tr>
 <tr class="inherit_header pro_methods_classmorph_1_1client_1_1Source"><td colspan="2">Protected Member Functions inherited from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html">morph::client::Source</a></td></tr>
 <tr class="memitem:ad3bb5c6c2cde64c02ad53f8419053b94 pro_methods_classmorph_1_1client_1_1Source" id="r_ad3bb5c6c2cde64c02ad53f8419053b94"><td class="memItemLeft">virtual std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94">openTimeout</a> () const</td></tr>
 <tr class="memdesc:ad3bb5c6c2cde64c02ad53f8419053b94 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> waits for the bundle before it reports the source unreachable; zero waits forever.  <br /></td></tr>
+<tr class="memitem:a86a609736434a50b9e0a4a7e9fd328b3 pro_methods_classmorph_1_1client_1_1Source" id="r_a86a609736434a50b9e0a4a7e9fd328b3"><td class="memItemLeft">virtual std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a86a609736434a50b9e0a4a7e9fd328b3">release</a> () const</td></tr>
+<tr class="memdesc:a86a609736434a50b9e0a4a7e9fd328b3 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release the source's <span class="tt">ui-hello</span> states, and the server releases it accepts.  <br /></td></tr>
 <tr class="memitem:aee106a1d7f7ead87856a069230c540c1 pro_methods_classmorph_1_1client_1_1Source" id="r_aee106a1d7f7ead87856a069230c540c1"><td class="memItemLeft"><a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">session::Context</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#aee106a1d7f7ead87856a069230c540c1">requestSession</a> () noexcept</td></tr>
 <tr class="memdesc:aee106a1d7f7ead87856a069230c540c1 pro_methods_classmorph_1_1client_1_1Source"><td class="mdescLeft">&#160;</td><td class="mdescRight">The session every request carries, for a source to fill before <span class="tt"><a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> sends anything.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Runs a linked application in-process (<span class="tt">--app</span>): its models over a <span class="tt">LocalBackend</span>, its bundle answered by a <span class="tt">UiService</span> in the same process, and verified by the same client as a remote one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00447">447</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a8003247c8b5ab052230f076a64aa036c" name="a8003247c8b5ab052230f076a64aa036c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8003247c8b5ab052230f076a64aa036c">&#9670;&#160;</a></span>LocalSource()</h2>
@@ -303,7 +307,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a9f0ce0ddf01e5b94ab9b6d73f37992fa">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00439">439</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00461">461</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -335,7 +339,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a5ad2a981175d1953d0e1f85981fe6a3b">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00465">465</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +476,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d3/de2/classmorph_1_1client_1_1Source.html#a3fd9db3c231dec6de9159814b633b3a9">morph::client::Source</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00472">472</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

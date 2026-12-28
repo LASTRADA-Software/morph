@@ -146,6 +146,8 @@ Classes</h2></td></tr>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:aeaad7b8aa88ec5a86900439317634ec1" id="r_aeaad7b8aa88ec5a86900439317634ec1"><td class="memItemLeft"><a class="el" href="../../d5/d80/classmorph_1_1ui_1_1Dispatcher.html">ui::Dispatcher</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aeaad7b8aa88ec5a86900439317634ec1">dispatcher</a> ()</td></tr>
 <tr class="memdesc:aeaad7b8aa88ec5a86900439317634ec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the screens' model calls go.  <br /></td></tr>
+<tr class="memitem:a855996806d7a404113966dd0326a2466" id="r_a855996806d7a404113966dd0326a2466"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a855996806d7a404113966dd0326a2466">setAsker</a> (<a class="el" href="../../dd/d22/confirmed__call_8hpp.html#a182ffb61e5a367182d2b54a09fe56d6c">model::Asker</a> ask)</td></tr>
+<tr class="memdesc:a855996806d7a404113966dd0326a2466"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets who answers the questions actions ask (<span class="tt">docs/spec/core/confirmations.md</span>). Without one a question fails its call. Kept when the source is opened again.  <br /></td></tr>
 <tr class="memitem:a17c87909fe618d9da58a62a0d876e194" id="r_a17c87909fe618d9da58a62a0d876e194"><td class="memItemLeft"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html">ui::Catalog</a>&#160;</td><td class="memItemRight"><a class="el" href="#a17c87909fe618d9da58a62a0d876e194">catalog</a> () const</td></tr>
 <tr class="memdesc:a17c87909fe618d9da58a62a0d876e194"><td class="mdescLeft">&#160;</td><td class="mdescRight">The catalog facts the screens load with.  <br /></td></tr>
 <tr class="memitem:a64e644faf02bfc4007ca5af0e4f581c0" id="r_a64e644faf02bfc4007ca5af0e4f581c0"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a64e644faf02bfc4007ca5af0e4f581c0">screens</a> () const</td></tr>
@@ -224,6 +226,8 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:a76915c4423587ca6cd84cf21a4942132"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the transport on <code class="param">context</code>.  <br /></td></tr>
 <tr class="memitem:ad3bb5c6c2cde64c02ad53f8419053b94" id="r_ad3bb5c6c2cde64c02ad53f8419053b94"><td class="memItemLeft">virtual std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#ad3bb5c6c2cde64c02ad53f8419053b94">openTimeout</a> () const</td></tr>
 <tr class="memdesc:ad3bb5c6c2cde64c02ad53f8419053b94"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long <span class="tt"><a class="el" href="#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> waits for the bundle before it reports the source unreachable; zero waits forever.  <br /></td></tr>
+<tr class="memitem:a86a609736434a50b9e0a4a7e9fd328b3" id="r_a86a609736434a50b9e0a4a7e9fd328b3"><td class="memItemLeft">virtual std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a86a609736434a50b9e0a4a7e9fd328b3">release</a> () const</td></tr>
+<tr class="memdesc:a86a609736434a50b9e0a4a7e9fd328b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release the source's <span class="tt">ui-hello</span> states, and the server releases it accepts.  <br /></td></tr>
 <tr class="memitem:a6b99b2252ecadba9625d839e597810a2" id="r_a6b99b2252ecadba9625d839e597810a2"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a6b99b2252ecadba9625d839e597810a2">disconnect</a> ()</td></tr>
 <tr class="memdesc:a6b99b2252ecadba9625d839e597810a2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases what <span class="tt"><a class="el" href="#a76915c4423587ca6cd84cf21a4942132" title="Makes the transport on context.">connect</a></span> made beside the backend; called by <span class="tt"><a class="el" href="#aafe1e52304476a80028d428748b3344a" title="Drops a ready not yet delivered and releases the bridge, the transport and the bundle.">close</a></span>, after the bridge is gone.  <br /></td></tr>
 <tr class="memitem:a0c8605af199f47ed7e31f89ca07c28e4" id="r_a0c8605af199f47ed7e31f89ca07c28e4"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a0c8605af199f47ed7e31f89ca07c28e4">fetchSchemas</a> (std::string const &amp;modelType, std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt; done)</td></tr>
@@ -237,7 +241,7 @@ Protected Member Functions</h2></td></tr>
 <div class="textblock"><p>An <span class="tt">AppSource</span> that also hands the shell what it mounts screens with, once it delivered a bundle. </p>
 <p>Opened, it holds a bridge over its backend, owned by the context's executor, and the verified bundle with its catalog. Everything it hands out is valid from a successful <span class="tt">ready</span> until <span class="tt"><a class="el" href="#aafe1e52304476a80028d428748b3344a" title="Drops a ready not yet delivered and releases the bridge, the transport and the bundle.">close</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aeaad7b8aa88ec5a86900439317634ec1" name="aeaad7b8aa88ec5a86900439317634ec1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aeaad7b8aa88ec5a86900439317634ec1">&#9670;&#160;</a></span>dispatcher()</h2>
@@ -267,6 +271,31 @@ Protected Member Functions</h2></td></tr>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
     <tr><td class="paramname">std::logic_error</td><td>before a bundle was delivered. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a855996806d7a404113966dd0326a2466" name="a855996806d7a404113966dd0326a2466"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a855996806d7a404113966dd0326a2466">&#9670;&#160;</a></span>setAsker()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::client::Source::setAsker </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d22/confirmed__call_8hpp.html#a182ffb61e5a367182d2b54a09fe56d6c">model::Asker</a></td>          <td class="paramname"><span class="paramname"><em>ask</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets who answers the questions actions ask (<span class="tt">docs/spec/core/confirmations.md</span>). Without one a question fails its call. Kept when the source is opened again. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ask</td><td>Asks a question, on the owner; empty for none. </td></tr>
   </table>
   </dd>
 </dl>
@@ -616,7 +645,7 @@ Protected Member Functions</h2></td></tr>
 <p>The bundle the catalog currently lists. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; null before a bundle was delivered. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00162">162</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -674,7 +703,7 @@ Protected Member Functions</h2></td></tr>
 <p>The texts the server sent (<span class="tt">ui-texts</span>) for the locale <span class="tt"><a class="el" href="#ac3d1426f93f2c065a9a83eb82739d450" title="The locale the source asks the server&#39;s texts in: the session&#39;s, or en, the locale a session starts i...">textsLocale</a></span> names, as one catalogue, which a shell reads before the bundle's own (<span class="tt">layeredProvider</span>). </p>
 <dl class="section return"><dt>Returns</dt><dd>They; empty before any arrived, or when the server serves none. Their <span class="tt">problems()</span> hold why the last request was refused, when it was refused for any reason but <span class="tt">kNoTextsReason</span> or a server that does not know the kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -762,7 +791,7 @@ Protected Member Functions</h2></td></tr>
 <p>The catalog for the current principal: its entries, what the principal may run, and the facts. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; null before a bundle was delivered. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00192">192</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -792,7 +821,7 @@ Protected Member Functions</h2></td></tr>
 <p>The <span class="tt">schemas</span> document of every model the catalog names, by model type, or why it did not arrive: what the explorer lists each model's actions from. </p>
 <dl class="section return"><dt>Returns</dt><dd>Them; empty before a bundle was delivered. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00199">199</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -822,7 +851,7 @@ Protected Member Functions</h2></td></tr>
 <p>The principal the source's session carries now. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty for none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -940,7 +969,7 @@ Protected Member Functions</h2></td></tr>
 <p>How many connections there have been. A listener that finds the count unchanged was called because the handshake of the same connection was accepted at last, so nothing that runs on it has ended. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -970,7 +999,7 @@ Protected Member Functions</h2></td></tr>
 <p>Whether the source's transport is connected now: false from the moment the transport drops until it connects again. An in-process source has no transport to lose and stays true. </p>
 <dl class="section return"><dt>Returns</dt><dd>The state. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00224">224</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1027,7 +1056,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html#a269e1ddb653265e435e2d999c9e0683b">morph::client::LocalSource</a>, and <a class="el" href="../../d2/d13/classmorph_1_1client_1_1RemoteSource.html#a0a9a81c60c8d4e6f4d3afa276860a56d">morph::client::RemoteSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00239">239</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1110,7 +1139,7 @@ Protected Member Functions</h2></td></tr>
 <p>The exchange the UI service is reached by, which a client's other services share. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty before the source opened. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1140,7 +1169,7 @@ Protected Member Functions</h2></td></tr>
 <p>The session every call carries now, which a sign-in replaces. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1172,7 +1201,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html#a186bfa54800603e503af579499bd026f">morph::client::LocalSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1240,7 +1269,37 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d2/d13/classmorph_1_1client_1_1RemoteSource.html#aaf58b97837f7d5217dda96ae7d16e7dc">morph::client::RemoteSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00280">280</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a86a609736434a50b9e0a4a7e9fd328b3" name="a86a609736434a50b9e0a4a7e9fd328b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a86a609736434a50b9e0a4a7e9fd328b3">&#9670;&#160;</a></span>release()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; const  &amp; morph::client::Source::release </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The application release the source's <span class="tt">ui-hello</span> states, and the server releases it accepts. </p>
+<dl class="section return"><dt>Returns</dt><dd>It; none by default. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d2/d13/classmorph_1_1client_1_1RemoteSource.html#aa8103f5a3ca1f41f6f1b347c3ca77ba4">morph::client::RemoteSource</a>.</p>
 
 </div>
 </div>
@@ -1271,7 +1330,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html#aecef09617452f1b38080912d72268f25">morph::client::LocalSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00293">293</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1343,7 +1402,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html#ab35489ed02a5abb35ac6191bf048618c">morph::client::LocalSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00306">306</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -1373,7 +1432,7 @@ Protected Member Functions</h2></td></tr>
 <p>The session every request carries, for a source to fill before <span class="tt"><a class="el" href="#a9d81d8a1c64187d1be0b70aafc11011c" title="Opens the source: the transport, the bridge and the bundle, verified.">open</a></span> sends anything. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00310">310</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

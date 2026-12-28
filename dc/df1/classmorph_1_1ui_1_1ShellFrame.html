@@ -126,6 +126,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dc/df1/classmo
 
 <p><code>#include &lt;<a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:Choice" id="r_Choice"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html">Choice</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One answer of a <span class="tt"><a class="el" href="#a37f1640f5e54f1b3aa52512ede88096f" title="Asks a question with any number of answers in the dialog confirm asks in, after the questions already...">choose</a></span> question.  <a href="../../d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a8e5ef822f08f6b883b6c7007482e1bef" id="r_a8e5ef822f08f6b883b6c7007482e1bef"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a8e5ef822f08f6b883b6c7007482e1bef">ShellFrame</a> (<a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html">IViewBackend</a> &amp;backend, <a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent, <a class="el" href="../../da/d44/structmorph_1_1ui_1_1ShellFrameOptions.html">ShellFrameOptions</a> options)</td></tr>
@@ -201,6 +206,11 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <tr class="memdesc:ad93e706a7f912d90cc912e6f3561772d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The texts the frame wrote for the navigation menu, so the client can name the module rows with the same words.  <br /></td></tr>
 <tr class="memitem:aec9dc6d7031f47a392e3ddafe656f988" id="r_aec9dc6d7031f47a392e3ddafe656f988"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aec9dc6d7031f47a392e3ddafe656f988">confirm</a> (std::string_view message, std::string_view yes, std::string_view noLabel, std::function&lt; void(bool)&gt; done)</td></tr>
 <tr class="memdesc:aec9dc6d7031f47a392e3ddafe656f988"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks a yes-or-no question in a dialog over the frame and calls <code class="param">done</code> with the answer, once. Escape and the cancel button answer no.  <br /></td></tr>
+<tr class="memitem:a37f1640f5e54f1b3aa52512ede88096f" id="r_a37f1640f5e54f1b3aa52512ede88096f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a37f1640f5e54f1b3aa52512ede88096f">choose</a> (std::string_view message, std::vector&lt; <a class="el" href="../../d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html">Choice</a> &gt; choices, std::function&lt; void(std::optional&lt; std::size_t &gt;)&gt; done)</td></tr>
+<tr class="memdesc:a37f1640f5e54f1b3aa52512ede88096f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks a question with any number of answers in the dialog <span class="tt"><a class="el" href="#aec9dc6d7031f47a392e3ddafe656f988" title="Asks a yes-or-no question in a dialog over the frame and calls done with the answer,...">confirm</a></span> asks in, after the questions already waiting, and calls <code class="param">done</code> with the place of the choice, once; with nothing for Escape and for <span class="tt"><a class="el" href="#aba6432e06aa1b10c27b436112cf5c66c" title="Closes the question shown and every one waiting, each answered as Escape answers it: for a change of ...">dismissQuestions</a></span>.  <br /></td></tr>
+<tr class="memitem:aba6432e06aa1b10c27b436112cf5c66c" id="r_aba6432e06aa1b10c27b436112cf5c66c"><td class="memItemLeft"><a id="aba6432e06aa1b10c27b436112cf5c66c" name="aba6432e06aa1b10c27b436112cf5c66c"></a>
+void&#160;</td><td class="memItemRight"><b>dismissQuestions</b> ()</td></tr>
+<tr class="memdesc:aba6432e06aa1b10c27b436112cf5c66c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Closes the question shown and every one waiting, each answered as Escape answers it: for a change of the person who is asked. One asked by an answer's own callback is shown. <br /></td></tr>
 <tr class="memitem:a55cbb1a55d1a868699f768dbbe70153c" id="r_a55cbb1a55d1a868699f768dbbe70153c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a55cbb1a55d1a868699f768dbbe70153c">showToast</a> (std::string_view text, <a class="el" href="../../d8/d11/view_8hpp.html#a04ef0c7765638a62e529da8ba75fdf4a">Tone</a> tone)</td></tr>
 <tr class="memdesc:a55cbb1a55d1a868699f768dbbe70153c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows a passive, transient message over the frame's main content area. Made the first time it is asked for; a later call replaces its text and tone and restarts its dismiss interval, whether or not it is still showing.  <br /></td></tr>
 <tr class="memitem:ae04e7660e0d210cff9aaf2bdac5152ab" id="r_ae04e7660e0d210cff9aaf2bdac5152ab"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae04e7660e0d210cff9aaf2bdac5152ab">setTours</a> (<a class="el" href="../../da/d53/structmorph_1_1ui_1_1ShellToursView.html">ShellToursView</a> view)</td></tr>
@@ -1102,6 +1112,42 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 
 </div>
 </div>
+<a id="a37f1640f5e54f1b3aa52512ede88096f" name="a37f1640f5e54f1b3aa52512ede88096f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a37f1640f5e54f1b3aa52512ede88096f">&#9670;&#160;</a></span>choose()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::ShellFrame::choose </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>message</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html">Choice</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>choices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(std::optional&lt; std::size_t &gt;)&gt;</td>          <td class="paramname"><span class="paramname"><em>done</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Asks a question with any number of answers in the dialog <span class="tt"><a class="el" href="#aec9dc6d7031f47a392e3ddafe656f988" title="Asks a yes-or-no question in a dialog over the frame and calls done with the answer,...">confirm</a></span> asks in, after the questions already waiting, and calls <code class="param">done</code> with the place of the choice, once; with nothing for Escape and for <span class="tt"><a class="el" href="#aba6432e06aa1b10c27b436112cf5c66c" title="Closes the question shown and every one waiting, each answered as Escape answers it: for a change of ...">dismissQuestions</a></span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">message</td><td>The question. </td></tr>
+    <tr><td class="paramname">choices</td><td>The answers, one button each, in order. </td></tr>
+    <tr><td class="paramname">done</td><td>Called with the answer. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a55cbb1a55d1a868699f768dbbe70153c" name="a55cbb1a55d1a868699f768dbbe70153c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a55cbb1a55d1a868699f768dbbe70153c">&#9670;&#160;</a></span>showToast()</h2>
 
@@ -1188,7 +1234,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00275">275</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00298">298</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>
@@ -1246,7 +1292,7 @@ void&#160;</td><td class="memItemRight"><b>focusSearch</b> ()</td></tr>
 <p>Whether the top bar shows any part of its own: search, the inbox, the principal, help or tours. </p>
 <dl class="section return"><dt>Returns</dt><dd>True when it does; a screen's head then belongs in the page. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../db/d4f/shell__frame_8hpp_source.html">shell_frame.hpp</a>.</p>
 
 </div>
 </div>

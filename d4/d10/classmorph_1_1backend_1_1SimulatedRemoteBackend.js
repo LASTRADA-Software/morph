@@ -10,7 +10,7 @@ var classmorph_1_1backend_1_1SimulatedRemoteBackend =
     [ "assignPrimary", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#a7c7ecc21696c030b29f487291b37d83e", null ],
     [ "listInstances", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#ac4b30b19f91a79a0b6cf640b6cc01165", null ],
     [ "deregisterModel", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#ae05332b7c26d6617e468f1c750431404", null ],
-    [ "negotiateProtocolVersion", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#adcfb2aa99aecc7f5a0972f4794fd4ecd", null ],
+    [ "negotiateProtocolVersion", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#ac6c2c59103917d754251e514dbbf62d1", null ],
     [ "fetchActionSchemas", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#a2910ac9542018e16c88c25e91ff1080a", null ],
     [ "execute", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#af575c96f8350bdf7745cf45662314bc4", null ],
     [ "request", "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#aea58c1a59ee9e1a5adf77c2a9495ffd1", null ],

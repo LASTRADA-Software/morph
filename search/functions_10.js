@@ -3,7 +3,7 @@ var searchData=
   ['qtdictationrecorder_0',['QtDictationRecorder',['../d6/d34/classmorph_1_1qt_1_1QtDictationRecorder.html#aac19b49be647be2f7a5c5ad8fd02a1fc',1,'morph::qt::QtDictationRecorder']]],
   ['qtexecutor_1',['QtExecutor',['../d4/d30/classmorph_1_1qt_1_1QtExecutor.html#a4f32eb604dfa5c0ea08bc945e4a2391b',1,'morph::qt::QtExecutor']]],
   ['qtscheduler_2',['QtScheduler',['../da/d56/classmorph_1_1qt__quick_1_1QtScheduler.html#a26673b5f19d30a3a98ca84849bca9280',1,'morph::qt_quick::QtScheduler']]],
-  ['qttransport_3',['qtTransport',['../de/d0b/transport_8hpp.html#a8ed6f8551ae8f8c1b9f401c5a21d76f0',1,'morph::client::detail']]],
+  ['qttransport_3',['qtTransport',['../de/d0b/transport_8hpp.html#a1fe0424e948023ac4ec7037818d6fb34',1,'morph::client::detail']]],
   ['qtwebsocketbackend_4',['QtWebSocketBackend',['../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a0d712428fa45193506db2c03b41793aa',1,'morph::qt::QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::ActionDispatcher &amp;dispatcher=::morph::model::detail::defaultDispatcher(), ::morph::model::detail::ModelRegistryFactory &amp;registry=::morph::model::detail::defaultRegistry(), std::optional&lt; QSslConfiguration &gt; tls=std::nullopt, Config cfg=Config{})'],['../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a2f431095fdb54604e0ff6a46edf2cab9',1,'morph::qt::QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, std::optional&lt; QSslConfiguration &gt; tls, Config cfg=Config{})'],['../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a4042d6d10cde25328cce8bfc25e47694',1,'morph::qt::QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, Config cfg)']]],
   ['qtwebsocketserver_5',['QtWebSocketServer',['../d9/d42/classmorph_1_1qt_1_1QtWebSocketServer.html#a605d6c58de80094bb56ea255a4f0d9cc',1,'morph::qt::QtWebSocketServer']]],
   ['quantity_6',['Quantity',['../d5/dda/structmorph_1_1units_1_1Quantity.html#a5acf452c24051557d3b28eabbc6bfd5b',1,'morph::units::Quantity::Quantity() noexcept=default'],['../d5/dda/structmorph_1_1units_1_1Quantity.html#aea78e51ec8a09cd171380657543455ff',1,'morph::units::Quantity::Quantity(math::Rational engaged)'],['../d5/dda/structmorph_1_1units_1_1Quantity.html#a13518e1c2e0b9437066fb8670ee88832',1,'morph::units::Quantity::Quantity(std::optional&lt; math::Rational &gt; adopted)'],['../d5/dda/structmorph_1_1units_1_1Quantity.html#a79fb7b381de1399ff0fe3ffba0bba7bd',1,'morph::units::Quantity::Quantity(const Quantity&lt; U, OtherDecimals &gt; &amp;other)']]],
@@ -15,8 +15,10 @@ var searchData=
   ['queryhandle_12',['QueryHandle',['../d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#ae7e9b28aa5ad960bf90f222098a1a602',1,'morph::ui::author::QueryHandle']]],
   ['queryref_13',['QueryRef',['../de/d5a/classmorph_1_1ui_1_1author_1_1QueryRef.html#a3f66aabb923e430e10a1f2afde3bbad4',1,'morph::ui::author::QueryRef']]],
   ['queryruntime_14',['QueryRuntime',['../d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a6730b678581e1071579ff5d97257e021',1,'morph::ui::detail::QueryRuntime']]],
-  ['queuedentries_15',['queuedEntries',['../de/d09/structmorph_1_1table_1_1detail_1_1LevelCacheAccess.html#a729e2f464a662cb8a2880fe156f8ed8d',1,'morph::table::detail::LevelCacheAccess']]],
-  ['queueingdispatcher_16',['QueueingDispatcher',['../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#ad52821e6d32df257af7ff7fbad0dd9c1',1,'morph::ui::QueueingDispatcher']]],
-  ['quit_17',['quit',['../dd/db8/classmorph_1_1ui_1_1AppContext.html#a3d28810bb54dbbd4c2523505d31bde6b',1,'morph::ui::AppContext']]],
-  ['quotedsegment_18',['quotedSegment',['../d1/d9c/table__state__model_8hpp.html#a4561eb6c0abd45b99347414647c9bb99',1,'morph::ui::detail']]]
+  ['question_15',['question',['../db/d80/classmorph_1_1model_1_1ConfirmationRequired.html#ae577277e06b74763d02fd2a117e7eac6',1,'morph::model::ConfirmationRequired']]],
+  ['questiontext_16',['questionText',['../d0/db9/shell__parts__model_8hpp.html#aecb7dbbe47149b128e6d612cbcd5456b',1,'morph::ui']]],
+  ['queuedentries_17',['queuedEntries',['../de/d09/structmorph_1_1table_1_1detail_1_1LevelCacheAccess.html#a729e2f464a662cb8a2880fe156f8ed8d',1,'morph::table::detail::LevelCacheAccess']]],
+  ['queueingdispatcher_18',['QueueingDispatcher',['../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#ad52821e6d32df257af7ff7fbad0dd9c1',1,'morph::ui::QueueingDispatcher']]],
+  ['quit_19',['quit',['../dd/db8/classmorph_1_1ui_1_1AppContext.html#a3d28810bb54dbbd4c2523505d31bde6b',1,'morph::ui::AppContext']]],
+  ['quotedsegment_20',['quotedSegment',['../d1/d9c/table__state__model_8hpp.html#a4561eb6c0abd45b99347414647c9bb99',1,'morph::ui::detail']]]
 ];

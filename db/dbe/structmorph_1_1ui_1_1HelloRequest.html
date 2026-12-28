@@ -142,6 +142,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a4b4d7e632fdcf6e7e835fb5fc454dc26"><td class="mdescLeft">&#160;</td><td class="mdescRight">The host values the client has, by name, with their versions.  <br /></td></tr>
 <tr class="memitem:ac79db869da72d0265d61ceca7a2d1719" id="r_ac79db869da72d0265d61ceca7a2d1719"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac79db869da72d0265d61ceca7a2d1719">events</a> = false</td></tr>
 <tr class="memdesc:ac79db869da72d0265d61ceca7a2d1719"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the client offers to take server-sent <span class="tt">event</span> envelopes on this connection.  <br /></td></tr>
+<tr class="memitem:ad1f1a2af28c4e772beb3198f6af75a2a" id="r_ad1f1a2af28c4e772beb3198f6af75a2a"><td class="memItemLeft">std::optional&lt;<a class="el" href="../../d1/d67/structmorph_1_1release_1_1Release.html">::morph::release::Release</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad1f1a2af28c4e772beb3198f6af75a2a">release</a> = std::nullopt</td></tr>
+<tr class="memdesc:ad1f1a2af28c4e772beb3198f6af75a2a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release the client is; absent when it states none, as the generic client does.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The body of a <span class="tt">ui-hello</span> request: what the client speaks and carries. </p>
@@ -271,6 +273,24 @@ Public Attributes</h2></td></tr>
 <p>Whether the client offers to take server-sent <span class="tt">event</span> envelopes on this connection. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad1f1a2af28c4e772beb3198f6af75a2a" name="ad1f1a2af28c4e772beb3198f6af75a2a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad1f1a2af28c4e772beb3198f6af75a2a">&#9670;&#160;</a></span>release</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../d1/d67/structmorph_1_1release_1_1Release.html">::morph::release::Release</a>&gt; morph::ui::HelloRequest::release = std::nullopt</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The application release the client is; absent when it states none, as the generic client does. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>

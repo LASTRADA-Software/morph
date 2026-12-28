@@ -11,7 +11,7 @@ var searchData=
   ['makesettleable_8',['makeSettleable',['../dd/de7/classmorph_1_1async_1_1Completion.html#a84a09a2d546cb0983d1eca68b4fc97de',1,'morph::async::Completion']]],
   ['makesource_9',['makeSource',['../d2/d2e/source_8hpp.html#a913e988f0488e6debfd6bfdafe29572c',1,'morph::client']]],
   ['maketablestates_10',['makeTableStates',['../db/d42/interpreter_8hpp.html#adbde540b3813ca52a9752a2297953104',1,'morph::ui::detail']]],
-  ['maketransport_11',['makeTransport',['../de/d0b/transport_8hpp.html#a727590f54e0a85d4be4f71df9b271d4e',1,'morph::client']]],
+  ['maketransport_11',['makeTransport',['../de/d0b/transport_8hpp.html#a7356bb85bdcd85207d1faa345c4b78ab',1,'morph::client']]],
   ['makeviewcache_12',['makeViewCache',['../d3/dab/table_2runtime_8hpp.html#a668a9575fc5a5fc0991f5540aaf334e5',1,'morph::table']]],
   ['manifesttext_13',['manifestText',['../d0/dab/bundle_8hpp.html#aaaabe50bafb37dcbf55faa71ba2135a8',1,'morph::ui']]],
   ['map_14',['map',['../d1/dc0/author_8hpp.html#a7e0c37d5b92e812fa7079fdceddf160b',1,'morph::ui::author']]],

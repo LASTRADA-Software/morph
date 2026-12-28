@@ -14,5 +14,5 @@ var structmorph_1_1wire_1_1detail_1_1WireEnvelope =
     [ "session", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html#abec5a21d8d3832a4c2b8dfc814158c2c", null ],
     [ "protocolVersion", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html#a15db9b75f230ec71fc4d075f07152a75", null ],
     [ "cancelCallId", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html#a0c9571818d4791b04946c225cfd5b389", null ],
-    [ "refusal", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html#afdb3d5d2722ce0cfa34cf9d2d7a04101", null ]
+    [ "refusal", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html#a4b99c6bec9751945cd29d36c3114634e", null ]
 ];

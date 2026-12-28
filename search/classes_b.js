@@ -41,11 +41,12 @@ var searchData=
   ['localefacts_38',['LocaleFacts',['../dd/d25/structmorph_1_1ui_1_1LocaleFacts.html',1,'morph::ui']]],
   ['localsetup_39',['LocalSetup',['../d8/d04/structmorph_1_1client_1_1LocalSetup.html',1,'morph::client']]],
   ['localsource_40',['LocalSource',['../d1/d98/classmorph_1_1client_1_1LocalSource.html',1,'morph::client']]],
-  ['logentry_41',['LogEntry',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html',1,'morph::journal']]],
-  ['logfields_42',['LogFields',['../d2/d40/structmorph_1_1log_1_1LogFields.html',1,'morph::log']]],
-  ['loggedcommand_43',['LoggedCommand',['../d8/d58/structmorph_1_1ui_1_1LoggedCommand.html',1,'morph::ui']]],
-  ['logrecord_44',['LogRecord',['../d8/d19/structmorph_1_1log_1_1LogRecord.html',1,'morph::log']]],
-  ['loopexecutor_45',['LoopExecutor',['../d4/d86/classmorph_1_1tui_1_1LoopExecutor.html',1,'morph::tui']]],
-  ['lowerctx_46',['LowerCtx',['../d4/d0f/structmorph_1_1ui_1_1detail_1_1LowerCtx.html',1,'morph::ui::detail']]],
-  ['lowerednode_47',['LoweredNode',['../dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html',1,'morph::ui::detail::ScreenCore']]]
+  ['loganswer_41',['LogAnswer',['../d7/d8c/structmorph_1_1journal_1_1LogAnswer.html',1,'morph::journal']]],
+  ['logentry_42',['LogEntry',['../de/d2a/structmorph_1_1journal_1_1LogEntry.html',1,'morph::journal']]],
+  ['logfields_43',['LogFields',['../d2/d40/structmorph_1_1log_1_1LogFields.html',1,'morph::log']]],
+  ['loggedcommand_44',['LoggedCommand',['../d8/d58/structmorph_1_1ui_1_1LoggedCommand.html',1,'morph::ui']]],
+  ['logrecord_45',['LogRecord',['../d8/d19/structmorph_1_1log_1_1LogRecord.html',1,'morph::log']]],
+  ['loopexecutor_46',['LoopExecutor',['../d4/d86/classmorph_1_1tui_1_1LoopExecutor.html',1,'morph::tui']]],
+  ['lowerctx_47',['LowerCtx',['../d4/d0f/structmorph_1_1ui_1_1detail_1_1LowerCtx.html',1,'morph::ui::detail']]],
+  ['lowerednode_48',['LoweredNode',['../dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html',1,'morph::ui::detail::ScreenCore']]]
 ];

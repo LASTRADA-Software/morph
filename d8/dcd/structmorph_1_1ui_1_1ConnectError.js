@@ -8,5 +8,6 @@ var structmorph_1_1ui_1_1ConnectError =
       [ "Refused", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174af48b206184b7442983452ea4c3e88a3a", null ]
     ] ],
     [ "kind", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a1245344f41cdb5eddb0e06836ac2214d", null ],
-    [ "message", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a93bcf5bf07329f6dfa4de474bb9c58ca", null ]
+    [ "message", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a93bcf5bf07329f6dfa4de474bb9c58ca", null ],
+    [ "refusal", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a2d18ea2fb2210750cd59698d163a2eb2", null ]
 ];

@@ -125,9 +125,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d0b/transpo
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;expected&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &quot;../core/backend.hpp&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d8/d53/envelope__transport_8hpp_source.html">../core/envelope_transport.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d8/d16/release_8hpp_source.html">../core/release.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../de/df6/ui_2frontend_8hpp_source.html">../ui/frontend.hpp</a>&quot;</code><br />
 </div>
 <p><a href="../../de/d0b/transport_8hpp_source.html">Go to the source code of this file.</a></p>
@@ -139,14 +141,14 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a727590f54e0a85d4be4f71df9b271d4e" id="r_a727590f54e0a85d4be4f71df9b271d4e"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a727590f54e0a85d4be4f71df9b271d4e">morph::client::makeTransport</a> (<a class="el" href="../../dd/db8/classmorph_1_1ui_1_1AppContext.html">ui::AppContext</a> &amp;context, std::string const &amp;url)</td></tr>
-<tr class="memdesc:a727590f54e0a85d4be4f71df9b271d4e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connects to <code class="param">url</code> with the transport the frontend calls for: a <span class="tt">SocketBackend</span> on the context's I/O loop when it has one (the terminal frontend), a <span class="tt">QtWebSocketBackend</span> otherwise (Qt Quick).  <br /></td></tr>
-<tr class="memitem:a4aeb00bb194bcc3e6285ad9abb55f5b5" id="r_a4aeb00bb194bcc3e6285ad9abb55f5b5"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4aeb00bb194bcc3e6285ad9abb55f5b5">morph::client::detail::socketTransport</a> (<a class="el" href="../../dd/db8/classmorph_1_1ui_1_1AppContext.html">ui::AppContext</a> &amp;context, std::string const &amp;url)</td></tr>
-<tr class="memdesc:a4aeb00bb194bcc3e6285ad9abb55f5b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">SocketBackend</span> on <code class="param">context's</code> loop; defined only where <span class="tt">morph::net</span> is built.  <br /></td></tr>
+<tr class="memitem:a7356bb85bdcd85207d1faa345c4b78ab" id="r_a7356bb85bdcd85207d1faa345c4b78ab"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7356bb85bdcd85207d1faa345c4b78ab">morph::client::makeTransport</a> (<a class="el" href="../../dd/db8/classmorph_1_1ui_1_1AppContext.html">ui::AppContext</a> &amp;context, std::string const &amp;url, std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; release=std::nullopt)</td></tr>
+<tr class="memdesc:a7356bb85bdcd85207d1faa345c4b78ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connects to <code class="param">url</code> with the transport the frontend calls for: a <span class="tt">SocketBackend</span> on the context's I/O loop when it has one (the terminal frontend), a <span class="tt">QtWebSocketBackend</span> otherwise (Qt Quick).  <br /></td></tr>
+<tr class="memitem:ab23b35d0006077b0d5e0c516ffcf03c7" id="r_ab23b35d0006077b0d5e0c516ffcf03c7"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab23b35d0006077b0d5e0c516ffcf03c7">morph::client::detail::socketTransport</a> (<a class="el" href="../../dd/db8/classmorph_1_1ui_1_1AppContext.html">ui::AppContext</a> &amp;context, std::string const &amp;url, std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; release)</td></tr>
+<tr class="memdesc:ab23b35d0006077b0d5e0c516ffcf03c7"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">SocketBackend</span> on <code class="param">context's</code> loop; defined only where <span class="tt">morph::net</span> is built.  <br /></td></tr>
 <tr class="memitem:acf48aac192c41deffc29a387a9f990ec" id="r_acf48aac192c41deffc29a387a9f990ec"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf48aac192c41deffc29a387a9f990ec">morph::client::detail::socketTransport</a> (std::string const &amp;url, bool retryFirstConnect)</td></tr>
 <tr class="memdesc:acf48aac192c41deffc29a387a9f990ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">SocketBackend</span> on a loop of its own, for a process with no frontend (an MCP server); defined only where <span class="tt">morph::net</span> is built.  <br /></td></tr>
-<tr class="memitem:a8ed6f8551ae8f8c1b9f401c5a21d76f0" id="r_a8ed6f8551ae8f8c1b9f401c5a21d76f0"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8ed6f8551ae8f8c1b9f401c5a21d76f0">morph::client::detail::qtTransport</a> (std::string const &amp;url)</td></tr>
-<tr class="memdesc:a8ed6f8551ae8f8c1b9f401c5a21d76f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">QtWebSocketBackend</span>; defined only where <span class="tt">morph::qt</span> is built.  <br /></td></tr>
+<tr class="memitem:a1fe0424e948023ac4ec7037818d6fb34" id="r_a1fe0424e948023ac4ec7037818d6fb34"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d5/db6/structmorph_1_1client_1_1RemoteTransport.html">RemoteTransport</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1fe0424e948023ac4ec7037818d6fb34">morph::client::detail::qtTransport</a> (std::string const &amp;url, std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt; release)</td></tr>
+<tr class="memdesc:a1fe0424e948023ac4ec7037818d6fb34"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">QtWebSocketBackend</span>; defined only where <span class="tt">morph::qt</span> is built.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The transport a remote client connects with, chosen by the frontend it runs under (spec 4 §3). </p>
@@ -154,8 +156,8 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition in file <a class="el" href="../../de/d0b/transport_8hpp_source.html">transport.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a727590f54e0a85d4be4f71df9b271d4e" name="a727590f54e0a85d4be4f71df9b271d4e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a727590f54e0a85d4be4f71df9b271d4e">&#9670;&#160;</a></span>makeTransport()</h2>
+<a id="a7356bb85bdcd85207d1faa345c4b78ab" name="a7356bb85bdcd85207d1faa345c4b78ab"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7356bb85bdcd85207d1faa345c4b78ab">&#9670;&#160;</a></span>makeTransport()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -171,7 +173,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span>&#160;)</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>release</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::nullopt</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -186,6 +193,7 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">context</td><td>The running frontend's context. </td></tr>
     <tr><td class="paramname">url</td><td><span class="tt">ws://host:port</span>. </td></tr>
+    <tr><td class="paramname">release</td><td>The application release the client states, and the server releases it accepts; none for neither. </td></tr>
   </table>
   </dd>
 </dl>
@@ -193,8 +201,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a4aeb00bb194bcc3e6285ad9abb55f5b5" name="a4aeb00bb194bcc3e6285ad9abb55f5b5"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4aeb00bb194bcc3e6285ad9abb55f5b5">&#9670;&#160;</a></span>socketTransport() <span class="overload">[1/2]</span></h2>
+<a id="ab23b35d0006077b0d5e0c516ffcf03c7" name="ab23b35d0006077b0d5e0c516ffcf03c7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab23b35d0006077b0d5e0c516ffcf03c7">&#9670;&#160;</a></span>socketTransport() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -210,7 +218,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span>&#160;)</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>release</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -225,6 +238,7 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">context</td><td>The context; its loop must not be null. </td></tr>
     <tr><td class="paramname">url</td><td>The server. </td></tr>
+    <tr><td class="paramname">release</td><td>As <span class="tt">makeTransport</span> takes it. </td></tr>
   </table>
   </dd>
 </dl>
@@ -271,8 +285,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a8ed6f8551ae8f8c1b9f401c5a21d76f0" name="a8ed6f8551ae8f8c1b9f401c5a21d76f0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8ed6f8551ae8f8c1b9f401c5a21d76f0">&#9670;&#160;</a></span>qtTransport()</h2>
+<a id="a1fe0424e948023ac4ec7037818d6fb34" name="a1fe0424e948023ac4ec7037818d6fb34"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1fe0424e948023ac4ec7037818d6fb34">&#9670;&#160;</a></span>qtTransport()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -283,8 +297,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="memname">std::expected&lt; RemoteTransport, std::string &gt; morph::client::detail::qtTransport </td>
           <td>(</td>
-          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span></td><td>)</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>url</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">release::Agreement</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>release</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -298,6 +316,7 @@ Functions</h2></td></tr>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">url</td><td>The server. </td></tr>
+    <tr><td class="paramname">release</td><td>As <span class="tt">makeTransport</span> takes it. </td></tr>
   </table>
   </dd>
 </dl>

@@ -2,7 +2,7 @@ var searchData=
 [
   ['ui_20—_20the_20ui_20document_20expr_201_20view_20tree_20mount_20frontend_20seam_0',['&lt;span class=&quot;tt&quot;&gt;ui/&lt;/span&gt; — the UI document, &lt;span class=&quot;tt&quot;&gt;expr/1&lt;/span&gt;, view tree, mount, frontend seam',['../index.html#ui--the-ui-document-expr1-view-tree-mount-frontend-seam',1,'']]],
   ['ui_20document_20expr_201_20view_20tree_20mount_20frontend_20seam_1',['&lt;span class=&quot;tt&quot;&gt;ui/&lt;/span&gt; — the UI document, &lt;span class=&quot;tt&quot;&gt;expr/1&lt;/span&gt;, view tree, mount, frontend seam',['../index.html#ui--the-ui-document-expr1-view-tree-mount-frontend-seam',1,'']]],
-  ['uiclient_2',['UiClient',['../d1/d97/classmorph_1_1ui_1_1UiClient.html',1,'morph::ui::UiClient'],['../d1/d97/classmorph_1_1ui_1_1UiClient.html#af2d208978c59bd6d349f1101fb13700d',1,'morph::ui::UiClient::UiClient()']]],
+  ['uiclient_2',['UiClient',['../d1/d97/classmorph_1_1ui_1_1UiClient.html',1,'morph::ui::UiClient'],['../d1/d97/classmorph_1_1ui_1_1UiClient.html#ac0ed2a615dbcbde3e64c81471722f619',1,'morph::ui::UiClient::UiClient()']]],
   ['uint8_3',['UInt8',['../d8/db0/qt__dictation__recorder_8hpp.html#a6fb6d81701508378205e03be73dbd14fab31df9c476d20e85ff898121efe11b5a',1,'morph::qt']]],
   ['uiregistry_4',['UiRegistry',['../d0/dc8/classmorph_1_1ui_1_1UiRegistry.html',1,'morph::ui::UiRegistry'],['../d0/dc8/classmorph_1_1ui_1_1UiRegistry.html#ad9d853d15da0d8f07b0a334895a82571',1,'morph::ui::UiRegistry::UiRegistry()']]],
   ['uiservice_5',['UiService',['../d1/d38/classmorph_1_1ui_1_1UiService.html',1,'morph::ui::UiService'],['../d1/d38/classmorph_1_1ui_1_1UiService.html#ac9ac244f8579c90e84493fb529577e96',1,'morph::ui::UiService::UiService()']]],

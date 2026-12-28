@@ -177,6 +177,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a0d5d451ad77d6d61e2cc537b5f278201" id="r_a0d5d451ad77d6d61e2cc537b5f278201"><td class="memItemLeft"><a id="a0d5d451ad77d6d61e2cc537b5f278201" name="a0d5d451ad77d6d61e2cc537b5f278201"></a>
 void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
 <tr class="memdesc:a0d5d451ad77d6d61e2cc537b5f278201"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table shows other rows, whose keys mean other records: every row goes as <span class="tt"><a class="el" href="#a1642f6dfdbbf9b463e107af27781d8e9" title="A fetch that named a row returned none: it was deleted, or no longer matches the filter....">rowAbsent</a></span> lets one go. <br /></td></tr>
+<tr class="memitem:a7f1bf51571cc77cddb25945d2575deb5" id="r_a7f1bf51571cc77cddb25945d2575deb5"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">RowEditRequest</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7f1bf51571cc77cddb25945d2575deb5">leaveRows</a> ()</td></tr>
+<tr class="memdesc:a7f1bf51571cc77cddb25945d2575deb5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table goes to other rows, or away, while the records it showed still exist: every row goes as <span class="tt"><a class="el" href="#a0d5d451ad77d6d61e2cc537b5f278201" title="The table shows other rows, whose keys mean other records: every row goes as rowAbsent lets one go.">forgetRows</a></span> lets it go, and the row commits not yet sent are handed over for the caller to send where they were made. A commit in flight settles unheard and holds back no later commit of its row.  <br /></td></tr>
 <tr class="memitem:ad9ba48871786f72c498b990a443fa803" id="r_ad9ba48871786f72c498b990a443fa803"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad9ba48871786f72c498b990a443fa803">moveRow</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;from, <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;destination)</td></tr>
 <tr class="memdesc:ad9ba48871786f72c498b990a443fa803"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key changed: its drafts, errors, modified marks and row commits move to the new key. Where the new key holds a cell of its own, the new key's is kept.  <br /></td></tr>
 <tr class="memitem:aad884cd686890576af2d1f738cfb7b3f" id="r_aad884cd686890576af2d1f738cfb7b3f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aad884cd686890576af2d1f738cfb7b3f">keepColumns</a> (std::span&lt; std::string const &gt; columns)</td></tr>
@@ -716,6 +718,34 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
 
 </div>
 </div>
+<a id="a7f1bf51571cc77cddb25945d2575deb5" name="a7f1bf51571cc77cddb25945d2575deb5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f1bf51571cc77cddb25945d2575deb5">&#9670;&#160;</a></span>leaveRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">RowEditRequest</a> &gt; morph::table::CellEdits::leaveRows </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The table goes to other rows, or away, while the records it showed still exist: every row goes as <span class="tt"><a class="el" href="#a0d5d451ad77d6d61e2cc537b5f278201" title="The table shows other rows, whose keys mean other records: every row goes as rowAbsent lets one go.">forgetRows</a></span> lets it go, and the row commits not yet sent are handed over for the caller to send where they were made. A commit in flight settles unheard and holds back no later commit of its row. </p>
+<dl class="section return"><dt>Returns</dt><dd>The commits not sent yet, one row's in order. </dd></dl>
+
+</div>
+</div>
 <a id="ad9ba48871786f72c498b990a443fa803" name="ad9ba48871786f72c498b990a443fa803"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad9ba48871786f72c498b990a443fa803">&#9670;&#160;</a></span>moveRow()</h2>
 
@@ -858,7 +888,7 @@ void&#160;</td><td class="memItemRight"><b>forgetRows</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00346">346</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>

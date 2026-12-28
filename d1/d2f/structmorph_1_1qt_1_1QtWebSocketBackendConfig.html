@@ -146,6 +146,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a04a4229d2bd90e77ec966e88b9cb33e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityRawBody</span>, so that this backend writes bodies raw once the server's reply names it.  <br /></td></tr>
 <tr class="memitem:a1ec0e7e74aafdc73108235bca1847958" id="r_a1ec0e7e74aafdc73108235bca1847958"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a1ec0e7e74aafdc73108235bca1847958">binaryFrames</a> = true</td></tr>
 <tr class="memdesc:a1ec0e7e74aafdc73108235bca1847958"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityBinaryFrames</span>, so that this backend writes binary frames once the server's reply names it.  <br /></td></tr>
+<tr class="memitem:ab94c46c3a5626aee512cb9397b5bee40" id="r_ab94c46c3a5626aee512cb9397b5bee40"><td class="memItemLeft">std::optional&lt;<a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab94c46c3a5626aee512cb9397b5bee40">release</a></td></tr>
+<tr class="memdesc:ab94c46c3a5626aee512cb9397b5bee40"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release this client is, and the server releases it accepts.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Reconnect tuning for <span class="tt"><a class="el" href="../../d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html" title="IBackend implementation that communicates with a RemoteServer over WebSocket.">QtWebSocketBackend</a></span>. </p>
@@ -275,9 +277,9 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Whether to send <span class="tt">"hello"</span> on every connect, the first included. </p>
-<p>The reply says whether the server honours <span class="tt">"cancel"</span> and takes the raw body form. Calls made before it arrives go out as they would without it. A server that does not know <span class="tt">"hello"</span> answers with an error the backend reads as a legacy peer; any other refusal is logged and the connection carries on. Off: no <span class="tt">"hello"</span> until <span class="tt">negotiateProtocolVersion</span>. </p>
+<p>The reply says whether the server honours <span class="tt">"cancel"</span> and takes the raw body form. Calls made before it arrives go out as they would without it. A server that does not know <span class="tt">"hello"</span> answers with an error the backend reads as a legacy peer; a refusal of the release ends in every call (<span class="tt"><a class="el" href="#ab94c46c3a5626aee512cb9397b5bee40" title="The application release this client is, and the server releases it accepts.">release</a></span>), and any other is logged and the connection carries on. Off: no <span class="tt">"hello"</span> until <span class="tt">negotiateProtocolVersion</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -297,7 +299,7 @@ Public Attributes</h2></td></tr>
 <p>The backend reads both body forms whatever this says. See "Raw JSON
 bodies" in docs/spec/core/wire.md. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +318,26 @@ bodies" in docs/spec/core/wire.md. </p>
 <p>Whether the <span class="tt">"hello"</span> offers <span class="tt">wire::kCapabilityBinaryFrames</span>, so that this backend writes binary frames once the server's reply names it. </p>
 <p>The backend reads both opcodes whatever this says, a binary message held to the UTF-8 check a text one gets. See "Binary frames" in docs/spec/core/wire.md. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab94c46c3a5626aee512cb9397b5bee40" name="ab94c46c3a5626aee512cb9397b5bee40"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab94c46c3a5626aee512cb9397b5bee40">&#9670;&#160;</a></span>release</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a>&gt; morph::qt::QtWebSocketBackendConfig::release</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The application release this client is, and the server releases it accepts. </p>
+<p>Stated in the <span class="tt">"hello"</span>, and calls wait for its reply. When the server refuses this client, or <span class="tt">accepts</span> refuses the server, every call on the connection fails with the <span class="tt"><a class="el" href="../../d1/d95/classmorph_1_1model_1_1ActionRefusal.html" title="The exception an action throws to refuse itself with a code the client can word.">model::ActionRefusal</a></span>, until a reconnect finds a server that is accepted. Absent: nothing is stated or checked. See docs/spec/core/release.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>

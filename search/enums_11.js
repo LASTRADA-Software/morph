@@ -12,7 +12,7 @@ var searchData=
   ['shape_9',['Shape',['../dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1',1,'morph::ui::detail']]],
   ['sharing_10',['Sharing',['../d5/d36/state__store_8hpp.html#a6b709a5b8e435cc9942770b5c633d1b6',1,'morph::table']]],
   ['showerrors_11',['ShowErrors',['../d1/dc0/author_8hpp.html#a5b4a4ba2853d3bfe0ba8aa0a23a526dc',1,'morph::ui::author']]],
-  ['side_12',['Side',['../d3/d98/structmorph_1_1ui_1_1ValueFilterPlan.html#abafac543823ef459cd6c0b114faee80f',1,'morph::ui::ValueFilterPlan::Side'],['../d8/d11/view_8hpp.html#a8daf47ed0a8077e7aadb93f026ade76f',1,'morph::ui::Side']]],
+  ['side_12',['Side',['../d3/d98/structmorph_1_1ui_1_1ValueFilterPlan.html#abafac543823ef459cd6c0b114faee80f',1,'morph::ui::ValueFilterPlan::Side'],['../d8/d16/release_8hpp.html#a2316df2a36f6c9459b9748d275a75ddd',1,'morph::release::Side'],['../d8/d11/view_8hpp.html#a8daf47ed0a8077e7aadb93f026ade76f',1,'morph::ui::Side']]],
   ['sortdirection_13',['SortDirection',['../d4/d54/sort_8hpp.html#a4bf8bff3068017a35668bddb3600b79a',1,'morph::table::SortDirection'],['../d8/d11/view_8hpp.html#a47d65c67ab9868b92ac5a9147779ba9f',1,'morph::ui::SortDirection']]],
   ['sortgesture_14',['SortGesture',['../d7/de8/table__config_8hpp.html#a8e1b7a66eb82512d592ad8fc936fc198',1,'morph::ui']]],
   ['sortorder_15',['SortOrder',['../d1/dc0/author_8hpp.html#adfba3b0919fb14fe7731c1e3aafb4b37',1,'morph::ui::author']]],

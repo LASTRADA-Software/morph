@@ -202,6 +202,7 @@ var annotated_dup =
         [ "FileActionLog", "d0/d2e/classmorph_1_1journal_1_1FileActionLog.html", "d0/d2e/classmorph_1_1journal_1_1FileActionLog" ],
         [ "IActionLog", "df/d4e/structmorph_1_1journal_1_1IActionLog.html", "df/d4e/structmorph_1_1journal_1_1IActionLog" ],
         [ "InMemoryActionLog", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html", "d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog" ],
+        [ "LogAnswer", "d7/d8c/structmorph_1_1journal_1_1LogAnswer.html", "d7/d8c/structmorph_1_1journal_1_1LogAnswer" ],
         [ "LogEntry", "de/d2a/structmorph_1_1journal_1_1LogEntry.html", "de/d2a/structmorph_1_1journal_1_1LogEntry" ],
         [ "NullSinkError", "d6/d55/structmorph_1_1journal_1_1NullSinkError.html", null ],
         [ "OutboxRelay", "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html", "d9/d67/structmorph_1_1journal_1_1OutboxRelay" ],
@@ -235,6 +236,7 @@ var annotated_dup =
         [ "ActionRefusal", "d1/d95/classmorph_1_1model_1_1ActionRefusal.html", "d1/d95/classmorph_1_1model_1_1ActionRefusal" ],
         [ "ActionTraits", "d5/d09/structmorph_1_1model_1_1ActionTraits.html", null ],
         [ "ActionValidator", "d5/d92/structmorph_1_1model_1_1ActionValidator.html", null ],
+        [ "ConfirmationRequired", "db/d80/classmorph_1_1model_1_1ConfirmationRequired.html", "db/d80/classmorph_1_1model_1_1ConfirmationRequired" ],
         [ "DuplicateRegistrationError", "d9/dcf/structmorph_1_1model_1_1DuplicateRegistrationError.html", "d9/dcf/structmorph_1_1model_1_1DuplicateRegistrationError" ],
         [ "EffectsRegistrationError", "d6/dea/structmorph_1_1model_1_1EffectsRegistrationError.html", "d6/dea/structmorph_1_1model_1_1EffectsRegistrationError" ],
         [ "HandlerResult", "df/d19/structmorph_1_1model_1_1HandlerResult.html", "df/d19/structmorph_1_1model_1_1HandlerResult" ],
@@ -249,6 +251,7 @@ var annotated_dup =
         [ "PayloadShapeTag&lt; morph::time::Timestamp &gt;", "db/d1e/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1Timestamp_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::units::Quantity&lt; U, Dec &gt; &gt;", "d8/dba/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1units_1_1Quantity_3_01U_00_01Dec_01_4_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::util::Tagged&lt; T, Tag &gt; &gt;", "d2/d0d/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1util_1_1Tagged_3_01T_00_01Tag_01_4_01_4.html", "d2/d0d/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1util_1_1Tagged_3_01T_00_01Tag_01_4_01_4" ],
+        [ "Question", "d0/d07/structmorph_1_1model_1_1Question.html", "d0/d07/structmorph_1_1model_1_1Question" ],
         [ "RefusalArg", "d0/d20/structmorph_1_1model_1_1RefusalArg.html", "d0/d20/structmorph_1_1model_1_1RefusalArg" ],
         [ "ValidationError", "d7/d1a/structmorph_1_1model_1_1ValidationError.html", "d7/d1a/structmorph_1_1model_1_1ValidationError" ]
       ] ],
@@ -389,6 +392,13 @@ var annotated_dup =
         [ "keyless", "d8/dd2/structmorph_1_1record_1_1keyless.html", null ],
         [ "privateKeys", "d5/dd1/structmorph_1_1record_1_1privateKeys.html", null ],
         [ "RecordInfo", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html", "d9/dfd/structmorph_1_1record_1_1RecordInfo" ]
+      ] ],
+      [ "release", null, [
+        [ "Release", "d1/d67/structmorph_1_1release_1_1Release.html", "d1/d67/structmorph_1_1release_1_1Release" ],
+        [ "Version", "db/db2/structmorph_1_1release_1_1Version.html", "db/db2/structmorph_1_1release_1_1Version" ],
+        [ "Peer", "da/da7/structmorph_1_1release_1_1Peer.html", "da/da7/structmorph_1_1release_1_1Peer" ],
+        [ "Policy", "df/dfb/classmorph_1_1release_1_1Policy.html", "df/dfb/classmorph_1_1release_1_1Policy" ],
+        [ "Agreement", "da/d92/structmorph_1_1release_1_1Agreement.html", "da/d92/structmorph_1_1release_1_1Agreement" ]
       ] ],
       [ "render", null, [
         [ "detail", null, [
@@ -1039,6 +1049,7 @@ var annotated_dup =
         [ "Common", "d1/d68/structmorph_1_1ui_1_1Common.html", "d1/d68/structmorph_1_1ui_1_1Common" ],
         [ "Component", "d1/d28/structmorph_1_1ui_1_1Component.html", "d1/d28/structmorph_1_1ui_1_1Component" ],
         [ "ConditionDraft", "d1/d26/structmorph_1_1ui_1_1ConditionDraft.html", "d1/d26/structmorph_1_1ui_1_1ConditionDraft" ],
+        [ "ConfirmingDispatcher", "d9/d7d/classmorph_1_1ui_1_1ConfirmingDispatcher.html", "d9/d7d/classmorph_1_1ui_1_1ConfirmingDispatcher" ],
         [ "ConnectError", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html", "d8/dcd/structmorph_1_1ui_1_1ConnectError" ],
         [ "ContainerWidget", "d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html", "d4/d3a/classmorph_1_1ui_1_1ContainerWidget" ],
         [ "ContextSwitch", "db/ddf/structmorph_1_1ui_1_1ContextSwitch.html", "db/ddf/structmorph_1_1ui_1_1ContextSwitch" ],
@@ -1530,6 +1541,7 @@ var annotated_dup =
           [ "WireBody", "d0/df7/structmorph_1_1wire_1_1detail_1_1WireBody.html", "d0/df7/structmorph_1_1wire_1_1detail_1_1WireBody" ],
           [ "WireEnvelope", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope.html", "df/dd3/structmorph_1_1wire_1_1detail_1_1WireEnvelope" ]
         ] ],
+        [ "QuestionBody", "d8/d3b/structmorph_1_1wire_1_1QuestionBody.html", "d8/d3b/structmorph_1_1wire_1_1QuestionBody" ],
         [ "RefusalBody", "d0/d50/structmorph_1_1wire_1_1RefusalBody.html", "d0/d50/structmorph_1_1wire_1_1RefusalBody" ],
         [ "Envelope", "d5/d77/structmorph_1_1wire_1_1Envelope.html", "d5/d77/structmorph_1_1wire_1_1Envelope" ],
         [ "HelloOffer", "d7/d9d/structmorph_1_1wire_1_1HelloOffer.html", "d7/d9d/structmorph_1_1wire_1_1HelloOffer" ],
@@ -1542,6 +1554,7 @@ var annotated_dup =
         [ "ChangesBody", "d4/de9/structmorph_1_1wire_1_1ChangesBody.html", "d4/de9/structmorph_1_1wire_1_1ChangesBody" ],
         [ "UnauthorizedError", "d3/db5/classmorph_1_1wire_1_1UnauthorizedError.html", null ],
         [ "WireCodecOps", "d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html", "d7/d4f/structmorph_1_1wire_1_1WireCodecOps" ]
-      ] ]
+      ] ],
+      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ]
     ] ]
 ];

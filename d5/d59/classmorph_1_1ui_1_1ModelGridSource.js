@@ -12,6 +12,7 @@ var classmorph_1_1ui_1_1ModelGridSource =
     [ "takeUnsent", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a5b1953527730345c84763b3312272735", null ],
     [ "adopt", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a9faca0d815b0a0a97ee953369dad2407", null ],
     [ "forgetRows", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a5a17eb19b348151882a662672128842a", null ],
+    [ "leaveRows", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a0e5aa986a99b1fef2f9f4f17b3d0eb30", null ],
     [ "moveKey", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#af36ff7b78ce50e04785da7ca4333135a", null ],
     [ "heldDraft", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a763254d93fa15c695be61a6569a5bdc3", null ],
     [ "heldText", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#acb44f9c26b8f7603b41e6ddab530efe8", null ],

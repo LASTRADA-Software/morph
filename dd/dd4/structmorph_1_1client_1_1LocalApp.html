@@ -144,7 +144,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An application the client links and runs in-process. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00048">48</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a31b9ece34e77a3038eec9e3e31a94cf0" name="a31b9ece34e77a3038eec9e3e31a94cf0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a31b9ece34e77a3038eec9e3e31a94cf0">&#9670;&#160;</a></span>name</h2>
@@ -160,7 +160,7 @@ Public Attributes</h2></td></tr>
 
 <p>The name <span class="tt">--app</span> selects it by. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00050">50</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -178,7 +178,7 @@ Public Attributes</h2></td></tr>
 
 <p>Builds its bundle: the same function its server calls. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -196,7 +196,7 @@ Public Attributes</h2></td></tr>
 
 <p>Run once before the first model call, with the client's options; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00053">53</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -214,7 +214,7 @@ Public Attributes</h2></td></tr>
 
 <p>The authorizer the application's own server checks requests with, for an in-process server to check them the same way; empty for one that lets every request through. <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span> calls it, which a local MCP server and a test's simulated source run the application on. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -232,7 +232,7 @@ Public Attributes</h2></td></tr>
 
 <p>The dispatcher its actions run through, in process: a <span class="tt"><a class="el" href="../../d1/d98/classmorph_1_1client_1_1LocalSource.html" title="Runs a linked application in-process (--app): its models over a LocalBackend, its bundle answered by ...">LocalSource</a></span>'s calls, schemas and evaluations, and <span class="tt"><a class="el" href="../../d2/d2e/source_8hpp.html#aab4ad8bbba554d610ec265aeabf40dbe" title="The in-process server for app: a RemoteServer whose services hold a ui::UiService over the applicatio...">makeLocalServer</a></span>'s server. Null for the process's (<span class="tt">model::detail::defaultDispatcher</span>), where <span class="tt">BRIDGE_REGISTER_ACTION</span> registers. One of its own keeps what is registered on it, such as <span class="tt"><a class="el" href="../../d2/d7a/tour__registry_8hpp.html#aa2a5502679a51f8152d3e1007e734330" title="Registers the runtime tours model and its list action, with a factory that gives every instance the o...">ui::registerTours</a></span>, from reaching any other source in the process. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>
@@ -250,7 +250,7 @@ Public Attributes</h2></td></tr>
 
 <p>The registry its models are made from, in process, on the same terms as <span class="tt"><a class="el" href="#ad65bc8784d3edc12c75fddff68eea192" title="The dispatcher its actions run through, in process: a LocalSource&#39;s calls, schemas and evaluations,...">dispatcher</a></span>; null for the process's (<span class="tt">model::detail::defaultRegistry</span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/d2e/source_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d2/d2e/source_8hpp_source.html">source.hpp</a>.</p>
 
 </div>
 </div>

@@ -132,39 +132,50 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d4/dae/qt__qui
 <div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span><span class="preprocessor">#ifdef __EMSCRIPTEN__</span></div>
 <div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span> </div>
 <div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;functional&gt;</span></div>
-<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;string&gt;</span></div>
-<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
-<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span> </div>
-<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span><span class="keyword">namespace </span>morph::qt_quick {</div>
-<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span><span class="comment"></span> </div>
-<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span><span class="comment">/// @brief A file the browser read: its name, media type and bytes.</span></div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="keyword">struct </span>PickedFile {<span class="comment"></span></div>
-<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="comment">    /// @brief The file&#39;s name; no directory.</span></div>
-<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>    std::string name;<span class="comment"></span></div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="comment">    /// @brief Its media type, or empty when the browser had none.</span></div>
-<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>    std::string mediaType;<span class="comment"></span></div>
-<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span><span class="comment">    /// @brief Its bytes.</span></div>
-<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span>    std::string bytes;</div>
-<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>};</div>
-<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="comment"></span> </div>
-<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="comment">/// @brief Opens the browser&#39;s file chooser (`&lt;input type=&quot;file&quot;&gt;`) and reads what the user picks. It must be called</span></div>
-<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span><span class="comment">///        from the user&#39;s click, as a browser allows an input to open only then.</span></div>
-<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span><span class="comment">/// @param accept   The `accept` attribute: extensions and media types, comma separated; empty accepts any file.</span></div>
-<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span><span class="comment">/// @param multiple Whether the user may pick several files.</span></div>
-<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span><span class="comment">/// @param done     Called once on the Qt event loop with the files, in the order picked; empty when the user</span></div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="comment">/// cancelled.</span></div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span><span class="keywordtype">void</span> pickBrowserFiles(std::string <span class="keyword">const</span>&amp; accept, <span class="keywordtype">bool</span> multiple, std::function&lt;<span class="keywordtype">void</span>(std::vector&lt;PickedFile&gt;)&gt; done);</div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span><span class="comment"></span> </div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="comment">/// @brief Offers a file to the browser&#39;s own save: a `Blob` behind a temporary link with a `download` name, which</span></div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="comment">///        the browser saves where the user chose, or in its downloads.</span></div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span><span class="comment">/// @param name      The suggested file name.</span></div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span><span class="comment">/// @param mediaType The media type; `application/octet-stream` when empty.</span></div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="comment">/// @param bytes     The file.</span></div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="keywordtype">void</span> saveBrowserFile(std::string <span class="keyword">const</span>&amp; name, std::string <span class="keyword">const</span>&amp; mediaType, std::string <span class="keyword">const</span>&amp; bytes);</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span> </div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>}  <span class="comment">// namespace morph::qt_quick</span></div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span> </div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;optional&gt;</span></div>
+<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;string&gt;</span></div>
+<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
+<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span> </div>
+<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span><span class="keyword">namespace </span>morph::qt_quick {</div>
+<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span><span class="comment"></span> </div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="comment">/// @brief Why a picked file has no bytes.</span></div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="keyword">enum class</span> PickFailure {</div>
+<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>    <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#a47338a0a5d51b857e25d079d36410aa7ad0d783cf5642354b97f7fdd460b1a04e">Unreadable</a>,  <span class="comment">///&lt; The browser could not read it: changed, removed or out of reach since it was picked.</span></div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <a class="code hl_enumvalue" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a853d33bc5e409941bed899b913647310">TooLarge</a>,    <span class="comment">///&lt; It is larger than the program can hold, or than what memory is left.</span></div>
+<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>};</div>
+<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span><span class="comment"></span> </div>
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span><span class="comment">/// @brief A file the user picked: its name, media type and bytes.</span></div>
+<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span><span class="keyword">struct </span>PickedFile {<span class="comment"></span></div>
+<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span><span class="comment">    /// @brief The file&#39;s name; no directory.</span></div>
+<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span>    std::string name;<span class="comment"></span></div>
+<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span><span class="comment">    /// @brief Its media type, or empty when the browser had none.</span></div>
+<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span>    std::string mediaType;<span class="comment"></span></div>
+<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span><span class="comment">    /// @brief Its bytes; empty for a file with a `failure`.</span></div>
+<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>    std::string bytes;<span class="comment"></span></div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="comment">    /// @brief Why the file could not be read; nothing for one that was.</span></div>
+<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>    std::optional&lt;PickFailure&gt; failure;</div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>};</div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="comment"></span> </div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="comment">/// @brief Opens the browser&#39;s file chooser (`&lt;input type=&quot;file&quot;&gt;`) and reads what the user picks. It must be called</span></div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span><span class="comment">///        from the user&#39;s click, as a browser allows an input to open only then.</span></div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span><span class="comment">/// @param accept   The `accept` attribute: extensions and media types, comma separated; empty accepts any file.</span></div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="comment">/// @param multiple Whether the user may pick several files.</span></div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="comment">/// @param done     Called once on the Qt event loop with the files, in the order picked, also with those that could</span></div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="comment">///                 not be read (`PickedFile::failure`); empty when the user cancelled.</span></div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span><span class="keywordtype">void</span> pickBrowserFiles(std::string <span class="keyword">const</span>&amp; accept, <span class="keywordtype">bool</span> multiple, std::function&lt;<span class="keywordtype">void</span>(std::vector&lt;PickedFile&gt;)&gt; done);</div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="comment"></span> </div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span><span class="comment">/// @brief Offers a file to the browser&#39;s own save: a `Blob` behind a temporary link with a `download` name, which</span></div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span><span class="comment">///        the browser saves where the user chose, or in its downloads.</span></div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span><span class="comment">/// @param name      The suggested file name.</span></div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span><span class="comment">/// @param mediaType The media type; `application/octet-stream` when empty.</span></div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span><span class="comment">/// @param bytes     The file.</span></div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="keywordtype">void</span> saveBrowserFile(std::string <span class="keyword">const</span>&amp; name, std::string <span class="keyword">const</span>&amp; mediaType, std::string <span class="keyword">const</span>&amp; bytes);</div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span> </div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>}  <span class="comment">// namespace morph::qt_quick</span></div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span> </div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="preprocessor">#endif</span></div>
+<div class="ttc" id="aexpression_8hpp_html_a47338a0a5d51b857e25d079d36410aa7ad0d783cf5642354b97f7fdd460b1a04e"><div class="ttname"><a href="../../d8/d0e/expression_8hpp.html#a47338a0a5d51b857e25d079d36410aa7ad0d783cf5642354b97f7fdd460b1a04e">morph::ui::DateForm::Unreadable</a></div><div class="ttdeci">@ Unreadable</div><div class="ttdoc">Any other value.</div><div class="ttdef"><b>Definition</b> <a href="../../d8/d0e/expression_8hpp_source.html#l00672">expression.hpp:672</a></div></div>
+<div class="ttc" id="afile__store_8hpp_html_ac80a275fac52b207267aa3440664b793a853d33bc5e409941bed899b913647310"><div class="ttname"><a href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a853d33bc5e409941bed899b913647310">morph::ui::FileError::TooLarge</a></div><div class="ttdeci">@ TooLarge</div><div class="ttdoc">The file is larger than the store accepts.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/dc1/file__store_8hpp_source.html#l00030">file_store.hpp:30</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

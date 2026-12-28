@@ -2,6 +2,7 @@ var classmorph_1_1client_1_1Source =
 [
     [ "Transport", "dc/daf/structmorph_1_1client_1_1Source_1_1Transport.html", "dc/daf/structmorph_1_1client_1_1Source_1_1Transport" ],
     [ "dispatcher", "d3/de2/classmorph_1_1client_1_1Source.html#aeaad7b8aa88ec5a86900439317634ec1", null ],
+    [ "setAsker", "d3/de2/classmorph_1_1client_1_1Source.html#a855996806d7a404113966dd0326a2466", null ],
     [ "catalog", "d3/de2/classmorph_1_1client_1_1Source.html#a17c87909fe618d9da58a62a0d876e194", null ],
     [ "screens", "d3/de2/classmorph_1_1client_1_1Source.html#a64e644faf02bfc4007ca5af0e4f581c0", null ],
     [ "isPublic", "d3/de2/classmorph_1_1client_1_1Source.html#a0ffcf4c5ded5b46472f4e9db112b9c6b", null ],
@@ -34,6 +35,7 @@ var classmorph_1_1client_1_1Source =
     [ "signedOutPrincipal", "d3/de2/classmorph_1_1client_1_1Source.html#a9f0ce0ddf01e5b94ab9b6d73f37992fa", null ],
     [ "connect", "d3/de2/classmorph_1_1client_1_1Source.html#a76915c4423587ca6cd84cf21a4942132", null ],
     [ "openTimeout", "d3/de2/classmorph_1_1client_1_1Source.html#ad3bb5c6c2cde64c02ad53f8419053b94", null ],
+    [ "release", "d3/de2/classmorph_1_1client_1_1Source.html#a86a609736434a50b9e0a4a7e9fd328b3", null ],
     [ "disconnect", "d3/de2/classmorph_1_1client_1_1Source.html#a6b99b2252ecadba9625d839e597810a2", null ],
     [ "fetchSchemas", "d3/de2/classmorph_1_1client_1_1Source.html#a0c8605af199f47ed7e31f89ca07c28e4", null ],
     [ "inProcessBundle", "d3/de2/classmorph_1_1client_1_1Source.html#a3fd9db3c231dec6de9159814b633b3a9", null ],

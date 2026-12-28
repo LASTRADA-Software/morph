@@ -181,6 +181,8 @@ Variables</h2></td></tr>
 <tr class="memdesc:a5f36098944808db7f9a6ebffd495a974"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON-RPC error code of a message that is not a request.  <br /></td></tr>
 <tr class="memitem:ab9e6e190744c9e45a2728e41da758b70" id="r_ab9e6e190744c9e45a2728e41da758b70"><td class="memItemLeft">constexpr std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#ab9e6e190744c9e45a2728e41da758b70">morph::ui::kMcpInvalidParams</a> = -32602</td></tr>
 <tr class="memdesc:ab9e6e190744c9e45a2728e41da758b70"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON-RPC error code of a call whose arguments the adapter cannot use.  <br /></td></tr>
+<tr class="memitem:a643a87d8040a7e3382a4d55ed1d2bf9d" id="r_a643a87d8040a7e3382a4d55ed1d2bf9d"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a643a87d8040a7e3382a4d55ed1d2bf9d">morph::ui::kMcpAnswers</a> = &quot;confirmationAnswers&quot;</td></tr>
+<tr class="memdesc:a643a87d8040a7e3382a4d55ed1d2bf9d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The argument of a tool call that answers what the action asked on an earlier one.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The MCP adapter (spec 8 §11): an agent's tool calls run through the server as ordinary envelopes on a connection of their own, so every check a GUI gets applies to them, and every GUI watching what they change is told. The server is in the same process, or on the far side of a <span class="tt">backend::IEnvelopeTransport</span>. The adapter speaks MCP's JSON-RPC 2.0 and knows no agent transport; <span class="tt">serveStdio</span> and <span class="tt">serveStdioOnOwner</span> drive it over MCP's stdio transport. </p>
@@ -235,7 +237,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00754">754</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00824">824</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -287,7 +289,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00782">782</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00852">852</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>
@@ -419,6 +421,32 @@ Variables</h2></td></tr>
 <p>The JSON-RPC error code of a call whose arguments the adapter cannot use. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a643a87d8040a7e3382a4d55ed1d2bf9d" name="a643a87d8040a7e3382a4d55ed1d2bf9d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a643a87d8040a7e3382a4d55ed1d2bf9d">&#9670;&#160;</a></span>kMcpAnswers</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::kMcpAnswers = &quot;confirmationAnswers&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The argument of a tool call that answers what the action asked on an earlier one. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d2d/agent_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../dd/d2d/agent_8hpp_source.html">agent.hpp</a>.</p>
 
 </div>
 </div>

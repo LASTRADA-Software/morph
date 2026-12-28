@@ -138,7 +138,7 @@ var searchData=
   ['overlayreadonly_135',['overlayReadOnly',['../d3/d9d/structmorph_1_1ui_1_1CellFacts.html#a7981415e528a1e619bf09282eeb6cf2b',1,'morph::ui::CellFacts']]],
   ['overrides_136',['overrides',['../de/d99/structmorph_1_1forms_1_1FormViewOptions.html#a4d89f2d073de98dd019e961fd3f8c552',1,'morph::forms::FormViewOptions']]],
   ['overscan_137',['overscan',['../db/ddd/structmorph_1_1ui_1_1Virtualization.html#abc2a767de62b6cb46520ea68858c4142',1,'morph::ui::Virtualization']]],
-  ['own_138',['own',['../d2/d4e/structmorph_1_1ui_1_1ViewsMenuInput.html#ae4823d1a9ca8f1cdc166d6b53eab6933',1,'morph::ui::ViewsMenuInput']]],
+  ['own_138',['own',['../da/d92/structmorph_1_1release_1_1Agreement.html#a9f4d5c68ae6ab07ba0ab1fcf9f4b0ba9',1,'morph::release::Agreement::own'],['../d2/d4e/structmorph_1_1ui_1_1ViewsMenuInput.html#ae4823d1a9ca8f1cdc166d6b53eab6933',1,'morph::ui::ViewsMenuInput::own']]],
   ['owncell_139',['ownCell',['../da/d37/structmorph_1_1ui_1_1TableSource.html#a49b3b4e1a0a88ddc26f3037382fcf9de',1,'morph::ui::TableSource']]],
   ['owner_140',['owner',['../dd/deb/structmorph_1_1table_1_1EngineOptions.html#a114453044857e1baf79035edec098bd2',1,'morph::table::EngineOptions::owner'],['../da/dbf/structmorph_1_1ui_1_1ReservedClientId.html#a59d132d97c4fbfe898f0f6e7bcbcaa8e',1,'morph::ui::ReservedClientId::owner'],['../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a7c13b661af26d49c485c4bc183465687',1,'morph::ui::detail::RtScope::owner']]],
   ['ownerrors_141',['ownErrors',['../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a0511b6f8d8867de5e8cbe4eab1bbab3e',1,'morph::ui::detail::ElementState']]],

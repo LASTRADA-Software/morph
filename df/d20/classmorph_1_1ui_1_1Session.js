@@ -7,6 +7,7 @@ var classmorph_1_1ui_1_1Session =
     [ "nextRunId", "df/d20/classmorph_1_1ui_1_1Session.html#a47aa9a07731d6eb02135830110a8cec2", null ],
     [ "clearings", "df/d20/classmorph_1_1ui_1_1Session.html#ad349c3d1de99057a791aa7e514070d33", null ],
     [ "callsInFlight", "df/d20/classmorph_1_1ui_1_1Session.html#afb82651bd336622a171adaa241f4fe1f", null ],
+    [ "editLanes", "df/d20/classmorph_1_1ui_1_1Session.html#ab8d4929ba865850d0b296d4b17ec8c8a", null ],
     [ "runtime", "df/d20/classmorph_1_1ui_1_1Session.html#aea10c9fccc7e79d86178a79209ad931e", null ],
     [ "options", "df/d20/classmorph_1_1ui_1_1Session.html#a8bbbaeef938005e85c039cc2b2c3a808", null ],
     [ "tableStates", "df/d20/classmorph_1_1ui_1_1Session.html#a3bb95e6bf8c25fbaaece08426fb7edd0", null ],

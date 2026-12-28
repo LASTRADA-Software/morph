@@ -23,6 +23,8 @@ var searchData=
   ['queryref_20',['QueryRef',['../de/d5a/classmorph_1_1ui_1_1author_1_1QueryRef.html',1,'morph::ui::author']]],
   ['queryruntime_21',['QueryRuntime',['../d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html',1,'morph::ui::detail']]],
   ['querytable_22',['QueryTable',['../d0/d78/structmorph_1_1table_1_1QueryTable.html',1,'morph::table']]],
-  ['queueingdispatcher_23',['QueueingDispatcher',['../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html',1,'morph::ui']]],
-  ['queueitem_24',['QueueItem',['../d0/df8/structmorph_1_1offline_1_1QueueItem.html',1,'morph::offline']]]
+  ['question_23',['Question',['../d0/d07/structmorph_1_1model_1_1Question.html',1,'morph::model']]],
+  ['questionbody_24',['QuestionBody',['../d8/d3b/structmorph_1_1wire_1_1QuestionBody.html',1,'morph::wire']]],
+  ['queueingdispatcher_25',['QueueingDispatcher',['../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html',1,'morph::ui']]],
+  ['queueitem_26',['QueueItem',['../d0/df8/structmorph_1_1offline_1_1QueueItem.html',1,'morph::offline']]]
 ];

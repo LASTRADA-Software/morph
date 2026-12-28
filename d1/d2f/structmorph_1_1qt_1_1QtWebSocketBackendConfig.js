@@ -8,5 +8,6 @@ var structmorph_1_1qt_1_1QtWebSocketBackendConfig =
     [ "handshakeTimeout", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a6726dd73d2c6ade121a7f5df72250396", null ],
     [ "helloOnConnect", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a5459a5899fe631510da3b7b9364615f7", null ],
     [ "rawBody", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a04a4229d2bd90e77ec966e88b9cb33e5", null ],
-    [ "binaryFrames", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a1ec0e7e74aafdc73108235bca1847958", null ]
+    [ "binaryFrames", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#a1ec0e7e74aafdc73108235bca1847958", null ],
+    [ "release", "d1/d2f/structmorph_1_1qt_1_1QtWebSocketBackendConfig.html#ab94c46c3a5626aee512cb9397b5bee40", null ]
 ];

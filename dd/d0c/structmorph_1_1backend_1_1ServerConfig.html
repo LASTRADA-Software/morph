@@ -160,6 +160,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a3abffd2ddc5a73d7482ac49b2f64db97"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server offers <span class="tt">wire::kCapabilityRawBody</span> in its <span class="tt">"hello"</span> reply, and so writes bodies in the raw form to a connection whose <span class="tt">"hello"</span> offered it too.  <br /></td></tr>
 <tr class="memitem:a09c390bf0bcc6f0ab3dce5b2cae70c8f" id="r_a09c390bf0bcc6f0ab3dce5b2cae70c8f"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a09c390bf0bcc6f0ab3dce5b2cae70c8f">binaryFrames</a> = true</td></tr>
 <tr class="memdesc:a09c390bf0bcc6f0ab3dce5b2cae70c8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server lists <span class="tt">wire::kCapabilityBinaryFrames</span> in its <span class="tt">"hello"</span> reply, saying its transport reads binary frames, and tells a connection whose <span class="tt">"hello"</span> offered it too through <span class="tt"><a class="el" href="../../dc/d5d/structmorph_1_1backend_1_1ConnectionWriter.html#a567993e807e10c1dcf1b1d3d1fa96c70" title="Told whether the connection&#39;s peer reads binary frames, each time a &quot;hello&quot; exchange on it settles th...">ConnectionWriter::binaryFrames</a></span>.  <br /></td></tr>
+<tr class="memitem:a6634bfdda1736e6c57d251b67dccd605" id="r_a6634bfdda1736e6c57d251b67dccd605"><td class="memItemLeft">std::optional&lt;<a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6634bfdda1736e6c57d251b67dccd605">release</a></td></tr>
+<tr class="memdesc:a6634bfdda1736e6c57d251b67dccd605"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application release this server is, and the client releases it accepts.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything about a <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span> that is configured rather than learned: given once, at construction, and never changed. </p>
@@ -465,6 +467,25 @@ bodies" in docs/spec/core/wire.md. </p>
 <p>Every morph server transport reads both opcodes; turn this off for a transport that reads text frames only. See "Binary frames" in docs/spec/core/wire.md. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00432">432</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6634bfdda1736e6c57d251b67dccd605" name="a6634bfdda1736e6c57d251b67dccd605"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6634bfdda1736e6c57d251b67dccd605">&#9670;&#160;</a></span>release</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../da/d92/structmorph_1_1release_1_1Agreement.html">::morph::release::Agreement</a>&gt; morph::backend::ServerConfig::release</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The application release this server is, and the client releases it accepts. </p>
+<p>Stated in the <span class="tt">"hello"</span> reply. A client the policy refuses is answered with the refusal, and so is everything it sends on that connection afterwards, until a <span class="tt">"hello"</span> it sends is accepted. A connection that sends no <span class="tt">"hello"</span> is served unchecked: the check tells an honest client to update, and is no access control. Absent: nothing is stated or checked. See docs/spec/core/release.md. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00440">440</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>

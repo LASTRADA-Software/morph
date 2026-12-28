@@ -15,5 +15,6 @@ var structmorph_1_1backend_1_1ServerConfig =
     [ "views", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4faed56d26f1e7162bebd2909250f984", null ],
     [ "errorText", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a746e958ac22a2a7c7a0bc0405b5f11d3", null ],
     [ "rawBody", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a3abffd2ddc5a73d7482ac49b2f64db97", null ],
-    [ "binaryFrames", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a09c390bf0bcc6f0ab3dce5b2cae70c8f", null ]
+    [ "binaryFrames", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a09c390bf0bcc6f0ab3dce5b2cae70c8f", null ],
+    [ "release", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a6634bfdda1736e6c57d251b67dccd605", null ]
 ];

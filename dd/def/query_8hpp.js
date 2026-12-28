@@ -78,6 +78,8 @@ var query_8hpp =
     [ "morph::table::detail::sortedLevels", "dd/def/query_8hpp.html#a54eba96b754b614b09949c787d5625dd", null ],
     [ "morph::table::detail::partialPageProblem", "dd/def/query_8hpp.html#aeb09bc53ea34abb81b3ae8ebb8373da0", null ],
     [ "morph::table::levelsNeeded", "dd/def/query_8hpp.html#afb1543bb54827be4c99efb567e958f2f", null ],
+    [ "morph::table::detail::rowsWithin", "dd/def/query_8hpp.html#a25a379b6ba7317f63dbcade59ed59e8f", null ],
+    [ "morph::table::detail::cutPage", "dd/def/query_8hpp.html#a07fb8043370b91f206cbf53e6494dccf", null ],
     [ "morph::table::detail::computeView", "dd/def/query_8hpp.html#a58a20bce12f9188f45e782d3b186df29", null ],
     [ "morph::table::detail::keyedRows", "dd/def/query_8hpp.html#ae36ee96be116e7b7553545eda32f4ad8", null ],
     [ "morph::table::detail::pageRows", "dd/def/query_8hpp.html#af4ad928790f66407820a16ff13bcef41", null ],

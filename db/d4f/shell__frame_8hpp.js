@@ -2,6 +2,7 @@ var shell__frame_8hpp =
 [
     [ "morph::ui::ShellFrameOptions", "da/d44/structmorph_1_1ui_1_1ShellFrameOptions.html", "da/d44/structmorph_1_1ui_1_1ShellFrameOptions" ],
     [ "morph::ui::ShellFrame", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html", "dc/df1/classmorph_1_1ui_1_1ShellFrame" ],
+    [ "morph::ui::ShellFrame::Choice", "d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html", "d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice" ],
     [ "morph::ui::HeadTrailEnd", "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79", [
       [ "None", "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a6adf97f83acf6453d4a6a4b1070f3754", null ],
       [ "Unframed", "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a83f14e7c6d49f6bdb20203464d5a8f47", null ],

@@ -1,5 +1,6 @@
 var classmorph_1_1ui_1_1ShellFrame =
 [
+    [ "Choice", "d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice.html", "d3/daf/structmorph_1_1ui_1_1ShellFrame_1_1Choice" ],
     [ "ShellFrame", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a8e5ef822f08f6b883b6c7007482e1bef", null ],
     [ "page", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a9b2a9f0ffca9203de6da44a84bb5fbe4", null ],
     [ "chatSlot", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#ae567f8660c63c84336249d375d7645b8", null ],
@@ -32,6 +33,8 @@ var classmorph_1_1ui_1_1ShellFrame =
     [ "setSearchText", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a7027cf2c10b23841418e407eeea50de0", null ],
     [ "labels", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#ad93e706a7f912d90cc912e6f3561772d", null ],
     [ "confirm", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#aec9dc6d7031f47a392e3ddafe656f988", null ],
+    [ "choose", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a37f1640f5e54f1b3aa52512ede88096f", null ],
+    [ "dismissQuestions", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#aba6432e06aa1b10c27b436112cf5c66c", null ],
     [ "showToast", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a55cbb1a55d1a868699f768dbbe70153c", null ],
     [ "setTours", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#ae04e7660e0d210cff9aaf2bdac5152ab", null ],
     [ "setOnTour", "dc/df1/classmorph_1_1ui_1_1ShellFrame.html#a386b78dec0267401bcb51f48c74a938d", null ],

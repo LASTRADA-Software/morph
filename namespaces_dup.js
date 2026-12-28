@@ -568,6 +568,7 @@ var namespaces_dup =
         [ "Common", "d1/d68/structmorph_1_1ui_1_1Common.html", "d1/d68/structmorph_1_1ui_1_1Common" ],
         [ "Component", "d1/d28/structmorph_1_1ui_1_1Component.html", "d1/d28/structmorph_1_1ui_1_1Component" ],
         [ "ConditionDraft", "d1/d26/structmorph_1_1ui_1_1ConditionDraft.html", "d1/d26/structmorph_1_1ui_1_1ConditionDraft" ],
+        [ "ConfirmingDispatcher", "d9/d7d/classmorph_1_1ui_1_1ConfirmingDispatcher.html", "d9/d7d/classmorph_1_1ui_1_1ConfirmingDispatcher" ],
         [ "ConnectError", "d8/dcd/structmorph_1_1ui_1_1ConnectError.html", "d8/dcd/structmorph_1_1ui_1_1ConnectError" ],
         [ "ContainerWidget", "d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html", "d4/d3a/classmorph_1_1ui_1_1ContainerWidget" ],
         [ "ContextSwitch", "db/ddf/structmorph_1_1ui_1_1ContextSwitch.html", "db/ddf/structmorph_1_1ui_1_1ContextSwitch" ],
@@ -1800,6 +1801,8 @@ var namespaces_dup =
         [ "shellCountText", "d6/da7/shell__parts_8hpp.html#a57911505c8b611271282cb2a14264057", null ],
         [ "lowerShellParts", "d6/da7/shell__parts_8hpp.html#ae0d8053bfe01bd35e72a0102f91c0c95", null ],
         [ "shellText", "d0/db9/shell__parts__model_8hpp.html#ad18b4f22945082014de9fcdc823d1cad", null ],
+        [ "questionText", "d0/db9/shell__parts__model_8hpp.html#aecb7dbbe47149b128e6d612cbcd5456b", null ],
+        [ "answerText", "d0/db9/shell__parts__model_8hpp.html#aa5ad2eeb4441cf13aa764b22c740a246", null ],
         [ "shellMessage", "d0/db9/shell__parts__model_8hpp.html#af32cd0bf4ff49af39f0bb51a78a00410", null ],
         [ "shellLabels", "d0/db9/shell__parts__model_8hpp.html#a056eb0ab534ab88f36f3846048988310", null ],
         [ "shellInitials", "d1/da3/shell__parts__view_8hpp.html#a8ba01af0be22ccc9ef2c0f77699fbd3d", null ],
@@ -1949,6 +1952,7 @@ var namespaces_dup =
         [ "kMcpParseError", "dd/d2d/agent_8hpp.html#a118ff9f63ca98815eb35b7ffbaccd7ed", null ],
         [ "kMcpInvalidRequest", "dd/d2d/agent_8hpp.html#a5f36098944808db7f9a6ebffd495a974", null ],
         [ "kMcpInvalidParams", "dd/d2d/agent_8hpp.html#ab9e6e190744c9e45a2728e41da758b70", null ],
+        [ "kMcpAnswers", "dd/d2d/agent_8hpp.html#a643a87d8040a7e3382a4d55ed1d2bf9d", null ],
         [ "kExpandedWidthUnits", "d0/dc2/ui_2backend_8hpp.html#a8fac25a5ffe5feb09b970bba606e05ab", null ],
         [ "kBannerActionStyles", "df/dcb/banner__action__style_8hpp.html#a7a3752de94c380e4951bbe77e0f4b78a", null ],
         [ "kExprVocabulary", "d0/dab/bundle_8hpp.html#a73a90a3ef850c5c04def1a29cb37687b", null ],
@@ -2077,6 +2081,7 @@ var namespaces_dup =
         [ "kMaxImagePixels", "d8/d11/view_8hpp.html#abc93c0076224514b2b03676daf80564e", null ],
         [ "kHeadLeadMinimum", "dc/de1/workspace_8hpp.html#a3864b39752d955cda4e7205796d1a5cf", null ],
         [ "kStayedOpenReason", "d0/d27/workspace__model_8hpp.html#a8de005310d4ec1a00182c73706aa064b", null ]
-      ] ]
+      ] ],
+      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ]
     ] ]
 ];

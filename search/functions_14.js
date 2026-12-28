@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['uiclient_0',['UiClient',['../d1/d97/classmorph_1_1ui_1_1UiClient.html#af2d208978c59bd6d349f1101fb13700d',1,'morph::ui::UiClient']]],
+  ['uiclient_0',['UiClient',['../d1/d97/classmorph_1_1ui_1_1UiClient.html#ac0ed2a615dbcbde3e64c81471722f619',1,'morph::ui::UiClient']]],
   ['uiregistry_1',['UiRegistry',['../d0/dc8/classmorph_1_1ui_1_1UiRegistry.html#ad9d853d15da0d8f07b0a334895a82571',1,'morph::ui::UiRegistry']]],
   ['uiservice_2',['UiService',['../d1/d38/classmorph_1_1ui_1_1UiService.html#ac9ac244f8579c90e84493fb529577e96',1,'morph::ui::UiService']]],
   ['unavailable_3',['unavailable',['../d6/d34/classmorph_1_1qt_1_1QtDictationRecorder.html#a9b8d037a779b8b4ee91e80387876e975',1,'morph::qt::QtDictationRecorder::unavailable()'],['../db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a502ba3f1c7229bd57c9c9b32011b7178',1,'morph::ui::chat::IDictationRecorder::unavailable()'],['../d9/ddc/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeDictationRecorder.html#adf6108d3d650185e4d406067b2dda77e',1,'morph::ui::chat::testing::FakeDictationRecorder::unavailable()']]],

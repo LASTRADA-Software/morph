@@ -139,6 +139,8 @@ Inheritance diagram for morph::ui::UiService:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:ac9ac244f8579c90e84493fb529577e96" id="r_ac9ac244f8579c90e84493fb529577e96"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ac9ac244f8579c90e84493fb529577e96">UiService</a> (std::shared_ptr&lt; <a class="el" href="../../de/d9f/structmorph_1_1ui_1_1ServedBundle.html">ServedBundle</a> const &gt; bundle, ::morph::model::detail::ActionDispatcher &amp;dispatcher=::morph::model::detail::defaultDispatcher(), std::shared_ptr&lt; <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html">IFileStore</a> &gt; files=nullptr)</td></tr>
 <tr class="memdesc:ac9ac244f8579c90e84493fb529577e96"><td class="mdescLeft">&#160;</td><td class="mdescRight">Serves <code class="param">bundle</code>, and evaluates through <code class="param">dispatcher</code>.  <br /></td></tr>
+<tr class="memitem:ae0297870b646d732f13972cd017ec86f" id="r_ae0297870b646d732f13972cd017ec86f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae0297870b646d732f13972cd017ec86f">acceptClients</a> (<a class="el" href="../../df/dfb/classmorph_1_1release_1_1Policy.html">::morph::release::Policy</a> policy)</td></tr>
+<tr class="memdesc:ae0297870b646d732f13972cd017ec86f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Refuses at <span class="tt">ui-hello</span> the clients <code class="param">policy</code> refuses, judged against the bundle's application and version (<span class="tt">docs/spec/core/release.md</span>). A client that shows the bundle's screens has them from this server, so the policy is asked with <span class="tt">Peer::serverScreens</span>. Every client is accepted until this is called. Call it before the service is registered with a server.  <br /></td></tr>
 <tr class="memitem:abccafa420a95c3d6b73a35621f81bc77" id="r_abccafa420a95c3d6b73a35621f81bc77"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#abccafa420a95c3d6b73a35621f81bc77">serves</a> (std::string_view kind) const override</td></tr>
 <tr class="memdesc:abccafa420a95c3d6b73a35621f81bc77"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <code class="param">kind</code> is one of the service's kinds.  <br /></td></tr>
 <tr class="memitem:a97d689952e3e755b7b1e70035f02f376" id="r_a97d689952e3e755b7b1e70035f02f376"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a97d689952e3e755b7b1e70035f02f376">handle</a> (<a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html">::morph::wire::Envelope</a> const &amp;request, <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">::morph::session::IAuthorizer</a> const &amp;authorizer) override</td></tr>
@@ -240,6 +242,41 @@ IEnvelopeService &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IEnv
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="ae0297870b646d732f13972cd017ec86f" name="ae0297870b646d732f13972cd017ec86f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae0297870b646d732f13972cd017ec86f">&#9670;&#160;</a></span>acceptClients()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::UiService::acceptClients </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../df/dfb/classmorph_1_1release_1_1Policy.html">::morph::release::Policy</a></td>          <td class="paramname"><span class="paramname"><em>policy</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Refuses at <span class="tt">ui-hello</span> the clients <code class="param">policy</code> refuses, judged against the bundle's application and version (<span class="tt">docs/spec/core/release.md</span>). A client that shows the bundle's screens has them from this server, so the policy is asked with <span class="tt">Peer::serverScreens</span>. Every client is accepted until this is called. Call it before the service is registered with a server. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">policy</td><td>The policy. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d3/d31/service_8hpp_source.html#l00518">518</a> of file <a class="el" href="../../d3/d31/service_8hpp_source.html">service.hpp</a>.</p>
+
+</div>
+</div>
 <a id="abccafa420a95c3d6b73a35621f81bc77" name="abccafa420a95c3d6b73a35621f81bc77"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abccafa420a95c3d6b73a35621f81bc77">&#9670;&#160;</a></span>serves()</h2>
 
