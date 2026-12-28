@@ -928,7 +928,9 @@ Windowing must not change what a keyboard or a screen reader can reach.
 
 - **Focus is a row key and a column id**, not a widget. The focused cell's row and its column stay realized
   while the table has focus, whatever the windows: one row and one column beyond them at most. When the focused
-  row leaves the view, focus moves to the row now at its view index, or the last row.
+  row leaves the view, focus moves to the row now at its view index, or the last row; in a view with no rows it is
+  at the start. While the row stays in the view, focus stays on it: rows added, removed or hidden before it change its
+  view index, and the focus mark moves with it. The table scrolls after it only when the row was in view.
 - **Keys.** Arrows move the focused cell; `Home` and `End` go to the first and last visible column of the row;
   `Ctrl+Home` and `Ctrl+End` to the first and last row of the view; `Page Up` and `Page Down` move by the rows
   in view. `Ctrl+A` and `Shift` with the arrows select as they do on a short table.

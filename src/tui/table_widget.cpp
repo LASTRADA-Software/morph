@@ -2362,6 +2362,13 @@ void TableImpl::setFocusCell(std::size_t viewRow, std::size_t column) {
     refresh();
 }
 
+void TableImpl::setFocusRow(std::size_t viewRow) {
+    if (_focusCell) {
+        _focusCell->first = viewRow;
+        refresh();
+    }
+}
+
 void TableImpl::revealColumn(std::size_t column) {
     int pinnedEdge = 0;
     for (std::size_t at = 0; at < _pinned; ++at) {

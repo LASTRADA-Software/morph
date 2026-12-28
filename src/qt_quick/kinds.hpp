@@ -906,6 +906,7 @@ public:
     /// MorphTable draws the rectangle (`cellRect`, `[firstRow, rowCount, firstPosition, positionCount]`, empty for
     /// none) over the rows it spans and the visible columns at those positions.
     void setCellSelection(std::optional<std::array<std::size_t, 4>> rect) override;
+    void setFocusRow(std::size_t viewRow) override;
     /// MorphTable selects cells (`selectsCells`): a drag from cell to cell, a Shift-click, a click on a row's leading
     /// edge and a Ctrl-click on a column's header report its `cellSelect` event, and no row is selected.
     void setOnCellSelect(std::function<void(std::size_t anchorRow, std::size_t anchorPosition, std::size_t focusRow,

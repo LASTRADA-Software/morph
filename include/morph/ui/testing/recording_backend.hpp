@@ -3294,6 +3294,14 @@ public:
 
     /// @brief Stores the handler `RecordingBackend::focusMove` calls.
     /// @param handler The handler.
+    /// @brief Moves the row of property `focusCell`, and adds nothing to the cells `RecordingBackend::focusCells`
+    /// lists.
+    /// @param viewRow The row.
+    void setFocusRow(std::size_t viewRow) override {
+        _focusCell.first = viewRow;
+        set("focusCell", std::to_string(viewRow) + ":" + std::to_string(_focusCell.second));
+    }
+
     void setOnFocusMove(std::function<void(FocusMove)> handler) override { _onFocusMove = std::move(handler); }
 
     /// @brief Stores the handler `RecordingBackend::typeInto` calls.

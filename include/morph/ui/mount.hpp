@@ -1458,6 +1458,9 @@ private:
         // The rows answered where the focused key is, and the backend is not told yet: it is told once the view's
         // count is known and holds the index, which a server's rows learn only from the first page after a reset.
         bool focusUntold = false;
+        // A change moved the focused index, and the backend is told after the pass: whether the row was in view, which
+        // then stays in view; one the person scrolled away from moves without a scroll.
+        std::optional<bool> focusShifted;
         // The view's row count at the end of the last pass: an index at or past it names no row a change can move.
         std::size_t lastCount = 0;
         std::size_t focusColumn = 0;

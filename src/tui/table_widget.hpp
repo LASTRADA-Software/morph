@@ -198,6 +198,7 @@ public:
         std::function<void(std::size_t column, ui::ColumnMeasure const& measure)> handler) override;
     void setHorizontalOffset(int scrollX) override;
     void setFocusCell(std::size_t viewRow, std::size_t column) override;
+    void setFocusRow(std::size_t viewRow) override;
     void setOnFocusMove(std::function<void(ui::FocusMove)> handler) override;
     /// Printable text typed on a focused cell of a table over a source, with no chord of the table's for the key.
     void setOnText(std::function<void(std::string)> onText) override;

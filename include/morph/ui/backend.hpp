@@ -1186,6 +1186,12 @@ public:
         static_cast<void>(column);
     }
 
+    /// @brief The row under the focused cell has another view row now, because rows around it came or went while it
+    /// was
+    ///        out of view: the mark moves with it, and nothing scrolls. In view, `setFocusCell` says it.
+    /// @param viewRow The row's view row now.
+    virtual void setFocusRow(std::size_t viewRow) { static_cast<void>(viewRow); }
+
     /// @brief Sets what the backend calls with the widths a column's header and cells measured, so the mount can grow
     ///        a content column and fit the stretch columns to the table. A report only ever adds to what the mount
     ///        knows: it keeps the largest of each width reported.
