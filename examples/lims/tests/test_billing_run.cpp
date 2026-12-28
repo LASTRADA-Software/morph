@@ -25,6 +25,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "billing_test_support.hpp"
@@ -125,8 +126,8 @@ struct JobServer {
 
 /// @brief Whether @p count jobs of @p action have succeeded.
 [[nodiscard]] bool succeeded(std::string const& action, std::size_t count) {
-    return static_cast<std::size_t>(std::ranges::count(jobsOf(action), morph::jobs::JobState::Succeeded,
-                                                       &morph::jobs::JobRecord::state)) == count;
+    return std::cmp_equal(
+        std::ranges::count(jobsOf(action), morph::jobs::JobState::Succeeded, &morph::jobs::JobRecord::state), count);
 }
 
 /// @brief A whole count.
@@ -176,6 +177,20 @@ struct JobServer {
 void execute(std::string const& sql) {
     Lightweight::SqlStatement statement;
     static_cast<void>(statement.ExecuteDirect(sql));
+}
+
+/// @brief Drafts run @p runId to its end, step by step, as the current principal.
+/// @return The finished run.
+[[nodiscard]] lims::BillingRunView drafted(lims::BillingRunModel& model, lims::BillingRunId runId) {
+    lims::DraftBillingRun draft{.runId = runId, .resume = std::nullopt};
+    for (int step = 0; step < 100; ++step) {
+        auto const after = model.execute(draft);
+        if (after.result) {
+            return *after.result;
+        }
+        draft.resume = after.next;
+    }
+    throw std::runtime_error{"the run does not end"};
 }
 
 }  // namespace
@@ -612,20 +627,6 @@ TEST_CASE("billing run: an item another draft took stays pending, and a later at
     CHECK(invoicesPerClient().size() == 3U);
 }
 
-/// @brief Drafts run @p runId to its end, step by step, as the current principal.
-/// @return The finished run.
-[[nodiscard]] static lims::BillingRunView drafted(lims::BillingRunModel& model, lims::BillingRunId runId) {
-    lims::DraftBillingRun draft{.runId = runId, .resume = std::nullopt};
-    for (int step = 0; step < 100; ++step) {
-        auto const after = model.execute(draft);
-        if (after.result) {
-            return *after.result;
-        }
-        draft.resume = after.next;
-    }
-    throw std::runtime_error{"the run does not end"};
-}
-
 // Mutation: leave the item pending when draftInvoice answers no invoice (the run never finishes, 2 of 3).
 TEST_CASE("billing run: an item whose lines were invoiced since the run started is done without an invoice",
           "[lims][billing][run]") {
@@ -667,7 +668,7 @@ TEST_CASE("billing run: a run is drafted by a clerk or a service principal at it
                           Catch::Matchers::ContainsSubstring("neither the billing clerk nor the service role"));
     }
     CHECK(*runs().front().done == whole(0));
-    for (std::string const principal : {std::string{"bea"}, std::string{lims::app::kSchedulePrincipal}}) {
+    for (std::string const& principal : {std::string{"bea"}, std::string{lims::app::kSchedulePrincipal}}) {
         CAPTURE(principal);
         ScopedPrincipal const drafter{principal};
         CHECK_NOTHROW(::morph::model::executeChecked(model, draft));

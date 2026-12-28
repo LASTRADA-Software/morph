@@ -294,16 +294,19 @@ TEST_CASE("jobs list: dismissing moves the focus to the next row, or to the one 
         return focused == 0 ? std::string{} : rig.h.backend.prop(focused, "tooltip");
     };
     rig.show({first, second, third});
-    rig.press("Dismiss A");
-    rig.h.reply(rig.h.dispatcher.last("Morph_DismissJob"), "{}");
-    CHECK(focusedTooltip() == "Cancel B");
-    rig.show({second, third});
-    CHECK(focusedTooltip() == "Cancel B");
-
-    rig.press("Dismiss C");
-    rig.h.reply(rig.h.dispatcher.last("Morph_DismissJob"), "{}");
-    CHECK(focusedTooltip() == "Cancel B");
-    rig.show({second});
+    REQUIRE(focusedTooltip().empty());
+    SECTION("the next") {
+        rig.press("Dismiss A");
+        rig.h.reply(rig.h.dispatcher.last("Morph_DismissJob"), "{}");
+        CHECK(focusedTooltip() == "Cancel B");
+        rig.show({second, third});
+    }
+    SECTION("the one before the last") {
+        rig.press("Dismiss C");
+        rig.h.reply(rig.h.dispatcher.last("Morph_DismissJob"), "{}");
+        CHECK(focusedTooltip() == "Cancel B");
+        rig.show({first, second});
+    }
     CHECK(focusedTooltip() == "Cancel B");
 }
 
