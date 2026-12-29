@@ -2,7 +2,8 @@
 
 // The same gestures on two tables of the same rows: one over the document's own list, sorted and filtered here, and
 // one over a model, sorted and filtered by the server. Whatever a person does, both show the same rows, headers,
-// selection and focus.
+// selection and focus. A Shift-click after a sort or a filter moved the row clicked before it is left out: the two
+// kinds of table then start the range at different rows (`Anchor`).
 
 #include <algorithm>
 #include <array>
@@ -73,11 +74,35 @@ public:
         settle();
     }
 
+    // Scrolls both tables to the @p count rows from @p first.
+    void scroll(std::size_t first, std::size_t count) {
+        _shown = {first, count};
+        settle();
+    }
+
     TableHarness& here() { return _here; }
     TableHarness& served() { return _served; }
 
 private:
+    // Answers every open call, then keeps the rows in view inside the view, as a front end does: when the view gets
+    // shorter than the place scrolled to, it scrolls back to the last rows and reports them.
     void settle() {
+        answerAll();
+        std::size_t const total = morph::ui::testing::rowKeys(_here, tableOf(_here)).size();
+        auto const [first, count] = _shown;
+        _shown.first = std::min(first, total - std::min(total, count));
+        // A focus move scrolls the table without the pair's doing, so the rows the served table keeps count as well.
+        bool const blank = total > 1 && morph::ui::testing::rowKeys(_served, tableOf(_served)).size() <= 1;
+        if (_shown != _reported || blank) {
+            _reported = _shown;
+            for (TableHarness* const h : {&_here, &_served}) {
+                h->backend.scrollTable(tableOf(*h), _shown.first, _shown.second);
+            }
+            answerAll();
+        }
+    }
+
+    void answerAll() {
         _here.settle();
         _served.settle();
         for (int round = 0; round < 32 && openCalls(_served, "Table.samples") > 0; ++round) {
@@ -97,9 +122,38 @@ private:
 
     std::string _rows;
     int _answered = 0;
+    std::pair<std::size_t, std::size_t> _shown{0, 20};
+    std::optional<std::pair<std::size_t, std::size_t>> _reported;
     TableHarness _here;
     TableHarness _served;
     std::array<std::unique_ptr<morph::ui::Screen>, 2> _screens;
+};
+
+// The view row of the row with @p key, or none.
+std::optional<std::size_t> viewRowOf(TableHarness& h, Key const& key) {
+    std::vector<std::string> const keys = morph::ui::testing::rowKeys(h, tableOf(h));
+    auto const at = std::ranges::find(keys, std::to_string(std::get<std::int64_t>(key)));
+    return at == keys.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - keys.begin())};
+}
+
+// The row a Shift-click's range starts from. `docs/spec/ui/backend_contract.md` gives a table over a list its anchor
+// by key and one over a source its anchor by view row, so both name one row only until a sort or a filter moves it.
+class Anchor {
+public:
+    // The row @p key was clicked on its own, or with Ctrl.
+    void clicked(TableHarness& list, Key const& key) {
+        _row = {key, viewRowOf(list, key)};
+        _moved = false;
+    }
+
+    // Looks where the row is after a step; one that has moved is not trusted again, even when it comes back.
+    void follow(TableHarness& list) { _moved = _moved || (_row && viewRowOf(list, _row->first) != _row->second); }
+
+    [[nodiscard]] bool moved() const { return _moved; }
+
+private:
+    std::optional<std::pair<Key, std::optional<std::size_t>>> _row;
+    bool _moved = false;
 };
 
 // What a person sees around a table's rows and can act on, one line a part.
@@ -134,12 +188,13 @@ std::vector<std::string> choices(std::vector<MenuEntry> const& entries, std::vec
 // change; a hidden column still taking a click; the selection or the focus kept by place rather than by key.
 TEST_CASE("table gestures: a table over a list and one over a model that holds it answer every gesture alike",
           "[ui][table][gestures]") {
-    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 1050U, 1060U);
+    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 35U, 432U, 834U, 1041U, 1050U, 1060U, 1335U);
     CAPTURE(seed);
     Pair pair{morph::ui::testing::mixedRows()};
     // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp,bugprone-random-generator-seed): the same gestures on every run.
     std::mt19937 random{seed};
     auto const below = [&random](std::size_t count) { return random() % count; };
+    Anchor anchor;
     std::string done;
     for (int step = 0; step < 60; ++step) {
         TableHarness& here = pair.here();
@@ -202,9 +257,15 @@ TEST_CASE("table gestures: a table over a list and one over a model that holds i
                 }
                 Key const& key = keys.at(below(keys.size()));
                 constexpr std::array kClicks{RowClick::Only, RowClick::Toggle, RowClick::Toggle, RowClick::Range};
-                RowClick const click = kClicks.at(below(kClicks.size()));
+                RowClick click = kClicks.at(below(kClicks.size()));
+                if (click == RowClick::Range && anchor.moved()) {
+                    click = RowClick::Only;
+                }
                 done += std::format("row {}\n", static_cast<int>(click));
                 pair.both([&](TableHarness& h, int at) { h.backend.clickRow(at, key, click); });
+                if (click != RowClick::Range) {
+                    anchor.clicked(here, key);
+                }
                 break;
             }
             case 6: {
@@ -224,7 +285,7 @@ TEST_CASE("table gestures: a table over a list and one over a model that holds i
             case 7: {
                 std::size_t const first = below(180);
                 done += std::format("scroll {}\n", first);
-                pair.both([&](TableHarness& h, int at) { h.backend.scrollTable(at, first, 20); });
+                pair.scroll(first, 20);
                 break;
             }
             case 8: {
@@ -248,6 +309,7 @@ TEST_CASE("table gestures: a table over a list and one over a model that holds i
                 break;
             }
         }
+        anchor.follow(here);
         INFO(done);
         REQUIRE(seen(pair.here()) == seen(pair.served()));
         // The served table holds the rows around the window and the focused one alone, in the order of the other's.
