@@ -59,9 +59,10 @@ struct FileExportSteps {
     std::string bytes;
     std::optional<std::int64_t> resume;
 };
-/// Exports in a coroutine.
+/// Exports in a coroutine; throws when told.
 struct FileExportTask {
     std::string bytes;
+    bool fails = false;
 };
 struct FileModel {
     File execute(FileExport const& action);
@@ -197,6 +198,9 @@ Step<File, std::int64_t> FileModel::execute(FileExportSteps const& action) {
 
 core::async::Task<File> FileModel::execute(FileExportTask action) {
     ++runs();
+    if (action.fails) {
+        throw std::runtime_error{"the export broke"};
+    }
     co_return File{.name = "task.csv", .type = "text/csv", .bytes = std::move(action.bytes)};
 }
 
@@ -336,6 +340,20 @@ TEMPLATE_TEST_CASE("jobs files: a job whose file is refused fails and is not tri
     // The step itself took effect.
     CHECK(rig.row(once).mayHaveRun);
     CHECK_FALSE(rig.row(repeatable).mayHaveRun);
+}
+
+TEMPLATE_TEST_CASE("jobs files: a coroutine that throws instead of a file fails its job and keeps none",
+                   "[jobs][files]", Local, Remote) {
+    Rig rig;
+    Process<TestType> process{rig, rig.config()};
+    auto const jobId = rig.queue<FileModel>(FileExportTask{.bytes = "x", .fails = true});
+    process.run();
+    auto const row = rig.row(jobId);
+    CHECK(row.state == JobState::Failed);
+    REQUIRE(row.error);
+    CHECK(row.error->message.contains("the export broke") != TestType::remote);
+    CHECK_FALSE(row.file);
+    CHECK(rig.files->refs.empty());
 }
 
 TEST_CASE("jobs files: a file of the largest size is kept", "[jobs][files]") {

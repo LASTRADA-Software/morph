@@ -27,8 +27,10 @@
 #include <morph/jobs/job_store.hpp>
 #include <morph/jobs/jobs_config.hpp>
 #include <morph/jobs/jobs_control.hpp>
+#include <morph/journal/action_log.hpp>
 #include <morph/journal/journal.hpp>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -103,6 +105,12 @@ struct RunnerAsk {
 };
 struct RunnerTransfer {
     int amount = 0;
+};
+/// A procedure that changes two accounts, and one that fails before or after its commit.
+struct RunnerMove {
+    std::string from;
+    std::string into;
+    std::string failure;
 };
 /// Not repeatable, for the test on several threads.
 struct RunnerCounted {
@@ -268,7 +276,28 @@ BRIDGE_REGISTER_EFFECTS(RunnerSafe, morph::effects::changes<RunnerEntry>)
 BRIDGE_REGISTER_MODEL(RunnerAccount, "Runner_Account")
 BRIDGE_REGISTER_ACTION(RunnerAccount, RunnerKeyed, "Runner_Keyed")
 BRIDGE_REGISTER_ACTION(RunnerAccount, RunnerAsk, "Runner_Ask")
+BRIDGE_REGISTER_EFFECTS(RunnerKeyed, morph::effects::changesInstance)
 BRIDGE_REGISTER_PROCEDURE(RunnerTransfer, runTransfer, "Runner_Transfer")
+
+namespace {
+// After the account's registrations, which `acquire` reads.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-reference-coroutine-parameters)
+core::async::Task<RunnerDone> runMove(RunnerMove const& action, morph::procedure::ProcedureContext& context) {
+    auto acquired = co_await context.acquire<RunnerAccount, RunnerAccount>(action.from, action.into);
+    if (action.failure == "before") {
+        throw std::runtime_error{"nothing moved"};
+    }
+    context.commit([] {});
+    if (action.failure == "after") {
+        throw std::runtime_error{"moved, then broke"};
+    }
+    co_return RunnerDone{.rows = 2};
+}
+
+}  // namespace
+
+BRIDGE_REGISTER_PROCEDURE(RunnerMove, runMove, "Runner_Move")
+BRIDGE_REGISTER_EFFECTS(RunnerMove, morph::effects::changesInstanceOf<RunnerAccount>)
 
 BRIDGE_REGISTER_JOB(RunnerModel, RunnerSafe, (JobOptions{.repeat = kRepeat, .keepFor = 1h}))
 BRIDGE_REGISTER_JOB(RunnerModel, RunnerOnce)
@@ -280,6 +309,7 @@ BRIDGE_REGISTER_JOB(RunnerModel, RunnerChecked, (JobOptions{.repeat = kRepeat}))
 BRIDGE_REGISTER_JOB(RunnerAccount, RunnerKeyed,
                     (JobOptions{.repeat = Repeat{.attempts = 100, .first = 1ms, .most = 24h}}))
 BRIDGE_REGISTER_JOB(morph::procedure::Procedures, RunnerTransfer)
+BRIDGE_REGISTER_JOB(morph::procedure::Procedures, RunnerMove)
 
 namespace {
 
@@ -1312,6 +1342,21 @@ TEST_CASE("jobs runner: users' calls do not take a job's slot", "[jobs][runner]"
     CHECK(rig.row(job).state == JobState::Succeeded);
 }
 
+TEST_CASE("jobs runner: a step runs when the log provider gives no log for its model", "[jobs][runner]") {
+    Rig rig;
+    auto const job = rig.queue(RunnerOnce{.name = "a"});
+    std::string asked;
+    Process<Remote> process{rig, [&](JobsConfig&, morph::backend::ServerConfig& config) {
+                                config.logProvider = [&asked](std::string_view modelType, std::string_view key) {
+                                    asked = std::string{modelType} + "/" + std::string{key};
+                                    return std::shared_ptr<morph::journal::IActionLog>{};
+                                };
+                            }};
+    process.run();
+    CHECK(asked == "Runner_Model/" + job);
+    CHECK(rig.row(job).state == JobState::Succeeded);
+}
+
 TEST_CASE("jobs runner: the first envelope starts the jobs of a server nobody woke", "[jobs][runner]") {
     Rig rig;
     auto const job = rig.queue(RunnerSafe{.name = "a"});
@@ -1411,6 +1456,115 @@ TEMPLATE_TEST_CASE("jobs runner: what a step changes is announced", "[jobs][runn
     CHECK(changed == Names{"Runner_Entry", "Runner_Entry"});
 }
 
+// Mutation: announce no instance, only the first one, or those of a procedure that did not commit.
+TEMPLATE_TEST_CASE("jobs runner: the instances a step changes are announced by their keys", "[jobs][runner]", Local,
+                   Remote) {
+    Rig rig;
+    Process<TestType> process{rig};
+    std::set<std::string> changed;
+    if constexpr (TestType::remote) {
+        struct Observer final : morph::effects::IChangeObserver {
+            explicit Observer(std::set<std::string>& into) : keys{&into} {}
+            void bind(morph::effects::AnnounceSink /*sink*/) override {}
+            void changed(morph::effects::Changes const& changes) override {
+                for (auto const& change : changes.instances) {
+                    keys->insert(change.modelType + "/" + change.primary);
+                }
+            }
+            std::set<std::string>* keys;
+        };
+        process.server->attach(std::make_shared<Observer>(changed));
+    } else {
+        process.local->setEventHandler(
+            [&](morph::wire::EventBody const& event) {
+                morph::wire::ChangesBody body;
+                REQUIRE_FALSE(glz::read_json(body, event.payload.str));
+                for (auto const& change : body.instances) {
+                    changed.insert(change.modelType + "/" + change.primary);
+                }
+            },
+            &process.pool);
+    }
+    process.pool.runAll();
+    std::set<std::string> expected;
+    auto state = JobState::Succeeded;
+    std::string job;
+    SECTION("the instance a keyed action runs on") {
+        job = rig.queue<RunnerAccount>(RunnerKeyed{.account = "acme"});
+        expected = {"Runner_Account/acme"};
+    }
+    SECTION("those a procedure acquired") {
+        job = rig.queue<morph::procedure::Procedures>(RunnerMove{.from = "acme", .into = "bolt", .failure = {}});
+        expected = {"Runner_Account/acme", "Runner_Account/bolt"};
+    }
+    SECTION("those of a procedure that failed after its commit") {
+        job = rig.queue<morph::procedure::Procedures>(RunnerMove{.from = "acme", .into = "bolt", .failure = "after"});
+        expected = {"Runner_Account/acme", "Runner_Account/bolt"};
+        state = JobState::Failed;
+    }
+    SECTION("none of a procedure that failed before it") {
+        job = rig.queue<morph::procedure::Procedures>(RunnerMove{.from = "acme", .into = "bolt", .failure = "before"});
+        state = JobState::Failed;
+    }
+    process.run();
+    CHECK(rig.row(job).state == state);
+    CHECK(changed == expected);
+}
+
+TEMPLATE_TEST_CASE("jobs runner: a step whose payload names no instance fails for good", "[jobs][runner]", Local,
+                   Remote) {
+    Rig rig;
+    auto const job = rig.queue<RunnerAccount>(RunnerKeyed{.account = ""});
+    Process<TestType> process{rig};
+    process.run();
+    rig.pass(1h);
+    process.run();
+    CHECK(names().empty());
+    CHECK(rig.row(job).state == JobState::Failed);
+    CHECK_FALSE(rig.row(job).mayHaveRun);
+}
+
+TEST_CASE("jobs runner: LocalBackend runs jobs by the system's clock, from the moment a bridge holds it",
+          "[jobs][runner]") {
+    world() = World{};
+    auto const rows = std::make_shared<MemoryJobStore>();
+    auto const job = rows->insert(prepare<RunnerModel>(RunnerOnce{.name = "a"}, {.principal = "ada"}));
+    StepExecutor pool;
+    auto const log = std::make_shared<morph::journal::InMemoryActionLog>(pool);
+    morph::journal::ScopedActionLog const scoped{log};
+    auto backend = std::make_unique<morph::backend::LocalBackend>(pool);
+    backend->setJobs({.store = rows, .files = std::make_shared<morph::ui::MemoryFileStore>()});
+    pool.runAll();
+    CHECK(names().empty());
+    auto bridge = std::make_unique<morph::bridge::Bridge>(std::move(backend), pool);
+    pool.runAll();
+    CHECK(names() == Names{"a0"});
+    CHECK(rows->find(job).value().state == JobState::Succeeded);
+    // The step is in the process's journal, under the job.
+    auto const entries = log->entries(job);
+    REQUIRE(entries.size() == 1);
+    CHECK(entries.front().actionType == "Runner_Once");
+    bridge.reset();
+    pool.runAll();
+    world() = World{};
+}
+
+TEST_CASE("jobs runner: a local backend that ends while its runner looks for work starts nothing more",
+          "[jobs][runner]") {
+    Rig rig;
+    auto const job = rig.queue(RunnerOnce{.name = "a"});
+    Process<Local> process{rig};
+    process.store->before = [&process](std::string_view call, JobRecord const* /*row*/) {
+        if (call == "due") {
+            process.bridge.reset();
+        }
+    };
+    process.run();
+    CHECK(process.bridge == nullptr);
+    CHECK(names().empty());
+    CHECK(rig.row(job).state == JobState::Queued);
+}
+
 TEST_CASE("jobs runner: on several threads each step runs once, over a drain and a restart", "[jobs][runner]") {
     auto const rows = std::make_shared<MemoryJobStore>();
     constexpr std::int64_t kJobs = 30;
@@ -1472,6 +1626,10 @@ TEST_CASE("jobs runner: a step gives its shared instance back on every way out",
         world().during = [](Call const&) { throw std::runtime_error{"busy"}; };
     }
     SECTION("a refusal by the authorizer") { process.authorizer->allowInstance = false; }
+    SECTION("an authorizer that throws") {
+        process.authorizer->instanceThrows = true;
+        rig.queue(RunnerOnce{.name = "a"});
+    }
     process.run();
     std::optional<std::size_t> live;
     process.server->health(process.pool)
@@ -1479,4 +1637,7 @@ TEST_CASE("jobs runner: a step gives its shared instance back on every way out",
         .onError([](std::exception_ptr const&) {});
     process.pool.runAll();
     CHECK(live == 0);
+    if (process.authorizer->instanceThrows) {
+        CHECK(names().empty());
+    }
 }

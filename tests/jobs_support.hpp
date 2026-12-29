@@ -147,6 +147,9 @@ struct RightsAuthorizer final : morph::session::IAuthorizer {
     [[nodiscard]] bool authorizeInstance(morph::session::Context const& /*ctx*/, std::string_view /*modelType*/,
                                          std::string_view /*actionType*/, std::uint64_t /*modelId*/,
                                          std::string_view /*ownerPrincipal*/) const override {
+        if (instanceThrows) {
+            throw std::runtime_error{"the rights are unavailable"};
+        }
         return allowInstance;
     }
     /// What a caller's token begins with; the principal follows.
@@ -158,6 +161,7 @@ struct RightsAuthorizer final : morph::session::IAuthorizer {
     mutable std::string lastPair;
     bool allow = true;
     bool allowInstance = true;
+    bool instanceThrows = false;
     bool operatesThrows = false;
 };
 

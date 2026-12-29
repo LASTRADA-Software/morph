@@ -63,9 +63,9 @@ constexpr std::string_view kAccepted = "accepted";
 }  // namespace
 
 TEST_CASE("release: versions rank by number, and a pre-release before its release", "[release]") {
-    constexpr std::array<std::string_view, 11> kInOrder{
-        "0.9",        "1",     "1.0.1-alpha", "1.0.1-alpha.1", "1.0.1-beta.2", "1.0.1-beta.11",
-        "1.0.1-rc.1", "1.0.1", "1.2",         "1.10.0",        "2.0.0+build"};
+    constexpr std::array<std::string_view, 12> kInOrder{
+        "0.9",           "1",          "1.0.1-7", "1.0.1-alpha", "1.0.1-alpha.1", "1.0.1-beta.2",
+        "1.0.1-beta.11", "1.0.1-rc.1", "1.0.1",   "1.2",         "1.10.0",        "2.0.0+build"};
     for (std::size_t left = 0; left < kInOrder.size(); ++left) {
         for (std::size_t right = 0; right < kInOrder.size(); ++right) {
             INFO(kInOrder.at(left) << " and " << kInOrder.at(right));
