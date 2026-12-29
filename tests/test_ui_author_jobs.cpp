@@ -26,7 +26,6 @@
 #include <morph/ui/message.hpp>
 #include <morph/ui/shell_parts_model.hpp>
 #include <optional>
-#include <regex>
 #include <set>
 #include <string>
 #include <string_view>
@@ -388,7 +387,9 @@ namespace {
 /// Every string literal under the jobs' sources that is a `morph.jobs.*` code.
 std::set<std::string> codesInSources() {
     std::set<std::string> codes;
-    std::regex const literal{R"re("(morph\.jobs\.[A-Za-z]+)")re"};
+    // Spelled out and not a std::regex: libstdc++'s executor trips GCC's -Walloc-zero, and warnings are errors.
+    constexpr std::string_view kPrefix = "\"morph.jobs.";
+    constexpr std::string_view kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     for (std::string_view const directory : {"include/morph/jobs", "include/morph/core", "src/jobs"}) {
         for (auto const& entry :
              std::filesystem::directory_iterator{std::filesystem::path{MORPH_SOURCE_ROOT} / directory}) {
@@ -397,9 +398,12 @@ std::set<std::string> codesInSources() {
             }
             std::ifstream file{entry.path()};
             std::string const text{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
-            for (std::sregex_iterator found{text.begin(), text.end(), literal}; found != std::sregex_iterator{};
-                 ++found) {
-                codes.insert((*found)[1].str());
+            for (auto at = text.find(kPrefix); at != std::string::npos; at = text.find(kPrefix, at + 1)) {
+                auto const name = at + kPrefix.size();
+                auto const end = text.find_first_not_of(kLetters, name);
+                if (end != std::string::npos && end != name && text[end] == '"') {
+                    codes.insert(text.substr(at + 1, end - at - 1));
+                }
             }
         }
     }
