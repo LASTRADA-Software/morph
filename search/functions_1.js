@@ -38,7 +38,7 @@ var searchData=
   ['beginbatch_35',['beginBatch',['../d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a697201311461f96131442221513d4d6b',1,'morph::reactive::detail::RuntimeCore']]],
   ['beginclose_36',['beginClose',['../da/d97/classmorph_1_1ui_1_1Screen.html#af23429d9c1908872f1d90bf979b33eca',1,'morph::ui::Screen']]],
   ['beginedit_37',['beginEdit',['../dd/d72/classmorph_1_1table_1_1Engine.html#a6c900bb05f795ea6410a1fc390047ab2',1,'morph::table::Engine']]],
-  ['beginshutdown_38',['beginShutdown',['../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a9ea8ed30f49ff089f677e09210ffc486',1,'morph::backend::RemoteServer']]],
+  ['beginshutdown_38',['beginShutdown',['../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a9ea8ed30f49ff089f677e09210ffc486',1,'morph::backend::RemoteServer::beginShutdown()'],['../d8/d06/classmorph_1_1jobs_1_1detail_1_1Runner.html#a4c2ff2fafd9922bbcd509516f0ec1502',1,'morph::jobs::detail::Runner::beginShutdown()']]],
   ['besidetable_39',['besideTable',['../d8/d11/view_8hpp.html#af05727e849ff23b6801fb6b391eff468',1,'morph::ui']]],
   ['between_40',['between',['../d5/d8c/message_8hpp.html#a80bd07a4e729108b0953069fae80383e',1,'morph::ui::detail']]],
   ['binary_41',['binary',['../d1/dc0/author_8hpp.html#a99f8d5d3a0168fd774c17e8635a91547',1,'morph::ui::author::detail']]],

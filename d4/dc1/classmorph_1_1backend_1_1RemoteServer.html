@@ -193,6 +193,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a9ea8ed30f49ff089f677e09210ffc486"><td class="mdescLeft">&#160;</td><td class="mdescRight">Enters shutdown: from now on, <span class="tt">register</span>, <span class="tt"><a class="el" href="#ad546e3276ea4771ba1d784d81f65a322" title="Tells observer of every change an execute or a time fact derives, and gives it the server&#39;s announce ...">attach</a></span> and <span class="tt">execute</span> envelopes are rejected with <span class="tt">err "server shutting down"</span>. <span class="tt">deregister</span> is still served so clients can tear down cleanly. <span class="tt"><a class="el" href="#ad546e3276ea4771ba1d784d81f65a322" title="Tells observer of every change an execute or a time fact derives, and gives it the server&#39;s announce ...">attach</a></span> is refused too, so a client cannot re-attach to a shared instance during the drain window.  <br /></td></tr>
 <tr class="memitem:ad6574a0055fb8bf539dc525e68bac88e" id="r_ad6574a0055fb8bf539dc525e68bac88e"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad6574a0055fb8bf539dc525e68bac88e">drainedWithin</a> (std::chrono::milliseconds deadline, <a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec)</td></tr>
 <tr class="memdesc:ad6574a0055fb8bf539dc525e68bac88e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Answers whether every in-flight <span class="tt">execute</span> delivers its reply within <code class="param">deadline</code>.  <br /></td></tr>
+<tr class="memitem:a32c5c670a2f356b452ca7e14d8da94d3" id="r_a32c5c670a2f356b452ca7e14d8da94d3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a32c5c670a2f356b452ca7e14d8da94d3">wakeJobs</a> ()</td></tr>
+<tr class="memdesc:a32c5c670a2f356b452ca7e14d8da94d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Looks for jobs to run now, instead of at the next poll: for a host that has just committed a job's row.  <br /></td></tr>
+<tr class="memitem:a01c89d15324039f50d3570f2eec692ec" id="r_a01c89d15324039f50d3570f2eec692ec"><td class="memItemLeft"><a class="el" href="../../dc/d54/classmorph_1_1jobs_1_1JobsControl.html">::morph::jobs::JobsControl</a>&#160;</td><td class="memItemRight"><a class="el" href="#a01c89d15324039f50d3570f2eec692ec">jobs</a> () const</td></tr>
+<tr class="memdesc:a01c89d15324039f50d3570f2eec692ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The server's jobs, for the host's own code.  <br /></td></tr>
 <tr class="memitem:a51344823f08a990dce565c8640941698" id="r_a51344823f08a990dce565c8640941698"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a51344823f08a990dce565c8640941698">stopTimers</a> ()</td></tr>
 <tr class="memdesc:a51344823f08a990dce565c8640941698"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends the server's timer threads: what a host calls before it drops the server and destroys the pool.  <br /></td></tr>
 </table>
@@ -203,7 +207,7 @@ Public Member Functions</h2></td></tr>
 <dl class="section user"><dt>Heap allocation requirement</dt><dd><span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span> <b>must</b> be heap-allocated via <span class="tt">std::make_shared</span>. Every task it posts captures <span class="tt">shared_from_this()</span>, so the server outlives its queued work however the last external reference is dropped.</dd></dl>
 <dl class="section user"><dt>Wire format</dt><dd>All requests and replies are encoded as <span class="tt"><a class="el" href="../../d5/d77/structmorph_1_1wire_1_1Envelope.html" title="JSON wire envelope used between any client and RemoteServer.">morph::wire::Envelope</a></span> JSON. See <span class="tt"><a class="el" href="../../dc/de4/wire_8hpp_source.html">wire.hpp</a></span> for the field semantics. The <span class="tt">kind</span> field is the discriminator. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00467">467</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00472">472</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="aa1967f685b6df4553d93c5d3efd448b7" name="aa1967f685b6df4553d93c5d3efd448b7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa1967f685b6df4553d93c5d3efd448b7">&#9670;&#160;</a></span>LogProvider</h2>
@@ -219,7 +223,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Alias of <span class="tt">morph::backend::LogProvider</span>, the type of <span class="tt"><a class="el" href="../../dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#aae24a77897333f0291cb44547383843a" title="Consulted whenever an instance is constructed with a non-empty contextKey — every register envelope,...">ServerConfig::logProvider</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00471">471</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00476">476</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -273,7 +277,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00493">493</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00498">498</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -331,7 +335,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00519">519</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00524">524</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -390,7 +394,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00548">548</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00553">553</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -456,7 +460,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00581">581</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -486,7 +490,7 @@ Public Member Functions</h2></td></tr>
 <p>Ends the server's timers, then closes the server strand, before any other member goes. </p>
 <p>The timers come first: their thread holds no reference to the server, so it may be inside a callback that posts to the strand. Ending them waits for that callback, and none starts afterwards, so once this returns the timer thread posts nothing more to the worker pool. Every other task the server posts holds the server, so nothing of it is still queued here; a timer's task, which holds the server weakly, is dropped by the close. Closing waits for a task still running on another thread and returns at once from inside the server's own last task. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00633">633</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -529,7 +533,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00654">654</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00666">666</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -577,7 +581,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00672">672</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00685">685</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -624,7 +628,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00687">687</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00701">701</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -662,7 +666,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>JSON-encoded reply envelope. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00719">719</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00733">733</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -704,7 +708,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>JSON-encoded reply envelope. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00746">746</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -735,7 +739,7 @@ Public Member Functions</h2></td></tr>
 <p>Call once per accepted transport connection (e.g. from a WebSocket server's "new connection" callback). The returned id is never <span class="tt">0</span>, so it can always be distinguished from the reserved "unscoped" value. Pass it to the scoped <span class="tt">handle(msg, reply, cid)</span> overload for every message received on that connection, and to <span class="tt">closeConnection(cid)</span> once the connection is gone.</p>
 <p>Callable from any thread. The id is drawn at once; the scope is opened on the server strand, before any <span class="tt"><a class="el" href="#ae0a8a4b505069b41f9005705e93d4701" title="Asynchronously processes a JSON Envelope and calls reply with the response.">handle()</a></span> the same thread makes next. </p><dl class="section return"><dt>Returns</dt><dd>A fresh, non-zero <span class="tt"><a class="el" href="../../d6/d12/connection__writer_8hpp.html#a85eb19bfc15378ec6e1719bc0bbd6ad2" title="Opaque id a transport uses to scope model registrations to one connection so RemoteServer::closeConne...">ConnectionId</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00786">786</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -773,7 +777,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00806">806</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00820">820</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -814,7 +818,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00826">826</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00840">840</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -856,7 +860,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00865">865</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00879">879</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -892,7 +896,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00890">890</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00904">904</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -928,7 +932,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> once the connection negotiated events; <span class="tt">false</span> for <span class="tt">0</span>, an unknown connection or a closed one. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00906">906</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00920">920</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -958,7 +962,7 @@ Public Member Functions</h2></td></tr>
 <p>The topics each open connection watches. </p>
 <p>Server strand only: call it from a task on <span class="tt"><a class="el" href="#ad197c37d0a3bd9bf562b04419021514d" title="The server strand, as an executor.">strand()</a></span>; a debug build asserts that. Filled by the <span class="tt">watch</span> and <span class="tt">unwatch</span> kinds, and emptied for a connection when it closes or a write to it fails. </p><dl class="section return"><dt>Returns</dt><dd>The watch table, valid for the server's life. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00918">918</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00932">932</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1007,7 +1011,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00955">955</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00969">969</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1048,7 +1052,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing, or why the record was refused (<span class="tt">"unregistered record: &lt;name&gt;"</span>); then nothing is sent. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00982">982</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l00985">985</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1083,7 +1087,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01004">1004</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01007">1007</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1113,7 +1117,7 @@ Public Member Functions</h2></td></tr>
 <p>The server's view cache's counters. Callable from any thread. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the cache has done, and the bytes it holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01021">1021</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01024">1024</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1143,7 +1147,7 @@ Public Member Functions</h2></td></tr>
 <p>The server strand, as an executor. </p>
 <p>What <span class="tt">runningOn(server.strand())</span> asks about: true inside every task the server runs on its own state, false elsewhere. A task posted to it runs in order with the server's own, never beside one. </p><dl class="section return"><dt>Returns</dt><dd>The strand every envelope, verb and <span class="tt">execute</span> admission runs on. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01078">1078</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01123">1123</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1173,7 +1177,7 @@ Public Member Functions</h2></td></tr>
 <p>Returns the configured payload-completeness rule. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="../../dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a0d1204bec80cf0bc0d0cd96c59c28597" title="Whether an execute body must carry every field the action&#39;s served schema marks required....">ServerConfig::payloadCompleteness</a></span>, as given at construction. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01082">1082</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01127">1127</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1209,7 +1213,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> settled on the server strand with <span class="tt">ready</span>, the live model count and the in-flight execute count; its callbacks run on <code class="param">replyExec</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01095">1095</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01140">1140</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1238,9 +1242,10 @@ Public Member Functions</h2></td></tr>
 
 <p>Enters shutdown: from now on, <span class="tt">register</span>, <span class="tt"><a class="el" href="#ad546e3276ea4771ba1d784d81f65a322" title="Tells observer of every change an execute or a time fact derives, and gives it the server&#39;s announce ...">attach</a></span> and <span class="tt">execute</span> envelopes are rejected with <span class="tt">err "server shutting down"</span>. <span class="tt">deregister</span> is still served so clients can tear down cleanly. <span class="tt"><a class="el" href="#ad546e3276ea4771ba1d784d81f65a322" title="Tells observer of every change an execute or a time fact derives, and gives it the server&#39;s announce ...">attach</a></span> is refused too, so a client cannot re-attach to a shared instance during the drain window. </p>
 <p>Posted to the server strand: an envelope this thread hands <span class="tt"><a class="el" href="#ae0a8a4b505069b41f9005705e93d4701" title="Asynchronously processes a JSON Envelope and calls reply with the response.">handle()</a></span> after this call returns is refused. Idempotent. There is no way back: a restarted service constructs a fresh <span class="tt"><a class="el" href="../../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html" title="Server-side message handler that owns model instances and dispatches actions.">RemoteServer</a></span>.</p>
-<p>Also flips <span class="tt"><a class="el" href="#a4e56d64c5c9a9044920337bb9b27a092" title="The server&#39;s health, answered on the server strand.">health()</a></span>'s <span class="tt">ready</span> to <span class="tt">false</span> and calls <span class="tt"><a class="el" href="../../dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a1ce5548f3f49f5349bdeede99ccb300b" title="Called with the server&#39;s health: once from the constructor, and again, on the server&#39;s strand,...">ServerConfig::healthHandler</a></span>, if set, with the post-shutdown status, on the server strand — what lets an orchestrator stop routing to this server while <span class="tt"><a class="el" href="#ad6574a0055fb8bf539dc525e68bac88e" title="Answers whether every in-flight execute delivers its reply within deadline.">drainedWithin()</a></span>'s drain runs. </p>
+<p>Also flips <span class="tt"><a class="el" href="#a4e56d64c5c9a9044920337bb9b27a092" title="The server&#39;s health, answered on the server strand.">health()</a></span>'s <span class="tt">ready</span> to <span class="tt">false</span> and calls <span class="tt"><a class="el" href="../../dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a1ce5548f3f49f5349bdeede99ccb300b" title="Called with the server&#39;s health: once from the constructor, and again, on the server&#39;s strand,...">ServerConfig::healthHandler</a></span>, if set, with the post-shutdown status, on the server strand — what lets an orchestrator stop routing to this server while <span class="tt"><a class="el" href="#ad6574a0055fb8bf539dc525e68bac88e" title="Answers whether every in-flight execute delivers its reply within deadline.">drainedWithin()</a></span>'s drain runs.</p>
+<p>No step of a job starts once this returns. The steps that run may finish; one of a repeatable action is asked to stop after <span class="tt">JobsConfig::shutdownGrace</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01118">1118</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01166">1166</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1272,7 +1277,7 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers whether every in-flight <span class="tt">execute</span> delivers its reply within <code class="param">deadline</code>. </p>
-<p>"In-flight" is one count, kept on the server strand: incremented when an <span class="tt">execute</span> is admitted for dispatch and decremented, on the strand, when its reply is sent — on every resolving path (<span class="tt">ok</span>, <span class="tt">err</span>, or a <span class="tt"><a class="el" href="../../de/dc7/structmorph_1_1backend_1_1LimitPolicy.html#af5dddc630c20f1a242075b6f885a4c9c" title="Max wall-clock time a single execute may take before the server sends an err &quot;timeout&quot; reply and disc...">LimitPolicy::executeTimeout</a></span> firing first). The same count <span class="tt"><a class="el" href="../../de/dc7/structmorph_1_1backend_1_1LimitPolicy.html#afc681a5bc09275d4c4b1ffd91bea794b" title="Max concurrent in-flight execute calls this server will accept before replying err &quot;server busy&quot; inst...">LimitPolicy::maxInFlightExecutes</a></span> gates and <span class="tt"><a class="el" href="#a4e56d64c5c9a9044920337bb9b27a092" title="The server&#39;s health, answered on the server strand.">health()</a></span>'s <span class="tt">inFlight</span> reads. Independent of <span class="tt"><a class="el" href="#a9ea8ed30f49ff089f677e09210ffc486" title="Enters shutdown: from now on, register, attach and execute envelopes are rejected with err &quot;server sh...">beginShutdown()</a></span>: it observes, it does not stop new work from arriving. Callable from any thread; nothing blocks. The caller attaches to the answer on <code class="param">replyExec</code>, the owner it names. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>"In-flight" is one count, kept on the server strand: incremented when an <span class="tt">execute</span> is admitted for dispatch and decremented, on the strand, when its reply is sent — on every resolving path (<span class="tt">ok</span>, <span class="tt">err</span>, or a <span class="tt"><a class="el" href="../../de/dc7/structmorph_1_1backend_1_1LimitPolicy.html#af5dddc630c20f1a242075b6f885a4c9c" title="Max wall-clock time a single execute may take before the server sends an err &quot;timeout&quot; reply and disc...">LimitPolicy::executeTimeout</a></span> firing first). The same count <span class="tt"><a class="el" href="../../de/dc7/structmorph_1_1backend_1_1LimitPolicy.html#afc681a5bc09275d4c4b1ffd91bea794b" title="Max concurrent in-flight execute calls this server will accept before replying err &quot;server busy&quot; inst...">LimitPolicy::maxInFlightExecutes</a></span> gates and <span class="tt"><a class="el" href="#a4e56d64c5c9a9044920337bb9b27a092" title="The server&#39;s health, answered on the server strand.">health()</a></span>'s <span class="tt">inFlight</span> reads. Independent of <span class="tt"><a class="el" href="#a9ea8ed30f49ff089f677e09210ffc486" title="Enters shutdown: from now on, register, attach and execute envelopes are rejected with err &quot;server sh...">beginShutdown()</a></span>: it observes, it does not stop new work from arriving. A step of a job counts too, until its outcome is stored. Callable from any thread; nothing blocks. The caller attaches to the answer on <code class="param">replyExec</code>, the owner it names. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">deadline</td><td>Longest time to wait; <span class="tt">0</span> answers from the count as it stands. </td></tr>
     <tr><td class="paramname">replyExec</td><td>Executor the answer is delivered on, and the one the caller attaches its callbacks from. Borrowed: it must outlive the returned <span class="tt">Completion</span>'s delivery. </td></tr>
@@ -1281,7 +1286,67 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> settled on the server strand: <span class="tt">true</span> once the count is zero, <span class="tt">false</span> if <code class="param">deadline</code> elapses first. Its callbacks run on <code class="param">replyExec</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01149">1149</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01202">1202</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a32c5c670a2f356b452ca7e14d8da94d3" name="a32c5c670a2f356b452ca7e14d8da94d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a32c5c670a2f356b452ca7e14d8da94d3">&#9670;&#160;</a></span>wakeJobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::backend::RemoteServer::wakeJobs </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Looks for jobs to run now, instead of at the next poll: for a host that has just committed a job's row. </p>
+<p>The first call also starts the server's jobs, since no step may run before the server is held by a <span class="tt">std::shared_ptr</span>. morph's transports make it when they begin to listen, and so does the first envelope given to <span class="tt"><a class="el" href="#ae0a8a4b505069b41f9005705e93d4701" title="Asynchronously processes a JSON Envelope and calls reply with the response.">handle()</a></span>; a host with a transport of its own calls it once the server is ready. Callable from any thread. Does nothing without <span class="tt"><a class="el" href="../../dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a911db2a88985ffdadcc40e003b841b78" title="What makes the server run jobs; absent, it runs none. Validated by the constructor....">ServerConfig::jobs</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01220">1220</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a01c89d15324039f50d3570f2eec692ec" name="a01c89d15324039f50d3570f2eec692ec"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a01c89d15324039f50d3570f2eec692ec">&#9670;&#160;</a></span>jobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/d54/classmorph_1_1jobs_1_1JobsControl.html">::morph::jobs::JobsControl</a> morph::backend::RemoteServer::jobs </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The server's jobs, for the host's own code. </p>
+<dl class="section return"><dt>Returns</dt><dd>A handle that checks no rights; it holds the server weakly. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01229">1229</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>
@@ -1310,9 +1375,9 @@ Public Member Functions</h2></td></tr>
 
 <p>Ends the server's timer threads: what a host calls before it drops the server and destroys the pool. </p>
 <p>Waits for a timer callback still running, drops every timer still pending, and arms none afterwards, so once this returns no thread outside the worker pool calls the pool's <span class="tt"><a class="el" href="#a582598adb43df410f7ede122c387cfb0" title="Writes envelope to connection cid, unless its reader has fallen behind.">post()</a></span> for this server. Without it, a task holding the server can be queued on the server strand behind a timer's post that is still in progress, and the pool can be destroyed under that post (see <span class="tt">docs/spec/core/backend.md</span>, "Lifetime &amp; ownership").</p>
-<p>From then on no timer fires: an execute still running gets no <span class="tt">timeout</span> reply, a <span class="tt"><a class="el" href="#ad6574a0055fb8bf539dc525e68bac88e" title="Answers whether every in-flight execute delivers its reply within deadline.">drainedWithin()</a></span> deadline does not elapse, a coalescing window does not close, a reported instant is not rechecked, and a procedure's wait for a gate or between two attempts ends only by its gate or its stop. Everything else the server does is unchanged. Idempotent; callable from any thread. </p>
+<p>From then on no timer fires: an execute still running gets no <span class="tt">timeout</span> reply, a <span class="tt"><a class="el" href="#ad6574a0055fb8bf539dc525e68bac88e" title="Answers whether every in-flight execute delivers its reply within deadline.">drainedWithin()</a></span> deadline does not elapse, a coalescing window does not close, a reported instant is not rechecked, and a procedure's wait for a gate or between two attempts ends only by its gate or its stop. No step of a job starts either. Everything else the server does is unchanged. Idempotent; callable from any thread. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01172">1172</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dfc/remote_8hpp_source.html#l01243">1243</a> of file <a class="el" href="../../d0/dfc/remote_8hpp_source.html">remote.hpp</a>.</p>
 
 </div>
 </div>

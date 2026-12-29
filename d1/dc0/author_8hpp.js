@@ -326,6 +326,7 @@ var author_8hpp =
     [ "morph::ui::author::close", "d1/dc0/author_8hpp.html#ac74afd38af356678c02588fb0b3dc947", null ],
     [ "morph::ui::author::close", "d1/dc0/author_8hpp.html#a88cf50f364112b6e8ff0c2977cef97bf", null ],
     [ "morph::ui::author::focus", "d1/dc0/author_8hpp.html#a88f14770ec676004949da9c3c0266fe8", null ],
+    [ "morph::ui::author::focus", "d1/dc0/author_8hpp.html#a9d0be70495380bbd89381aeabd6aea27", null ],
     [ "morph::ui::author::detail::navigation", "d1/dc0/author_8hpp.html#af29770e90c2763370102c5a14ebbaad6", null ],
     [ "morph::ui::author::navigate", "d1/dc0/author_8hpp.html#a403db0a03897f14c6de7136c6328fc9c", null ],
     [ "morph::ui::author::navigateRoute", "d1/dc0/author_8hpp.html#acc2a5ba40e8cfeb59b89dc67572cfe5e", null ],

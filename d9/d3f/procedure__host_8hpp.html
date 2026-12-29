@@ -127,11 +127,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d9/d3f/procedu
 <code>#include &lt;exception&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;mutex&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
-<code>#include &quot;../../attributes.hpp&quot;</code><br />
 <code>#include &quot;../model.hpp&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d5/d15/procedure__types_8hpp_source.html">../procedure_types.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../de/dc1/strand_8hpp_source.html">../strand.hpp</a>&quot;</code><br />
@@ -153,12 +153,10 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:ab2ded1150a8f61ed9cc5dadd34129d97" id="r_ab2ded1150a8f61ed9cc5dadd34129d97"><td class="memItemLeft">MORPH_API std::shared_ptr&lt; <a class="el" href="../../d0/df8/classmorph_1_1procedure_1_1detail_1_1IProcedureHost.html">IProcedureHost</a> &gt; const *&amp;&#160;</td><td class="memItemRight"><a class="el" href="#ab2ded1150a8f61ed9cc5dadd34129d97">morph::procedure::detail::hostSlot</a> () noexcept</td></tr>
+<tr class="memdesc:ab2ded1150a8f61ed9cc5dadd34129d97"><td class="mdescLeft">&#160;</td><td class="mdescRight">The slot of the calling thread's host. In the library, so one object per process: a backend in one module names the host that a procedure or a <span class="tt">morph.Jobs</span> action compiled into another reads.  <br /></td></tr>
 <tr class="memitem:a0891fdb578e6c252cbfdac7cedc5d881" id="r_a0891fdb578e6c252cbfdac7cedc5d881"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/df8/classmorph_1_1procedure_1_1detail_1_1IProcedureHost.html">IProcedureHost</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0891fdb578e6c252cbfdac7cedc5d881">morph::procedure::detail::currentHost</a> ()</td></tr>
 <tr class="memdesc:a0891fdb578e6c252cbfdac7cedc5d881"><td class="mdescLeft">&#160;</td><td class="mdescRight">The host the calling thread's Task handler is starting under.  <br /></td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
-Variables</h2></td></tr>
-<tr class="memitem:af5a65afad97262cf75cdea7d086601ae" id="r_af5a65afad97262cf75cdea7d086601ae"><td class="memItemLeft">MORPH_PROCESS_UNIQUE std::shared_ptr&lt; <a class="el" href="../../d0/df8/classmorph_1_1procedure_1_1detail_1_1IProcedureHost.html">IProcedureHost</a> &gt; const  *&#160;</td><td class="memItemRight"><a class="el" href="#af5a65afad97262cf75cdea7d086601ae">morph::procedure::detail::scope::current</a> = nullptr</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a backend gives the procedures that run on it: its instance directory, its strands and its timers, behind one interface, and the scope that hands it to a procedure as the procedure starts. </p>
@@ -166,6 +164,34 @@ Variables</h2></td></tr>
 
 <p class="definition">Definition in file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="ab2ded1150a8f61ed9cc5dadd34129d97" name="ab2ded1150a8f61ed9cc5dadd34129d97"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab2ded1150a8f61ed9cc5dadd34129d97">&#9670;&#160;</a></span>hostSlot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::shared_ptr&lt; IProcedureHost &gt; const  *&amp; morph::procedure::detail::hostSlot </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The slot of the calling thread's host. In the library, so one object per process: a backend in one module names the host that a procedure or a <span class="tt">morph.Jobs</span> action compiled into another reads. </p>
+<dl class="section return"><dt>Returns</dt><dd>The host the calling thread's Task handler is starting under; null outside such a start. </dd></dl>
+
+</div>
+</div>
 <a id="a0891fdb578e6c252cbfdac7cedc5d881" name="a0891fdb578e6c252cbfdac7cedc5d881"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0891fdb578e6c252cbfdac7cedc5d881">&#9670;&#160;</a></span>currentHost()</h2>
 
@@ -192,33 +218,7 @@ Variables</h2></td></tr>
 <p>The host the calling thread's Task handler is starting under. </p>
 <dl class="section return"><dt>Returns</dt><dd>The host, or null outside a backend's Task handler start. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00109">109</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
-
-</div>
-</div>
-<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
-<a id="af5a65afad97262cf75cdea7d086601ae" name="af5a65afad97262cf75cdea7d086601ae"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af5a65afad97262cf75cdea7d086601ae">&#9670;&#160;</a></span>current</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">MORPH_PROCESS_UNIQUE std::shared_ptr&lt;IProcedureHost&gt; const* morph::procedure::detail::scope::current = nullptr</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel thread_local">thread_local</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>The host the calling thread's Task handler is starting under; null outside such a start. One object per process: a backend in one shared object names the host that a procedure compiled into another reads. </p>
-
-<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00115">115</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 
 </div>
 </div>

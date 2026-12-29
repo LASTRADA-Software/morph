@@ -1,8 +1,21 @@
 var searchData=
 [
-  ['jobinput_0',['JobInput',['../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html',1,'morph::table::detail']]],
-  ['jobresult_1',['JobResult',['../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html',1,'morph::table::detail']]],
-  ['journalfacts_2',['JournalFacts',['../da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html',1,'morph::procedure::detail']]],
-  ['jsondecimal_3',['JsonDecimal',['../db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal.html',1,'morph::ui::detail']]],
-  ['jsonnesting_4',['JsonNesting',['../da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html',1,'morph::ui::detail']]]
+  ['joberror_0',['JobError',['../dc/d23/structmorph_1_1jobs_1_1JobError.html',1,'morph::jobs']]],
+  ['jobfile_1',['JobFile',['../df/d46/structmorph_1_1jobs_1_1JobFile.html',1,'morph::jobs']]],
+  ['jobinput_2',['JobInput',['../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html',1,'morph::table::detail']]],
+  ['jobkind_3',['JobKind',['../dc/db6/structmorph_1_1jobs_1_1JobKind.html',1,'morph::jobs']]],
+  ['joblist_4',['JobList',['../d1/d3e/structmorph_1_1jobs_1_1JobList.html',1,'morph::jobs']]],
+  ['joboptions_5',['JobOptions',['../dc/d2c/structmorph_1_1jobs_1_1JobOptions.html',1,'morph::jobs']]],
+  ['jobposition_6',['JobPosition',['../d2/d2f/structmorph_1_1jobs_1_1JobPosition.html',1,'morph::jobs']]],
+  ['jobquery_7',['JobQuery',['../d7/d4d/structmorph_1_1jobs_1_1JobQuery.html',1,'morph::jobs']]],
+  ['jobrecord_8',['JobRecord',['../de/d43/structmorph_1_1jobs_1_1JobRecord.html',1,'morph::jobs']]],
+  ['jobresult_9',['JobResult',['../d8/d77/structmorph_1_1jobs_1_1JobResult.html',1,'morph::jobs::JobResult'],['../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html',1,'morph::table::detail::JobResult']]],
+  ['jobs_10',['Jobs',['../d0/dc6/structmorph_1_1jobs_1_1Jobs.html',1,'morph::jobs']]],
+  ['jobsconfig_11',['JobsConfig',['../de/dbf/structmorph_1_1jobs_1_1JobsConfig.html',1,'morph::jobs']]],
+  ['jobscontrol_12',['JobsControl',['../dc/d54/classmorph_1_1jobs_1_1JobsControl.html',1,'morph::jobs']]],
+  ['jobslistoptions_13',['JobsListOptions',['../d5/dc0/structmorph_1_1ui_1_1author_1_1JobsListOptions.html',1,'morph::ui::author']]],
+  ['jobview_14',['JobView',['../db/d3c/structmorph_1_1jobs_1_1JobView.html',1,'morph::jobs']]],
+  ['journalfacts_15',['JournalFacts',['../da/dc5/structmorph_1_1procedure_1_1detail_1_1JournalFacts.html',1,'morph::procedure::detail']]],
+  ['jsondecimal_16',['JsonDecimal',['../db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal.html',1,'morph::ui::detail']]],
+  ['jsonnesting_17',['JsonNesting',['../da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html',1,'morph::ui::detail']]]
 ];

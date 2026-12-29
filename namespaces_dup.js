@@ -1741,6 +1741,8 @@ var namespaces_dup =
         [ "evaluate", "d8/d0e/expression_8hpp.html#a44b6b7bce3881e4c19594de28faba604", null ],
         [ "fileErrorText", "dd/dc1/file__store_8hpp.html#a56429e2b515e068142bbe7f58aca9908", null ],
         [ "newFileRef", "dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4", null ],
+        [ "frameworkMessage", "d5/d3d/framework__messages_8hpp.html#a33b0d04678ebc8c66b41eba2fdc09284", null ],
+        [ "messagePattern", "d5/d3d/framework__messages_8hpp.html#afe1486bdb0ebb44702e0266caaaf540e", null ],
         [ "processEnvironment", "de/df6/ui_2frontend_8hpp.html#a5f03cb90c092fa1ca4a934197966416b", null ],
         [ "selectFrontend", "de/df6/ui_2frontend_8hpp.html#ac91077a3a13afdc2e6d6befd40aef598", null ],
         [ "runApp", "de/df6/ui_2frontend_8hpp.html#a320bf16445e7b08ba5fa1f066e8dc9b8", null ],

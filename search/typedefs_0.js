@@ -7,7 +7,7 @@ var searchData=
   ['actionschemalookup_4',['ActionSchemaLookup',['../d6/d25/custom__screen__versions_8hpp.html#ac1d6430ec34d803662c2c6478f027d96',1,'morph::ui']]],
   ['addedeffectsmap_5',['AddedEffectsMap',['../d0/d83/effects_8hpp.html#aa4b41bd61d6fdd06526bb95d5ffa8265',1,'morph::effects::detail']]],
   ['announcesink_6',['AnnounceSink',['../d3/da0/change__types_8hpp.html#acb2191107f179829566c1e05fedb460b',1,'morph::effects']]],
-  ['answer_7',['Answer',['../dd/d22/confirmed__call_8hpp.html#a539a2e8158f455f452517f7efeb5afe2',1,'morph::model']]],
+  ['answer_7',['Answer',['../dc/d54/classmorph_1_1jobs_1_1JobsControl.html#a130d9407e630d9d25462ee4b2a7ea475',1,'morph::jobs::JobsControl::Answer'],['../dd/d22/confirmed__call_8hpp.html#a539a2e8158f455f452517f7efeb5afe2',1,'morph::model::Answer']]],
   ['anyhandle_8',['AnyHandle',['../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122',1,'morph::ui::author']]],
   ['arithmetict_9',['ArithmeticT',['../d1/dc0/author_8hpp.html#a5f65dca3dd9bace2ee18c4098880e9b0',1,'morph::ui::author::detail']]],
   ['asker_10',['Asker',['../dd/d22/confirmed__call_8hpp.html#a182ffb61e5a367182d2b54a09fe56d6c',1,'morph::model']]],

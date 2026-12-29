@@ -139,6 +139,8 @@ Inheritance diagram for morph::session::AllowAllAuthorizer:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a15563dffc836682b80f6d15cba956f42" id="r_a15563dffc836682b80f6d15cba956f42"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a15563dffc836682b80f6d15cba956f42">authorize</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType, std::string_view actionType) const override</td></tr>
 <tr class="memdesc:a15563dffc836682b80f6d15cba956f42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Permits every call.  <br /></td></tr>
+<tr class="memitem:a4abc6e9724b57b4623119fd84503f1a5" id="r_a4abc6e9724b57b4623119fd84503f1a5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4abc6e9724b57b4623119fd84503f1a5">authorizeJob</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType, std::string_view actionType) const override</td></tr>
+<tr class="memdesc:a4abc6e9724b57b4623119fd84503f1a5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Permits every job's step.  <br /></td></tr>
 <tr class="inherit_header pub_methods_structmorph_1_1session_1_1IAuthorizer"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html">morph::session::IAuthorizer</a></td></tr>
 <tr class="memitem:a639b6c6bfe77ba9143b0533788726568 pub_methods_structmorph_1_1session_1_1IAuthorizer" id="r_a639b6c6bfe77ba9143b0533788726568"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html#a639b6c6bfe77ba9143b0533788726568">authenticate</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx) const</td></tr>
 <tr class="memdesc:a639b6c6bfe77ba9143b0533788726568 pub_methods_structmorph_1_1session_1_1IAuthorizer"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the authenticated principal for <code class="param">ctx</code>, or <span class="tt">nullopt</span>.  <br /></td></tr>
@@ -148,12 +150,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a521dc064df62863d7afbd860301cc52e pub_methods_structmorph_1_1session_1_1IAuthorizer"><td class="mdescLeft">&#160;</td><td class="mdescRight">Optional per-**instance** authorization hook — the multi-tenant gate.  <br /></td></tr>
 <tr class="memitem:a2458bb624e5bc3bd7dad6858413135e6 pub_methods_structmorph_1_1session_1_1IAuthorizer" id="r_a2458bb624e5bc3bd7dad6858413135e6"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html#a2458bb624e5bc3bd7dad6858413135e6">authorizeRegister</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType) const</td></tr>
 <tr class="memdesc:a2458bb624e5bc3bd7dad6858413135e6 pub_methods_structmorph_1_1session_1_1IAuthorizer"><td class="mdescLeft">&#160;</td><td class="mdescRight">Optional gate on model <b>creation</b> — bounds <em>who may create</em> an instance.  <br /></td></tr>
+<tr class="memitem:a4a8a2ef3854390c7c1eb534ccfdc3c88 pub_methods_structmorph_1_1session_1_1IAuthorizer" id="r_a4a8a2ef3854390c7c1eb534ccfdc3c88"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html#a4a8a2ef3854390c7c1eb534ccfdc3c88">operatesJobs</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType, std::string_view actionType) const</td></tr>
+<tr class="memdesc:a4a8a2ef3854390c7c1eb534ccfdc3c88 pub_methods_structmorph_1_1session_1_1IAuthorizer"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the caller is an operator of an action's jobs: may see everyone's, and pause, resume, cancel, retry and dismiss them, and may act on the action's schedules.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Default authorizer that permits everything. </p>
 <p>Wire it explicitly via <span class="tt">RemoteServer(pool, dispatcher, registry, allowAll)</span> for documentation, or rely on the server's default (which uses this type). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00312">312</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00346">346</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a15563dffc836682b80f6d15cba956f42" name="a15563dffc836682b80f6d15cba956f42"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a15563dffc836682b80f6d15cba956f42">&#9670;&#160;</a></span>authorize()</h2>
@@ -200,7 +204,56 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html#a8e866ec952e0075389623c0d48fcb901">morph::session::IAuthorizer</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00352">352</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4abc6e9724b57b4623119fd84503f1a5" name="a4abc6e9724b57b4623119fd84503f1a5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4abc6e9724b57b4623119fd84503f1a5">&#9670;&#160;</a></span>authorizeJob()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::session::AllowAllAuthorizer::authorizeJob </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>ctx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>modelType</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>actionType</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Permits every job's step. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ctx</td><td>Ignored. </td></tr>
+    <tr><td class="paramname">modelType</td><td>Ignored. </td></tr>
+    <tr><td class="paramname">actionType</td><td>Ignored. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Always <span class="tt">true</span>. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d5/d07/structmorph_1_1session_1_1IAuthorizer.html#a73eca8fcc7d877d5a782c9a273650ec1">morph::session::IAuthorizer</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
 
 </div>
 </div>

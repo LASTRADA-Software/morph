@@ -156,6 +156,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:afa3bf14fe7203a36447791c1bdee2106"><td class="mdescLeft">&#160;</td><td class="mdescRight">Acquires an instance for <code class="param">request</code> and settles the returned <span class="tt">Completion</span> before returning.  <br /></td></tr>
 <tr class="memitem:ae028acf47eb830db4de5d66733007efd" id="r_ae028acf47eb830db4de5d66733007efd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae028acf47eb830db4de5d66733007efd">setOwner</a> (const ::morph::exec::detail::OwnerAffinity &amp;owner) override</td></tr>
 <tr class="memdesc:ae028acf47eb830db4de5d66733007efd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Records the owner every verb below is called from.  <br /></td></tr>
+<tr class="memitem:a46283aa23bfeb4c1303037f1d14f8043" id="r_a46283aa23bfeb4c1303037f1d14f8043"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a46283aa23bfeb4c1303037f1d14f8043">setJobs</a> (<a class="el" href="../../de/dbf/structmorph_1_1jobs_1_1JobsConfig.html">::morph::jobs::JobsConfig</a> config, std::function&lt;<a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html">::morph::time::DateTime</a>()&gt; clock={})</td></tr>
+<tr class="memdesc:a46283aa23bfeb4c1303037f1d14f8043"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the backend run jobs, in this process, without authorizing them. Once at most.  <br /></td></tr>
+<tr class="memitem:a112c05b81acc9de246264f7ca557fe50" id="r_a112c05b81acc9de246264f7ca557fe50"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a112c05b81acc9de246264f7ca557fe50">wakeJobs</a> ()</td></tr>
+<tr class="memdesc:a112c05b81acc9de246264f7ca557fe50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Looks for jobs to run now, instead of at the next poll. Does nothing before <span class="tt"><a class="el" href="#a46283aa23bfeb4c1303037f1d14f8043" title="Makes the backend run jobs, in this process, without authorizing them. Once at most.">setJobs</a></span>.  <br /></td></tr>
+<tr class="memitem:a66f248c4e988ea10f0813f14b874fe47" id="r_a66f248c4e988ea10f0813f14b874fe47"><td class="memItemLeft"><a class="el" href="../../dc/d54/classmorph_1_1jobs_1_1JobsControl.html">::morph::jobs::JobsControl</a>&#160;</td><td class="memItemRight"><a class="el" href="#a66f248c4e988ea10f0813f14b874fe47">jobs</a> () const</td></tr>
+<tr class="memdesc:a66f248c4e988ea10f0813f14b874fe47"><td class="mdescLeft">&#160;</td><td class="mdescRight">The backend's jobs, for the application's own code.  <br /></td></tr>
 <tr class="memitem:a583775913c2290b71429abef0ab2a270" id="r_a583775913c2290b71429abef0ab2a270"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a583775913c2290b71429abef0ab2a270">setProcedureOptions</a> (<a class="el" href="../../d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html">::morph::procedure::ProcedureOptions</a> options)</td></tr>
 <tr class="memdesc:a583775913c2290b71429abef0ab2a270"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the options the procedures that run on this backend use.  <br /></td></tr>
 <tr class="memitem:a9f6a36333608f40d0b67907c4cc58fd6" id="r_a9f6a36333608f40d0b67907c4cc58fd6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9f6a36333608f40d0b67907c4cc58fd6">assignPrimary</a> (::morph::exec::detail::ModelId mid, const std::string &amp;typeId, std::string_view primary) override</td></tr>
@@ -180,7 +186,7 @@ Public Member Functions</h2></td></tr>
 <p>Each model instance gets its own strand so actions are serialised per-model without a global lock on the pool.</p>
 <p>Its registry, its pending list and its record of Task runs belong to the caller's owner — the <span class="tt">Bridge</span>'s, given through <span class="tt"><a class="el" href="#ae028acf47eb830db4de5d66733007efd" title="Records the owner every verb below is called from.">setOwner</a></span> — and are touched only there, without a lock. Only the strand tasks it posts run elsewhere, and they reach nothing of the backend but what each carries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01465">1465</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01590">1590</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a1bbaff0063b89c293f427e07da9f1424" name="a1bbaff0063b89c293f427e07da9f1424"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1bbaff0063b89c293f427e07da9f1424">&#9670;&#160;</a></span>LocalBackend()</h2>
@@ -214,7 +220,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01475">1475</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01600">1600</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -251,7 +257,7 @@ Public Member Functions</h2></td></tr>
 </ol>
 <p>Must not run on one of this backend's strand threads, whose drain it would wait for; a debug build asserts that. The single-threaded WebAssembly build seals, stops the handlers, then closes: sealed first, each stopped handler unwinds inline in the stop, and the drains wait for nothing, since nothing else could run the strands. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01511">1511</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01637">1637</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +298,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01528">1528</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01659">1659</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -327,7 +333,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01540">1540</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01671">1671</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -367,7 +373,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Newly assigned <span class="tt">ModelId</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01558">1558</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01689">1689</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +414,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A settled <span class="tt">Completion</span> carrying the bound id or the failure. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01580">1580</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -443,7 +449,113 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01595">1595</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01726">1726</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a46283aa23bfeb4c1303037f1d14f8043" name="a46283aa23bfeb4c1303037f1d14f8043"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46283aa23bfeb4c1303037f1d14f8043">&#9670;&#160;</a></span>setJobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::backend::LocalBackend::setJobs </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../de/dbf/structmorph_1_1jobs_1_1JobsConfig.html">::morph::jobs::JobsConfig</a></td>          <td class="paramname"><span class="paramname"><em>config</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt;<a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html">::morph::time::DateTime</a>()&gt;</td>          <td class="paramname"><span class="paramname"><em>clock</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes the backend run jobs, in this process, without authorizing them. Once at most. </p>
+<p>The first step starts once a <span class="tt">Bridge</span> holds the backend, or at once when one already does; call it on the bridge's owner then. The backend's destructor asks every step still running to stop and does not wait for its outcome to be stored. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">config</td><td>What to run them with. </td></tr>
+    <tr><td class="paramname">clock</td><td>The "now" of the jobs; empty: <span class="tt"><a class="el" href="../../d5/d44/structmorph_1_1time_1_1DateTime.html#a0072664563c3df7e5ff8fe15b63558da" title="The current UTC instant, truncated to milliseconds.">morph::time::DateTime::now()</a></span>. For a test that sets the time. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>if <span class="tt">config.validate()</span> refuses it. </td></tr>
+    <tr><td class="paramname">std::logic_error</td><td>if the backend already runs jobs. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01749">1749</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a112c05b81acc9de246264f7ca557fe50" name="a112c05b81acc9de246264f7ca557fe50"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a112c05b81acc9de246264f7ca557fe50">&#9670;&#160;</a></span>wakeJobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::backend::LocalBackend::wakeJobs </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Looks for jobs to run now, instead of at the next poll. Does nothing before <span class="tt"><a class="el" href="#a46283aa23bfeb4c1303037f1d14f8043" title="Makes the backend run jobs, in this process, without authorizing them. Once at most.">setJobs</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01766">1766</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a66f248c4e988ea10f0813f14b874fe47" name="a66f248c4e988ea10f0813f14b874fe47"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a66f248c4e988ea10f0813f14b874fe47">&#9670;&#160;</a></span>jobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/d54/classmorph_1_1jobs_1_1JobsControl.html">::morph::jobs::JobsControl</a> morph::backend::LocalBackend::jobs </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The backend's jobs, for the application's own code. </p>
+<dl class="section return"><dt>Returns</dt><dd>A handle, which holds the backend weakly. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01774">1774</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +596,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01609">1609</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01779">1779</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -530,7 +642,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01619">1619</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01789">1789</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +678,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Canonical key strings of the live shared instances, in unspecified order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01635">1635</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01805">1805</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -601,7 +713,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01647">1647</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01817">1817</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -636,7 +748,7 @@ Public Member Functions</h2></td></tr>
 </ul>
 <p>A <span class="tt">shared_ptr</span> copy of each holder is captured into the posted task so a concurrent <span class="tt"><a class="el" href="#a9a539d67d97dbb987f5a644d2c6073d5" title="Removes the model with mid, or releases one attachment to it.">deregisterModel</a></span> cannot free the model out from under its pending notification (mirrors <span class="tt"><a class="el" href="#a47ad27212764e887546947dafef832d2" title="Schedules call.localOp on the model&#39;s strand and returns a Completion.">execute</a></span>'s holder capture). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01681">1681</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01851">1851</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -686,7 +798,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Completion that will carry the result or an exception. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01716">1716</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01886">1886</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -738,7 +850,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01735">1735</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01905">1905</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -773,7 +885,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01844">1844</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l02014">2014</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -803,7 +915,7 @@ Public Member Functions</h2></td></tr>
 <p>Number of entries currently held in the pending list. </p>
 <p><b>Not</b> the number of calls in flight: the list is compacted amortised (see <span class="tt">trackPending</span>), so it also carries entries whose completion has already been destroyed and which <span class="tt"><a class="el" href="#a8cd0f4114df7c7f9ff9b224bdba3f5e4" title="Resolves every still-pending completion this backend produced with exc, and requests stop on every Ta...">cancelPending</a></span> would skip. It is an upper bound on the in-flight count and a direct measure of what the compaction policy costs in memory — which is what it exists to make observable. For a count of in-flight <em>calls</em>, use <span class="tt">Bridge::pendingCalls()</span>. </p><dl class="section return"><dt>Returns</dt><dd>Size of the pending list, live and dead entries alike. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l01881">1881</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d02/core_2backend_8hpp_source.html#l02051">2051</a> of file <a class="el" href="../../de/d02/core_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

@@ -153,18 +153,24 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 <tr class="memdesc:ac94c91e367ad2587fa776754aaf8ac99"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends an upload and files it.  <br /></td></tr>
 <tr class="memitem:a78c16a42cb0445c29ef7c1925952a576" id="r_a78c16a42cb0445c29ef7c1925952a576"><td class="memItemLeft">virtual std::expected&lt; std::string, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a78c16a42cb0445c29ef7c1925952a576">issue</a> (std::string const &amp;principal, <a class="el" href="../../d2/d7e/structmorph_1_1ui_1_1FileInfo.html">FileInfo</a> info, std::string bytes)=0</td></tr>
 <tr class="memdesc:a78c16a42cb0445c29ef7c1925952a576"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files bytes the server made for a principal, such as a report a reply returns.  <br /></td></tr>
+<tr class="memitem:a1bc4f341b7015258bd734d1202137a53" id="r_a1bc4f341b7015258bd734d1202137a53"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a1bc4f341b7015258bd734d1202137a53">keepsFiles</a> () const noexcept</td></tr>
+<tr class="memdesc:a1bc4f341b7015258bd734d1202137a53"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the store implements <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span>, which a backend whose jobs return files needs.  <br /></td></tr>
+<tr class="memitem:ae52be4de2e703cd11402ab2a55e39af8" id="r_ae52be4de2e703cd11402ab2a55e39af8"><td class="memItemLeft">virtual std::expected&lt; std::string, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8">keep</a> (std::string const &amp;principal, std::string const &amp;key, <a class="el" href="../../d2/d7e/structmorph_1_1ui_1_1FileInfo.html">FileInfo</a> info, std::string bytes)</td></tr>
+<tr class="memdesc:ae52be4de2e703cd11402ab2a55e39af8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files bytes the server made for a principal, and keeps them until <span class="tt"><a class="el" href="#a5ba85446ea2d24e0b1d6b0a57e24909a" title="Drops a file keep filed. Nothing when there is none.">discardKept</a></span>: past the end of the principal's sessions (<span class="tt"><a class="el" href="#ab3f6fb13a154acc85c77b6460cc6f220" title="Told that principal&#39;s last session closed: a store that frees files with their principal frees princi...">releasePrincipal</a></span>), and whatever <span class="tt"><a class="el" href="#a7ad6a71c0ece38d4b4dcffff528474ff" title="Drops an upload in progress or a file: what a client that gives up an upload asks for,...">discard</a></span> names.  <br /></td></tr>
+<tr class="memitem:a5ba85446ea2d24e0b1d6b0a57e24909a" id="r_a5ba85446ea2d24e0b1d6b0a57e24909a"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a5ba85446ea2d24e0b1d6b0a57e24909a">discardKept</a> (std::string const &amp;principal, std::string const &amp;key)</td></tr>
+<tr class="memdesc:a5ba85446ea2d24e0b1d6b0a57e24909a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops a file <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span> filed. Nothing when there is none.  <br /></td></tr>
 <tr class="memitem:a0fb4e0e1562821a8a2e1b4a1dcdc0958" id="r_a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="memItemLeft">virtual std::expected&lt; <a class="el" href="../../d4/d03/structmorph_1_1ui_1_1FileSlice.html">FileSlice</a>, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0fb4e0e1562821a8a2e1b4a1dcdc0958">read</a> (std::string const &amp;principal, std::string const &amp;ref, std::size_t offset, std::size_t length)=0</td></tr>
 <tr class="memdesc:a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a slice of a file.  <br /></td></tr>
 <tr class="memitem:a7ad6a71c0ece38d4b4dcffff528474ff" id="r_a7ad6a71c0ece38d4b4dcffff528474ff"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a7ad6a71c0ece38d4b4dcffff528474ff">discard</a> (std::string const &amp;principal, std::string const &amp;held)</td></tr>
 <tr class="memdesc:a7ad6a71c0ece38d4b4dcffff528474ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops an upload in progress or a file: what a client that gives up an upload asks for, and what the service does with what a visitor of a server that does not authenticate leaves behind.  <br /></td></tr>
 <tr class="memitem:ab3f6fb13a154acc85c77b6460cc6f220" id="r_ab3f6fb13a154acc85c77b6460cc6f220"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ab3f6fb13a154acc85c77b6460cc6f220">releasePrincipal</a> (std::string const &amp;principal)</td></tr>
-<tr class="memdesc:ab3f6fb13a154acc85c77b6460cc6f220"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, and keeps every other principal's.  <br /></td></tr>
+<tr class="memdesc:ab3f6fb13a154acc85c77b6460cc6f220"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, but for those <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span> filed, and keeps every other principal's.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Where uploaded and issued files live. Every call names the principal it is made for, and an upload id or a file reference works only for the principal it was made for. </p>
 <p>A reference is a capability: whoever presents it, as the principal it belongs to, may read the file. It is therefore unguessable (<span class="tt"><a class="el" href="../../dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4" title="A new unguessable id: prefix, then 32 lower-case hex digits read straight from std::random_device.">newFileRef</a></span>), and a store answers a reference of another principal exactly as one that does not exist. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ab31e00612f644cb40dd394dac6644cc0" name="ab31e00612f644cb40dd394dac6644cc0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab31e00612f644cb40dd394dac6644cc0">&#9670;&#160;</a></span>begin()</h2>
@@ -348,6 +354,135 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 </div>
 </div>
+<a id="a1bc4f341b7015258bd734d1202137a53" name="a1bc4f341b7015258bd734d1202137a53"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1bc4f341b7015258bd734d1202137a53">&#9670;&#160;</a></span>keepsFiles()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::ui::IFileStore::keepsFiles </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the store implements <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span>, which a backend whose jobs return files needs. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> unless overridden. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a737fae86a6e468e48fb396b92077b1ec">morph::ui::MemoryFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00123">123</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae52be4de2e703cd11402ab2a55e39af8" name="ae52be4de2e703cd11402ab2a55e39af8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae52be4de2e703cd11402ab2a55e39af8">&#9670;&#160;</a></span>keep()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::expected&lt; std::string, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt; morph::ui::IFileStore::keep </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>principal</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d2/d7e/structmorph_1_1ui_1_1FileInfo.html">FileInfo</a></td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>bytes</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Files bytes the server made for a principal, and keeps them until <span class="tt"><a class="el" href="#a5ba85446ea2d24e0b1d6b0a57e24909a" title="Drops a file keep filed. Nothing when there is none.">discardKept</a></span>: past the end of the principal's sessions (<span class="tt"><a class="el" href="#ab3f6fb13a154acc85c77b6460cc6f220" title="Told that principal&#39;s last session closed: a store that frees files with their principal frees princi...">releasePrincipal</a></span>), and whatever <span class="tt"><a class="el" href="#a7ad6a71c0ece38d4b4dcffff528474ff" title="Drops an upload in progress or a file: what a client that gives up an upload asks for,...">discard</a></span> names. </p>
+<p>Called on the thread the jobs' store runs on, so it may block. The default refuses. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">principal</td><td>The principal the reference is for, whose quota it counts for. </td></tr>
+    <tr><td class="paramname">key</td><td>Names the file for this principal. The same key again replaces the file, and the reference it had is not found any more. </td></tr>
+    <tr><td class="paramname">info</td><td>The file's name and type; <span class="tt">size</span> is taken from <code class="param">bytes</code>. </td></tr>
+    <tr><td class="paramname">bytes</td><td>The file. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The file's reference, or why it was refused; what the key named before is then still there. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#af3564da9d5d739d61ee6b01a05eee636">morph::ui::MemoryFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5ba85446ea2d24e0b1d6b0a57e24909a" name="a5ba85446ea2d24e0b1d6b0a57e24909a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5ba85446ea2d24e0b1d6b0a57e24909a">&#9670;&#160;</a></span>discardKept()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::IFileStore::discardKept </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>principal</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Drops a file <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span> filed. Nothing when there is none. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">principal</td><td>The principal it was kept for. </td></tr>
+    <tr><td class="paramname">key</td><td>The key it was kept under. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab9ebb9557e69d21302eea06c60da16ff">morph::ui::MemoryFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00151">151</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a0fb4e0e1562821a8a2e1b4a1dcdc0958" name="a0fb4e0e1562821a8a2e1b4a1dcdc0958"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0fb4e0e1562821a8a2e1b4a1dcdc0958">&#9670;&#160;</a></span>read()</h2>
 
@@ -439,7 +574,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9c6a7ecff7d824913c6085ac05ac661c">morph::ui::MemoryFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -466,7 +601,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 </table>
 </div><div class="memdoc">
 
-<p>Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, and keeps every other principal's. </p>
+<p>Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, but for those <span class="tt"><a class="el" href="#ae52be4de2e703cd11402ab2a55e39af8" title="Files bytes the server made for a principal, and keeps them until discardKept: past the end of the pr...">keep</a></span> filed, and keeps every other principal's. </p>
 <p><span class="tt"><a class="el" href="../../d1/d38/classmorph_1_1ui_1_1UiService.html" title="The UI service: answers ui-hello, ui-catalog and ui-fetch from one ServedBundle, and ui-evaluate thro...">UiService</a></span> calls it on the server strand, so it must not block. It is called once each time the principal's count of open sessions falls to zero; a later session of the same principal starts a new count. A throw is logged and goes no further. The default keeps everything, so a store that does not override it holds its files for as long as it lives. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">principal</td><td>The principal whose last session closed. </td></tr>
@@ -476,7 +611,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255">morph::ui::MemoryFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

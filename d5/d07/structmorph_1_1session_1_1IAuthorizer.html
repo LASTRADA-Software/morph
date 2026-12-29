@@ -153,6 +153,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a521dc064df62863d7afbd860301cc52e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Optional per-**instance** authorization hook — the multi-tenant gate.  <br /></td></tr>
 <tr class="memitem:a2458bb624e5bc3bd7dad6858413135e6" id="r_a2458bb624e5bc3bd7dad6858413135e6"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a2458bb624e5bc3bd7dad6858413135e6">authorizeRegister</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType) const</td></tr>
 <tr class="memdesc:a2458bb624e5bc3bd7dad6858413135e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Optional gate on model <b>creation</b> — bounds <em>who may create</em> an instance.  <br /></td></tr>
+<tr class="memitem:a73eca8fcc7d877d5a782c9a273650ec1" id="r_a73eca8fcc7d877d5a782c9a273650ec1"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a73eca8fcc7d877d5a782c9a273650ec1">authorizeJob</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType, std::string_view actionType) const</td></tr>
+<tr class="memdesc:a73eca8fcc7d877d5a782c9a273650ec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a job's principal may run the job's action, asked before every step.  <br /></td></tr>
+<tr class="memitem:a4a8a2ef3854390c7c1eb534ccfdc3c88" id="r_a4a8a2ef3854390c7c1eb534ccfdc3c88"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a4a8a2ef3854390c7c1eb534ccfdc3c88">operatesJobs</a> (const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;ctx, std::string_view modelType, std::string_view actionType) const</td></tr>
+<tr class="memdesc:a4a8a2ef3854390c7c1eb534ccfdc3c88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the caller is an operator of an action's jobs: may see everyone's, and pause, resume, cancel, retry and dismiss them, and may act on the action's schedules.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Authorizes incoming actions on a <span class="tt">RemoteServer</span>. </p>
@@ -433,6 +437,102 @@ caller touch *this instance* (row)?". Model instances on a <span class="tt">Remo
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> to allow the registration, <span class="tt">false</span> to reject with <span class="tt">err "unauthorized"</span>. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00301">301</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a73eca8fcc7d877d5a782c9a273650ec1" name="a73eca8fcc7d877d5a782c9a273650ec1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a73eca8fcc7d877d5a782c9a273650ec1">&#9670;&#160;</a></span>authorizeJob()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::session::IAuthorizer::authorizeJob </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>ctx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>modelType</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>actionType</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a job's principal may run the job's action, asked before every step. </p>
+<p>Nobody is signed in while a job runs, so <code class="param">ctx</code> carries no token: the server vouches for its <span class="tt">principal</span>, the one the job was started for. The <b>default refuses</b>, because an authorizer that decides from the token's claims has none to decide from. One that reads its rights from the application's own tables answers as its <span class="tt"><a class="el" href="#a8e866ec952e0075389623c0d48fcb901" title="Returns true if ctx is allowed to invoke actionType on modelType.">authorize</a></span> does. Specified in <span class="tt">docs/spec/core/jobs.md</span>, "Whose work it is". </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ctx</td><td>The step's session; its <span class="tt">principal</span> is the job's and its <span class="tt">token</span> is empty. </td></tr>
+    <tr><td class="paramname">modelType</td><td>The job's model type id. </td></tr>
+    <tr><td class="paramname">actionType</td><td>The job's action id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> to run the step; <span class="tt">false</span> ends the job as failed. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../dd/d85/structmorph_1_1session_1_1AllowAllAuthorizer.html#a4abc6e9724b57b4623119fd84503f1a5">morph::session::AllowAllAuthorizer</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00316">316</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4a8a2ef3854390c7c1eb534ccfdc3c88" name="a4a8a2ef3854390c7c1eb534ccfdc3c88"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4a8a2ef3854390c7c1eb534ccfdc3c88">&#9670;&#160;</a></span>operatesJobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::session::IAuthorizer::operatesJobs </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="../../dd/d85/structmorph_1_1session_1_1Context.html">Context</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>ctx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>modelType</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>actionType</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the caller is an operator of an action's jobs: may see everyone's, and pause, resume, cancel, retry and dismiss them, and may act on the action's schedules. </p>
+<p>Asked on the server strand, for one action at a time, so a role may operate one module's jobs only. The <b>default refuses</b>, for <span class="tt"><a class="el" href="../../dd/d85/structmorph_1_1session_1_1AllowAllAuthorizer.html" title="Default authorizer that permits everything.">AllowAllAuthorizer</a></span> too: who may run every action must not thereby see everyone's jobs. Specified in <span class="tt">docs/spec/core/jobs.md</span>, "Who may do what". </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ctx</td><td>The caller's session; its <span class="tt">principal</span> is the verified one. </td></tr>
+    <tr><td class="paramname">modelType</td><td>The jobs' model type id. </td></tr>
+    <tr><td class="paramname">actionType</td><td>The jobs' action id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the caller operates them. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d5e/session_8hpp_source.html#l00333">333</a> of file <a class="el" href="../../d4/d5e/session_8hpp_source.html">session.hpp</a>.</p>
 
 </div>
 </div>

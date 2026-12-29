@@ -145,12 +145,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:afb2e274b787423410db88b3bb830a57c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The timers a procedure's waits are bounded by; made on first use.  <br /></td></tr>
 <tr class="memitem:ac8bdfa9b4ad03dd831571cfcd097dda5" id="r_ac8bdfa9b4ad03dd831571cfcd097dda5"><td class="memItemLeft">virtual std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#ac8bdfa9b4ad03dd831571cfcd097dda5">acquireTimeout</a> () const =0</td></tr>
 <tr class="memdesc:ac8bdfa9b4ad03dd831571cfcd097dda5"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long <span class="tt">acquire</span> waits for one gate.  <br /></td></tr>
+<tr class="memitem:ac7165450c29cbcb4a6ed99c279b600f4" id="r_ac7165450c29cbcb4a6ed99c279b600f4"><td class="memItemLeft">virtual std::shared_ptr&lt;<a class="el" href="../../d8/ddc/structmorph_1_1jobs_1_1detail_1_1Desk.html">::morph::jobs::detail::Desk</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac7165450c29cbcb4a6ed99c279b600f4">jobs</a> () const</td></tr>
+<tr class="memdesc:ac7165450c29cbcb4a6ed99c279b600f4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The backend's jobs, for the actions of <span class="tt">morph.Jobs</span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A backend's side of its procedures. </p>
 <p>Every member may be called from any thread. A backend that is gone answers <span class="tt"><a class="el" href="#a1be79b02231c956055f8d00f194a2d99" title="Takes one directory reference to the shared instance for (typeId, primary), creating it if no instanc...">attachShared</a></span> with <span class="tt">core::async::OperationCancelled</span> and ignores <span class="tt"><a class="el" href="#aaf14b10d62b50cf1924e8d99d810de09" title="Gives back one reference attachShared handed out.">releaseShared</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="ac6aebb6489832580d6357b05b8093ed2" name="ac6aebb6489832580d6357b05b8093ed2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac6aebb6489832580d6357b05b8093ed2">&#9670;&#160;</a></span>Factory</h2>
@@ -166,7 +168,7 @@ Public Member Functions</h2></td></tr>
 
 <p>What makes a new instance of a model, for a backend that makes it itself. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00048">48</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +186,7 @@ Public Member Functions</h2></td></tr>
 
 <p>What <span class="tt"><a class="el" href="#a1be79b02231c956055f8d00f194a2d99" title="Takes one directory reference to the shared instance for (typeId, primary), creating it if no instanc...">attachShared</a></span> hands back: the reference, or why there is none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 
 </div>
 </div>
@@ -353,6 +355,36 @@ Public Member Functions</h2></td></tr>
 
 <p>How long <span class="tt">acquire</span> waits for one gate. </p>
 <dl class="section return"><dt>Returns</dt><dd>The backend's acquire timeout. </dd></dl>
+
+</div>
+</div>
+<a id="ac7165450c29cbcb4a6ed99c279b600f4" name="ac7165450c29cbcb4a6ed99c279b600f4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac7165450c29cbcb4a6ed99c279b600f4">&#9670;&#160;</a></span>jobs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::shared_ptr&lt;<a class="el" href="../../d8/ddc/structmorph_1_1jobs_1_1detail_1_1Desk.html">::morph::jobs::detail::Desk</a> const  &gt; morph::procedure::detail::IProcedureHost::jobs </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The backend's jobs, for the actions of <span class="tt">morph.Jobs</span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>The jobs, or null for a backend that runs none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d9/d3f/procedure__host_8hpp_source.html">procedure_host.hpp</a>.</p>
 
 </div>
 </div>
