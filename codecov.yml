@@ -173,6 +173,7 @@ component_management:
         - src/ui/**
         - src/table/**
         - src/forms/**
+        - src/jobs/**
       statuses:
         - type: project
           target: 97%
