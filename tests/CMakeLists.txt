@@ -1264,6 +1264,8 @@ target_compile_features(morph_guard_probe_state_client PUBLIC cxx_std_23)
 target_link_libraries(morph_guard_probe_state_client PUBLIC
     glaze::glaze core::base core::async core::net core::platform
     $<TARGET_NAME_IF_EXISTS:Threads::Threads>)
+apply_bigobj(morph_guard_probe_state)
+apply_bigobj(morph_guard_probe_state_client)
 add_library(morph_guard_probe_deps_client INTERFACE)
 target_include_directories(morph_guard_probe_deps_client INTERFACE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(morph_guard_probe_deps_client INTERFACE
@@ -1303,6 +1305,7 @@ add_executable(morph_duplicate_job_options compile_checks/duplicate_job_options_
                                            compile_checks/duplicate_job_options_second.cpp)
 target_link_libraries(morph_duplicate_job_options PRIVATE morph_guard_probe_deps)
 morph_suppress_test_dialogs(morph_duplicate_job_options)
+apply_bigobj(morph_duplicate_job_options)
 add_test(NAME morph_duplicate_job_options
          COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:morph_duplicate_job_options>
                  "-DPASS=is registered as a job with two different JobOptions" "-DFAIL=REACHED MAIN"
