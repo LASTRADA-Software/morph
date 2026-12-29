@@ -889,26 +889,26 @@ public:
     /// the acquire timeout; one below a held gate is taken only if it is free now. An instance already held is
     /// returned again and takes nothing.
     ///
-    /// Keep the tuple in a variable and unpack that: `auto acquired = co_await context.acquire<M>(key);` and then
-    /// `auto& [model] = acquired;`. gcc 15 destroys the tuple of a one-statement `auto [model] = co_await ...` that a
-    /// throw kept from being made.
+    /// The context keeps the handles and returns references to them, so `auto [first, second] = co_await
+    /// context.acquire<A, B>(...)` names the context's own handles, which are valid as long as it is. A copy of a
+    /// handle may outlive it.
     /// @tparam Models The model types, one per key.
     /// @param keys The keys: `temporary` for a stateless model, the primary key for a keyed one.
-    /// @return One handle per key.
+    /// @return A reference to one handle per key, in order.
     /// @throws ProcedureLimitError if the attempt would hold more than `kMaxAcquired` instances; nothing is taken.
     /// @throws ProcedureBusyError if a gate was not granted within the acquire timeout.
     /// @throws ProcedureConflictError if a gate below a held one was not free.
     /// @throws core::async::OperationCancelled on a stop.
     /// @throws std::logic_error after the commit point or after the procedure ended.
     template <typename... Models>
-    ::core::async::Task<std::tuple<Acquired<Models>...>> acquire(AcquireKey<Models>... keys) {
+    ::core::async::Task<std::tuple<Acquired<Models>&...>> acquire(AcquireKey<Models>... keys) {
         static_assert(sizeof...(Models) > 0, "acquire names at least one model");
         auto state = _state;
         std::vector<detail::Request> requests;
         requests.reserve(sizeof...(Models));
         (requests.push_back(detail::requestFor<Models>(keys)), ...);
         auto leases = co_await detail::acquireAll(state, std::move(requests));
-        co_return handles<Models...>(state, leases, std::index_sequence_for<Models...>{});
+        co_return keep<Models...>(state, leases, std::index_sequence_for<Models...>{});
     }
 
     /// @brief Marks the commit point: runs @p commit, during which the phase is `Committing`, and sets `Committed`
@@ -936,14 +936,21 @@ public:
     [[nodiscard]] std::string_view id() const noexcept { return _state->id; }
 
 private:
+    // References, not the handles themselves: when the `co_await` of `auto [first, second] = co_await acquire(...)`
+    // throws, the code gcc 15 makes destroys the tuple although it was never made. Destroying a tuple of references
+    // does nothing.
     template <typename... Models, std::size_t... Index>
-    static std::tuple<Acquired<Models>...> handles(std::shared_ptr<detail::State> const& state,
-                                                   std::vector<detail::Lease*> const& leases,
-                                                   std::index_sequence<Index...> /*indices*/) {
-        return std::tuple<Acquired<Models>...>{Acquired<Models>{state, leases[Index]}...};
+    std::tuple<Acquired<Models>&...> keep(std::shared_ptr<detail::State> const& state,
+                                          std::vector<detail::Lease*> const& leases,
+                                          std::index_sequence<Index...> /*indices*/) {
+        auto handles = std::make_shared<std::tuple<Acquired<Models>...>>(Acquired<Models>{state, leases[Index]}...);
+        _handles.push_back(handles);
+        return std::tie(std::get<Index>(*handles)...);
     }
 
     std::shared_ptr<detail::State> _state;
+    // What each `acquire` returned references to. Kept here and not in the state, which every handle owns.
+    std::vector<std::shared_ptr<void>> _handles;
 };
 
 namespace detail {
