@@ -1234,8 +1234,17 @@ target_link_libraries(morph_guard_probe_deps INTERFACE
 
 # The process-wide state the headers reach through a function is defined in
 # src/ui/process_state.cpp. A probe that does not link morph::morph links its
-# own static copy, built without any consumer macro.
-add_library(morph_guard_probe_state STATIC ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp)
+# own static copy, built without any consumer macro. So it does for the job
+# runner, which the backends in the headers call.
+set(MORPH_GUARD_PROBE_SOURCES
+    ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/job.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/job_store.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/jobs.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/runner.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/schedule.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/step.cpp)
+add_library(morph_guard_probe_state STATIC ${MORPH_GUARD_PROBE_SOURCES})
 target_include_directories(morph_guard_probe_state PUBLIC
     "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
 target_compile_definitions(morph_guard_probe_state PUBLIC MORPH_STATIC_DEFINE)
@@ -1247,7 +1256,7 @@ target_link_libraries(morph_guard_probe_deps INTERFACE morph_guard_probe_state)
 
 # The same for a probe built with MORPH_CLIENT_ONLY: every translation unit of a program agrees on the macro
 # (docs/spec/core/registry.md), so its process state is built with it too, and MSVC refuses the link otherwise.
-add_library(morph_guard_probe_state_client STATIC ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp)
+add_library(morph_guard_probe_state_client STATIC ${MORPH_GUARD_PROBE_SOURCES})
 target_include_directories(morph_guard_probe_state_client PUBLIC
     "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
 target_compile_definitions(morph_guard_probe_state_client PUBLIC MORPH_STATIC_DEFINE MORPH_CLIENT_ONLY)
@@ -1564,6 +1573,7 @@ if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
+                                        morph_duplicate_job_options
                                         morph_client_only_schema_ref morph_client_only_declared_codecs
                                         morph_client_only_procedure morph_client_only_tests)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
