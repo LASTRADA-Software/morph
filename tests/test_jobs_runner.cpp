@@ -283,7 +283,7 @@ namespace {
 // After the account's registrations, which `acquire` reads.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-reference-coroutine-parameters)
 core::async::Task<RunnerDone> runMove(RunnerMove const& action, morph::procedure::ProcedureContext& context) {
-    auto acquired = co_await context.acquire<RunnerAccount, RunnerAccount>(action.from, action.into);
+    static_cast<void>(co_await context.acquire<RunnerAccount, RunnerAccount>(action.from, action.into));
     if (action.failure == "before") {
         throw std::runtime_error{"nothing moved"};
     }
