@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
 #include <filesystem>
@@ -20,10 +21,15 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
+#include <morph/jobs/job.hpp>
+#include <morph/jobs/job_store.hpp>
+#include <morph/jobs/jobs.hpp>
+#include <morph/jobs/jobs_config.hpp>
 #include <morph/net/detail/ws_frame.hpp>
 #include <morph/net/detail/ws_handshake.hpp>
 #include <morph/net/socket_server.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
+#include <morph/ui/file_store.hpp>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -60,6 +66,21 @@ BRIDGE_REGISTER_MODEL(NetEchoModel, "NetEchoModel")
 BRIDGE_REGISTER_ACTION(NetEchoModel, NetEchoAction, "NetEchoAction")
 BRIDGE_REGISTER_ACTION(NetEchoModel, NetEchoFail, "NetEchoFail")
 BRIDGE_REGISTER_ACTION(NetEchoModel, NetEchoBig, "NetEchoBig")
+
+struct NetJobAction {
+    int value = 0;
+};
+struct NetJobModel {
+    int execute(NetJobAction action) { return action.value; }
+};
+template <>
+struct morph::model::ModelFacts<NetJobModel> {
+    static constexpr bool stateless = true;
+};
+
+BRIDGE_REGISTER_MODEL(NetJobModel, "NetJobModel")
+BRIDGE_REGISTER_ACTION(NetJobModel, NetJobAction, "NetJobAction")
+BRIDGE_REGISTER_JOB(NetJobModel, NetJobAction)
 
 namespace {
 
@@ -1552,6 +1573,29 @@ TEST_CASE("SocketServer: a stalled reply write on a still-readable connection re
     // its ScopeGuard reclaimed the model -- not merely "eventually true by
     // coincidence".
     REQUIRE(morph::testing::awaitAnswer([&](auto& owner) { return stack->server->health(owner); }).liveModels == 0U);
+}
+
+// Mutation: leave `_server` unset in either constructor, or drop `listen()`'s `wakeJobs()`.
+TEST_CASE("SocketServer: listen() starts the server's jobs, on the application's loop and on its own",
+          "[net][socket_server][jobs]") {
+    auto const rows = std::make_shared<morph::jobs::MemoryJobStore>();
+    auto const jobId = rows->insert(morph::jobs::prepare<NetJobModel>(NetJobAction{.value = 7}, {.principal = "ada"}));
+    morph::exec::IoLoop loop;
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::backend::ServerConfig config;
+    config.jobs = morph::jobs::JobsConfig{.store = rows, .files = std::make_shared<morph::ui::MemoryFileStore>()};
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, nullptr, config);
+    auto wsServer = GENERATE(true, false) ? std::make_unique<morph::net::SocketServer>(loop, *server, 0)
+                                          : std::make_unique<morph::net::SocketServer>(*server, 0);
+    CHECK(rows->find(jobId).value().state == morph::jobs::JobState::Queued);
+
+    REQUIRE(wsServer->listen());
+
+    // No client connects: listening alone starts them.
+    CHECK(morph::testing::waitUntil(
+        [&] { return rows->find(jobId).value().state == morph::jobs::JobState::Succeeded; }));
+    wsServer->close();
+    server->stopTimers();
 }
 
 // ── One I/O loop owns the server ────────────────────────────────────────────
