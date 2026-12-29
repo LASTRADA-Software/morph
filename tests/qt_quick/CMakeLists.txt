@@ -20,6 +20,7 @@ add_executable(morph_qt_quick_tests
     test_qt_quick_table.cpp
     test_qt_quick_input.cpp
     test_qt_quick_interpreter.cpp
+    test_qt_quick_jobs_list.cpp
     test_qt_quick_components.cpp
     test_qt_quick_scheduler.cpp
     test_qt_quick_theme.cpp

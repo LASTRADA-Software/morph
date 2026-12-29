@@ -135,21 +135,44 @@ public:
         if (!principal.has_value()) {
             return false;
         }
+        return permits(*principal, modelType, actionType);
+    }
+
+    /// @brief Allows a step of a job iff the job's principal holds whatever role the action requires now, so a role
+    ///        revoked after the job was queued stops it.
+    /// @param ctx        The job's session. The server vouches for its principal, and it has no token.
+    /// @param modelType  The model of the job's action.
+    /// @param actionType The job's action.
+    /// @return `true` to allow the step, `false` to end the job.
+    [[nodiscard]] bool authorizeJob(const ::morph::session::Context& ctx,
+                                    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+                                    std::string_view modelType, std::string_view actionType) const override {
+        return !ctx.principal.empty() && permits(ctx.principal, modelType, actionType);
+    }
+
+private:
+    /// @brief Whether @p principal, whose identity is established, may run @p actionType, as far as the ids say.
+    /// @param principal  The principal.
+    /// @param modelType  The model type id.
+    /// @param actionType The action type id.
+    /// @return `true` when the principal holds the declared role somewhere.
+    [[nodiscard]] bool permits(std::string const& principal,
+                               // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+                               std::string_view modelType, std::string_view actionType) const {
         // The edge sees no payload, so it asks whether the principal holds the declared role anywhere; the scope, a
         // value limit and a separation-of-duties pair are judged by the action's guard, which has the payload.
         if (auto const requirement = ::lims::app::requirementFor(actionType)) {
-            return requirement->role.has_value() ? holds(*principal, *requirement->role) : holdsAny(*principal);
+            return requirement->role.has_value() ? holds(principal, *requirement->role) : holdsAny(principal);
         }
         // An action with no declared rule still reaches the records of a company's books: a watch admits a principal
         // authorized for any action holding the record, and a read holds it too. For the ledger and billing models
         // that answer is "holds some role", so a read cannot admit a principal with no role.
         if (isBooksModel(modelType)) {
-            return holdsAny(*principal);
+            return holdsAny(principal);
         }
         return true;
     }
 
-private:
     /// @brief Whether @p modelType keeps a company's ledger or billing records.
     /// @param modelType The model type id.
     /// @return `true` for the ledger, ledger-report, price-list, invoice, invoice-edit and billing-run models.

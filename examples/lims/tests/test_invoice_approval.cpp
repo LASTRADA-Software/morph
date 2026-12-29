@@ -358,12 +358,14 @@ TEST_CASE("invoice approval: an invoice the billing run drafted still needs a se
     lims::test::grantService(std::string{lims::app::kSchedulePrincipal});
     lims::InvoiceId id;
     {
-        // What one schedule tick does for this company, called as its principal; the billing run's suite measures the
-        // dispatch.
+        // What the billing schedule and the run's job do for this company, called as their principal; the billing
+        // run's suite measures them on a server.
         ScopedClockOverride const clock{lims::test::at(2026, 11, 25)};
         ScopedPrincipal const schedule{std::string{lims::app::kSchedulePrincipal}};
+        auto const started = lims::BillingRunModel{}.execute(lims::StartDueBillingRuns{}).runs;
+        REQUIRE(started.size() == 1U);
         static_cast<void>(lims::BillingRunModel{}.execute(
-            lims::RunBillingSchedule{.batch = lims::Count{Rational{50, DecimalPlaces{0}}}}));
+            lims::DraftBillingRun{.runId = started.front().id, .resume = std::nullopt}));
         auto const drafted =
             lims::InvoiceModel{}.execute(lims::ListInvoices{.company = lims::test::seededCompany()}).invoices;
         REQUIRE(drafted.size() == 1U);

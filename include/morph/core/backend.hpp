@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "../attributes.hpp"
+#include "../jobs/detail/runner.hpp"
 #include "../session/session.hpp"
 #include "../util/json_write.hpp"
 #include "changes.hpp"
@@ -1270,6 +1271,13 @@ public:
         _options = options;
     }
 
+    /// @brief Names the backend's jobs.
+    /// @param desk The jobs.
+    void setJobs(std::shared_ptr<::morph::jobs::detail::Desk const> desk) {
+        std::scoped_lock const lock{_mtx};
+        _desk = std::move(desk);
+    }
+
     void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
         std::unique_lock lock{_mtx};
         if (_owner == nullptr) {
@@ -1332,6 +1340,11 @@ public:
         return _options.acquireTimeout;
     }
 
+    [[nodiscard]] std::shared_ptr<::morph::jobs::detail::Desk const> jobs() const override {
+        std::scoped_lock const lock{_mtx};
+        return _desk;
+    }
+
 private:
     std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
     ::morph::procedure::detail::LazyTimeouts _timeouts;
@@ -1343,6 +1356,7 @@ private:
     Attach _attach;
     Release _release;
     ::morph::procedure::ProcedureOptions _options;
+    std::shared_ptr<::morph::jobs::detail::Desk const> _desk;
 };
 
 /// @brief `LocalBackend`'s event handler and the executor it is posted to, shared with the runs that announce a
@@ -1379,10 +1393,121 @@ public:
         }
     }
 
+    /// @brief Delivers @p changes as a `changes` event; nothing when there are none. From any thread.
+    /// @param changes The changes.
+    void deliverChanges(::morph::effects::Changes changes) {
+        if (changes.empty()) {
+            return;
+        }
+        ::morph::wire::ChangesBody body;
+        body.records = std::move(changes.records);
+        for (auto& change : changes.instances) {
+            body.instances.push_back(::morph::wire::InstanceTopic{.modelType = std::move(change.modelType),
+                                                                  .primary = std::move(change.primary),
+                                                                  .instance = change.instance});
+        }
+        deliver(
+            ::morph::wire::EventBody{.topic = std::string{::morph::wire::kChangesTopic},
+                                     .payload = glz::raw_json{::morph::json::write(body).value_or(std::string{})}});
+    }
+
 private:
     mutable std::recursive_mutex _mtx;
     std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _handler;
     ::morph::exec::IExecutor* _exec = nullptr;
+};
+
+/// @brief `LocalBackend`'s side of the jobs that run on it. It shares the backend's parts and never needs the backend.
+class LocalJobHost final : public ::morph::jobs::detail::IJobHost {
+public:
+    /// @param procedures The backend's directory and strands.
+    /// @param events     Where changes are announced.
+    /// @param clock      The backend's "now"; empty: the system's.
+    LocalJobHost(std::shared_ptr<LocalProcedureHost> procedures, std::shared_ptr<LocalEvents> events,
+                 std::function<::morph::time::DateTime()> clock)
+        : _procedures{std::move(procedures)}, _events{std::move(events)}, _clock{std::move(clock)} {}
+
+    /// @brief Lets no further step start.
+    void close() { _closed = true; }
+
+    [[nodiscard]] std::shared_ptr<void> hold() override {
+        return _closed ? nullptr : std::shared_ptr<void>{_procedures};
+    }
+
+    [[nodiscard]] ::morph::time::DateTime now() const override {
+        return _clock ? _clock() : ::morph::time::DateTime::now();
+    }
+
+    [[nodiscard]] std::chrono::milliseconds clockRecheck() const override { return std::chrono::seconds{1}; }
+
+    void open(::morph::jobs::detail::StepCall const& call,
+              std::function<void(::morph::jobs::detail::OpenedStep)> done) override {
+        std::string const& model = call.action->modelType;
+        ::morph::jobs::detail::OpenedStep opened;
+        try {
+            if (call.action->instanceKey != nullptr) {
+                std::string const key = call.action->instanceKey(call.payload);
+                if (key.empty()) {
+                    throw ::morph::model::detail::RequestError("a job's step requires a primary key");
+                }
+                _procedures->attachShared(
+                    model, key, [model, key] { return ::morph::model::detail::defaultRegistry().create(model, key); },
+                    [done](::morph::procedure::detail::SharedRef ref, std::exception_ptr error) {
+                        ::morph::jobs::detail::OpenedStep attached;
+                        attached.shared = ref.holder != nullptr;
+                        attached.ref = std::move(ref);
+                        attached.error = std::move(error);
+                        done(std::move(attached));
+                    });
+                return;
+            }
+            opened.ref.holder = ::morph::model::detail::defaultRegistry().create(model);
+            opened.ref.mid = ::morph::exec::detail::ModelId{_nextTemporary.fetch_add(1)};
+            if (auto log = ::morph::journal::defaultActionLog()) {
+                opened.ref.holder->attachActionLog(std::move(log), call.jobId);
+            }
+        } catch (...) {
+            opened = {};
+            opened.error = std::current_exception();
+        }
+        done(std::move(opened));
+    }
+
+    void announce(::morph::effects::Changes changes, std::string const& /*principal*/) override {
+        _events->deliverChanges(std::move(changes));
+    }
+
+    void tell(::morph::jobs::detail::Notice notice) override {
+        try {
+            _events->deliverChanges(::morph::jobs::detail::changesOf(notice));
+        } catch (std::exception const& error) {
+            ::morph::log::logError("[jobs] the change of {} was not told: {}", notice.id, error.what());
+        }
+    }
+
+    [[nodiscard]] std::string errorText(std::exception const& error,
+                                        ::morph::jobs::detail::StepCall const& /*call*/) override {
+        return error.what();
+    }
+
+    [[nodiscard]] ::morph::model::detail::ActionDispatcher& dispatcher() override {
+        return ::morph::model::detail::defaultDispatcher();
+    }
+
+    [[nodiscard]] std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedures() override {
+        return _procedures;
+    }
+
+    [[nodiscard]] ::morph::table::TableRuntime const* tables() override { return nullptr; }
+
+private:
+    std::shared_ptr<LocalProcedureHost> const _procedures;
+    std::shared_ptr<LocalEvents> const _events;
+    std::function<::morph::time::DateTime()> const _clock;
+    std::atomic<bool> _closed{false};
+    // A step's temporary instance is in no directory; its id is a strand's key, apart from the backend's own, which
+    // count up from 1.
+    std::atomic<std::uint64_t> _nextTemporary{std::uint64_t{1} << 63U};
 };
 
 /// @brief One dispatch's instrumentation on `LocalBackend` and `RemoteServer` alike: its wait for the action gate,
@@ -1473,7 +1598,8 @@ public:
     ///                   `docs/spec/concurrency_and_lifetimes.md`, "Destruction
     ///                   ordering").
     explicit LocalBackend(::morph::exec::IExecutor& workerPool MORPH_LIFETIMEBOUND)
-        : _strands{std::make_shared<::morph::exec::detail::ModelStrands>(workerPool)},
+        : _workerPool{workerPool},
+          _strands{std::make_shared<::morph::exec::detail::ModelStrands>(workerPool)},
           _procedures{std::make_shared<detail::LocalProcedureHost>(_strands)} {}
 
     /// @brief Stops the Task handlers still running, lets the strands drain,
@@ -1511,6 +1637,11 @@ public:
     ~LocalBackend() override {
         note("LocalBackend::~LocalBackend");
         _events->set(nullptr, nullptr);
+        if (_jobs) {
+            _jobHost->close();
+            _jobs->stopTimers();
+            _jobs->stopSteps(true);
+        }
         _procedures->unbind();
         auto runs = std::exchange(_taskRuns, {});
         _strands->teardown([&runs] {
@@ -1601,7 +1732,46 @@ public:
                 return attachForProcedure(typeId, primary, std::move(factory));
             },
             [this](::morph::exec::detail::ModelId mid) { deregisterModel(mid); });
+        if (_jobs) {
+            _jobs->wake();
+        }
     }
+
+    /// @brief Makes the backend run jobs, in this process, without authorizing them. Once at most.
+    ///
+    /// The first step starts once a `Bridge` holds the backend, or at once when one already does; call it on the
+    /// bridge's owner then. The backend's destructor asks every step still running to stop and does not wait for its
+    /// outcome to be stored.
+    /// @param config What to run them with.
+    /// @param clock  The "now" of the jobs; empty: `morph::time::DateTime::now()`. For a test that sets the time.
+    /// @throws std::invalid_argument if `config.validate()` refuses it.
+    /// @throws std::logic_error if the backend already runs jobs.
+    void setJobs(::morph::jobs::JobsConfig config, std::function<::morph::time::DateTime()> clock = {}) {
+        note("LocalBackend::setJobs");
+        config.validate();
+        if (_jobs) {
+            throw std::logic_error{"LocalBackend: setJobs was already called"};
+        }
+        _jobHost = std::make_shared<detail::LocalJobHost>(_procedures, _events, std::move(clock));
+        _jobs = std::make_shared<::morph::jobs::detail::Runner>(std::move(config), _jobHost, _workerPool);
+        // Nobody operates jobs here: there is no authorizer to say who does.
+        _procedures->setJobs(std::make_shared<::morph::jobs::detail::Desk>(
+            ::morph::jobs::detail::Desk{.runner = _jobs, .operated = {}}));
+        if (_affinity) {
+            _jobs->wake();
+        }
+    }
+
+    /// @brief Looks for jobs to run now, instead of at the next poll. Does nothing before `setJobs`.
+    void wakeJobs() {
+        if (_jobs) {
+            _jobs->wake();
+        }
+    }
+
+    /// @brief The backend's jobs, for the application's own code.
+    /// @return A handle, which holds the backend weakly.
+    [[nodiscard]] ::morph::jobs::JobsControl jobs() const { return ::morph::jobs::JobsControl{_jobs}; }
 
     /// @brief Sets the options the procedures that run on this backend use.
     /// @param options The options; validated first.
@@ -2270,19 +2440,7 @@ private:
                 // The caller applies these from the reply; sent as well, they would refetch its screens twice.
                 changes.records.clear();
             }
-            if (changes.empty()) {
-                return;
-            }
-            ::morph::wire::ChangesBody body;
-            body.records = std::move(changes.records);
-            for (auto& change : changes.instances) {
-                body.instances.push_back(::morph::wire::InstanceTopic{.modelType = std::move(change.modelType),
-                                                                      .primary = std::move(change.primary),
-                                                                      .instance = change.instance});
-            }
-            run.events->deliver(::morph::wire::EventBody{
-                .topic = std::string{::morph::wire::kChangesTopic},
-                .payload = glz::raw_json{::morph::json::write(body).value_or(std::string{})}});
+            run.events->deliverChanges(std::move(changes));
         } catch (const std::exception& exc) {
             ::morph::log::logError("[LocalBackend] changes of {} not announced: {}", run.actionTypeId, exc.what());
         }
@@ -2298,6 +2456,8 @@ private:
         _taskRuns.emplace_back(run);
     }
 
+    // Where the strands run, and the jobs' store calls when `JobsConfig::storeWork` names nothing else.
+    ::morph::exec::IExecutor& _workerPool;
     // One strand per model instance. Shared with the Task handlers started
     // here, whose resumers outlive the backend; closed by the destructor.
     std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
@@ -2343,6 +2503,9 @@ private:
     // What the procedures that run here acquire through. Shared with their runs, which may outlive the backend; it
     // forgets the backend in the destructor.
     std::shared_ptr<detail::LocalProcedureHost> _procedures;
+    // The jobs' runner and its view of this backend; null until `setJobs`.
+    std::shared_ptr<detail::LocalJobHost> _jobHost;
+    std::shared_ptr<::morph::jobs::detail::Runner> _jobs;
 };
 
 }  // namespace morph::backend

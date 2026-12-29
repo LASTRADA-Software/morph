@@ -17,15 +17,17 @@
 ///        `fromOptional()`, `operator*()`, total ordering).
 #define LIMS_DEFINE_STRONG_ID(Name)                                                \
     struct Name {                                                                  \
-        std::optional<std::int64_t> value{};                                       \
+        std::optional<std::int64_t> value;                                         \
         Name() = default;                                                          \
-        explicit Name(std::int64_t v) : value{v} {}                                \
+        explicit Name(std::int64_t raw) : value{raw} {}                            \
         [[nodiscard]] bool hasValue() const noexcept { return value.has_value(); } \
-        [[nodiscard]] std::int64_t operator*() const { return *value; }            \
-        static Name fromOptional(std::optional<std::int64_t> v) {                  \
-            Name id;                                                               \
-            id.value = v;                                                          \
-            return id;                                                             \
+        [[nodiscard]] std::int64_t operator*() const {                             \
+            return *value; /* NOLINT(bugprone-unchecked-optional-access) */        \
+        }                                                                          \
+        static Name fromOptional(std::optional<std::int64_t> raw) {                \
+            Name made;                                                             \
+            made.value = raw;                                                      \
+            return made;                                                           \
         }                                                                          \
         auto operator<=>(const Name&) const = default;                             \
     }

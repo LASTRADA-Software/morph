@@ -465,6 +465,10 @@ on the session stored with it:
   that watch. The action that wrote the change is not checked: a role that may
   list results but not capture them still receives the change.
 
+**A job's change is told to fewer still.** The records `Morph_Job` and `Morph_Schedule` go only to a watch whose
+principal is the job's or operates its action (`IAuthorizer::operatesJobs`). A watch passed over is kept, not dropped:
+it may see the next job. See [core/jobs.md](core/jobs.md#following-jobs).
+
 A dropped watch's topic leaves the event, and an event with no topic left is
 not sent. The connection is then sent one `resync`, however many watches the
 fan-out dropped, and the client answers it by sending its whole watch set again

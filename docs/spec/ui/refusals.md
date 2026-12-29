@@ -125,7 +125,8 @@ The fallback stays a literal string: it is checked at load as it is today.
 
 `refusalText(refusal)` yields the sentence a screen shows, built from the refusal's code and arguments:
 
-1. the catalogue's message for the **code**, formatted with the arguments;
+1. the catalogue's message for the **code**, else the framework's own for one of its codes
+   ([`catalogue.md`](catalogue.md#the-frameworks-messages)), formatted with the arguments;
 2. else the **class sentence**: the message for the first of the code's class keys that the catalogue has. The class
    keys are each dotted prefix of the code, longest first, each followed by `.generic`; for
    `lims.billing.invoiceLeased` they are `lims.billing.generic`, then `lims.generic`. morph knows no prefix by name;
@@ -233,7 +234,7 @@ An older client refuses, at load, a document that uses `refusal`, `refusalText` 
 - A query's or a mutation's `error` never holds the exception text of a failure that is not an `ActionRefusal`; that
   text is logged.
 - `refusalText` makes no catalogue lookup of its own beyond the code and its class keys, and invents no wording but the
-  built-in sentence.
+  framework's messages for its own codes and the built-in sentence.
 
 ## Alternatives considered
 

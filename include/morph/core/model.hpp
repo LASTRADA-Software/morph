@@ -249,6 +249,14 @@ struct IModelHolder {
     /// @return The report, or empty.
     [[nodiscard]] virtual std::optional<ProcedureReport> takeProcedureReport() { return std::nullopt; }
 
+    /// @brief Holds the bytes of the file the running action returned, until `takeFile()`.
+    /// @param bytes The file.
+    void putFile(std::string bytes) noexcept { _file = std::move(bytes); }
+
+    /// @brief Takes the bytes of the file the action that just ended returned, once. On the instance's strand.
+    /// @return The bytes; absent when it returned none.
+    [[nodiscard]] std::optional<std::string> takeFile() noexcept { return std::exchange(_file, std::nullopt); }
+
     /// @brief The gate every action on this instance enters before it runs.
     ///
     /// Held from an action's start to its end -- for a Task handler, until its
@@ -460,6 +468,7 @@ private:
     bool _outboxManaged{false};
     bool _reconstructing{false};
     bool _payloadInProcess{false};
+    std::optional<std::string> _file;
     bool _refusedBeforeModel{false};
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)

@@ -114,6 +114,7 @@ bool QtWebSocketServer::listen() {
     if (sweeps()) {
         _housekeepingTimer.start(1000);  // 1s sweep granularity — see ClientState::lastActivity doc comment
     }
+    _server.wakeJobs();
     return true;
 }
 

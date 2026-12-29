@@ -159,6 +159,11 @@ set(MORPH_CORE_TEST_SOURCES
     test_coverage_extra.cpp
     test_shared_instances.cpp
     test_procedures.cpp
+    test_jobs.cpp
+    test_jobs_runner.cpp
+    test_jobs_schedules.cpp
+    test_jobs_clients.cpp
+    test_jobs_files.cpp
     test_strong_id_keys.cpp
     test_session_auth.cpp
     test_policy_hardening.cpp
@@ -411,6 +416,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_author.cpp
     test_ui_author_options.cpp
     test_ui_author_forms.cpp
+    test_ui_author_jobs.cpp
     test_ui_width_class.cpp
     test_ui_theme.cpp
     test_ui_evaluate.cpp
@@ -1032,6 +1038,38 @@ foreach(_defval_probe IN ITEMS "unguarded;declares a guard that checks them;UNGU
 endforeach()
 unset(_defval_outcome)
 
+# ── A job registration that cannot run does not compile ─────────────────────
+# One file breaks each rule of BRIDGE_REGISTER_JOB once. What the compiler said is recorded, not enforced here, and
+# test_jobs.cpp asserts it: `compiled`, or the names of the rules whose message was given. MSVC reports only the first
+# failed assertion of a unit, so the test asks less of it. The control is test_jobs.cpp itself, which registers jobs
+# that must compile.
+unset(MORPH_JOB_REGISTRATION_COMPILES CACHE)
+try_compile(MORPH_JOB_REGISTRATION_COMPILES
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/job_registration_refused.cpp"
+    CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+    CXX_STANDARD 23
+    OUTPUT_VARIABLE _job_output
+)
+set(_job_outcome "")
+if(MORPH_JOB_REGISTRATION_COMPILES)
+    set(_job_outcome "compiled")
+else()
+    foreach(_job_rule IN ITEMS "shape:only one of the two" "instance:must know its instance"
+                               "repeat:attempts is 2 to 100" "times:keepFor is 1 minute" "lane:lane is not a Lane")
+        string(REPLACE ":" ";" _job_rule "${_job_rule}")
+        list(GET _job_rule 0 _job_name)
+        list(GET _job_rule 1 _job_message)
+        string(FIND "${_job_output}" "${_job_message}" _job_found)
+        if(NOT _job_found EQUAL -1)
+            string(APPEND _job_outcome "${_job_name} ")
+        endif()
+    endforeach()
+endif()
+message(STATUS "morph: job registration probe: ${_job_outcome}")
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/test_jobs.cpp" APPEND PROPERTY
+    COMPILE_DEFINITIONS "MORPH_JOB_REGISTRATION_PROBE=\"${_job_outcome}\"")
+unset(_job_outcome)
+
 # ── Payload shape refuses platform-width scalars ─────────────────────────────
 # A payload holding `long`, `unsigned long`, `wchar_t` or `long double`, nested inside an optional, a vector, a map,
 # a member struct or as an enumeration's underlying type, must not compile -- see docs/spec/journal/journal.md,
@@ -1196,8 +1234,17 @@ target_link_libraries(morph_guard_probe_deps INTERFACE
 
 # The process-wide state the headers reach through a function is defined in
 # src/ui/process_state.cpp. A probe that does not link morph::morph links its
-# own static copy, built without any consumer macro.
-add_library(morph_guard_probe_state STATIC ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp)
+# own static copy, built without any consumer macro. So it does for the job
+# runner, which the backends in the headers call.
+set(MORPH_GUARD_PROBE_SOURCES
+    ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/job.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/job_store.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/jobs.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/runner.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/schedule.cpp
+    ${PROJECT_SOURCE_DIR}/src/jobs/step.cpp)
+add_library(morph_guard_probe_state STATIC ${MORPH_GUARD_PROBE_SOURCES})
 target_include_directories(morph_guard_probe_state PUBLIC
     "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
 target_compile_definitions(morph_guard_probe_state PUBLIC MORPH_STATIC_DEFINE)
@@ -1209,7 +1256,7 @@ target_link_libraries(morph_guard_probe_deps INTERFACE morph_guard_probe_state)
 
 # The same for a probe built with MORPH_CLIENT_ONLY: every translation unit of a program agrees on the macro
 # (docs/spec/core/registry.md), so its process state is built with it too, and MSVC refuses the link otherwise.
-add_library(morph_guard_probe_state_client STATIC ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp)
+add_library(morph_guard_probe_state_client STATIC ${MORPH_GUARD_PROBE_SOURCES})
 target_include_directories(morph_guard_probe_state_client PUBLIC
     "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
 target_compile_definitions(morph_guard_probe_state_client PUBLIC MORPH_STATIC_DEFINE MORPH_CLIENT_ONLY)
@@ -1217,6 +1264,8 @@ target_compile_features(morph_guard_probe_state_client PUBLIC cxx_std_23)
 target_link_libraries(morph_guard_probe_state_client PUBLIC
     glaze::glaze core::base core::async core::net core::platform
     $<TARGET_NAME_IF_EXISTS:Threads::Threads>)
+apply_bigobj(morph_guard_probe_state)
+apply_bigobj(morph_guard_probe_state_client)
 add_library(morph_guard_probe_deps_client INTERFACE)
 target_include_directories(morph_guard_probe_deps_client INTERFACE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(morph_guard_probe_deps_client INTERFACE
@@ -1250,6 +1299,18 @@ add_test(NAME morph_duplicate_model_id
                  "-DPASS=the model id `Dup_StaticModel` is registered for two types" "-DFAIL=REACHED MAIN"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/expect_message.cmake)
 set_tests_properties(morph_duplicate_model_id PROPERTIES TIMEOUT 60)
+
+# One action registered as a job with two different JobOptions, in two translation units: judged as above.
+add_executable(morph_duplicate_job_options compile_checks/duplicate_job_options_first.cpp
+                                           compile_checks/duplicate_job_options_second.cpp)
+target_link_libraries(morph_duplicate_job_options PRIVATE morph_guard_probe_deps)
+morph_suppress_test_dialogs(morph_duplicate_job_options)
+apply_bigobj(morph_duplicate_job_options)
+add_test(NAME morph_duplicate_job_options
+         COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:morph_duplicate_job_options>
+                 "-DPASS=is registered as a job with two different JobOptions" "-DFAIL=REACHED MAIN"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/expect_message.cmake)
+set_tests_properties(morph_duplicate_job_options PROPERTIES TIMEOUT 60)
 
 # An action's effects registered in one translation unit and not seen by another that registers the same action:
 # BRIDGE_REGISTER_EFFECTS defines no specialisation, so the program links, and both halves read the same effects.
@@ -1515,6 +1576,7 @@ if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
+                                        morph_duplicate_job_options
                                         morph_client_only_schema_ref morph_client_only_declared_codecs
                                         morph_client_only_procedure morph_client_only_tests)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})

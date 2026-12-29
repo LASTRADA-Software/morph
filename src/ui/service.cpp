@@ -15,6 +15,7 @@
 #include <morph/core/logger.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
+#include <morph/jobs/job.hpp>
 #include <morph/session/session.hpp>
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/catalogue.hpp>
@@ -75,6 +76,19 @@ using detail::DocumentActions;
     return std::nullopt;
 }
 
+/// @brief Whether the principal of @p session may run an action; a job's start is judged as the action it starts.
+/// @param authorizer The authoriser.
+/// @param session    The session, its principal verified.
+/// @param modelType  The model's type id.
+/// @param action     The action's id.
+/// @return Whether it may.
+[[nodiscard]] bool authorizes(::morph::session::IAuthorizer const& authorizer,
+                              ::morph::session::Context const& session, std::string_view modelType,
+                              std::string_view action) {
+    auto const judged = ::morph::jobs::detail::judgedAs(modelType, action);
+    return authorizer.authorize(session, judged.modelType, judged.actionType);
+}
+
 /// @brief Whether the principal of @p session may run every action of @p refs.
 /// @param authorizer The authoriser.
 /// @param session    The session, its principal verified.
@@ -83,7 +97,7 @@ using detail::DocumentActions;
 [[nodiscard]] bool permitsAll(::morph::session::IAuthorizer const& authorizer,
                               ::morph::session::Context const& session, std::vector<ActionRef> const& refs) {
     return std::ranges::all_of(
-        refs, [&](ActionRef const& ref) { return authorizer.authorize(session, ref.modelType, ref.action); });
+        refs, [&](ActionRef const& ref) { return authorizes(authorizer, session, ref.modelType, ref.action); });
 }
 
 }  // namespace
@@ -131,7 +145,7 @@ std::vector<std::string> permittedActions(ServedBundle const& bundle, ::morph::s
                                           ::morph::session::IAuthorizer const& authorizer) {
     std::vector<std::string> permitted;
     for (ActionRef const& ref : bundle.allActions) {
-        if (authorizer.authorize(session, ref.modelType, ref.action)) {
+        if (authorizes(authorizer, session, ref.modelType, ref.action)) {
             permitted.push_back(ref.action);
         }
     }
@@ -973,7 +987,7 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     if (request.modelType.empty() || request.actionType.empty()) {
         return err(request, "ui-evaluate names no modelType and actionType");
     }
-    if (!authorizer.authorize(request.session, request.modelType, request.actionType)) {
+    if (!authorizes(authorizer, request.session, request.modelType, request.actionType)) {
         return err(request, std::string{::morph::wire::kUnauthorizedMessage});
     }
     auto evaluation = _dispatcher->evaluate(request.modelType, request.actionType, request.body);
@@ -1003,7 +1017,7 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
         if (step.model.empty() || step.action.empty()) {
             return err(request, "ui-file begin names no model and action");
         }
-        if (!authorizer.authorize(request.session, step.model, step.action)) {
+        if (!authorizes(authorizer, request.session, step.model, step.action)) {
             return err(request, std::string{::morph::wire::kUnauthorizedMessage});
         }
         auto upload = _files->begin(
