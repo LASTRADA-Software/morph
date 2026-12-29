@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -516,7 +517,12 @@ bool registerJobOnce(JobOptions options) {
                 ::morph::model::ActionTraits<Action>::fromJson(payload));
         };
     }
-    registry().add(std::move(entry));
+    try {
+        registry().add(std::move(entry));
+    } catch (std::logic_error const& error) {
+        // Said here: the exception would leave a static initialiser, and Windows ends such a program without its text.
+        ::morph::model::detail::abortRegistration(error);
+    }
     return true;
 }
 

@@ -323,7 +323,7 @@ void claimId(Map& types, std::string_view what, Key const& key, std::string_view
 
 /// @brief Ends a static-init registration that conflicts: there is no caller to catch it before `main`.
 /// @param error The conflict.
-[[noreturn]] inline void abortRegistration(DuplicateRegistrationError const& error) noexcept {
+[[noreturn]] inline void abortRegistration(std::logic_error const& error) noexcept {
     static_cast<void>(std::fputs(error.what(), stderr));
     static_cast<void>(std::fputc('\n', stderr));
     std::abort();
