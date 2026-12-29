@@ -135,7 +135,7 @@ Each builder returns a `Command`; `Commands` is a list, built from one command o
 |---|---|
 | `set(target, value)`, `reset(target)` | `set`, `reset`; the target is a named read |
 | `run(mutation, body, {.each, .as})` | `run` |
-| `refetch(query)`, `open(element)`, `close(element)`, `close(self)`, `focus(element)` | `refetch`, `open`, `close`, `focus` |
+| `refetch(query)`, `open(element)`, `close(element)`, `close(self)`, `focus(element)`, `focus(element, rowKey)` | `refetch`, `open`, `close`, `focus` |
 | `navigate(screen, {.params, .as, .onResult, .onCancel})`, `navigateRoute(route, options)` | `navigate` |
 | `returnWith(value)` | `return` |
 | `host(name, args)`, `switchBackend(name)`, `resetPrefs(point)`, `resetAllPrefs()`, `setLocale(locale)`, `notify(message, Role)` | `host`, `switchBackend`, `resetPrefs`, `setLocale`, `notify` |
@@ -270,6 +270,10 @@ expression of one),
   `ui-catalog` reply, so a client builds the node without knowing the types. The header is separate
   so the other builders do not pull in the forms headers. `collection<A>` and `wizard<A>` over an
   action carry no document, and the client's catalog must supply one.
+- **`jobsList(screen, {.name, .everyones, .pageSize})`** (`ui/author_jobs.hpp`) is a list of jobs composed of the
+  builders above, and declares on `screen` what it needs
+  ([`../core/jobs.md`](../core/jobs.md#on-screen-and-accessibility)). The header is separate so that the other builders
+  do not pull in the jobs headers.
 - **`custom(component, {.props = {{"name", e}}, .on = {{"event", commands}}})`** names a declared
   component; props and events are keyed by name, since a component's props are declared as data.
 

@@ -117,7 +117,7 @@ public:
     ///               backlog, 10s handshake timeout, 30s send timeout.
     SocketServer(::morph::exec::IoLoop& loop MORPH_LIFETIMEBOUND,
                  ::morph::backend::RemoteServer& server MORPH_LIFETIMEBOUND, std::uint16_t port, Config cfg = {})
-        : _loop{&loop}, _core{std::make_shared<Core>(loop, server, cfg)}, _requestedPort{port} {}
+        : _loop{&loop}, _core{std::make_shared<Core>(loop, server, cfg)}, _server{&server}, _requestedPort{port} {}
 
     /// @brief Constructs the server on a loop of its own, created by the first
     ///        `listen()`; does not start listening.
@@ -166,6 +166,9 @@ public:
         }
         bool listening = false;
         _loop->runAndWait([core = _core, port = _requestedPort, &listening] { listening = core->listen(port); });
+        if (listening) {
+            _server->wakeJobs();
+        }
         return listening;
     }
 

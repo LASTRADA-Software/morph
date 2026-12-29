@@ -537,6 +537,12 @@ add_library(morph ${_morph_library_type}
     src/forms/field_control.cpp
     src/forms/form_session.cpp
     src/forms/schema_compare.cpp
+    src/jobs/job.cpp
+    src/jobs/job_store.cpp
+    src/jobs/jobs.cpp
+    src/jobs/runner.cpp
+    src/jobs/schedule.cpp
+    src/jobs/step.cpp
     src/table/description.cpp
     src/table/edits.cpp
     src/table/level_cache.cpp
@@ -568,6 +574,7 @@ add_library(morph ${_morph_library_type}
     src/ui/service_client.cpp
     src/ui/theme.cpp
     src/ui/shell_frame.cpp
+    src/ui/framework_messages.cpp
     src/ui/shell_parts_model.cpp
     src/ui/tours.cpp
     src/ui/workspace.cpp
@@ -740,6 +747,7 @@ target_sources(morph
         include/morph/ui/queueing_dispatcher.hpp
         include/morph/ui/author.hpp
         include/morph/ui/author_forms.hpp
+        include/morph/ui/author_jobs.hpp
         include/morph/ui/bundle.hpp
         include/morph/ui/base64.hpp
         include/morph/ui/alignment.hpp
@@ -780,6 +788,7 @@ target_sources(morph
         include/morph/ui/shell_frame.hpp
         include/morph/ui/shell_parts.hpp
         include/morph/ui/shell_parts_binding.hpp
+        include/morph/ui/framework_messages.hpp
         include/morph/ui/shell_parts_model.hpp
         include/morph/ui/shell_parts_view.hpp
         include/morph/ui/tours.hpp
@@ -826,6 +835,7 @@ target_sources(morph
         include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
+        include/morph/testing/job_store_conformance.hpp
         include/morph/testing/release_pair.hpp
         include/morph/testing/step_executor.hpp
         include/morph/testing/owner_probe_recorder.hpp
@@ -835,6 +845,12 @@ target_sources(morph
         include/morph/forms/sections.hpp
         include/morph/forms/views.hpp
         include/morph/forms/widget_hints.hpp
+        include/morph/jobs/job.hpp
+        include/morph/jobs/job_store.hpp
+        include/morph/jobs/jobs.hpp
+        include/morph/jobs/jobs_config.hpp
+        include/morph/jobs/jobs_control.hpp
+        include/morph/jobs/schedule.hpp
         include/morph/journal/event_router.hpp
         include/morph/journal/outbox.hpp
         include/morph/offline/reconnect_coordinator.hpp
@@ -909,6 +925,8 @@ target_sources(morph
         include/morph/detail/fixed_string.hpp
         include/morph/detail/quantity_equation.hpp
         include/morph/detail/reflected_member.hpp
+        include/morph/jobs/detail/desk.hpp
+        include/morph/jobs/detail/runner.hpp
         include/morph/core/detail/completion_awaiter.hpp
         include/morph/core/detail/task_handler.hpp
         include/morph/core/detail/instance_directory.hpp

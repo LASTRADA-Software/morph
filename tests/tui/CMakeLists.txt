@@ -19,6 +19,7 @@ add_executable(morph_tui_tests
     test_tui_scheduler.cpp
     test_tui_frontend.cpp
     test_tui_forms.cpp
+    test_tui_jobs_list.cpp
     test_tui_explorer.cpp
     test_tui_shell_frame.cpp
 )

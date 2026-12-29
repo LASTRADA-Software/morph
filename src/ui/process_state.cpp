@@ -6,6 +6,7 @@
 
 #include <morph/core/bridge.hpp>
 #include <morph/core/detail/owner_probe.hpp>
+#include <morph/core/detail/procedure_host.hpp>
 #include <morph/core/detail/result_walker.hpp>
 #include <morph/core/detail/task_handler.hpp>
 #include <morph/core/effects.hpp>
@@ -128,6 +129,15 @@ ObserveState& observeState() {
 
 }  // namespace morph::observe::detail
 #endif
+
+namespace morph::procedure::detail {
+
+std::shared_ptr<IProcedureHost> const*& hostSlot() noexcept {
+    thread_local std::shared_ptr<IProcedureHost> const* tls = nullptr;
+    return tls;
+}
+
+}  // namespace morph::procedure::detail
 
 namespace morph::session {
 

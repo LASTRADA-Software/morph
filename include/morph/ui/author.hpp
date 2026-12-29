@@ -3438,6 +3438,17 @@ template <typename Action>
 /// @return The command.
 [[nodiscard]] inline Command focus(Element const& target) { return detail::command("focus", target.name()); }
 
+/// @brief `focus`: moves the keyboard focus to an element of one row.
+/// @param target The element, declared in the rows of a `table`, `forEach` or `tree`.
+/// @param row    The row's key.
+/// @return The command.
+[[nodiscard]] inline Command focus(Element const& target, AnyHandle const& row) {
+    Json json = Json::object_t{};
+    detail::put(json, "focus", target.name());
+    detail::put(json, "row", row.json());
+    return Command{std::move(json)};
+}
+
 /// @brief How `navigate` opens a screen.
 enum class OpenAs : std::uint8_t {
     Default,  ///< The host's choice.

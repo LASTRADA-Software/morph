@@ -9,6 +9,7 @@ loading rule of spec 5 §4.
 | Header | What it holds |
 |---|---|
 | `include/morph/ui/catalogue.hpp` | `catalogueLocale`, `parseCatalogue`, `Catalogue`, `MessageCatalogues`, `layeredProvider`, `loadCatalogues`, `textInEveryLocale`, `matchesInAnyLocale`, `catalogTitle`, `catalogTitles`, `catalogTitlesIn`, `catalogLabel` |
+| `include/morph/ui/framework_messages.hpp`, `src/ui/framework_messages.cpp` | `frameworkMessage`, the framework's own words; `messagePattern`, an application's words before them |
 | `include/morph/ui/service.hpp` | `UiRegistry::addFile` checks a catalogue at registration |
 | `include/morph/ui/interpreter.hpp` | `Session::setTranslations` |
 | `include/morph/client/source.hpp` | `Source::catalogues()`: the bundle's verified catalogues; `Source::texts()`: the server's texts |
@@ -19,6 +20,7 @@ loading rule of spec 5 §4.
 - [At registration](#at-registration)
 - [At load](#at-load)
 - [Resolution](#resolution)
+- [The framework's messages](#the-frameworks-messages)
 - [Texts from the server](#texts-from-the-server)
 - [Switching locale](#switching-locale)
 - [Keys known at run time](#keys-known-at-run-time)
@@ -63,8 +65,21 @@ parsed for the first time at a `t`.
 
 `MessageCatalogues::provider()` returns a `TranslationProvider` over the catalogues, shared and immutable, so it
 stays valid after the `MessageCatalogues` is gone. A lookup tries the exact locale's catalogue, then each shorter
-tag (`de-AT`, then `de`); a miss is `std::nullopt`, and `t` formats the `fallback`. A missing catalogue is a miss for
-every key.
+tag (`de-AT`, then `de`); a miss is `std::nullopt`. A missing catalogue is a miss for every key. A key the framework
+has a message for then has that one, and only a key neither has formats the `fallback`.
+
+## The framework's messages
+
+The framework words what it says itself, so an application that uses jobs need not word the framework's refusals to have
+them read well. `frameworkMessage(key, locale)` has a message, in English and German, for every `morph.jobs.*` key: the
+refusal codes and the reasons a job failed, the question a retry asks and its answers, the names of the states, and the
+captions of the jobs list ([`../core/jobs.md`](../core/jobs.md)). German is for `de` and its regions; every other locale
+has the English one.
+
+`messagePattern(key, format)` is the lookup every message goes through: `t`, `refusalText`, a question and its answers
+([`shell_parts.md`](shell_parts.md)), and a message reference in a shell part. It asks the application's provider first,
+so **an application's catalogue replaces a framework message by having the same key**, in the locales it has it in. The
+framework's patterns are in the same subset as a catalogue's and take the same arguments.
 
 ## Texts from the server
 

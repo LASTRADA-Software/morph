@@ -147,22 +147,24 @@ struct Authorization<PostInvoice> {
 template <>
 struct Authorization<StartBillingRun> : CompanyRule<StartBillingRun, LimsRole::BillingClerk> {};
 
-/// @brief A billing run is advanced by a billing clerk at its company.
+/// @brief A billing run is drafted by a billing clerk or a service principal at its company: whoever started it. A
+/// rule
+///        names one role or any, so it asks for any here and the handler for one of the two.
 template <>
-struct Authorization<AdvanceBillingRun> {
-    /// @brief The role.
-    static constexpr LimsRole role = LimsRole::BillingClerk;
+struct Authorization<DraftBillingRun> {
+    /// @brief Some role.
+    static constexpr bool anyRole = true;
 
     /// @brief The company of the run the payload names.
     /// @param action The action.
     /// @return It; an empty company when there is no such run.
-    [[nodiscard]] static Scope scopeOf(AdvanceBillingRun const& action);
+    [[nodiscard]] static Scope scopeOf(DraftBillingRun const& action);
 };
 
-/// @brief The schedule is run by a service principal. It spans companies, so the rule names no scope: the model
-///        acts for each company where the caller holds the service role.
+/// @brief Due runs are started by a service principal. The action spans companies, so the rule names no scope: the
+///        model acts for each company where the caller holds the service role.
 template <>
-struct Authorization<RunBillingSchedule> {
+struct Authorization<StartDueBillingRuns> {
     /// @brief The role.
     static constexpr LimsRole role = LimsRole::Service;
 };

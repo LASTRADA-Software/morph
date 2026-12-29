@@ -413,7 +413,8 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
 - **A request refused for its rate is sent again.** `exchangeOver` sends a request the server answered with
   `rate limited` again after 250 ms, up to 60 times, before it hands the refusal on: such a request did not run, and
   the first requests of a client or the chunks of a file come faster than a small `messagesPerSecond` admits.
-- **A reference is immutable.** `IFileStore` has no operation that changes a filed file, so the bytes a reference names
+- **A reference is immutable.** `IFileStore` has no operation that changes a filed file, and one filed
+  again under a job's key gets a new reference, so the bytes a reference names
   are always the same ones. A client may keep what it fetched by reference for as long as it likes; the interpreter does,
   while an image shows it, so one reference shown twice is fetched once. A reference is random per issue, so a server that
   issues a new one for each render gives a client nothing to reuse; only one that reuses a reference for unchanged
@@ -429,8 +430,11 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
     zero, at a connection's close (`IEnvelopeService::connectionClosed`) or at a change of principal, the service
     must call `IFileStore::releasePrincipal(principal)` once. Nothing else ends a filed file's life: not a close
     while the principal has another session open, and not the close of a connection that was no session.
-  - *What a release frees.* `MemoryFileStore::releasePrincipal` frees every file and upload in progress of that
-    principal, under the store's lock. A file issued from another thread before the release is freed with the rest;
+  - *A file a job left* is filed with `IFileStore::keep` and outlives the sessions: neither `releasePrincipal` nor
+    `discard` frees it, only `discardKept`, which the server calls when the job is removed
+    ([jobs.md](../core/jobs.md#results-and-files)). A store says with `keepsFiles` that it can.
+  - *What a release frees.* `MemoryFileStore::releasePrincipal` frees every upload in progress and every file of that
+    principal that no job left, under the store's lock. A file issued from another thread before the release is freed with the rest;
     one issued after it is kept until the next release.
   - *What a read of a released file answers.* `not found`, exactly as a reference that never existed, so a client
     cannot tell a released file from one it never had. A chunk or `end` of a released upload is `not found` too.

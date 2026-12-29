@@ -30,6 +30,7 @@
 #include "../forms/derive.hpp"
 #include "../forms/field_errors.hpp"
 #include "../forms/forms.hpp"
+#include "action_refusal.hpp"
 #include "detail/action_guard_core.hpp"
 #include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
@@ -322,7 +323,7 @@ void claimId(Map& types, std::string_view what, Key const& key, std::string_view
 
 /// @brief Ends a static-init registration that conflicts: there is no caller to catch it before `main`.
 /// @param error The conflict.
-[[noreturn]] inline void abortRegistration(DuplicateRegistrationError const& error) noexcept {
+[[noreturn]] inline void abortRegistration(std::logic_error const& error) noexcept {
     static_cast<void>(std::fputs(error.what(), stderr));
     static_cast<void>(std::fputc('\n', stderr));
     std::abort();
@@ -682,6 +683,46 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
     }
 }
 
+/// @brief How a result carries a file whose bytes its JSON does not hold; `kCarries` is false for one that carries
+///        none. Specialised for `jobs::File` and a step that ends with one.
+///
+/// A specialisation has `static std::optional<std::string> takeBytes(Result&)`, which moves the bytes out and leaves
+/// the file's size in the result.
+/// @tparam Result The result type.
+template <typename Result>
+struct ResultFile {
+    /// @brief Whether it carries one.
+    static constexpr bool kCarries = false;
+};
+
+/// @brief Refuses an action whose result is a file when no job runs it: its caller would get a name and no bytes.
+/// @tparam Action The action type.
+/// @param holder The holder executing the action; replay's is not refused.
+/// @throws ::morph::model::ActionRefusal `morph.jobs.onlyAsJob`.
+template <typename Action>
+void requireJobForFile([[maybe_unused]] IModelHolder const& holder) {
+    if constexpr (ResultFile<typename ActionTraits<Action>::Result>::kCarries) {
+        auto const* const origin = ::morph::session::currentOrigin();
+        if (!holder.isReconstructing() && (origin == nullptr || origin->kind != "job")) {
+            throw ::morph::model::ActionRefusal{
+                "morph.jobs.onlyAsJob", {}, "the action returns a file, so it runs only as a job"};
+        }
+    }
+}
+
+/// @brief Moves the bytes of a result's file to @p holder, for the job that runs the action.
+/// @tparam Result The result type.
+/// @param holder The holder the action ran on.
+/// @param result The committed result, not yet serialised.
+template <typename Result>
+void putResultFile([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] Result& result) {
+    if constexpr (ResultFile<Result>::kCarries) {
+        if (auto bytes = ResultFile<Result>::takeBytes(result); bytes && !holder.isReconstructing()) {
+            holder.putFile(std::move(*bytes));
+        }
+    }
+}
+
 /// @brief The execution sites' guard step: runs @p Action's guard on @p model, and on a refusal journals it as
 ///        `Outcome::Failed` exactly as a throw from `Model::execute` is, tells the model, and rethrows.
 ///
@@ -697,6 +738,7 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
 /// @param payloadOf Produces the payload the `Failed` entry records.
 template <typename Model, typename Action, typename PayloadOf>
 void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action, PayloadOf const& payloadOf) {
+    requireJobForFile<Action>(holder);
     if constexpr (DeclaresGuard<Action>) {
         if (holder.isReconstructing()) {
             return;
@@ -718,6 +760,19 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
     }
 }
 
+/// @brief The object whose fields an action's payload is: the action, unless this is specialised for one that wraps
+///        another. The codecs, the validator and the fingerprint of such an action are the traits' own.
+/// @tparam Action The action type.
+template <typename Action>
+struct ActionFields {
+    /// @brief The type whose fields they are.
+    using type = Action;
+    /// @brief The object itself.
+    /// @param action The action.
+    /// @return @p action.
+    [[nodiscard]] static constexpr Action& of(Action& action MORPH_LIFETIMEBOUND) noexcept { return action; }
+};
+
 /// @brief Whether @p action passes its validator as an execution judges it: with its derived members cleared and its
 ///        computed fields worked out from the other members (`prepareAction`).
 /// @tparam Action The action type.
@@ -726,8 +781,8 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
 /// @throws whatever a computed field's function or the validator throws.
 template <typename Action>
 [[nodiscard]] bool readyWhenPrepared(Action action) {
-    ::morph::forms::clearDerived(action);
-    ::morph::forms::recomputeAll(action);
+    ::morph::forms::clearDerived(ActionFields<Action>::of(action));
+    ::morph::forms::recomputeAll(ActionFields<Action>::of(action));
     return ActionValidator<Action>::ready(action);
 }
 
@@ -745,16 +800,17 @@ template <typename Model, typename Action>
 void prepareAction(Action& action) {
     // Runtime field values are checked only by a guard and only at an action's top level, so a carrier anywhere else,
     // or one without a guard, would reach the handler unchecked.
-    static_assert(!::morph::forms::detail::nestsDefinitionValues<Action>(),
+    using Fields = ActionFields<Action>::type;
+    static_assert(!::morph::forms::detail::nestsDefinitionValues<Fields>(),
                   "a DefinitionValues is checked only as a top-level member of an action; this action holds one "
                   "inside an optional, a container or a nested struct");
-    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() <= 1,
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Fields>() <= 1,
                   "an action carries at most one DefinitionValues member");
-    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() == 0 || DeclaresGuard<Action>,
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Fields>() == 0 || DeclaresGuard<Fields>,
                   "an action carrying DefinitionValues declares a guard that checks them: "
                   "`using guard = morph::forms::DefinitionValuesGuard;`, or a guard calling requireDefinitionValues");
-    ::morph::forms::clearDerived(action);
-    ::morph::forms::recomputeAll(action);
+    ::morph::forms::clearDerived(ActionFields<Action>::of(action));
+    ::morph::forms::recomputeAll(ActionFields<Action>::of(action));
     if (!ActionValidator<Action>::ready(action)) {
         throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
     }
@@ -823,8 +879,8 @@ Action decodeAction(std::string_view payloadJson, WireGates gates = WireGates::A
     MORPH_ZONE("decodeAction");
     auto action = ActionTraits<Action>::fromJson(payloadJson);
     if (gates == WireGates::Apply) {
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        ::morph::forms::enforceQuantityBounds(action);
+        ::morph::forms::reconcileDeclaredPrecision(ActionFields<Action>::of(action));
+        ::morph::forms::enforceQuantityBounds(ActionFields<Action>::of(action));
     }
     prepareAction<Model>(action);
     return action;
@@ -1073,7 +1129,7 @@ template <typename A>
 template <typename A>
 [[nodiscard]] inline const ActionDescription& actionDescription() {
     // Named so no name of the including translation unit's global scope hides it (MSVC C4459).
-    static const ActionDescription cachedActionDescription = buildActionDescription<A>();
+    static const ActionDescription cachedActionDescription = buildActionDescription<typename ActionFields<A>::type>();
     return cachedActionDescription;
 }
 
@@ -1206,13 +1262,14 @@ private:
     static Evaluation evaluateAction(std::string_view payloadJson) {
         MORPH_ZONE("ActionDispatcher::evaluateAction");
         auto action = ActionTraits<Action>::fromJson(payloadJson);
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        ::morph::forms::clearDerived(action);
-        ::morph::forms::recomputeAll(action);
+        auto& fields = detail::ActionFields<Action>::of(action);
+        ::morph::forms::reconcileDeclaredPrecision(fields);
+        ::morph::forms::clearDerived(fields);
+        ::morph::forms::recomputeAll(fields);
         Evaluation evaluation;
-        evaluation.errors = ::morph::forms::fieldErrors(action);
+        evaluation.errors = ::morph::forms::fieldErrors(fields);
         evaluation.ready =
-            !::morph::forms::checkQuantityBounds(action).has_value() && ActionValidator<Action>::ready(action);
+            !::morph::forms::checkQuantityBounds(fields).has_value() && ActionValidator<Action>::ready(action);
         evaluation.body = ActionTraits<Action>::toJson(action);
         return evaluation;
     }
@@ -1233,6 +1290,7 @@ private:
             holder, [&] { return detail::decodeAction<Model, Action>(payloadJson, detail::wireGatesFor(holder)); });
         auto const payloadOf = [&] { return std::string{payloadJson}; };
         auto result = detail::executeJournaled(holder, holder.template into<Model>(), action, payloadOf);
+        detail::putResultFile(holder, result);
         return detail::journalSuccess<Model, Action, true>(holder, result, payloadOf);
     }
 
@@ -1282,7 +1340,15 @@ private:
         detail::startTaskHandler<R>(executor, std::move(task), std::move(token),
                                     [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
                                         const R* result, const std::exception_ptr& error) mutable {
-                                        // Serialised where the handler left it: the result is never moved.
+                                        // Serialised where the handler left it: the result is never moved, but
+                                        // for one with a file, whose bytes are taken out of a copy.
+                                        std::optional<R> withoutBytes;
+                                        if constexpr (detail::ResultFile<R>::kCarries) {
+                                            if (result != nullptr) {
+                                                result = &withoutBytes.emplace(*result);
+                                                detail::putResultFile(holder, *withoutBytes);
+                                            }
+                                        }
                                         std::string resultJson;
                                         auto const failure = detail::journalTaskOutcome<Model, Action, true>(
                                             holder, error, result, [&] { return payload; }, resultJson);

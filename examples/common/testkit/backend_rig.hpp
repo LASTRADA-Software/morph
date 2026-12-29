@@ -12,12 +12,14 @@
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/remote.hpp>
+#include <morph/jobs/jobs_config.hpp>
 #include <morph/qt/qt_executor.hpp>
 #include <morph/qt/qt_websocket_backend.hpp>
 #include <morph/qt/qt_websocket_server.hpp>
 #include <morph/session/session.hpp>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "clock.hpp"
@@ -199,8 +201,11 @@ public:
     ///                   case, which needs a small `maxMessageBytes`)
     ///                   configures it here rather than
     ///                   standing up its own server alongside the rig.
+    /// @param jobs       What makes `Mode::Socket`'s server run jobs, on the ladder's clock; ignored by the other two
+    ///                   modes.
     BackendRig(Mode mode, std::size_t nClients, std::shared_ptr<::morph::session::IAuthorizer> authorizer = nullptr,
-               ::morph::qt::QtWebSocketServerConfig serverConfig = ::morph::qt::QtWebSocketServerConfig{})
+               ::morph::qt::QtWebSocketServerConfig serverConfig = ::morph::qt::QtWebSocketServerConfig{},
+               std::optional<::morph::jobs::JobsConfig> jobs = std::nullopt)
         : _mode{mode} {
         switch (mode) {
             case Mode::Local: {
@@ -244,6 +249,7 @@ public:
                 // so it reads the clock often.
                 config.clock = [] { return *::morph::ladder::now().value; };
                 config.clockRecheck = std::chrono::milliseconds{20};
+                config.jobs = std::move(jobs);
                 if (authorizer) {
                     _server = std::make_shared<::morph::backend::RemoteServer>(*_workerPool, authorizer, config);
                 } else {

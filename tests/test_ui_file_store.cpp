@@ -254,6 +254,48 @@ TEST_CASE("UiService logs and drops what a store throws when a principal's last 
     CHECK(store->released == std::vector<std::string>{"tech", "tech", "lab"});
 }
 
+TEST_CASE("MemoryFileStore keeps a file under its key until it is dropped by that key", "[ui][files]") {
+    MemoryFileStore store{{.maxFileBytes = 10, .maxBytesPerPrincipal = 15, .maxFilesPerPrincipal = 2}};
+    CHECK(store.keepsFiles());
+    FileInfo const info{.name = "a.csv", .type = "text/csv"};
+    auto const first = store.keep("ann", "job:1", info, "0123456789");
+    REQUIRE(first);
+    CHECK(store.read("ann", *first, 0, 100)->info.size == 10);
+    CHECK_FALSE(store.read("bob", *first, 0, 100));
+
+    // Neither the end of its principal's sessions nor its reference drops it.
+    store.releasePrincipal("ann");
+    store.discard("ann", *first);
+    CHECK(store.read("ann", *first, 0, 100));
+
+    // The same key replaces it, and what it held before does not count for the quota.
+    auto const second = store.keep("ann", "job:1", info, "abcdefghij");
+    REQUIRE(second);
+    CHECK(*second != *first);
+    CHECK(store.read("ann", *first, 0, 100).error() == FileError::NotFound);
+    CHECK(store.read("ann", *second, 0, 100)->bytes == "abcdefghij");
+    // A refused one leaves what the key named.
+    CHECK(store.keep("ann", "job:1", info, "0123456789a").error() == FileError::TooLarge);
+    CHECK(store.keep("ann", "job:1", {.name = std::string(1025, 'n')}, "x").error() == FileError::TooLarge);
+    CHECK(store.read("ann", *second, 0, 100));
+
+    // It counts for its principal: 10 of 15 bytes, and one of two files.
+    CHECK(store.issue("ann", info, "123456").error() == FileError::OverQuota);
+    CHECK(store.keep("ann", "job:2", info, "123456").error() == FileError::OverQuota);
+    REQUIRE(store.keep("ann", "job:2", info, "12345"));
+    CHECK(store.keep("ann", "job:3", info, "").error() == FileError::OverQuota);
+    CHECK(store.keep("ann", "job:2", info, "1234"));
+
+    // Keys are each principal's own.
+    auto const bobs = store.keep("bob", "job:1", info, "x");
+    REQUIRE(bobs);
+    store.discardKept("ann", "job:1");
+    store.discardKept("ann", "job:unknown");
+    CHECK_FALSE(store.read("ann", *second, 0, 100));
+    CHECK(store.read("bob", *bobs, 0, 100));
+    CHECK(store.keep("ann", "job:3", info, "0123456789"));
+}
+
 // Mutation: take the limit off the clock's time without saturating (the cutoff wraps into the future, and every upload
 // is gone before its first chunk).
 TEST_CASE("MemoryFileStore: an upload limit past the clock's range never expires an upload", "[ui][files]") {

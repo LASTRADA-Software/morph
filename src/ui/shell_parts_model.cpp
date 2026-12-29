@@ -9,6 +9,7 @@
 #include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/reactive/signal.hpp>
+#include <morph/ui/framework_messages.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/message.hpp>
 #include <morph/ui/shell_parts.hpp>
@@ -92,16 +93,14 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
 namespace morph::ui {
 
 std::string shellText(std::string_view key, FormatContext const& format) {
-    if (format.translations) {
-        if (auto const pattern = format.translations(key, format.locale)) {
-            return *pattern;
-        }
+    if (auto pattern = messagePattern(key, format)) {
+        return *std::move(pattern);
     }
     return builtinShellText(key, format.locale);
 }
 
 std::string questionText(model::Question const& question, FormatContext const& format) {
-    if (!format.translations || !format.translations(question.code, format.locale)) {
+    if (!messagePattern(question.code, format)) {
         ::morph::log::logWarn("the catalogue has no message for the question code `{}`", question.code);
         return shellText("morph.shell.question", format);
     }
@@ -114,10 +113,8 @@ std::string questionText(model::Question const& question, FormatContext const& f
 
 std::string answerText(model::Question const& question, std::string_view answer, FormatContext const& format) {
     std::string const key = question.code + ".answer." + std::string{answer};
-    if (format.translations) {
-        if (auto worded = format.translations(key, format.locale)) {
-            return *std::move(worded);
-        }
+    if (auto worded = messagePattern(key, format)) {
+        return *std::move(worded);
     }
     if (answer == "yes" || answer == "no") {
         return shellText("morph.shell.answer." + std::string{answer}, format);
@@ -363,8 +360,7 @@ std::string ShellPartsModel::describe(Value const& value, FormatContext const& f
         return detail::textOf(value, format);
     }
     std::string const& name = *key->second.asString();
-    std::optional<std::string> const translated =
-        format.translations ? format.translations(name, format.locale) : std::nullopt;
+    std::optional<std::string> const translated = messagePattern(name, format);
     auto const fallback = record->find("fallback");
     std::optional<std::string> const written = fallback != record->end() && fallback->second.asString() != nullptr
                                                    ? std::optional<std::string>{*fallback->second.asString()}

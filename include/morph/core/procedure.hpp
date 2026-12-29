@@ -699,7 +699,7 @@ inline bool isConflict(std::exception_ptr const& error) {
 ///        collide again in lockstep.
 /// @return The wait.
 inline std::chrono::milliseconds backoff() {
-    thread_local std::minstd_rand engine{std::random_device{}()};
+    std::random_device engine;
     std::uniform_int_distribution<std::chrono::milliseconds::rep> pick{kConflictBackoffMin.count(),
                                                                        kConflictBackoffMax.count()};
     return std::chrono::milliseconds{pick(engine)};

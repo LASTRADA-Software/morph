@@ -4,11 +4,16 @@ A **job** is one piece of work the server keeps in a store and runs until it end
 user, or by an action that queued it with its own write. It runs a registered action in steps, saves its progress
 after each, goes on after a restart, and keeps its result until someone fetches it or it expires.
 
-**Status: specified, not built.** No header declares any of this yet and `ServerConfig` has no `jobs` field, so
-nothing can be configured that would be ignored. This notice goes when the last part is built; until then it names the
-parts that are.
-
-Headers: `include/morph/jobs/job.hpp` (types and registration), `job_store.hpp` (the store), `schedule.hpp`.
+| Header | Holds |
+|---|---|
+| `include/morph/jobs/job.hpp` | The types, the registration and `prepare` |
+| `include/morph/jobs/job_store.hpp` | `IJobStore` and `MemoryJobStore` |
+| `include/morph/jobs/jobs_config.hpp` | `JobsConfig` |
+| `include/morph/jobs/jobs_control.hpp` | `JobsControl` and `stepKey` |
+| `include/morph/testing/job_store_conformance.hpp` | `jobStoreConformance` |
+| `include/morph/jobs/schedule.hpp` | `Schedule`, its triggers, and `IZoneRules` |
+| `include/morph/jobs/jobs.hpp` | `Jobs`, the model `morph.Jobs`: `Start` and its other actions, with their results |
+| `include/morph/ui/author_jobs.hpp` | `jobsList`, the jobs list of a screen |
 
 ## Contents
 
@@ -93,7 +98,10 @@ struct Step {
 };
 
 /// A file as a job's result. Its bytes never enter JSON.
-struct File { std::string name; std::string type; std::string bytes; };
+struct File {
+    std::string name, type, bytes;
+    std::int64_t size = 0;                   // set by the framework, for whoever reads the JSON
+};
 
 enum class Lane : std::uint8_t { Free, PerPrincipal, PerAction };
 
@@ -132,7 +140,7 @@ struct JobRecord {
     std::map<std::string, std::string> metadata;
     Requested requested = Requested::Nothing;   // Nothing, Pause, Cancel
     std::int64_t step = 1;                   // the number in the step's key
-    int attempt = 0;                         // how often this step was started
+    std::int32_t attempt = 0;                // how often this step was started
     bool mayHaveRun = false;                 // `Failed`, and what its last step wrote is not known
     Progress progress;
     std::optional<JobError> error;           // code, args, message
@@ -194,7 +202,8 @@ struct Jobs;
 
 }  // namespace morph::jobs
 
-// Beside the action's BRIDGE_REGISTER_ACTION. OPTIONS is a constant expression of type JobOptions.
+// After the action's BRIDGE_REGISTER_ACTION. OPTIONS is a constant expression of type JobOptions; left out, they are
+// the defaults.
 BRIDGE_REGISTER_JOB(Model, Action, OPTIONS)
 ```
 
@@ -218,7 +227,8 @@ BRIDGE_REGISTER_JOB(lims::SampleExportModel, lims::ExportSamples,
 
 An action is **stepped** when it returns `Step<R, C>` and has a member `std::optional<C> resume`. Any other
 registered action, a procedure included, is a job of **one step** whose result is the action's.
-`BRIDGE_REGISTER_JOB` refuses at compile time an action with one of the two and not the other.
+`BRIDGE_REGISTER_JOB` refuses at compile time an action with one of the two and not the other, and one whose two
+cursor types differ. A member `resume` that is no `std::optional` is the action's own and means nothing here.
 
 - **The runner carries the cursor.** The first step runs the payload as it was queued. After a step that returns
   `next`, the runner stores it with the progress, and the next step runs the same payload with `resume` set to it.
@@ -337,6 +347,11 @@ A start is refused, and stores nothing, at the first of these that fails:
 6. The principal has fewer than `maxUnfinishedPerPrincipal` unfinished jobs; otherwise `morph.jobs.tooMany` with the
    argument `limit`.
 
+A UI service that decides which actions a screen or a file upload may use judges a `Start` the same way.
+
+The start is defined in `jobs/jobs.hpp`, which a program that registers a `startable` job includes. The ids of the
+startable actions share one namespace, so a second one with an id already taken is refused at registration.
+
 An action not registered as `startable` has no `Start` action, and naming one is an unknown action. The action
 itself stays callable as before. An action that must run only as a job checks `currentOrigin()->kind == "job"` in
 its guard.
@@ -436,6 +451,8 @@ during a retry wait, while it is paused, and across a restart.
 | `Lane::PerAction` | One per action |
 | `Lane::Free` | None |
 
+- A lane's name is made of the ids and the principal so that different ones never give the same name, whatever
+  characters they hold.
 - A job that finds its lane taken waits, `Queued`, in the order of creation. A job paused before it began does not
   hold the others up.
 - **For a schedule**, `Overlap::Skip` queues nothing when an occurrence finds an unfinished job of the schedule, and
@@ -453,7 +470,7 @@ What a step's exception means depends on its kind, and the set is closed:
 | A refusal by an authorizer | `Failed` at once, `morph.jobs.unauthorized` |
 | `OperationCancelled`, after a cancel, a pause or a shutdown | As those sections say; not a failure |
 | "too many models", or a store that failed before the dispatch | The action was not reached: the attempt is given back and the step waits 10 s, repeatable or not |
-| Any other exception, a timeout included | Repeatable: the step is tried again, then `Failed`. Not repeatable: `Failed` at once |
+| Any other exception, or a stop by the timeout | Repeatable: the step is tried again, then `Failed`. Not repeatable: `Failed` at once |
 
 - **Attempts count per step.** The count is stored **before** the step is dispatched and set to 0 when it succeeds.
   So a row that is due with an attempt counted and no step in flight was interrupted.
@@ -467,7 +484,8 @@ What a step's exception means depends on its kind, and the set is closed:
 - **What the job keeps of an error**: an `ActionRefusal`'s code and arguments; otherwise the text a client would be
   sent, redacted with a reference, while the server's log has the exception under that reference
   ([security.md](../security.md#what-an-error-reply-reveals)).
-- **`stepTimeout`** asks a Task handler to stop, and its `OperationCancelled` counts as a failed attempt. An ordinary
+- **`stepTimeout`** asks a Task handler to stop, and its `OperationCancelled` counts as an attempt that failed with
+  `morph.jobs.timeout`. An ordinary
   handler cannot be interrupted: its slot stays taken until it returns, and what it returns then counts.
 - **Trying again by hand** (`RetryJob`) takes a `Failed` job back to `Queued` with its attempts at 0. It goes on from
   the step that failed, once its lane is free; finished steps are not repeated. When `mayHaveRun` is set, it
@@ -490,6 +508,11 @@ What a step's exception means depends on its kind, and the set is closed:
 - Each verb is idempotent while the job is unfinished. On a finished job each is refused with `morph.jobs.finished`.
 
 ## Restart, upgrade and shutdown
+
+**Start.** The runner takes no step before the first `RemoteServer::wakeJobs()`, since a step holds the server and a
+server cannot be held inside its own constructor. morph's transports call it when they begin to listen, and so does the
+first envelope the server is given, so only a host with a transport of its own, which must work with nobody connected,
+calls it itself. A `LocalBackend` starts when it has both its jobs and its `Bridge`.
 
 **Restart.** The rows are all the runner needs, and it makes no recovery pass: a row left `Running` is due like any
 other. It goes on at its next step, or, when a step was interrupted, as [Repeating a step](#repeating-a-step) says. A
@@ -518,6 +541,8 @@ It is refused rather than guessed because a renamed field would decode as its de
 - `drainedWithin` counts a running step as an execute until its row is saved. So `true` means that every job is in the
   store as it stands.
 - If the process ends first, the restart rule applies.
+- `RemoteServer::stopTimers()` also lets no further step start: without timers a step has no timeout. A step holds the
+  server, so a host that drops one without either call keeps it for as long as jobs are due.
 
 ## Results and files
 
@@ -526,9 +551,10 @@ It is refused rather than guessed because a renamed field would decode as its de
 - **A file** is a job whose result type is `jobs::File`. The runner takes the bytes from the result before it is
   serialised, so the reply, the journal and the row hold only its name, type and size. It gives them to
   `JobsConfig::files` for the job's principal, and the `JobView` carries the reference, which the client downloads
-  with `FileTransfer` as any file ([service.md](../ui/service.md#files)).
+  with `FileTransfer` as any file ([service.md](../ui/service.md#files)) when the server's `UiService` has the same
+  store. A caller who is not the job's principal sees the file without its reference.
 - An action with a `File` result that runs outside a job is refused with `morph.jobs.onlyAsJob`: its caller would get a
-  name and no bytes.
+  name and no bytes. `replay()` runs it all the same, and drops the bytes.
 
 **A job's file outlives its principal's session**, unlike other files, so `IFileStore` gains:
 
@@ -540,38 +566,51 @@ It is refused rather than guessed because a renamed field would decode as its de
 virtual void discardKept(std::string const& principal, std::string const& key);
 ```
 
-- `releasePrincipal` must leave a kept file alone. A kept file counts for its principal's quota.
+These run where the job store runs (`storeWork`), so a store may block in them.
+
+- `releasePrincipal` and `discard` must leave a kept file alone. A kept file counts for its principal's quota.
 - The key is the job's id. A step that ran twice therefore leaves one file, not two.
 - When a registered job has a `File` result, a `JobsConfig` whose `files` is null or whose `keepsFiles()` is false is
   refused as an invalid one is, at the start, not when the first export ends.
-- A file the store refuses ends the job `Failed` with `morph.jobs.file` and the store's reason. It is not retried.
+- A file the store refuses ends the job `Failed` with `morph.jobs.file` and the store's reason as the
+  argument `reason`: a `fileErrorText`, or `unavailable` when the store threw. It is not retried. The step's own writes
+  stay, so for an action that is not repeatable `mayHaveRun` is set.
 - **A file its store lost**, as `MemoryFileStore` does with the process, makes a download `not found`. An application
   whose jobs survive a restart needs a file store that does too.
 
-**Keeping and expiring.** A finished job is kept for `keepFor` and then removed, its file first. Fetching does not
+**Keeping and expiring.** A finished job is kept for `keepFor` and then removed, its file first. A job whose file the
+store cannot drop stays until a later sweep can, and holds up no other. Fetching does not
 remove it. Its owner removes it earlier with `DismissJob`. Past `maxKeptPerPrincipal`, the principal's oldest finished
 job is removed. The journal is the permanent record; the store is not.
 
 ## Following jobs
 
-`morph.Jobs` has these actions beside the `Start` ones:
+`morph.Jobs` has these actions beside the `Start` ones. The id of each is `Morph_` and its name, such as
+`Morph_ListJobs`: action ids are one namespace for a whole program, and an application may well have a `CancelJob`.
 
 | Action | Result |
 |---|---|
-| `ListJobs{state?, all, before?, limit}` | Newest first: the caller's own, or everyone's with `all`; `limit` 1 to 100 |
-| `GetJob{id}`, `GetJobResult{id}` | One `JobView`; its result |
+| `ListJobs{state?, all, before?, limit}` | Newest first: the caller's own, or those of every action the caller operates with `all`; `limit` 1 to 100, 50 by default. `next` is the `before` of the next page, absent on the last |
+| `GetJob{id}`, `GetJobResult{id}` | One `JobView`; its result, refused with `morph.jobs.unfinished` before the job ends and `morph.jobs.noResult` when it did not succeed |
 | `CancelJob`, `PauseJob`, `ResumeJob`, `RetryJob` `{id}` | The `JobView` after it |
 | `DismissJob{id}` | Removes a finished job; an unfinished one is refused with `morph.jobs.unfinished` |
 | `ListSchedules`, `RunScheduleNow`, `PauseSchedule`, `ResumeSchedule` | `ScheduleView`s with the next occurrence; the job queued; the `ScheduleView` |
 
 - **`JobView` is a record**, `Morph_Job`, keyed by `id`: the action, principal, `startedBy`, schedule, state, what was
-  requested of it, progress, attempt, when it is retried, `mayHaveRun`, its times, its error and its file.
-  `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client that reconnects lists
-  its jobs and finds both the running and the finished ones.
+  requested of it, progress, attempt, when it is retried, `mayHaveRun`, whether the caller operates it, its times, its
+  error and its file. States are names, `queued` to `cancelled`, so a client that does not know one can still show it.
+  `ScheduleView` is the record `Morph_Schedule`. A screen that shows either stays current with no code, and a client
+  that reconnects lists its jobs and finds both the running and the finished ones.
 - **A change of a job goes only to connections that may see that job**: its principal's and those of its operators. The
   server narrows it where it re-authorises every recipient. The general `privateKeys` rule would instead make every
   other user's screen fetch again at each step of anyone's job.
-- Between two steps, a job's progress is announced at most every 500 ms. A change of state is announced at once.
+- A job's progress is announced at most every 500 ms, and the last of what was held back when that time is over. A
+  change of state is announced at once.
+- **A job that is new is announced without its key**, and every later change of it with the key: a list that does not
+  hold the job yet has no row a key could name, so it would stay without it. A job that an action's transaction queued is
+  new when its first step begins.
+- **The actions name no record they change**: the runner tells of the change, to those who may see the job, and an
+  action's own effects would tell everyone. The reads are not journaled.
 
 ## Who may do what
 
@@ -580,8 +619,8 @@ job is removed. The journal is the permanent record; the store is not.
 | See it, its result; be told of changes | Yes | Yes | `morph.jobs.notFound` |
 | Download its file | Yes | No: a file reference is for one principal | No |
 | Cancel, retry, dismiss | Yes | Yes | `morph.jobs.notFound` |
-| Pause, resume | No | Yes | No |
-| List everyone's; every schedule action | No | Yes | `morph.jobs.operatorOnly` |
+| Pause, resume | `morph.jobs.operatorOnly` | Yes | `morph.jobs.notFound` |
+| List everyone's; every schedule action | `morph.jobs.operatorOnly` | Yes | `morph.jobs.operatorOnly` |
 
 - **An operator** is whom the authorizer says, per action, so that a role may operate one module's jobs only:
 
@@ -592,15 +631,22 @@ job is removed. The journal is the permanent record; the store is not.
 
   Its default refuses, for `AllowAllAuthorizer` too. A policy that admits every signed-in user to every action must not
   thereby hand them everyone's jobs.
-- **Another principal's job answers as one that does not exist**, so an id cannot be probed.
+- **Another principal's job answers as one that does not exist**, so an id cannot be probed. So does a schedule whose
+  action an operator does not operate.
+- **When `operatesJobs` throws**, the action fails as any action does whose check threw, and a change is told only to
+  the job's principal.
 - An authorizer that decides by model type must admit `morph.Jobs` for these actions.
 - **Unauthenticated callers are one principal**, `""`, and share its jobs, as they share its files.
-- The application's own server code acts through `RemoteServer::jobs()`, which checks nothing.
+- The application's own server code acts through `RemoteServer::jobs()`, which checks nothing. Its `JobsControl` has
+  `cancel`, `pause`, `resume`, `retry`, `dismiss` and `find`; each answers a callback on the runner's strand with the
+  job after it, or with the refusal. Its `retry` asks nothing, `mayHaveRun` or not: the code that calls it has decided.
+  For schedules it has `schedules`, `pauseSchedule`, `resumeSchedule` and `runSchedule`; an id that is not declared is
+  refused with `morph.jobs.notFound`.
 
 ## Sharing the server with users' calls
 
 - **At most `maxRunning` steps run at once**, over all jobs. The default is 2. It should be below the number of worker
-  threads; at or above it, long steps can hold every thread, and the server logs a warning at start when it can tell.
+  threads; at or above it, long steps can hold every thread.
 - **A slot is held for one step, not for one job.** After a step the job goes behind every job already due, so a job
   of a thousand steps delays another by one step, not by a thousand.
 - **Steps are not users' calls.** `LimitPolicy::executeTimeout` and `maxInFlightExecutes` do not apply to them:
@@ -616,14 +662,14 @@ class IJobStore {
 public:
     virtual ~IJobStore() = default;
     /// Stores `job`, or nothing when a row with its principal and non-empty dedupKey exists.
-    /// @return The id of the row that is there now.
+    /// @return The id of the row that is there now. Throws when another row has the id of `job`.
     virtual std::string insert(JobRecord const& job) = 0;
     virtual std::optional<JobRecord> find(std::string_view id) = 0;
     /// Replaces the row with `job`'s id; nothing when there is none.
     virtual void save(JobRecord const& job) = 0;
     /// At most `limit` rows that may take a step at `now`, the earliest `readyAt` first, none of them in `running`.
     virtual std::vector<JobRecord> due(time::DateTime now, std::span<std::string const> running, std::size_t limit) = 0;
-    /// The earliest `readyAt` after `now` of an unfinished row.
+    /// The earliest `readyAt` after `now` of a `Queued` or `Running` row.
     virtual std::optional<time::DateTime> nextReady(time::DateTime now) = 0;
     virtual std::vector<JobRecord> list(JobQuery const& query) = 0;
     virtual std::size_t count(JobQuery const& query) = 0;
@@ -631,6 +677,23 @@ public:
     virtual std::vector<ScheduleState> schedules() = 0;
     virtual void saveSchedule(ScheduleState const& state) = 0;
 };
+
+struct JobPosition { time::DateTime createdAt; std::string id; };
+struct JobKind     { std::string modelType; std::string actionType; };
+
+/// The rows that match every member that is engaged.
+struct JobQuery {
+    std::optional<std::string> principal;            // engaged and empty: the unauthenticated one's
+    std::optional<std::vector<JobState>> states;     // one of these; engaged and empty: no row
+    std::optional<std::vector<JobKind>> kinds;       // one of these; engaged and empty: no row
+    std::optional<std::string> schedule;
+    std::optional<time::DateTime> expiredAt;         // `expiresAt` is set and not after this
+    std::optional<JobPosition> before;               // older than this
+    bool oldestFirst = false;
+    std::size_t limit = 100;                         // `count` does not read it
+};
+
+struct ScheduleState { std::string id; time::DateTime last; bool paused = false; };
 ```
 
 - **A row may take a step** at `now` when it is `Queued` or `Running`, its `readyAt` is not after `now`, and its lane is
@@ -641,13 +704,18 @@ public:
 - **After the insert only the runner writes a row.** The actions of `morph.Jobs` hand their change to it. A store
   therefore needs no versions and no locks against itself, but `insert` must be safe beside it, since other
   transactions insert.
+- **`list`** orders by creation, that is by `createdAt` and then `id`, the newest first unless `oldestFirst` is set.
+  A `JobPosition` is a place in that order, so that paging on needs no row to be there still.
 - **Each call is atomic, and durable when it returns.** It may block. All of the runner's calls come from one strand.
 - **A store that throws** changes no job. Before a step, the step is not dispatched. After a step, the runner keeps the
   outcome and saves it again, waiting 1 s, then twice as long each time up to 60 s; until then the job keeps its slot
   and its lane, and no other step of it starts. If the process ends first, the step was interrupted. A throw
   from `insert` reaches the caller of the start.
-- **`MemoryJobStore`** ships for tests and for applications that need no restart.
-  **`morph::testing::jobStoreConformance`** is the suite every store must pass; the rules of this section are its cases.
+- **`MemoryJobStore`** ships for tests and for applications that need no restart. Each of its calls reads all rows.
+- **`morph::testing::jobStoreConformance(make)`** is the suite every store must pass; the rules of this section are its
+  cases. `make` gives a new, empty store. It returns one line for each check that failed, so any test framework can
+  assert that the list is empty. It cannot see whether a call is durable: that takes a new process over the same
+  database.
 
 ## Journal
 
@@ -686,7 +754,8 @@ to size a batch.
   sweep repeats the discard, which does nothing for a file that is gone. A job that ends without a result discards what
   an earlier run of its last step had kept.
 - **A temporary instance and a shared reference** end with the step that took them, on every exit.
-- **The runner** belongs to its backend, starts when the backend is constructed, and ends with it. A running step holds
+- **The runner** belongs to its backend, starts as [Restart, upgrade and shutdown](#restart-upgrade-and-shutdown) says,
+  and ends with it. A running step holds
   the server alive as any execute does.
 - **A schedule's state** is never removed by the framework.
 
@@ -695,7 +764,7 @@ to size a batch.
 | Limit | Value | At the edge | One past |
 |---|---|---|---|
 | `maxRunning` | 2; 1 to 64, inclusive | That many steps run | The next waits |
-| `maxUnfinishedPerPrincipal` | 20; at least 1 | The 20th start is stored | `morph.jobs.tooMany`. Counts and refuses starts only, not schedules or `prepare`d rows |
+| `maxUnfinishedPerPrincipal` | 20; at least 1 | The 20th start is stored | `morph.jobs.tooMany`. Every unfinished job of the principal counts; only a start is refused, never a schedule or a `prepare`d row |
 | `maxKeptPerPrincipal` | 200; at least 1 | 200 are kept | The oldest finished one is removed |
 | A cursor's JSON | 64 KiB, inclusive | Saved | `Failed`, `morph.jobs.cursorTooLarge` |
 | A result's JSON | 1 MiB, inclusive | Saved | `Failed`, `morph.jobs.resultTooLarge`: return a file |
@@ -726,7 +795,8 @@ write is committed by then, and stays.
 ## Closed sets
 
 - States, `Missed`, `Overlap`, `Lane` and the four triggers: a `switch` lists every one. A stored state this build does
-  not know leaves the row alone, unrun, and is logged; it is never read as the nearest known one.
+  not know leaves the row alone, unrun, and is logged; it is never read as the nearest known one. `JobState` and
+  `Requested` are stored as their numbers, which never change their meaning.
 - What a step may run on: the table in [Steps](#steps). How a step may end: the table in
   [Failure and retry](#failure-and-retry).
 - **Refusal codes**: every code beginning `morph.jobs.` in this document, each worded in the framework's catalogue.
@@ -772,51 +842,64 @@ id and schema and no runner.
 
 ## On screen and accessibility
 
-`ui::author` offers a **jobs list**: one row per job with its name, state, progress and time, and the actions its state
-allows. It is composed of the existing `table`, `progress`, `badge` and `button` kinds, so the Qt Quick and terminal
-front ends draw it alike and an application restyles it as any of them.
+`ui::author::jobsList(screen, options)` puts a **jobs list** on a screen: one row per job, the newest first, with its
+name, state, progress and time, and the actions its state allows. It is composed of the existing `table`, `badge`,
+`progress`, `button` and `emptyState` kinds, so the Qt Quick and terminal front ends draw it alike and an application
+restyles it as any of them. It declares the query and the mutations it needs, and follows the jobs without the screen's
+help.
 
-- **Its words** come from the catalogue: a job's name is `jobs.<action id>`, its progress `Progress::code`, its error
-  the refusal's code. No text of the server's is shown as it is.
-- **Keyboard**: rows are walked as a table's. Cancel, retry, download and dismiss are buttons in the row's tab order;
-  dismissing moves the focus to the next row, or to the previous one after the last.
-- **Announced**: a job of the user that ends, politely, with its name and outcome, once and without moving the focus.
-  Progress is not announced as it moves; it is the accessible value of its row's progress bar, which says
-  "indeterminate" when `total` is 0.
+| `JobsListOptions` | Default | Meaning |
+|---|---|---|
+| `name` | `jobs` | What the names it declares on the screen begin with; two lists on one screen need two |
+| `everyones` | `false` | Everyone's jobs, for an operator, with a column for the person |
+| `pageSize` | 50 | 1 to `kMaxListed`; another is an `AuthoringError`. Older jobs are a page away |
+
+- **Its words** come from the catalogue: a job's name is `jobs.<action id>`, with the id as the fallback, its progress
+  `Progress::code`, its error the refusal's code. No text of the server's is shown as it is: a failure without a code
+  reads `morph.failure.generic`. Every `morph.jobs.*` key has the framework's words in English and German
+  ([catalogue.md](../ui/catalogue.md#the-frameworks-messages)).
+- **What a row allows**: cancel while the job has not ended; dismiss once it has; retry when it failed; download when it
+  left a file the reader may fetch; pause and resume for whoever operates it. A cancel or pause that waits for the
+  running step is shown beside the state, and a waiting retry with its time.
+- **Keyboard**: rows are walked as a table's, and the buttons are in the row's tab order, each named with its job.
+  Dismissing moves the focus to the next row, or to the previous one after the last.
+- **Announced**: a job of the person's own that ends while the list shows it, politely, with its name and outcome,
+  once and without moving the focus. Several that end together are announced as a number. Progress is not announced as it
+  moves; it is the accessible value of its row's progress bar, which says "indeterminate" when `total` is 0.
 - **Colour never carries a state alone**: the badge has its word.
 
 ## The lims billing run against this design
 
-What `lims` has is a `QTimer`, `BillingScheduler`, an internal client, and `RunBillingSchedule`, which both starts what
-is due and advances every open run by a batch. It becomes:
+`lims` bills each company once a month. Its server declares one schedule, and billing has two job actions:
 
 ```cpp
-schedules.push_back(morph::jobs::schedule<BillingRunModel>(
-    "lims.billing", morph::jobs::Daily{.at = {0, 5}, .zone = "UTC"}, std::string{kSchedulePrincipal},
-    StartDueBillingRuns{}));
+config.schedules.push_back(morph::jobs::schedule<BillingRunModel>(
+    "lims.billing", morph::jobs::Daily{.at = {.hour = 0, .minute = 5}, .zone = "UTC"},
+    std::string{kSchedulePrincipal}, StartDueBillingRuns{}));
 ```
 
 1. **`StartDueBillingRuns`**, a job of one step, finds the companies that are due and, for each, writes the run, its
    items and a `DraftBillingRun` row in one transaction. The unique company and month refuses a second run, so running
-   it twice starts nothing twice.
-2. **`DraftBillingRun{run, resume}`** drafts the invoices of the next items after `resume`, each in its own transaction
-   with the claim it has today. It returns the last item's id as `next` with `done` of `total`, or the finished run.
+   it twice starts nothing twice. It also queues a job for a run it started earlier whose job is gone.
+2. **`DraftBillingRun{run, resume}`** drafts the invoice of the run's next pending item, in a transaction with the claim
+   of the item and of its lines. It returns the item's id as `next` with `done` of `total`, or the finished run. A
+   clerk's `StartBillingRun` queues it too, as the clerk.
 
 Both actions are registered with `repeat`: the unique month and the claims are what makes repeating them safe.
 
-| Today's guarantee | Where it comes from now |
+| Guarantee | Where it comes from |
 |---|---|
 | A run goes on after a restart | The row. The item claim makes the repeated step harmless |
-| One invoice per client in effect | Unchanged: the claims of the item and of its lines |
+| One invoice per client in effect | The claims of the item and of its lines |
 | Progress moves while it runs | Each step is an action with `changes<BillingRunView>`, and the job shows it too |
-| A poison item does not stop the run | Unchanged: the refusal is caught and recorded on the item |
+| A poison item does not stop the run | The refusal is caught and recorded on the item |
 | A database failure resumes | The step is retried, with a growing wait |
-| It acts only where its principal has the role | The guard of each action, and `authorizeJob` |
+| It acts only where its principal has the role | The guard of each action, the handler, and `authorizeJob` |
 | A day the server was down | `Missed::RunOnce`: one run of `StartDueBillingRuns`, which finds every company due |
 
-`lims` loses the timer, `BillingScheduler`, that internal client, `AdvanceBillingRun` and `RunBillingSchedule`. It keeps
-its run and item tables, which are billing's record of what was billed, not a cursor. The event relay's timer stays: a
-relay pass is not an action.
+The run and item tables are billing's record of what was billed, not a cursor. `SqlJobStore` keeps the rows in the
+application's database, and `insertJob` is what a start queues with. The event relay keeps a timer: a relay pass is not
+an action.
 
 ## Decisions
 
@@ -892,7 +975,7 @@ that needs no second connection runs on `LocalBackend` and `RemoteServer` from o
 | The store | `jobStoreConformance` on `MemoryJobStore` and on the store of `lims` | One broken copy per rule |
 | `Start` is the action's shape | Its JSON, schema and validator equal the action's, for an action with computed fields and quantities | Nesting the action under a member |
 | The jobs list | Walked by keyboard in both front ends; an end is announced once, progress never | — |
-| `lims` | Its restart, poison item and watching clerk tests pass with the timer and the scheduler class gone | — |
+| `lims` | Its billing run starts on its day and once, goes on after a restart, passes a poison item, and a watching clerk sees each step | A mutation per case, named above it |
 
 ## Out of scope
 

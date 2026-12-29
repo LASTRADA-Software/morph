@@ -7,8 +7,8 @@
 // Environment: LIMS_TOKEN_SECRET (required, non-empty), LIMS_PORT (default 8771), LIMS_DB (default lims.db).
 // LIMS_CHAT_CONFIG names a chat configuration file (docs/spec/ui/chat.md), which turns the screens' chat on; one that
 // does not work stops the server, rather than leave it running with no chat and no word why.
-// The server's own clients act as `system:events` (and, from the billing schedule and the posting wiring,
-// `system:billing-schedule` and `system:posting`); each needs `LimsRole::Service` at every company it serves,
+// The server's own clients act as `system:events` and `system:posting`, and the billing schedule's jobs run as
+// `system:billing-schedule`; each needs `LimsRole::Service` at every company it serves,
 // assigned by a supervisor like any role.
 
 #include <QCoreApplication>
@@ -35,7 +35,7 @@
 #include <string>
 #include <string_view>
 
-#include "lims/app/billing_scheduler.hpp"
+#include "lims/app/billing_schedule.hpp"
 #include "lims/app/event_wiring.hpp"
 #include "lims/app/internal_client.hpp"
 #include "lims/app/ledger_wiring.hpp"
@@ -92,6 +92,8 @@ int main(int argc, char** argv) {
         morph::exec::ThreadPoolExecutor workers{4};
         morph::backend::ServerConfig config;
         config.services.push_back(std::make_shared<morph::ui::UiService>(*bundle));
+        // The jobs begin when the socket listens: the schedules', and those a restart interrupted.
+        config.jobs = lims::app::jobsConfig();
         QObject providerOwner;
         if (std::string const path = environment("LIMS_CHAT_CONFIG", ""); !path.empty()) {
             auto const chatConfig = morph::ui::chat::loadChatConfig(path);
@@ -136,8 +138,6 @@ int main(int argc, char** argv) {
         // that tears down safely: the timer stops first, `background` joins its thread, then the client releases its
         // bridge before `server` goes.
         lims::app::InternalClient events{*server, secret, std::string{lims::app::kEventsPrincipal}};
-        lims::app::InternalClient schedule{*server, secret, std::string{lims::app::kSchedulePrincipal}};
-        lims::app::BillingScheduler scheduler{schedule};
         lims::app::InternalClient posting{*server, secret, std::string{lims::app::kPostingPrincipal}};
         // The posting mode decision 38 names.
         lims::app::installLedgerPort(posting, lims::PostingMode::Dispatched);
@@ -155,21 +155,6 @@ int main(int argc, char** argv) {
             });
         });
         relayTimer.start(1000);
-        // The billing schedule: once now, which resumes a run a restart interrupted, then every ten seconds, one batch
-        // per run per tick.
-        auto const tickSchedule = [&background, &scheduler] {
-            background.post([&scheduler] {
-                try {
-                    static_cast<void>(scheduler.tick());
-                } catch (std::exception const& error) {
-                    std::cerr << "lims-server: billing schedule: " << error.what() << '\n';
-                }
-            });
-        };
-        tickSchedule();
-        QTimer scheduleTimer;
-        QObject::connect(&scheduleTimer, &QTimer::timeout, tickSchedule);
-        scheduleTimer.start(10'000);
         int const code = QCoreApplication::exec();
         lims::setLedgerPort({});
         lims::auth::setTokenIssuer(nullptr);

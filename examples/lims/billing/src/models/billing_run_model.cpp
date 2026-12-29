@@ -6,8 +6,11 @@
 #include <Lightweight/SqlTransaction.hpp>
 #include <algorithm>
 #include <cstdint>
+#include <morph/jobs/job.hpp>
 #include <morph/util/rational.hpp>
+#include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +23,7 @@
 #include "lims/org/core/calendar.hpp"
 #include "lims/org/core/errors.hpp"
 #include "lims/org/core/model_support.hpp"
+#include "lims/org/db/job_store.hpp"
 #include "lims/org/models/org_model.hpp"
 
 namespace lims {
@@ -36,24 +40,13 @@ constexpr int kMaxRunState = static_cast<int>(BillingRunState::FinishedWithFailu
 /// @brief The longest error text an item stores.
 constexpr std::size_t kMaxErrorLength = 255;
 
-/// @brief A batch's size as a whole number of items.
-/// @param batch The batch.
-/// @param action The action, for the refusal.
-/// @return The number of items, at least one.
-/// @throws ValidationError if the batch is fractional or below one.
-[[nodiscard]] std::int64_t itemsIn(Count const& batch, std::string const& action) {
-    auto const& value = *batch;
-    if (value.denominator == 0 || value.numerator % value.denominator != 0 ||
-        value.numerator / value.denominator < 1) {
-        throw ValidationError{action + ": the batch must be a whole number of at least one item"};
-    }
-    return value.numerator / value.denominator;
-}
-
 /// @brief A number of items as a count.
 [[nodiscard]] Count countOf(std::size_t items) {
     return Count{Rational{static_cast<std::int64_t>(items), DecimalPlaces{0}}};
 }
+
+/// @brief How many items @p count is.
+[[nodiscard]] std::int64_t itemsIn(Count const& count) { return (*count).numerator / (*count).denominator; }
 
 /// @brief The pending items of run @p runId, by id.
 [[nodiscard]] std::vector<db::BillingRunItemRecord> pendingItems(Lightweight::DataMapper& mapper, std::int64_t runId) {
@@ -170,6 +163,30 @@ constexpr std::size_t kMaxErrorLength = 255;
     return runId;
 }
 
+/// @brief Queues the job that drafts run @p runId as @p principal, in the caller's transaction; nothing when the run
+///        has such a job.
+void queueDrafting(Lightweight::DataMapper& mapper, std::int64_t runId, std::string const& principal) {
+    static_cast<void>(insertJob(mapper, ::morph::jobs::prepare<BillingRunModel>(
+                                            DraftBillingRun{.runId = BillingRunId{runId}, .resume = std::nullopt},
+                                            {.principal = principal,
+                                             .dedupKey = "billing-run:" + std::to_string(runId),
+                                             .readyAt = ::morph::ladder::now()})));
+}
+
+/// @brief Starts @p company's run and queues its job, in one transaction.
+/// @return The run as it starts.
+[[nodiscard]] BillingRunView startAndQueue(Lightweight::DataMapper& mapper, CompanyId company,
+                                           std::string const& principal) {
+    Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
+    std::int64_t const runId = startRun(mapper, company, principal);
+    auto run = runView(mapper, runId);
+    if (run.state == BillingRunState::Running) {
+        queueDrafting(mapper, runId, principal);
+    }
+    sqlTxn.Commit();
+    return run;
+}
+
 /// @brief Marks @p item failed with @p reason, if it is still pending.
 void failItem(Lightweight::DataMapper& mapper, db::BillingRunItemRecord const& item, std::string reason) {
     reason.resize(std::min(reason.size(), kMaxErrorLength));
@@ -184,12 +201,13 @@ void failItem(Lightweight::DataMapper& mapper, db::BillingRunItemRecord const& i
 ///
 /// The invoice and the item's being done are one fact: a run resumed after a failure here drafts the item again from
 /// scratch, and one resumed after the commit skips it. The item is claimed by a conditional update that requires it
-/// still pending, so two advances of one run cannot both finish an item and the second one's invoice rolls back.
+/// still pending, so two drafters of one run cannot both finish an item and the second one's invoice rolls back.
 ///
-/// A lost claim leaves the item pending for the next advance to judge. A refusal by the domain (a currency mismatch,
-/// a total that does not fit) rolls the draft back and marks the item failed with the refusal's text, so one poison
-/// item neither repeats on every tick nor holds up the items and runs after it. Any other exception, such as a
-/// database failure or a server stopping, is not the item's fault and propagates with the item still pending.
+/// A refusal by the domain (a currency mismatch, a total that does not fit) rolls the draft back and marks the item
+/// failed with the refusal's text, so one poison item neither repeats for ever nor holds up the items after it. Any
+/// other exception, such as a database failure or a server stopping, is not the item's fault and propagates with the
+/// item still pending, for a later attempt to judge.
+/// @throws std::runtime_error if another draft took the item or its lines meanwhile.
 void draftItem(Lightweight::DataMapper& mapper, db::BillingRunItemRecord const& item, CompanyId company,
                std::string const& author) {
     try {
@@ -208,40 +226,31 @@ void draftItem(Lightweight::DataMapper& mapper, db::BillingRunItemRecord const& 
             throw Conflict{"billing run item " + std::to_string(item.id.Value()) + " was drafted meanwhile"};
         }
         sqlTxn.Commit();
-    } catch (Conflict const&) {
-        // The transaction rolled back with the unwinding, so the item is exactly as it was: pending.
-        return;
+    } catch (Conflict const& taken) {
+        // The transaction rolled back with the unwinding, so the item is exactly as it was: pending. Not passed on as
+        // the refusal it is, which would end the job: judged again, the item is drafted or has nothing left to draft.
+        throw std::runtime_error{taken.what()};
     } catch (LimsError const& refusal) {
         // Rolled back likewise; the failure is recorded outside the draft's transaction, which is gone.
         failItem(mapper, item, refusal.what());
     }
 }
 
-/// @brief Drafts up to @p items pending items of run @p runId, and ends the run when none is left: Finished when every
-///        item is done, FinishedWithFailures when any failed.
+/// @brief Ends run @p runId, whose items are all settled: Finished when every item is done, FinishedWithFailures when
+///        any failed.
 ///
 /// The caller has read the run in the same call and no action deletes one, so it exists.
-void advanceRun(Lightweight::DataMapper& mapper, std::int64_t runId, CompanyId company, std::int64_t items,
-                std::string const& author) {
-    for (auto const& item : pendingItems(mapper, runId)) {
-        if (items-- == 0) {
-            break;
-        }
-        draftItem(mapper, item, company, author);
-    }
-    if (pendingItems(mapper, runId).empty()) {
-        auto const failed = !mapper.Query<db::BillingRunItemRecord>()
-                                 .Where(::Lightweight::FieldNameOf<&db::BillingRunItemRecord::runId>, "=", runId)
-                                 .Where(::Lightweight::FieldNameOf<&db::BillingRunItemRecord::state>, "=", kItemFailed)
-                                 .All()
-                                 .empty();
-        auto runs = mapper.Query<db::BillingRunRecord>()
-                        .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::id>, "=", runId)
-                        .All();
-        runs.front().state =
-            static_cast<int>(failed ? BillingRunState::FinishedWithFailures : BillingRunState::Finished);
-        mapper.Update(runs.front());
-    }
+void finishRun(Lightweight::DataMapper& mapper, std::int64_t runId) {
+    auto const failed = !mapper.Query<db::BillingRunItemRecord>()
+                             .Where(::Lightweight::FieldNameOf<&db::BillingRunItemRecord::runId>, "=", runId)
+                             .Where(::Lightweight::FieldNameOf<&db::BillingRunItemRecord::state>, "=", kItemFailed)
+                             .All()
+                             .empty();
+    auto runs = mapper.Query<db::BillingRunRecord>()
+                    .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::id>, "=", runId)
+                    .All();
+    runs.front().state = static_cast<int>(failed ? BillingRunState::FinishedWithFailures : BillingRunState::Finished);
+    mapper.Update(runs.front());
 }
 
 /// @brief Every company whose billing day has come in the month of @p now and that has no run for the month.
@@ -263,14 +272,24 @@ void advanceRun(Lightweight::DataMapper& mapper, std::int64_t runId, CompanyId c
     return due;
 }
 
-/// @brief Every run that is still drafting, by id.
-[[nodiscard]] std::vector<db::BillingRunRecord> runningRuns(Lightweight::DataMapper& mapper) {
-    auto runs = mapper.Query<db::BillingRunRecord>()
-                    .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::state>, "=",
-                           static_cast<int>(BillingRunState::Running))
-                    .All();
-    std::ranges::sort(runs, {}, [](db::BillingRunRecord const& run) { return run.id.Value(); });
+/// @brief Every run @p principal started that is still drafting, by id.
+[[nodiscard]] std::vector<std::int64_t> unfinishedRunsOf(Lightweight::DataMapper& mapper,
+                                                         std::string const& principal) {
+    std::vector<std::int64_t> runs;
+    for (auto const& run : mapper.Query<db::BillingRunRecord>()
+                               .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::state>, "=",
+                                      static_cast<int>(BillingRunState::Running))
+                               .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::startedBy>, "=", principal)
+                               .All()) {
+        runs.push_back(static_cast<std::int64_t>(run.id.Value()));
+    }
+    std::ranges::sort(runs);
     return runs;
+}
+
+/// @brief Whether @p principal holds @p role at @p company.
+[[nodiscard]] bool holdsAt(std::string const& principal, LimsRole role, CompanyId company) {
+    return std::ranges::contains(OrgModel::rolesIn(principal, Scope{company}), role);
 }
 
 }  // namespace
@@ -286,61 +305,63 @@ BillingRunView BillingRunModel::execute(const StartBillingRun& action) {
         throw NotFound{"StartBillingRun: company " + std::to_string(*action.company) + " has no billing settings"};
     }
     Lightweight::DataMapper mapper;
-    Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-    std::int64_t const started = startRun(mapper, action.company, currentPrincipal());
-    sqlTxn.Commit();
-    return runView(mapper, started);
+    return startAndQueue(mapper, action.company, currentPrincipal());
 }
 
 // An action handler: the registry calls it on the instance, like every other.
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-BillingRunView BillingRunModel::execute(const AdvanceBillingRun& action) {
+::morph::jobs::Step<BillingRunView, BillingRunItemId> BillingRunModel::execute(const DraftBillingRun& action) {
     requirePrincipal();
     if (!action.validate()) {
-        throw ValidationError{"AdvanceBillingRun: a run and a batch are required"};
+        throw ValidationError{"DraftBillingRun: a run is required"};
     }
-    auto const items = itemsIn(action.batch, "AdvanceBillingRun");
     Lightweight::DataMapper mapper;
-    auto const runs = mapper.Query<db::BillingRunRecord>()
-                          .Where(::Lightweight::FieldNameOf<&db::BillingRunRecord::id>, "=", *action.runId)
-                          .All();
-    if (runs.empty()) {
-        throw NotFound{"AdvanceBillingRun: run " + std::to_string(*action.runId) + " does not exist"};
-    }
-    advanceRun(mapper, *action.runId, CompanyId{runs.front().companyId.Value()}, items, currentPrincipal());
-    return runView(mapper, *action.runId);
-}
-
-// An action handler: the registry calls it on the instance, like every other.
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-BillingScheduleResult BillingRunModel::execute(const RunBillingSchedule& action) {
-    requirePrincipal();
-    if (!action.validate()) {
-        throw ValidationError{"RunBillingSchedule: a batch is required"};
-    }
-    auto const items = itemsIn(action.batch, "RunBillingSchedule");
-    requireServicePrincipal("RunBillingSchedule");
+    auto run = runView(mapper, *action.runId);
     std::string const principal = currentPrincipal();
-    // The schedule acts only where its principal holds the service role, so the role assignments say what it may do.
-    auto const serves = [&principal](CompanyId company) {
-        auto const held = OrgModel::rolesIn(principal, Scope{company});
-        return std::ranges::find(held, LimsRole::Service) != held.end();
-    };
-    Lightweight::DataMapper mapper;
-    for (CompanyId const company : dueCompanies(mapper, ::morph::ladder::now())) {
-        if (serves(company)) {
-            Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-            static_cast<void>(startRun(mapper, company, principal));
-            sqlTxn.Commit();
-        }
+    if (!holdsAt(principal, LimsRole::BillingClerk, run.company) &&
+        !holdsAt(principal, LimsRole::Service, run.company)) {
+        throw Forbidden{"DraftBillingRun: '" + principal +
+                        "' holds neither the billing clerk nor the service role where this applies"};
     }
-    BillingScheduleResult result;
-    for (auto const& run : runningRuns(mapper)) {
-        CompanyId const company{run.companyId.Value()};
-        if (serves(company)) {
-            auto const runId = static_cast<std::int64_t>(run.id.Value());
-            advanceRun(mapper, runId, company, items, principal);
-            result.runs.emplace_back(runView(mapper, runId));
+    auto const pending = pendingItems(mapper, *action.runId);
+    if (!pending.empty()) {
+        draftItem(mapper, pending.front(), run.company, principal);
+    } else if (run.state == BillingRunState::Running) {
+        finishRun(mapper, *action.runId);
+    }
+    run = runView(mapper, *action.runId);
+    auto const total = itemsIn(run.total);
+    ::morph::jobs::Step<BillingRunView, BillingRunItemId> step{
+        .progress = {.done = itemsIn(run.done) + itemsIn(run.failed), .total = total}};
+    if (pending.empty()) {
+        step.result = std::move(run);
+    } else {
+        step.next = BillingRunItemId{static_cast<std::int64_t>(pending.front().id.Value())};
+    }
+    return step;
+}
+
+// An action handler: the registry calls it on the instance, like every other.
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
+StartDueBillingRunsResult BillingRunModel::execute(const StartDueBillingRuns& /*action*/) {
+    requirePrincipal();
+    requireServicePrincipal("StartDueBillingRuns");
+    std::string const principal = currentPrincipal();
+    Lightweight::DataMapper mapper;
+    for (std::int64_t const runId : unfinishedRunsOf(mapper, principal)) {
+        queueDrafting(mapper, runId, principal);
+    }
+    StartDueBillingRunsResult result;
+    // The schedule acts only where its principal holds the service role, so the role assignments say what it may do.
+    for (CompanyId const company : dueCompanies(mapper, ::morph::ladder::now())) {
+        if (!holdsAt(principal, LimsRole::Service, company)) {
+            continue;
+        }
+        try {
+            result.runs.push_back(startAndQueue(mapper, company, principal));
+        } catch (Conflict const&) {
+            // A clerk started this company's run since it was read as due: the run is there, and the others go on.
+            continue;
         }
     }
     return result;
@@ -375,7 +396,7 @@ ListBillingRunsResult BillingRunModel::execute(const ListBillingRuns& action) {
 // NOLINTBEGIN(misc-const-correctness)
 BRIDGE_REGISTER_MODEL_SOURCE(lims::BillingRunModel)
 BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::StartBillingRun)
-BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::AdvanceBillingRun)
-BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::RunBillingSchedule)
+BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::DraftBillingRun)
+BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::StartDueBillingRuns)
 BRIDGE_REGISTER_ACTION_SOURCE(lims::BillingRunModel, lims::ListBillingRuns)
 // NOLINTEND(misc-const-correctness)

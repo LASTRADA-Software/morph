@@ -17,6 +17,7 @@ LIMS_DEFINE_STRONG_ID(PriceId);
 LIMS_DEFINE_STRONG_ID(BillableLineId);
 LIMS_DEFINE_STRONG_ID(InvoiceId);
 LIMS_DEFINE_STRONG_ID(BillingRunId);
+LIMS_DEFINE_STRONG_ID(BillingRunItemId);
 
 /// @brief Where a billable line stands.
 enum class BillableLineState : std::uint8_t {
@@ -54,12 +55,14 @@ LIMS_DEFINE_STRONG_ID_WIRE(PriceId);
 LIMS_DEFINE_STRONG_ID_WIRE(BillableLineId);
 LIMS_DEFINE_STRONG_ID_WIRE(InvoiceId);
 LIMS_DEFINE_STRONG_ID_WIRE(BillingRunId);
+LIMS_DEFINE_STRONG_ID_WIRE(BillingRunItemId);
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(BillingClientId, "lims.billingClientId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(PriceListId, "lims.priceListId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(PriceId, "lims.priceId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(BillableLineId, "lims.billableLineId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(InvoiceId, "lims.invoiceId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(BillingRunId, "lims.billingRunId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(BillingRunItemId, "lims.billingRunItemId");
 
 /// @brief Reflects `BillableLineState` as its enumerator name.
 template <>

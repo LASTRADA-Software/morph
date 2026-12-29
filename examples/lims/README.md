@@ -739,7 +739,7 @@ identified.
 
 The tests that cover the arms the rule reaches: not-found arms of the handlers by direct call (`RegisterSample`,
 `SaveSample`, `CreateSite`, `RevokeRole`, `SetValueLimit`, `CreateAccount`, `OpenPeriod`, `BeginClosePeriod`,
-`PostEntry`, `ReverseEntry`, `ClosePeriod`, `SetExchangeRate`, `CreatePriceList`, `SetPrice`, `AdvanceBillingRun`,
+`PostEntry`, `ReverseEntry`, `ClosePeriod`, `SetExchangeRate`, `CreatePriceList`, `SetPrice`, `DraftBillingRun`,
 `RecordBillableLine`, `CreateInvoice`, `SubmitInvoice`, `ResolveConflict`, `VerifyResult`, a report on a company that
 is gone, the price-list lookup of `storePrice`, which is public, `settingsOf` and `findInvoiceRecord` with an empty
 id, `ListPendingApprovals` with no principal); a stored state, currency or side out of range for entries, periods,
@@ -1117,50 +1117,48 @@ amount exactly; it cannot hold its currency. Purchase orders in a supplier's cur
 instance; a form that follows a record's currency is Part D's (`morph::forms::InstanceConstraints` serves
 per-instance decimals and is the existing seam to try there).
 
-### 34. The billing run is a cursor in billing's tables, ticked through an internal client by a timer in the server (hypothesis 4, first instance)
+### 34. The billing run is a job per run, started by a daily schedule (hypothesis 4, first instance)
 
 A run belongs to a company and a calendar month (`YYYY-MM`), at most one per pair: `StartBillingRun` refuses a
 second with `Conflict`, and a unique index refuses the second of two starts that raced. Starting it writes one item per
-client and site with unbilled lines. Advancing it drafts one item's invoice and marks the item done in one
-transaction, so an interruption anywhere leaves every item wholly done or wholly pending. Two guarantees keep an
-invoice from being drafted twice, and they are separate: the claim of the invoice's lines (decision 33) is what
-refuses a second invoice for the same lines, and the cursor is what gives the run its progress and lets a resume skip
-the items already done instead of walking them again. An item is claimed by a conditional update that requires it still
-pending, and its invoice's lines by the update decision 33 describes; an item whose claim fails stays pending and the
-next advance judges it afresh, and one whose lines were all invoiced since the run started is done with no invoice.
-Progress is the run's done items of its total, counted from the items. A batch is a whole number of at least one.
+client and site with unbilled lines, and the row of the job that drafts them, in one transaction, so there is no run
+without a job and no job without its run. A step of the job, `DraftBillingRun`, drafts one item's invoice and marks the
+item done in one transaction, so an interruption anywhere leaves every item wholly done or wholly pending. Two
+guarantees keep an invoice from being drafted twice, and they are separate: the claim of the invoice's lines (decision
+33) is what refuses a second invoice for the same lines, and the item's state is what gives the run its progress and lets
+a repeated step skip what is done. An item is claimed by a conditional update that requires it still pending, and its
+invoice's lines by the update decision 33 describes; a step whose claim fails throws, its item still pending, and is
+tried again after a wait, and an item whose lines were all invoiced since the run started is done with no invoice.
+Progress is the run's done items of its total, counted from the items.
 
-The schedule is one action, `RunBillingSchedule`: it starts the run of every company that is due (the day of the
-month has reached its billing day and the company has no run for the month) and advances every unfinished run by
-one batch. `lims::app::BillingScheduler` dispatches it through an internal client as `system:billing-schedule`; the
-server ticks it at start-up, which resumes a run a restart interrupted, and every ten seconds. One batch per tick,
-each tick a dispatch, is what makes progress observable: each tick's `changes<BillingRunView>` reaches a watching
-clerk, and `done` moves between ticks rather than jumping to the end inside one call. The schedule acts only for
-companies where its principal holds `LimsRole::Service`, so what it may do is in the role assignments.
+The schedule is `lims.billing` (`lims::app::jobsConfig`): `StartDueBillingRuns` at 00:05 UTC as
+`system:billing-schedule`. It starts the run of every company that is due (the day of the month has reached its billing
+day and the company has no run for the month) and where its principal holds `LimsRole::Service`, so what it may do is in
+the role assignments. One start makes up for the days the server was down. A clerk's `StartBillingRun` queues the same
+job as the clerk, who then is its invoices' creator. One item per step, each step an action, is what makes progress
+observable: each step's `changes<BillingRunView>` reaches a watching clerk.
 
 A refusal by the domain while drafting an item (a currency mismatch, an invoice total that does not fit) rolls that
-item's draft back and marks the item `failed` with the refusal's text; the item is skipped for the rest of the run,
-the other items and the other companies' runs go on, and the tick succeeds, so what it committed reaches the watching
-clerks. `BillingRunView` carries `failed` (a count) and `lastError` (the text of the failed item with the highest
-id). A run with no pending item left ends `Finished` when every item is done and `FinishedWithFailures` when any
+item's draft back and marks the item `failed` with the refusal's text; the item is skipped for the rest of the run and
+the other items go on. `BillingRunView` carries `failed` (a count) and `lastError` (the text of the failed item with the
+highest id). A run with no pending item left ends `Finished` when every item is done and `FinishedWithFailures` when any
 failed, so a failure stays visible on a run that has stopped; its failed items' lines stay unbilled and the next
 month's run picks them up. Any other exception (a database failure, a server stopping) is not the item's fault: it
-leaves the item pending, ends the tick with the error, which the server logs, and the next tick resumes. A run
-that starts with nothing to draft is `Finished` at once. A month the server was down for entirely gets no run; its
-lines go to the next month's run. The day is the UTC day, as is the month.
+leaves the item pending and the step is tried again, 20 times with a wait that grows from a second to ten minutes. A job
+that fails for good is removed within the day, and the next day's start gives the unfinished run a new one. A run that
+starts with nothing to draft is `Finished` at once. A month the server was down for entirely gets no run; its lines go
+to the next month's run. The day is the UTC day, as is the month.
 
-**Hypothesis 4 is confirmed for this instance.** Measured in `tests/test_billing_run.cpp`: the run starts on its day
-and once; each tick advances one batch, and a clerk watching `Billing_Run` is told after each; a run failed after its
-first invoice shows 1 of 3 done, and a fresh server and scheduler after the "restart" finish it with one invoice per
-client. The dispatch is public (an internal client over decision 32's, `billing_scheduler.hpp` is 39 lines and
-`billing_scheduler.cpp` 12; `main.cpp` gains a client, a scheduler and a timer, 18 lines, and no lims code outside
-the tests installs a session by hand), but nothing in morph starts work on a schedule or resumes it: the trigger is
-a `QTimer` in the server, the resume is a cursor table of billing's own, and the tick is billing's own action, a
-scheduler per module. morph's public timers are one-shot loop timers (`IoLoop::loop().addTimer`, which a component
-such as `offline::NetworkMonitor` re-arms itself) and `TimeoutScheduler` is a detail type; nothing is periodic or
-resumable. The verdict rests on where the hand-rolled code lives; the tests measure that the hand-rolled guarantee
-holds. Approval escalation, the design's
-second candidate, is not scheduled work (decision 35), so this is the one instance Part B has.
+The jobs are in the table `jobs` of the application's database (`SqlJobStore`, held to `jobStoreConformance`), beside
+`job_schedules`, which holds the last occurrence.
+
+**Hypothesis 4 is refuted for this instance.** Measured in `tests/test_billing_run.cpp`: the run starts on its day
+and once; each step drafts one item, and a clerk watching `Billing_Run` is told after each; a run failed after its
+first invoice shows 1 of 3 done, and a fresh server after the "restart" finishes it with one invoice per client. Nothing
+of the trigger, the resume or the waiting is written here: the application states a schedule and two actions and keeps
+the rows. What stays billing's own is its record of what was billed. The hand-written part is the store, which any
+application with a database writes once. Approval escalation, the design's second candidate, is not scheduled work
+(decision 35), so this is the one instance Part B has.
 
 ### 35. Invoice approval is ordinary actions on the invoice's row, and escalation is its deadline (hypothesis 5; hypothesis 4 mis-framed for escalation)
 
@@ -1395,7 +1393,7 @@ changed from `NotFound` to `Forbidden`: `VerifyResult` and `ResolveConflict` of 
 missing site or updating a sample whose row is gone; `DeleteSample` of a sample whose row is gone; `RegisterSample` at a
 missing site; `CreateSite`, `CreateItem`, `CreateLocation`, `CreateInvoice`, `SetExchangeRate` and the price-list
 writes naming a missing company or list; `OpenPeriod`, `BeginClosePeriod`, `ClosePeriod`, `PostEntry` and
-`ReverseEntry` of an unknown id; `AdvanceBillingRun` and `SubmitInvoice` of an unknown run or invoice; `RevokeRole` of an unknown assignment; and `QueuedCapture` of a missing sample, whose replay judges its own
+`ReverseEntry` of an unknown id; `DraftBillingRun` and `SubmitInvoice` of an unknown run or invoice; `RevokeRole` of an unknown assignment; and `QueuedCapture` of a missing sample, whose replay judges its own
 rule and used to be the one scoped write that still answered `NotFound` where the sample's site was refused. Decision 23
 promised `NotFound` for these; it now holds only for a handler attached to nothing, which names no id. The words are the same too:
 a rule whose scope is read from a row (every rule that looks something up, and every model-scoped write) names no

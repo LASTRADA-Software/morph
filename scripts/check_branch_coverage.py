@@ -106,6 +106,9 @@ FLOORS = {
     "include/morph/core": (94.0, 97.37),
     "include/morph/detail": (97.0, 100.00),
     "include/morph/forms": (91.0, 94.78),
+    # Measured locally over the CI coverage leg's configure (730 of 768 branch arms, the headers and the compiled
+    # src/jobs sources together) with the job, procedure and core tests.
+    "include/morph/jobs": (92.0, 95.05),
     "include/morph/journal": (97.0, 100.00),
     "include/morph/net": (88.0, 91.87),
     "include/morph/offline": (88.0, 91.88),
@@ -189,13 +192,14 @@ def parse_lcov(path, repo_root):
     return files
 
 
-# The compiled halves of morph::ui, morph::table and morph::forms live in src/<subsystem> and are scored with the
-# headers under include/morph/<subsystem>, under the same floor: moving code from a header to a translation unit must
-# not move it out of the gate. The other src/ directories are front ends (qt, qt_quick, tui, client), not scored here.
+# The compiled halves of morph::ui, morph::table, morph::forms and morph::jobs live in src/<subsystem> and are scored
+# with the headers under include/morph/<subsystem>, under the same floor: moving code from a header to a translation
+# unit must not move it out of the gate. The other src/ directories are front ends (qt, qt_quick, tui, client), not scored here.
 COMPILED_PREFIXES = {
     "src/ui/": "include/morph/ui",
     "src/table/": "include/morph/table",
     "src/forms/": "include/morph/forms",
+    "src/jobs/": "include/morph/jobs",
 }
 
 
@@ -754,6 +758,7 @@ def self_test():
         "src/ui/interpreter.cpp": "include/morph/ui",
         "src/table/table.cpp": "include/morph/table",
         "src/forms/forms.cpp": "include/morph/forms",
+        "src/jobs/runner.cpp": "include/morph/jobs",
         "src/tui/x.cpp": None,
         "src/qt_quick/x.cpp": None,
     }
@@ -761,7 +766,8 @@ def self_test():
     if wrong:
         fail(f"subsystem_of maps a src/ path wrongly: {wrong}")
     else:
-        note("ok: subsystem_of maps src/ui, src/table and src/forms to their headers, and nothing else under src/")
+        note("ok: subsystem_of maps src/ui, src/table, src/forms and src/jobs to their headers, and nothing else "
+             "under src/")
 
     # 5. A partial line is a line that RAN with an untaken arm -- not a line that
     #    never ran. Conflating the two would let this gate report partials where
