@@ -108,7 +108,7 @@ template <typename M> using AcquireKey = /* … */;
 class ProcedureContext {
 public:
     template <typename... Models>
-    core::async::Task<std::tuple<Acquired<Models>...>> acquire(AcquireKey<Models>... keys);
+    core::async::Task<std::tuple<Acquired<Models>&...>> acquire(AcquireKey<Models>... keys);
 
     template <std::invocable Commit>
     void commit(Commit&& commit);
@@ -153,8 +153,7 @@ A procedure, sketched for `lims` (the model functions it calls are illustrative)
 
 ```cpp
 core::async::Task<InvoiceView> postInvoice(PostInvoice const& action, ProcedureContext& ctx) {
-    auto acquired = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
-    auto& [invoices, ledger] = acquired;
+    auto [invoices, ledger] = co_await ctx.acquire<InvoiceModel, LedgerModel>(temporary, temporary);
 
     Lightweight::DataMapper mapper;                         // the application's transaction
     auto request = co_await invoices.call(&InvoiceModel::postingRequestIn, std::ref(mapper), action);
@@ -171,11 +170,14 @@ Rules:
 
 - **A procedure is a coroutine.** `fn` must return `core::async::Task<R>`; a
   synchronous function is refused at compile time, because acquiring waits.
-- **The handles go into a variable before they are unpacked**, as above. The one
-  statement `auto [a, b] = co_await ctx.acquire<A, B>(…)` must not be used where
-  gcc builds the code: when `acquire` throws, gcc 15's code destroys the tuple
-  that was never made, and the process crashes instead of the caller getting the
-  error. clang builds both forms correctly.
+- **`acquire` returns references; the context keeps the handles.** A name in
+  `auto [a, b] = co_await ctx.acquire<A, B>(…)` is the context's own handle: it
+  is valid as long as the context, and later `acquire` calls never move it. A
+  copy of a handle may outlive the context.
+- **What `acquire` returns must be trivially destructible.** When `acquire`
+  throws in the statement above, gcc 15's unoptimised code destroys the tuple
+  that was never made. A tuple of references has nothing to destroy; a tuple of
+  handles would crash the process instead of giving the caller the error.
 - **`Action` and `R` are ordinary action types.** They meet every requirement
   `BRIDGE_REGISTER_ACTION` places on an action and a result: a validator, a
   guard, records in the result, effects, a schema.
@@ -222,8 +224,8 @@ instance that runs it, and "the procedure's strand" is the host's strand.
 
 ## What `acquire` gives
 
-`acquire<M...>(keys...)` returns one `Acquired<M>` per argument. What it holds
-depends on the model, and the set is closed:
+`acquire<M...>(keys...)` returns a reference to one `Acquired<M>` per argument, in
+the order of the arguments. What it holds depends on the model, and the set is closed:
 
 | The model | `acquire` gives | Gate held |
 |---|---|---|
@@ -867,6 +869,7 @@ Each names the rule it holds and the mutation it must be seen failing on.
 | Ordered, else try | A later `acquire` above every held gate waits; one below a held gate takes a free gate, and fails `ProcedureConflictError` on a held one without waiting; `acquire` after `commit` throws `std::logic_error` | A below-order acquire that waits; an acquire after commit that runs |
 | A conflict is retried 3 times with backoff | A persistent conflict runs `fn` exactly 3 times and reaches the caller; one that clears runs `fn` again and succeeds | No retry; retrying after the commit point |
 | The same key twice is one lease | `acquire<A, A>(k, k)` and two `acquire` calls naming `k` give handles to one instance, and the gate is entered once | A second entry, which deadlocks on itself |
+| The handles are unpacked where they are acquired | `auto [a, b] = co_await ctx.acquire<A, B>(…)` on an ended context throws `std::logic_error` to the caller, built with gcc 15 in Debug; the names are references to handles that stay in place over later `acquire` calls and go with the context | Returning a tuple that owns the handles |
 | `kMaxAcquired` | 16 instances succeed; the 17th throws `ProcedureLimitError` and holds nothing of its call | The bound checked after taking gates |
 | Acquire timeout range | 0 and 60001 ms are refused with `std::invalid_argument`; 1 ms and 60 s are accepted | Accepting 0 |
 | An unkeyed stateful model is refused | A compile check | Admitting it |

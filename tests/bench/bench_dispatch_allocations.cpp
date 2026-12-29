@@ -353,10 +353,15 @@ public:
     /// @brief Tasks posted to the worker since construction: each is one hop onto it.
     [[nodiscard]] std::size_t posted() const { return _posted.load(std::memory_order_relaxed); }
 
-    /// @brief Stops the worker taking anything new off the queue.
+    /// @brief Stops the worker taking anything new off the queue, and waits for the task it is running to return.
+    ///
+    /// The wait pins a second race. A call settles from inside its strand's pump, so the caller can be back here while
+    /// that pump is still on the worker, and a strand task posted then joins the running pump instead of posting a new
+    /// one: that call would cost no worker hop.
     void hold() {
-        std::scoped_lock const lock{_mtx};
+        std::unique_lock lock{_mtx};
         _held = true;
+        _cv.wait(lock, [this] { return !_running; });
     }
 
     /// @brief Lets the worker run again.
@@ -384,10 +389,18 @@ private:
                 task = std::move(_slots.at(_head));
                 _head = (_head + 1) % _slots.size();
                 --_count;
+                _running = true;
             }
             if (task) {
                 task();
             }
+            // Freed before the worker counts as idle, so that nothing of this task is left for the next window.
+            task = nullptr;
+            {
+                std::scoped_lock const lock{_mtx};
+                _running = false;
+            }
+            _cv.notify_all();
         }
     }
 
@@ -397,6 +410,7 @@ private:
     std::size_t _head = 0;
     std::size_t _count = 0;
     bool _held = false;
+    bool _running = false;
     bool _stopping = false;
     std::atomic<std::size_t> _posted{0};
     // Last member: the thread it starts runs `loop()`, which touches every

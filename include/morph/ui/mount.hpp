@@ -1358,7 +1358,8 @@ private:
             // The index the backend was last told (`setRowIndex`); -1 before.
             std::int64_t toldIndex = -1;
             std::optional<Key> key;
-            Widget* widget = nullptr;
+            // Held as the container its cells mount into: a window makes thousands of cells, and each would cast.
+            ContainerWidget* widget = nullptr;
             reactive::Signal<Value>* row = nullptr;
             bool heading = false;
             // Whether the row is a summary row (`TableRowLook::summary`).

@@ -587,6 +587,54 @@ class PrGateTest(unittest.TestCase):
             self.assertEqual(self.run_gate(d, bad, new)[0], 2)
 
 
+class CiBenchTest(unittest.TestCase):
+    """scripts/ci_bench.sh over a stub tree: a `cmake` and a `run.py` that log how they were called."""
+
+    def run_script(self, d: Path, *args: str, failing_leg: str = "") -> tuple[int, list[str]]:
+        (d / "scripts" / "bench").mkdir(parents=True)
+        (d / "scripts" / "bench" / "run.py").write_text(
+            "import os, sys\n"
+            "if '--list' in sys.argv:\n"
+            "    print('bench_a [.benchmark]')\n"
+            "    print('bench_b')\n"
+            "    sys.exit(0)\n"
+            "leg = 'valgrind' if '--valgrind' in sys.argv else 'plain'\n"
+            "open('calls', 'a').write(leg + '\\n')\n"
+            "sys.exit(leg == os.environ['FAILING_LEG'])\n", encoding="utf-8")
+        cmake = d / "bin" / "cmake"
+        cmake.parent.mkdir()
+        cmake.write_text(
+            '#!/bin/sh\n'
+            'stale=""; [ -e build/bench/CMakeCache.txt ] && stale=" stale"\n'
+            'echo "cmake $*$stale" >> calls\n', encoding="utf-8")
+        cmake.chmod(0o755)
+        cache = d / "build" / "bench" / "CMakeCache.txt"
+        cache.parent.mkdir(parents=True)
+        cache.write_text("", encoding="utf-8")
+        env = {**os.environ, "PATH": f"{cmake.parent}:{os.environ['PATH']}", "CLANG_VERSION": "22", "IN_IMAGE": "",
+               "FAILING_LEG": failing_leg}
+        out = subprocess.run(["bash", str(HERE.parent / "ci_bench.sh"), *args], cwd=d, env=env,
+                             capture_output=True, text=True, check=False)
+        calls = d / "calls"
+        return out.returncode, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+    def test_build_starts_from_an_empty_directory_and_builds_the_manifests_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            status, calls = self.run_script(Path(tmp), "build")
+            self.assertEqual(status, 0)
+            self.assertEqual(len(calls), 2)
+            self.assertIn("--preset bench", calls[0])
+            self.assertNotIn("stale", calls[0])
+            self.assertTrue(calls[1].endswith("--target bench_a bench_b"), calls[1])
+
+    def test_a_failed_leg_fails_the_run_and_does_not_stop_the_other(self):
+        for failing, expected in (("", 0), ("plain", 1), ("valgrind", 1)):
+            with self.subTest(failing=failing), tempfile.TemporaryDirectory() as tmp:
+                status, calls = self.run_script(Path(tmp), "run", "out.jsonl", failing_leg=failing)
+                self.assertEqual(status, expected)
+                self.assertEqual(calls, ["plain", "valgrind"])
+
+
 class ResultsBranchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
