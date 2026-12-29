@@ -5,8 +5,8 @@
     results_branch.py publish --remote URL --branch NAME --result RUN.jsonl --name STAMP
 
 The branch holds one file per run, results/<name>.jsonl, and the report of the
-newest run at report/index.html. `fetch` copies the newest result out (the
-baseline a pull request is compared against) and `publish` adds one.
+newest run at report/index.html. `fetch` copies the newest result out, to compare
+a local run with, and `publish` adds one.
 `publish` creates the branch as an orphan when the remote has none, never
 forces, and, when another run pushed first, starts again from the branch's new
 tip: a rebase of a regenerated report would conflict on every attempt, whereas

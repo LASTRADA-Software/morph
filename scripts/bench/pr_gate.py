@@ -5,7 +5,7 @@
 
 Writes the Markdown comparison to --summary (default $GITHUB_STEP_SUMMARY, else
 stdout) and exits 1 when a count or size regressed. A baseline file that does
-not exist is not a regression, but it is announced as a warning annotation and
+not exist or is empty is not a regression, but it is announced as a warning annotation and
 in the summary, and the exit status is 0. Wall times are tallied but their rows are left out of the
 summary (they are in the HTML report), and they never gate.
 See docs/spec/benchmarks.md.
@@ -25,7 +25,7 @@ import compare  # noqa: E402
 
 NO_BASELINE = (
     "## Benchmark comparison\n\n"
-    "**No baseline: nothing was gated.** The `bench-results` branch has no nightly result yet, so this run has "
+    "**No baseline: nothing was gated.** The base commit has no result, so this run has "
     "nothing to be compared with. This is not a regression, and it is not a pass either: no count was checked.\n"
 )
 
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         with args.summary.open("a", encoding="utf-8") as out:
             out.write(text + "\n")
     if not found:
-        print("::warning title=no benchmark baseline::the bench-results branch has no nightly result; "
+        print("::warning title=no benchmark baseline::the base commit has no result; "
               "no count was gated on this run")
     if gating:
         print(f"::error title=benchmark count regression::{gating} count series got worse; "

@@ -1075,8 +1075,8 @@ jobs:
   # Builds every benchmark in Release, including the lims application
   # benchmarks on the recording backend and on Qt Quick offscreen, runs them
   # all, and appends the result to the `bench-results` branch, which holds one
-  # file per run and an HTML report over the newest runs. Pull requests
-  # (ci.yml, `benchmark-gate`) compare their counts with the newest file there.
+  # file per run and an HTML report over the newest runs. Pull requests are not
+  # compared with it: ci.yml's `benchmark-gate` measures their base commit.
   #
   # Only a run on master publishes: a workflow_dispatch on another branch
   # measures that branch, and its result is kept as an artifact, never as a
@@ -1187,7 +1187,7 @@ jobs:
           echo "BENCH_NAME=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}" >> "$GITHUB_ENV"
           ${IN_IMAGE} python3 scripts/bench/run.py build/bench -o bench-nightly.jsonl
 
-      # The instruction counts under callgrind, which the pull request gate compares against: a hosted runner has no
+      # The instruction counts under callgrind, the ones the pull request gate reads too: a hosted runner has no
       # hardware counter, and these are the same on any machine.
       - name: Count instructions under valgrind
         run: ${IN_IMAGE} python3 scripts/bench/run.py build/bench --valgrind --append -o bench-nightly.jsonl

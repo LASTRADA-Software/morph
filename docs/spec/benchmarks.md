@@ -225,9 +225,9 @@ instead of asserting, because Catch's assertion machinery would be counted.
 `instructionsOnly()` leaves out its wall times and allocation censuses, which measure the VM under Valgrind. After each
 region the meter reads the `totals:` line of the dump callgrind wrote for it, so the harness writes the same records
 it writes for the hardware counter. `benchmark-gate` and the nightly `benchmarks` job install `valgrind` in the CI
-image, run the subset after the ordinary run and append its records to the same result file, so the nightly baseline
-carries the series the pull request gate compares with. The subset is the single-threaded hot paths plus the two
-thread-pool regions whose spread is stated below; it takes about 30 s on a workstation.
+image, run the subset after the ordinary run and append its records to the same result file. The subset is the
+single-threaded hot paths plus the two thread-pool regions whose spread is stated below; it takes about 30 s on a
+workstation.
 
 **Timing never gates.** A wall time is recorded and reported, and the gate reads counts only.
 
@@ -487,7 +487,7 @@ Two workflows run the suite, and a git branch keeps what the nightly one measure
 
 | What | Where | Trigger | Gates |
 |---|---|---|---|
-| `benchmark-gate` | `.github/workflows/ci.yml` | pull requests | the `bench` ctest ceilings, then the counts against the newest nightly result |
+| `benchmark-gate` | `.github/workflows/ci.yml` | pull requests | the `bench` ctest ceilings, then the counts against the base commit's |
 | `benchmarks` | `.github/workflows/nightly-slow-checks.yml` | 03:17 UTC, and manual dispatch | the `bench` ctest ceilings; a failed run files an issue like the other nightly jobs |
 
 **Per pull request.** `benchmark-gate` builds the `bench` preset (core benchmarks only: the lims application benchmarks
@@ -496,16 +496,21 @@ need the ladder and Qt Quick) inside the shared CI image, builds just the target
 1. runs `ctest -L bench`, the absolute ceilings registered in `tests/bench/CMakeLists.txt` and `tests/bench/core/CMakeLists.txt`
    (dispatch latency and throughput, allocation and instruction budgets, teardown scaling, thread pool context
    switches). The instruction budget skips itself where the runner has no hardware counter;
-2. runs `run.py` and fetches the newest result on the `bench-results` branch;
+2. runs `run.py`, then checks out the base commit, builds it in the same directory and runs its benchmarks the same way
+   (`scripts/ci_bench.sh` is the recipe for both trees);
 3. runs `scripts/bench/pr_gate.py`, which is `compare.py --gate --changes-only` with the rows of times and rates left
    out (`--counts-only`): it writes the Markdown to the job summary and exits 1 when a count or size regressed.
    Wall times are in the HTML report and never gate;
-4. uploads the run's JSONL, the baseline and the HTML report of the run as the `bench-pr` artifact.
+4. uploads the run's JSONL, the base commit's and the HTML report of the run as the `bench-pr` artifact.
 
-The baseline is the last nightly on master, not the pull request's merge base: a change that landed on master since
-last night appears in a pull request's comparison too, and clears when the next nightly replaces the baseline. A
-missing baseline (the branch does not exist yet) is not a regression and is not silent: the job writes a warning
-annotation and a "No baseline: nothing was gated" paragraph in its summary, and passes.
+The base commit is the first parent of the merge commit GitHub checks out for a pull request, so the two trees differ
+by the pull request alone, and what another change did to a count on master never appears in the comparison. Each tree
+is built and run with its own benchmarks and scripts. The base's result is cached under its commit, the CI image and the
+recipe, so another push on the same base measures only the pull request.
+
+A base commit that does not build, or one of whose benchmarks fails, does not block the pull request that repairs it: the
+job writes a warning annotation and gates on the counts that were recorded. When there are none, the summary says "No
+baseline: nothing was gated".
 
 **Nightly.** `benchmarks` builds the `bench` preset with the lims application benchmarks on (Qt, Qt Quick, the ladder),
 runs `ctest -L bench` and the whole manifest, uploads the JSONL and the report as the `bench-nightly` artifact, and, on
@@ -524,13 +529,13 @@ It creates the branch when the remote has none, never forces, and when another r
 the branch's new tip (a rebase would conflict on the regenerated report every time, a rebuilt commit cannot). It gives
 up after five rejected pushes. A result file the reader refuses is not published.
 
-**Reading the baseline locally**
+**Comparing with the newest nightly result locally**
 
 ```sh
 git fetch origin bench-results
 git show origin/bench-results:report/index.html > report.html         # the newest run
-python3 scripts/bench/results_branch.py fetch --remote "$(git remote get-url origin)" -o baseline.jsonl
-python3 scripts/bench/compare.py baseline.jsonl bench-mine.jsonl --gate --changes-only --counts-only
+python3 scripts/bench/results_branch.py fetch --remote "$(git remote get-url origin)" -o nightly.jsonl
+python3 scripts/bench/compare.py nightly.jsonl bench-mine.jsonl --gate --changes-only --counts-only
 ```
 
 A Debug build, another compiler or another standard library shifts every count, so the comparison is only meaningful
