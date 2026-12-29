@@ -314,6 +314,7 @@ struct IAuthorizer {
     /// @param actionType The job's action id.
     /// @return `true` to run the step; `false` ends the job as failed.
     [[nodiscard]] virtual bool authorizeJob([[maybe_unused]] const Context& ctx,
+                                            // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                                             [[maybe_unused]] std::string_view modelType,
                                             [[maybe_unused]] std::string_view actionType) const {
         return false;
@@ -330,6 +331,7 @@ struct IAuthorizer {
     /// @param actionType The jobs' action id.
     /// @return `true` when the caller operates them.
     [[nodiscard]] virtual bool operatesJobs([[maybe_unused]] const Context& ctx,
+                                            // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                                             [[maybe_unused]] std::string_view modelType,
                                             [[maybe_unused]] std::string_view actionType) const {
         return false;
@@ -359,7 +361,9 @@ struct AllowAllAuthorizer : IAuthorizer {
     /// @param modelType  Ignored.
     /// @param actionType Ignored.
     /// @return Always `true`.
-    [[nodiscard]] bool authorizeJob([[maybe_unused]] const Context& ctx, [[maybe_unused]] std::string_view modelType,
+    [[nodiscard]] bool authorizeJob([[maybe_unused]] const Context& ctx,
+                                    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+                                    [[maybe_unused]] std::string_view modelType,
                                     [[maybe_unused]] std::string_view actionType) const override {
         return true;
     }

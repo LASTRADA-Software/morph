@@ -75,9 +75,9 @@ void withRunner(std::weak_ptr<detail::Runner> const& runner, Answer const& answe
     }
 }
 
-void hand(std::weak_ptr<detail::Runner> const& runner, detail::Runner::Verb verb, std::string const& jobId,
-          JobsControl::Answer const& answer) {
-    withRunner(runner, answer, [&](detail::Runner& held) { held.act(verb, jobId, answer); });
+void hand(std::weak_ptr<detail::Runner> const& runner, detail::Runner::Verb verb, std::string jobId,
+          JobsControl::Answer answer) {
+    withRunner(runner, answer, [&](detail::Runner& held) { held.act(verb, std::move(jobId), std::move(answer)); });
 }
 
 }  // namespace

@@ -132,6 +132,8 @@ public:
     /// @param info      The file's name and type; `size` is taken from @p bytes.
     /// @param bytes     The file.
     /// @return The file's reference, or why it was refused; what the key named before is then still there.
+    // NOLINTBEGIN(performance-unnecessary-value-param): an overriding store moves `info` and `bytes` into what it
+    // keeps, so both are taken by value; this default only discards them.
     [[nodiscard]] virtual std::expected<std::string, FileError> keep(std::string const& principal,
                                                                      std::string const& key, FileInfo info,
                                                                      std::string bytes) {
@@ -141,6 +143,7 @@ public:
         static_cast<void>(bytes);
         return std::unexpected(FileError::NotFound);
     }
+    // NOLINTEND(performance-unnecessary-value-param)
 
     /// @brief Drops a file `keep` filed. Nothing when there is none.
     /// @param principal The principal it was kept for.

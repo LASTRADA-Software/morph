@@ -398,6 +398,7 @@ struct StepEnd {
 
 /// Reads what the stepped action @p Action returned, and writes the next step's payload.
 template <typename Action>
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): both JSON, the step's payload and what the step returned
 [[nodiscard]] StepEnd endStep(std::string_view payload, std::string_view resultJson) {
     using Traits = ::morph::model::ActionTraits<Action>;
     auto step = Traits::resultFromJson(resultJson);

@@ -60,9 +60,9 @@ private:
 }
 
 /// A queued row of `ann`, created and ready at @p created.
-[[nodiscard]] inline ::morph::jobs::JobRecord jobRow(std::string id, int created = 0, std::string lane = {}) {
+[[nodiscard]] inline ::morph::jobs::JobRecord jobRow(std::string jobId, int created = 0, std::string lane = {}) {
     ::morph::jobs::JobRecord job;
-    job.id = std::move(id);
+    job.id = std::move(jobId);
     job.principal = "ann";
     job.lane = std::move(lane);
     job.createdAt = jobInstant(created);
@@ -73,19 +73,19 @@ private:
     return job;
 }
 
-[[nodiscard]] inline ::morph::jobs::JobRecord begunRow(std::string id, int created, std::string lane,
+[[nodiscard]] inline ::morph::jobs::JobRecord begunRow(std::string jobId, int created, std::string lane,
                                                        ::morph::jobs::JobState state) {
-    auto job = jobRow(std::move(id), created, std::move(lane));
+    auto job = jobRow(std::move(jobId), created, std::move(lane));
     job.state = state;
     job.begun = true;
     return job;
 }
 
 /// A row with every member set, its texts holding what a store may get wrong.
-[[nodiscard]] inline ::morph::jobs::JobRecord fullRow(std::string id) {
+[[nodiscard]] inline ::morph::jobs::JobRecord fullRow(std::string jobId) {
     // Quotes, a backslash, control characters, a trailing space and text beyond ASCII.
     std::string const awkward = "a\"b'c\\d\x01\t\r\n\xC3\xA9\xE2\x82\xAC%_; ";
-    auto job = begunRow(std::move(id), 1, "lane " + awkward, ::morph::jobs::JobState::Failed);
+    auto job = begunRow(std::move(jobId), 1, "lane " + awkward, ::morph::jobs::JobState::Failed);
     job.principal = "principal " + awkward;
     job.dedupKey = "key " + awkward;
     job.readyAt = jobInstant(2);
@@ -180,8 +180,8 @@ inline void checkRows(JobStoreCheck& check, ::morph::jobs::IJobStore& store) {
 }
 
 inline void checkDedupKey(JobStoreCheck& check, ::morph::jobs::IJobStore& store) {
-    auto const keyed = [](std::string id, std::string principal, std::string key) {
-        auto job = jobRow(std::move(id));
+    auto const keyed = [](std::string jobId, std::string principal, std::string key) {
+        auto job = jobRow(std::move(jobId));
         job.principal = std::move(principal);
         job.dedupKey = std::move(key);
         return job;
@@ -205,9 +205,9 @@ inline void checkDedupKey(JobStoreCheck& check, ::morph::jobs::IJobStore& store)
 
 inline void checkDue(JobStoreCheck& check, ::morph::jobs::IJobStore& store) {
     using ::morph::jobs::JobState;
-    for (auto const& [id, state] : {std::pair{"paused", JobState::Paused}, std::pair{"done", JobState::Succeeded},
-                                    std::pair{"failed", JobState::Failed}, std::pair{"off", JobState::Cancelled}}) {
-        static_cast<void>(store.insert(begunRow(id, 0, {}, state)));
+    for (auto const& [jobId, state] : {std::pair{"paused", JobState::Paused}, std::pair{"done", JobState::Succeeded},
+                                       std::pair{"failed", JobState::Failed}, std::pair{"off", JobState::Cancelled}}) {
+        static_cast<void>(store.insert(begunRow(jobId, 0, {}, state)));
     }
     expectDue(check, store, 50, "", "a job that is paused or has ended takes no step");
 
@@ -290,20 +290,20 @@ inline void checkLanes(JobStoreCheck& check, JobStoreFactory const& make) {
 inline void checkNextReady(JobStoreCheck& check, ::morph::jobs::IJobStore& store) {
     using ::morph::jobs::JobState;
     check.expect(!store.nextReady(jobInstant(0)), "an empty store has no next instant");
-    for (auto const& [id, ready, state] :
+    for (auto const& [jobId, ready, state] :
          {std::tuple{"paused", 11, JobState::Paused}, std::tuple{"done", 12, JobState::Succeeded},
           std::tuple{"failed", 13, JobState::Failed}, std::tuple{"off", 14, JobState::Cancelled},
           std::tuple{"queued", 30, JobState::Queued}, std::tuple{"running", 20, JobState::Running}}) {
-        auto job = jobRow(id);
+        auto job = jobRow(jobId);
         job.state = state;
         job.readyAt = jobInstant(ready);
         static_cast<void>(store.insert(job));
     }
-    auto const at = [&](int now) { return store.nextReady(jobInstant(now)); };
-    check.expect(at(0) == jobInstant(20), "the earliest of the jobs that go on by themselves");
-    check.expect(at(19) == jobInstant(20), "an instant one millisecond later counts");
-    check.expect(at(20) == jobInstant(30), "an instant that is now does not count");
-    check.expect(!at(30), "nothing once every job is ready");
+    auto const nextAfter = [&](int now) { return store.nextReady(jobInstant(now)); };
+    check.expect(nextAfter(0) == jobInstant(20), "the earliest of the jobs that go on by themselves");
+    check.expect(nextAfter(19) == jobInstant(20), "an instant one millisecond later counts");
+    check.expect(nextAfter(20) == jobInstant(30), "an instant that is now does not count");
+    check.expect(!nextAfter(30), "nothing once every job is ready");
 }
 
 inline void checkQueries(JobStoreCheck& check, ::morph::jobs::IJobStore& store) {
@@ -373,8 +373,8 @@ inline void checkSchedules(JobStoreCheck& check, ::morph::jobs::IJobStore& store
     auto states = store.schedules();
     std::ranges::sort(states, {}, &::morph::jobs::ScheduleState::id);
     check.expect(states.size() == 2, "saving a schedule again replaces it");
-    check.expect(states.size() == 2 && states[0].id == R"(it's "one")" && states[0].last == jobInstant(1) &&
-                     states[0].paused && states[1].last == jobInstant(3) && !states[1].paused,
+    check.expect(states.size() == 2 && states.at(0).id == R"(it's "one")" && states.at(0).last == jobInstant(1) &&
+                     states.at(0).paused && states.at(1).last == jobInstant(3) && !states.at(1).paused,
                  "a schedule comes back as it was last saved");
 }
 
@@ -422,7 +422,7 @@ inline void checkConcurrentInserts(JobStoreCheck& check, ::morph::jobs::IJobStor
         std::rethrow_exception(failure);
     }
     check.expect(!threw, "an insert does not throw because of another call");
-    check.expect(answers[0] == answers[1] && answers[0] == answers[2] && answers[0] == answers[3],
+    check.expect(std::ranges::adjacent_find(answers, std::not_equal_to{}) == answers.end(),
                  "every insert of a key answers with the same row");
     check.expect(store.count({}) == kKeys + 1U, "one row is kept for each key");
     auto const runner = store.find("runner");
